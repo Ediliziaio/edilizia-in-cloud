@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { CompanyPanel } from "./DashboardInsights";
 import { formatCurrency } from "@/lib/formatters";
 import { useEffect, useState } from "react";
@@ -114,15 +115,15 @@ export function ProductUsage({ rows, canCreate, measuredAt, mode }: { mode?: str
       </div>
       <div className="flex flex-wrap items-center gap-3 p-3">
         <div className="relative min-w-48 flex-1"><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="h-9 pl-9" aria-label="Cerca nell’utilizzo aziende" placeholder="Cerca azienda o piano…" value={search} onChange={event => setSearch(event.target.value)} /></div>
-        {mode!=="Aziende" && <select aria-label="Stato azienda" className="h-9 rounded-md border bg-background px-2 text-xs" value={status} onChange={event=>setStatus(event.target.value)}><option value="">Tutti gli stati</option>{Array.from(new Set(rows.map(r=>r.stato))).sort().map(key=><option key={key} value={key}>{STATES[key]??key}</option>)}</select>}
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">Ordina per<select aria-label="Ordina utilizzo aziende" className="h-9 rounded-md border bg-background px-2 text-foreground" value={sort} onChange={event => setSort(event.target.value as UsageSort)}><option value="access">Ultima attività</option><option value="users">Utenti con accesso 7g</option><option value="documents">Documenti creati 30g</option><option value="name">Nome azienda</option></select></label>
+        {mode!=="Aziende" && <UniformSelect aria-label="Stato azienda" className="h-9 rounded-md border bg-background px-2 text-xs" value={status} onChange={event=>setStatus(event.target.value)}><option value="">Tutti gli stati</option>{Array.from(new Set(rows.map(r=>r.stato))).sort().map(key=><option key={key} value={key}>{STATES[key]??key}</option>)}</UniformSelect>}
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">Ordina per<UniformSelect aria-label="Ordina utilizzo aziende" className="h-9 rounded-md border bg-background px-2 text-foreground" value={sort} onChange={event => setSort(event.target.value as UsageSort)}><option value="access">Ultima attività</option><option value="users">Utenti con accesso 7g</option><option value="documents">Documenti creati 30g</option><option value="name">Nome azienda</option></UniformSelect></label>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">Mostra
-          <select aria-label="Aziende per pagina" className="h-9 rounded-md border bg-background px-2 text-foreground" value={size} onChange={event=>{
+          <UniformSelect aria-label="Aziende per pagina" className="h-9 rounded-md border bg-background px-2 text-foreground" value={size} onChange={event=>{
             setSize(Number(event.target.value));
             setPagination({scope:"",page:0});
           }}>
             {sizes.map(n=><option key={n} value={n}>{n || "Tutte"}</option>)}
-          </select>
+          </UniformSelect>
         </label>
         {(segment || status || search || filter !== "all") && <Button variant="ghost" size="sm" onClick={reset}>Azzera filtri utilizzo</Button>}
       </div>

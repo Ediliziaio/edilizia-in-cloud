@@ -21,9 +21,9 @@ it("ordina le aziende e separa categorie e misure non disponibili", async () => 
   expect(within(table).getAllByRole("rowheader").map(x=>x.textContent)).toEqual(["Beta","Alfa"]);
   expect(within(table).queryByText("Gamma")).not.toBeInTheDocument();
   expect(within(table).getAllByText("—").length).toBeGreaterThan(0);
-  fireEvent.change(screen.getByLabelText("Ordina per"),{target:{value:"errori"}});
+  Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Ordina per")); fireEvent.click(screen.getByRole("option",{name:"Più errori"}));
   expect(within(table).getAllByRole("rowheader").map(x=>x.textContent)).toEqual(["Alfa","Beta"]);
-  fireEvent.change(screen.getByLabelText("Categoria"),{target:{value:"API integrazioni"}});
+  Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Categoria")); fireEvent.click(screen.getByRole("option",{name:"API integrazioni"}));
   expect(within(table).getAllByRole("rowheader").map(x=>x.textContent)).toEqual(["Gamma"]);
   expect(screen.getByText(/La copertura è parziale/)).toBeInTheDocument();
 });

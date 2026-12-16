@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useRef, useState } from "react";
 import { BookOpen, Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -76,11 +77,11 @@ function AssociaFaseScheda({ companyId, orderId, fase, scegliFase }: {
   const fasi = useFasiFascicolo(companyId, orderId).data ?? [];
   return !!fasi.length && <label className="block shrink-0 space-y-1 text-sm">
     <span>{t("Associa a una fase della commessa")}</span>
-    <select className="block min-h-9 w-full rounded-md border bg-background px-2" value={fasi.some(f => f.id === fase) ? fase : ""}
+    <UniformSelect className="block min-h-9 w-full rounded-md border bg-background px-2" value={fasi.some(f => f.id === fase) ? fase : ""}
       onChange={e => scegliFase(e.target.value)}>
       <option value="">{t("Senza fase")}</option>
       {fasi.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-    </select>
+    </UniformSelect>
   </label>;
 }
 
@@ -112,11 +113,11 @@ export function TestiStandardLavorazionePos({ lavorazione, onInserisci }: {
         </DialogHeader>
         <label className="block space-y-1 text-sm font-medium">
           <span>{t("Modello di testo")}</span>
-          <select className="block min-h-9 w-full rounded-md border bg-background px-2 font-normal"
+          <UniformSelect className="block min-h-9 w-full rounded-md border bg-background px-2 font-normal"
             value={modello?.id ?? ""} onChange={e => setScelta(e.target.value)}>
             <option value="">{t("Scegli una scheda standard")}</option>
             {SCHEDE_STANDARD_POS.map(s => <option key={s.id} value={s.id}>{s.titolo}</option>)}
-          </select>
+          </UniformSelect>
         </label>
         {testi.map(({ id, titolo, testo }) => <div key={id} className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm">
           <p className="font-medium">{titolo}</p>

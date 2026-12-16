@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router-dom";
@@ -219,10 +220,10 @@ function FiltroSiti({ label, value, options, onChange }: {
     <label className="min-w-0 text-xs font-medium text-muted-foreground">
       {label}
       <span className="relative mt-1 block">
-        <select value={value} onChange={event => onChange(event.target.value)}
+        <UniformSelect value={value} onChange={event => onChange(event.target.value)}
           className="h-9 w-full appearance-none truncate rounded-md border border-input bg-background pl-3 pr-7 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {Object.entries(options).map(([key, nome]) => <option key={key} value={key}>{nome}</option>)}
-        </select>
+        </UniformSelect>
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
       </span>
     </label>

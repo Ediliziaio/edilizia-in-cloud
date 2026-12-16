@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { usePianoUscite } from "@/hooks/usePianoUscite";
 import { assegnaConto, nomeConto, risolviConto, type ContoUscita } from "@/lib/costi/contoUscita";
 import { SelettoreContoPiano } from "./SelettoreContoPiano";
@@ -334,14 +335,14 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[14rem] flex-1 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
-            <select aria-label={t("Conto di costo")} className={campoSel + " max-w-[16rem]"} value={filtri.conto} onChange={(e) => imposta("conto", e.target.value)}>
+            <UniformSelect aria-label={t("Conto di costo")} className={campoSel + " max-w-[16rem]"} value={filtri.conto} onChange={(e) => imposta("conto", e.target.value)}>
               <option value="">{t("Tutti i conti")}</option>{opzioni.conti.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select aria-label={t("Commessa")} className={`${campoSel} max-w-[13rem]`} value={filtri.commessa} onChange={(e) => imposta("commessa", e.target.value)}>
+            </UniformSelect>
+            <UniformSelect aria-label={t("Commessa")} className={`${campoSel} max-w-[13rem]`} value={filtri.commessa} onChange={(e) => imposta("commessa", e.target.value)}>
               <option value="">{t("Tutte le commesse")}</option>
               <option value={SENZA_COMMESSA}>{t("Senza commessa")} ({opzioni.senzaCommessa})</option>
               {opzioni.commesse.map((id) => <option key={id} value={id}>{nomeCommessaCorto(id) || id}</option>)}
-            </select>
+            </UniformSelect>
             <Button type="button" size="sm" variant={filtri.soloDaClassificare ? "secondary" : "outline"} className="h-8 gap-1 px-2 text-xs" aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
               {t("Da classificare")} · {t("Senza conto")} <span className="tabular-nums text-muted-foreground">{opzioni.daClassificare}</span>
             </Button>
@@ -354,26 +355,26 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           </div>
           {altriFiltri && (
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label={t("Anno")} className={campoSel} value={filtri.anno} onChange={(e) => imposta("anno", e.target.value)}>
+              <UniformSelect aria-label={t("Anno")} className={campoSel} value={filtri.anno} onChange={(e) => imposta("anno", e.target.value)}>
                 <option value="">{t("Tutti gli anni")}</option>{opzioni.anni.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-              <select aria-label={t("Mese")} className={campoSel} value={filtri.mese} onChange={(e) => imposta("mese", e.target.value)}>
+              </UniformSelect>
+              <UniformSelect aria-label={t("Mese")} className={campoSel} value={filtri.mese} onChange={(e) => imposta("mese", e.target.value)}>
                 <option value="">{t("Tutti i mesi")}</option>{MESI.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
-              </select>
-              <select aria-label={t("Origine")} className={campoSel} value={filtri.origine} onChange={(e) => imposta("origine", e.target.value as FiltriUscite["origine"])}>
+              </UniformSelect>
+              <UniformSelect aria-label={t("Origine")} className={campoSel} value={filtri.origine} onChange={(e) => imposta("origine", e.target.value as FiltriUscite["origine"])}>
                 <option value="">{t("Ogni origine")}</option><option value="banca">{t("Da banca")}</option><option value="mano">{t("Inserite a mano")}</option>
-              </select>
-              <select aria-label={t("Pagamento")} className={campoSel} value={filtri.pagamento} onChange={(e) => imposta("pagamento", e.target.value as FiltriUscite["pagamento"])}>
+              </UniformSelect>
+              <UniformSelect aria-label={t("Pagamento")} className={campoSel} value={filtri.pagamento} onChange={(e) => imposta("pagamento", e.target.value as FiltriUscite["pagamento"])}>
                 <option value="">{t("Pagate e da pagare")}</option><option value="pagate">{t("Pagata")}</option><option value="da_pagare">{t("Da pagare")}</option>
-              </select>
-              {(["fornitore","mezzo"] as const).map(k => <select key={k} className={campoSel + " max-w-[16rem]"} aria-label={t(k === "mezzo" ? "Filtra mezzo" : "Filtra fornitore")} value={filtri[k] ?? ""} onChange={e => imposta(k, e.target.value)}>
+              </UniformSelect>
+              {(["fornitore","mezzo"] as const).map(k => <UniformSelect key={k} className={campoSel + " max-w-[16rem]"} aria-label={t(k === "mezzo" ? "Filtra mezzo" : "Filtra fornitore")} value={filtri[k] ?? ""} onChange={e => imposta(k, e.target.value)}>
                 <option value="">{t(k === "mezzo" ? "Tutti i mezzi" : "Tutti i fornitori")}</option>
                 {[...new Set(uscite.map(u => k === "mezzo" ? u.mezzi?.nome : u.suppliers?.name))].sort().map(v => v && <option key={v}>{v}</option>)}
-              </select>)}
-              <select aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
+              </UniformSelect>)}
+              <UniformSelect aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
                 <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
                 <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option><option value="nome">{t("Nome")}</option>
-              </select>
+              </UniformSelect>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -402,16 +403,16 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           {selezioneVisibile.length < selezionate.size && <span>{t("Le uscite nascoste dai filtri sono escluse.")}</span>}
           {contiPiano === undefined ? statoPiano : contiPiano ?
             <SelettoreContoPiano conti={contiPiano} etichetta={t("Assegna conto…")} disabled={applicaInBlocco.isPending} scegli={c => applicaInBlocco.mutate({ patch: assegnaConto(c) })} /> :
-          <select aria-label={t("Assegna conto di costo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { category: e.target.value } })}>
+          <UniformSelect aria-label={t("Assegna conto di costo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { category: e.target.value } })}>
             <option value="">{t("Assegna conto…")}</option>{conti.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>}
-          <select aria-label={t("Assegna mezzo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { mezzo_id: e.target.value } })}>
+          </UniformSelect>}
+          <UniformSelect aria-label={t("Assegna mezzo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { mezzo_id: e.target.value } })}>
             <option value="">{t("Assegna mezzo…")}</option>{(scelte?.mezzi ?? []).map((m) => <option key={m.id} value={m.id}>{m.targa ? `${m.nome} · ${m.targa}` : m.nome}</option>)}
-          </select>
-          <select aria-label={t("Assegna commessa")} className={`${campoSel} max-w-[13rem]`} value={bloccoCommessa} onChange={(e) => setBloccoCommessa(e.target.value)}>
+          </UniformSelect>
+          <UniformSelect aria-label={t("Assegna commessa")} className={`${campoSel} max-w-[13rem]`} value={bloccoCommessa} onChange={(e) => setBloccoCommessa(e.target.value)}>
             <option value="">{t("Assegna commessa…")}</option><option value={SENZA_COMMESSA}>{t("Costo generale (nessuna commessa)")}</option>
             {opzioniCommesse.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          </UniformSelect>
           {bloccoCommessa && <Button size="sm" className="h-8" disabled={applicaInBlocco.isPending} title={t("La commessa scelta sostituisce eventuali ripartizioni già inserite.")} onClick={() => applicaInBlocco.mutate({ patch: { order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null } })}>{t("Applica commessa")}</Button>}
           <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" onClick={() => { setSelezionate(new Set()); setBloccoCommessa(""); }}>{t("Deseleziona")}</Button>
         </div>

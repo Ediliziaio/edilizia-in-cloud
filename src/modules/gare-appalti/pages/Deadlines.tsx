@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Link,useSearchParams } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { useWorkspace } from '../WorkspaceContext';
@@ -98,12 +99,12 @@ export function DeadlinesPage() {
    {p.label} <strong>{available.filter(p.matches).length}</strong>
   </button>)}</div>
   <div className="ga-agenda-filters">
-   <select aria-label="Responsabile della scadenza" value={owner} onChange={e=>set('responsabile',e.target.value)}>
+   <UniformSelect aria-label="Responsabile della scadenza" value={owner} onChange={e=>set('responsabile',e.target.value)}>
     <option value="">Tutti i responsabili</option>{owners.map(o=><option key={o}>{o}</option>)}
-   </select>
-   <select aria-label="Tipo di scadenza" value={kind} onChange={e=>set('tipo',e.target.value)}>
+   </UniformSelect>
+   <UniformSelect aria-label="Tipo di scadenza" value={kind} onChange={e=>set('tipo',e.target.value)}>
     <option value="">Tutti i tipi</option>{kinds.map(k=><option key={k} value={k}>{displayType(k)}</option>)}
-   </select>
+   </UniformSelect>
    <label className="ga-completed-toggle"><input type="checkbox" checked={includesCompleted}
     onChange={e=>set('completate',e.target.checked?'1':'')}/>Mostra completate</label>
    {(period||owner||kind||includesCompleted)&&<button className="ga-agenda-reset" type="button" onClick={reset}>Azzera filtri</button>}

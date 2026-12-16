@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ClipboardCopy, PackageCheck, Trash2 } from "lucide-react";
@@ -263,19 +264,19 @@ function Giro({ company, ordine, mezzi = [], modifica = false, acquistiVisibili 
           <div className="grid grid-cols-2 gap-1.5">
             <div className="min-w-0 space-y-1 text-xs">
               <label htmlFor={`${formId}-mezzo`}>{tr("Mezzo")}</label>
-              <select id={`${formId}-mezzo`} className={selectClass} value={mezzo} onChange={e => {
+              <UniformSelect id={`${formId}-mezzo`} className={selectClass} value={mezzo} onChange={e => {
                 setMezzo(e.target.value); setAutista(""); setRicercaAutista("");
               }}>
                 <option value="">{tr("Scegli il mezzo")}</option>
                 {veicoli.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
-              </select>
+              </UniformSelect>
             </div>
             <div className="min-w-0 space-y-1 text-xs">
               <label htmlFor={`${formId}-autista`}>{tr("Autista")}</label>
-              <select id={`${formId}-autista`} className={selectClass} value={autista} disabled={!mezzo} onChange={e => setAutista(e.target.value)}>
+              <UniformSelect id={`${formId}-autista`} className={selectClass} value={autista} disabled={!mezzo} onChange={e => setAutista(e.target.value)}>
                 <option value="">{tr("Scegli l’autista")}</option>
                 {contesto.data?.autisti.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
-              </select>
+              </UniformSelect>
             </div>
           </div>
           {!veicoli.length && <p className="text-xs text-muted-foreground">{tr("Serve un mezzo stradale in servizio.")}</p>}
@@ -295,14 +296,14 @@ function Giro({ company, ordine, mezzi = [], modifica = false, acquistiVisibili 
             <label className="block space-y-1 text-xs">{tr("Cerca altri cantieri")}
               <Input className="h-9" placeholder={tr("Codice o indirizzo")} value={ricerca} onChange={e => setRicerca(e.target.value)} />
             </label>
-            <select aria-label={tr("Aggiungi cantiere")} className={selectClass} value="" disabled={aggiunti.length >= 14}
+            <UniformSelect aria-label={tr("Aggiungi cantiere")} className={selectClass} value="" disabled={aggiunti.length >= 14}
               onChange={e => {
                 const c = cantieri.find(c => c.id === e.target.value);
                 if (c && !commesse.includes(c.id)) setAggiunti(v => [...v, c]);
               }}>
               <option value="">{tr("Aggiungi cantiere")}</option>
               {cantieri.filter(c => !commesse.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
+            </UniformSelect>
             {contesto.isError && <p className="text-xs text-amber-800">{tr("Autisti o cantieri non disponibili.")} <button type="button" className="underline"
               onClick={() => void contesto.refetch()}>{tr("Riprova")}</button></p>}
           </div>}

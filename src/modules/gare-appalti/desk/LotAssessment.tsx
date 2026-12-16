@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FileSearch, Layers, Pencil } from 'lucide-react';
@@ -98,7 +99,7 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
   </div>}
   {guided && active && <section className="mb-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3" aria-label="Controllo guidato">
    <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm" aria-live="polite">Controllo {position + 1} di {steps.length} · {assessmentGroups.find(g => g.id === assessmentGroup(active.requirement))?.label}</strong><small className="text-muted-foreground">La navigazione non cambia l’esito.</small></div>
-   <label className="mt-3 block text-xs">Vai a un controllo<select aria-label="Vai a un controllo aperto" className="mt-1 h-10 w-full rounded border bg-white px-2 text-sm" value={active.requirement.id} onChange={e => { const step = steps.find(row => row.requirement.id === e.target.value); if (step) showStep(step); }}>{steps.map((row, index) => <option key={row.requirement.id} value={row.requirement.id}>{index + 1}. {row.requirement.description}</option>)}</select></label>
+   <label className="mt-3 block text-xs">Vai a un controllo<UniformSelect aria-label="Vai a un controllo aperto" className="mt-1 h-10 w-full rounded border bg-white px-2 text-sm" value={active.requirement.id} onChange={e => { const step = steps.find(row => row.requirement.id === e.target.value); if (step) showStep(step); }}>{steps.map((row, index) => <option key={row.requirement.id} value={row.requirement.id}>{index + 1}. {row.requirement.description}</option>)}</UniformSelect></label>
    <div className="mt-3 flex justify-between gap-2"><Button size="sm" variant="outline" disabled={position <= 0} onClick={() => showStep(steps[position - 1])}>Controllo precedente</Button><Button size="sm" variant="outline" disabled={position >= steps.length - 1} onClick={() => showStep(steps[position + 1])}>Controllo successivo</Button></div>
   </section>}
   {rows.length > 0 ? <div className="ga-assessment-rows">

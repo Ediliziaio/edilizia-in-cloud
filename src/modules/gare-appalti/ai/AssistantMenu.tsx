@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {useServiceStatus} from './useServiceStatus';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -53,7 +54,7 @@ export function AssistantMenu() {
             {cases.length ? (
               <label className="block">
                 Partecipazione
-                <select
+                <UniformSelect
                   className="mt-1 block w-full min-w-0 rounded-md border bg-background p-2"
                   value={chosen}
                   onChange={(e) => setChosen(e.target.value)}
@@ -67,7 +68,7 @@ export function AssistantMenu() {
                       </option>
                     );
                   })}
-                </select>
+                </UniformSelect>
               </label>
             ) : (
               <p>Avvia la valutazione di una gara per analizzarne i documenti.</p>

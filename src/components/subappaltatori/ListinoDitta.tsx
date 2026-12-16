@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Scheda subappaltatore → «Listino» (10/11/2026, lotto 2 di docs/piano-subappalto-computo-listino.md).
  *
@@ -186,10 +187,10 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Para
         <details className="text-sm">
           <summary className="cursor-pointer text-primary">{tr("Aggiorna i prezzi")}</summary>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <select className="rounded border bg-background p-2" aria-label={tr("Categoria")} value={tipoVariazione} onChange={e => setTipoVariazione(e.target.value)}>
+            <UniformSelect className="rounded border bg-background p-2" aria-label={tr("Categoria")} value={tipoVariazione} onChange={e => setTipoVariazione(e.target.value)}>
               <option value="">{tr("Tutte le categorie")}</option>
               {Array.from(new Set(voci.map(v=>v.tipo))).filter(Boolean).map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}
-            </select>
+            </UniformSelect>
             <label className="flex items-center gap-1">
               {daCosto ? tr("Ricarico %") : tr("Variazione") + " %"}
               <Input value={variazione} className="w-24" placeholder={daCosto ? "10" : "+5 / -10"} onChange={e => setVariazione(e.target.value)} />

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -202,15 +203,15 @@ export function ModelloOpportunita({
         </DialogDescription>
         <fieldset disabled={busy} className="space-y-4">
           <label className="block text-sm">{t("Campo da configurare")}
-            <select className="w-full border rounded-md h-10 px-2 bg-background" value={esistente} onChange={e=>scegliCampo(e.target.value)}>
+            <UniformSelect className="w-full border rounded-md h-10 px-2 bg-background" value={esistente} onChange={e=>scegliCampo(e.target.value)}>
               <option value="">{t("Aggiungi nuove domande")}</option>
               {campi.filter(c=>!regolaCampo(c).pipeline || regolaCampo(c).pipeline===pipeline).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           {!campo && <>
           <label className="block text-sm">
             {t("Modello di settore")}
-            <select
+            <UniformSelect
               className="w-full border rounded-md h-10 px-2 bg-background"
               value={modello}
               onChange={(e) => {
@@ -221,7 +222,7 @@ export function ModelloOpportunita({
               {Object.keys(modelli).map((m) => (
                 <option key={m}>{m}</option>
               ))}
-            </select>
+            </UniformSelect>
           </label>
           <div className="flex items-center justify-between gap-2 text-xs">
             <span>{scelti.length} {t("campi selezionati")}</span>
@@ -270,16 +271,16 @@ export function ModelloOpportunita({
           {campo && !campo.is_required && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={nascosto} onChange={e=>setNascosto(e.target.checked)}/>{t("Nascondi nel popup")}</label>}
           {!campo?.is_required && !nascosto && candidati.length>0 && <div className="grid gap-2 sm:grid-cols-2 text-sm">
             <label>{t("Mostra in base a")}
-              <select className="w-full border rounded-md h-10 px-2 bg-background" value={padre} onChange={e=>{setPadre(e.target.value);setRisposta("")}}>
+              <UniformSelect className="w-full border rounded-md h-10 px-2 bg-background" value={padre} onChange={e=>{setPadre(e.target.value);setRisposta("")}}>
                 <option value="">{t("Sempre")}</option>
                 {candidati.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}
-              </select>
+              </UniformSelect>
             </label>
             {padre && <label>{t("Se la risposta è")}
-              <select className="w-full border rounded-md h-10 px-2 bg-background" value={risposta} onChange={e=>setRisposta(e.target.value)}>
+              <UniformSelect className="w-full border rounded-md h-10 px-2 bg-background" value={risposta} onChange={e=>setRisposta(e.target.value)}>
                 <option value="">{t("Scegli")}</option>
                 {candidati.find(c=>c.name===padre)?.options?.map(v=><option key={v}>{v}</option>)}
-              </select>
+              </UniformSelect>
             </label>}
           </div>}
           {!campo?.is_required && pipeline && (
@@ -294,7 +295,7 @@ export function ModelloOpportunita({
           )}
           {campo?.is_required ? <p>{t("Campo obbligatorio per l’azienda")}</p> : <label className="block text-sm">
             {t("Obbligatorio nella fase")}
-            <select
+            <UniformSelect
               value={fase}
               onChange={(e) => setFase(e.target.value)}
               className="w-full border rounded-md h-10 px-2 bg-background"
@@ -305,7 +306,7 @@ export function ModelloOpportunita({
                   {f.name}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
           </label>}
         </fieldset>
         {errore && <p role="alert">{errore}</p>}

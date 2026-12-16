@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { modificaNota } from "@/lib/programmazione/modificheNota";
 import { supabase } from "@/integrations/supabase/client";
 import { useState, useRef, useEffect } from "react";
@@ -363,7 +364,7 @@ export function AnteprimaNota(
                       {d}
                     </p>
                   ))}
-                  <select
+                  <UniformSelect
                     aria-label="Cantiere"
                     className="min-w-0 rounded border p-2"
                     value={r.cantiere}
@@ -380,9 +381,9 @@ export function AnteprimaNota(
                           {x.cliente || x.descrizione} {x.codice} {x.indirizzo}
                         </option>
                       ))}
-                  </select>
+                  </UniformSelect>
                   {p.fasi?.some((f) => f.orderId === r.cantiere) && (
-                    <select
+                    <UniformSelect
                       aria-label="Lavorazione"
                       className="min-w-0 rounded border p-2"
                       value={r.faseId ?? ""}
@@ -396,7 +397,7 @@ export function AnteprimaNota(
                             {f.nome}
                           </option>
                         ))}
-                    </select>
+                    </UniformSelect>
                   )}
                   {r.cantiere === "libero" && (
                     <input

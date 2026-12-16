@@ -124,13 +124,14 @@ function useRevenueDashboard() {
         // niente cancellate, prezzo custom (override) dove c'è.
         supabase
           .from("companies")
-          .select(ADMIN_REVENUE_COMPANY_SELECT)
+          .select(ADMIN_REVENUE_COMPANY_SELECT, { count: "exact" })
           .eq("is_platform_admin_company", false)
           .is("deleted_at", null),
       ]);
 
       if (plansRes.error) throw plansRes.error;
       if (subsRes.error) throw subsRes.error;
+      if (subsRes.count !== subsRes.data?.length) throw Error("Elenco aziende incompleto");
 
       const plans = (plansRes.data ?? []) as Plan[];
       const companies = applyPlanPriceOverride((subsRes.data ?? []) as unknown as RevenueCompany[]);
@@ -190,7 +191,8 @@ function useMrrSnapshots() {
 // ─── Revenue Tab ──────────────────────────────────────────
 
 function RevenueTab() {
-  const { data, isLoading } = useRevenueDashboard();
+  const { data, isLoading, isError } = useRevenueDashboard();
+  if (isError) return <p role="alert">Ricavi per piano non disponibili. Riprova con Aggiorna.</p>;
 
   // MRR, ARR, paganti e ARPU li mostra già il riepilogo dell'hub Fatturato
   // sopra a questo tab (stessa regola di calcolo): qui non si ripetono. Anche
@@ -300,7 +302,7 @@ function RevenueTab() {
 
 function ReconciliationTab() {
   const qc = useQueryClient();
-  const { data: snapshots = [], isLoading } = useMrrSnapshots();
+  const { data: snapshots = [], isLoading, isError, refetch } = useMrrSnapshots();
 
   const syncMutation = useMutation({
     mutationFn: async () => {
@@ -319,6 +321,7 @@ function ReconciliationTab() {
       toast.success(
         `Sincronizzazione completata. Stripe: ${fmt(result.mrr_stripe / 100)} · DB: ${fmt(result.mrr_interno / 100)} · Discrepanza: ${fmt(Math.abs(disc))}`
       );
+      void qc.invalidateQueries({queryKey:["admin-fatturato-snapshot"]});
       void qc.invalidateQueries({ queryKey: ["admin", "mrr-snapshots"] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -331,14 +334,15 @@ function ReconciliationTab() {
   const discrepancyPct = latest && latest.mrr_stripe_cents > 0
     ? (discrepancyCents / latest.mrr_stripe_cents) * 100
     : 0;
-  const isAligned = discrepancyCents < 100; // < €1 diff = aligned
+  const isAligned = discrepancyCents === 0;
+  if(isError) return <p role="alert">Storico Stripe non disponibile. <button className="underline" onClick={()=>void refetch()}>Riprova</button></p>;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
-            Confronto MRR tra Stripe (fonte veritiera) e database interno
+            Confronto MRR tra Stripe e database interno
           </p>
           {latest && (
             <p className="text-xs text-muted-foreground">
@@ -362,14 +366,14 @@ function ReconciliationTab() {
           <Alert className="border-emerald-200 bg-emerald-50">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             <AlertDescription className="text-emerald-700">
-              Dati allineati — discrepanza inferiore a €1
+              Totali MRR allineati al centesimo
             </AlertDescription>
           </Alert>
         ) : (
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription>
-              Discrepanza rilevata: {fmt(discrepancyCents / 100)} ({discrepancyPct.toFixed(1)}% del MRR Stripe).
+              Discrepanza rilevata: {fmt(discrepancyCents / 100)}{latest.mrr_stripe_cents > 0 && ` (${discrepancyPct.toFixed(1)}% del MRR Stripe)`}.
               Verifica abbonamenti non sincronizzati.
             </AlertDescription>
           </Alert>
@@ -382,7 +386,7 @@ function ReconciliationTab() {
           {[
             { label: "MRR Stripe", value: fmt(latest.mrr_stripe_cents / 100), color: "text-emerald-600" },
             { label: "MRR DB Pagante", value: fmt(latest.mrr_interno_cents / 100), color: "" },
-            { label: "Discrepanza", value: fmt(discrepancyCents / 100), color: discrepancyCents > 100 ? "text-destructive" : "text-muted-foreground" },
+            { label: "Discrepanza", value: fmt(discrepancyCents / 100), color: discrepancyCents !== 0 ? "text-destructive" : "text-muted-foreground" },
             { label: "Aziende Stripe", value: latest.aziende_attive_stripe.toString(), color: "" },
           ].map((kpi) => (
             <div key={kpi.label} className="rounded-lg border p-4">
@@ -397,7 +401,7 @@ function ReconciliationTab() {
       {latest && Object.keys(latest.breakdown_per_piano ?? {}).length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Breakdown Stripe per Piano</CardTitle>
+            <CardTitle className="text-base">MRR Stripe per piano</CardTitle>
           </CardHeader>
           <CardContent>
             <table className="w-full text-sm">
@@ -412,7 +416,7 @@ function ReconciliationTab() {
                   .sort(([, a], [, b]) => b - a)
                   .map(([name, cents]) => (
                     <tr key={name} className="border-b last:border-0">
-                      <td className="py-2 font-medium">{name}</td>
+                      <td className="py-2 font-medium">{/^(sconosciuto|unknown|)$/i.test(name) ? <span className="text-amber-700">Piano non identificato · verifica associazione Stripe</span> : name}</td>
                       <td className="py-2 text-right font-mono">{fmt(cents / 100)}</td>
                     </tr>
                   ))}
@@ -429,7 +433,7 @@ function ReconciliationTab() {
             <ArrowUpDown className="h-4 w-4" />
             Storico Snapshot MRR
           </CardTitle>
-          <CardDescription>Ultimi 30 giorni di riconciliazione</CardDescription>
+          <CardDescription>Ultime 30 rilevazioni</CardDescription>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {isLoading ? (
@@ -455,7 +459,7 @@ function ReconciliationTab() {
               <tbody>
                 {snapshots.map((s) => {
                   const diff = Math.abs(s.mrr_stripe_cents - s.mrr_interno_cents);
-                  const ok = diff < 100;
+                  const ok = diff === 0;
                   return (
                     <tr key={s.data} className="border-b last:border-0">
                       <td className="px-4 py-2 font-medium">
@@ -491,15 +495,17 @@ function ReconciliationTab() {
 const MESI_IT = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"];
 
 function LTVCACTab() {
-  const { metrics, cacInputs, isLoading, salvaInputCac } = useSaasMetrics();
+  const { metrics, cacInputs, isLoading, isError, salvaInputCac } = useSaasMetrics();
   const [formAnno, setFormAnno] = useState(new Date().getFullYear());
   const [formMese, setFormMese] = useState(new Date().getMonth() + 1);
   const [formSpesa, setFormSpesa] = useState("");
   const [formNuove, setFormNuove] = useState("");
   const [formNote, setFormNote] = useState("");
 
+  if(isError) return <p role="alert">Metriche non disponibili. Usa Aggiorna per riprovare.</p>;
+  const hasCac = cacInputs.slice(0,3).some(r=>r.nuove_aziende>0);
   const ltvCacRatio = metrics.cac > 0 ? metrics.ltv / metrics.cac : 0;
-  const ratioColor =
+  const ratioColor = !ltvCacRatio ? "text-muted-foreground" :
     ltvCacRatio >= 3 ? "text-emerald-600" :
     ltvCacRatio >= 1 ? "text-yellow-600" :
     "text-destructive";
@@ -509,9 +515,9 @@ function LTVCACTab() {
     ltvCacRatio > 0 ? "Critico (<1x)" : "—";
 
   const handleSave = () => {
-    const spesaEur = parseFloat(formSpesa);
-    const nuoveN = parseInt(formNuove);
-    if (isNaN(spesaEur) || isNaN(nuoveN) || nuoveN < 0 || spesaEur < 0) {
+    const spesaEur = Number(formSpesa.replace(",", "."));
+    const nuoveN = Number(formNuove);
+    if (!/^\d+([.,]\d{1,2})?$/.test(formSpesa) || !formNuove.trim() || !Number.isSafeInteger(nuoveN) || !Number.isSafeInteger(Math.round(spesaEur*100)) || !Number.isInteger(formAnno) || formAnno<2020 || formAnno>2030 || nuoveN < 0 || spesaEur < 0) {
       toast.error("Inserisci valori numerici validi");
       return;
     }
@@ -522,8 +528,8 @@ function LTVCACTab() {
   };
 
   const kpis = [
-    { label: "LTV Medio", value: fmt(metrics.ltv), sub: "Lifetime Value stimato", color: "text-emerald-600" },
-    { label: "CAC", value: fmt(metrics.cac), sub: "Media ultimi 3 mesi", color: "text-blue-600" },
+    { label: "LTV Medio", value: fmt(metrics.ltv), sub: "Stima sui ricavi", color: "text-emerald-600" },
+    { label: "CAC", value: hasCac ? fmt(metrics.cac) : "—", sub: hasCac ? "Spesa per nuova azienda" : "Acquisizioni mancanti", color: "text-blue-600" },
     { label: "Payback Period", value: metrics.paybackPeriod > 0 ? `${metrics.paybackPeriod.toFixed(1)} mesi` : "—", sub: "Mesi per recuperare CAC", color: "" },
     { label: "LTV : CAC", value: ltvCacRatio > 0 ? `${ltvCacRatio.toFixed(1)}x` : "—", sub: ratioLabel, color: ratioColor },
   ];
@@ -533,7 +539,7 @@ function LTVCACTab() {
       <p className="text-sm text-muted-foreground">
         <span className="font-medium text-foreground">LTV</span> (valore nel tempo) è quanto incassi in media da un cliente finché resta;{" "}
         <span className="font-medium text-foreground">CAC</span> (costo di acquisizione) è quanto spendi in marketing per portarne uno nuovo.
-        Un rapporto LTV : CAC da 3 in su è sano.
+        Con zero cancellazioni la stima LTV usa 24 mesi di ricavi medi. Il CAC divide la spesa per le nuove aziende degli ultimi tre mesi registrati.
       </p>
       {/* KPI Cards */}
       {isLoading ? (
@@ -559,8 +565,8 @@ function LTVCACTab() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
             { label: "ARPU", value: `${fmt(metrics.arpu)}/mese`, sub: "Ricavo medio per azienda" },
-            { label: "Churn Rate", value: `${metrics.churnRate.toFixed(2)}%`, sub: "Tasso abbandono mensile", alert: metrics.churnRate > 5 },
-            { label: "Aziende Paganti", value: metrics.activeCompanies.toLocaleString("it-IT"), sub: "Su Stripe" },
+            { label: "Churn Rate", value: `${metrics.churnRate.toFixed(2)}%`, sub: "Stima da cancellazioni · 30 giorni", alert: metrics.churnRate > 5 },
+            { label: "Aziende Paganti", value: metrics.activeCompanies.toLocaleString("it-IT"), sub: "Nel gestionale" },
           ].map(m => (
             <div key={m.label} className="rounded-lg border p-4">
               <p className="text-xs text-muted-foreground">{m.label}</p>
@@ -575,7 +581,7 @@ function LTVCACTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Inserisci Dati Marketing</CardTitle>
-          <CardDescription>Registra spesa marketing mensile e nuove aziende per il calcolo CAC</CardDescription>
+          <CardDescription>Il salvataggio sostituisce i dati e le note del mese selezionato.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
@@ -648,7 +654,7 @@ function LTVCACTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Storico CAC per Mese</CardTitle>
-          <CardDescription>Ultimi 12 mesi · usato per calcolo CAC (media 3 mesi recenti)</CardDescription>
+          <CardDescription>Ultimi 12 mesi registrati</CardDescription>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {isLoading ? (
@@ -679,7 +685,7 @@ function LTVCACTab() {
                       <td className="px-4 py-2 font-medium">{MESI_IT[row.mese-1]} {row.anno}</td>
                       <td className="px-4 py-2 text-right font-mono">{fmt(row.spesa_marketing_cents / 100)}</td>
                       <td className="px-4 py-2 text-right">{row.nuove_aziende}</td>
-                      <td className="px-4 py-2 text-right font-mono font-medium">{cac > 0 ? fmt(cac) : "—"}</td>
+                      <td className="px-4 py-2 text-right font-mono font-medium">{row.nuove_aziende > 0 ? fmt(cac) : "—"}</td>
                       <td className="px-4 py-2 text-muted-foreground text-xs">{row.note ?? ""}</td>
                     </tr>
                   );
@@ -719,7 +725,7 @@ export default function AdminRevenueDashboard() {
   return (
     <div className="space-y-4 md:space-y-6">
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="h-auto overflow-x-auto sm:flex-wrap whitespace-nowrap [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
+        <TabsList className="h-auto max-w-full justify-start overflow-x-auto [&_svg]:hidden sm:flex-wrap whitespace-nowrap [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
           <TabsTrigger value="revenue" className="gap-2">
             <TrendingUp className="h-4 w-4" />
             Ricavi

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,7 +45,7 @@ export default function CatalogoModelli({
   return (
     <section className="space-y-2 rounded-md border p-3 text-sm">
       <div className="flex flex-wrap gap-2">
-        <select
+        <UniformSelect
           aria-label="Fonte del catalogo"
           className={stile}
           value={id}
@@ -61,7 +62,7 @@ export default function CatalogoModelli({
               {x.regione} {x.anno} · {x.nome}
             </option>
           ))}
-        </select>
+        </UniformSelect>
         <input
           aria-label="Cerca lavorazione"
           className={stile + " flex-1"}

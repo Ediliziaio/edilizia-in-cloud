@@ -1,3 +1,11 @@
+import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
+import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
+import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
+import {separaExtraKit} from "@/lib/fotovoltaico/extraKit";
+import {compattaPosaFv, disponiModuliAutomaticamente} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import {leggiKitFv} from "../../../../supabase/functions/_shared/fvKitSchede";
+import {DistintaProva,distintaProva,imponibileProva,type RigaProva} from "@/components/fotovoltaico/DistintaProva";
+import { FvKitProdotti } from "@/components/fotovoltaico/FvKitProdotti";
 import { ControlloFotovoltaico } from "@/components/fotovoltaico/ControlloFotovoltaico";
 import { analisiNelPdfFv, conAnalisiNelPdfFv } from "@/lib/fotovoltaico/analisiNelPdf";
 import { finanziamentoSelezionatoFv } from "@/lib/fotovoltaico/finanziamentoSelezionato";
@@ -152,11 +160,12 @@ import { etichettaAzimut } from "@/lib/fotovoltaico/tetto";
 import type { FvDisegnoPreventivoProps } from "@/components/fotovoltaico/FvDisegnoPreventivo";
 import FvEditorTetto from "@/components/fotovoltaico/tetto/FvEditorTetto";
 import { datiDalDisegno } from "@/lib/fotovoltaico/disegnoPreventivo";
-import { leggiDisegnoCommerciale, pannelliDaRivedere, type DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
-import { FvSceltaProgettazione } from "@/components/fotovoltaico/FvSceltaProgettazione";
+import { svgDisegnoCommerciale, leggiDisegnoCommerciale, pannelliDaRivedere, type DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+
 import { cambiaModalitaProgettazione, preventivoSenzaMappa, validaDatiTettoFv } from "../../../../supabase/functions/_shared/fvModalitaProgettazione";
 import { leggiPiano } from "../../../../supabase/functions/_shared/fvPianoTetto";
 import { aggiornaConsumiAggiuntiviFv } from "../../../../supabase/functions/_shared/fvBollette";
+import { FvLetturaRapida } from "@/components/fotovoltaico/FvLetturaRapida";
 import { FvBolletteConsumi } from "@/components/fotovoltaico/FvBolletteConsumi";
 import { FvMappaTetto } from "@/components/fotovoltaico/FvMappaTetto";
 import { spostaPinTettoFv } from "@/lib/fotovoltaico/spostaPinTetto";
@@ -205,7 +214,7 @@ import { creaModelloPreventivo, interventiDelModulo, interventoDelModulo, leggiM
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const formatEur = (n: number) =>
-  `€ ${n.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })}`;
+  Number.isFinite(n) ? `€ ${n.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })}` : "—";
 
 /** Le frasi inglesi che supabase-js usa quando il server risponde con un errore o non risponde: a chi compila non dicono niente. */
 const ERRORI_GENERICI_DEL_SERVER: Array<[RegExp, string]> = [
@@ -260,6 +269,9 @@ function campiTetto(d: WizardData) {
 // Un altro progetto sullo stesso percorso (per esempio dopo «Duplica») è un
 // wizard nuovo: senza chiave React teneva lo stato del progetto di prima. /nuovo
 // non cambia indirizzo quando crea la bozza, quindi la chiave non cambia a metà.
+import {posaMilano} from "@/components/fotovoltaico/tetto/ProvaOmbreLocale";
+const ModelloLocaleFV=lazy(()=>import("@/components/fotovoltaico/FvTemplatePreviewDialog"));
+
 export default function FotovoltaicoWizardPerProgetto() {
   const { id } = useParams<{ id?: string }>();
   const companyId = useEffectiveCompanyId();
@@ -330,15 +342,16 @@ function FotovoltaicoWizard() {
   // Restore draft da localStorage al primo render (solo per progetti nuovi
   // o quando il browser è stato chiuso a metà). Se il progetto è già firmato,
   // il draft viene scartato dal merge con progettoEsistente.
-  const draftScope = user?.id && effectiveCompanyId ? `${user.id}:${effectiveCompanyId}:${requestedModel ?? 'generale'}` : null;
+  const provaLocale=import.meta.env.DEV && !id && searchParams.get("simulazione")==="milano";
+  const draftScope = !provaLocale && user?.id && effectiveCompanyId ? `${user.id}:${effectiveCompanyId}:${requestedModel ?? 'generale'}` : null;
   const initialDraft = useMemo(() => draftScope ? loadPersistedDraft(id ?? null, draftScope) : null, [id, draftScope]);
 
-  const [step, setStep] = useState(initialDraft?.step ?? 1);
+  const [step, setStep] = useState(provaLocale || initialDraft?.step===4 ? 5 : initialDraft?.step ?? 1);
   // Merge con INITIAL: i draft salvati prima dell'aggiunta di nuovi campi
   // (prodotti_extra, sconto_tipo/valore) non li contengono → senza merge
   // `data.prodotti_extra` sarebbe undefined a runtime.
   const [data, setData] = useState<WizardData>(
-    initialDraft ? { ...INITIAL, ...initialDraft.data } : INITIAL,
+    provaLocale ? {...INITIAL,cliente_nome:"Mario",cliente_cognome:"Rossi",indirizzo:"Piazza Duca d’Aosta 1",comune:"Milano",provincia:"MI",cap:"20124",latitudine:45.4863,longitudine:9.2045,consumo_annuo_kwh:5100,...datiDalDisegno(posaMilano,500)} : initialDraft ? { ...INITIAL, ...initialDraft.data } : INITIAL,
   );
   const [progettoId, setProgettoId] = useState<string | null>(id ?? null);
   const [salvando, setSalvando] = useState(false);
@@ -511,12 +524,14 @@ function FotovoltaicoWizard() {
   // ─── Read-only mode ──────────────────────────────────────────────────────
   // Stati 'firmato' e 'annullato' sono immutabili: si può solo consultare.
   // Stato 'emesso' permette consultazione + rigenerazione PDF, no edit dati.
-  const readOnlyMode = useMemo(() => {
+  const solaLettura = useMemo(() => {
     if (!progettoEsistente) return false;
     const stato = (progettoEsistente as { stato?: string }).stato;
     return stato === "firmato" || stato === "annullato" || stato === "emesso";
   }, [progettoEsistente]);
 
+  const [distinta,setDistinta]=useState<RigaProva[]>([]);
+  const readOnlyMode=provaLocale||solaLettura;
   const readOnlyReason = useMemo(() => {
     if (!progettoEsistente) return null;
     const stato = (progettoEsistente as { stato?: string }).stato;
@@ -695,7 +710,7 @@ function FotovoltaicoWizard() {
               listino_id: null as string | null,
               descrizione: c.descrizione,
               quantita: Number(c.quantita) || 1,
-              unita_misura: c.unita_misura === "m" || c.unita_misura === "ml" ? "m" as const : "pz" as const,
+              unita_misura: unitaFv(c.unita_misura),
               prezzo_vendita: Number(c.prezzo_unitario_vendita) || 0,
               prezzo_acquisto:
                 c.prezzo_unitario_netto != null ? Number(c.prezzo_unitario_netto) : null,
@@ -879,10 +894,9 @@ function FotovoltaicoWizard() {
           return { valido: false, motivo: "Consumo annuo minimo 500 kWh" };
         return { valido: true };
       }
-      case 4: {
-        return validaDatiTettoFv(data);
-      }
       case 5: {
+        const sito = validaDatiTettoFv(data);
+        if (!sito.valido) return sito;
         const issues = problemiConfigurazioneFv(data);
         return issues.length ? { valido: false, motivo: issues[0] } : { valido: true };
       }
@@ -1096,7 +1110,7 @@ function FotovoltaicoWizard() {
       });
       if (!mountedRef.current) return;
       markSaved();
-      goTo(4, { markCompleted: true });
+      goTo(5, { markCompleted: true });
     } catch (e) {
       if (!mountedRef.current) return;
       setAutoSaveState("error");
@@ -1140,9 +1154,10 @@ function FotovoltaicoWizard() {
           return{fonte:"pvgis",ore_sole_annue_equivalenti:resa.ore,layout_analizzato:piano};
         }
         const { data: r, error } = await supabase.functions.invoke("fv-pvgis-fetch", {
-          body: { lat: coordinate.lat, lng: coordinate.lng, kwp: data.potenza_kwp },
+          body: { lat: coordinate.lat, lng: coordinate.lng, kwp: data.potenza_kwp > 0 ? data.potenza_kwp : 1 },
         });
         if (error) throw new Error(await edgeErrorMessage(error, "Dati PVGIS non disponibili"));
+        if (r?._mock) throw new Error(t("PVGIS non disponibile. Riprova o inserisci una stima tecnica manuale."));
         fonteEffettiva = "pvgis";
         return r as Record<string, unknown>;
       };
@@ -1276,30 +1291,6 @@ function FotovoltaicoWizard() {
   // «Avanti» passava alla Fase 5 senza salvare: i valori scritti a mano non
   // arrivavano al calcolo, che si fermava per le ore di sole mancanti o usava
   // quelli di un'analisi fatta prima.
-  const handleSalvaStep4 = async () => {
-    if (!progettoId || readOnlyMode) {
-      goTo(5, { markCompleted: true });
-      return;
-    }
-    setSalvando(true);
-    setAutoSaveState("saving");
-    try {
-      await aggiornaProgetto.mutateAsync({
-        id: progettoId,
-        patch: { ...campiTetto(data), perdita_ombreggiamento_pct: data.perdita_ombreggiamento_pct ?? 0 } as never,
-      });
-      if (!mountedRef.current) return;
-      markSaved();
-      goTo(5, { markCompleted: true });
-    } catch (e) {
-      if (!mountedRef.current) return;
-      setAutoSaveState("error");
-      toast.error(t("Salvataggio non riuscito: {e}", { e: String(describeError(e) ?? "") }));
-    } finally {
-      if (mountedRef.current) setSalvando(false);
-    }
-  };
-
   const handleSalvaStep5 = async (opts?: { skipNav?: boolean }) => {
     if (!progettoId) return;
     if (!opts?.skipNav) setSalvando(true);
@@ -1307,12 +1298,20 @@ function FotovoltaicoWizard() {
     try {
       const issues = problemiConfigurazioneFv(data, { pannelli, inverter, accumuli });
       if (issues.length) throw new Error(issues.join('. '));
+      if (!opts?.skipNav) {
+        const sito = validaDatiTettoFv(data);
+        if (!sito.valido) throw new Error(sito.motivo);
+      }
+      const sitoPatch = {...campiTetto(data), perdita_ombreggiamento_pct:data.perdita_ombreggiamento_pct ?? 0};
       if (localConversationalAi) {
         const expected=configurationVersionRef.current;
         const result=await atomicConfiguration.mutateAsync(fvConfigurationPayload(data, { pannelli, inverter, accumuli }, {
           companyId: effectiveCompanyId!, projectId: progettoId, updatedAt: expected?.projectId===progettoId?expected.updatedAt:'',
         }));
         configurationVersionRef.current={projectId:progettoId,updatedAt:result.updatedAt};
+        // La RPC salva già geometria e pin. Aggiorna solo i campi solari esterni alla RPC.
+        const {layout_overlay, riferimento_tetto, ...solare} = sitoPatch;
+        await aggiornaProgetto.mutateAsync({id:progettoId,patch:solare as never});
       } else {
       await aggiornaProgetto.mutateAsync({
         id: progettoId,
@@ -1330,9 +1329,9 @@ function FotovoltaicoWizard() {
           // già il suo prezzo chiavi-in-mano → azzera l'eventuale override.
           prezzo_vendita_manuale: data.kit_bundle_id ? null : data.prezzo_vendita_manuale,
           iva_aliquota: aliquotaIvaFv(data.iva_aliquota),
-          layout_overlay: data.layout_overlay,
+          ...sitoPatch,
           analisi_consumi: data.analisi_consumi ?? null,
-          riferimento_tetto: data.riferimento_tetto ?? null,
+
         } as never,
       });
 
@@ -1739,7 +1738,7 @@ function FotovoltaicoWizard() {
   // Il React Compiler non è nella build: la regola è solo del lint, e il passaggio a t() le ha fatto perdere
   // il filo su goTo. La memoizzazione a mano resta quella che funziona.
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const goPrev = useCallback(() => goTo(step - 1), [step, goTo]);
+  const goPrev = useCallback(() => goTo(step === 5 ? 3 : step - 1), [step, goTo]);
   // goNext non è memoizzato: dipende dagli handler salva* che catturano data
   // freschi a ogni render — un useCallback con deps complete forzerebbe ricreazione
   // a ogni keystroke nei form, peggiorando le performance.
@@ -1764,10 +1763,6 @@ function FotovoltaicoWizard() {
       }
       if (step === 3) {
         await handleSalvaStep3();
-        return;
-      }
-      if (step === 4) {
-        await handleSalvaStep4();
         return;
       }
       if (step === 5) {
@@ -1960,10 +1955,24 @@ function FotovoltaicoWizard() {
     }),
     [data, effectiveCompany?.name, numero, pannelli, inverter, accumuli, regoleSconto, step, completedSteps, scenarioFin, puoVedereImpresa],
   );
+  const propostaLocale=useMemo(()=>provaLocale&&data.kit_bundle_id
+    ?stimaKit(kitFvBundles.find(k=>k.id===data.kit_bundle_id),[...pannelli,...inverter,...accumuli]):[],
+    [provaLocale,data.kit_bundle_id,kitFvBundles,pannelli,inverter,accumuli]);
+  const manualeLocale=useMemo(()=>{
+    if(distinta.length)return distinta;
+    if(provaLocale && !data.kit_bundle_id && !data.pannello_id && data.numero_pannelli_scelti>0)
+      return [{nome:"Pannello fotovoltaico 500 Wp · esempio",unita:"pz",quantita:data.numero_pannelli_scelti,prezzo:150},
+        {nome:"Inverter trifase · esempio",unita:"pz",quantita:1,prezzo:1800}];
+    if(!provaLocale||data.kit_bundle_id||!data.pannello_id)return [];
+    return righeComponentiFv(data,{pannelli,inverter,accumuli}).map(r=>{
+      const articolo=[...pannelli,...inverter,...accumuli].find(a=>a.id===r.articolo_id) as {listino_family_id?:string;descrizione_estesa?:string;immagine_url?:string}|undefined;
+      return {id:articolo?.listino_family_id,nome:r.descrizione,dettaglio:articolo?.descrizione_estesa,unita:r.unita_misura,quantita:r.quantita,prezzo:r.prezzo_unitario_vendita,foto:articolo?.immagine_url,categoria:r.categoria};
+    });
+  },[distinta,provaLocale,data,pannelli,inverter,accumuli]);
   const totaleTesto = datiAnteprima.totaleDocumento != null ? formattaEuro(datiAnteprima.totaleDocumento, 2) : null;
 
   // Stato display nell'header
-  const statoHeader = readOnlyMode
+  const statoHeader = provaLocale ? t("Simulazione locale") : readOnlyMode
     ? (progettoEsistente as { stato?: string } | undefined)?.stato === "firmato"
       ? t("Firmato")
       : (progettoEsistente as { stato?: string } | undefined)?.stato === "annullato"
@@ -1979,7 +1988,7 @@ function FotovoltaicoWizard() {
     // A filo coi bordi del contenitore che scorre (<main> ha 12/24 px di spazio): barra e
     // piede fissi restano a filo, senza la fessura in cui passavano i campi.
     <div className={`preventivo-touch flex min-h-full flex-col bg-slate-50 ${BORDI_GUSCIO}`}>
-      {(step <= 4 || energySurveyOrigin(data.qualita_dati_tetto)) && <EnergyQuoteImport companyId={effectiveCompanyId} module="fotovoltaico" disabled={readOnlyMode} originId={energySurveyOrigin(data.qualita_dati_tetto)} imported={!!energySurveyOrigin(data.qualita_dati_tetto)} listino={{pannelli,inverter,accumuli}} onApply={(detail,rows,prices,selection)=>{const next=applyEnergyFvImport(data,detail,effectiveCompanyId||"",{pannelli,inverter,accumuli},selection,rows,prices);setData(next);}}/>}
+      {(step <= 5 || energySurveyOrigin(data.qualita_dati_tetto)) && <EnergyQuoteImport companyId={effectiveCompanyId} module="fotovoltaico" disabled={readOnlyMode} originId={energySurveyOrigin(data.qualita_dati_tetto)} imported={!!energySurveyOrigin(data.qualita_dati_tetto)} listino={{pannelli,inverter,accumuli}} onApply={(detail,rows,prices,selection)=>{const next=applyEnergyFvImport(data,detail,effectiveCompanyId||"",{pannelli,inverter,accumuli},selection,rows,prices);setData(next);}}/>}
       <FvPageHeader
         numero={numero ?? null}
         stato={statoHeader}
@@ -2154,6 +2163,8 @@ function FotovoltaicoWizard() {
       </AlertDialog>
 
       {/* Banner read-only (B5/F4 + Sprint3 #21: CTA azioni disponibili) */}
+      {provaLocale && effectiveCompanyId && <VerificaListinoFv azienda={effectiveCompanyId}/>}
+      {provaLocale && <div className="bg-amber-50 px-4 py-2 text-sm">Simulazione locale · Milano Centrale · geometria e dati di esempio · nessun salvataggio</div>}
       {readOnlyMode && readOnlyReason && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-8 py-3 text-sm text-amber-900 flex items-start gap-3 flex-wrap">
           <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
@@ -2193,7 +2204,7 @@ function FotovoltaicoWizard() {
         current={step}
         completed={navigableSteps}
         className={STICKY_ALTO}
-        totale={totaleTesto ? { valore: totaleTesto } : null}
+        totale={distinta.length?{valore:formatEur(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota)))}:totaleTesto ? { valore: totaleTesto } : null}
         destra={
           <>
             {/* Sotto i 1280 px non c'è la colonna: l'anteprima si apre da qui. */}
@@ -2213,7 +2224,7 @@ function FotovoltaicoWizard() {
           // si può sempre rivedere/correggere. In avanti solo verso fasi completate
           // o la fase immediatamente successiva (validazione su "Avanti" invariata).
           const isClickable =
-            n <= step || navigableSteps.has(n) || n === step + 1;
+            n <= step || navigableSteps.has(n) || n === (step === 3 ? 5 : step + 1);
           if (!isClickable) {
             toast.info(
               t("Completa la fase {step} prima di passare alla fase {n}.", { step: String(step ?? ""), n: String(n ?? "") }),
@@ -2225,7 +2236,7 @@ function FotovoltaicoWizard() {
           // il progetto), come il bottone "Avanti". Senza, saltando avanti con lo
           // stepper il progetto non veniva creato (progettoId null → "Avanti" delle
           // fasi successive falliva). Indietro / fasi già completate → goTo libero.
-          if (n === step + 1 && !navigableSteps.has(n)) {
+          if (n === (step === 3 ? 5 : step + 1) && !navigableSteps.has(n)) {
             void goNext();
           } else {
             goTo(n);
@@ -2251,7 +2262,7 @@ function FotovoltaicoWizard() {
                 ? t("Bozza visiva: cliente, impianto, righe e prezzo sono quelli del preventivo. Il documento vero è in «PDF vero».")
                 : t("Bozza visiva: il documento vero compare qui appena il progetto è salvato.")}
           >
-            {conDocumentoVero ? (
+            {provaLocale?<Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url}/></Suspense>:conDocumentoVero ? (
               <PdfVeroFotovoltaico
                 progettoId={progettoId!}
                 versione={String(lastSaveAt?.getTime() ?? 0)}
@@ -2270,29 +2281,30 @@ function FotovoltaicoWizard() {
           {step === 3 && (
             <Step3Consumi data={data} update={update} profili={profili as never} progettoId={progettoId} readOnlyMode={readOnlyMode} onIndirizzoFornitura={indirizzo=>{update("indirizzo",indirizzo);update("latitudine",null);update("longitudine",null);goTo(2);toast.info(t("Indirizzo di fornitura proposto: seleziona il risultato per confermare la posizione."));}} />
           )}
-          {step === 4 && (
-            <Step4Tetto
-              progettoId={progettoId}
-              data={data}
-              update={update}
-              analizzando={analizzandoTetto}
-              onAnalizza={handleAnalizzaTetto}
-              readOnlyMode={readOnlyMode}
-            />
-          )}
           {step === 5 && (<>
             {localConversationalAi && progettoId && !readOnlyMode && <Button type="button" variant="outline" className="mb-4 rounded-full border-orange-300" onClick={()=>setConversationOpen(true)}>{t("Apri Silvio AI · configura l’impianto")}</Button>}
             {conversationOpen && localConversationalAi && progettoId && effectiveCompanyId && !readOnlyMode && <Suspense fallback={<p role="status">{t("Apro Silvio AI…")}</p>}><FvConversationalAi companyId={effectiveCompanyId} companyName={effectiveCompany?.name??''} projectId={progettoId} numero={progettoEsistente?.numero??'Bozza locale'} data={data}
               createdAt={progettoEsistente?.created_at} projectVersion={progettoEsistente?.updated_at}
               modelTitle={intervento?.title}
               template={(modelloSalvato.snapshot?.template??fvTemplate??{}) as Record<string,unknown>}
-              catalogue={{pannelli,inverter,accumuli,kits:kitFvBundles as unknown as Array<Record<string,unknown>>,labour:tariffeFv as unknown as Array<Record<string,unknown>>,services:serviziCatalogo as unknown as Array<Record<string,unknown>>}}
+              catalogue={{pannelli,inverter,accumuli,kits:kitFvBundles as unknown as Array<Record<string,unknown>>,labour:tariffeFv.filter(tariffaOrariaFv) as unknown as Array<Record<string,unknown>>,services:serviziCatalogo as unknown as Array<Record<string,unknown>>}}
               onClose={()=>setConversationOpen(false)} onApply={next=>{setData(next);setConversationRevision(n=>n+1);setScenarioFin(null);autoCalcRequested.current=null;}}/></Suspense>}
-            <Step5Configurazione
+            {provaLocale&&effectiveCompanyId&&new URLSearchParams(location.search).has("distinta")&&<div className="mb-3">
+              {distinta.length?<><Button variant="outline" type="button" onClick={()=>setDistinta([])}>Torna alla scelta del kit</Button><DistintaProva righe={distinta} onChange={setDistinta}/></>:<Button type="button" variant="outline" onClick={async()=>{try{setDistinta(await distintaProva(effectiveCompanyId))}catch(e){toast.error(e instanceof Error?e.message:"Catalogo non disponibile")}}}>Prova manuale · 12 pannelli, inverter e accessori</Button>}
+            </div>}
+            <div hidden={!!distinta.length}><Step5Configurazione
+              sito={{progettoId,analizzando:analizzandoTetto,onAnalizza:handleAnalizzaTetto}}
+              iniziaDalTetto={provaLocale || initialDraft?.step===4}
+              provaKit={provaLocale}
               companyId={progettoEsistente?.company_id ?? effectiveCompanyId ?? undefined}
               key={`configurazione-${conversationRevision}`}
               data={data}
-              update={update}
+              update={provaLocale ? (k,v)=>setData(d=>{
+                const piano=leggiDisegnoCommerciale(d.layout_overlay);
+                if(k==="kit_bundle_id"&&v&&piano)return {...d,[k]:v,layout_overlay:cambiaModalitaProgettazione(piano,true)};
+                if(k==="numero_pannelli_scelti"&&piano&&piano.pannelli.length!==v&&typeof v==="number"&&v>0&&v<=100)return {...d,[k]:v,layout_overlay:disponiModuliAutomaticamente(piano,v)};
+                return {...d,[k]:v};
+              }) : update}
               readOnlyMode={readOnlyMode}
               pannelli={pannelli as never}
               inverter={inverter as never}
@@ -2308,7 +2320,7 @@ function FotovoltaicoWizard() {
                 autoCalcRequested.current = null; // permette retry
                 void handleCalcolaFinanziario();
               }}
-            />
+            /></div>
           </>)}
           {step === 6 && (
             <Step6Finanziario
@@ -2418,7 +2430,7 @@ export function Step1Cliente({
     <>
       <FvPanelTitle
         step={1}
-        totalSteps={TOTAL_STEPS}
+        totalSteps={TABS.length}
         title={tr("Dati del cliente")}
         subtitle={
           <>
@@ -2550,7 +2562,7 @@ export function Step1Cliente({
 // ============================================================================
 // STEP 2 — IMMOBILE
 // ============================================================================
-function Step2Immobile({
+export function Step2Immobile({
   data,
   update,
 }: {
@@ -2641,7 +2653,7 @@ function Step2Immobile({
     <>
       <FvPanelTitle
         step={2}
-        totalSteps={TOTAL_STEPS}
+        totalSteps={TABS.length}
         title={t("Immobile")}
         subtitle={
           <>
@@ -2858,16 +2870,15 @@ export function Step3Consumi({
     <>
       <FvPanelTitle
         step={3}
-        totalSteps={TOTAL_STEPS}
+        totalSteps={TABS.length}
         title={t("Consumi elettrici attuali")}
-        subtitle={t("Carica la bolletta, controlla il riepilogo e personalizza la proposta con poche scelte.")}
+        subtitle={t("Leggi i kWh dal PDF oppure inseriscili a mano. Verifica il prezzo al netto dei costi fissi.")}
       />
 
-      <FvBolletteConsumi consumoManuale={data.consumo_annuo_kwh} costoManuale={data.costo_kwh_attuale} progettoId={progettoId} value={data.analisi_consumi??null} azienda={data.cliente_tipo==="azienda"} modificabile={!readOnlyMode} onChange={a=>update("analisi_consumi",a)} onApplica={r=>{update("consumo_annuo_kwh",r.consumo);update("costo_kwh_attuale",r.costoEvitabile);}} onIndirizzo={indirizzo=>onIndirizzoFornitura?.(indirizzo)}/>
-      <FvProfiloEnergetico consumoAnnuo={data.consumo_annuo_kwh} value={data.analisi_consumi??null} azienda={data.cliente_tipo==="azienda"} modificabile={!readOnlyMode} onChange={a=>update("analisi_consumi",a)}/>
-      {!data.analisi_consumi && <details className="mb-4 rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-medium text-slate-600">{t("Tariffa e impostazioni manuali")}</summary>
+      {!data.analisi_consumi && <fieldset disabled={readOnlyMode} className="min-w-0">
+      <FvLetturaRapida onUsa={n=>update("consumo_annuo_kwh",n)} />
       <div className="mt-3 grid gap-4">
-        <FvCard title={t("Dati consumo")}>
+        <FvCard title={t("Dati per la simulazione")}>
           {/* Telefono: i campi a coppie, come al computer. */}
           <div className="grid grid-cols-2 gap-3 mb-3 max-sm:gap-2">
             <div>
@@ -2881,7 +2892,7 @@ export function Step3Consumi({
                 placeholder={t("es. 3500")}
               />
               <p className="text-xs text-slate-500 mt-1 max-md:hidden">
-                {t("Tipico residenziale: 2.500 – 4.500 kWh/anno")}
+                {t("Usa il totale degli ultimi 12 mesi.")}
               </p>
             </div>
             <div>
@@ -2903,7 +2914,7 @@ export function Step3Consumi({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
+          <details><summary className="cursor-pointer text-sm text-slate-600">{t("Tariffa e profilo")}</summary><div className="mt-3 grid grid-cols-2 gap-3 max-sm:gap-2">
             <div>
               <Label>{t("Tipo tariffa")}</Label>
               <Select
@@ -2937,10 +2948,18 @@ export function Step3Consumi({
               </Select>
             </div>
           </div>
+          </details>
         </FvCard>
 
       </div>
-      </details>}
+      </fieldset>}
+      <details open={!!data.analisi_consumi} className="my-3 rounded-xl border bg-white p-3">
+        <summary className="cursor-pointer text-sm font-medium">{t("Analisi completa · foto, più bollette e spese")}</summary>
+        {!progettoId && <p className="my-2 text-sm text-amber-800">{t("Salva cliente e immobile per caricare i documenti. Per un PDF con testo puoi usare la lettura rapida.")}</p>}
+      <FvBolletteConsumi consumoManuale={data.consumo_annuo_kwh} costoManuale={data.costo_kwh_attuale} progettoId={progettoId} value={data.analisi_consumi??null} azienda={data.cliente_tipo==="azienda"} modificabile={!readOnlyMode} onChange={a=>update("analisi_consumi",a)} onApplica={r=>{update("consumo_annuo_kwh",r.consumo);update("costo_kwh_attuale",r.costoEvitabile);}} onIndirizzo={indirizzo=>onIndirizzoFornitura?.(indirizzo)}/>
+      </details>
+      <FvProfiloEnergetico consumoAnnuo={data.consumo_annuo_kwh} value={data.analisi_consumi??null} azienda={data.cliente_tipo==="azienda"} modificabile={!readOnlyMode} onChange={a=>update("analisi_consumi",a)}/>
+
     </>
   );
 }
@@ -2949,7 +2968,7 @@ export function Step3Consumi({
 // STEP 4 — TETTO
 // ============================================================================
 export function Step4Tetto({
-  progettoId,
+  attivo=true, simulazione=false,
   data,
   update,
   analizzando,
@@ -2960,46 +2979,33 @@ export function Step4Tetto({
   data: WizardData;
   update: <K extends keyof WizardData>(k: K, v: WizardData[K]) => void;
   analizzando: boolean;
+  attivo?:boolean;
+  simulazione?:boolean;
+
   onAnalizza: (fonte?: "solar_api" | "pvgis") => void;
   readOnlyMode: boolean;
 }) {
   const t = useT();
   const senzaMappa = preventivoSenzaMappa(data.layout_overlay);
-  const [posaAperta, setPosaAperta] = useState(false);
-  const [bozzaPosa, setBozzaPosa] = useState<DisegnoCommercialeFv | null>(null);
   const pianoTetto = leggiDisegnoCommerciale(data.layout_overlay);
+
+
+
   const localitaRichiesta = useRef<string | null>(null);
   useEffect(() => {
-    if (readOnlyMode || analizzando || data.latitudine == null || data.longitudine == null) return;
+    if (simulazione || readOnlyMode || analizzando || data.latitudine == null || data.longitudine == null) return;
     const mappa=leggiDisegnoCommerciale(data.layout_overlay)?.mappa;
     const localita = `${data.riferimento_tetto?.posizione.lat??data.latitudine}:${data.riferimento_tetto?.posizione.lng??data.longitudine}:${JSON.stringify(mappa?.falde??[])}`;
     if (localitaRichiesta.current === localita) return;
     localitaRichiesta.current = localita;
     if (data.ore_sole_annue != null && data.ore_sole_annue > 0) return;
     onAnalizza("pvgis");
-  }, [senzaMappa, readOnlyMode, analizzando, data.latitudine, data.longitudine, data.riferimento_tetto, data.layout_overlay, data.ore_sole_annue, onAnalizza]);
+  }, [simulazione, senzaMappa, readOnlyMode, analizzando, data.latitudine, data.longitudine, data.riferimento_tetto, data.layout_overlay, data.ore_sole_annue, onAnalizza]);
+  const [visitato, setVisitato] = useState(attivo);
+  useEffect(()=>{if(attivo)setVisitato(true)},[attivo]);
+  if(!attivo && !visitato) return null;
   return (
     <>
-      <FvPanelTitle
-        step={4}
-        totalSteps={TOTAL_STEPS}
-        title={t("Tetto e stima solare")}
-        subtitle={t("Prepara il preventivo con o senza disegno: la mappa e il piano di posa sono facoltativi.")}
-      />
-      <FvSceltaProgettazione senzaMappa={senzaMappa} disabled={readOnlyMode || analizzando}
-        onChange={(rapido) => update("layout_overlay", cambiaModalitaProgettazione(data.layout_overlay, rapido))} />
-      {!senzaMappa&&data.latitudine!=null&&data.longitudine!=null&&<FvMappaTetto key={`${data.latitudine}:${data.longitudine}`} progettoId={progettoId} ricerca={{lat:data.latitudine,lng:data.longitudine}} indirizzo={data.indirizzo} riferimento={data.riferimento_tetto??null} piano={leggiDisegnoCommerciale(data.layout_overlay)} modificabile={!readOnlyMode} onPosizione={r=>update("riferimento_tetto",r)} onChange={p=>update("layout_overlay",p)}/>}
-      {!senzaMappa && pianoTetto?.mappa && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <p className="text-sm text-slate-600">{t("Le falde sono salvate. Puoi già disporre e ruotare i pannelli sul tetto prima di scegliere i componenti.")}</p>
-        <Button type="button" variant="outline" onClick={()=>{setBozzaPosa(pianoTetto);setPosaAperta(true);}}>{readOnlyMode?t("Visualizza pannelli sul tetto"):t("Disponi pannelli sul tetto")}</Button>
-      </div>}
-      <Dialog open={posaAperta} onOpenChange={setPosaAperta}>
-        <DialogContent className="fv-roof-dialog w-[calc(100vw-2rem)] max-w-5xl max-h-[92dvh] flex flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="shrink-0 border-b px-5 py-4"><DialogTitle>{t("Pannelli sul tetto selezionato")}</DialogTitle><DialogDescription>{t("Disponi i pannelli sulle falde tracciate. Il disegno sarà ripreso nella configurazione dell’impianto.")}</DialogDescription></DialogHeader>
-          <div className="fv-roof-dialog-content min-h-0 overflow-y-auto px-4 py-3"><FvEditorTetto value={bozzaPosa} onChange={setBozzaPosa} modulo={bozzaPosa?.modulo ?? {corto:1.134,lungo:1.762,stimato:true}} potenzaModuloW={0} quantitaIniziale={Math.max(1,data.numero_pannelli_scelti)} modificabile={!readOnlyMode} consentiCapannone={data.tipologia_immobile === "capannone" || data.archetipo === "industriale_grande"}/></div>
-          <div className="fv-roof-dialog-footer shrink-0 border-t bg-white px-5 py-3"><p className="text-sm text-slate-600">{t("{n} pannelli nel disegno",{n:bozzaPosa?.pannelli.length ?? 0})}</p><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setPosaAperta(false)}>{readOnlyMode?t("Chiudi"):t("Annulla")}</Button>{!readOnlyMode && <Button type="button" disabled={!bozzaPosa || pannelliDaRivedere(bozzaPosa).length>0} onClick={()=>{if(bozzaPosa){update("layout_overlay",bozzaPosa);setPosaAperta(false);}}}>{t("Conserva disposizione sul tetto")}</Button>}</div></div>
-        </DialogContent>
-      </Dialog>
       {senzaMappa && (
         <FvCard title={t("Stima solare senza mappa")}>
           <p className="mb-4 text-sm text-slate-600">{t("Scegli numero e modello dei pannelli nella fase Impianto. La capienza del tetto resta da verificare con il sopralluogo.")}</p>
@@ -3033,7 +3039,6 @@ export function Step4Tetto({
           </details>
         </FvCard>
       )}
-      {!senzaMappa && <p className="mb-3 text-xs text-slate-600">{t("Nella fase Impianto puoi disporre i pannelli e vedere il tetto in 2D e 3D.")}</p>}
       {!senzaMappa && <details className="mb-4 rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-medium text-slate-600">{t("Origine dei dati e opzioni della stima solare")}</summary><FvCard title={t("Sorgente dati")} className="mt-3">
         {/* Telefono: le tre sorgenti in una fila di tasselli piccoli, senza descrizioni. */}
         <div className="grid grid-cols-3 gap-3 max-sm:gap-2">
@@ -3138,7 +3143,7 @@ export function Step4Tetto({
         </FvCard>
       )}
 
-      {!senzaMappa && !leggiDisegnoCommerciale(data.layout_overlay)?.mappa && data.ore_sole_annue != null && data.ore_sole_annue > 0 && (
+      {!senzaMappa && !pianoTetto?.falde.length && data.ore_sole_annue != null && data.ore_sole_annue > 0 && (
         <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <FvKpi
             label={t("Sup. utilizzabile")}
@@ -3533,6 +3538,8 @@ export function FvScontoCard({
 }
 
 export function Step5Configurazione({
+  sito, iniziaDalTetto=false,
+  provaKit=false,
   companyId,
   data,
   update,
@@ -3551,6 +3558,9 @@ export function Step5Configurazione({
   EditorDisegno = FvEditorTetto,
 }: {
   companyId?: string;
+  sito?: Pick<Parameters<typeof Step4Tetto>[0],"progettoId"|"analizzando"|"onAnalizza">;
+  iniziaDalTetto?: boolean;
+  provaKit?:boolean;
   data: WizardData;
   update: <K extends keyof WizardData>(k: K, v: WizardData[K]) => void;
   readOnlyMode: boolean;
@@ -3572,6 +3582,9 @@ export function Step5Configurazione({
   const puoVedereImpresa = usePuoVedereImpresa();
   // Prodotti extra: ricerca live sull'INTERO listino generale (article_families).
   const [extraSearch, setExtraSearch] = useState("");
+  const [mappaAperta, setMappaAperta] = useState(false);
+  const [pinBozza,setPinBozza] = useState<WizardData["riferimento_tetto"]>(null);
+  const conCoordinate = data.latitudine != null && data.longitudine != null;
   const [disegnoAperto, setDisegnoAperto] = useState(false);
   const [disegnoBozza, setDisegnoBozza] = useState<DisegnoCommercialeFv | null>(null);
   const [geometriaInAttesa,setGeometriaInAttesa]=useState<DisegnoCommercialeFv|null>(null);
@@ -3579,17 +3592,20 @@ export function Step5Configurazione({
   const disegnoAttuale = leggiDisegnoCommerciale(data.layout_overlay);
   const daRivedereAttuali = disegnoAttuale ? pannelliDaRivedere(disegnoAttuale).length : 0;
   const articoloDisegno=pannelli.find(p=>p.id===data.pannello_id);
-  const wattDisegno = Number(articoloDisegno?.potenza_w);
+  const wattDisegno = data.kit_bundle_id ? data.potenza_kwp*1000/Math.max(1,data.numero_pannelli_scelti) : Number(articoloDisegno?.potenza_w ?? (provaKit && data.numero_pannelli_scelti>0 ? data.potenza_kwp*1000/data.numero_pannelli_scelti : 0));
   const misureCatalogo=misureModulo(articoloDisegno), misureConfermate=disegnoBozza?.modulo??disegnoAttuale?.modulo;
   const moduloDisegno=misureConfermate??misureCatalogo;
   useEffect(()=>{if(geometriaInAttesa&&wattDisegno>0&&!readOnlyMode){setDisegnoBozza({...geometriaInAttesa,modulo:misureModulo(articoloDisegno)});setGeometriaInAttesa(null);setDisegnoAperto(true);}},[geometriaInAttesa,wattDisegno,articoloDisegno,readOnlyMode]);
   const problemiDisegno = disegnoBozza ? pannelliDaRivedere(disegnoBozza) : [];
+  const posaKitValida = !!disegnoBozza?.pannelli.length && !problemiDisegno.length &&
+    disegnoBozza.pannelli.length === data.numero_pannelli_scelti && wattDisegno > 0;
   const datiDisegno = disegnoBozza && wattDisegno > 0 ? { ...data, ...datiDalDisegno(disegnoBozza, wattDisegno, data.prodotti_extra) } : data;
-  const totaleDisegno = anteprimaFotovoltaico(datiDisegno, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }).totaleDocumento;
+  const totaleDisegno = provaKit && !data.kit_bundle_id && !data.pannello_id && disegnoBozza ? (150*disegnoBozza.pannelli.length+1800)*(1+aliquotaIvaFv(data.iva_aliquota)) : anteprimaFotovoltaico(datiDisegno, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }).totaleDocumento;
   const applicaDisegno = () => {
-    if (readOnlyMode || !disegnoBozza || problemiDisegno.length || !(wattDisegno > 0)) return;
+    if ((readOnlyMode && !provaKit) || !disegnoBozza || problemiDisegno.length || !(wattDisegno > 0)) return;
     const patch = datiDalDisegno(disegnoBozza, wattDisegno, data.prodotti_extra);
     if(patch.prodotti_extra)update("prodotti_extra",patch.prodotti_extra);
+    if(pinBozza && disegnoBozza.mappa) update("riferimento_tetto",pinBozza);
     update("layout_overlay", patch.layout_overlay);
     update("numero_pannelli_scelti", patch.numero_pannelli_scelti);
     update("potenza_kwp", patch.potenza_kwp);
@@ -3603,15 +3619,20 @@ export function Step5Configurazione({
     [kitFv],
   );
   // Filtri catalogo kit (con ~100 kit servono ricerca + filtri).
+  const [soloDistinta,filtraDistinta]=useState(false);
+  const conDistinta=(k:Bundle)=>!!k.voci?.some(v=>v.family_id||v.prodotto_id);
+  const orarie=tariffeFv.filter(tariffaOrariaFv);
+  const aMisura=tariffeFv.filter(t=>!tariffaOrariaFv(t));
   const [kitSearch, setKitSearch] = useState("");
   const [kitPotenza, setKitPotenza] = useState<"all" | "s3" | "3_6" | "6_10" | "g10">("all");
   const [kitAccumulo, setKitAccumulo] = useState<"all" | "con" | "senza">("all");
-  const [kitSort, setKitSort] = useState<"nome" | "prezzo" | "potenza">("nome");
+  const [kitSort, setKitSort] = useState<"nome" | "prezzo" | "potenza" | "vicini">("vicini");
   // Catalogo kit in un popup: con ~100 kit l'elenco inline è ingestibile.
   const [kitDialogOpen, setKitDialogOpen] = useState(false);
   const kitFiltrati = useMemo(() => {
     const q = kitSearch.trim().toLowerCase();
     const arr = kitDisponibili.filter((k) => {
+      if(soloDistinta&&!conDistinta(k))return false;
       if (q && !(`${k.nome ?? ""} ${k.descrizione ?? ""}`.toLowerCase().includes(q))) return false;
       const kwp = Number(k.fv_kwp ?? 0);
       if (kitPotenza === "s3" && !(kwp <= 3)) return false;
@@ -3624,14 +3645,18 @@ export function Step5Configurazione({
       return true;
     });
     return [...arr].sort((a, b) => {
+      if(kitSort==="vicini"&&conDistinta(a)!==conDistinta(b))return conDistinta(a)?-1:1;
+      if (kitSort === "vicini" && data.potenza_kwp > 0) {
+        const distanza = (k: Bundle) => Number(k.fv_kwp) > 0 ? Math.abs(Number(k.fv_kwp) - data.potenza_kwp) : Infinity;
+        const batteria = (k: Bundle) => Math.abs(Number(k.fv_accumulo_kwh ?? 0) - (data.con_accumulo ? data.capacita_accumulo_kwh : 0));
+        const diff = distanza(a) - distanza(b) || batteria(a) - batteria(b);
+        if (diff) return diff;
+      }
       if (kitSort === "prezzo") return Number(a.prezzo_offerta ?? 0) - Number(b.prezzo_offerta ?? 0);
       if (kitSort === "potenza") return Number(a.fv_kwp ?? 0) - Number(b.fv_kwp ?? 0);
       return (a.nome ?? "").localeCompare(b.nome ?? "");
     });
-  }, [kitDisponibili, kitSearch, kitPotenza, kitAccumulo, kitSort]);
-  const [modalitaOfferta, setModalitaOfferta] = useState<"kit" | "manuale">(
-    data.kit_bundle_id ? "kit" : "manuale",
-  );
+  }, [soloDistinta, kitDisponibili, kitSearch, kitPotenza, kitAccumulo, kitSort, data.potenza_kwp, data.con_accumulo, data.capacita_accumulo_kwh]);
   // La potenza dell'impianto (kWp) = moduli × watt del modello (540 W se non ne è scelto uno), e si
   // ricalcola quando chi compila cambia il numero di moduli o il modello. Prima era un effetto che
   // partiva anche alla riapertura del progetto: se il catalogo dei pannelli arrivava dopo i componenti
@@ -3646,20 +3671,48 @@ export function Step5Configurazione({
   // Configurazione prima del kit: «Rimuovi» la ripristina (prima restavano
   // potenza e accumulo del kit).
   const primaDelKit = useRef<{
+    conDisegno: boolean;
+    manodopera_righe: WizardData["manodopera_righe"];
+    servizi_righe: WizardData["servizi_righe"];
+    prezzo_vendita_manuale: WizardData["prezzo_vendita_manuale"];
     potenza_kwp: number;
     numero_pannelli_scelti: number;
     con_accumulo: boolean;
     capacita_accumulo_kwh: number;
   } | null>(null);
-  const applicaKit = (k: Bundle) => {
+  const [conflittoKit,conflitto]=useState<{kit:Bundle;quantita?:number;inclusi:WizardData["prodotti_extra"];rimasti:WizardData["prodotti_extra"]}|null>(null);
+  const [kitInCaricamento,caricaKit]=useState(false);
+  const confermaKit=async(k:Bundle)=>{
+    if(kitInCaricamento)return;
+    caricaKit(true);
+    try{
+      const voci=companyId?await leggiKitFv(supabase,companyId,k.id):[];
+      const moduli=voci.filter(v=>/\b(pannell[oi]|modul[oi]|titan)\b/i.test(v.nome)&&/\d{3}\s*w(p)?\b/i.test(v.nome));
+      const quantita=moduli.reduce((n,v)=>n+Number(v.quantita),0);
+      const suggeriti=!voci.length?stimaKit(k,pannelli)[0]:undefined;
+      const n=Number.isSafeInteger(quantita)&&quantita>0?quantita:suggeriti?.id?suggeriti.quantita:undefined;
+      const verifica=separaExtraKit(data.prodotti_extra,voci);
+      if(verifica.inclusi.length){conflitto({kit:k,quantita:n,...verifica});setKitDialogOpen(false);return}
+      applicaKit(k,n);
+      setKitDialogOpen(false);
+      cambiaFase(1);
+    }catch{toast.error(tr("Verifica del kit non riuscita. Riprova senza modificare la configurazione."))}
+    finally{caricaKit(false)}
+  };
+  const applicaKit = (k: Bundle,quantita?:number) => {
     if (!data.kit_bundle_id) {
       primaDelKit.current = {
+        conDisegno: !!leggiDisegnoCommerciale(data.layout_overlay),
+        manodopera_righe: data.manodopera_righe,
+        servizi_righe: data.servizi_righe,
+        prezzo_vendita_manuale: data.prezzo_vendita_manuale,
         potenza_kwp: data.potenza_kwp,
         numero_pannelli_scelti: data.numero_pannelli_scelti,
         con_accumulo: data.con_accumulo,
         capacita_accumulo_kwh: data.capacita_accumulo_kwh,
       };
     }
+    setDisegnoBozza(null);
     update("kit_bundle_id", k.id);
     update("kit_nome", k.nome);
     update("kit_prezzo", k.prezzo_offerta ?? null);
@@ -3667,7 +3720,7 @@ export function Step5Configurazione({
       update("potenza_kwp", Number(k.fv_kwp));
       // Moduli dalla potenza del pannello scelto; 540 W solo se non ce n'è uno.
       const wpPannello = Number(pannelli.find((p) => p.id === data.pannello_id)?.potenza_w) || 540;
-      update("numero_pannelli_scelti", Math.max(1, Math.round((Number(k.fv_kwp) * 1000) / wpPannello)));
+      update("numero_pannelli_scelti", quantita??Math.max(1, Math.round((Number(k.fv_kwp) * 1000) / wpPannello)));
     }
     const acc = Number(k.fv_accumulo_kwh ?? 0);
     update("con_accumulo", acc > 0);
@@ -3680,6 +3733,7 @@ export function Step5Configurazione({
   };
 
   const rimuoviKit = () => {
+    setDisegnoBozza(null);
     update("kit_bundle_id", null);
     update("kit_nome", null);
     update("kit_prezzo", null);
@@ -3689,21 +3743,29 @@ export function Step5Configurazione({
       update("numero_pannelli_scelti", prima.numero_pannelli_scelti);
       update("con_accumulo", prima.con_accumulo);
       update("capacita_accumulo_kwh", prima.capacita_accumulo_kwh);
+      update("manodopera_righe", prima.manodopera_righe);
+      update("servizi_righe", prima.servizi_righe);
+      update("prezzo_vendita_manuale", prima.prezzo_vendita_manuale);
+      if (prima.conDisegno && preventivoSenzaMappa(data.layout_overlay) && data.layout_overlay.piano_precedente) {
+        update("layout_overlay", cambiaModalitaProgettazione(data.layout_overlay, false));
+      }
       primaDelKit.current = null;
     } else {
       // Dopo una ricarica la configurazione di prima non c'è più: la potenza torna moduli × watt, non resta quella del kit.
       update("potenza_kwp", potenzaDaModuli(data.numero_pannelli_scelti, data.pannello_id));
     }
   };
-  const { data: listinoExtra = [] } = useListinoPerFv(extraSearch);
+  const { data: listinoExtra = [], isFetching: cercaExtra, isError: erroreExtra, refetch: riprovaExtra } = useListinoPerFv(extraSearch);
 
-  const aggiungiExtra = (l: { id: string; nome: string | null; descrizione: string | null; prezzo: number | null; prezzo_acquisto: number | null }) => {
+  const aggiungiExtra = (l: { testoPdf?:string|null; unita?:string|null; id: string; nome: string | null; descrizione: string | null; prezzo: number | null; prezzo_acquisto: number | null }) => {
+    if (data.prodotti_extra.some(ex => ex.listino_id === l.id)) return;
     update("prodotti_extra", [
       ...data.prodotti_extra,
       {
         uid: crypto.randomUUID(),
         listino_id: l.id,
-        descrizione: l.nome || l.descrizione || "Prodotto listino",
+        descrizione: testoListino(l.nome,l.testoPdf ?? l.descrizione) || "Prodotto listino",
+        unita_misura: unitaFv(l.unita),
         quantita: 1,
         prezzo_vendita: l.prezzo ?? 0,
         prezzo_acquisto: l.prezzo_acquisto,
@@ -3748,7 +3810,7 @@ export function Step5Configurazione({
       ...data.manodopera_righe,
       {
         tariffa_id: t.id,
-        descrizione: `${t.nome} — impianto ${data.potenza_kwp} kWp`,
+        descrizione: `${testoListino(t.nome,t.descrizione)}`,
         ore: oreDefaultManodopera(),
         tariffa_oraria_netta: Number(t.prezzo_costo),
         tariffa_oraria_vendita: Number(t.prezzo_vendita),
@@ -3830,19 +3892,34 @@ export function Step5Configurazione({
     pannelloSelStringhe ? Number((pannelloSelStringhe as { potenza_w?: number }).potenza_w) || 540 : 540,
   );
 
+  const [faseImpianto,mostraFase]=useState(iniziaDalTetto ? 2 : 0);
+  const passi=["Kit o manuale","Prodotti","Posa sul tetto","Prezzo e IVA"];
+  const apriPianoPosa = (confermato?:DisegnoCommercialeFv, mappa=false) => {
+    if(!confermato) setPinBozza(data.riferimento_tetto ?? null);
+    setMappaAperta(mappa);
+
+    const ripreso = confermato ?? leggiDisegnoCommerciale(cambiaModalitaProgettazione(data.layout_overlay, false)) ?? geometriaInAttesa;
+    const ridisponi = ripreso && (data.kit_bundle_id || (confermato && !ripreso.pannelli.length)) && ripreso.pannelli.length !== data.numero_pannelli_scelti;
+    setDisegnoBozza(ridisponi ? disponiModuliAutomaticamente(ripreso,data.numero_pannelli_scelti) : ripreso);
+    setDisegnoAperto(true);
+  };
+  const cambiaFase=(i:number)=>{
+    mostraFase(i);
+    requestAnimationFrame(()=>document.getElementById("fv-passi-impianto")?.scrollIntoView?.({block:"start"}));
+  };
   return (
     <>
-      <FvPanelTitle
-        step={5}
-        totalSteps={TOTAL_STEPS}
-        title={tr("Configurazione impianto")}
-        subtitle={
-          <>
-            {tr("Dimensionamento via")} <strong>{tr("motore PVGIS + algoritmo accumulo")}</strong>{tr(". Modificabile dal venditore.")}
-          </>
-        }
-      />
-
+      <div id="fv-passi-impianto" className="mb-4 scroll-mt-24 rounded-xl border bg-white p-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{data.kit_nome||tr("Impianto su misura")}</h2>
+          {faseImpianto<2 && (!readOnlyMode||provaKit||disegnoAttuale) && <Button type="button" className="ml-auto" size="sm" variant="outline" onClick={()=>apriPianoPosa(undefined,conCoordinate && !disegnoAttuale)}>{tr("Tetto e pannelli")}</Button>}
+          <span className="text-sm font-medium text-emerald-800">{data.potenza_kwp} kWp · {data.con_accumulo?data.capacita_accumulo_kwh+" kWh":tr("Senza accumulo")}</span>
+        </div>
+        <nav className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 sm:grid-cols-4">
+          {passi.map((nome,i)=><button type="button" key={nome} aria-current={faseImpianto===i?"step":undefined} onClick={()=>cambiaFase(i)} className={"rounded-md px-2 py-2 text-sm font-medium "+(faseImpianto===i?"bg-emerald-800 text-white":"text-slate-700 hover:bg-white")}>{i+1}. {tr(nome)}</button>)}
+        </nav>
+      </div>
+      <div hidden={faseImpianto!==0}>
       {/* Catalogo FV vuoto: il listino non è ancora stato collegato al
           preventivatore (0 pannelli e 0 inverter in articoli_native). */}
       {catalogoFvVuoto && (
@@ -3862,52 +3939,10 @@ export function Step5Configurazione({
       )}
 
       {/* ── Composizione offerta: scelta esplicita Kit pronto vs manuale ── */}
-      {kitDisponibili.length > 0 && (
+      {(kitDisponibili.length > 0 || data.kit_bundle_id) && (
         <div className="mb-4">
-          <FvCard title={tr("Composizione offerta")}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={readOnlyMode}
-                onClick={() => { setModalitaOfferta("kit"); if (!data.kit_bundle_id) setKitDialogOpen(true); }}
-                className={`text-left rounded-xl border-2 p-4 transition-all ${
-                  modalitaOfferta === "kit"
-                    ? "border-orange-400 bg-orange-50 shadow-sm"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-2 font-semibold text-slate-900">
-                  <Zap className={`h-4 w-4 ${modalitaOfferta === "kit" ? "text-orange-500" : "text-slate-400"}`} />
-                  {tr("Kit pronti dal listino")}
-                  <span className="ml-auto text-[11px] font-bold text-orange-600 bg-orange-100 rounded-full px-2 py-0.5">
-                    {kitDisponibili.length}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">{tr("Potenza, accumulo e prezzo già impostati: un click e l'offerta è pronta.")}</p>
-              </button>
-              <button
-                type="button"
-                disabled={readOnlyMode}
-                onClick={() => {
-                  setModalitaOfferta("manuale");
-                  if (data.kit_bundle_id) rimuoviKit();
-                }}
-                className={`text-left rounded-xl border-2 p-4 transition-all ${
-                  modalitaOfferta === "manuale"
-                    ? "border-orange-400 bg-orange-50 shadow-sm"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-              >
-                <div className="flex items-center gap-2 font-semibold text-slate-900">
-                  <Wrench className={`h-4 w-4 ${modalitaOfferta === "manuale" ? "text-orange-500" : "text-slate-400"}`} />
-                  {tr("Configurazione manuale")}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">{tr("Scegli pannello, inverter e accumulo dal catalogo: la potenza si calcola dai moduli.")}</p>
-              </button>
-            </div>
-
-            {modalitaOfferta === "kit" && (
-              <div className="mt-4">
+          <FvCard title={tr("Come vuoi comporre l’impianto?")}>
+            <div className="space-y-3">
                 {data.kit_bundle_id ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4">
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
@@ -3923,11 +3958,11 @@ export function Step5Configurazione({
                           </span>
                         )}
                         {data.kit_prezzo != null && (
-                          <span className="text-[11px] font-bold text-emerald-700">{formatEur(data.kit_prezzo)} + IVA</span>
+                          <span className="text-[11px] font-bold text-emerald-700">{formattaEuro(data.kit_prezzo,2)} + IVA</span>
                         )}
                       </div>
                     </div>
-                    {!readOnlyMode && (
+                    {(!readOnlyMode || provaKit) && (
                       <div className="flex shrink-0 gap-2">
                         <button
                           type="button"
@@ -3936,35 +3971,42 @@ export function Step5Configurazione({
                         >
                           {tr("Cambia kit")}
                         </button>
-                        <button
-                          type="button"
-                          onClick={rimuoviKit}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 hover:border-red-300 hover:text-red-600"
-                        >
-                          {tr("Rimuovi")}
+                        <button type="button" onClick={()=>{rimuoviKit();cambiaFase(1)}} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold">
+                          {primaDelKit.current ? tr("Ripristina configurazione manuale") : tr("Passa alla configurazione manuale")}
                         </button>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={readOnlyMode}
-                    onClick={() => setKitDialogOpen(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/50 px-4 py-6 text-sm font-semibold text-orange-700 transition-colors hover:bg-orange-50 disabled:opacity-50"
-                  >
-                    <Zap className="h-4 w-4" />
-                    {tr("Sfoglia i")} {kitDisponibili.length} {tr("kit disponibili")}
-                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex-1 min-w-48">
+                      <p className="font-semibold">{tr("Configurazione manuale")}</p>
+                      <p className="text-xs text-muted-foreground">{tr("Scegli i singoli prodotti oppure parti da un kit a prezzo definito.")}</p>
+                    </div>
+                    <Button type="button" disabled={readOnlyMode && !provaKit} onClick={() => setKitDialogOpen(true)}>
+                      {tr("Scegli un kit")} · {kitDisponibili.length}
+                    </Button>
+                  </div>
                 )}
+                {data.kit_bundle_id && <p className="text-xs text-muted-foreground">{tr("Il prezzo include manodopera e pratiche. Puoi aggiungere prodotti extra e applicare uno sconto.")}</p>}
 
+                <Dialog open={!!conflittoKit} onOpenChange={v=>{if(!v)conflitto(null)}}>
+                  <DialogContent>
+                    <DialogHeader><DialogTitle>Prodotti già inclusi nel kit</DialogTitle>
+                    <DialogDescription>Queste quantità sono già comprese nel prezzo del kit. Le altre voci restano nel preventivo.</DialogDescription></DialogHeader>
+                    {conflittoKit&&<><ul>{conflittoKit.inclusi.map((v,i)=><li className="border-b py-2 text-sm" key={i}>{v.quantita} × {v.descrizione} · {formatEur(v.prezzo_vendita*v.quantita)} + IVA</li>)}</ul>
+                    <Button type="button" onClick={()=>{applicaKit(conflittoKit.kit,conflittoKit.quantita);update("prodotti_extra",conflittoKit.rimasti);conflitto(null);cambiaFase(1)}}>Usa il kit senza doppioni</Button>
+                    <Button type="button" variant="outline" onClick={()=>{applicaKit(conflittoKit.kit,conflittoKit.quantita);conflitto(null);cambiaFase(1)}}>Mantieni come quantità aggiuntive</Button>
+                    <Button type="button" variant="ghost" onClick={()=>conflitto(null)}>Annulla</Button></>}
+                  </DialogContent>
+                </Dialog>
                 {/* Popup catalogo kit: filtri + griglia. Un click applica e chiude. */}
-                <Dialog open={kitDialogOpen} onOpenChange={setKitDialogOpen}>
+                <Dialog open={kitDialogOpen} onOpenChange={v=>{if(!kitInCaricamento)setKitDialogOpen(v)}}>
                   <DialogContent className="flex max-h-[85vh] max-w-4xl flex-col">
                     <DialogHeader>
                       <DialogTitle>{tr("Scegli un kit pronto")}</DialogTitle>
                       <DialogDescription>
-                        {tr("Potenza, accumulo e prezzo sono già impostati: un click e l'offerta è pronta.")}
+                        {tr("Il kit sostituisce prezzo manuale, manodopera e servizi. Puoi ripristinarli prima di uscire da questa fase.")}
                       </DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-wrap items-center gap-2">
@@ -3988,12 +4030,19 @@ export function Step5Configurazione({
                         <option value="senza">{tr("Senza accumulo")}</option>
                       </UniformSelect>
                       <UniformSelect value={kitSort} onChange={(e) => setKitSort(e.target.value as typeof kitSort)} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+                        <option value="vicini">{data.potenza_kwp > 0 ? tr("Più vicini all’impianto") : tr("Ordine iniziale")}</option>
                         <option value="nome">{tr("Ordina: nome")}</option>
                         <option value="prezzo">{tr("Ordina: prezzo")}</option>
                         <option value="potenza">{tr("Ordina: potenza")}</option>
                       </UniformSelect>
                     </div>
-                    <p className="text-[11px] text-slate-400">{tr("{n} di {n2} kit", { n: kitFiltrati.length, n2: kitDisponibili.length })}</p>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                      <label className="flex items-center gap-1"><input type="checkbox" checked={soloDistinta} onChange={e=>filtraDistinta(e.target.checked)}/> Solo con prodotti ({kitDisponibili.filter(conDistinta).length})</label>
+                      <span>{tr("{n} di {n2} kit", { n: kitFiltrati.length, n2: kitDisponibili.length })}
+                        {kitSort === "vicini" && data.potenza_kwp > 0 && <> · {tr("Prima con prodotti, poi per potenza e accumulo")} · {data.potenza_kwp} kWp / {data.con_accumulo ? data.capacita_accumulo_kwh : 0} kWh</>}
+                      </span>
+                      {(soloDistinta || kitSearch || kitPotenza !== "all" || kitAccumulo !== "all") && <button type="button" className="shrink-0 font-medium text-blue-700" onClick={()=>{filtraDistinta(false); setKitSearch(""); setKitPotenza("all"); setKitAccumulo("all");}}>{tr("Azzera filtri")}</button>}
+                    </div>
                     <div className="-mx-1 overflow-y-auto px-1">
                       {kitFiltrati.length === 0 ? (
                         <p className="py-10 text-center text-sm text-slate-500">{tr("Nessun kit corrisponde ai filtri.")}</p>
@@ -4005,8 +4054,8 @@ export function Step5Configurazione({
                               <button
                                 key={k.id}
                                 type="button"
-                                disabled={readOnlyMode}
-                                onClick={() => { applicaKit(k); setKitDialogOpen(false); }}
+                                disabled={kitInCaricamento||(readOnlyMode && !provaKit)}
+                                onClick={() => void confermaKit(k)}
                                 className={`relative text-left rounded-xl border-2 p-4 transition-all ${
                                   selected
                                     ? "border-emerald-400 bg-emerald-50 shadow-md"
@@ -4017,6 +4066,7 @@ export function Step5Configurazione({
                                   <CheckCircle2 className="absolute right-3 top-3 h-5 w-5 text-emerald-600" />
                                 )}
                                 <p className="pr-6 text-sm font-semibold text-slate-900">{k.nome}</p>
+                                <span className={conDistinta(k)?"text-xs text-emerald-700":"text-xs text-amber-800"}>{conDistinta(k)?"Distinta prodotti disponibile":k.descrizione?.match(/^\d+ pannelli/i)?"Composizione da verificare":"Solo prezzo · nessun prodotto collegato"}</span>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                                     {Number(k.fv_kwp).toLocaleString(intlCampo())} kWp
@@ -4042,124 +4092,17 @@ export function Step5Configurazione({
                     </div>
                   </DialogContent>
                 </Dialog>
-              </div>
-            )}
-
-            {modalitaOfferta === "manuale" && (
-              <p className="text-xs text-muted-foreground mt-3">
-                {tr("Componi l'impianto con le sezioni qui sotto: pannello, inverter, accumulo e servizi. La potenza si aggiorna dal numero di moduli scelti.")}
-              </p>
-            )}
+            </div>
           </FvCard>
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <FvKpi label={tr("Potenza")} value={data.potenza_kwp.toFixed(2)} unit="kWp" variant="orange" />
-        <FvKpi
-          label={tr("Pannelli")}
-          value={
-            data.numero_pannelli_scelti > 0
-              ? `${data.numero_pannelli_scelti} × ${Math.round((data.potenza_kwp * 1000) / data.numero_pannelli_scelti)}`
-              : `${data.numero_pannelli_scelti} × —`
-          }
-          unit="Wp"
-        />
-        <FvKpi
-          label={tr("Accumulo")}
-          value={data.con_accumulo ? data.capacita_accumulo_kwh : 0}
-          unit="kWh"
-        />
-        <FvKpi
-          label={tr("Producibilità")}
-          value={stimaProducibilita > 0 ? stimaProducibilita.toFixed(0) : "—"}
-          unit="kWh/a"
-          variant="green"
-        />
+      {!data.kit_bundle_id&&<Button type="button" variant="outline" onClick={()=>cambiaFase(1)}>Configura a mano · pannelli, inverter e accumulo</Button>}
       </div>
-
-      <FvSuggerimentoPannelli data={data} pannelli={pannelli} modificabile={!readOnlyMode}
-        onApplica={patch=>{update("numero_pannelli_scelti",patch.numero_pannelli_scelti);update("potenza_kwp",patch.potenza_kwp);}}/>
-      {!data.kit_bundle_id&&<FvScenariEnergia data={data} listino={{pannelli,inverter,accumuli}} regoleSconto={regoleDisegno} modificabile={!readOnlyMode} onLayout={p=>update("layout_overlay",p)} onScenario={patch=>{(Object.keys(patch) as Array<keyof typeof patch>).forEach(k=>update(k,patch[k] as never));}}/>}
-      <FvCard title={tr("Simulatore del tetto · 2D e 3D (facoltativo)")} className="mb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
-            {leggiDisegnoCommerciale(data.layout_overlay)
-              ? tr("{n} pannelli nel disegno, collegati alla configurazione e al PDF.", { n: leggiDisegnoCommerciale(data.layout_overlay)!.pannelli.length })
-              : tr("Disegna le falde in 2D, controlla la posa in 3D oppure importa il rilievo del cliente. Quantità e potenza seguono la disposizione confermata.")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={!!data.kit_bundle_id || (readOnlyMode && !leggiDisegnoCommerciale(data.layout_overlay))}
-              onClick={() => { const ripreso = leggiDisegnoCommerciale(cambiaModalitaProgettazione(data.layout_overlay, false)); setDisegnoBozza(ripreso ?? geometriaInAttesa); setDisegnoAperto(true); }}>
-              {leggiDisegnoCommerciale(data.layout_overlay) ? readOnlyMode ? tr("Visualizza disposizione pannelli") : tr("Modifica disposizione pannelli") : tr("Disegna il tetto")}
-            </Button>
-            {leggiDisegnoCommerciale(data.layout_overlay) && !readOnlyMode && <Button type="button" variant="ghost" size="sm" onClick={() => update("layout_overlay", cambiaModalitaProgettazione(data.layout_overlay, true))}>{tr("Escludi il disegno dal PDF")}</Button>}
-          </div>
-        </div>
-        {!!daRivedereAttuali && <p role="alert" className="mt-2 text-xs text-amber-700">{tr("{daRivedereAttuali} pannelli da riposizionare dopo le modifiche. Apri il disegno prima di salvare o generare il PDF.", { daRivedereAttuali: String(daRivedereAttuali ?? "") })}</p>}
-        {!data.pannello_id && <p className="mt-2 text-[11px] text-slate-400">{tr("Puoi preparare ora il tetto con dimensioni indicative. Seleziona poi il pannello dal listino per confermare potenza, quantità e prezzo.")}</p>}
-        {data.kit_bundle_id && <p className="mt-2 text-[11px] text-slate-400">{tr("Il kit mantiene le proprie quantità: passa alla configurazione a componenti per usare il disegno modificabile.")}</p>}
-      </FvCard>
-      <Dialog open={disegnoAperto} onOpenChange={setDisegnoAperto}>
-        <DialogContent className="fv-roof-dialog w-[calc(100vw-2rem)] max-w-5xl max-h-[92dvh] flex flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="px-5 py-4 border-b shrink-0"><DialogTitle>{tr("Piano di posa dei pannelli")}</DialogTitle><DialogDescription>{tr("Controlla disposizione e totale, poi usa il disegno nel preventivo. Annulla mantiene la configurazione precedente.")}</DialogDescription></DialogHeader>
-          <div className="fv-roof-dialog-content min-h-0 overflow-y-auto px-4 py-3">
-          <EditorDisegno
-            companyId={companyId}
-            consentiCapannone={data.tipologia_immobile === "capannone" || data.archetipo === "industriale_grande"}
-            value={disegnoBozza}
-            modulo={moduloDisegno}
-            potenzaModuloW={wattDisegno>0?wattDisegno:0}
-            nomeModulo={String(pannelli.find(p => p.id === data.pannello_id)?.descrizione || tr("Scegli il pannello dal listino"))}
-            localita={data.latitudine!=null&&data.longitudine!=null?{lat:data.latitudine,lng:data.longitudine}:null}
-            riepilogoProposta={p=>{if(!(wattDisegno>0))return{kwp:0,totale:null};const d={...data,...datiDalDisegno(p,wattDisegno,data.prodotti_extra)};return{kwp:d.potenza_kwp,totale:anteprimaFotovoltaico(d,{listino:{pannelli,inverter,accumuli},regoleSconto:regoleDisegno,impiantoConfigurato:true}).totaleDocumento??null};}}
-            quantitaIniziale={data.numero_pannelli_scelti}
-            modificabile={!readOnlyMode}
-            onChange={setDisegnoBozza} />
-          </div>
-          <div className="fv-roof-dialog-footer shrink-0 border-t bg-white px-5 py-3">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500" aria-label={tr("Riepilogo disposizione")}>
-              <span><strong className="text-slate-900">{disegnoBozza?.pannelli.length ?? 0}</strong> {tr("pannelli")}</span>
-              <span><strong className="text-slate-900">{disegnoBozza && wattDisegno>0 ? formatDecimalIT(datiDisegno.potenza_kwp) : tr("Da definire")}</strong> kWp</span>
-              <span>{tr("Totale IVA inclusa")} <strong className="text-slate-900">{disegnoBozza && wattDisegno>0 && totaleDisegno != null ? formattaEuro(totaleDisegno, 2) : tr("Da calcolare dopo la scelta del pannello")}</strong></span>
-            </div>
-            {data.prezzo_vendita_manuale != null && data.prezzo_vendita_manuale > 0 && <p className="text-[11px] text-slate-500 mt-1">{tr("È mantenuto il prezzo a corpo della configurazione.")}</p>}
-            {!!problemiDisegno.length && <p role="alert" className="text-xs text-amber-700 mt-2">{tr("Riposiziona {n} pannelli evidenziati prima di usare la disposizione.", { n: problemiDisegno.length })}</p>}
-            <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setDisegnoAperto(false)}>{readOnlyMode ? tr("Chiudi disposizione") : tr("Annulla")}</Button>
-              {!readOnlyMode && (wattDisegno>0?<Button type="button" disabled={!disegnoBozza?.pannelli.length || problemiDisegno.length > 0} onClick={applicaDisegno}>{tr("Usa disposizione nel preventivo")}</Button>:<Button type="button" disabled={!disegnoBozza} onClick={()=>{if(disegnoBozza)update("layout_overlay",disegnoBozza);setGeometriaInAttesa(disegnoBozza);setDisegnoAperto(false);window.setTimeout(()=>document.getElementById("fv-modello-pannello")?.focus(),0);}}>{tr("Conserva il disegno e scegli il pannello")}</Button>)}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-      {!preventivoSenzaMappa(data.layout_overlay) && leggiPiano(data.layout_overlay) && data.latitudine != null && data.longitudine != null && <FvPianoTetto lat={data.latitudine} lng={data.longitudine} moduli={data.numero_pannelli_scelti} kwp={data.potenza_kwp} piano={leggiPiano(data.layout_overlay)} onChange={p => update("layout_overlay", p)} modificabile={!readOnlyMode} modulo={misureModulo(pannelli.find(p => p.id === data.pannello_id))} />}
-
-      {!leggiDisegnoCommerciale(data.layout_overlay) && <FvDimensionamentoStringhe numeroModuli={data.numero_pannelli_scelti} modulo={moduloSpecStringhe} className="mb-4" />}
-
-      <div className="mb-4">
-        <FvCallout
-          variant={readinessVariant}
-          title={tr("Controllo operativo prima dell'offerta")}
-          action={<FvChip variant={readiness.status === "ready" ? "green" : readiness.status === "review" ? "yellow" : "red"}>{readiness.score}/100</FvChip>}
-        >
-          <div className="space-y-2">
-            <p>
-              <strong>{readinessLabel}</strong>: {readiness.nextAction}
-            </p>
-            {readiness.issues.length > 0 && (
-              <ul className="grid gap-1 text-xs md:grid-cols-2">
-                {readiness.issues.slice(0, 6).map((issue) => (
-                  <li key={issue.code} className="rounded-md bg-white/60 px-2 py-1">
-                    {issue.message}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </FvCallout>
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-4">
-        <FvCard title={tr("Dimensionamento")}>
+      <div hidden={faseImpianto!==1}>
+      {data.kit_bundle_id && companyId && <FvKitProdotti azienda={companyId} kit={data.kit_bundle_id} stima={stimaKit(kitFv.find(k=>k.id===data.kit_bundle_id),[...pannelli,...inverter,...accumuli])}/>}
+      <div className={data.kit_bundle_id ? "hidden" : "grid lg:grid-cols-2 gap-4"}>
+        <FvCard title={tr("Quantità e capacità")}>
           <div className="space-y-4">
             {data.kit_bundle_id && (
               <FvCallout variant="info" title={tr("Definito dal kit")}>
@@ -4172,7 +4115,7 @@ export function Step5Configurazione({
                 <Label htmlFor="fv-numero-pannelli">{tr("Numero pannelli")}</Label>
                 <Input id="fv-numero-pannelli" type="number" min={1} step={1}
                   className="w-28 text-right font-bold text-orange-600"
-                  disabled={!!data.kit_bundle_id || readOnlyMode || !!leggiDisegnoCommerciale(data.layout_overlay)}
+                  disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit) || (!!leggiDisegnoCommerciale(data.layout_overlay)&&!provaKit)}
                   value={data.numero_pannelli_scelti || ""}
                   onChange={(e) => {
                     const moduli = e.target.value ? Number(e.target.value) : 0;
@@ -4191,11 +4134,11 @@ export function Step5Configurazione({
                   update("numero_pannelli_scelti", moduli);
                   update("potenza_kwp", potenzaDaModuli(moduli, data.pannello_id));
                 }}
-                disabled={!!data.kit_bundle_id || readOnlyMode || !!leggiDisegnoCommerciale(data.layout_overlay)}
+                disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit) || (!!leggiDisegnoCommerciale(data.layout_overlay)&&!provaKit)}
                 className="w-full accent-orange-500"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                {leggiDisegnoCommerciale(data.layout_overlay) ? tr("Quantità collegata al disegno: aggiungi o rimuovi i pannelli nella tavola.") : data.numero_pannelli_max
+                {leggiDisegnoCommerciale(data.layout_overlay) && !provaKit ? tr("Quantità collegata al disegno: aggiungi o rimuovi i pannelli nella tavola.") : data.numero_pannelli_max
                   ? tr("Capienza indicata: {numero_pannelli_max} pannelli. Da confermare sul posto.", { numero_pannelli_max: String(data.numero_pannelli_max ?? "") })
                   : tr("Capienza del tetto da verificare. Puoi inserire direttamente il numero di pannelli, anche oltre la scala del cursore.")}
               </p>
@@ -4211,26 +4154,27 @@ export function Step5Configurazione({
               <input
                 type="range"
                 min={0}
-                max={15}
-                step={0.5}
+                max={Math.max(20,data.capacita_accumulo_kwh||0)}
+                step={0.1}
                 value={data.con_accumulo ? data.capacita_accumulo_kwh : 0}
                 onChange={(e) => {
                   const v = Number(e.target.value);
                   if (v === 0) {
                     update("con_accumulo", false);
                     update("capacita_accumulo_kwh", 0);
+                    update("accumulo_id",null);
                   } else {
                     update("con_accumulo", true);
                     update("capacita_accumulo_kwh", v);
                   }
                 }}
-                disabled={!!data.kit_bundle_id || readOnlyMode}
+                disabled={!!data.accumulo_id || !!data.kit_bundle_id || (readOnlyMode&&!provaKit)}
                 className="w-full accent-orange-500"
               />
             </div>
           </div>
 
-          {!data.analisi_consumi && suggerisciAccumulo && data.capacita_accumulo_kwh < 5 && (
+          {!data.analisi_consumi && suggerisciAccumulo && data.capacita_accumulo_kwh < 5 && !data.accumulo_id && (
             <div className="max-md:hidden">
               <FvCallout variant="tip" title={tr("Suggerimento accumulo")}>
                 {tr("Profilo consumo")} <strong>{data.profilo_consumo}</strong>{tr(": con accumulo")} <strong>{tr("5 kWh")}</strong> {tr("sposti l'energia prodotta a mezzogiorno verso le 18-22h, raggiungi il")} <strong>{tr("70% di autoconsumo")}</strong> e migliori il payback di 1-2 anni.
@@ -4239,7 +4183,7 @@ export function Step5Configurazione({
           )}
         </FvCard>
 
-        <FvCard title={tr("Modelli da listino")}>
+        <FvCard title={tr("Pannello, inverter e batteria")}>
           <div className="space-y-3">
             <div>
               <Label htmlFor="fv-modello-pannello">{tr("Modello pannello")}</Label>
@@ -4249,7 +4193,7 @@ export function Step5Configurazione({
                   update("pannello_id", v || null);
                   update("potenza_kwp", potenzaDaModuli(data.numero_pannelli_scelti, v || null));
                 }}
-                disabled={!!data.kit_bundle_id || readOnlyMode}
+                disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit)}
               >
                 <SelectTrigger id="fv-modello-pannello" aria-label={tr("Modello pannello")}>
                   <SelectValue placeholder={tr("Seleziona pannello…")} />
@@ -4277,7 +4221,7 @@ export function Step5Configurazione({
               <Select
                 value={data.inverter_id ?? ""}
                 onValueChange={(v) => update("inverter_id", v || null)}
-                disabled={!!data.kit_bundle_id || readOnlyMode}
+                disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder={tr("Seleziona inverter…")} />
@@ -4299,6 +4243,7 @@ export function Step5Configurazione({
                   )}
                 </SelectContent>
               </Select>
+              {data.inverter_id && inverter.some(a=>a.id===data.inverter_id && !(Number(a.potenza_kw)>0)) && <p role="status" className="mt-1 text-xs text-amber-800">Potenza inverter assente nel listino. Verifica la scheda tecnica prima di confermare la compatibilità.</p>}
             </div>
             <div>
               <Label>{tr("Accumulo (opzionale)")}</Label>
@@ -4332,6 +4277,11 @@ export function Step5Configurazione({
               </Select>
             </div>
 
+          </div>
+        </FvCard>
+      </div>
+      {!data.kit_bundle_id&&<details className="mt-3 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-medium">Manodopera e servizi · {data.manodopera_righe.length+data.servizi_righe.length} voci</summary>
+      <div className="mt-2 space-y-3">
             {/* ── Manodopera & Servizi: righe scelte dal commerciale ── */}
             {data.kit_bundle_id && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
@@ -4344,6 +4294,16 @@ export function Step5Configurazione({
               </p>
             )}
 
+            {aMisura.length>0 && (!readOnlyMode||provaKit) && <div>
+              <Label>Posa a quantità</Label>
+              <Select value="" onValueChange={id=>{
+                const t=aMisura.find(r=>r.id===id);
+                if(t)update("servizi_righe",[...data.servizi_righe,posaDaListino(t)]);
+              }}>
+                <SelectTrigger aria-label="Aggiungi posa dal listino"><SelectValue placeholder="Scegli una lavorazione dal listino"/></SelectTrigger>
+                <SelectContent>{aMisura.map(t=><SelectItem key={t.id} value={t.id}>{t.nome} · {formattaEuro(t.prezzo_vendita,2)} / {unitaFv(t.unita_fatturazione||t.unita)}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>}
             {/* MANODOPERA */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
@@ -4353,9 +4313,9 @@ export function Step5Configurazione({
                     <Select value="" onValueChange={(v) => { const t = tariffeFv.find((x) => x.id === v); if (t) aggiungiManodoperaDaTariffa(t); }}>
                       <SelectTrigger className="tap-compact h-8 w-auto gap-1 text-xs"><SelectValue placeholder={tr("+ Da tariffa")} /></SelectTrigger>
                       <SelectContent>
-                        {tariffeFv.length === 0 && <SelectItem value="__none__" disabled>{tr("Nessuna tariffa in anagrafica")}</SelectItem>}
-                        {tariffeFv.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>{t.nome} — {Number(t.prezzo_vendita).toFixed(0)}€/{t.unita}</SelectItem>
+                        {orarie.length === 0 && <SelectItem value="__none__" disabled>{tr("Nessuna tariffa oraria attiva per il fotovoltaico")}</SelectItem>}
+                        {orarie.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>{t.nome} — {Number(t.prezzo_vendita).toFixed(2)}€/{t.unita}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -4411,11 +4371,13 @@ export function Step5Configurazione({
                 <div className="space-y-2">
                   {data.servizi_righe.map((r, idx) => (
                     <div key={idx} className="flex flex-wrap items-center gap-2">
-                      <input value={r.descrizione} onChange={(e) => aggiornaServizio(idx, { descrizione: e.target.value })} placeholder={tr("Descrizione servizio")} disabled={readOnlyMode} className="min-w-[11rem] flex-1 rounded border border-slate-200 px-2 py-1 text-sm max-md:min-w-0" />
+                      <input value={r.descrizione} onChange={(e) => aggiornaServizio(idx, { descrizione: e.target.value })} placeholder={tr("Descrizione servizio")} disabled={readOnlyMode&&!provaKit} className="min-w-[11rem] flex-1 rounded border border-slate-200 px-2 py-1 text-sm max-md:min-w-0" />
                       <div className="flex items-center gap-2 max-md:contents">
-                        <input type="number" min={0} value={r.prezzo_vendita} onChange={(e) => { const v = Number(e.target.value); aggiornaServizio(idx, { prezzo_vendita: v, prezzo_netto: r.prezzo_netto === r.prezzo_vendita ? v : r.prezzo_netto }); }} title={tr("Prezzo vendita")} disabled={readOnlyMode} className="w-24 rounded border border-slate-200 px-2 py-1 text-sm" />
-                        <span className="text-xs text-slate-400">€</span>
-                        {!readOnlyMode && <button type="button" onClick={() => rimuoviServizio(idx)} className="tap-compact px-1 text-slate-400 hover:text-red-500" title={tr("Rimuovi")}>✕</button>}
+                        <input aria-label="Quantità lavorazione" type="number" className="w-20 rounded border px-2 py-1 text-sm" disabled={readOnlyMode&&!provaKit} min={0.01} step={r.note_operative==="Unità di misura: pz"?1:0.01} value={r.quantita||""} onChange={e=>aggiornaServizio(idx,{quantita:Math.max(0, r.note_operative==="Unità di misura: pz"?Math.round(Number(e.target.value)):Math.round(Number(e.target.value)*100)/100)})}/>
+                        <span className="text-xs">{r.note_operative?.startsWith("Unità di misura: ") ? r.note_operative.split(": ")[1] : ""} ×</span>
+                        <input type="number" step="0.01" min={0} value={r.prezzo_vendita} onChange={(e) => { const v = Number(e.target.value); aggiornaServizio(idx, { prezzo_vendita: v }); }} title={tr("Prezzo vendita")} disabled={readOnlyMode&&!provaKit} className="w-24 rounded border border-slate-200 px-2 py-1 text-sm" />
+                        <span className="text-xs text-slate-400">€ = {formattaEuro(r.quantita*r.prezzo_vendita,2)}</span>
+                        {(!readOnlyMode||provaKit) && <button type="button" onClick={() => rimuoviServizio(idx)} className="tap-compact px-1 text-slate-400 hover:text-red-500" title={tr("Rimuovi")}>✕</button>}
                       </div>
                     </div>
                   ))}
@@ -4423,19 +4385,198 @@ export function Step5Configurazione({
               )}
             </div>
 
-            <div className="border-t border-slate-200 pt-3 flex flex-wrap gap-4">
+
+      </div></details>}
+      {/* ─── Prodotti extra dal listino ─────────────────────────────────────
+          Ricerca live sull'INTERO listino generale (article_families): caldaia,
+          clima, colonnina, … Le righe vengono salvate in fv_componenti_progetto
+          con categoria='altro' insieme ai componenti principali e sommate
+          automaticamente nel riepilogo economico dello Step 6. */}
+      <div className="mt-4">
+        <FvCard title={tr("Completa la fornitura")}>
+          {(!readOnlyMode || provaKit) && (
+            <div className="mb-4 space-y-3" onKeyDown={e => {
+              if (e.key === "Escape" && extraSearch) { e.stopPropagation(); setExtraSearch(""); }
+            }}>
+              {[
+                ["Materiali", "Cavo", "Quadro", "Struttura", "Protezione", "Ottimizzatore"],
+                ["Optional", "Wallbox", "Climatizzatore", "Pompa di calore"],
+              ].map(([gruppo, ...termini]) => (
+                <div key={gruppo} className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-20 text-xs font-medium text-slate-600">{gruppo}</span>
+                  {termini.map(t => <button key={t} type="button" aria-pressed={extraSearch === t}
+                    className="rounded-md border px-2.5 py-1 text-xs hover:bg-slate-50 aria-pressed:border-emerald-700 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900"
+                    onClick={() => setExtraSearch(extraSearch === t ? "" : t)}>{t}</button>)}
+                </div>
+              ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <Input className="min-w-0 flex-1 basis-52" aria-label="Cerca nel listino"
+                  placeholder="Cerca per nome, codice o descrizione" value={extraSearch}
+                  onChange={e => setExtraSearch(e.target.value)} />
+                {extraSearch && <button type="button" className="text-xs text-slate-600" onClick={()=>setExtraSearch("")}>Cancella</button>}
+                <button type="button" className="rounded-md border px-3 py-2 text-xs font-medium hover:bg-slate-50"
+                  onClick={()=>aggiungiExtraLibero(extraSearch.trim() || undefined)}>+ Prodotto libero</button>
+              </div>
+              {extraSearch.trim() && <div className="overflow-hidden rounded-lg border bg-white">
+                <div role="status" className="flex items-center justify-between bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  {erroreExtra ? "Listino non disponibile" : cercaExtra ? "Ricerca in corso…" : !listinoExtra.length ? "Nessun prodotto trovato. Prova un altro termine." : listinoExtra.length >= 40 ? "Primi 40 risultati · Affina la ricerca" : listinoExtra.length + " risultati"}
+                  {erroreExtra ? <button type="button" onClick={()=>void riprovaExtra()}>Riprova</button> : <span>Prezzi IVA esclusa</span>}
+                </div>
+                <div className="max-h-72 divide-y overflow-y-auto overscroll-contain">
+                  {!erroreExtra && listinoExtra.map(l=>{
+                    const presente = data.prodotti_extra.find(ex=>ex.listino_id===l.id);
+                    const testo = l.testoPdf || l.descrizione;
+                    return <div key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-slate-50">
+                      <div className="min-w-0 break-words text-sm font-medium">{l.nome || l.codice || "Prodotto"}{l.codice && l.nome && <span className="ml-2 text-xs font-normal text-slate-500">{l.codice}</span>}</div>
+                      <span className="text-right text-sm font-semibold tabular-nums">{l.prezzo != null ? formattaEuro(l.prezzo,2) : "Da definire"} <span className="text-xs font-normal text-slate-500">/ {unitaFv(l.unita)}</span></span>
+                      <div className="min-w-0 break-words text-xs text-slate-600">{testo && testo !== l.nome && <details><summary className="cursor-pointer">Descrizione</summary>{testo}</details>}</div>
+                      <button type="button" disabled={!!presente} aria-label={(presente ? "Già aggiunto " : "Aggiungi ") + l.nome}
+                        onClick={()=>aggiungiExtra(l)} className="justify-self-end rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:bg-slate-100 disabled:text-slate-600">
+                        {presente ? "Già aggiunto · " + presente.quantita + " " + unitaFv(l.unita) : "+ Aggiungi"}
+                      </button>
+                    </div>;
+                  })}
+                </div>
+              </div>}
+            </div>
+          )}
+
+          {data.prodotti_extra.length === 0 ? (
+            <p className="text-xs text-slate-400">{tr("Nessun prodotto extra aggiunto.")}</p>
+          ) : (
+            <div className="space-y-2">
+              {data.prodotti_extra.map((ex, idx) => (
+                <div
+                  key={ex.uid ?? `extra-${idx}`}
+                  className="grid grid-cols-12 gap-2 items-end rounded-lg border border-slate-200 bg-slate-50/60 p-2.5"
+                >
+                  <div className="col-span-12 min-[1700px]:col-span-5">
+                    <Label className="text-[11px] text-slate-500">{tr("Descrizione")}</Label>
+                    <textarea rows={2} aria-label="Descrizione del prodotto nel PDF"
+                      value={ex.descrizione}
+                      disabled={readOnlyMode&&!provaKit}
+                      onChange={(e) => aggiornaExtra(idx, { descrizione: e.target.value })}
+                      className="w-full rounded-md border p-2 text-sm bg-white resize-y"
+                    />
+                  </div>
+                  <div className="col-span-3 min-[1700px]:col-span-2">
+                    <Label className="text-[11px] text-slate-500">{tr("Quantità ·")} {ex.unita_misura ?? tr("pz")}</Label>
+                    <Input
+                      type="number"
+                      min={["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? 0.01 : 1}
+                      step={["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? 0.01 : 1}
+                      value={ex.quantita}
+                      disabled={readOnlyMode&&!provaKit}
+                      onChange={(e) =>
+                        aggiornaExtra(idx, { quantita: ["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? Math.max(0.01, Math.round((Number(e.target.value) || 0.01)*100)/100) : Math.max(1, Math.round(Number(e.target.value) || 1)) })
+                      }
+                      className="h-9 text-sm bg-white"
+                    />
+                  </div>
+                  <div className="col-span-4 min-[1700px]:col-span-2">
+                    <Label className="text-[11px] text-slate-500">{tr("Vendita € (unit.)")}</Label>
+                    <div className="flex gap-1 items-center">
+                      <Input
+                        key={`pv-${ex.uid ?? idx}-${ex.prezzo_vendita === 0 ? "gratis" : "paid"}`}
+                        inputMode="decimal"
+                        defaultValue={ex.prezzo_vendita === 0 ? "" : ex.prezzo_vendita || ""}
+                        disabled={readOnlyMode&&!provaKit}
+                        onBlur={(e) => {
+                          const v = Math.max(0, parseDecimalIT(e.target.value));
+                          aggiornaExtra(idx, { prezzo_vendita: v });
+                          // Campo non controllato: l'eco va scritta nel DOM,
+                          // altrimenti resta a video il testo digitato e chi
+                          // scrive "1.500" non vede mai cosa è stato capito.
+                          e.target.value = v > 0 ? formatDecimalIT(v) : "";
+                        }}
+                        className="h-9 text-sm bg-white min-w-0"
+                        placeholder={ex.prezzo_vendita === 0 ? tr("Gratis") : "0,00"}
+                      />
+                      {(!readOnlyMode||provaKit) && (
+                        <button
+                          type="button"
+                          title={ex.prezzo_vendita === 0 ? tr("Prodotto gratuito") : tr("Imposta come gratuito")}
+                          onClick={() => aggiornaExtra(idx, { prezzo_vendita: 0 })}
+                          className={`shrink-0 rounded px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                            ex.prezzo_vendita === 0
+                              ? "bg-green-100 text-green-700"
+                              : "bg-slate-100 text-slate-400 hover:bg-green-50 hover:text-green-600"
+                          }`}
+                        >
+                          {tr("Gratis")}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {puoVedereImpresa && (
+                    <div className="col-span-4 min-[1700px]:col-span-2">
+                      <Label className="text-[11px] text-slate-500">{tr("Acquisto € (margine)")}</Label>
+                      <Input
+                        inputMode="decimal"
+                        defaultValue={ex.prezzo_acquisto ?? ""}
+                        disabled={readOnlyMode&&!provaKit}
+                        onBlur={(e) => {
+                          const vuoto = e.target.value.trim() === "";
+                          const v = vuoto ? null : Math.max(0, parseDecimalIT(e.target.value));
+                          aggiornaExtra(idx, { prezzo_acquisto: v });
+                          e.target.value = v != null && v > 0 ? formatDecimalIT(v) : "";
+                        }}
+                        className="h-9 text-sm bg-white"
+                        placeholder="—"
+                      />
+                    </div>
+                  )}
+                  <div className="col-span-1 flex items-center justify-end gap-1 pb-1">
+                    {(!readOnlyMode||provaKit) && (
+                      <button
+                        type="button"
+                        onClick={() => rimuoviExtra(idx)}
+                        className="text-slate-400 hover:text-red-500 transition-colors"
+                        aria-label={tr("Rimuovi prodotto extra")}
+                        title={tr("Rimuovi")}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="col-span-11 text-[11px] text-slate-500 -mt-1">
+                    {ex.prezzo_vendita === 0
+                      ? <span className="text-green-600 font-medium">{tr("Gratuito (incluso nel preventivo)")}</span>
+                      : <>{tr("Totale riga:")} <strong>{formattaEuro((Number(ex.prezzo_vendita) || 0) * (ex.quantita || 1),2)}</strong></>
+                    }
+                  </div>
+                </div>
+              ))}
+              <p className="text-xs text-slate-500 text-right">
+                {tr("Totale prodotti extra:")}{" "}
+                <strong className="text-slate-700">
+                  {formatEur(
+                    data.prodotti_extra.reduce(
+                      (s, ex) => s + (Number(ex.prezzo_vendita) || 0) * (ex.quantita || 1),
+                      0,
+                    ),
+                  )}
+                </strong>
+              </p>
+            </div>
+          )}
+        </FvCard>
+      </div>
+      <details className="mt-3 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-medium">Opzioni della simulazione energetica</summary>
+      <p className="text-xs text-slate-500">Queste impostazioni non aggiungono prodotti al prezzo.</p>
+            <div className="my-3 text-sm flex flex-wrap gap-4">
               <label className="flex items-center gap-2 text-sm cursor-pointer">
                 <input
-                  type="checkbox"
+                  type="checkbox" disabled={readOnlyMode&&!provaKit}
                   checked={data.con_wallbox}
                   onChange={(e) => update("con_wallbox", e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500"
                 />
-                <span>{tr("Wallbox (cross-sell auto elettrica)")}</span>
+                <span>{tr("Prevedi ricarica auto")}</span>
               </label>
               <label className="flex items-center gap-2 text-sm cursor-pointer">
                 <input
-                  type="checkbox"
+                  type="checkbox" disabled={readOnlyMode&&!provaKit}
                   checked={data.con_ottimizzatori}
                   onChange={(e) => update("con_ottimizzatori", e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500"
@@ -4443,10 +4584,152 @@ export function Step5Configurazione({
                 <span>{tr("Ottimizzatori per ombreggiamento (PR +3%)")}</span>
               </label>
             </div>
+      </details></div>
+      <div hidden={faseImpianto!==2}>
+      <section className="mb-3 rounded-xl border bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-semibold">{data.indirizzo || tr("Tetto dell’immobile")} · {data.comune}</h3>
+            <p className="text-sm text-slate-600">{disegnoAttuale ? disegnoAttuale.falde.length+(disegnoAttuale.falde.length===1?" falda · ":" falde · ")+disegnoAttuale.pannelli.length+" pannelli" : tr("Posiziona il pin, traccia le falde e disponi i pannelli.")}</p>
           </div>
-        </FvCard>
+          {provaKit && conCoordinate && <Button type="button" variant="outline" onClick={()=>{setPinBozza(null);setDisegnoBozza(null);setMappaAperta(true);setDisegnoAperto(true)}}>Prova da un tetto vuoto</Button>}
+          <div className="flex flex-wrap gap-2">
+            {disegnoAttuale ? <Button type="button" variant="ghost" size="sm" disabled={readOnlyMode&&!provaKit} onClick={()=>update("layout_overlay",cambiaModalitaProgettazione(data.layout_overlay,true))}>{tr("Escludi il disegno dal PDF")}</Button> :
+              <Button type="button" size="sm" variant="outline" aria-pressed={preventivoSenzaMappa(data.layout_overlay)} disabled={readOnlyMode&&!provaKit} onClick={()=>update("layout_overlay",cambiaModalitaProgettazione(data.layout_overlay,true))}>{tr("Preventivo senza mappa")}</Button>}
+            {!disegnoAttuale && conCoordinate && (!readOnlyMode||provaKit) && <Button type="button" variant="outline" size="sm" onClick={()=>apriPianoPosa(undefined,true)}>Apri mappa e disegna</Button>}
+            <Button type="button" size="sm" disabled={readOnlyMode&&!provaKit&&!disegnoAttuale} onClick={()=>apriPianoPosa()}>
+              {disegnoAttuale ? readOnlyMode && !provaKit ? tr("Visualizza disposizione pannelli") : tr("Modifica disposizione pannelli") : data.kit_bundle_id?tr("Simula posa del kit"):tr("Disegna il tetto")}
+            </Button>
+          </div>
+        </div>
+        {!!daRivedereAttuali && <p role="alert" className="mt-2 text-xs text-amber-700">{tr("{daRivedereAttuali} pannelli da riposizionare dopo le modifiche. Apri il disegno prima di salvare o generare il PDF.", { daRivedereAttuali: String(daRivedereAttuali ?? "") })}</p>}
+        {!provaKit && !data.kit_bundle_id && !data.pannello_id && <p className="mt-2 text-[11px] text-slate-400">{tr("Puoi preparare ora il tetto con dimensioni indicative. Seleziona poi il pannello dal listino per confermare potenza, quantità e prezzo.")}</p>}
+        {data.kit_bundle_id && <p role="status" className="mt-2 text-xs text-slate-600">
+          {disegnoAttuale?.pannelli.length
+            ? disegnoAttuale.pannelli.length !== data.numero_pannelli_scelti
+              ? "Quantità diversa dal kit. Riapri la disposizione prima di generare il PDF."
+              : "Posa confermata · " + disegnoAttuale.pannelli.length + " pannelli. Verifica la pagina Piano di posa nel modello PDF."
+            : "Disegna la posa e confermala per inserirla nella pagina Piano di posa del PDF."}
+        </p>}
+      </section>
+      {sito && <Step4Tetto {...sito} attivo={faseImpianto===2} data={data} update={update} readOnlyMode={readOnlyMode && !provaKit}
+        simulazione={provaKit}/>}
+      <Dialog open={disegnoAperto} onOpenChange={setDisegnoAperto}>
+        <DialogContent className="fv-roof-dialog w-[calc(100vw-2rem)] max-w-[1480px] max-h-[96dvh] flex flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="px-5 py-3 border-b shrink-0 pr-12">
+            <DialogTitle>{tr("Piano di posa dei pannelli")}</DialogTitle>
+            <DialogDescription>{data.kit_nome || (wattDisegno>0 ? tr("Configurazione manuale") : tr("Misure indicative · Scegli il pannello per verificare la posa e calcolare il prezzo"))}</DialogDescription>
+          </DialogHeader>
+          <div className="fv-roof-dialog-content min-h-0 overflow-y-auto px-4 py-3">
+          {mappaAperta && conCoordinate ? <>
+          <FvMappaTetto
+            progettoId={sito?.progettoId} ricerca={{lat:data.latitudine!,lng:data.longitudine!}}
+            indirizzo={data.indirizzo} riferimento={pinBozza??null} piano={disegnoBozza}
+            modificabile={!readOnlyMode||provaKit} onPosizione={setPinBozza}
+            onChange={setDisegnoBozza} onConferma={p=>apriPianoPosa(p)}/>
+          <Button type="button" variant="outline" className="mt-2" onClick={()=>setMappaAperta(false)}>{disegnoBozza?"Torna alla pianta":"Inserisci misure manuali"}</Button>
+          </> :
+          <EditorDisegno apriMappa={conCoordinate?()=>setMappaAperta(true):undefined}
+            companyId={companyId}
+            consentiCapannone={data.tipologia_immobile === "capannone" || data.archetipo === "industriale_grande"}
+            value={disegnoBozza}
+            modulo={moduloDisegno}
+            potenzaModuloW={wattDisegno>0?wattDisegno:0}
+            nomeModulo={String(pannelli.find(p => p.id === data.pannello_id)?.descrizione || (provaKit?"Modulo simulato · 500 Wp":tr("Scegli il pannello dal listino")))}
+            localita={data.latitudine!=null&&data.longitudine!=null?{lat:data.latitudine,lng:data.longitudine}:null}
+            riepilogoProposta={p=>{if(!(wattDisegno>0))return{kwp:0,totale:null};const d={...data,...datiDalDisegno(p,wattDisegno,data.prodotti_extra)};return{kwp:d.potenza_kwp,produzione:data.tetto_mock || (p.mappa && !resaMappaFv(p)) ? null : stimaProduzioneFv(d),consumo:data.consumo_annuo_kwh,costo:data.costo_kwh_attuale,ombra:data.perdita_ombreggiamento_pct,totale:anteprimaFotovoltaico(d,{listino:{pannelli,inverter,accumuli},regoleSconto:regoleDisegno,impiantoConfigurato:true}).totaleDocumento??null};}}
+            quantitaIniziale={data.numero_pannelli_scelti}
+            modificabile={!readOnlyMode||provaKit}
+            onChange={setDisegnoBozza} />}
+          </div>
+          {!mappaAperta && <div className="fv-roof-dialog-footer shrink-0 border-t bg-white px-5 py-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500" aria-label={tr("Riepilogo disposizione")}>
+              <span><strong className="text-slate-900">{disegnoBozza?.pannelli.length ?? 0}</strong> {tr("pannelli")}</span>
+              <span><strong className="text-slate-900">{disegnoBozza && wattDisegno>0 ? formatDecimalIT(datiDisegno.potenza_kwp) : tr("Da definire")}</strong> kWp</span>
+              <span>{tr("Totale IVA inclusa")} <strong className="text-slate-900">{disegnoBozza && wattDisegno>0 && totaleDisegno != null ? formattaEuro(totaleDisegno, 2) : tr("In attesa del pannello")}</strong></span>
+            </div>
+            {data.prezzo_vendita_manuale != null && data.prezzo_vendita_manuale > 0 && <p className="text-[11px] text-slate-500 mt-1">{tr("È mantenuto il prezzo a corpo della configurazione.")}</p>}
+            {data.kit_bundle_id&&disegnoBozza&&<p role="status" className="my-2 text-sm">Posa di prova · {disegnoBozza.pannelli.length} disegnati su {data.numero_pannelli_scelti} previsti. {disegnoBozza.pannelli.length!==data.numero_pannelli_scelti?"Quantità da verificare.":""}</p>}
+            {!!problemiDisegno.length && <p role="alert" className="text-xs text-amber-700 mt-2">{tr("Riposiziona {n} pannelli evidenziati prima di usare la disposizione.", { n: problemiDisegno.length })}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              {(!readOnlyMode || provaKit) && disegnoBozza && !disegnoBozza.industriale && disegnoBozza.pannelli.length > 1 &&
+                <Button type="button" variant="outline" className="mr-auto" onClick={()=>{
+                  const proposta = compattaPosaFv(disegnoBozza);
+                  if(proposta) setDisegnoBozza(proposta);
+                  else toast.info("Nessuna griglia centrale disponibile. La disposizione è rimasta invariata.");
+                }}>Centra e compatta</Button>}
+              <Button type="button" variant="outline" onClick={() => setDisegnoAperto(false)}>{readOnlyMode || data.kit_bundle_id ? tr("Chiudi disposizione") : tr("Annulla")}</Button>
+              {data.kit_bundle_id && (!readOnlyMode || provaKit) && (
+                <Button type="button" disabled={!posaKitValida} onClick={()=>{
+                  if (!posaKitValida || !disegnoBozza) return;
+                  if(pinBozza && disegnoBozza.mappa) update("riferimento_tetto",pinBozza);
+                  // Il kit mantiene prezzo, quantità e potenza del listino.
+                  update("layout_overlay", {...disegnoBozza, vistePdf:{satellite:disegnoBozza.vistePdf?.satellite ?? !!disegnoBozza.mappa, treD:disegnoBozza.vistePdf?.treD ?? !!disegnoBozza.schema3d, pianta:true}});
+                  setDisegnoAperto(false);
+                }}>Conferma posa del kit per il PDF</Button>
+              )}
+              {(!readOnlyMode || provaKit) && !data.kit_bundle_id && (wattDisegno>0?<Button type="button" disabled={!disegnoBozza?.pannelli.length || problemiDisegno.length > 0} onClick={applicaDisegno}>{tr("Usa disposizione nel preventivo")}</Button>:<Button type="button" disabled={!disegnoBozza} onClick={()=>{if(pinBozza)update("riferimento_tetto",pinBozza);if(disegnoBozza)update("layout_overlay",disegnoBozza);setGeometriaInAttesa(disegnoBozza);setDisegnoAperto(false);cambiaFase(1);window.setTimeout(()=>document.getElementById("fv-modello-pannello")?.focus(),0);}}>{tr("Conserva e scegli il pannello")}</Button>)}
+            </div>
+          </div>}
+        </DialogContent>
+      </Dialog>
+      <div hidden={!!data.kit_bundle_id}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <FvKpi label={tr("Potenza")} value={data.potenza_kwp.toFixed(2)} unit="kWp" variant="orange" />
+        <FvKpi
+          label={tr("Pannelli")}
+          value={
+            data.numero_pannelli_scelti > 0
+              ? `${data.numero_pannelli_scelti} × ${Math.round((data.potenza_kwp * 1000) / data.numero_pannelli_scelti)}`
+              : `${data.numero_pannelli_scelti} × —`
+          }
+          unit="Wp"
+        />
+        <FvKpi
+          label={tr("Accumulo")}
+          value={data.con_accumulo ? data.capacita_accumulo_kwh : 0}
+          unit="kWh"
+        />
+        <FvKpi
+          label={tr("Producibilità")}
+          value={stimaProducibilita > 0 ? stimaProducibilita.toFixed(0) : "—"}
+          unit="kWh/a"
+          variant="green"
+        />
       </div>
 
+      <FvSuggerimentoPannelli data={data} pannelli={pannelli} modificabile={!readOnlyMode}
+        onApplica={patch=>{update("numero_pannelli_scelti",patch.numero_pannelli_scelti);update("potenza_kwp",patch.potenza_kwp);}}/>
+      {!data.kit_bundle_id&&<FvScenariEnergia data={data} listino={{pannelli,inverter,accumuli}} regoleSconto={regoleDisegno} modificabile={!readOnlyMode} onLayout={p=>update("layout_overlay",p)} onScenario={patch=>{(Object.keys(patch) as Array<keyof typeof patch>).forEach(k=>update(k,patch[k] as never));}}/>}
+      {!preventivoSenzaMappa(data.layout_overlay) && leggiPiano(data.layout_overlay) && data.latitudine != null && data.longitudine != null && <FvPianoTetto lat={data.latitudine} lng={data.longitudine} moduli={data.numero_pannelli_scelti} kwp={data.potenza_kwp} piano={leggiPiano(data.layout_overlay)} onChange={p => update("layout_overlay", p)} modificabile={!readOnlyMode} modulo={misureModulo(pannelli.find(p => p.id === data.pannello_id))} />}
+
+      {!leggiDisegnoCommerciale(data.layout_overlay) && <FvDimensionamentoStringhe numeroModuli={data.numero_pannelli_scelti} modulo={moduloSpecStringhe} className="mb-4" />}
+
+      <div className="mb-4">
+        <FvCallout
+          variant={readinessVariant}
+          title={tr("Controllo operativo prima dell'offerta")}
+          action={<FvChip variant={readiness.status === "ready" ? "green" : readiness.status === "review" ? "yellow" : "red"}>{readiness.score}/100</FvChip>}
+        >
+          <div className="space-y-2">
+            <p>
+              <strong>{readinessLabel}</strong>: {readiness.nextAction}
+            </p>
+            {readiness.issues.length > 0 && (
+              <ul className="grid gap-1 text-xs md:grid-cols-2">
+                {readiness.issues.slice(0, 6).map((issue) => (
+                  <li key={issue.code} className="rounded-md bg-white/60 px-2 py-1">
+                    {issue.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </FvCallout>
+      </div>
+
+      </div>
+      </div>
+      <div hidden={faseImpianto!==3}>
       {/* ── Prezzo di vendita e IVA ───────────────────────────────────────────
           Senza listino si preventiva lo stesso: il prezzo a corpo scritto qui è il
           prezzo finale (imponibile), sostituisce la somma delle righe e ignora lo
@@ -4458,7 +4741,7 @@ export function Step5Configurazione({
               <div>
                 <Label>{tr("Prezzo del kit (imponibile, IVA esclusa)")}</Label>
                 <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
-                  {data.kit_prezzo != null ? formatEur(data.kit_prezzo) : "—"}
+                  {data.kit_prezzo != null ? formattaEuro(data.kit_prezzo,2) : "—"}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">{tr("Arriva dal kit scelto.")}</p>
               </div>
@@ -4558,187 +4841,10 @@ export function Step5Configurazione({
         </div>
       )}
 
-      {/* ─── Prodotti extra dal listino ─────────────────────────────────────
-          Ricerca live sull'INTERO listino generale (article_families): caldaia,
-          clima, colonnina, … Le righe vengono salvate in fv_componenti_progetto
-          con categoria='altro' insieme ai componenti principali e sommate
-          automaticamente nel riepilogo economico dello Step 6. */}
-      <div className="mt-4">
-        <FvCard title={tr("Prodotti extra dal listino (opzionale)")}>
-          <p className="text-sm text-slate-600 mb-3 max-md:hidden">
-            {tr("Aggiungi al preventivo altri prodotti del tuo listino (es. caldaia, climatizzatore, colonnina di ricarica). Vengono sommati al totale e compaiono nel riepilogo economico della Fase 6.")}
-          </p>
-
-          {!readOnlyMode && (
-            <div className="flex gap-2 mb-3">
-              <div className="relative flex-1">
-                <Input
-                  value={extraSearch}
-                  onChange={(e) => setExtraSearch(e.target.value)}
-                  placeholder={tr("Cerca prodotto del listino da aggiungere…")}
-                />
-                {extraSearch.trim() && (
-                  <div className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                    {listinoExtra.map((l) => (
-                      <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => aggiungiExtra(l)}
-                        className="w-full text-left text-sm px-3 py-2 hover:bg-orange-50 flex items-center justify-between gap-2"
-                      >
-                        <span className="min-w-0 truncate text-slate-700">{l.nome || l.descrizione}</span>
-                        <span className="shrink-0 text-xs text-slate-400">
-                          {l.prezzo != null ? formatEur(l.prezzo) : "—"}
-                        </span>
-                      </button>
-                    ))}
-                    {listinoExtra.length >= 40 && (
-                      <p className="px-3 py-1.5 text-[11px] text-slate-400">
-                        {tr("Mostro i primi 40: scrivi di più per restringere.")}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => aggiungiExtraLibero(extraSearch)}
-                      className="w-full text-left text-sm px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-500 border-t border-slate-100"
-                    >
-                      <Plus className="h-3.5 w-3.5 shrink-0" />
-                      <span>{tr("Aggiungi \"{extraSearch}\" come prodotto libero", { extraSearch: extraSearch.trim() })}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => aggiungiExtraLibero()}
-                className="shrink-0 flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500 hover:border-orange-400 hover:text-orange-600 transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {tr("Prodotto libero")}
-              </button>
-            </div>
-          )}
-
-          {data.prodotti_extra.length === 0 ? (
-            <p className="text-xs text-slate-400">{tr("Nessun prodotto extra aggiunto.")}</p>
-          ) : (
-            <div className="space-y-2">
-              {data.prodotti_extra.map((ex, idx) => (
-                <div
-                  key={ex.uid ?? `extra-${idx}`}
-                  className="grid grid-cols-12 gap-2 items-end rounded-lg border border-slate-200 bg-slate-50/60 p-2.5"
-                >
-                  <div className="col-span-12 min-[1700px]:col-span-5">
-                    <Label className="text-[11px] text-slate-500">{tr("Descrizione")}</Label>
-                    <Input
-                      value={ex.descrizione}
-                      disabled={readOnlyMode}
-                      onChange={(e) => aggiornaExtra(idx, { descrizione: e.target.value })}
-                      className="h-9 text-sm bg-white"
-                    />
-                  </div>
-                  <div className="col-span-3 min-[1700px]:col-span-2">
-                    <Label className="text-[11px] text-slate-500">{tr("Quantità ·")} {ex.unita_misura ?? tr("pz")}</Label>
-                    <Input
-                      type="number"
-                      min={ex.unita_misura === "m" ? 0.01 : 1}
-                      step={ex.unita_misura === "m" ? 0.01 : 1}
-                      value={ex.quantita}
-                      disabled={readOnlyMode}
-                      onChange={(e) =>
-                        aggiornaExtra(idx, { quantita: ex.unita_misura === "m" ? Math.max(0.01, Math.round((Number(e.target.value) || 0.01)*100)/100) : Math.max(1, Math.round(Number(e.target.value) || 1)) })
-                      }
-                      className="h-9 text-sm bg-white"
-                    />
-                  </div>
-                  <div className="col-span-4 min-[1700px]:col-span-2">
-                    <Label className="text-[11px] text-slate-500">{tr("Vendita € (unit.)")}</Label>
-                    <div className="flex gap-1 items-center">
-                      <Input
-                        key={`pv-${ex.uid ?? idx}-${ex.prezzo_vendita === 0 ? "gratis" : "paid"}`}
-                        inputMode="decimal"
-                        defaultValue={ex.prezzo_vendita === 0 ? "" : ex.prezzo_vendita || ""}
-                        disabled={readOnlyMode}
-                        onBlur={(e) => {
-                          const v = Math.max(0, parseDecimalIT(e.target.value));
-                          aggiornaExtra(idx, { prezzo_vendita: v });
-                          // Campo non controllato: l'eco va scritta nel DOM,
-                          // altrimenti resta a video il testo digitato e chi
-                          // scrive "1.500" non vede mai cosa è stato capito.
-                          e.target.value = v > 0 ? formatDecimalIT(v) : "";
-                        }}
-                        className="h-9 text-sm bg-white min-w-0"
-                        placeholder={ex.prezzo_vendita === 0 ? tr("Gratis") : "0,00"}
-                      />
-                      {!readOnlyMode && (
-                        <button
-                          type="button"
-                          title={ex.prezzo_vendita === 0 ? tr("Prodotto gratuito") : tr("Imposta come gratuito")}
-                          onClick={() => aggiornaExtra(idx, { prezzo_vendita: 0 })}
-                          className={`shrink-0 rounded px-1.5 py-1 text-[10px] font-medium transition-colors ${
-                            ex.prezzo_vendita === 0
-                              ? "bg-green-100 text-green-700"
-                              : "bg-slate-100 text-slate-400 hover:bg-green-50 hover:text-green-600"
-                          }`}
-                        >
-                          {tr("Gratis")}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {puoVedereImpresa && (
-                    <div className="col-span-4 min-[1700px]:col-span-2">
-                      <Label className="text-[11px] text-slate-500">{tr("Acquisto € (margine)")}</Label>
-                      <Input
-                        inputMode="decimal"
-                        defaultValue={ex.prezzo_acquisto ?? ""}
-                        disabled={readOnlyMode}
-                        onBlur={(e) => {
-                          const vuoto = e.target.value.trim() === "";
-                          const v = vuoto ? null : Math.max(0, parseDecimalIT(e.target.value));
-                          aggiornaExtra(idx, { prezzo_acquisto: v });
-                          e.target.value = v != null && v > 0 ? formatDecimalIT(v) : "";
-                        }}
-                        className="h-9 text-sm bg-white"
-                        placeholder="—"
-                      />
-                    </div>
-                  )}
-                  <div className="col-span-1 flex items-center justify-end gap-1 pb-1">
-                    {!readOnlyMode && (
-                      <button
-                        type="button"
-                        onClick={() => rimuoviExtra(idx)}
-                        className="text-slate-400 hover:text-red-500 transition-colors"
-                        aria-label={tr("Rimuovi prodotto extra")}
-                        title={tr("Rimuovi")}
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                  <div className="col-span-11 text-[11px] text-slate-500 -mt-1">
-                    {ex.prezzo_vendita === 0
-                      ? <span className="text-green-600 font-medium">{tr("Gratuito (incluso nel preventivo)")}</span>
-                      : <>{tr("Totale riga:")} <strong>{formatEur((Number(ex.prezzo_vendita) || 0) * (ex.quantita || 1))}</strong></>
-                    }
-                  </div>
-                </div>
-              ))}
-              <p className="text-xs text-slate-500 text-right">
-                {tr("Totale prodotti extra:")}{" "}
-                <strong className="text-slate-700">
-                  {formatEur(
-                    data.prodotti_extra.reduce(
-                      (s, ex) => s + (Number(ex.prezzo_vendita) || 0) * (ex.quantita || 1),
-                      0,
-                    ),
-                  )}
-                </strong>
-              </p>
-            </div>
-          )}
-        </FvCard>
+      </div>
+      <div className="mt-4 flex justify-between border-t pt-3">
+        <Button type="button" variant="ghost" disabled={!faseImpianto} onClick={()=>cambiaFase(faseImpianto-1)}>Precedente</Button>
+        {faseImpianto<3&&<Button type="button" onClick={()=>cambiaFase(faseImpianto+1)}>Continua · {passi[faseImpianto+1]}</Button>}
       </div>
     </>
   );
@@ -5409,8 +5515,8 @@ function Step6FinanziarioPrivato({
   return (
     <>
       <FvPanelTitle
-        step={6}
-        totalSteps={TOTAL_STEPS}
+        step={5}
+        totalSteps={TABS.length}
         title={tr("Anteprima finanziaria per il cliente")}
         subtitle={
           <>
@@ -6194,7 +6300,7 @@ export function Step7VistaImpresa({
   if (!puoVedereImpresa) {
     return (
       <>
-        <FvPanelTitle step={7} totalSteps={TOTAL_STEPS} title={t("Vista impresa (interna)")} subtitle={t("Costi e margini dell'impresa.")} />
+        <FvPanelTitle step={6} totalSteps={TABS.length} title={t("Vista impresa (interna)")} subtitle={t("Costi e margini dell'impresa.")} />
         <FvCallout variant="info" title={t("Vista riservata")}>
           {t("Questa vista è riservata a chi può vedere costi e margini. Per questo preventivo vai avanti alla fase successiva: il cliente non la vede mai.")}
         </FvCallout>
@@ -6205,8 +6311,8 @@ export function Step7VistaImpresa({
   return (
     <>
       <FvPanelTitle
-        step={7}
-        totalSteps={TOTAL_STEPS}
+        step={6}
+        totalSteps={TABS.length}
         title={t("Vista impresa (interna)")}
         subtitle={
           <>
@@ -6300,8 +6406,8 @@ function Step8Genera({
   return (
     <>
       <FvPanelTitle
-        step={8}
-        totalSteps={TOTAL_STEPS}
+        step={7}
+        totalSteps={TABS.length}
         title={t("Genera preventivo professionale")}
         subtitle={
           <>

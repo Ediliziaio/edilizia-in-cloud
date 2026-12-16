@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,7 +141,7 @@ export function LocalSipPilotSetup() {
             <Label htmlFor="sip-office-seconds">
               {t("Attesa prima di passare all’AI")}
             </Label>
-            <select
+            <UniformSelect
               id="sip-office-seconds"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               value={form.officeSeconds}
@@ -149,7 +150,7 @@ export function LocalSipPilotSetup() {
               {[5, 10, 15, 20, 30].map((seconds) => (
                 <option value={seconds} key={seconds}>{t("{seconds} secondi", { seconds })}</option>
               ))}
-            </select>
+            </UniformSelect>
           </div>
         </div>
         <details className="rounded-xl border p-4 text-sm">
@@ -169,7 +170,7 @@ export function LocalSipPilotSetup() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="sip-transport">{t("Trasporto")}</Label>
-              <select
+              <UniformSelect
                 id="sip-transport"
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                 value={form.terminationTransport}
@@ -187,7 +188,7 @@ export function LocalSipPilotSetup() {
                       : transport.toUpperCase()}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </div>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">

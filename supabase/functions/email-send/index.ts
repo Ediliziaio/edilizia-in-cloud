@@ -235,6 +235,9 @@ async function downloadAttachments(
 ): Promise<SmtpAttachment[]> {
   if (!raw || raw.length === 0) return [];
   const result: SmtpAttachment[] = [];
+  let totalBytes = 0;
+  if (raw.reduce((sum, item) => sum + (item.size ?? 0), 0) > 25 * 1024 ** 2)
+    throw new Error("attachments_total_too_large");
   for (const a of raw) {
     const source=await assertCommercialEmailContext(supabase,context);
     if(source.scope||source.advanced)throw new CommercialEmailDenied(); // Until attachments carry an authoritative same-channel parent proof.
@@ -249,6 +252,8 @@ async function downloadAttachments(
     if (typeof a.size === "number" && a.size > 0 && data.size !== a.size) {
       throw new Error("attachment_size_mismatch");
     }
+    totalBytes += data.size;
+    if (totalBytes > 25 * 1024 ** 2) throw new Error("attachments_total_too_large");
     const buf = new Uint8Array(await data.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 1024) {
@@ -366,7 +371,7 @@ serveConMetriche("email-send", async (req) => {
     }
   }
 
-  let body: { outbox_id?: string } = {};
+  let body: { outbox_id?: string; scheduled_dispatch?:boolean } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
   if (!body.outbox_id) {
@@ -382,6 +387,11 @@ serveConMetriche("email-send", async (req) => {
   const { data: outboxRow, error: loadErr } = await outboxQuery.maybeSingle();
   if (loadErr || !outboxRow) {
     return jsonResponse({ ok: false, error: "Outbox row not found or access denied" }, 404);
+  }
+  if (body.scheduled_dispatch || outboxRow.scheduled_by_mailbox) {
+    if (!isInternal || !body.scheduled_dispatch || !outboxRow.scheduled_by_mailbox ||
+        outboxRow.status !== "queued" || !(Date.parse(outboxRow.scheduled_for)<=Date.now()))
+      return jsonResponse({ok:false,error:"Programmazione non attiva"},409);
   }
   let outbox = outboxRow as OutboxRow;
   const commercialInput={companyId:outbox.company_id,outboxId:outbox.id,actorId:isInternal?undefined:userId};

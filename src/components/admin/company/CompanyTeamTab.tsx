@@ -67,6 +67,7 @@ interface TeamData {
 }
 
 interface CompanyTeamTabProps {
+  canOpenDirectory?:boolean;
   teamData: TeamData | null | undefined;
   totalTeam: number;
   onCreateStaff: () => void;
@@ -187,7 +188,7 @@ function csvEscape(v: string | number | null | undefined): string {
 }
 
 export function CompanyTeamTab({
-  teamData, totalTeam,
+  teamData, totalTeam, canOpenDirectory,
   onCreateStaff, onCreateAdmin, onCreateSalesperson, onCreateEmployee,
   onEditPermissions, onCreateAccount, creatingAccountFor,
   onDeleteUser, onResetPassword, isDeletingUser, isResettingPassword: _isResettingPassword,
@@ -620,7 +621,7 @@ export function CompanyTeamTab({
                         <div className="h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 text-xs font-bold">
                           {getInitials(admin)}
                         </div>
-                        {getDisplayName(admin)}
+                        {canOpenDirectory && admin.id ? <a className="hover:underline text-primary" href={`/admin/utenti?utente=${admin.id}`}>{getDisplayName(admin)}</a> : getDisplayName(admin)}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -716,7 +717,7 @@ export function CompanyTeamTab({
                           <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 text-xs font-bold">
                             {getInitials(member)}
                           </div>
-                          {getDisplayName(member)}
+                          {canOpenDirectory && member.id ? <a className="hover:underline text-primary" href={`/admin/utenti?utente=${member.id}`}>{getDisplayName(member)}</a> : getDisplayName(member)}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -858,7 +859,7 @@ export function CompanyTeamTab({
                           {getInitials(sp)}
                         </div>
                         <div>
-                          <p>{getDisplayName(sp)}</p>
+                          <p>{canOpenDirectory && sp.user_id ? <a className="hover:underline text-primary" href={`/admin/utenti?utente=${sp.user_id}`}>{getDisplayName(sp)}</a> : getDisplayName(sp)}</p>
                           {sp.email && <EmailLink email={sp.email} />}
                         </div>
                       </div>
@@ -1008,7 +1009,7 @@ export function CompanyTeamTab({
                           {getInitials(emp)}
                         </div>
                         <div>
-                          <p>{getDisplayName(emp)}</p>
+                          <p>{canOpenDirectory && emp.user_id ? <a className="hover:underline text-primary" href={`/admin/utenti?utente=${emp.user_id}`}>{getDisplayName(emp)}</a> : getDisplayName(emp)}</p>
                           {emp.email && <EmailLink email={emp.email} />}
                         </div>
                       </div>

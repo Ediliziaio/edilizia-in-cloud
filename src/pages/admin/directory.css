@@ -1,0 +1,46 @@
+.admin-directory {
+  max-height: 65dvh;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #94a3b8 transparent;
+}
+.admin-directory table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.admin-directory thead { position: sticky; top: 0; z-index: 4; background: hsl(var(--muted)); }
+.admin-directory th, .admin-directory .directory-row > td {
+  white-space: nowrap;
+  height: 40px;
+  padding: 4px 10px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: 12px;
+}
+.admin-directory th { font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.admin-directory .directory-row .text-sm { font-size: 12px; }
+.admin-directory .directory-row:is(:hover,:focus-within) { background: hsl(var(--primary) / .055); }
+.admin-directory .directory-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+@media (min-width: 768px) {
+  .admin-directory .directory-pin { position: sticky; left: 0; z-index: 2; background: hsl(var(--background)); box-shadow: 1px 0 hsl(var(--border)); }
+  .admin-directory th.directory-pin { background: hsl(var(--muted)); }
+  .admin-directory .directory-row:is(:hover,:focus-within) .directory-pin { background: hsl(var(--muted)); }
+  .admin-directory .directory-actions { left: auto; right: 0; box-shadow: -1px 0 hsl(var(--border)); }
+}
+
+/* Il dettaglio segue la parte visibile, anche con tutte le colonne attive. */
+.company-directory { container-type: inline-size; }
+.company-detail-panel {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+  max-width: 100%;
+  padding: 8px;
+  white-space: normal;
+}
+@media (max-width: 767px) {
+  .directory-users .directory-name, .directory-users .directory-row .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 34vw;
+  }
+  .directory-users th, .directory-users .directory-row > td {
+    padding: 6px;
+    white-space: normal;
+  }
+}

@@ -72,18 +72,17 @@ function parseSearchQuery(raw: string): SearchQuery {
 }
 
 interface EmailSearchBarProps {
+  drafts?: boolean;
   initialValue?: string;
   onSearch: (query: SearchQuery | null) => void;
 }
 
-export function EmailSearchBar({ initialValue = "", onSearch }: EmailSearchBarProps) {
+export function EmailSearchBar({ initialValue = "", drafts = false, onSearch }: EmailSearchBarProps) {
   const t = useT();
   const [value, setValue] = useState(initialValue);
   const debRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (initialValue) setValue(initialValue);
-  }, [initialValue]);
+
 
   useEffect(() => {
     if (debRef.current) clearTimeout(debRef.current);
@@ -105,22 +104,23 @@ export function EmailSearchBar({ initialValue = "", onSearch }: EmailSearchBarPr
       <div className="relative flex items-center gap-1">
         <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" />
         <Input
+          data-mail-search=""
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={t("Cerca email…")}
+          placeholder={drafts ? t("Cerca oggetto o testo della bozza…") : t("Cerca mittente, oggetto o testo…")}
           aria-label={t("Cerca nello storico email")}
           className="h-9 rounded-xl border-blue-100 bg-blue-50/40 pl-8 pr-8 sm:pr-16 text-sm focus-visible:ring-blue-200"
         />
         {value && (
           <button
             type="button"
-            onClick={() => setValue("")}
+            aria-label={t("Cancella ricerca")} onClick={() => setValue("")}
               className="absolute right-2 sm:right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         )}
-        <Popover>
+        {!drafts && <Popover>
           <PopoverTrigger asChild>
             {/* Mobile: niente guida agli operatori (from:, has:…), roba da tastiera. */}
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-xl text-blue-600 hover:bg-blue-50 max-sm:hidden" title={t("Operatori ricerca")}>
@@ -143,7 +143,7 @@ export function EmailSearchBar({ initialValue = "", onSearch }: EmailSearchBarPr
               {t("Combina più operatori:")} <code>from:bob has:attachment is:unread</code>{t(". Lo storico viene caricato a pagine, quindi la UI resta fluida anche con molte email.")}
             </p>
           </PopoverContent>
-        </Popover>
+        </Popover>}
       </div>
     </div>
   );

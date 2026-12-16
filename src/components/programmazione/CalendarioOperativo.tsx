@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {inizioMese} from "./dateCalendario";
 import { useCruscottoProgrammazione } from "@/hooks/useCruscottoProgrammazione";
 import { oreCruscotto } from "@/lib/programmazione/cruscotto";
@@ -286,7 +287,7 @@ export function CalendarioOperativo(p: {
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {!mese && (
-          <select
+          <UniformSelect
             aria-label="Righe della settimana"
             className="min-h-11 rounded-lg border px-3"
             value={vista}
@@ -295,7 +296,7 @@ export function CalendarioOperativo(p: {
             <option value="cantieri">Cantieri</option>
             <option value="squadre">Squadre</option>
             <option value="persone">Persone</option>
-          </select>
+          </UniformSelect>
         )}
         <input
           className="min-h-11 min-w-0 flex-1 rounded-lg border px-3 max-sm:order-last max-sm:basis-full"
@@ -322,7 +323,7 @@ export function CalendarioOperativo(p: {
         <summary className="cursor-pointer py-3 font-medium">
           Ore e disponibilità per persona
         </summary>
-        <select
+        <UniformSelect
           aria-label="Verifica disponibilità"
           value={profilo}
           onChange={(e) => vedi(e.target.value)}
@@ -336,7 +337,7 @@ export function CalendarioOperativo(p: {
                 {nomi.get(x.id)}
               </option>
             ))}
-        </select>
+        </UniformSelect>
         {profilo &&
           nomi.has(profilo) &&
           affidabili.length === p.giorni.length && (
@@ -430,7 +431,7 @@ export function CalendarioOperativo(p: {
               <strong>
                 {selezionata.intervento.titolo} · {breve(selezionata.giorno)}
               </strong>
-              <select
+              <UniformSelect
                 aria-label="Cosa spostare"
                 className="min-h-11 max-w-full rounded-lg border p-2"
                 value={persona}
@@ -442,7 +443,7 @@ export function CalendarioOperativo(p: {
                     {nomi.get(id) ?? "Persona non disponibile"}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
               {!persona && (
                 <label>
                   <input

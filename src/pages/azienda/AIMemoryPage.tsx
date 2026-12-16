@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * AIMemoryPage — GAP 9b
  *
@@ -705,10 +706,10 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
           <div className="space-y-3 px-3 pb-3">
             <p className="text-xs text-muted-foreground">{tr("Solo dati caricati. Nessun invio o salvataggio.")}</p>
             <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_2fr]">
-              <select aria-label={tr("Assistente")} className="min-w-0 rounded-md border bg-background px-2 py-2" value={previewPersona} onChange={e => setPreviewPersona(e.target.value)}>
+              <UniformSelect aria-label={tr("Assistente")} className="min-w-0 rounded-md border bg-background px-2 py-2" value={previewPersona} onChange={e => setPreviewPersona(e.target.value)}>
                 <option value="">{tr("Seleziona un assistente")}</option>
                 {personasForMemory.map(p => <option key={p.persona_key} value={p.persona_key}>{p.display_name}</option>)}
-              </select>
+              </UniformSelect>
               <Input disabled={!knownPersonaKeys.has(previewPersona)} maxLength={1000} value={question} onChange={e => setQuestion(e.target.value)}
                 aria-label={tr("Domanda")} placeholder={tr("Domanda")} />
             </div>

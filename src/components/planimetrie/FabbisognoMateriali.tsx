@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { RichiestaMaterialiPianta, type FonteRichiestaPianta } from "./RichiestaMaterialiPianta";
 import { riscontriPavimenti } from "@/lib/planimetrie/studioImmobiliare";
 /**
@@ -86,14 +87,14 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fon
       {!righe.length && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("Scegli almeno un lavoro e una stanza per vedere i materiali.")}</p>}
       <div className="flex flex-wrap gap-3 text-xs">
         <label className="flex items-center gap-1.5">{t("Mani di pittura")}
-          <select value={mani} onChange={(e) => setMani(Number(e.target.value))} className="rounded-md border bg-background px-1.5 py-1">
+          <UniformSelect value={mani} onChange={(e) => setMani(Number(e.target.value))} className="rounded-md border bg-background px-1.5 py-1">
             {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </UniformSelect>
         </label>
         <label className="flex items-center gap-1.5">{t("Sfrido pavimento")}
-          <select value={sfrido} onChange={(e) => setSfrido(Number(e.target.value))} className="rounded-md border bg-background px-1.5 py-1">
+          <UniformSelect value={sfrido} onChange={(e) => setSfrido(Number(e.target.value))} className="rounded-md border bg-background px-1.5 py-1">
             {[5, 8, 10, 12, 15].map((n) => <option key={n} value={n}>{n}%</option>)}
-          </select>
+          </UniformSelect>
         </label>
       </div>
       {FASI_FABBISOGNO.filter((f) => righe.some((r) => r.fase === f.id)).map((f) => (

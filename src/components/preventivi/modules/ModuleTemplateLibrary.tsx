@@ -491,6 +491,11 @@ export default function ModuleTemplateLibrary({
             )}
           </div>
           {!area && companyId && canEdit && permessi.canEditPreventivi && permessi.canViewMargins && permessi.canViewCosts && <CombinaInterventi />}
+          {area?.id === "fotovoltaico" && (
+            <Button disabled={!canEdit} aria-describedby={spiegaSolaLettura} onClick={() => navigate(area, "generale")}>
+              {t("Modello generale · logo e pagine PDF")}
+            </Button>
+          )}
           {area && (
             <Button variant="outline" onClick={() => navigate()}>
               <ArrowLeft className="mr-2 h-4 w-4" />

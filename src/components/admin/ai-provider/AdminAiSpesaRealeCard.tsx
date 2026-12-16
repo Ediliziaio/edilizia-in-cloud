@@ -1,3 +1,4 @@
+import { successfulCalls } from "@/lib/revenueChecks";
 /**
  * AdminAiSpesaRealeCard — quanto spendo davvero in AI, e quanto rivendo.
  *
@@ -131,20 +132,20 @@ export function AdminAiSpesaRealeCard() {
         ) : (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-              <div className="p-2 rounded bg-rose-50 border border-rose-200">
-                <div className="text-[10px] text-muted-foreground">Speso (costo provider)</div>
-                <div className="font-bold text-rose-700">{eur(speso)}</div>
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200">
+                <div className="text-xs text-muted-foreground">Speso (costo provider)</div>
+                <div className="text-lg tabular-nums font-bold text-rose-700">{eur(speso)}</div>
               </div>
-              <div className="p-2 rounded bg-emerald-50 border border-emerald-200">
-                <div className="text-[10px] text-muted-foreground">Addebitato ai clienti</div>
-                <div className="font-bold text-emerald-700">{eur(incassato)}</div>
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                <div className="text-xs text-muted-foreground">Addebitato ai clienti</div>
+                <div className="text-lg tabular-nums font-bold text-emerald-700">{eur(incassato)}</div>
               </div>
-              <div className="p-2 rounded bg-sky-50 border border-sky-200">
-                <div className="text-[10px] text-muted-foreground">Margine</div>
-                <div className="font-bold text-sky-700">{eur(margine)}</div>
+              <div className="p-3 rounded-lg bg-sky-50 border border-sky-200">
+                <div className="text-xs text-muted-foreground">Margine {incassato > 0 && (margine/incassato).toLocaleString("it-IT",{style:"percent",maximumFractionDigits:1})}</div>
+                <div className="text-lg tabular-nums font-bold text-sky-700">{eur(margine)}</div>
               </div>
-              <div className="p-2 rounded bg-violet-50 border border-violet-200">
-                <div className="text-[10px] text-muted-foreground">Ricarico effettivo</div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-xs text-muted-foreground">Addebiti / costo</div>
                 <div className={`font-bold ${colore(multGlobale)}`}>
                   {multGlobale != null ? `${multGlobale.toFixed(1)}x` : "—"}
                 </div>
@@ -152,7 +153,7 @@ export function AdminAiSpesaRealeCard() {
             </div>
 
             <div className="text-[11px] text-muted-foreground">
-              {righe.length.toLocaleString("it-IT")} chiamate riuscite. Il ricarico è
+              {successfulCalls(righe).toLocaleString("it-IT")} chiamate riuscite. Importi arrotondati dopo il calcolo. Servizi extra usa i movimenti del wallet.  Il ricarico è
               calcolato sugli addebiti realmente registrati, non sul markup dichiarato
               a listino.
             </div>
@@ -176,7 +177,7 @@ export function AdminAiSpesaRealeCard() {
                     <span className="truncate">{t.nome}</span>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-muted-foreground">{eur4(t.speso)} → {eur4(t.incassato)}</span>
-                      <Badge variant="outline" className={`text-[10px] ${colore(t.mult)}`}>
+                      <Badge variant="outline" className={`text-xs ${colore(t.mult)}`}>
                         {t.mult != null ? `${t.mult.toFixed(1)}x` : "—"}
                       </Badge>
                     </div>
@@ -193,7 +194,7 @@ export function AdminAiSpesaRealeCard() {
                     <span className="truncate">{t.nome}</span>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-muted-foreground">{eur4(t.speso)}</span>
-                      <Badge variant="outline" className={`text-[10px] ${colore(t.mult)}`}>
+                      <Badge variant="outline" className={`text-xs ${colore(t.mult)}`}>
                         {t.mult != null ? `${t.mult.toFixed(1)}x` : "—"}
                       </Badge>
                     </div>

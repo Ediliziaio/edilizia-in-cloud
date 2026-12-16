@@ -1,3 +1,8 @@
+import {MailActions} from "./MailActions";
+import {OriginalFiles} from "./OriginalFiles";
+import {AnteprimaAllegatoBozza} from "@/components/conversazioni/AnteprimaAllegatoBozza";
+import {useMailConsent} from "../hooks/useMailConsent";
+import { cleanMailText, mailNextStep } from "../lib/mailPresentation";
 import { readPersonalEmailThread } from "@/lib/email/personalThread";
 /**
  * EmailViewer — visualizza un thread con tutti i messaggi
@@ -21,12 +26,12 @@ import {
 } from "../hooks/useThreadActivity";
 import { format } from "date-fns";
 import DOMPurify from "dompurify";
-import { useNavigate } from "react-router-dom";
+
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ScrollArea } from "@/components/ui/scroll-area";
+
 import { Separator } from "@/components/ui/separator";
 import { DocumentoEstrattoPanel } from "@/components/email-ai/DocumentoEstrattoPanel";
 import { OpportunitaEmailPanel } from "@/components/email-ai/OpportunitaEmailPanel";
@@ -156,6 +161,7 @@ interface EmailActionProposalLite {
 }
 
 interface EmailViewerProps {
+  admin?:boolean;
   threadId: string;
   scopedAccountIds?: string[];
   onBack: () => void;
@@ -164,6 +170,7 @@ interface EmailViewerProps {
     source: {
       id: string;
       thread_id: string | null;
+      oauth_connection_id?: string | null;
       from_email: string | null;
       from_name: string | null;
       to_email: string | null;
@@ -183,6 +190,7 @@ interface EmailViewerProps {
     source: {
       id: string;
       thread_id: string | null;
+      oauth_connection_id?: string | null;
       from_email: string | null;
       from_name: string | null;
       to_email: string | null;
@@ -413,11 +421,13 @@ function predictiveFromMessages(messages: MessageRow[] | undefined): PredictiveE
   });
 }
 
-export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onReply, onAiDraftReady }: EmailViewerProps) {
+export function EmailViewer({ admin=false,threadId, scopedAccountIds, onBack, onClose, onReply, onAiDraftReady }: EmailViewerProps) {
   const t = useT();
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
+  const consent=useMailConsent(companyId);
+  const aiEnabled=consent.isSuccess && consent.data.enabled;
   const [aiSummary, setAiSummary] = useState<{ summary: string; action_items: string[] } | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<EmailAnalysisResult | null>(null);
   const [aiSuggestions, setAiSuggestions] = useState<Array<{ tone: string; label: string; body: string }> | null>(null);
@@ -431,7 +441,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
   // 2026-05-26: collaborazione email — chi nella company ha aperto/risposto.
   // Estrae i provider message_id del thread (univoci cross-utente) e li
   // passa al tracker. La RPC è idempotente (skip se viewed negli ultimi 5min).
-  const navigate = useNavigate();
+
 
   const messageProviderIds = useMemo(
     () => (messages ?? []).map((m) => m.message_id).filter((id): id is string => !!id),
@@ -619,11 +629,12 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
     onError: (e) => toast.error(t("Spostamento nel cestino fallito"), { description: String(e) }),
   });
 
-  const subject = messages?.[0]?.subject ?? t("(senza oggetto)");
+  const subject = cleanMailText(messages?.[0]?.subject ?? t("(senza oggetto)"));
+  const nextStep = lastMessage && mailNextStep(lastMessage.subject ?? "", lastMessage.raw_text ?? "");
   const messageCount = messages?.length ?? 0;
   const hasStarred = messages?.some((m) => m.is_starred) ?? false;
   const storedAnalysis = useMemo(() => analysisFromMessages(messages), [messages]);
-  const activeAnalysis = aiAnalysis ?? storedAnalysis;
+  const activeAnalysis = aiEnabled ? aiAnalysis ?? storedAnalysis : null;
   const predictiveAnalysis = useMemo(() => predictiveFromMessages(messages), [messages]);
   const showPredictiveAnalysis = Boolean(
     predictiveAnalysis
@@ -646,7 +657,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
     <>
       {/* Header viewer — allineato al mockup "Demo casella email operativa":
           back button (mobile), badge categoria prominente, azioni desktop, X chiudi */}
-      <div className="border-b border-slate-200 p-2 sm:p-3 flex items-center gap-1 sm:gap-2">
+      <div className="shrink-0 border-b border-slate-200 p-2 sm:p-3 flex items-center gap-1 sm:gap-2">
         <Button
           variant="ghost"
           size="icon"
@@ -721,35 +732,39 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
         </Button>
       </div>
 
-      <ScrollArea className="flex-1">
-        {aiSummary && (
-          <div className="m-4 mb-0 p-3 rounded-lg border-2 border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 space-y-2">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain" tabIndex={0} role="region" aria-label={t("Messaggio")}>
+        {lastAvailableMessage&&<MailActions key={threadId} id={threadId} last={lastAvailableMessage.received_at} title={lastAvailableMessage.subject||"Segui email"} admin={admin}/> }
+        {nextStep && <aside className="mx-4 mt-3 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs leading-5 text-blue-950">
+          <strong className="mr-2">{t("Regola automatica")}</strong>{t(nextStep)}
+        </aside>}
+        {aiEnabled && aiSummary && (
+          <div className="m-4 mb-0 p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Wand2 className="h-4 w-4 text-violet-600" />
-                <span className="text-xs font-bold uppercase tracking-wide text-violet-800">
+                <Wand2 className="h-4 w-4 text-blue-600" />
+                <span className="text-xs font-bold uppercase tracking-wide text-blue-800">
                   {t("Riassunto AI")}
                 </span>
               </div>
               <button
                 type="button"
-                className="text-violet-600 hover:text-violet-800"
+                className="text-blue-600 hover:text-blue-800"
                 onClick={() => setAiSummary(null)}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <p className="text-sm leading-relaxed text-violet-900">{t(aiSummary.summary)}</p>
+            <p className="text-sm leading-relaxed text-slate-900">{t(aiSummary.summary)}</p>
             {aiSummary.action_items.length > 0 && (
-              <div className="pt-2 border-t border-violet-200">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 mb-1 flex items-center gap-1">
+              <div className="pt-2 border-t border-slate-200">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-700 mb-1 flex items-center gap-1">
                   <ListChecks className="h-3 w-3" />
                   {t("Cose da fare")}
                 </p>
                 <ul className="space-y-0.5 ml-1">
                   {aiSummary.action_items.map((a, i) => (
-                    <li key={i} className="text-xs text-violet-900 flex items-start gap-1.5">
-                      <span className="text-violet-500 mt-0.5">→</span>
+                    <li key={i} className="text-xs text-slate-900 flex items-start gap-1.5">
+                      <span className="text-blue-500 mt-0.5">→</span>
                       <span>{a}</span>
                     </li>
                   ))}
@@ -760,18 +775,18 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
         )}
 
         {activeAnalysis && (
-          <EmailAnalysisPanel
+          <details className="mx-4 mt-2"><summary className="cursor-pointer text-xs font-medium text-blue-700">Analisi di Silvio</summary><EmailAnalysisPanel
             analysis={activeAnalysis}
             onCreateOperationalProposals={() => operationProposalsMutation.mutate()}
             creatingOperationalProposals={operationProposalsMutation.isPending}
-          />
+          /></details>
         )}
 
         {!activeAnalysis && showPredictiveAnalysis && predictiveAnalysis && (
           <EmailPredictivePanel prediction={predictiveAnalysis} />
         )}
 
-        {(isLoadingEmailActionProposals || emailActionProposals.length > 0) && (
+        {aiEnabled && (isLoadingEmailActionProposals || emailActionProposals.length > 0) && (
           <EmailActionProposalsPanel
             proposals={emailActionProposals}
             isLoading={isLoadingEmailActionProposals}
@@ -817,23 +832,23 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                 logica interna (lastMessage, reply, analisi AI) assume
                 l'ultimo elemento = più recente. */}
             {[...messages].reverse().map((m) => (
-              <MessageBubble key={m.id} message={m} />
+              <MessageBubble aiEnabled={aiEnabled} key={m.id} message={m} />
             ))}
           </div>
         )}
-      </ScrollArea>
+      </div>
 
       {/* Risposte AI suggerite, quando disponibili */}
-      {aiSuggestions && aiSuggestions.length > 0 && (
-        <div className="border-t p-3 bg-violet-50/40 space-y-2">
+      {aiEnabled && aiSuggestions && aiSuggestions.length > 0 && (
+        <div className="max-h-[28dvh] overflow-y-auto overscroll-contain border-t p-3 bg-blue-50/40 space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-violet-700 flex items-center gap-1">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-blue-700 flex items-center gap-1">
               <Sparkles className="h-3 w-3" />
               {t("Suggerite da AI · clicca per usarne una")}
             </p>
             <button
               type="button"
-              className="text-violet-600 hover:text-violet-800"
+              className="text-blue-600 hover:text-blue-800"
               onClick={() => setAiSuggestions(null)}
             >
               <X className="h-3.5 w-3.5" />
@@ -845,29 +860,16 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                 key={i}
                 type="button"
                 onClick={() => {
-                  if (!onReply || !messages || messages.length === 0) return;
-                  const last = messages[messages.length - 1];
-                  // Pre-popola la reply con il testo della suggestion
-                  onReply(
-                    {
-                      id: last.id,
-                      thread_id: last.thread_id,
-                      from_email: last.from_email,
-                      from_name: last.from_name,
-                      to_email: last.to_email,
-                      cc_emails: last.cc_emails ?? null,
-                      subject: last.subject,
-                      received_at: last.received_at,
-                      raw_text: `${s.body}\n\n${last.raw_text ?? ""}`,
-                      raw_html: null,
-                    },
-                    "reply",
-                  );
+                  if (!onAiDraftReady || !lastMessage) return;
+                  onAiDraftReady(lastMessage, {
+                    oggetto: "Re: " + subject.replace(/^re:\s*/i, ""),
+                    corpo: s.body,
+                  });
                 }}
-                className="w-full text-left p-2.5 rounded-md border border-violet-200 bg-white hover:border-violet-400 hover:shadow-sm transition-all"
+                className="w-full text-left p-2.5 rounded-md border border-slate-200 bg-white hover:border-blue-400 hover:shadow-sm transition-all"
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <Badge variant="outline" className="text-[10px] capitalize border-violet-300 text-violet-700 bg-violet-50">
+                  <Badge variant="outline" className="text-[10px] capitalize border-blue-300 text-blue-700 bg-blue-50">
                     {s.tone}
                   </Badge>
                   <span className="text-xs font-medium text-foreground">{s.label}</span>
@@ -892,6 +894,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
             {
               id: ultima.id,
               thread_id: ultima.thread_id,
+              oauth_connection_id: ultima.oauth_connection_id,
               from_email: ultima.from_email,
               from_name: ultima.from_name,
               to_email: ultima.to_email,
@@ -911,13 +914,13 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           : "";
         const silvioAlLavoro = summarizeMutation.isPending || analyzeMutation.isPending || operationProposalsMutation.isPending || suggestRepliesMutation.isPending;
         return (
-          <div className="hidden md:flex items-center gap-2 border-t p-3 bg-muted/20">
+          <div className="hidden shrink-0 md:flex items-center gap-2 border-t p-3 bg-muted/20">
             <Button size="sm" className="gap-1.5" disabled={!ultima} onClick={() => rispondi("reply")}>
               <Reply className="h-3.5 w-3.5" />
               {t("Rispondi")}
             </Button>
             {/* MP-EMAIL-AI-01: pulsante "Rispondi con AI" (L4 Sonnet) */}
-            {onAiDraftReady && ultima && (
+            {aiEnabled && onAiDraftReady && ultima && (
               <AiDraftButton
                 email_id={ultima.id}
                 // Sotto i 1280px la lettura è larga 460px: la scritta sparisce
@@ -928,6 +931,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                     {
                       id: ultima.id,
                       thread_id: ultima.thread_id,
+                      oauth_connection_id: ultima.oauth_connection_id,
                       from_email: ultima.from_email,
                       from_name: ultima.from_name,
                       to_email: ultima.to_email,
@@ -948,9 +952,9 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
             <Button variant="outline" size="icon" className="h-9 w-9" disabled={!ultima} onClick={() => rispondi("forward")} aria-label={t("Inoltra")} title={t("Inoltra")}>
               <Forward className="h-4 w-4" />
             </Button>
-            <DropdownMenu>
+            {aiEnabled && <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-1.5 border-violet-200 text-violet-700 hover:bg-violet-50" disabled={!ultima}>
+                <Button variant="outline" size="sm" className="gap-1.5 border-slate-200 text-blue-700 hover:bg-blue-50" disabled={!ultima}>
                   {silvioAlLavoro ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                   <span className="hidden xl:inline">Silvio</span>
                   <span className="sr-only xl:hidden">Silvio</span>
@@ -959,10 +963,10 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64">
                 <DropdownMenuItem disabled={summarizeMutation.isPending} onSelect={() => summarizeMutation.mutate()}>
-                  <ListChecks className="mr-2 h-4 w-4 text-violet-600" />{t("Riassumi il thread")}
+                  <ListChecks className="mr-2 h-4 w-4 text-blue-600" />{t("Riassumi il thread")}
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={analyzeMutation.isPending} onSelect={() => analyzeMutation.mutate()}>
-                  <Wand2 className="mr-2 h-4 w-4 text-violet-600" />{t("Analizza email")}
+                  <Wand2 className="mr-2 h-4 w-4 text-blue-600" />{t("Analizza email")}
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={operationProposalsMutation.isPending} onSelect={() => operationProposalsMutation.mutate()} className="items-start">
                   <Truck className="mr-2 mt-0.5 h-4 w-4 text-blue-600" />
@@ -972,10 +976,10 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={suggestRepliesMutation.isPending} onSelect={() => suggestRepliesMutation.mutate()}>
-                  <Sparkles className="mr-2 h-4 w-4 text-violet-600" />{t("Suggerisci risposte")}
+                  <Sparkles className="mr-2 h-4 w-4 text-blue-600" />{t("Suggerisci risposte")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu>}
           </div>
         );
       })()}
@@ -996,6 +1000,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
               {
                 id: last.id,
                 thread_id: last.thread_id,
+                oauth_connection_id: last.oauth_connection_id,
                 from_email: last.from_email,
                 from_name: last.from_name,
                 to_email: last.to_email,
@@ -1024,6 +1029,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
               {
                 id: last.id,
                 thread_id: last.thread_id,
+                oauth_connection_id: last.oauth_connection_id,
                 from_email: last.from_email,
                 from_name: last.from_name,
                 to_email: last.to_email,
@@ -1086,13 +1092,14 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-56">
+            {aiEnabled && <>
             <DropdownMenuItem
               onClick={() => summarizeMutation.mutate()}
               disabled={summarizeMutation.isPending}
             >
               {summarizeMutation.isPending
                 ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                : <Wand2 className="h-4 w-4 mr-2 text-violet-600" />}
+                : <Wand2 className="h-4 w-4 mr-2 text-blue-600" />}
               {t("Riassumi thread con AI")}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -1101,7 +1108,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
             >
               {analyzeMutation.isPending
                 ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                : <Sparkles className="h-4 w-4 mr-2 text-violet-600" />}
+                : <Sparkles className="h-4 w-4 mr-2 text-blue-600" />}
               {t("Analizza email")}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -1119,9 +1126,10 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
             >
               {suggestRepliesMutation.isPending
                 ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                : <Sparkles className="h-4 w-4 mr-2 text-violet-600" />}
+                : <Sparkles className="h-4 w-4 mr-2 text-blue-600" />}
               {t("Suggerisci risposte")}
             </DropdownMenuItem>
+            </>}
             <DropdownMenuItem
               onClick={() => {
                 if (!onReply || !messages || messages.length === 0) return;
@@ -1130,6 +1138,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                   {
                     id: last.id,
                     thread_id: last.thread_id,
+                    oauth_connection_id: last.oauth_connection_id,
                     from_email: last.from_email,
                     from_name: last.from_name,
                     to_email: last.to_email,
@@ -1380,22 +1389,22 @@ function EmailAnalysisPanel({
   const mostraCorpo = !isMobile || aperta;
 
   return (
-    <div className="m-4 mb-0 rounded-lg border border-violet-200 bg-white shadow-sm overflow-hidden max-sm:m-3 max-sm:mb-0">
+    <div className="m-4 mb-0 rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden max-sm:m-3 max-sm:mb-0">
       <div
-        className={cn("flex flex-wrap items-start justify-between gap-2 border-b bg-violet-50/60 px-3 py-2", isMobile && "cursor-pointer flex-nowrap items-center", isMobile && !aperta && "border-b-0")}
+        className={cn("flex flex-wrap items-start justify-between gap-2 border-b bg-slate-50 px-3 py-2", isMobile && "cursor-pointer flex-nowrap items-center", isMobile && !aperta && "border-b-0")}
         role={isMobile ? "button" : undefined}
         aria-expanded={isMobile ? aperta : undefined}
         onClick={isMobile ? () => setAperta((v) => !v) : undefined}
       >
         <div className="flex min-w-0 items-start gap-2 max-sm:items-center">
-          <div className="mt-0.5 rounded-md bg-violet-600 p-1.5 text-white max-sm:mt-0">
+          <div className="mt-0.5 rounded-md bg-primary p-1.5 text-white max-sm:mt-0">
             <Sparkles className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-wide text-violet-900 max-sm:whitespace-nowrap">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-900 max-sm:whitespace-nowrap">
               {t("Analisi AI")}<span className="max-sm:hidden"> {t("email")}</span>
             </p>
-            <p className="text-xs text-violet-800/80 max-sm:hidden">
+            <p className="text-xs text-slate-600 max-sm:hidden">
               {analysis.intent || t("Intento rilevato dalla conversazione")}
             </p>
           </div>
@@ -1411,10 +1420,10 @@ function EmailAnalysisPanel({
               priorityLabel === "Nessuna" && "max-sm:hidden",
               analysis.priority === "alta"
                 ? "bg-rose-600 hover:bg-rose-600"
-                : "bg-violet-600 hover:bg-violet-600",
+                : "bg-slate-100 text-slate-700 hover:bg-slate-100",
             )}
           >{t("Priorità {livello}", { livello: t(priorityLabel) })}</Badge>
-          {isMobile && <ChevronDown className={cn("h-4 w-4 shrink-0 text-violet-700 transition-transform", aperta && "rotate-180")} />}
+          {isMobile && <ChevronDown className={cn("h-4 w-4 shrink-0 text-blue-700 transition-transform", aperta && "rotate-180")} />}
         </div>
       </div>
 
@@ -1437,7 +1446,7 @@ function EmailAnalysisPanel({
               <ul className="mt-1 space-y-1">
                 {analysis.action_items.map((item, index) => (
                   <li key={`${item}-${index}`} className="flex gap-2 text-xs leading-snug">
-                    <span className="mt-0.5 h-4 min-w-4 rounded-full bg-violet-100 text-center text-[10px] font-semibold text-violet-700">
+                    <span className="mt-0.5 h-4 min-w-4 rounded-full bg-blue-100 text-center text-[10px] font-semibold text-blue-700">
                       {index + 1}
                     </span>
                     <span>{item}</span>
@@ -1696,7 +1705,7 @@ function EmailOperationsPanel({
   );
 }
 
-function MessageBubble({ message }: { message: MessageRow }) {
+function MessageBubble({ message, aiEnabled }: { message: MessageRow; aiEnabled:boolean }) {
   const t = useT();
   // 2026-05-26: sanitize email-friendly. PRIMA il config era troppo aggressivo:
   //   - FORBID_TAGS["style"] → strippava <style> inline → tabelle Meta perdevano
@@ -1773,7 +1782,7 @@ function MessageBubble({ message }: { message: MessageRow }) {
   }, [message.raw_html]);
 
   const attachments = Array.isArray(message.attachments)
-    ? (message.attachments as Array<{ filename?: string; size?: number; mime?: string }>)
+    ? (message.attachments as Array<{ filename?: string; size?: number; mime?: string; storage_path?:string }>)
     : [];
 
   const senderLabel = message.from_name || message.from_email || "(sconosciuto)";
@@ -1800,7 +1809,7 @@ function MessageBubble({ message }: { message: MessageRow }) {
 
       {/* MP-EMAIL-AI-17: marca PEC (valore legale) + stato di consegna */}
       {message.is_pec && (
-        <div className="px-4 py-2 bg-violet-50/60 border-b border-violet-100">
+        <div className="px-4 py-2 bg-slate-50 border-b border-blue-100">
           <PecBadge isPec={message.is_pec} pecTipo={message.pec_tipo} pecStato={message.pec_stato} />
         </div>
       )}
@@ -1809,11 +1818,11 @@ function MessageBubble({ message }: { message: MessageRow }) {
       <RischioBanner message={message} />
 
       {(message.ai_summary || highPriority) && (
-        <div className="px-4 py-2 bg-violet-50 border-b border-violet-200 flex items-start gap-2">
+        <div className="px-4 py-2 bg-blue-50 border-b border-slate-200 flex items-start gap-2">
           {highPriority ? (
             <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
           ) : (
-            <Sparkles className="h-3.5 w-3.5 text-violet-600 shrink-0 mt-0.5" />
+            <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
           )}
           <div className="flex-1 min-w-0">
             {category && (
@@ -1821,7 +1830,7 @@ function MessageBubble({ message }: { message: MessageRow }) {
                 {t(category)}
               </Badge>
             )}
-            <p className="text-xs text-violet-900 leading-snug">
+            <p className="text-xs text-slate-900 leading-snug">
               {sanitizeAiSummary(message.ai_summary) || t("Questa email richiede attenzione entro 24 ore.")}
             </p>
           </div>
@@ -1838,7 +1847,7 @@ function MessageBubble({ message }: { message: MessageRow }) {
             - confina la larghezza max al pannello senza spezzare il design
             - usa overflow-x-auto così tabelle larghe scrollano invece di
               andare oltre il pannello viewer */
-        <div className="email-html-wrapper overflow-x-auto p-4 bg-white">
+        <div className="email-html-wrapper max-w-full overflow-x-auto overscroll-x-contain p-4 bg-white">
           <div
             className="email-html text-sm text-slate-900"
             dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
@@ -1867,7 +1876,7 @@ function MessageBubble({ message }: { message: MessageRow }) {
               >
                 <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="font-medium truncate max-w-[200px]">
-                  {a.filename || `allegato-${i + 1}`}
+                  {a.storage_path ? <AnteprimaAllegatoBozza stored={{name:a.filename||"Allegato",size:a.size??0,mime:a.mime||"application/octet-stream",storage_path:a.storage_path}}/> : <span title="File non sincronizzato">{a.filename || `allegato-${i + 1}`} · non disponibile</span>}
                 </span>
                 {a.size && (
                   <span className="text-muted-foreground">
@@ -1878,17 +1887,18 @@ function MessageBubble({ message }: { message: MessageRow }) {
             ))}
           </div>
           {/* Silvio crea la commessa (fase 3): gli allegati letti dove stanno. Senza interruttore non si vede. */}
-          <FanneUnaCommessa emailId={message.id} allegati={attachments} />
+          {aiEnabled && <FanneUnaCommessa emailId={message.id} allegati={attachments} />}
           {/* MP-EMAIL-AI-06: estrazione dati da allegati PDF → bozza gestionale */}
-          <DocumentoEstrattoPanel emailId={message.id} attachments={attachments} />
+          {aiEnabled && <DocumentoEstrattoPanel emailId={message.id} attachments={attachments} />}
         </>
       )}
+      {message.oauth_connection_id && <OriginalFiles key={message.id} mailId={message.id}/>}
       {/* MP-EMAIL-AI-08: richiesta preventivo → bozza opportunità (anche senza allegati) */}
-      <OpportunitaEmailPanel emailId={message.id} />
+      {aiEnabled && <OpportunitaEmailPanel emailId={message.id} />}
       {/* MP-EMAIL-AI-10: collega l'email a cantieri/pratiche */}
       <CollegamentiEmailPanel emailId={message.id} threadId={message.thread_id} />
       {/* MP-EMAIL-AI-11: rileva appuntamento → bozza evento */}
-      <EventoEmailPanel emailId={message.id} />
+      {aiEnabled && <EventoEmailPanel emailId={message.id} />}
     </div>
   );
 }
@@ -2005,11 +2015,11 @@ function avatarColor(name: string | null): string {
   const palette = [
     "bg-blue-500",
     "bg-emerald-500",
-    "bg-violet-500",
+    "bg-blue-700",
     "bg-amber-500",
     "bg-rose-500",
     "bg-cyan-500",
-    "bg-fuchsia-500",
+    "bg-slate-600",
     "bg-orange-500",
   ];
   let hash = 0;

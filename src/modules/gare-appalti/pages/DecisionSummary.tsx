@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from 'react';
 import { preparation, relevance } from '../assessment';
 import { calculateEconomics, cents } from '../economics';
@@ -98,7 +99,7 @@ export function DecisionSummary({
         )}
         <label className="block">
           Scenario da valutare
-          <select
+          <UniformSelect
             value={chosen}
             className="ml-2 max-w-full rounded border bg-background p-2"
             onChange={(e) => setChosen(e.target.value)}
@@ -109,7 +110,7 @@ export function DecisionSummary({
                 {s.title}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </label>
         {result?.margin && <p>Margine stimato · {money(result.margin)}</p>}
         <strong>

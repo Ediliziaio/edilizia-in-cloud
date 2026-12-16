@@ -601,7 +601,7 @@ export function SezioneRumore({ d, modifica, ro, mancanti, companyId, orderId, p
             <Campo id={`rum-${n}-m`} label={t("Mansione (o nominativo)")} value={r.mansione} readOnly={ro} onChange={(v) => modificaEsiti((x) => { x.rumore.righe[n].mansione = v; })} />
             {(!ro && d.lavorazioni.length > 0) ? <label className="space-y-1.5 text-sm font-medium">
               <span>{t("Lavorazione collegata")}</span>
-              <select className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={r.lavorazione_id ?? ""}
+              <UniformSelect className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={r.lavorazione_id ?? ""}
                 onChange={e => modificaEsiti(x => {
                   const voce = x.lavorazioni.find(l => l.id === e.target.value), riga = x.rumore.righe[n];
                   riga.lavorazione_id = voce?.id;
@@ -610,7 +610,7 @@ export function SezioneRumore({ d, modifica, ro, mancanti, companyId, orderId, p
                 <option value="">{t("Riferimento libero")}</option>
                 {!!r.lavorazione_id && !d.lavorazioni.some(l => l.id === r.lavorazione_id) && <option value={r.lavorazione_id}>{t("Lavorazione rimossa")}</option>}
                 {d.lavorazioni.map((l, i) => <option key={l.id} value={l.id}>{l.titolo || t("Lavorazione {i}", { i: i + 1 })}</option>)}
-              </select>
+              </UniformSelect>
             </label> : null}
             {(!r.lavorazione_id || ro || !d.lavorazioni.length) && <Campo id={`rum-${n}-l`} label={t("Lavorazione")} value={d.lavorazioni.find(l => l.id === r.lavorazione_id)?.titolo ?? r.lavorazione} readOnly={ro} onChange={(v) => modificaEsiti((x) => { x.rumore.righe[n].lavorazione = v; delete x.rumore.righe[n].lavorazione_id; })} />}
             <Campo id={`rum-${n}-rif`} label={t("Pagina o punto del rapporto")} value={r.riferimento ?? ""} readOnly={ro}

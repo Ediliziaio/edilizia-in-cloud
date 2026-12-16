@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -69,7 +70,7 @@ export function ReviewDesk({ participation: p, onPrepare }: { participation: Par
     <section className="ga-review-list" aria-label="Documenti da controllare">
       <div className="ga-review-toolbar">
         <label className="ga-review-search"><Search aria-hidden="true" /><span className="sr-only">Cerca bozze da revisionare</span><input aria-label="Cerca bozze da revisionare" value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca documento, operatore o identificativo…" /></label>
-        <label><span className="sr-only">Filtra bozze da revisionare</span><select aria-label="Filtra bozze da revisionare" value={filter} onChange={e => setFilter(e.target.value as ReviewFilter)}><option value="tutti">Tutti i documenti</option><option value="aperti">Con punti da completare</option><option value="inviati">Consegnati al revisore</option><option value="approvati">Approvati</option></select></label>
+        <label><span className="sr-only">Filtra bozze da revisionare</span><UniformSelect aria-label="Filtra bozze da revisionare" value={filter} onChange={e => setFilter(e.target.value as ReviewFilter)}><option value="tutti">Tutti i documenti</option><option value="aperti">Con punti da completare</option><option value="inviati">Consegnati al revisore</option><option value="approvati">Approvati</option></UniformSelect></label>
         {(search || filter !== 'tutti') && <button className="ga-review-reset" onClick={() => { setSearch(''); setFilter('tutti'); }}>Azzera filtri</button>}
       </div>
       {checks.error && <Notice>{checks.error.message} <button type="button" className="underline" onClick={() => void checks.refetch()}>Riprova</button></Notice>}

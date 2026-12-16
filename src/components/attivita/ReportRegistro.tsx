@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
@@ -68,7 +69,7 @@ export default function ReportRegistro({ companyId }: { companyId: string }) {
             disabled={save.isPending}
             className="flex flex-wrap items-center gap-4"
           >
-            <select
+            <UniformSelect
               aria-label={t("Responsabile")}
               className="max-w-full rounded-md border bg-background p-2"
               value={current.id}
@@ -91,7 +92,7 @@ export default function ReportRegistro({ companyId }: { companyId: string }) {
                   {p.nome}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"

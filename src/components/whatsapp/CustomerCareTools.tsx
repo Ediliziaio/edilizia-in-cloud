@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -76,13 +77,13 @@ export function CaseTools({
       <div className="flex flex-wrap gap-2 items-end">
         <label>
           Categoria del ticket
-          <select
+          <UniformSelect
             className={field}
             value={topic}
             onChange={(e) => setTopic(e.target.value as Topic)}
           >
             {categories}
-          </select>
+          </UniformSelect>
         </label>
         <button
           className={action}
@@ -161,7 +162,7 @@ export function CaseTools({
               <div className="space-y-2">
                 <label className="block">
                   Commessa
-                  <select
+                  <UniformSelect
                     className={field}
                     value={order}
                     onChange={(e) => setOrder(e.target.value)}
@@ -172,11 +173,11 @@ export function CaseTools({
                         {o.name}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label className="block">
                   Ticket del centralino
-                  <select
+                  <UniformSelect
                     className={field}
                     value={call}
                     onChange={(e) => setCall(e.target.value)}
@@ -187,7 +188,7 @@ export function CaseTools({
                         {o.name}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <button
                   className={action}
@@ -229,7 +230,7 @@ export function CaseTools({
             <div className="grid gap-3 md:grid-cols-2">
               <label className="min-w-0">
                 Calendario
-                <select
+                <UniformSelect
                   className={field}
                   value={calendar}
                   onChange={(e) => setCal(e.target.value)}
@@ -240,7 +241,7 @@ export function CaseTools({
                       {o.name}
                     </option>
                   ))}
-                </select>
+                </UniformSelect>
               </label>
               <label className="min-w-0">
                 Giorno
@@ -361,9 +362,9 @@ export function Library({ line, admin }: { line: string; admin: boolean }) {
           </label>
           <label>
             Categoria
-            <select className={field} name="topic">
+            <UniformSelect className={field} name="topic">
               {categories}
-            </select>
+            </UniformSelect>
           </label>
           <label>
             Valida fino al

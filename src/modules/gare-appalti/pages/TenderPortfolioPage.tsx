@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo,useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search,Columns3,List,SlidersHorizontal,ChartNoAxesCombined,X,Plus,ArrowUpRight } from 'lucide-react';
@@ -70,16 +71,16 @@ export function OpportunitiesPage({scope='lavorazione'}:{scope?:OpportunityScope
    </div>:<strong className="ga-portfolio-list-title">{archived?'Archivio':'Bandi da valutare'}</strong>}
    <span className="ga-portfolio-result" role="status">{tenders.length} {tenders.length===1?'gara':'gare'}</span>
    <div className="ga-opportunity-search ga-portfolio-search"><Search size={14}/><Input aria-label="Cerca gare" placeholder="Cerca gara, ente o CIG" value={params.get('q')||''} onChange={e=>set('q',e.target.value)}/></div>
-   {working&&<select aria-label="Fase della gara" value={phase} onChange={e=>set('fase_opportunita',e.target.value)}><option value="">Tutte le fasi</option>{workingPhases.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>}
-   {archived&&<select aria-label="Stato archivio" value={params.get('esito_archivio')||''} onChange={e=>set('esito_archivio',e.target.value)}><option value="">Tutti gli stati</option>{Object.entries(archiveLabels).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>}
+   {working&&<UniformSelect aria-label="Fase della gara" value={phase} onChange={e=>set('fase_opportunita',e.target.value)}><option value="">Tutte le fasi</option>{workingPhases.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</UniformSelect>}
+   {archived&&<UniformSelect aria-label="Stato archivio" value={params.get('esito_archivio')||''} onChange={e=>set('esito_archivio',e.target.value)}><option value="">Tutti gli stati</option>{Object.entries(archiveLabels).map(([value,label])=><option value={value} key={value}>{label}</option>)}</UniformSelect>}
    <details className="ga-portfolio-filters"><summary><SlidersHorizontal size={14}/>Filtri{activeFilters.length>0&&<b>{activeFilters.length}</b>}</summary><div className="ga-portfolio-filter-body">
-    <label>Territorio<select aria-label="Filtra territorio" value={params.get('territorio')||''} onChange={e=>set('territorio',e.target.value)}><option value="">Tutti i territori</option>{[...new Set(data.tenders.map(t=>t.territory))].sort().map(value=><option key={value}>{value}</option>)}</select></label>
-    <label>Tipologia<select aria-label="Tipo di opportunità" value={params.get('tipo')||''} onChange={e=>set('tipo',e.target.value)}><option value="">Tutte le tipologie</option>{Object.entries(opportunityKinds).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
+    <label>Territorio<UniformSelect aria-label="Filtra territorio" value={params.get('territorio')||''} onChange={e=>set('territorio',e.target.value)}><option value="">Tutti i territori</option>{[...new Set(data.tenders.map(t=>t.territory))].sort().map(value=><option key={value}>{value}</option>)}</UniformSelect></label>
+    <label>Tipologia<UniformSelect aria-label="Tipo di opportunità" value={params.get('tipo')||''} onChange={e=>set('tipo',e.target.value)}><option value="">Tutte le tipologie</option>{Object.entries(opportunityKinds).map(([value,label])=><option value={value} key={value}>{label}</option>)}</UniformSelect></label>
     <label>Base minima (€)<Input type="number" min="0" value={params.get('importo_min')||''} onChange={e=>set('importo_min',e.target.value)}/></label>
     <label>Base massima (€)<Input type="number" min="0" value={params.get('importo_max')||''} onChange={e=>set('importo_max',e.target.value)}/></label>
     <label>Presentazione entro<Input type="date" value={params.get('entro')||''} onChange={e=>set('entro',e.target.value)}/></label>
-    <label>Fonte<select value={params.get('fonte')||''} onChange={e=>set('fonte',e.target.value)}><option value="">Tutte le fonti</option>{[...new Set(data.tenders.map(t=>t.source))].map(value=><option key={value}>{value}</option>)}</select></label>
-    {canFilterOwner&&<label>Responsabile<select value={owner||''} onChange={e=>set('responsabile',e.target.value)}><option value="">Tutti i responsabili</option>{[...new Set(data.participations.map(p=>p.responsible).filter(Boolean))].sort().map(value=><option key={value}>{value}</option>)}</select></label>}
+    <label>Fonte<UniformSelect value={params.get('fonte')||''} onChange={e=>set('fonte',e.target.value)}><option value="">Tutte le fonti</option>{[...new Set(data.tenders.map(t=>t.source))].map(value=><option key={value}>{value}</option>)}</UniformSelect></label>
+    {canFilterOwner&&<label>Responsabile<UniformSelect value={owner||''} onChange={e=>set('responsabile',e.target.value)}><option value="">Tutti i responsabili</option>{[...new Set(data.participations.map(p=>p.responsible).filter(Boolean))].sort().map(value=><option key={value}>{value}</option>)}</UniformSelect></label>}
     <div className="ga-portfolio-search-tools"><NaturalSearch/><SavedSearches/></div>
    </div></details>
    {working&&<button type="button" className="ga-portfolio-summary-button" onClick={()=>setSummary(true)}><ChartNoAxesCombined size={15}/>Riepilogo</button>}

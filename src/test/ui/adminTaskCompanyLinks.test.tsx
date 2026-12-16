@@ -49,7 +49,7 @@ it("richiede conferma e riprogramma solo le righe selezionate",()=>{
 it("filtrando per assistenza non mantiene selezioni invisibili",()=>{
   render(<MemoryRouter><AdminCSTasks /></MemoryRouter>);
   fireEvent.click(screen.getByLabelText("Seleziona Attività cliente"));
-  fireEvent.change(screen.getByLabelText("Categoria"),{target:{value:"support"}});
+  Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Categoria")); fireEvent.click(screen.getByRole("option",{name:"Assistenza"}));
   expect(screen.queryByText("Riprogramma")).toBeNull();
   expect(screen.queryByText("Attività cliente")).toBeNull();
 });
@@ -71,7 +71,7 @@ it("limita il riepilogo alla ricerca e mostra solo la selezione a Silvio",()=>{
   fireEvent.change(screen.getByPlaceholderText(/Cerca titolo/),{target:{value:"cliente"}});
   expect(screen.getByRole("button",{name:/Da fare 1/})).toBeInTheDocument();
   fireEvent.click(screen.getByLabelText("Seleziona Attività cliente"));
-  fireEvent.change(screen.getByLabelText("Chiedi a Silvio"),{target:{value:"Organizza la giornata"}});
+  Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Chiedi a Silvio")); fireEvent.click(screen.getByRole("option",{name:"Organizza la giornata"}));
   expect(screen.getByRole("dialog")).toHaveTextContent("Attività cliente");
   expect(screen.getByRole("dialog")).not.toHaveTextContent("Attività piattaforma");
 });

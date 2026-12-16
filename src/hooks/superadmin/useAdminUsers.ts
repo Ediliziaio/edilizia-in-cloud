@@ -24,6 +24,10 @@ export interface AdminUserRow {
   motivo_blocco: string | null;
   bloccato_fino: string | null;
   tentativi_falliti: number;
+  ultimo_login?: string|null;
+  temporaneo?:boolean;
+  blocco_manuale?: boolean;
+  senza_profilo?: boolean;
   ultimo_accesso: string | null;
   sessioni_attive: number;
   creato_il: string;
@@ -52,6 +56,9 @@ export interface AdminUsersFilters {
   stato?: "attivi" | "bloccati" | "mai_entrati" | null;
   page?: number;
   pageSize?: number;
+  scope?: string;
+  sort?: string;
+  asc?: boolean;
 }
 
 export function useAdminUsers(filters: AdminUsersFilters) {
@@ -61,38 +68,47 @@ export function useAdminUsers(filters: AdminUsersFilters) {
   return useQuery({
     queryKey: [
       "admin-users", filters.search ?? "", filters.role ?? null,
-      filters.companyId ?? null, filters.group ?? null, filters.stato ?? null, page, pageSize,
+      filters.companyId ?? null, filters.group ?? null, filters.stato ?? null, page, pageSize, filters.scope, filters.sort, filters.asc,
     ],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_search_directory_users" as never, {
-        p_search: filters.search?.trim() || null,
-        p_role: filters.role || null,
-        p_group: filters.group || null,
-        p_company_id: filters.companyId || null,
-        p_stato: filters.stato || null,
-        p_limit: pageSize,
-        p_offset: page * pageSize,
-      } as never);
+    queryFn: async ({signal}) => {
+      const args = {
+        p_search: filters.search?.trim() || null, p_role: filters.role || null,
+        p_group: filters.group || null, p_company_id: filters.companyId || null,
+        p_stato: filters.stato || null, p_limit: pageSize, p_offset: page * pageSize,
+      };
+      const result = await supabase.rpc("admin_directory_v2" as never, {
+        ...args, p_scope:filters.scope || "all", p_sort:filters.sort || "activity", p_asc:!!filters.asc,
+      } as never).abortSignal(signal);
+      const legacy = result.error?.code === "PGRST202";
+      const {data,error} = legacy ? await supabase.rpc("admin_search_directory_users" as never,args as never).abortSignal(signal) : result;
       if (error) throw error;
-      const rows = (data ?? []) as unknown as AdminUserRow[];
-      return { rows, total: rows[0]?.totale ?? 0 };
+      const rows = ((data ?? []) as unknown as AdminUserRow[]).map(row=>({
+        ...row, temporaneo:!!row.bloccato_fino && Date.parse(row.bloccato_fino)>Date.now(), blocco_manuale:row.blocco_manuale ?? row.bloccato,
+        bloccato:row.bloccato || (!!row.bloccato_fino && Date.parse(row.bloccato_fino)>Date.now()),
+      }));
+      return { rows, total: Number(rows[0]?.totale ?? 0), legacy };
     },
+    refetchInterval:60_000,
     staleTime: 30_000,
     // Do not expose actionable accounts from the previous filter while loading.
   });
 }
 
-export function useAdminUserSessions(userId: string | null) {
+export function useAdminUserSessions(userId: string | null, page=0) {
   return useQuery({
-    queryKey: ["admin-user-sessions", userId],
+    queryKey: ["admin-user-sessions", userId,page],
     enabled: !!userId,
     queryFn: async () => {
+      type Detail = {sessions:AdminUserSession[];shared:{id:string;name:string}[];events:{action:string;created_at:string}[]};
+      const response=await supabase.rpc("admin_directory_detail" as never,{p_user_id:userId,p_offset:page*20} as never);
+      if (!response.error) return response.data as unknown as Detail;
+      if (response.error.code!=="PGRST202") throw response.error;
       const { data, error } = await supabase.rpc("admin_user_sessions" as never, {
         p_user_id: userId,
         p_limit: 20,
       } as never);
       if (error) throw error;
-      return (data ?? []) as unknown as AdminUserSession[];
+      return {sessions:(data ?? []) as unknown as AdminUserSession[],shared:null,events:null};
     },
     staleTime: 30_000,
   });
@@ -151,14 +167,16 @@ export function useAdminUserActions() {
 
   const resetPassword = useMutation({
     mutationFn: async (userId: string) => {
-      const { error } = await supabase.functions.invoke("reset-customer-password", {
+      const { data,error } = await supabase.functions.invoke("reset-customer-password", {
         body: { userId },
       });
       if (error) throw error;
+      if (!data?.success) throw new Error("Reset non confermato");
+      return data;
     },
     onSuccess: () =>
-      toast.success("Password resettata", {
-        description: "La nuova password è stata inviata via email all'utente.",
+      toast.success("Password reimpostata", {
+        description: "Invio email richiesto. Consegna non confermata.",
       }),
     onError: (e: Error) => toast.error("Reset non riuscito", { description: e.message }),
   });

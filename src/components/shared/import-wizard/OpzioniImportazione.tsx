@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, Tag, UserCheck, Workflow, X } from "lucide-react";
@@ -54,10 +55,10 @@ function QuandoImportare({ programmazione, onChange, totale }: {
             <Input aria-label={tr("Quanti per volta")} type="number" min={1} max={500} className="h-8 w-20"
               value={p.perGiro} onChange={(e) => cambia({ perGiro: Math.min(500, Math.max(1, Number(e.target.value) || 1)) })} />
             <span>{tr("ogni")}</span>
-            <select aria-label={tr("Ogni quanti minuti")} className="h-8 rounded-md border bg-background px-2"
+            <UniformSelect aria-label={tr("Ogni quanti minuti")} className="h-8 rounded-md border bg-background px-2"
               value={p.ogniMinuti} onChange={(e) => cambia({ ogniMinuti: Number(e.target.value) })}>
               {[1, 5, 10, 15, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m < 60 ? tr("{n} minuti", { n: m }) : tr(m === 60 ? "{n} ora" : "{n} ore", { n: m / 60 })}</option>)}
-            </select>
+            </UniformSelect>
           </div>
           <label className="flex flex-wrap items-center gap-2">
             <span>{tr("A partire da")}</span>

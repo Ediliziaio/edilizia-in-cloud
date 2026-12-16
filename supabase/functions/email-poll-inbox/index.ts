@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-poll-inbox — GAP 7b
  *
@@ -27,7 +28,7 @@ import { emettiEmailRicevuta } from "../_shared/emailRicevutaEvento.ts";
 // Tetti per giro (caselle, messaggi, allegati, tempo): tenere ogni giro piccolo
 // e certo di finire, così `last_synced_at` avanza e il lavoro resta leggero.
 import { LIMITI_POLL, fermaIlGiro, prossimoStalloImap, devoSaltareMessaggio } from "./limiti.ts";
-import { pollWindow,saveEmailPage,validOutlookNextLink,decodeMailBase64,type PollWindow } from "./progresso.ts";
+import { pollWindow,saveEmailPage,validOutlookNextLink,decodeMailBase64,mergeStoredFiles,type PollWindow } from "./progresso.ts";
 interface ConnectionDue {
   id: string;
   provider: "gmail" | "outlook" | "imap";
@@ -628,7 +629,7 @@ async function pollOutlook(
       from_name: m.from?.emailAddress?.name ?? null,
       to_email: emailAddress,
       subject: m.subject ?? "",
-      text: (m.bodyPreview ?? "").substring(0, 8000),
+      text: (m.body?.contentType?.toLowerCase() === "text" ? m.body.content ?? m.bodyPreview ?? "" : m.bodyPreview ?? "").substring(0, 8000),
       html: m.body?.contentType === "html" || m.body?.contentType === "HTML" ? m.body?.content ?? null : null,
       received_at: m.receivedDateTime ?? new Date().toISOString(),
       is_read: !!m.isRead,
@@ -661,7 +662,7 @@ async function storePersonalEmail(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const existing = await (supa as any)
     .from("email_inbox")
-    .select("id, ai_category, status, is_read, is_archived, is_trashed, is_starred")
+    .select("id, ai_category, status, is_read, is_archived, is_trashed, is_starred, attachments, oauth_connection_id")
     .eq("company_id", conn.company_id)
     .eq("user_id", conn.user_id)
     .eq("message_id", email.message_id)
@@ -706,10 +707,12 @@ async function storePersonalEmail(
     // 2026-05-27: rimuovo mailbox_folder dall'UPDATE per non spostare email
     // tra folder. Se Gmail rietichetta una email da Sent a Inbox (es. risposta
     // automatica) preserviamo la classificazione già fatta nel DB EiC.
-    const { mailbox_folder: _ignoreFolder, ...basePayloadNoFolder } = basePayload;
+    const { mailbox_folder: _ignoreFolder, attachments: incoming, ...basePayloadNoFolder } = basePayload;
     void _ignoreFolder;
     const updatePayload = {
       ...basePayloadNoFolder,
+      ...(incoming.length && existing.data.oauth_connection_id === conn.id
+        ? {attachments:mergeStoredFiles(existing.data.attachments,incoming)} : {}),
       is_read: preserveIsRead,
       // is_archived / is_trashed / is_starred / mailbox_folder: NON tocchiamo,
       // il valore locale viene preservato perché non li includiamo nel payload.
@@ -812,7 +815,7 @@ function queueTriagePending(companyId: string, limit: number): void {
  *
  * Fire-and-forget: errori vengono loggati ma non bloccano il poll.
  */
-function queueL1Cascade(companyId: string, limit: number): void {
+function queueL1Cascade(companyId: string, limit: number, allowTriage:boolean): void {
   const cronSecret = Deno.env.get("PROACTIVE_CRON_SECRET");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   if (!cronSecret || !supabaseUrl) return;
@@ -828,7 +831,7 @@ function queueL1Cascade(companyId: string, limit: number): void {
       company_id: companyId,
       limit: Math.max(1, Math.min(limit, 100)),
     }),
-  }).catch((e) => {
+  }).then(response=>{if(response.ok && allowTriage) queueTriagePending(companyId,limit);}).catch((e) => {
     console.warn("[email-poll] L1 cascade queue failed:", e);
   });
 
@@ -928,7 +931,7 @@ serveConMetricheRapida("email-poll-inbox", async (req) => {
     });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { source?: string; connection_id?: string; modo?: string };
+  const body = (await req.json().catch(() => ({}))) as { source?: string; connection_id?: string; modo?: string; mailId?: string; fileKey?: string };
 
   // Auth: x-cron-secret OR service_role bearer OR owner JWT for manual sync.
   const cronSecret = req.headers.get("x-cron-secret");
@@ -953,6 +956,34 @@ serveConMetricheRapida("email-poll-inbox", async (req) => {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401, headers: { ...cors, "Content-Type": "application/json" },
     });
+  }
+
+  if (body.modo === "original_files") {
+    const headers = { ...cors, "Cache-Control":"private, no-store", "Content-Type":"application/json" };
+    if (!manualUserId || typeof body.mailId !== "string")
+      return new Response("{}", {status:403, headers});
+    try {
+      const scoped = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!,
+        {global:{headers:{Authorization:authHeader}}});
+      const {data:mail} = await scoped.from("email_inbox")
+        .select("company_id,oauth_connection_id,message_id,provider_message_id")
+        .eq("id",body.mailId).eq("user_id",manualUserId).maybeSingle();
+      if (!mail?.oauth_connection_id) throw Error("missing");
+      const {data:conn} = await scoped.from("v_email_oauth_connections_meta")
+        .select("id,provider").eq("id",mail.oauth_connection_id).eq("company_id",mail.company_id)
+        .eq("user_id",manualUserId).eq("status","active").maybeSingle();
+      if (!conn) throw Error("missing");
+      const files = await originalFiles(supa,conn,mail,manualUserId);
+      if (body.fileKey === undefined)
+        return new Response(JSON.stringify({files:files.map(({key,name,size,mime})=>({key,name,size,mime}))}),{headers});
+      const file = files.find(item=>item.key===body.fileKey);
+      if (!file || file.size > MAX_ATT_BYTES) throw Error("missing");
+      const bytes = await file.read();
+      if (!bytes.length || bytes.length > MAX_ATT_BYTES || (file.size && bytes.length !== file.size)) throw Error("size");
+      return new Response(new Uint8Array(bytes),{headers:{...headers,"Content-Type":"application/octet-stream","Content-Disposition":"attachment"}});
+    } catch {
+      return new Response('{"error":"original_unavailable"}',{status:422,headers});
+    }
   }
 
   if (body.modo === "recupera_allegati") {
@@ -1069,9 +1100,9 @@ serveConMetricheRapida("email-poll-inbox", async (req) => {
         } finally {
           // A partial storage failure must not strand emails already saved.
           if(triageCandidates>0){
-            queueL1Cascade(conn.company_id!,triageCandidates);
-            queueTriagePending(conn.company_id!,triageCandidates);
-            summary.ai_triage_queued+=triageCandidates;
+            const allowTriage=await mailConsent(supa,conn.company_id,true);
+            queueL1Cascade(conn.company_id!,triageCandidates,allowTriage);
+            if(allowTriage)summary.ai_triage_queued+=triageCandidates;
           }
         }
       };
@@ -1284,3 +1315,78 @@ serveConMetricheRapida("email-poll-inbox", async (req) => {
     headers: { ...cors, "Content-Type": "application/json" },
   });
 });
+
+type OriginalFile = {
+  key:string; name:string; mime:string; size:number; read:()=>Promise<Uint8Array>;
+};
+type GmailPart = {
+  filename?:string; mimeType?:string; parts?:GmailPart[];
+  body?:{attachmentId?:string;data?:string;size?:number};
+};
+
+// Credentials and file selectors come only from the verified mailbox and provider.
+async function originalFiles(supa:SupabaseClient, conn:{id:string;provider:string},
+  mail:{message_id:string|null;provider_message_id:string|null}, userId:string):Promise<OriginalFile[]> {
+  const files:OriginalFile[] = [];
+  if (conn.provider === "imap") {
+    const id = mail.message_id;
+    if (!id || !/^<[^<>\s]{1,512}>$/.test(id)) throw Error("id");
+    const {data} = await supa.rpc("email_imap_get_credentials",{p_connection_id:conn.id});
+    const c = data?.[0];
+    if (!c) throw Error("credentials");
+    const messages = await imapScaricaNuovi({
+      host:c.imap_host,port:c.imap_port,secure:c.imap_secure,
+      username:c.imap_username||c.email_address,password:c.password,
+    },new Date(0),1,null,true,[id]);
+    const exact = messages.filter(m=>m.messageId===id);
+    if (exact.length!==1 || exact[0].nonScaricato) throw Error("missing");
+    return exact[0].attachments.map((a,i)=>{
+      const encoded = a.contentBase64.replace(/\s/g,"");
+      return {key:JSON.stringify([i,a.filename,encoded.length]),name:a.filename,mime:a.mime,
+        size:Math.floor(encoded.replace(/=+$/,"").length*3/4),read:async()=>decodeMailBase64(encoded)};
+    });
+  }
+  const id = mail.provider_message_id;
+  if (!id || !/^[\w+=/-]+$/.test(id) || !["gmail","outlook"].includes(conn.provider)) throw Error("id");
+  const {data} = await supa.rpc("email_oauth_get_decrypted_tokens",{p_connection_id:conn.id});
+  if (!data?.[0] || data[0].provider!==conn.provider) throw Error("credentials");
+  const token = await refreshTokenIfNeeded(supa,data[0],conn.id,userId);
+  const gmail = conn.provider==="gmail";
+  const base = (gmail?GMAIL_API:GRAPH_API)+"/messages/"+encodeURIComponent(id);
+  async function get(path:string) {
+    const res = await fetch(base+path,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(15000)});
+    if (!res.ok) throw Error("provider");
+    return res;
+  }
+  if (gmail) {
+    const msg = await (await get("?format=full")).json();
+    function visit(part:GmailPart) {
+      const body = part.body;
+      const key = body?.attachmentId;
+      if (part.filename && body && (key || body.data)) {
+        files.push({name:part.filename,mime:part.mimeType||"application/octet-stream",size:body.size||0,
+          key:key||"inline-"+files.length,read:async()=>{
+            const payload = key ? await (await get("/attachments/"+encodeURIComponent(key))).json() : body;
+            return decodeMailBase64(payload.data,true);
+          }});
+      }
+      part.parts?.forEach(visit);
+    }
+    visit(msg.payload);
+  } else {
+    let path = "/attachments?$select=id,name,contentType,size&$top=100";
+    for (let page=0;path;page++) {
+      if (page>=5) throw Error("limit");
+      const result = await (await get(path)).json();
+      for (const a of result.value) {
+        if (a["@odata.type"]!=="#microsoft.graph.fileAttachment") continue;
+        files.push({key:a.id,name:a.name,mime:a.contentType||"application/octet-stream",size:a.size,
+          read:async()=>new Uint8Array(await (await get("/attachments/"+encodeURIComponent(a.id)+"/$value")).arrayBuffer())});
+      }
+      const next = result["@odata.nextLink"];
+      if (next && !next.startsWith(base+"/attachments?")) throw Error("pagination");
+      path = next ? next.slice(base.length) : "";
+    }
+  }
+  return files;
+}

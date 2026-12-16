@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -44,10 +45,10 @@ export function SavedSegments({ companyId, owner, segment, apply }: {
     {list.isError ? <Button type="button" onClick={() => list.refetch()}>{t("Riprova")}</Button> :
       <div className="mt-2 space-y-2">
         {!!list.data?.length && <div className="flex flex-wrap gap-2">
-          <select className="min-w-0 flex-1 rounded border bg-background px-2" aria-label={t("Segmento")} value={selected} onChange={e => setSelected(e.target.value)}>
+          <UniformSelect className="min-w-0 flex-1 rounded border bg-background px-2" aria-label={t("Segmento")} value={selected} onChange={e => setSelected(e.target.value)}>
             <option value="">{t("Seleziona")}</option>
             {list.data.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-          </select>
+          </UniformSelect>
           <Button type="button" size="sm" disabled={!current || change.isPending} onClick={() => {
             try { if (current) apply(readAudience(current.filters)); } catch { toast.error(t("Errore")); }
           }}>{t("Applica")}</Button>

@@ -70,21 +70,23 @@ describe("Analisi AI coerente con il riepilogo", () => {
         }
       >
         <CompanyAICockpit
-          companyId="demo"
+          companyId="demo" teamCount={40}
           company={{ status: "active", payment_method: "comped" } as Company}
           currentPlan={{ name: "Pro", price_monthly: 247 }}
         />
       </QueryClientProvider>,
     );
+    expect(screen.getByText("Persone nel team · 40")).toBeVisible();
     expect(screen.getByText("8", { exact: true })).toBeInTheDocument();
     expect(screen.queryByText("38", { exact: true })).toBeNull();
     expect(screen.getByText(/MRR effettivo/)).toHaveTextContent("0,00");
     expect(screen.getByText(/Listino:/)).toHaveTextContent("247,00");
     expect(
       await screen.findByRole("heading", {
-        name: "Health Score · ultimi 1 snapshot",
+        name: "Utilizzo gestionale · 1 rilevazione",
       }),
     ).toBeInTheDocument();
+    expect(await screen.findByText("Nessuna rilevazione degli accessi")).toBeVisible();
     expect(screen.getByTitle(/8 \(Critico\)/)).toBeInTheDocument();
   });
 });

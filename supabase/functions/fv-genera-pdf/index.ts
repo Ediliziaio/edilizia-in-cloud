@@ -1,3 +1,4 @@
+import {conDescrizioniFv, descrizioneClienteFv} from "../_shared/fvListino.ts";
 // 10/11/2026: ripubblicata per _shared/quoteTemplateComposer, contrattoStandard e punteggiatura (niente doppio punto).
 // 10/11/2026: il piè di Impresa Vulcano con le righe dell'esempio del titolare (fvHtmlTemplate). Rimpicciolito lo stesso giorno. Questo commento fa ripubblicare la funzione.
 import {riferimentoClienteEconomia} from "../_shared/fvEconomiaAzienda.ts";
@@ -185,7 +186,7 @@ Deno.serve(async (req: Request) => {
         .maybeSingle(),
       supabaseAdmin
         .from("fv_componenti_progetto")
-        .select("articolo_id, categoria, descrizione, marca, modello, quantita, potenza_unitaria_w, capacita_kwh, garanzia_anni, prezzo_unitario_vendita")
+        .select("articolo_id, unita_misura, ordinamento, categoria, descrizione, marca, modello, quantita, potenza_unitaria_w, capacita_kwh, garanzia_anni, prezzo_unitario_vendita")
         .eq("progetto_id", p.progetto_id)
         .order("ordinamento"),
       supabaseAdmin
@@ -265,11 +266,12 @@ Deno.serve(async (req: Request) => {
       ? await supabaseAdmin
         .from("articoli_native")
         .select("*")
+        .eq("company_id", prog.company_id)
         .in("id", articoloIds)
       : { data: [], error: null };
     assertFvPdfQueryOk("articoli componenti", articoloRowsRes);
     const articoliById = new Map<string, Record<string, unknown>>(
-      ((articoloRowsRes.data ?? []) as Array<Record<string, unknown>>)
+      (await conDescrizioniFv(supabaseAdmin, prog.company_id, articoloRowsRes.data ?? []))
         .map((row) => [String(row.id), row]),
     );
 
@@ -403,10 +405,10 @@ Deno.serve(async (req: Request) => {
     const fotoDellaVoce = (v: BundleVoceRow): string => {
       const propria = typeof v.immagine_url === "string" ? v.immagine_url : "";
       if (propria) return propria;
-      const daFamiglia = v.article_families?.immagine_url;
-      if (typeof daFamiglia === "string" && daFamiglia) return daFamiglia;
       const daProdotto = v.article_templates?.immagine_url;
       if (typeof daProdotto === "string" && daProdotto) return daProdotto;
+      const daFamiglia = v.article_families?.immagine_url;
+      if (typeof daFamiglia === "string" && daFamiglia) return daFamiglia;
       return "";
     };
 
@@ -425,10 +427,15 @@ Deno.serve(async (req: Request) => {
       if (bundleData) {
         const bvRes = await supabaseAdmin
           .from("bundle_voci")
-          .select("bundle_id, prodotto_id, quantita, immagine_url, article_templates(name, immagine_url), tariffe_aziendali(nome), article_families(nome, immagine_url)")
+          .select("bundle_id, prodotto_id, quantita, immagine_url, article_templates(name, description, unit_of_measure, immagine_url, famiglia:article_families!article_templates_family_id_fkey(nome, descrizione, custom_field_values, unit_of_measure, immagine_url, company_id)), tariffe_aziendali(nome, descrizione, unita, unita_fatturazione), article_families(nome, descrizione, custom_field_values, unit_of_measure, immagine_url, company_id)")
           .eq("bundle_id", prog.kit_bundle_id)
           .order("sort_order");
-        bundleVoci = (bvRes.data ?? []) as BundleVoceRow[];
+        assertFvPdfQueryOk("voci del kit", bvRes);
+        bundleVoci = ((bvRes.data ?? []) as BundleVoceRow[]).map(v=>{
+          const famiglia = (v.article_templates as {famiglia?: {company_id:string; nome:string; immagine_url:string|null}}|null)?.famiglia;
+          const collegata = famiglia ?? v.article_families;
+          return {...v, article_families: (collegata as {company_id?:string}|null)?.company_id === prog.company_id ? collegata : null};
+        });
       }
     }
 
@@ -822,7 +829,7 @@ Deno.serve(async (req: Request) => {
         spesa_annua_bolletta_eur: analisiConsumi?.documenti.some(d => d.confermato) ? spesaBolletta?.spesaAnnua ?? null : null,
         consumo_annuo_bolletta_kwh: Number(prog.consumo_annuo_kwh) || null,
         ipotesi_energetiche: analisiConsumi ? [
-          `Consumo di partenza ${Number(prog.consumo_annuo_kwh).toLocaleString("it-IT")} kWh/anno; aumento futuro previsto ${analisiConsumi.profilo.aumentoConsumiPct}%.`,
+          `${!prog.kit_bundle_id && analisiConsumi.scenario ? "Scenario di partenza · " + analisiConsumi.scenario + ". " : ""}Consumo di partenza ${Number(prog.consumo_annuo_kwh).toLocaleString("it-IT")} kWh/anno; aumento futuro previsto ${analisiConsumi.profilo.aumentoConsumiPct}%.`,
           spesaBolletta?.stimato ? `Proiezione su ${spesaBolletta.giorniCoperti} giorni disponibili, confermata dall’operatore.` : "Consumo annuo confermato dall’operatore.",
           `Profilo orario indicativo: ${analisiConsumi.profilo.giorni.length} giorni/settimana, attività ${analisiConsumi.profilo.oraInizio}–${analisiConsumi.profilo.oraFine}; carico fuori orario ${Math.round(analisiConsumi.profilo.quotaFuoriOrario*100)}%.`,
           "Accumulo: capacità utile 90%, rendimento di ciclo 90%. Ombre vicine inserite dall’operatore; nessuna garanzia di copertura delle ombre non rilevate.",
@@ -856,17 +863,19 @@ Deno.serve(async (req: Request) => {
           ? Number(prog.capacita_accumulo_kwh)
           : null,
         cover_b64: bundleCoverB64 ?? null,
-        voci: bundleVoci.map((v) => {
+        voci: [...bundleVoci.map((v) => {
           const u = fotoDellaVoce(v);
           return {
             descrizione: (v.article_templates as Record<string,string> | null)?.name
               ?? (v.article_families as Record<string,string> | null)?.nome
               ?? (v.tariffe_aziendali as Record<string,string> | null)?.nome
               ?? "Componente",
+            dettaglio: descrizioneClienteFv(v.article_families, (v.article_templates as Record<string,string>|null)?.description) ?? firstString((v.tariffe_aziendali as Record<string,string>|null)?.descrizione),
+            unita: firstString((v.article_templates as Record<string,string>|null)?.unit_of_measure,(v.article_families as Record<string,string>|null)?.unit_of_measure,(v.tariffe_aziendali as Record<string,string>|null)?.unita_fatturazione,(v.tariffe_aziendali as Record<string,string>|null)?.unita),
             quantita: Number(v.quantita) || 1,
             foto: u ? (bundleVociImgB64.get(u) ?? u) : null,
           };
-        }),
+        }), ...(bundleVoci.length ? componentRows.filter(c=>c.categoria==="altro"&&Number(c.ordinamento)>=10).map(c=>({descrizione:"Extra · "+String(c.descrizione),unita:firstString(c.unita_misura),quantita:Number(c.quantita)})) : [])],
       } : null,
       costi: {
         prezzo_vendita_iva_inclusa: Number(prog.prezzo_vendita_iva_inclusa) || 0,
@@ -908,6 +917,7 @@ Deno.serve(async (req: Request) => {
         return {
           articolo_id: articoloId,
           categoria: String(c.categoria ?? ""),
+          unita:firstString(c.unita_misura),
           descrizione: String(c.descrizione ?? ""),
           marca: firstString(c.marca, articolo?.marca_fv),
           modello: firstString(c.modello, articolo?.modello_fv, articolo?.descrizione),
@@ -1064,7 +1074,7 @@ Deno.serve(async (req: Request) => {
     // ── Render HTML ────────────────────────────────────────────────────────
     const pagesCount = getFvPdfRenderedPagesCount(data);
     const html = renderFvPdfHtml(data);
-    if (soloAnteprima) return jsonResponse({ html, pages_count: pagesCount, format: "html" }, 200, corsHeaders);
+    if (soloAnteprima) return jsonResponse({ html, pages_count: pagesCount, format: "html", allegati: {azienda:prog.company_id,kit:prog.kit_bundle_id,articoli:articoloIds} }, 200, corsHeaders);
     const htmlBytes = new TextEncoder().encode(html);
 
     // ── Upload su storage ──────────────────────────────────────────────────

@@ -1,3 +1,5 @@
+import { setupRadixMenus, scegliNelMenu } from "../helpers/radixMenus";
+setupRadixMenus();
 import {
   cleanup,
   fireEvent,
@@ -126,9 +128,7 @@ describe("Company WhatsApp administration and monitoring", () => {
   it("sends company and state filters to the authorized backend", async () => {
     render(<CompanyWhatsappLocaleMonitor />, { wrapper });
     await screen.findByText("Elaborati: 10");
-    fireEvent.change(screen.getByLabelText("Filtra azienda"), {
-      target: { value: "a" },
-    });
+    await scegliNelMenu("Filtra azienda", /Azienda di prova/);
     await waitFor(() =>
       expect(api.invoke).toHaveBeenCalledWith(
         "admin_monitor",
@@ -136,9 +136,7 @@ describe("Company WhatsApp administration and monitoring", () => {
         expect.objectContaining({ filter_company_id: "a" }),
       )
     );
-    fireEvent.change(screen.getByLabelText("Filtra stato"), {
-      target: { value: "error" },
-    });
+    await scegliNelMenu("Filtra stato", /Errore/);
     await waitFor(() =>
       expect(api.invoke).toHaveBeenCalledWith(
         "admin_monitor",

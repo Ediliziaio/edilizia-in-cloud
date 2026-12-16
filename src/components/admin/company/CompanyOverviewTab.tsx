@@ -12,10 +12,9 @@ import {
   Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  ClipboardList, Users, MessageSquare, TrendingUp, Heart, DollarSign,
-  Calendar, Activity, ArrowUpRight, ArrowDownRight, Minus, ShoppingCart,
-  Clock, AlertTriangle, Zap, ExternalLink, Info, Mail, Sparkles,
-  Cake, LogIn,
+  ClipboardList, MessageSquare, TrendingUp,
+  Activity, ArrowUpRight, ArrowDownRight, Minus, ShoppingCart,
+  Clock, AlertTriangle, Zap, ExternalLink, Info, Sparkles,
 } from "lucide-react";
 import { format, formatDistanceToNow, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
@@ -52,6 +51,8 @@ interface MonthlyOrderData {
 }
 
 interface CompanyOverviewTabProps {
+  teamAvailable?: boolean;
+  children?: React.ReactNode;
   companyId?: string;
   stats: CompanyStats | null;
   totalTeam: number;
@@ -73,16 +74,11 @@ interface CompanyOverviewTabProps {
 
 /** Descrizioni criteri Health Score (mostrate in tooltip). */
 const HEALTH_CRITERIA: Record<string, string> = {
-  Login:
-    "Frequenza e recency dei login del team. 25 punti se almeno 3 utenti hanno fatto login negli ultimi 7gg.",
-  Ordini:
-    "Volume e recency degli ordini. 25 punti se c'è almeno 1 ordine nelle ultime 4 settimane con trend positivo.",
-  Funzionalità:
-    "Quante funzionalità moduli sono state usate almeno una volta (CRM, Marketing, Warehouse, ecc).",
-  Team:
-    "Numero di membri attivi (profilo creato + almeno 1 login). Max 15 punti con 5+ membri.",
-  Engagement:
-    "Mix di metriche comportamentali: note CS, ticket risposti, onboarding completato, feedback lasciati.",
+  Login: "Tempo trascorso dall’ultimo accesso. 25 punti entro un giorno.",
+  Ordini: "Ordini degli ultimi 30 giorni. 25 punti da cinque ordini, 5 se sono presenti solo ordini storici.",
+  Anagrafiche: "10 punti per la presenza di clienti e 10 per la presenza di personale.",
+  Team: "Numero di utenti rilevati dal calcolo. 15 punti da cinque utenti.",
+  Continuità: "Combina ordini degli ultimi 30 giorni e ultimo accesso. 15 punti con almeno due ordini e accesso da meno di sette giorni.",
 };
 
 function getHealthInfo(days: number | null) {
@@ -150,7 +146,7 @@ function buildTimeline(recentOrders: any[], recentTickets: any[], companyCreated
     title: "Azienda creata",
     date: companyCreatedAt,
     icon: Zap,
-    color: "text-violet-600",
+    color: "text-blue-600",
   });
 
   items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -158,7 +154,7 @@ function buildTimeline(recentOrders: any[], recentTickets: any[], companyCreated
 }
 
 export function CompanyOverviewTab({
-  companyId, stats, totalTeam, recentOrders, recentTickets,
+  teamAvailable = true, children, companyId, stats, totalTeam, recentOrders, recentTickets,
   currentPlan, currentSubscription, monthlyOrders, daysSinceLastOrder,
   companyCreatedAt, companyStatus, trialEndsAt, paymentMethod,
   onExtendTrial, isExtendingTrial, onNavigateToTab,
@@ -176,7 +172,7 @@ export function CompanyOverviewTab({
     extendedMonthly.length > 0 || chartPeriod !== "6m" ? extendedMonthly : monthlyOrders;
 
   const avgOrderValue =
-    stats && stats.ordersCount > 0 ? stats.ordersValue / stats.ordersCount : 0;
+    stats?.ordersValue != null && stats.ordersCount > 0 ? stats.ordersValue / stats.ordersCount : 0;
   // Prezzo REALE del piano: se nel tab Billing è attivo un override
   // (custom_plan_price_eur), MRR e LTV usano quello — prima mostravano
   // sempre il listino anche con un deal scontato.
@@ -199,16 +195,17 @@ export function CompanyOverviewTab({
 
   const health = getHealthInfo(daysSinceLastOrder);
 
+  const [asOf] = useState(() => new Date());
   const monthsActive = Math.max(
     1,
     Math.round(
-      (Date.now() - new Date(companyCreatedAt).getTime()) /
+      (asOf.getTime() - new Date(companyCreatedAt).getTime()) /
         (30 * 24 * 60 * 60 * 1000),
     ),
   );
   const daysSinceSignup = Math.max(
     0,
-    differenceInDays(new Date(), new Date(companyCreatedAt)),
+    differenceInDays(asOf, new Date(companyCreatedAt)),
   );
   // LTV = MRR effettivo × mesi. Se non pagante → LTV = 0 (coerenza con MRR).
   const ltv = effectiveMrr * monthsActive;
@@ -253,7 +250,46 @@ export function CompanyOverviewTab({
   } : undefined);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-3">
+      <section aria-label="Indicatori aziendali" className="overflow-hidden rounded-xl border bg-card">
+        <div className="grid grid-cols-2 gap-px bg-border xl:grid-cols-[1.4fr_1.2fr_1.2fr_0.8fr_0.9fr]">
+          {[
+            { label: "Valore ordini", value: stats?.ordersValue != null ? formatCurrency(stats.ordersValue) : "—", tab: "attivita",
+              hint: stats?.ordersValue == null ? "Totale non disponibile" : stats.ordersCount ? "Media " + formatCurrency(avgOrderValue) : stats ? "Nessun ordine" : "Dati non disponibili" },
+            { label: "Ordini", value: stats?.ordersCount ?? "—", tab: "attivita",
+              hint: daysSinceLastOrder == null ? "Ultimo ordine non disponibile" : "Ultimo ordine · " + health.label },
+            { label: "Canone mensile", value: formatCurrency(effectiveMrr), tab: "abbonamento",
+              hint: paymentMeta.shortLabel + (!isPaying && nominalMrr > 0 ? " · Piano " + formatCurrency(nominalMrr) : "") },
+            { label: "Team", value: teamAvailable ? totalTeam : "—", tab: "team", hint: "Gestisci utenti" },
+            { label: "Ticket aperti", value: stats?.openTicketsCount ?? "—", tab: "supporto", hint: "Apri assistenza" },
+          ].map(item => (
+            <button type="button" key={item.label} disabled={!kpiClickable} onClick={() => go(item.tab)}
+              className="group min-w-0 bg-card px-4 py-3 text-left transition-colors enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary last:col-span-2 xl:last:col-span-1">
+              <span className="block text-xs text-muted-foreground">{item.label}</span>
+              <span className={cn("my-1 block break-words text-lg font-semibold tracking-tight tabular-nums", item.tab === "supporto" && !!stats?.openTicketsCount && "text-amber-700 dark:text-amber-400")}>{item.value}</span>
+              <span className="block text-xs text-muted-foreground group-hover:text-primary">{item.hint}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t bg-muted/30 px-4 py-2 text-xs">
+          <span>Ultimo accesso · {isLastActivityError ? "Non disponibile" : isLastActivityLoading ? "Caricamento…" : lastActivity?.last_login_at && Number.isFinite(Date.parse(lastActivity.last_login_at)) ? <time title={lastActivity.last_login_user_name ?? undefined} dateTime={lastActivity.last_login_at}>{format(new Date(lastActivity.last_login_at), "dd MMM yyyy, HH:mm", {locale:it})}</time> : "Nessun login registrato"}</span>
+          <span>Rinnovo · {currentSubscription?.current_period_end && Number.isFinite(Date.parse(currentSubscription.current_period_end)) ? format(new Date(currentSubscription.current_period_end),"dd MMM yyyy",{locale:it}) : "—"}</span>
+          <button type="button" disabled={!kpiClickable} className="text-primary enabled:hover:underline" onClick={() => go("billing")}>
+            Crediti email {credits?.email_balance_eur != null ? formatCurrency(credits.email_balance_eur) : "—"} · AI {credits?.ai_balance_eur != null ? formatCurrency(credits.ai_balance_eur) : "—"}
+          </button>
+        </div>
+        <details className="border-t px-4 py-2 text-xs">
+          <summary className="cursor-pointer text-muted-foreground">Andamento mensile e stime</summary>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span>Cliente da {daysSinceSignup} giorni</span>
+            <span>{currentPlan?.name ?? "Nessun piano"} · Stima a canone attuale per {monthsActive} mesi {formatCurrency(ltv)}</span>
+            <span className="flex gap-2">Valore rispetto al mese scorso {prevMonthValue > 0 ? <TrendIndicator value={momVariation}/> : "—"}</span>
+            <span className="flex gap-2">Numero ordini {prevMonthCount > 0 ? <TrendIndicator value={momCountVar}/> : "—"}</span>
+            <div className="w-24"><MiniBar data={monthlyOrders}/></div>
+          </div>
+        </details>
+      </section>
+      {children}
       {/* Trial Conversion Card (solo quando davvero in trial, non comped) */}
       {companyStatus === "trial" && effectiveStatus === "trial" && (
         <CompanyConversionCard
@@ -271,7 +307,7 @@ export function CompanyOverviewTab({
           className={cn(
             "border-l-4",
             effectiveStatus === "comped"
-              ? "border-l-violet-500 bg-violet-50/50 dark:bg-violet-950/20"
+              ? "border-l-blue-500 bg-blue-50/50 dark:bg-blue-950/20"
               : "border-l-amber-500 bg-amber-50/50 dark:bg-amber-950/20",
           )}
         >
@@ -280,12 +316,12 @@ export function CompanyOverviewTab({
               className={cn(
                 "h-9 w-9 rounded-lg flex items-center justify-center shrink-0",
                 effectiveStatus === "comped"
-                  ? "bg-violet-500/15"
+                  ? "bg-blue-500/15"
                   : "bg-amber-500/15",
               )}
             >
               {effectiveStatus === "comped" ? (
-                <Sparkles className="h-4 w-4 text-violet-600" />
+                <Sparkles className="h-4 w-4 text-blue-600" />
               ) : (
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
               )}
@@ -343,404 +379,37 @@ export function CompanyOverviewTab({
         </Card>
       )}
 
-      {/* === KPI Hero Row (click-through to related tabs) === */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {/* Revenue KPI → Attività */}
-        <Card
-          role={kpiClickable ? "button" : undefined}
-          tabIndex={kpiClickable ? 0 : undefined}
-          onClick={kpiClickable ? () => go("attivita") : undefined}
-          onKeyDown={
-            kpiClickable
-              ? (e) => (e.key === "Enter" || e.key === " ") && go("attivita")
-              : undefined
-          }
-          className={cn(
-            "relative overflow-hidden group transition-all",
-            kpiClickable && "cursor-pointer hover:ring-2 hover:ring-primary/30",
-          )}
-        >
-          <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-bl-full" />
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                  Fatturato Ordini
-                  {kpiClickable && (
-                    <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-60 transition-opacity" />
-                  )}
-                </p>
-                <p className="text-2xl font-bold tracking-tight">
-                  {formatCurrency(stats?.ordersValue || 0)}
-                </p>
-                <div className="flex items-center gap-2">
-                  <TrendIndicator value={momVariation} />
-                  <span className="text-xs text-muted-foreground">vs mese prec.</span>
-                </div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center ring-1 ring-primary/20">
-                <DollarSign className="h-5 w-5 text-primary" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <MiniBar data={monthlyOrders} />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Orders KPI → Attività */}
-        <Card
-          role={kpiClickable ? "button" : undefined}
-          tabIndex={kpiClickable ? 0 : undefined}
-          onClick={kpiClickable ? () => go("attivita") : undefined}
-          onKeyDown={
-            kpiClickable
-              ? (e) => (e.key === "Enter" || e.key === " ") && go("attivita")
-              : undefined
-          }
-          className={cn(
-            "relative overflow-hidden group transition-all",
-            kpiClickable && "cursor-pointer hover:ring-2 hover:ring-primary/30",
-          )}
-        >
-          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-bl-full" />
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                  Ordini
-                  {kpiClickable && (
-                    <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-60 transition-opacity" />
-                  )}
-                </p>
-                <p className="text-2xl font-bold tracking-tight">{stats?.ordersCount || 0}</p>
-                <div className="flex items-center gap-2">
-                  <TrendIndicator value={momCountVar} />
-                  <span className="text-xs text-muted-foreground">
-                    media {formatCurrency(avgOrderValue)}
-                  </span>
-                </div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center ring-1 ring-blue-500/20">
-                <ClipboardList className="h-5 w-5 text-blue-600" />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center gap-2 text-xs">
-              <div
-                className={cn(
-                  "flex items-center gap-1 px-2 py-0.5 rounded-full",
-                  health.bgClass,
-                )}
-              >
-                <Heart className={cn("h-3 w-3", health.color)} />
-                <span className={cn("font-medium", health.color)}>
-                  Ultimo: {health.label}
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* MRR & LTV → Abbonamento */}
-        <Card
-          role={kpiClickable ? "button" : undefined}
-          tabIndex={kpiClickable ? 0 : undefined}
-          onClick={kpiClickable ? () => go("abbonamento") : undefined}
-          onKeyDown={
-            kpiClickable
-              ? (e) => (e.key === "Enter" || e.key === " ") && go("abbonamento")
-              : undefined
-          }
-          className={cn(
-            "relative overflow-hidden group transition-all",
-            kpiClickable && "cursor-pointer hover:ring-2 hover:ring-primary/30",
-          )}
-        >
-          <div
-            className={cn(
-              "absolute top-0 right-0 w-24 h-24 rounded-bl-full",
-              isPaying ? "bg-green-500/5" : "bg-muted/30",
-            )}
-          />
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-start justify-between">
-              <div className="space-y-1 min-w-0">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                  MRR
-                  {kpiClickable && (
-                    <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-60 transition-opacity" />
-                  )}
-                </p>
-                {/* Badge stato pagamento PRIMA del valore: l'utente capisce
-                    subito il contesto prima di leggere la cifra. */}
-                <TooltipProvider delayDuration={150}>
-                  <UITooltip>
-                    <TooltipTrigger asChild>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px] px-1.5 py-0 h-4 font-semibold cursor-help",
-                          paymentMeta.className,
-                        )}
-                      >
-                        {paymentMeta.shortLabel}
-                      </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-xs text-xs">
-                      {paymentMeta.description}
-                    </TooltipContent>
-                  </UITooltip>
-                </TooltipProvider>
-                <div className="flex items-baseline gap-2">
-                  <p
-                    className={cn(
-                      "text-2xl font-bold tracking-tight",
-                      !isPaying && "text-muted-foreground line-through decoration-2",
-                    )}
-                  >
-                    {formatCurrency(isPaying ? effectiveMrr : nominalMrr)}
-                  </p>
-                  {!isPaying && (
-                    <span className="text-sm font-semibold text-muted-foreground">
-                      → {formatCurrency(0)}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {currentPlan?.name ?? "Nessun piano"}
-                  {!isPaying && nominalMrr > 0 && (
-                    <span className="italic"> · listino {formatCurrency(nominalMrr)}/mese</span>
-                  )}
-                </p>
-              </div>
-              <div
-                className={cn(
-                  "h-10 w-10 rounded-xl flex items-center justify-center ring-1 shrink-0",
-                  isPaying
-                    ? "bg-green-500/10 ring-green-500/20"
-                    : "bg-muted ring-border",
-                )}
-              >
-                <TrendingUp
-                  className={cn(
-                    "h-5 w-5",
-                    isPaying ? "text-green-600" : "text-muted-foreground",
-                  )}
-                />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">LTV</span>
-              <span className={cn("font-semibold", !isPaying && "text-muted-foreground")}>
-                {effectiveMrr > 0 ? formatCurrency(ltv) : formatCurrency(0)}
-              </span>
-              <span className="text-muted-foreground">{monthsActive} mesi</span>
-            </div>
-            {effectiveMrr > 0 && (
-              <Progress
-                value={Math.min(100, (monthsActive / 24) * 100)}
-                className="h-1 mt-1.5"
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Team & Subscription → Team */}
-        <Card
-          role={kpiClickable ? "button" : undefined}
-          tabIndex={kpiClickable ? 0 : undefined}
-          onClick={kpiClickable ? () => go("team") : undefined}
-          onKeyDown={
-            kpiClickable
-              ? (e) => (e.key === "Enter" || e.key === " ") && go("team")
-              : undefined
-          }
-          className={cn(
-            "relative overflow-hidden group transition-all",
-            kpiClickable && "cursor-pointer hover:ring-2 hover:ring-primary/30",
-          )}
-        >
-          <div className="absolute top-0 right-0 w-24 h-24 bg-violet-500/5 rounded-bl-full" />
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                  Team &amp; Rinnovo
-                  {kpiClickable && (
-                    <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-60 transition-opacity" />
-                  )}
-                </p>
-                <p className="text-2xl font-bold tracking-tight">
-                  {totalTeam}{" "}
-                  <span className="text-sm font-normal text-muted-foreground">membri</span>
-                </p>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-violet-500/10 flex items-center justify-center ring-1 ring-violet-500/20">
-                <Users className="h-5 w-5 text-violet-600" />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center gap-2 text-xs">
-              <Calendar className="h-3 w-3 text-muted-foreground" />
-              <span className="text-muted-foreground">Rinnovo:</span>
-              <span className="font-medium">
-                {currentSubscription?.current_period_end
-                  ? format(
-                      new Date(currentSubscription.current_period_end),
-                      "dd MMM yyyy",
-                      { locale: it },
-                    )
-                  : "—"}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Ticket aperti:</span>
-              <Badge
-                variant={stats?.openTicketsCount ? "destructive" : "secondary"}
-                className="text-xs h-4 px-1.5"
-              >
-                {stats?.openTicketsCount || 0}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* === Quick Info Strip: Credits + Last Activity + Signup age === */}
-      <div className="grid gap-3 md:grid-cols-3">
-        {/* Credits */}
-        <Card
-          role={kpiClickable ? "button" : undefined}
-          tabIndex={kpiClickable ? 0 : undefined}
-          onClick={kpiClickable ? () => go("billing") : undefined}
-          onKeyDown={
-            kpiClickable
-              ? (e) => (e.key === "Enter" || e.key === " ") && go("billing")
-              : undefined
-          }
-          className={cn(
-            "group transition-all",
-            kpiClickable && "cursor-pointer hover:ring-2 hover:ring-primary/20",
-          )}
-        >
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
-              <Sparkles className="h-4 w-4 text-amber-600" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
-                Crediti
-                {kpiClickable && (
-                  <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-60 transition-opacity" />
-                )}
-              </p>
-              <div className="flex items-center gap-3 mt-0.5">
-                <div className="flex items-center gap-1">
-                  <Mail className="h-3 w-3 text-blue-600" />
-                  <span className="text-sm font-semibold">
-                    {credits?.email_balance_eur != null
-                      ? formatCurrency(credits.email_balance_eur)
-                      : "—"}
-                  </span>
-                </div>
-                <span className="text-muted-foreground/40">·</span>
-                <div className="flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-violet-600" />
-                  <span className="text-sm font-semibold">
-                    {credits?.ai_balance_eur != null
-                      ? formatCurrency(credits.ai_balance_eur)
-                      : "—"}
-                  </span>
-                </div>
-              </div>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Email · AI</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Last team activity */}
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <LogIn className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
-                Ultimo login team
-              </p>
-              {lastActivity?.last_login_at ? (
-                <>
-                  <p className="text-sm font-semibold truncate">
-                    {formatDistanceToNow(new Date(lastActivity.last_login_at), {
-                      addSuffix: true,
-                      locale: it,
-                    })}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground truncate">
-                    {lastActivity.last_login_user_name ?? "Accessi all’azienda"}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm font-medium text-muted-foreground">
-                  {isLastActivityLoading ? "Caricamento accessi…" : isLastActivityError ? "Accessi non disponibili" : "Nessun login registrato"}
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Signup age */}
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-rose-500/10 flex items-center justify-center shrink-0">
-              <Cake className="h-4 w-4 text-rose-600" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
-                Cliente da
-              </p>
-              <p className="text-sm font-semibold">
-                {daysSinceSignup < 30
-                  ? `${daysSinceSignup} giorn${daysSinceSignup === 1 ? "o" : "i"}`
-                  : monthsActive < 12
-                    ? `${monthsActive} mes${monthsActive === 1 ? "e" : "i"}`
-                    : `${Math.round((monthsActive / 12) * 10) / 10} anni`}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                dal {format(new Date(companyCreatedAt), "dd MMM yyyy", { locale: it })}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* === Health Score === */}
       {serverHealth && (
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2">
                 <Activity className="h-4 w-4 text-primary" />
-                Health Score
+                Utilizzo del gestionale
               </CardTitle>
               <HealthScoreBadge companyId={companyId!} healthScore={serverHealth} />
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
+            <p className="text-xs text-muted-foreground">
+              {companyStatus === "active" || companyStatus === "trial" ? "Ultima valutazione disponibile." : "Dato storico. Il calcolo periodico riguarda solo le aziende attive o in prova."} Il punteggio misura l’uso della piattaforma. Margini e solvibilità richiedono dati separati.
+            </p>
             <TooltipProvider delayDuration={150}>
               {/* Health score 5 dimensioni: 2 cols su mobile (~140px/cella), 5 su sm+ */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                 {[
-                  { label: "Login", value: serverHealth.login_score, max: 25, icon: "🔑" },
-                  { label: "Ordini", value: serverHealth.orders_score, max: 25, icon: "📦" },
-                  { label: "Funzionalità", value: serverHealth.features_score, max: 20, icon: "⚙️" },
-                  { label: "Team", value: serverHealth.team_score, max: 15, icon: "👥" },
-                  { label: "Engagement", value: serverHealth.engagement_score, max: 15, icon: "🔥" },
+                  { label: "Login", value: serverHealth.login_score, max: 25 },
+                  { label: "Ordini", value: serverHealth.orders_score, max: 25 },
+                  { label: "Anagrafiche", value: serverHealth.features_score, max: 20 },
+                  { label: "Team", value: serverHealth.team_score, max: 15 },
+                  { label: "Continuità", value: serverHealth.engagement_score, max: 15 },
                 ].map((item) => {
                   const pct = (item.value / item.max) * 100;
                   return (
                     <div key={item.label} className="space-y-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-sm">{item.icon}</span>
+
                         <span className="text-xs font-medium">{item.label}</span>
                         <UITooltip>
                           <TooltipTrigger asChild>
@@ -784,14 +453,6 @@ export function CompanyOverviewTab({
               </div>
             )}
 
-            <div className="flex items-center gap-3 pt-1 border-t">
-              <span className="text-xs font-medium text-muted-foreground">Rischio Churn</span>
-              <Progress value={serverHealth.churn_risk} className="h-2 flex-1" />
-              <span className={cn(
-                "text-sm font-bold",
-                serverHealth.churn_risk > 60 ? "text-red-600" : serverHealth.churn_risk > 30 ? "text-yellow-600" : "text-green-600"
-              )}>{serverHealth.churn_risk}%</span>
-            </div>
           </CardContent>
         </Card>
       )}
@@ -881,7 +542,7 @@ export function CompanyOverviewTab({
                 return (
                   <div key={item.id} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/30 transition-colors">
                     <div className={cn("mt-0.5 h-7 w-7 rounded-lg flex items-center justify-center shrink-0",
-                      item.type === "Ordine" ? "bg-primary/10" : item.type === "Ticket" ? "bg-yellow-500/10" : "bg-violet-500/10"
+                      item.type === "Ordine" ? "bg-primary/10" : item.type === "Ticket" ? "bg-yellow-500/10" : "bg-blue-500/10"
                     )}>
                       <Icon className={cn("h-3.5 w-3.5", item.color)} />
                     </div>
@@ -912,7 +573,7 @@ export function CompanyOverviewTab({
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2">
                 <ClipboardList className="h-4 w-4 text-primary" />
                 Ultimi Ordini
@@ -978,7 +639,7 @@ export function CompanyOverviewTab({
 
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-primary" />
                 Ultimi Ticket
@@ -988,7 +649,7 @@ export function CompanyOverviewTab({
                   variant={stats?.openTicketsCount ? "destructive" : "secondary"}
                   className="text-xs"
                 >
-                  {stats?.openTicketsCount || 0} aperti
+                  {stats?.openTicketsCount ?? "—"} aperti
                 </Badge>
                 {kpiClickable && (
                   <Button

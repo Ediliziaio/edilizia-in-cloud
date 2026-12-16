@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {
   CalendarDays,
   Check,
@@ -81,7 +82,7 @@ export function FishAssistanceSetup({
       </ol>
       <div>
         <Label htmlFor="assistance-calendar">{t("Calendario per l’assistenza")}</Label>
-        <select
+        <UniformSelect
           id="assistance-calendar"
           className="mt-2 h-11 w-full rounded-lg border bg-background px-3 text-sm"
           value={calendarId}
@@ -93,7 +94,7 @@ export function FishAssistanceSetup({
           {calendars.map((c) => (
             <option key={c.id} value={c.id}>{t("{name} · {duration_minutes} min", { name: String(c.name ?? ""), duration_minutes: String(c.duration_minutes ?? "") })}</option>
           ))}
-        </select>
+        </UniformSelect>
         <p
           id="assistance-calendar-help"
           className="mt-2 text-xs leading-5 text-muted-foreground"

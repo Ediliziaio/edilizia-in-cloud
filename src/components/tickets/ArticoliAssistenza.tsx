@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,7 +60,7 @@ export function ArticoliAssistenza({ companyId, ticketId, canEdit }: { companyId
     {aperto && <form className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); salva.mutate(); }}>
       <label className="text-xs sm:col-span-2">Descrizione *<Input value={form.nome} maxLength={200} onChange={(e) => setForm({ ...form, nome: e.target.value })} required /></label>
       <label className="text-xs">Codice<Input value={form.codice} maxLength={100} onChange={(e) => setForm({ ...form, codice: e.target.value })} /></label>
-      <label className="text-xs">Fase<select aria-label="Fase" className="h-10 w-full rounded-md border bg-white px-2 text-sm" value={form.fase_id} onChange={(e) => setForm({ ...form, fase_id: e.target.value })}><option value="">Senza fase</option>{(fasi.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select></label>
+      <label className="text-xs">Fase<UniformSelect aria-label="Fase" className="h-10 w-full rounded-md border bg-white px-2 text-sm" value={form.fase_id} onChange={(e) => setForm({ ...form, fase_id: e.target.value })}><option value="">Senza fase</option>{(fasi.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</UniformSelect></label>
       <label className="text-xs">Quantità *<Input type="number" min="0.0001" step="any" value={form.quantita} onChange={(e) => setForm({ ...form, quantita: e.target.value })} required /></label>
       <label className="text-xs">Unità *<Input value={form.unita} maxLength={20} onChange={(e) => setForm({ ...form, unita: e.target.value })} required /></label>
       <label className="text-xs sm:col-span-2">Misure<Input value={form.misure} maxLength={500} onChange={(e) => setForm({ ...form, misure: e.target.value })} placeholder="Es. 120 × 140 cm" /></label>

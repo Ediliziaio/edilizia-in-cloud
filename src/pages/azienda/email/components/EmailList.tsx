@@ -1,3 +1,5 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
+import {reminder,useMailMarks,tones} from "../hooks/useMailMarks";
 /**
  * EmailList — lista threads filtrati per cartella + account
  *
@@ -11,20 +13,21 @@
  * Mostra empty states diversi per cartella (Inbox vuoto vs Sent vuoto).
  */
 import { emailReadErrorMessage } from "@/lib/email/clientStatus";
-import { useMemo } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { format, isToday, isYesterday } from "date-fns";
+import { cleanMailText } from "../lib/mailPresentation";
+import { useState, useMemo } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ScrollArea } from "@/components/ui/scroll-area";
+
 import { Star, Paperclip, Inbox, Send, FileEdit, ShieldAlert, Trash2, AlertTriangle, ChevronDown, Loader2, Flame, MailOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EmailFilter, EmailSmartCategory } from "../EmailLayout";
 import { categoryMatchesPrediction, predictEmailReconciliation } from "../lib/predictiveReconciliation";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface ThreadRow {
   id: string;
@@ -61,13 +64,13 @@ interface ThreadPage {
 const THREAD_PAGE_SIZE = 50;
 const FALLBACK_RAW_PAGE_SIZE = 300;
 
-function formatRelTime(d: string, t: (testo: string) => string): string {
-  const date = new Date(d);
-  if (isToday(date)) return format(date, "HH:mm");
-  if (isYesterday(date)) return t("Ieri");
-  const diff = Date.now() - date.getTime();
-  if (diff < 7 * 24 * 3600 * 1000) return format(date, "EEE", { locale: dateFnsCampo() });
-  return format(date, "d MMM", { locale: dateFnsCampo() });
+function MailTime({value}:{value:string}) {
+  const date=new Date(value);
+  if (!Number.isFinite(date.getTime())) return <span className="ml-auto">—</span>;
+  return <time dateTime={date.toISOString()} title={format(date,"dd/MM/yyyy HH:mm:ss")}
+    className="ml-auto shrink-0 whitespace-nowrap text-right text-[11px] font-medium tabular-nums text-slate-600">
+    {format(date,date.getFullYear()===new Date().getFullYear()?"dd/MM · HH:mm":"dd/MM/yy · HH:mm")}
+  </time>;
 }
 
 function avatarInitial(name: string | null, email: string | null): string {
@@ -80,7 +83,7 @@ function avatarColor(seed: string | null): string {
   const hash = Array.from(seed).reduce((acc, c) => acc + c.charCodeAt(0), 0);
   const colors = [
     "bg-rose-500", "bg-orange-500", "bg-amber-500", "bg-emerald-500",
-    "bg-teal-500", "bg-sky-500", "bg-violet-500", "bg-fuchsia-500",
+    "bg-teal-500", "bg-sky-500", "bg-blue-700", "bg-slate-600",
   ];
   return colors[hash % colors.length];
 }
@@ -201,7 +204,7 @@ function normalizeThreadRows(rows: Array<Record<string, unknown>>, totalFallback
     unread_count: Number(row.unread_count ?? 0),
     has_starred: !!row.has_starred,
     has_attachments: !!row.has_attachments,
-    last_received_at: (row.last_received_at as string) ?? new Date().toISOString(),
+    last_received_at: (row.last_received_at as string) ?? "",
     preview: (row.preview as string) ?? null,
     ai_category: (row.ai_category as string) ?? null,
     ai_priority: (row.ai_priority as string) ?? null,
@@ -261,7 +264,7 @@ function groupRawMessages(data: Array<Record<string, unknown>>, search: EmailFil
       unread_count: m.is_read ? 0 : 1,
       has_starred: !!m.is_starred,
       has_attachments: Array.isArray(m.attachments) && m.attachments.length > 0,
-      last_received_at: (m.received_at as string) ?? new Date().toISOString(),
+      last_received_at: (m.received_at as string) ?? "",
       preview: (m.preview as string) ?? null,
       ai_category: (m.ai_category as string) ?? null,
       ai_priority: (m.ai_priority as string) ?? null,
@@ -270,7 +273,7 @@ function groupRawMessages(data: Array<Record<string, unknown>>, search: EmailFil
   return Array.from(byThread.values());
 }
 
-async function fetchThreadsFallback(filter: EmailFilter, offset: number, scopedAccountIds?: string[]): Promise<ThreadPage> {
+async function fetchThreadsFallback(filter: EmailFilter, offset: number, scopedAccountIds?: string[], owner?:string): Promise<ThreadPage> {
   const folderKey = filter.folder.type === "system" ? filter.folder.key : null;
   const search = filter.search;
   const hasSearch = hasEffectiveSearch(search);
@@ -280,16 +283,18 @@ async function fetchThreadsFallback(filter: EmailFilter, offset: number, scopedA
     return { threads: [], totalCount: 0, hasMore: false, nextOffset: offset, source: "fallback" };
   }
 
+  const searchBody = !!search?.text && !!owner;
   // Fallback compatibile con Supabase non ancora migrati: pagina messaggi grezzi,
   // poi raggruppa client-side. La RPC server-side resta il percorso production.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let q = (supabase as any)
-    .from("v_my_email_inbox")
-    .select("thread_id, subject, from_email, from_name, to_email, received_at, attachments, is_read, is_starred, is_archived, is_trashed, mailbox_folder, oauth_connection_id, preview, status, ai_category, ai_priority")
+    .from(searchBody ? "email_inbox" : "v_my_email_inbox")
+    .select("thread_id, subject, from_email, from_name, to_email, received_at, attachments, is_read, is_starred, is_archived, is_trashed, mailbox_folder, oauth_connection_id, status, ai_category, ai_priority" + (searchBody ? "" : ", preview"))
     .not("thread_id", "is", null)
     .order("received_at", { ascending: false })
     .range(offset, offset + FALLBACK_RAW_PAGE_SIZE - 1);
 
+  if (searchBody) q = q.eq("user_id", owner);
   if (filter.accountId) {
     q = q.eq("oauth_connection_id", filter.accountId);
   } else if (hasScopedAccounts) {
@@ -324,7 +329,7 @@ async function fetchThreadsFallback(filter: EmailFilter, offset: number, scopedA
     if (from) q = q.ilike("from_email", `%${from}%`);
     if (to) q = q.ilike("to_email", `%${to}%`);
     if (subject) q = q.ilike("subject", `%${subject}%`);
-    if (text) q = q.or(`subject.ilike.%${text}%,from_email.ilike.%${text}%,from_name.ilike.%${text}%`);
+    if (text) q = q.or(`subject.ilike.%${text}%,from_email.ilike.%${text}%,from_name.ilike.%${text}%,to_email.ilike.%${text}%,raw_text.ilike.%${text}%`);
     if (search.hasStar) q = q.eq("is_starred", true);
     if (search.isUnread) q = q.eq("is_read", false);
     const before = toIsoOrNull(search.before);
@@ -346,7 +351,10 @@ async function fetchThreadsFallback(filter: EmailFilter, offset: number, scopedA
   };
 }
 
-async function fetchThreadPage(filter: EmailFilter, offset: number, scopedAccountIds?: string[]): Promise<ThreadPage> {
+async function fetchThreadPage(filter: EmailFilter, offset: number, scopedAccountIds?: string[], owner?:string): Promise<ThreadPage> {
+  if (!filter.accountId && scopedAccountIds?.length === 1 && !filter.search?.text) {
+    filter = {...filter,accountId:scopedAccountIds[0]};
+  }
   const folderKey = filter.folder.type === "system" ? filter.folder.key : "inbox";
   const search = filter.search;
   // I filtri client-side (categoria + filtri rapidi) riducono le righe visibili,
@@ -361,8 +369,10 @@ async function fetchThreadPage(filter: EmailFilter, offset: number, scopedAccoun
   // Lo scope superadmin usa le stesse viste personali, ma deve restare isolato
   // alle caselle del workspace interno. La RPC corrente filtra solo account
   // singolo: per "Tutte le caselle" usiamo il fallback con IN(account_ids).
-  if (!filter.accountId && Array.isArray(scopedAccountIds)) {
-    return fetchThreadsFallback(filter, offset, scopedAccountIds);
+  if (filter.accountId && scopedAccountIds && !scopedAccountIds.includes(filter.accountId))
+    return {threads:[],totalCount:0,hasMore:false,nextOffset:offset,source:"fallback"};
+  if (search?.text || (!filter.accountId && Array.isArray(scopedAccountIds))) {
+    return fetchThreadsFallback(filter, offset, scopedAccountIds, owner);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -386,7 +396,7 @@ async function fetchThreadPage(filter: EmailFilter, offset: number, scopedAccoun
   });
 
   if (error) {
-    if (isRpcUnavailable(error)) return fetchThreadsFallback(filter, offset, scopedAccountIds);
+    if (isRpcUnavailable(error)) return fetchThreadsFallback(filter, offset, scopedAccountIds, owner);
     throw error;
   }
 
@@ -443,13 +453,29 @@ export function EmailList({ filter, scopedAccountIds, selectedThreadId, onSelect
     staleTime: 20_000,
     gcTime: 5 * 60_000,
     refetchInterval: 60_000,
-    queryFn: ({ pageParam }) => fetchThreadPage(filter, Number(pageParam ?? 0), scopedAccountIds),
+    queryFn: ({ pageParam }) => fetchThreadPage(filter, Number(pageParam ?? 0), scopedAccountIds, userId),
     getNextPageParam: (lastPage) => lastPage.hasMore ? lastPage.nextOffset : undefined,
   });
 
   const pages = data?.pages ?? [];
-  const allThreads = pages.flatMap((page) => page.threads);
+  const byId = new Map<string,ThreadRow>();
+  for (const row of pages.flatMap(page=>page.threads)) {
+    const current = byId.get(row.id);
+    if (!current) byId.set(row.id,{...row});
+    else if (pages[0]?.source === "fallback") {
+      current.has_starred ||= row.has_starred;
+      current.has_attachments ||= row.has_attachments;
+      current.message_count += row.message_count;
+      current.unread_count += row.unread_count;
+    }
+  }
+  const {marks,now}=useMailMarks();
+  const [view,setView]=useState("");
+  const allThreads = Array.from(byId.values());
   const threads = allThreads.filter((thread) => {
+    const mark=marks[thread.id];
+    const state=reminder(mark,thread.last_received_at,now);
+    if(view ? view.startsWith("tag:") ? mark?.label!==view.slice(4) : state!==view : state==="Posticipata"&&!filter.search?.raw)return false;
     if (!threadMatchesCategory(thread, filter.category)) return false;
     if (filter.unreadOnly && thread.unread_count === 0) return false;
     if (filter.priorityOnly && !threadIsHighPriority(thread)) return false;
@@ -457,12 +483,56 @@ export function EmailList({ filter, scopedAccountIds, selectedThreadId, onSelect
   });
   // Con qualsiasi filtro client-side il conteggio totale del server non è più
   // rappresentativo (filtriamo dopo il fetch) → mostriamo solo i thread visibili.
-  const hasClientFilter = !!filter.category || !!filter.unreadOnly || !!filter.priorityOnly;
+  const hasClientFilter = !!view || Object.keys(marks).length>0 || !!filter.category || !!filter.unreadOnly || !!filter.priorityOnly;
   const totalCount = hasClientFilter ? null : pages.find((page) => page.totalCount !== null)?.totalCount ?? null;
-  const isEmpty = !isLoading && threads.length === 0;
+  const qc = useQueryClient();
+  const [picked,setPicked] = useState<string[]>([]);
+  const [busy,setBusy] = useState(false);
+  const [feedback,setFeedback] = useState("");
+  const selection = threads.filter(row=>picked.includes(row.id));
+  const applyBulk = async (flag:"read"|"archived"|"trashed"|"starred") => {
+    if (busy || !userId || !selection.length) return;
+    if (flag==="trashed" && !window.confirm(tr("Spostare le conversazioni selezionate nel cestino?"))) return;
+    setBusy(true);
+    setFeedback("");
+    try {
+      const accounts = filter.accountId ? [filter.accountId] : scopedAccountIds;
+      if (!accounts?.length) throw new Error();
+      const {data,error,count} = await supabase.from("email_inbox").select("id",{count:"exact"})
+        .eq("user_id",userId).in("oauth_connection_id",accounts).in("thread_id",selection.map(row=>row.id));
+      if (error || !data?.length || count !== data.length) throw new Error();
+      for (const message of data) {
+        const result = await supabase.rpc("email_inbox_toggle_flag",{p_email_id:message.id,p_flag:flag,p_value:true});
+        if (result.error || result.data !== true) throw result.error ?? new Error();
+      }
+      setFeedback(tr("Conversazioni aggiornate"));
+      setPicked([]);
+    } catch {
+      setFeedback(tr("Operazione incompleta. Verifica le conversazioni prima di riprovare."));
+    } finally {
+      setBusy(false);
+      for (const key of ["email-threads","email-folder-counts","email-thread-messages","unread-email-count","email-ai-command-center"])
+        void qc.invalidateQueries({queryKey:[key]});
+    }
+  };
+  const isEmpty = !isLoading && threads.length === 0 && !hasNextPage;
 
   return (
-    <ScrollArea className="flex-1 bg-slate-50/70">
+    <>
+    {(view||Object.keys(marks).length>0)&&<UniformSelect aria-label="Mostra promemoria o etichetta" className="mx-3 my-1 rounded border p-1 text-xs" value={view} onChange={e=>setView(e.target.value)}>
+      <option value="">Cartella corrente</option><option>Posticipata</option><option>In attesa</option><option>Da seguire</option>
+      {[...new Set(Object.values(marks).map(m=>m.label).filter(Boolean))].map(l=><option key={l} value={"tag:"+l}>{l}</option>)}
+    </UniformSelect>}
+    {!!selection.length && <div className="flex flex-wrap items-center gap-3 border-b bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
+      <span>{selection.length} {tr("selezionate")}</span>
+      <button disabled={busy} onClick={()=>void applyBulk("read")}>{tr("Segna come lette")}</button>
+      <button disabled={busy} onClick={()=>void applyBulk("starred")}>{tr("Contrassegna")}</button>
+      <button disabled={busy} onClick={()=>void applyBulk("archived")}>{tr("Archivia")}</button>
+      <button disabled={busy} onClick={()=>void applyBulk("trashed")}>{tr("Cestino")}</button>
+      <button disabled={busy} onClick={()=>setPicked([])}>{tr("Annulla")}</button>
+    </div>}
+    {(feedback || busy) && <p role="status" className="px-4 py-2 text-xs">{busy ? tr("Aggiornamento…") : feedback}</p>}
+    <div className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain bg-white">
       {isLoading ? (
         <div className="p-3 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[88px] rounded-2xl" />)}
@@ -495,12 +565,12 @@ export function EmailList({ filter, scopedAccountIds, selectedThreadId, onSelect
       ) : (
         // Mobile: lista a righe separate da una linea, come un client di posta,
         // invece di una card con bordo e ombra per ogni email.
-        <div className="space-y-2 p-3 max-sm:space-y-0 max-sm:divide-y max-sm:divide-slate-100 max-sm:p-0">
+        <div className="divide-y divide-slate-100 [&>div:first-child]:px-4 [&>div:first-child]:py-2">
           <div className="flex items-center justify-between px-1 pb-1 text-[11px] text-slate-500 max-sm:hidden">
             <span>
               {totalCount !== null
-                ? tr("Mostro {n} di {totalCount} thread", { n: threads.length, totalCount: String(totalCount ?? "") })
-                : tr("Mostro {n} thread", { n: threads.length })}
+                ? tr("Conversazioni · {n} di {totalCount}", { n: threads.length, totalCount: String(totalCount ?? "") })
+                : tr("Conversazioni · {n}", { n: threads.length })}
             </span>
             {isFetching && !isFetchingNextPage && (
               <span className="inline-flex items-center gap-1 text-blue-600">
@@ -512,17 +582,21 @@ export function EmailList({ filter, scopedAccountIds, selectedThreadId, onSelect
 
           {filter.category && (
             <div className="mx-2 mb-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] text-blue-800 max-sm:hidden">
-              {tr("Categoria predittiva attiva: se l'AI non ha ancora classificato, uso regole su mittente, oggetto, testo e allegati.")}
+              {tr("Regola automatica")}
             </div>
           )}
 
           {threads.map((t) => (
+            <div key={t.id} className="flex min-w-0 items-center pl-3 hover:bg-slate-50">
+              <input type="checkbox" className="shrink-0 accent-blue-600" disabled={busy} aria-label={tr("Seleziona") + " " + cleanMailText(t.last_subject || t.id)}
+                checked={picked.includes(t.id)} onChange={()=>{setFeedback("");setPicked(ids=>ids.includes(t.id)?ids.filter(id=>id!==t.id):[...ids,t.id]);}} />
+            <div className="min-w-0 flex-1">
+            {marks[t.id]&&<div className="flex gap-2 px-3 pt-1 text-[11px] text-amber-800">{marks[t.id].label&&<span className={"truncate rounded px-2 "+tones[marks[t.id].tone??"Blu"]}>{marks[t.id].label}</span>}{reminder(marks[t.id],t.last_received_at,now)}</div>}
             <ThreadRowItem
-              key={t.id}
               thread={t}
               selected={t.id === selectedThreadId}
               onClick={() => onSelectThread(t.id)}
-            />
+            /></div></div>
           ))}
 
           {hasNextPage && (
@@ -545,7 +619,7 @@ export function EmailList({ filter, scopedAccountIds, selectedThreadId, onSelect
           )}
         </div>
       )}
-    </ScrollArea>
+    </div></>
   );
 }
 
@@ -561,8 +635,8 @@ function ThreadRowItem({
   const t = useT();
   const unread = thread.unread_count > 0;
   const senderLabel = thread.last_from_name || thread.last_from_email || t("(sconosciuto)");
-  const subject = thread.last_subject || thread.subject_normalized || t("(senza oggetto)");
-  const preview = thread.preview || "";
+  const subject = cleanMailText(thread.last_subject || thread.subject_normalized || t("(senza oggetto)"));
+  const preview = cleanMailText(thread.preview || "") || t("Apri per leggere il messaggio");
   const prediction = predictThread(thread);
   const predictiveCategory = thread.ai_category ? null : prediction.category;
   const category = categoryLabel(thread.ai_category ?? predictiveCategory);
@@ -578,48 +652,28 @@ function ThreadRowItem({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative w-full rounded-2xl border p-3 text-left transition-all shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:px-4 max-sm:shadow-none",
+        "group relative block w-full min-w-0 border-l-2 px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500",
         selected
-          ? "border-blue-300 bg-white ring-2 ring-blue-100"
+          ? "border-blue-600 bg-blue-50"
           : unread
-            ? "border-slate-200 bg-white/90 hover:border-blue-200 hover:bg-blue-50/30"
-            : "border-transparent bg-white/60 hover:border-blue-100 hover:bg-blue-50/40",
+            ? "border-transparent bg-blue-50/40 hover:bg-blue-50"
+            : "border-transparent hover:bg-slate-50",
       )}
     >
       <div className="flex min-w-0 items-start gap-3">
         <div
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold text-white shadow-sm",
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm",
             avatarColor(thread.last_from_email),
           )}
         >
           {avatarInitial(thread.last_from_name, thread.last_from_email)}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 leading-tight">
-            <p className={cn("truncate text-sm text-slate-950", unread ? "font-bold" : "font-semibold")}>
+          <div className="flex flex-nowrap items-center gap-1.5 leading-tight">
+            <p title={senderLabel} className={cn("min-w-0 truncate text-sm text-slate-950", unread ? "font-bold" : "font-semibold")}>
               {senderLabel}
             </p>
-            {category && (
-              <Badge
-                variant="outline"
-                title={thread.ai_category
-                  ? t("Categoria salvata sulla email")
-                  : t("Categoria predittiva senza AI ({n}%): {motivi}", { n: Math.round(prediction.confidence * 100), motivi: prediction.reasons.join(", ") || t("pattern contenuto") })}
-                className={cn(
-                  "h-5 rounded-full border-blue-100 bg-blue-50 px-2 text-[10px] font-semibold text-blue-700",
-                  highPriority && "border-orange-100 bg-orange-50 text-orange-700",
-                )}
-              >
-                {thread.ai_category ? t(category) : <><span className="max-sm:hidden">{t("Regole ·")} </span>{t(category)}</>}
-              </Badge>
-            )}
-            {highPriority && !category && (
-              <Badge className="h-5 gap-1 rounded-full border border-orange-100 bg-orange-50 px-2 text-[10px] font-semibold text-orange-700 hover:bg-orange-50">
-                <AlertTriangle className="h-2.5 w-2.5" />
-                {t("Priorità")}
-              </Badge>
-            )}
             {thread.message_count > 1 && (
               <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">
                 {thread.message_count}
@@ -633,18 +687,38 @@ function ThreadRowItem({
                 aria-label={t("Da leggere")}
               />
             )}
-            <span className="ml-auto shrink-0 text-[10px] font-medium text-slate-400">
-              {formatRelTime(thread.last_received_at, t)}
-            </span>
+            <MailTime value={thread.last_received_at}/>
           </div>
-          <p className={cn("mt-1 truncate text-xs leading-snug max-md:text-[13px]", unread ? "font-semibold text-slate-800" : "text-slate-600")}>
-            {subject}
-          </p>
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+          <div className="mt-1 flex items-center gap-1.5">
+            <p className={cn("min-w-0 flex-1 truncate text-xs leading-snug max-md:text-[13px]", unread ? "font-semibold text-slate-800" : "text-slate-600")}>
+              {subject}
+            </p>
+            {category && (
+              <Badge
+                variant="outline"
+                title={thread.ai_category
+                  ? t("Categoria salvata sulla email")
+                  : t("Categoria predittiva senza AI ({n}%): {motivi}", { n: Math.round(prediction.confidence * 100), motivi: prediction.reasons.join(", ") || t("pattern contenuto") })}
+                className={cn(
+                  "h-4 min-w-0 max-w-[45%] whitespace-nowrap overflow-hidden rounded-full border-blue-100 bg-blue-50 px-2 text-[10px] font-semibold text-blue-700",
+                  highPriority && "border-orange-100 bg-orange-50 text-orange-700",
+                )}
+              >
+                <span className="truncate">{thread.ai_category ? t(category) : <><span className="max-sm:hidden">{t("Regole ·")} </span>{t(category)}</>}</span>
+              </Badge>
+            )}
+            {highPriority && !category && (
+              <Badge className="h-4 shrink-0 gap-1 rounded-full border border-orange-100 bg-orange-50 px-2 text-[10px] font-semibold text-orange-700 hover:bg-orange-50">
+                <AlertTriangle className="h-2.5 w-2.5" />
+                {t("Priorità")}
+              </Badge>
+            )}
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-xs text-slate-600">
             <span className="min-w-0 flex-1 truncate">{preview}</span>
             {thread.has_attachments && (
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5">
-                <Paperclip className="h-3 w-3" />
+                <Paperclip aria-label={t("Con allegati")} className="h-3 w-3" />
               </span>
             )}
             {!thread.ai_priority && prediction.priority === "media" && prediction.targets.length > 0 && (
@@ -707,7 +781,7 @@ function ListEmptyState({ filter }: { filter: EmailFilter }) {
   } else if (isSpam) {
     icon = ShieldAlert;
     title = "Nessun spam";
-    desc = "L'AI di triage filtrerà spam evidenti automaticamente.";
+    desc = "Qui trovi la posta indesiderata.";
   } else if (isTrash) {
     icon = Trash2;
     title = "Cestino vuoto";

@@ -1,3 +1,12 @@
+import { FeatureBatch } from "./FeatureBatch";
+import {
+  activitySources,
+  runtimeFeatures,
+  planLabel,
+  readActivity,
+  unitFor,
+} from "./featureDiagnostics";
+import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { MODULI_VENDITA } from "@/lib/moduli-vendita";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,8 +64,6 @@ import { toast } from "sonner";
 import {
   ShieldAlert,
   Loader2,
-  Zap,
-  ShieldCheck,
   Layers,
   RotateCcw,
   CalendarClock,
@@ -65,8 +72,7 @@ import {
   AlertTriangle,
   Trash2,
 } from "lucide-react";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
+import { stamp, useLedgerTime } from "./companyLedgerTime";
 import { cn } from "@/lib/utils";
 
 /**
@@ -94,7 +100,7 @@ import { cn } from "@/lib/utils";
 
 const CATEGORY_LABELS: Record<string, string> = {
   addon: "Componenti aggiuntivi",
-  beta: "In sperimentazione",
+  beta: "Altre funzioni",
   analytics: "Analisi",
   marketing: "Marketing",
   verticale: "Settori",
@@ -107,7 +113,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   documents: "Documenti",
   core: "Funzioni principali",
 };
-const categoryLabel = (category: string) => CATEGORY_LABELS[category] ?? category;
+const categoryLabel = (category: string) =>
+  CATEGORY_LABELS[category] ?? category;
 
 interface Props {
   companyId: string;
@@ -147,6 +154,7 @@ interface CompanyFeatureOverrideRow {
 /** Riga restituita da RPC `resolve_company_features(company_id)` */
 interface ResolvedFeatureRow {
   feature_key: string;
+  access_level?: string;
   is_enabled: boolean;
   source: "override" | "plan_default" | "plan" | "default";
   limit_value: number | null;
@@ -163,6 +171,9 @@ interface MergedRow {
   effectiveEnabled: boolean;
   available: boolean;
   comingSoon: boolean;
+  preview: boolean;
+
+  catalogued: boolean;
   /** Limite effettivo (override.limit_value → plan_default.limit_value → null illimitato). */
   effectiveLimit: number | null;
   /** Sorgente dello stato effettivo. */
@@ -175,11 +186,21 @@ export function CompanyFeatureOverridesCard({
   planId,
   planSlug,
 }: Props) {
-  // `planId`/`planSlug` non sono più usati qui: la risoluzione ora è centralizzata
-  // nel DB (RPC `resolve_company_features`). Li lasciamo in firma per retrocompat
-  // con il chiamante (`CompanySubscriptionTab`) e per eventuali future estensioni.
-  void planId;
-  void planSlug;
+  const [picked, setPicked] = useState<string[]>([]);
+  const [sort, setSort] = useState({ key: "", direction: 1 });
+  const [inspectUsage, setInspectUsage] = useState(false);
+  const plan = useQuery({
+    queryKey: ["admin-feature-plan", planId],
+    enabled: !!planId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("plan_feature_defaults")
+        .select("feature_key,is_enabled,access_level")
+        .eq("plan_id", planId!);
+      if (error) throw error;
+      return data;
+    },
+  });
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -234,7 +255,10 @@ export function CompanyFeatureOverridesCard({
     isError: resolvedError,
     refetch: refetchResolved,
   } = useQuery({
-    queryKey: queryKeys.featureFlags.companyResolved(companyId),
+    queryKey: [
+      ...queryKeys.featureFlags.companyResolved(companyId),
+      "admin-catalog",
+    ],
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
         "resolve_company_features" as never,
@@ -248,29 +272,57 @@ export function CompanyFeatureOverridesCard({
     staleTime: 30 * 1000,
   });
 
+  const now = useLedgerTime();
   const isLoading = flagsLoading || overridesLoading || resolvedLoading;
 
   // JOIN in JS: catalog flags + raw override (per editor) + risolto RPC (per stato effettivo)
   const rows: MergedRow[] = useMemo(() => {
     const overrideByKey = new Map(overrides.map((o) => [o.feature_key, o]));
     const resolvedByKey = new Map(resolved.map((r) => [r.feature_key, r]));
-    return flags.map((flag) => {
+    const catalog = new Map(flags.map((f) => [f.key, f]));
+    const all = new Set([
+      ...catalog.keys(),
+      ...runtimeFeatures,
+      ...resolvedByKey.keys(),
+      ...overrideByKey.keys(),
+      ...MODULI_VENDITA.map((m) => m.flag),
+    ]);
+    all.delete("white_label");
+    return [...all].map((key) => {
+      const module = MODULI_VENDITA.find((m) => m.flag === key);
+      const flag = catalog.get(key) ?? {
+        key,
+        name: module?.nome ?? (key === "export_pdf" ? "Esportazione PDF" : key),
+        description: module?.tagline ?? null,
+        category: module ? "modulo_vendita" : null,
+        is_beta: null,
+        default_value: null,
+        plans_included: null,
+        sort_order: null,
+      };
       const ov = overrideByKey.get(flag.key) ?? null;
       const res = resolvedByKey.get(flag.key) ?? null;
 
-      // Fallback fail-closed se la feature non è ancora nel set risolto (race di
-      // caricamento): mostra il default_value del catalogo finché la RPC non arriva.
-      const comingSoon = MODULI_VENDITA.some(
-        (module) =>
-          module.flag === flag.key && module.availability === "coming_soon",
-      );
-      const effectiveEnabled = !comingSoon && !!res?.is_enabled;
+      const comingSoon = module?.availability === "coming_soon";
+      const verified = typeof res?.is_enabled === "boolean";
+      const preview =
+        !comingSoon && verified && res?.access_level === "preview";
+      const effectiveEnabled =
+        !comingSoon &&
+        !preview &&
+        verified &&
+        (res?.access_level
+          ? res.access_level === "enabled"
+          : res?.is_enabled === true);
       const effectiveLimit = res?.limit_value ?? null;
       const source: EffectiveSource = res?.source ?? "default";
 
       return {
         flag,
-        available: !!res && !comingSoon,
+        available: verified && !comingSoon,
+
+        preview,
+        catalogued: catalog.has(key),
         comingSoon,
         override: ov,
         effectiveEnabled,
@@ -280,6 +332,87 @@ export function CompanyFeatureOverridesCard({
     });
   }, [flags, overrides, resolved]);
 
+  const usage = useQuery({
+    queryKey: ["admin-feature-activity", companyId, flags.map((f) => f.key)],
+    enabled: inspectUsage && flags.length > 0,
+    staleTime: 60000,
+    queryFn: () =>
+      readActivity(
+        companyId,
+        flags.map((f) => f.key),
+      ),
+  });
+  const activity = usage.data;
+  const rules = plan.isError ? undefined : plan.data;
+  const diagnostics = useMemo(
+    () =>
+      new Map(
+        rows.map((r) => {
+          const key = r.flag.key;
+          const state = r.comingSoon
+            ? "In arrivo"
+            : !r.available
+              ? "Da verificare"
+              : r.preview
+                ? "Anteprima"
+                : r.effectiveEnabled
+                  ? "Attiva"
+                  : "Disattiva";
+          const base = planLabel(r.flag, rules, planSlug);
+          const count = activity?.[key];
+          const volume = !(key in activitySources)
+            ? "—"
+            : count != null
+              ? count + " " + unitFor(key, count)
+              : !inspectUsage
+                ? "Non richiesto"
+                : usage.isFetching
+                  ? "…"
+                  : "Non disponibile";
+          const expired =
+            r.override?.expires_at && Date.parse(r.override.expires_at) <= now;
+          const notes = [
+            !r.catalogued ? "Voce assente dal catalogo" : null,
+            !r.available && !r.comingSoon
+              ? "Stato aziendale non restituito"
+              : null,
+            expired ? "Personalizzazione scaduta" : null,
+            r.source === "override" && !r.override
+              ? "Personalizzazione non trovata"
+              : null,
+            r.available &&
+            r.source !== "override" &&
+            ((base === "Inclusa" && !r.effectiveEnabled) ||
+              (base === "Esclusa" && r.effectiveEnabled))
+              ? "Il piano e la configurazione restituita differiscono"
+              : null,
+            r.effectiveEnabled && r.effectiveLimit === 0
+              ? "Funzione attiva con limite zero"
+              : null,
+            r.flag.is_beta &&
+            MODULI_VENDITA.some(
+              (m) => m.flag === key && m.availability === "available",
+            )
+              ? "Modulo disponibile con etichetta Beta nel catalogo"
+              : null,
+          ].filter(Boolean);
+          return [key, { state, base, count, volume, notes }] as const;
+        }),
+      ),
+    [rows, rules, planSlug, activity, inspectUsage, usage.isFetching, now],
+  );
+  const diagnostic = (r: MergedRow) => diagnostics.get(r.flag.key)!;
+  const orderBy = (key: string, label: string) => (
+    <button
+      type="button"
+      onClick={() =>
+        setSort({ key, direction: sort.key === key ? -sort.direction : 1 })
+      }
+    >
+      {label}
+      {sort.key === key ? (sort.direction === 1 ? " ↑" : " ↓") : ""}
+    </button>
+  );
   // Helpers per scrittura audit log
   const insertAuditLog = async (args: {
     featureKey: string;
@@ -468,11 +601,24 @@ export function CompanyFeatureOverridesCard({
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const activeCount = overrides.length;
+  const [scope, setScope] = useState("Nel catalogo");
+  const [info, setInfo] = useState<MergedRow | null>(null);
+  const managed = useMemo(
+    () => rows.flatMap((r) => (r.catalogued && r.override ? [r.override] : [])),
+    [rows],
+  );
+  const activeCount = managed.length;
   const totalCount = flags.length;
-  const enabledCount = rows.filter((row) => row.available && row.effectiveEnabled).length;
-  const disabledCount = rows.filter((row) => row.available && !row.effectiveEnabled).length;
-  const unavailableCount = rows.filter((row) => !row.available).length;
+  const enabledCount = rows.filter(
+    (row) => row.catalogued && row.available && row.effectiveEnabled,
+  ).length;
+  const disabledCount = rows.filter(
+    (row) =>
+      row.catalogued && row.available && !row.effectiveEnabled && !row.preview,
+  ).length;
+  const unavailableCount = rows.filter(
+    (row) => row.catalogued && !row.available,
+  ).length;
 
   // ── Filtering / search state ─────────────────────────────────────────
   const [search, setSearch] = useState("");
@@ -483,18 +629,17 @@ export function CompanyFeatureOverridesCard({
 
   // Counter override scaduti / in scadenza (≤7gg)
   const overrideStats = useMemo(() => {
-    const now = Date.now();
     const sevenDays = 7 * 24 * 60 * 60 * 1000;
     let expired = 0;
     let expiringSoon = 0;
-    overrides.forEach((o) => {
+    managed.forEach((o) => {
       if (!o.expires_at) return;
       const ts = new Date(o.expires_at).getTime();
       if (ts < now) expired++;
       else if (ts - now < sevenDays) expiringSoon++;
     });
     return { expired, expiringSoon };
-  }, [overrides]);
+  }, [managed, now]);
 
   // Categorie uniche dal catalogo (per il filtro)
   const categories = useMemo(() => {
@@ -508,35 +653,117 @@ export function CompanyFeatureOverridesCard({
   // Filtraggio combinato (search + categoria + only-overridden + only-expiring)
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const now = Date.now();
-    const sevenDays = 7 * 24 * 60 * 60 * 1000;
-    return rows.filter((r) => {
-      if (showOnlyOverridden && !r.override) return false;
-      if (categoryFilter !== "all" && r.flag.category !== categoryFilter)
-        return false;
-      if (q) {
-        const hay =
-          `${r.flag.name} ${r.flag.key} ${r.flag.description ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (showOnlyExpiring) {
-        if (!r.override?.expires_at) return false;
-        const ts = new Date(r.override.expires_at).getTime();
-        if (ts >= now + sevenDays) return false;
-      }
-      return true;
-    });
-  }, [rows, search, categoryFilter, showOnlyOverridden, showOnlyExpiring]);
 
-  // Reset bulk: elimina TUTTI gli override per questa azienda + log audit aggregato
+    const sevenDays = 7 * 24 * 60 * 60 * 1000;
+    return rows
+      .filter((r) => {
+        if (
+          scope === "Fuori catalogo"
+            ? r.catalogued
+            : !r.catalogued && !(scope === "Nel catalogo" && q)
+        )
+          return false;
+        const d = diagnostics.get(r.flag.key)!;
+        if (scope === "Incluse nel piano" && d.base !== "Inclusa") return false;
+        if (scope === "Da controllare" && !d.notes.length) return false;
+        if (
+          scope === "Attive senza attività" &&
+          (!r.effectiveEnabled || d.count !== 0)
+        )
+          return false;
+        if (scope === "Attive" && !r.effectiveEnabled) return false;
+        if (
+          scope === "Disattive" &&
+          (!r.available || r.preview || r.effectiveEnabled)
+        )
+          return false;
+        if (scope === "Anteprima" && !r.preview) return false;
+        if (scope === "In arrivo / non disponibili" && r.available)
+          return false;
+
+        if (showOnlyOverridden && !r.override) return false;
+        if (categoryFilter !== "all" && r.flag.category !== categoryFilter)
+          return false;
+        if (q) {
+          const hay =
+            `${r.flag.name} ${r.flag.key} ${r.flag.description ?? ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (showOnlyExpiring) {
+          if (!r.override?.expires_at) return false;
+          const ts = new Date(r.override.expires_at).getTime();
+          if (ts >= now + sevenDays) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (!sort.key) return 0;
+        const value = (r: MergedRow) => {
+          const d = diagnostics.get(r.flag.key)!;
+          switch (sort.key) {
+            case "state":
+              return d.state;
+            case "category":
+              return categoryLabel(r.flag.category ?? "");
+            case "base":
+              return d.base;
+            case "count":
+              return d.count;
+            case "end":
+              return r.override?.expires_at;
+            case "origin":
+              return r.source;
+            case "limit":
+              return r.effectiveLimit;
+            default:
+              return r.flag.name;
+          }
+        };
+        const x = value(a),
+          y = value(b);
+        if (x == null || y == null)
+          return Number(x == null) - Number(y == null);
+        return (
+          sort.direction *
+          (typeof x === "number" && typeof y === "number"
+            ? x - y
+            : String(x).localeCompare(String(y), "it", { numeric: true }))
+        );
+      });
+  }, [
+    rows,
+    sort,
+    diagnostics,
+    scope,
+    now,
+    search,
+    categoryFilter,
+    showOnlyOverridden,
+    showOnlyExpiring,
+  ]);
+
+  const selectable = filteredRows.filter((r) => r.catalogued && r.available);
+  const selected = selectable.filter((r) => picked.includes(r.flag.key));
+  const selection = selected.map((r) => ({
+    key: r.flag.key,
+    name: r.flag.name,
+    state: diagnostic(r).state,
+    id: r.override?.id ?? null,
+    updated: r.override?.updated_at ?? null,
+  }));
+  // Reset delle sole personalizzazioni del catalogo + log audit aggregato
   const resetAllMutation = useMutation({
     mutationFn: async () => {
-      if (overrides.length === 0) return;
+      if (managed.length === 0) return;
       if (!user?.id) throw new Error("Utente non autenticato");
       const { error } = await supabase
         .from("company_feature_overrides")
         .delete()
-        .eq("company_id", companyId);
+        .eq("company_id", companyId)
+        .in(
+          "id",
+          managed.map((o) => o.id),
+        );
       if (error) throw error;
       // Audit log aggregato (1 record bulk)
       await supabase.from("company_flag_audit_log").insert({
@@ -545,16 +772,16 @@ export function CompanyFeatureOverridesCard({
         field_name: "feature_overrides",
         old_value: {
           bulk: true,
-          count: overrides.length,
-          keys: overrides.map((o) => o.feature_key),
+          count: managed.length,
+          keys: managed.map((o) => o.feature_key),
         } as never,
         new_value: null,
-        reason: `Reset bulk di ${overrides.length} override → fallback piano/default`,
+        reason: `Reset bulk di ${managed.length} override → fallback piano/default`,
       });
     },
     onSuccess: () => {
       invalidateAll();
-      toast.success(`${overrides.length} override rimossi`);
+      toast.success(`${managed.length} override rimossi`);
       setResetAllOpen(false);
     },
     onError: (e: Error) =>
@@ -562,6 +789,7 @@ export function CompanyFeatureOverridesCard({
   });
 
   const hasActiveFilters =
+    scope !== "Nel catalogo" ||
     !!search ||
     categoryFilter !== "all" ||
     showOnlyOverridden ||
@@ -599,12 +827,11 @@ export function CompanyFeatureOverridesCard({
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-600" />
-              Funzionalità effettive
+              Funzionalità aziendali
             </CardTitle>
             <CardDescription>
-              Stato effettivo delle funzionalità di {companyName}. Una modifica
-              manuale prevale sul piano; «Ripristina» torna alle impostazioni
-              del piano. Marchio e dominio si gestiscono nella sezione dedicata.
+              Configurazione di {companyName} · Apri il nome per vedere
+              descrizione, codice e indicazioni del catalogo.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -631,12 +858,91 @@ export function CompanyFeatureOverridesCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Riepilogo funzionalità">
-          {[["Attive", enabledCount], ["Disattive", disabledCount], ["In arrivo / non disponibili", unavailableCount], ["Nel catalogo", totalCount]].map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-muted/30 p-3"><p className="text-lg font-semibold">{value}</p><p className="text-xs text-muted-foreground">{label}</p></div>
+        {isDemoCompanyId(companyId) && (
+          <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs">
+            <strong>Ambiente demo.</strong> La tabella mostra la configurazione
+            salvata. In questa azienda alcune funzioni sono visibili anche se
+            disattivate, grazie all’accesso dimostrativo. Restano validi i
+            controlli specifici di ciascun modulo.
+          </p>
+        )}
+        <div
+          className="flex flex-wrap gap-1"
+          aria-label="Riepilogo funzionalità"
+        >
+          {Object.entries({
+            "Nel catalogo": totalCount,
+            Attive: enabledCount,
+            "Incluse nel piano": rows.filter(
+              (r) => r.catalogued && diagnostic(r).base === "Inclusa",
+            ).length,
+            "Da controllare": rows.filter(
+              (r) => r.catalogued && diagnostic(r).notes.length,
+            ).length,
+            ...(activity
+              ? {
+                  "Attive senza attività": rows.filter(
+                    (r) =>
+                      r.catalogued &&
+                      r.effectiveEnabled &&
+                      diagnostic(r).count === 0,
+                  ).length,
+                }
+              : {}),
+            Disattive: disabledCount,
+            Anteprima: rows.filter((r) => r.catalogued && r.preview).length,
+            "In arrivo / non disponibili": unavailableCount,
+            "Fuori catalogo": rows.length - totalCount,
+          }).map(([label, count]) => (
+            <Button
+              key={label}
+              size="sm"
+              variant={scope === label ? "default" : "outline"}
+              aria-pressed={scope === label}
+              onClick={() => {
+                setPicked([]);
+                setScope(label);
+              }}
+            >
+              <span>{label}</span> {isLoading ? "…" : count}
+            </Button>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">Tutte le funzionalità del catalogo sono elencate qui. Il white label è gestito nella scheda dedicata. Ogni modifica apre un riepilogo prima del salvataggio.</p>
+        {scope === "Fuori catalogo" && (
+          <p className="text-xs text-muted-foreground">
+            Moduli del gestionale o impostazioni aziendali senza una voce nel
+            catalogo. Solo consultazione.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={usage.isFetching}
+            onClick={() =>
+              inspectUsage ? void usage.refetch() : setInspectUsage(true)
+            }
+          >
+            {usage.isFetching
+              ? "Verifica in corso…"
+              : inspectUsage
+                ? "Aggiorna attività"
+                : "Verifica utilizzo · 30 giorni"}
+          </Button>
+          {inspectUsage
+            ? "Record creati negli ultimi 30 giorni. Il trattino indica una funzione senza misurazione."
+            : "La colonna Piano mostra la regola di base prima delle personalizzazioni."}
+          {plan.isError && (
+            <span role="alert">Regole del piano non disponibili</span>
+          )}
+        </div>
+        <FeatureBatch
+          companyId={companyId}
+          companyName={companyName}
+          rows={selection}
+          clear={() => setPicked([])}
+          refresh={invalidateAll}
+        />
         {/* Toolbar: search + filtri + bulk reset */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[180px] max-w-xs">
@@ -645,13 +951,22 @@ export function CompanyFeatureOverridesCard({
               aria-label="Cerca funzionalità"
               placeholder="Cerca una funzionalità..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setPicked([]);
+                setSearch(e.target.value);
+              }}
               className="pl-8 h-8 text-xs"
             />
           </div>
 
           {categories.length > 0 && (
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <Select
+              value={categoryFilter}
+              onValueChange={(v) => {
+                setPicked([]);
+                setCategoryFilter(v);
+              }}
+            >
               <SelectTrigger className="w-36 h-8 text-xs">
                 <SelectValue placeholder="Categoria" />
               </SelectTrigger>
@@ -673,7 +988,7 @@ export function CompanyFeatureOverridesCard({
             onClick={() => setShowOnlyOverridden((v) => !v)}
           >
             <Filter className="h-3 w-3 mr-1" />
-            Solo override
+            Personalizzate
             {showOnlyOverridden && activeCount > 0 && (
               <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">
                 {activeCount}
@@ -707,17 +1022,19 @@ export function CompanyFeatureOverridesCard({
               size="sm"
               className="h-8 text-xs"
               onClick={() => {
+                setPicked([]);
+                setScope("Nel catalogo");
                 setSearch("");
                 setCategoryFilter("all");
                 setShowOnlyOverridden(false);
                 setShowOnlyExpiring(false);
               }}
             >
-              Reset filtri
+              Azzera filtri
             </Button>
           )}
 
-          {activeCount > 0 && (
+          {activeCount > 0 && !selected.length && (
             <Button
               variant="outline"
               size="sm"
@@ -726,7 +1043,7 @@ export function CompanyFeatureOverridesCard({
               disabled={resetAllMutation.isPending}
             >
               <Trash2 className="h-3 w-3 mr-1" />
-              Reset tutti ({activeCount})
+              Ripristina catalogo ({activeCount})
             </Button>
           )}
         </div>
@@ -736,19 +1053,42 @@ export function CompanyFeatureOverridesCard({
         ) : filteredRows.length === 0 ? (
           <div className="rounded-md border p-8 text-center text-sm text-muted-foreground">
             {hasActiveFilters
-              ? "Nessuna feature corrisponde ai filtri correnti"
-              : "Nessuna feature configurata"}
+              ? "Nessuna funzionalità corrisponde ai filtri correnti"
+              : "Nessuna funzionalità configurata"}
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
+            <Table wrapperClassName="max-h-[62dvh]" className="feature-grid">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="min-w-[220px]">Funzionalità</TableHead>
-                  <TableHead className="w-[110px]">Stato</TableHead>
-                  <TableHead className="w-[90px] text-right">Limite</TableHead>
-                  <TableHead className="w-[150px]">Scadenza</TableHead>
-                  <TableHead className="w-[120px]">Sorgente</TableHead>
+                  <TableHead>
+                    <input
+                      type="checkbox"
+                      aria-label="Seleziona tutte le righe modificabili filtrate"
+                      disabled={!selectable.length}
+                      checked={
+                        !!selected.length &&
+                        selected.length === selectable.length
+                      }
+                      onChange={(e) =>
+                        setPicked(
+                          e.target.checked
+                            ? selectable.map((r) => r.flag.key)
+                            : [],
+                        )
+                      }
+                    />
+                  </TableHead>
+                  <TableHead>{orderBy("name", "Funzionalità")}</TableHead>
+                  <TableHead>{orderBy("category", "Categoria")}</TableHead>
+                  <TableHead>{orderBy("state", "Stato")}</TableHead>
+                  <TableHead>{orderBy("base", "Piano")}</TableHead>
+                  <TableHead>{orderBy("count", "Attività · 30 g")}</TableHead>
+                  <TableHead className="text-right">
+                    {orderBy("limit", "Limite")}
+                  </TableHead>
+                  <TableHead>{orderBy("end", "Scadenza")}</TableHead>
+                  <TableHead>{orderBy("origin", "Origine")}</TableHead>
                   <TableHead className="w-[200px] text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -761,7 +1101,6 @@ export function CompanyFeatureOverridesCard({
                     effectiveLimit,
                     source,
                     available,
-                    comingSoon,
                   } = row;
                   const limitLabel =
                     effectiveLimit != null
@@ -771,22 +1110,16 @@ export function CompanyFeatureOverridesCard({
                           ? "Illimitato"
                           : effectiveLimit.toString()
                       : "—";
-                  const expiresLabel = override?.expires_at
-                    ? format(
-                        new Date(override.expires_at),
-                        "dd/MM/yyyy HH:mm",
-                        { locale: it },
-                      )
-                    : "—";
+                  const expiresLabel = stamp(override?.expires_at);
                   const isExpired =
                     override?.expires_at &&
-                    new Date(override.expires_at) < new Date();
-
+                    Date.parse(override.expires_at) <= now;
+                  const { state, base, volume, notes } = diagnostic(row);
                   // Highlight visivo: rosso per scaduti, ambra per in-scadenza
                   const isExpiringSoon =
                     override?.expires_at &&
                     !isExpired &&
-                    new Date(override.expires_at).getTime() - Date.now() <
+                    new Date(override.expires_at).getTime() - now <
                       7 * 24 * 60 * 60 * 1000;
                   return (
                     <TableRow
@@ -797,108 +1130,81 @@ export function CompanyFeatureOverridesCard({
                       )}
                     >
                       <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-medium">
-                              {flag.name}
-                            </span>
-                            {flag.is_beta && (
-                              <Badge
-                                variant="outline"
-                                className="text-[0.6rem] px-1 border-amber-300 text-amber-700"
-                              >
-                                BETA
-                              </Badge>
-                            )}
-                            {flag.category && (
-                              <Badge
-                                variant="outline"
-                                className="text-[0.6rem] px-1"
-                              >
-                                {categoryLabel(flag.category)}
-                              </Badge>
-                            )}
-                            {isExpired && (
-                              <Badge
-                                variant="destructive"
-                                className="text-[0.6rem] px-1"
-                              >
-                                SCADUTO
-                              </Badge>
-                            )}
-                          </div>
-                          <code className="text-[0.65rem] text-muted-foreground">
-                            {flag.key}
-                          </code>
-                          {!available && (
-                            <Badge variant="secondary">
-                              {comingSoon
-                                ? "In arrivo"
-                                : "Stato non disponibile"}
-                            </Badge>
-                          )}
-                          {flag.description && (
-                            <span className="text-[0.65rem] text-muted-foreground truncate max-w-[300px]">
-                              {flag.description}
+                        <input
+                          type="checkbox"
+                          aria-label={"Seleziona " + flag.name}
+                          disabled={!row.catalogued || !available}
+                          checked={picked.includes(flag.key)}
+                          onChange={(e) =>
+                            setPicked(
+                              e.target.checked
+                                ? [...picked, flag.key]
+                                : picked.filter((k) => k !== flag.key),
+                            )
+                          }
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <button
+                          type="button"
+                          className="block max-w-[280px] truncate text-left font-medium hover:underline"
+                          title={
+                            notes.join(" · ") || flag.description || flag.key
+                          }
+                          onClick={() => setInfo(row)}
+                        >
+                          {flag.name}
+                          {notes.length > 0 && (
+                            <span aria-hidden="true" className="text-amber-600">
+                              {" "}
+                              •
                             </span>
                           )}
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        {flag.category ? categoryLabel(flag.category) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-2 items-center">
+                          <Switch
+                            checked={effectiveEnabled}
+                            disabled={
+                              saveMutation.isPending ||
+                              !available ||
+                              !row.catalogued
+                            }
+                            aria-label={`Disponibilità ${flag.name}`}
+                            onCheckedChange={(checked) => {
+                              openEditor(row);
+                              setEditorForm((form) => ({
+                                ...form,
+                                is_enabled: checked,
+                              }));
+                            }}
+                          />
+                          <span data-feature={state}>{state}</span>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <Switch
-                          checked={effectiveEnabled}
-                          disabled={saveMutation.isPending || !available}
-                          aria-label={`Disponibilità ${flag.name}`}
-                          onCheckedChange={(checked) => {
-                            openEditor(row);
-                            setEditorForm((form) => ({
-                              ...form,
-                              is_enabled: checked,
-                            }));
-                          }}
-                        />
-                        <span className="block mt-1 text-xs text-muted-foreground">{!available ? "Non disponibile" : effectiveEnabled ? "Attiva" : "Disattiva"}</span>
+                      <TableCell>{base}</TableCell>
+                      <TableCell>{volume}</TableCell>{" "}
+                      <TableCell className="text-right">
+                        {available ? limitLabel : "—"}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
-                        {limitLabel}
+                      <TableCell
+                        className={isExpired ? "text-destructive" : ""}
+                      >
+                        {isExpired ? "Scaduta · " : ""}
+                        {expiresLabel}
                       </TableCell>
                       <TableCell>
-                        {override?.expires_at ? (
-                          <div className="flex items-center gap-1 text-xs">
-                            <CalendarClock
-                              className={`h-3 w-3 ${
-                                isExpired
-                                  ? "text-red-500"
-                                  : "text-muted-foreground"
-                              }`}
-                            />
-                            <span className={isExpired ? "text-red-600" : ""}>
-                              {expiresLabel}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {expiresLabel}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {source === "override" ? (
-                          <Badge
-                            variant="default"
-                            className="gap-1 bg-amber-600 hover:bg-amber-700"
-                          >
-                            <ShieldAlert className="h-3 w-3" /> Manuale
-                          </Badge>
-                        ) : source === "plan_default" ? (
-                          <Badge variant="secondary" className="gap-1">
-                            <ShieldCheck className="h-3 w-3" /> Piano
-                          </Badge>
-                        ) : source === "plan" ? (
-                          <Badge variant="outline">Piano</Badge>
-                        ) : (
-                          <Badge variant="outline">Impostazione generale</Badge>
-                        )}
+                        {!available
+                          ? "—"
+                          : source === "override"
+                            ? "Manuale"
+                            : source === "default"
+                              ? "Generale"
+                              : "Piano"}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -906,11 +1212,11 @@ export function CompanyFeatureOverridesCard({
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditor(row)}
-                            disabled={!available}
+                            disabled={!available || !row.catalogued}
                           >
-                            <Zap className="h-3 w-3 mr-1" /> Avanzate
+                            Avanzate
                           </Button>
-                          {override && (
+                          {override && row.catalogued && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -931,6 +1237,79 @@ export function CompanyFeatureOverridesCard({
         )}
       </CardContent>
 
+      <Dialog
+        open={!!info}
+        onOpenChange={(v) => {
+          if (!v) setInfo(null);
+        }}
+      >
+        {info && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{info.flag.name}</DialogTitle>
+              <DialogDescription>
+                {info.flag.description || "Descrizione non disponibile"}
+              </DialogDescription>
+            </DialogHeader>
+            <code className="text-xs break-all">{info.flag.key}</code>
+            <div className="space-y-2 text-sm">
+              <strong>Perché risulta così?</strong>
+              <p>
+                Piano {planSlug ?? "—"} · {diagnostic(info).base}. Impostazione
+                generale{" "}
+                {info.flag.default_value == null
+                  ? "non specificata"
+                  : info.flag.default_value
+                    ? "attiva"
+                    : "disattivata"}
+                .
+              </p>
+              <p>
+                {diagnostic(info).state} ·{" "}
+                {info.comingSoon
+                  ? "Modulo in arrivo"
+                  : !info.available
+                    ? "Verifica necessaria"
+                    : info.source === "override"
+                      ? "Personalizzazione aziendale"
+                      : info.source === "default"
+                        ? "Impostazione generale"
+                        : "Regola del piano"}
+                .
+              </p>
+              {info.override?.expires_at && (
+                <p>
+                  Scadenza personalizzazione · {stamp(info.override.expires_at)}
+                </p>
+              )}
+              {diagnostic(info).notes.map((note) => (
+                <p key={note} className="text-amber-700">
+                  {note}
+                </p>
+              ))}
+              {info.flag.key === "preventivi_analisi_costi" && (
+                <p>
+                  Per consultare l’analisi servono anche i permessi su costi e
+                  margini.
+                </p>
+              )}
+              <p>
+                Lo stato riguarda l’azienda. I permessi del singolo utente si
+                verificano nella scheda Team.
+              </p>
+            </div>
+            {info.flag.is_beta && (
+              <p className="text-sm">
+                Il catalogo riporta ancora Beta. Questa etichetta è indipendente
+                dall’attivazione per l’azienda.
+              </p>
+            )}
+            {info.override?.override_reason && (
+              <p className="text-sm">{info.override.override_reason}</p>
+            )}
+          </DialogContent>
+        )}
+      </Dialog>
       {/* Editor avanzato */}
       <Dialog
         open={editorOpen}
@@ -1183,12 +1562,14 @@ export function CompanyFeatureOverridesCard({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Eliminare tutti gli override ({activeCount})?
+              Ripristinare le funzionalità del catalogo ({activeCount})?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Tutti gli {activeCount} override locali per{" "}
-              <strong>{companyName}</strong> verranno rimossi. Le feature
-              torneranno al comportamento del piano (o al default).
+              Le {activeCount} personalizzazioni del catalogo di{" "}
+              <strong>{companyName}</strong> verranno rimosse anche per le righe
+              nascoste dai filtri. Marchio e voci fuori catalogo restano
+              invariati. Le funzionalità torneranno al comportamento del piano
+              (o al default).
               <br />
               <strong className="text-foreground">
                 Operazione irreversibile.

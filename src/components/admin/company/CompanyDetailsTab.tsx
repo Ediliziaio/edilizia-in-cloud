@@ -9,24 +9,22 @@ import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { riempiCampi, type IndirizzoTrovato } from "@/lib/indirizzi/ricercaIndirizzi";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
+import "./company-details.css";
+import { stamp } from "./companyLedgerTime";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
 } from "@/components/ui/form";
+import type { CompanyFormData } from "@/hooks/useCompanyDetail";
 import {
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Building2, ReceiptText, MapPin, StickyNote, Loader2, Save, Download,
+  Loader2, Download,
   AlertTriangle, CheckCircle2, ExternalLink, Mail, Phone, Globe, Map,
-  Copy, Check, Sparkles,
+  Copy, Check,
 } from "lucide-react";
 import { CompanyLogoUploader } from "./CompanyLogoUploader";
-import { format, formatDistanceToNow, differenceInDays } from "date-fns";
-import { it } from "date-fns/locale";
+
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -49,8 +47,8 @@ const CAMPI_SEDE = {
 
 interface CompanyDetailsTabProps {
   company: Company;
-  form: UseFormReturn<any>;
-  onSubmit: (data: any) => void;
+  form: UseFormReturn<CompanyFormData>;
+  onSubmit: (data: CompanyFormData) => void;
   isSaving: boolean;
   sameAsLegal: boolean;
   onSameAsLegalChange: (v: boolean) => void;
@@ -167,23 +165,11 @@ export function CompanyDetailsTab({
     ],
   );
 
-  // Indicatore "completezza dati fiscali" per la sidebar
-  const fiscalCompleteness = useMemo(() => {
-    const fields = [
-      { name: "P.IVA", value: company.vat_number },
-      { name: "CF", value: company.fiscal_code },
-      { name: "PEC", value: company.pec },
-      { name: "SDI", value: company.sdi_code },
-      { name: "Sede legale", value: company.legal_address },
-    ];
-    const filled = fields.filter((f) => f.value && f.value.trim()).length;
-    const missing = fields.filter((f) => !f.value || !f.value.trim()).map((f) => f.name);
-    return {
-      pct: Math.round((filled / fields.length) * 100),
-      missing,
-    };
-  }, [company]);
-
+  const fiscalFields = [
+    ["Partita IVA", "vat_number"], ["Codice fiscale", "fiscal_code"],
+    ["PEC", "pec"], ["Codice SDI", "sdi_code"], ["Sede legale", "legal_address"],
+  ] as const;
+  const missing = fiscalFields.filter(([,key])=>!form.watch(key)?.trim());
   // Stato pagamento per il sidebar (riusa helper centrale)
   const effectiveStatus = getEffectivePaymentStatus({
     status: company.status,
@@ -192,38 +178,10 @@ export function CompanyDetailsTab({
   });
   const paymentMeta = PAYMENT_STATUS_META[effectiveStatus];
 
-  // Età cliente
-  const daysSinceSignup = Math.max(
-    0,
-    differenceInDays(new Date(), new Date(company.created_at)),
-  );
-  const monthsSinceSignup = Math.max(
-    1,
-    Math.round(
-      (Date.now() - new Date(company.created_at).getTime()) /
-        (30 * 24 * 60 * 60 * 1000),
-    ),
-  );
-  const ageLabel =
-    daysSinceSignup < 30
-      ? `${daysSinceSignup} giorn${daysSinceSignup === 1 ? "o" : "i"}`
-      : monthsSinceSignup < 12
-        ? `${monthsSinceSignup} mes${monthsSinceSignup === 1 ? "e" : "i"}`
-        : `${Math.round((monthsSinceSignup / 12) * 10) / 10} anni`;
-
-  // Apri Google Maps con l'indirizzo (sede legale o operativa)
-  const buildAddressString = (which: "legal" | "operational"): string => {
-    const parts = [
-      company[`${which}_address` as const] as string | null | undefined,
-      company[`${which}_city` as const] as string | null | undefined,
-      company[`${which}_province` as const] as string | null | undefined,
-      company[`${which}_postal_code` as const] as string | null | undefined,
-    ].filter(Boolean);
-    return parts.join(", ");
-  };
-
+  const buildAddressString = (which: "legal" | "operational") =>
+    Object.values(CAMPI_SEDE[which]).map(key=>form.watch(key)?.trim()).filter(Boolean).join(", ");
   const openMaps = (which: "legal" | "operational") => {
-    const addr = buildAddressString(which);
+    const addr = which === "legal" ? legalAddress : opAddress;
     if (!addr) {
       toast.error("Indirizzo non disponibile");
       return;
@@ -273,16 +231,43 @@ export function CompanyDetailsTab({
   const opAddress = buildAddressString("operational");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      {/* Form - 2/3 */}
-      <div className="lg:col-span-2">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <div className="company-record">
+      <section className="rounded-lg border bg-card overflow-hidden">
+        <header className="flex items-center flex-wrap gap-3 px-4 py-3">
+          {company.logo_url && <img src={company.logo_url} alt="" width="34" height="34" className="object-contain rounded" />}
+          <strong className="text-sm break-all">{company.name}</strong>
+          <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
+          <span title={paymentMeta.description}><Badge variant="outline" className={paymentMeta.className}>{paymentMeta.shortLabel}</Badge></span>
+          <div className="flex flex-wrap gap-3 text-xs ml-auto min-w-0">
+            {company.email && <a className="break-all" href={`mailto:${company.email}`}><Mail/>{company.email}</a>}
+            {company.phone && <a href={`tel:${company.phone.replace(/\s/g,"")}`}><Phone/>{company.phone}</a>}
+            {company.website && <a href={/^https?:\/\//i.test(company.website)?company.website:`https://${company.website}`} target="_blank" rel="noopener noreferrer"><Globe/>Sito web<ExternalLink/></a>}
+          </div>
+        </header>
+        <div className="overflow-x-auto">
+          <table aria-label="Riepilogo azienda">
+            <thead><tr><th>Piano</th><th>Settore</th><th>Partita IVA</th><th>Team</th><th>Clienti</th><th>Ordini</th><th>Creazione</th><th>Ultima modifica</th>{companyStatus==="trial"&&<th>Fine prova</th>}</tr></thead>
+            <tbody><tr>
+              <td>{currentPlanName||"—"}</td><td>{sectorLabels[company.sector]||company.sector||"—"}</td>
+              <td>{company.vat_number||"—"}{company.vat_number&&<CopyButton value={company.vat_number} label="P.IVA"/>}</td>
+              <td>{totalTeam}</td><td>{stats?.customersCount??"—"}</td><td>{stats?.ordersCount??"—"}</td>
+              <td>{stamp(company.created_at)}</td><td>{stamp(company.updated_at)}</td>
+              {companyStatus==="trial"&&<td>{stamp(company.trial_ends_at)}</td>}
+            </tr></tbody>
+          </table>
+        </div>
+      </section>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="record-fields">
+          <div className="record-tools">
+            <span className={missing.length?"text-amber-700 dark:text-amber-300":"text-emerald-700 dark:text-emerald-300"}>Dati fiscali compilati · {5-missing.length}/5</span>
+            {missing.map(([label,key])=><button type="button" className="text-primary hover:underline" key={key} onClick={(e)=>{const target=e.currentTarget.form?.elements.namedItem(key); if(target instanceof HTMLElement)target.focus();else form.setFocus(key)}}>{label}</button>)}
+            <Button type="submit" size="sm" disabled={isSaving} className="ml-auto">{isSaving&&<Loader2 className="animate-spin h-4 w-4"/>}{isSaving?"Salvataggio…":"Salva modifiche"}</Button>
+          </div>
             {/* Identificazione */}
             <Card>
               <CardHeader className="pb-4">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-primary" />
                   Identificazione
                 </CardTitle>
               </CardHeader>
@@ -290,14 +275,14 @@ export function CompanyDetailsTab({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField control={form.control} name="business_name" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Ragione Sociale</FormLabel>
+                      <FormLabel>Ragione sociale</FormLabel>
                       <FormControl><Input placeholder="Ragione sociale..." {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="name" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nome Commerciale *</FormLabel>
+                      <FormLabel>Nome commerciale *</FormLabel>
                       <FormControl><Input {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
@@ -351,12 +336,6 @@ export function CompanyDetailsTab({
                     <FormMessage />
                   </FormItem>
                 )} />
-                {company.logo_url && (
-                  <div>
-                    <p className="text-sm font-medium mb-2">Logo attuale</p>
-                    <img width={64} height={64} loading="lazy" src={company.logo_url} alt="Logo" className="h-16 w-16 rounded-lg object-cover border" />
-                  </div>
-                )}
               </CardContent>
             </Card>
 
@@ -364,7 +343,6 @@ export function CompanyDetailsTab({
             <Card>
               <CardHeader className="pb-4">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <ReceiptText className="h-4 w-4 text-primary" />
                   Dati Fiscali
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -456,13 +434,12 @@ export function CompanyDetailsTab({
               </CardContent>
             </Card>
 
-            {/* Sede Legale */}
+            {/* Sede legale */}
             <Card>
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    Sede Legale
+                    Sede legale
                   </CardTitle>
                   {legalAddress && (
                     <Button
@@ -538,13 +515,12 @@ export function CompanyDetailsTab({
               </CardContent>
             </Card>
 
-            {/* Sede Operativa */}
+            {/* Sede operativa */}
             <Card>
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="text-base flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    Sede Operativa
+                    Sede operativa
                   </CardTitle>
                   <div className="flex items-center gap-2">
                     {opAddress && !sameAsLegal && (
@@ -572,6 +548,7 @@ export function CompanyDetailsTab({
                   </div>
                 </div>
               </CardHeader>
+              {sameAsLegal && <p className="mx-4 mb-4 rounded-md bg-muted p-3 text-sm break-words">{legalAddress||"Compila la sede legale per usare lo stesso indirizzo."}</p>}
               {!sameAsLegal && (
                 <CardContent className="space-y-4">
                   <FormField control={form.control} name="operational_address" render={({ field }) => (
@@ -638,7 +615,6 @@ export function CompanyDetailsTab({
             <Card>
               <CardHeader className="pb-4">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <StickyNote className="h-4 w-4 text-primary" />
                   Annotazioni amministrative
                 </CardTitle>
                 <CardDescription>Accordi e informazioni amministrative riservate. Per contatti e follow-up usa Note CRM.</CardDescription>
@@ -647,7 +623,7 @@ export function CompanyDetailsTab({
                 <FormField control={form.control} name="notes" render={({ field }) => (
                   <FormItem>
                     <FormControl>
-                      <Textarea placeholder="Annotazioni interne sull'azienda..." rows={4} {...field} />
+                      <Textarea placeholder="Annotazioni interne sull'azienda..." aria-label="Note amministrative" rows={2} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -655,220 +631,16 @@ export function CompanyDetailsTab({
               </CardContent>
             </Card>
 
-            {/* Save button */}
-            <div className="sticky bottom-4 z-10">
-              <Button type="submit" disabled={isSaving} className="w-full sm:w-auto shadow-lg">
-                {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                Salva Modifiche
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </div>
 
-      {/* Sidebar Panoramica */}
-      <div className="space-y-6">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center text-center space-y-4">
-              {company.logo_url ? (
-                <img width={80} height={80} loading="lazy"
-                  src={company.logo_url}
-                  alt={company.name}
-                  className="h-20 w-20 rounded-2xl object-cover shadow-sm"
-                />
-              ) : (
-                <div className="h-20 w-20 rounded-2xl bg-primary/10 flex items-center justify-center">
-                  <Building2 className="h-10 w-10 text-primary" />
-                </div>
-              )}
-              <div className="min-w-0 max-w-full">
-                <h3 className="font-semibold text-lg truncate">{company.name}</h3>
-                {company.business_name && (
-                  <p className="text-sm text-muted-foreground truncate">
-                    {company.business_name}
-                  </p>
-                )}
-                {/* Email + phone cliccabili */}
-                <div className="flex flex-col gap-0.5 items-center mt-1">
-                  <a
-                    href={`mailto:${company.email}`}
-                    className="text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1 max-w-full"
-                  >
-                    <Mail className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{company.email}</span>
-                  </a>
-                  {company.phone && (
-                    <a
-                      href={`tel:${company.phone.replace(/\s/g, "")}`}
-                      className="text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1"
-                    >
-                      <Phone className="h-3 w-3 shrink-0" />
-                      <span>{company.phone}</span>
-                    </a>
-                  )}
-                  {company.website && (
-                    <a
-                      href={
-                        company.website.startsWith("http")
-                          ? company.website
-                          : `https://${company.website}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1 max-w-full"
-                    >
-                      <Globe className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{company.website.replace(/^https?:\/\//, "")}</span>
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                    </a>
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-2 flex-wrap justify-center">
-                <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
-                {/* Stato pagamento (riusa helper centrale) */}
-                <TooltipProvider delayDuration={150}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Badge
-                        variant="outline"
-                        className={cn("text-[10px] cursor-help", paymentMeta.className)}
-                      >
-                        {effectiveStatus === "comped" && (
-                          <Sparkles className="h-2.5 w-2.5 mr-1" />
-                        )}
-                        {paymentMeta.shortLabel}
-                      </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-xs text-xs">
-                      {paymentMeta.description}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-                <Badge variant="secondary">
-                  {sectorLabels[company.sector] || company.sector}
-                </Badge>
-              </div>
-            </div>
-
-            <Separator className="my-5" />
-
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Piano</span>
-                <span className="font-medium">{currentPlanName || "Nessuno"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Cliente da</span>
-                <span className="font-medium">{ageLabel}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Creata</span>
-                <span className="font-medium">
-                  {format(new Date(company.created_at), "dd/MM/yyyy", { locale: it })}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Aggiornata</span>
-                <span className="font-medium">
-                  {formatDistanceToNow(new Date(company.updated_at), {
-                    addSuffix: true,
-                    locale: it,
-                  })}
-                </span>
-              </div>
-              {companyStatus === "trial" && company.trial_ends_at && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Scadenza trial</span>
-                  <span className="font-medium">
-                    {format(new Date(company.trial_ends_at), "dd/MM/yyyy", {
-                      locale: it,
-                    })}
-                  </span>
-                </div>
-              )}
-              {company.vat_number && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">P.IVA</span>
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="font-medium font-mono text-xs truncate">
-                      {company.vat_number}
-                    </span>
-                    <CopyButton value={company.vat_number} label="P.IVA" />
-                  </div>
-                </div>
-              )}
-              {stats && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Ordini</span>
-                    <span className="font-medium">{stats.ordersCount}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Clienti</span>
-                    <span className="font-medium">{stats.customersCount}</span>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Team</span>
-                <span className="font-medium">{totalTeam}</span>
-              </div>
-            </div>
-
-            {/* Indicatore completezza dati fiscali */}
-            <div className="mt-4 pt-4 border-t">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs text-muted-foreground">
-                  Completezza dati fiscali
-                </span>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "text-[10px] h-4",
-                    fiscalCompleteness.pct === 100
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300"
-                      : fiscalCompleteness.pct >= 60
-                        ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border-amber-300"
-                        : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-rose-300",
-                  )}
-                >
-                  {fiscalCompleteness.pct}%
-                </Badge>
-              </div>
-              {fiscalCompleteness.missing.length > 0 && (
-                <p className="text-[11px] text-muted-foreground">
-                  Mancano: {fiscalCompleteness.missing.join(", ")}
-                </p>
-              )}
-            </div>
-
-            <div className="pt-4 border-t mt-4">
-              <p className="text-xs text-muted-foreground mb-2">Conformità GDPR</p>
-              {/* Export GDPR nascosto su mobile (feedback_no_mobile_export): azione da desktop. */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleGDPRExport()}
-                disabled={exporting}
-                className="hidden sm:inline-flex"
-              >
-                {exporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Download className="h-4 w-4 mr-2" />
-                )}
-                Esporta Dati Azienda (GDPR)
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Feature 10 — Logo Upload */}
-        {onLogoUpdated && (
-          <CompanyLogoUploader company={company} onLogoUpdated={onLogoUpdated} />
-        )}
+        </form>
+      </Form>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {onLogoUpdated && <details className="flex-1 min-w-0"><summary className="text-sm font-medium cursor-pointer py-2">Gestisci logo aziendale</summary>
+          <CompanyLogoUploader company={company} onLogoUpdated={onLogoUpdated}/>
+        </details>}
+        <Button variant="outline" size="sm" disabled={exporting} onClick={()=>void handleGDPRExport()} className="hidden sm:inline-flex">
+          {exporting?<Loader2 className="h-4 w-4 animate-spin"/>:<Download className="h-4 w-4"/>} Esporta dati azienda (GDPR)
+        </Button>
       </div>
     </div>
   );

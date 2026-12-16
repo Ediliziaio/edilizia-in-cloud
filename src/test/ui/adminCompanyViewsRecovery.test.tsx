@@ -47,7 +47,7 @@ function HistoryControls() {
 }
 const show = (url = "/admin/aziende") => render(<MemoryRouter initialEntries={[url]}><HistoryControls /><CompaniesList /></MemoryRouter>);
 describe("Aziende: viste e recupero paginazione", () => {
-  it("porta ricerca ed elenco davanti alle priorità e mostra solo le colonne essenziali", () => {
+  it("porta ricerca ed elenco davanti alle priorità e mostra le colonne operative", () => {
     show();
     const search = screen.getByRole("textbox", { name: "Cerca azienda per nome o email" });
     const table = screen.getByRole("table", { name: "Elenco aziende" });
@@ -60,13 +60,13 @@ describe("Aziende: viste e recupero paginazione", () => {
     expect(headers).toContain("Piano");
     expect(headers).toContain("Ultimo Accesso");
     expect(headers.some(header => header?.includes("Attività"))).toBe(true);
-    expect(headers).not.toContain("MRR pagante");
-    expect(headers.some(header => header?.includes("Staff"))).toBe(false);
+    expect(headers).toEqual(expect.arrayContaining(["MRR pagante","Email","Registrazione","Clienti","Ordini"]));
+    expect(headers.some(header => header?.includes("Staff"))).toBe(true);
   });
   it("aggiorna il vecchio layout predefinito e conserva le colonne personalizzate", () => {
     localStorage.setItem("companies_visible_cols", JSON.stringify(["plan", "mrr", "users", "lastAccess", "health"]));
     const first = show();
-    expect(within(screen.getByRole("table", { name: "Elenco aziende" })).queryByRole("columnheader", { name: /MRR pagante/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: "Elenco aziende" })).queryByRole("columnheader", { name: /Registrazione/ })).toBeInTheDocument();
     first.unmount();
     localStorage.setItem("companies_visible_cols", JSON.stringify(["plan", "mrr", "users"]));
     show();

@@ -1,3 +1,5 @@
+import { PriceSummary } from "@/components/admin/plan/PlanPrices";
+import { RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,23 +11,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import {
-  ArrowLeft,
-  Building2,
-  ClipboardList,
-  Copy,
-  Edit,
-  Euro,
-  HardDrive,
-  Loader2,
-  Mail,
-  Package,
-  RefreshCw,
-  Trash2,
-  Users,
-  Zap,
-} from "lucide-react";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ArrowLeft, Building2, Copy, Edit, Loader2, Trash2, Zap } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { ALL_MODULES } from "@/lib/adminConstants";
 import { useState } from "react";
@@ -44,15 +40,16 @@ export default function PlanDetail() {
   const [disattivaOpen, setDisattivaOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
-  const { data: plan, isLoading, isError, refetch } = useQuery({
+  const {
+    data: plan,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["admin-plan-detail", id],
     queryFn: async () => {
       if (!id) return null;
-      const { data, error } = await supabase
-        .from("subscription_plans")
-        .select("*")
-        .eq("id", id)
-        .single();
+      const { data, error } = await supabase.from("subscription_plans").select("*").eq("id", id).single();
       if (error) throw error;
       return data;
     },
@@ -116,10 +113,7 @@ export default function PlanDetail() {
     mutationFn: async (is_active: boolean) => {
       if (!id) throw new Error("ID piano mancante");
       if (!saPermissions.can_manage_plans) throw new Error("Non hai i permessi per gestire i piani");
-      const { error } = await supabase
-        .from("subscription_plans")
-        .update({ is_active })
-        .eq("id", id);
+      const { error } = await supabase.from("subscription_plans").update({ is_active }).eq("id", id);
       if (error) throw error;
       if (user?.id) {
         await supabase.from("admin_audit_log").insert({
@@ -151,11 +145,7 @@ export default function PlanDetail() {
       // `plan` è tipato dal generato di supabase-js (subscription_plans row).
       // Escludiamo i campi auto-generati; il resto è copiato 1:1 e poi
       // sovrascriviamo i campi che devono differire nella copia.
-      const {
-        id: _id,
-        created_at: _c,
-        ...rest
-      } = plan;
+      const { id: _id, created_at: _c, ...rest } = plan;
       // Silence unused destructuring warnings: questi campi vengono esclusi
       // di proposito dal payload di insert.
       void _id;
@@ -180,7 +170,8 @@ export default function PlanDetail() {
       // varrebbero per la copia). Prima la copia nasceva con quasi tutto spento.
       if (data?.id) {
         const [{ data: righe, error: errRighe }, { data: flagDelPiano, error: errFlag }] = await Promise.all([
-          supabase.from("plan_feature_defaults")
+          supabase
+            .from("plan_feature_defaults")
             .select("feature_key, access_level, is_enabled, limit_value, credits_included, credit_type, notes")
             .eq("plan_id", plan.id),
           supabase.from("platform_feature_flags").select("key").contains("plans_included", [plan.slug]),
@@ -189,7 +180,8 @@ export default function PlanDetail() {
         const giaInRiga = new Set((righe ?? []).map((r) => r.feature_key));
         const copia = [
           ...(righe ?? []).map((r) => ({ ...r, plan_id: data.id })),
-          ...(flagDelPiano ?? []).filter((f) => !giaInRiga.has(f.key))
+          ...(flagDelPiano ?? [])
+            .filter((f) => !giaInRiga.has(f.key))
             .map((f) => ({ plan_id: data.id, feature_key: f.key, access_level: "enabled", is_enabled: true })),
         ];
         if (copia.length > 0) {
@@ -231,7 +223,7 @@ export default function PlanDetail() {
   // indovinare da un trattino.
   const displayEmailIncluse = (val: number | null | undefined) =>
     val === -1 ? "∞ Illimitate" : val == null ? "non configurate" : val.toString();
-  const displayStorage = (mb: number) => (mb >= 1024 ? `${Math.round(mb / 1024)} GB` : `${mb} MB`);
+  const displayStorage = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toLocaleString("it-IT")} GB` : `${mb} MB`);
 
   const planFeatures = useMemo(() => {
     return Array.isArray(plan?.features) ? (plan!.features as string[]) : [];
@@ -254,7 +246,7 @@ export default function PlanDetail() {
   if (isError || !plan) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" onClick={() => navigate("/admin/piani")}>
+        <Button variant="ghost" onClick={() => navigate("/admin/fatturato?tab=piani")}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Torna ai piani
         </Button>
@@ -272,33 +264,44 @@ export default function PlanDetail() {
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="min-w-0 space-y-3">
       {/* Intestazione compatta: indietro, nome e stato del piano, azioni a destra
           (solo icone da telefono). */}
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="shrink-0" onClick={() => navigate("/admin/piani")} aria-label="Torna ai piani">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          onClick={() => navigate("/admin/fatturato?tab=piani")}
+          aria-label="Torna ai piani"
+        >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-3/4">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">{plan.name}</h1>
-            <Badge variant={plan.is_active ? "default" : "secondary"}>
-              {plan.is_active ? "Attivo" : "Disattivo"}
-            </Badge>
+            <Badge variant={plan.is_active ? "default" : "secondary"}>{plan.is_active ? "Attivo" : "Disattivo"}</Badge>
             {plan.price_monthly === 0 && (
-              <Badge variant="outline" className="border-green-500 text-green-600">Gratis</Badge>
+              <Badge variant="outline" className="border-green-500 text-green-600">
+                Gratis
+              </Badge>
             )}
             <Badge variant="secondary" className="gap-1">
               <Building2 className="h-3 w-3" />
-              {companyCount ?? 0} aziende
+              {companyCount ?? "—"} aziende
             </Badge>
           </div>
-          <p className="hidden truncate text-sm text-muted-foreground sm:block">
+          <p className="text-sm text-muted-foreground break-words">
             {plan.description || "Nessuna descrizione"} · <code className="text-xs">{plan.slug}</code>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => navigate(`/admin/piani?edit=${plan.id}`)} aria-label="Modifica">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(`/admin/fatturato?tab=piani&edit=${plan.id}`)}
+            aria-label="Modifica"
+          >
             <Edit className="h-4 w-4 sm:mr-1.5" />
             <span className="hidden sm:inline">Modifica</span>
           </Button>
@@ -333,213 +336,149 @@ export default function PlanDetail() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Euro className="h-4 w-4 text-muted-foreground" />
-              Prezzo mensile
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(plan.price_monthly)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {formatCurrency(plan.price_yearly)}/anno
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-muted-foreground" />
-              Trial
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {(plan.trial_days ?? 0) === 0 ? "Illimitato" : `${plan.trial_days} giorni`}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Package className="h-4 w-4 text-muted-foreground" />
-              Posizione
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{plan.position}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Limiti del piano</CardTitle>
-          <CardDescription>Vincoli applicati alle aziende abbonate</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="flex items-center gap-2 text-sm rounded-lg border p-3">
-              <ClipboardList className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <div className="text-xs text-muted-foreground">Ordini</div>
-                <div className="font-semibold">{displayLimit(plan.max_orders)}</div>
+      <div className="rounded-xl border bg-card overflow-hidden">
+        {[
+          [
+            ["Prezzo mensile", formatCurrency(plan.price_monthly)],
+            ["Prezzo annuale", formatCurrency(plan.price_yearly)],
+            ["Prova", plan.trial_days === 0 ? "Illimitata" : plan.trial_days == null ? "—" : plan.trial_days + " giorni"],
+            ["Posizione", plan.position],
+          ],
+          [
+            ["Ordini", displayLimit(plan.max_orders)],
+            ["Utenti", displayLimit(plan.max_users)],
+            ["Spazio", displayStorage(plan.max_storage_mb)],
+            ["Email incluse / mese", displayEmailIncluse(plan.email_monthly_included)],
+          ],
+        ].map((line, i) => (
+          <dl
+            key={i}
+            className={
+              i ? "grid grid-cols-2 md:grid-cols-4 border-t" : "grid grid-cols-2 md:grid-cols-4 bg-blue-50/60 dark:bg-muted"
+            }
+          >
+            {line.map(([name, value]) => (
+              <div key={name} className="px-4 py-3">
+                <dt className="text-xs text-muted-foreground">{name}</dt>
+                <dd className={i ? "font-semibold text-sm" : "font-semibold text-lg tabular-nums"}>{value}</dd>
               </div>
-            </div>
-            <div className="flex items-center gap-2 text-sm rounded-lg border p-3">
-              <Users className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <div className="text-xs text-muted-foreground">Utenti</div>
-                <div className="font-semibold">{displayLimit(plan.max_users)}</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-sm rounded-lg border p-3">
-              <HardDrive className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <div className="text-xs text-muted-foreground">Storage</div>
-                <div className="font-semibold">{displayStorage(plan.max_storage_mb)}</div>
-              </div>
-            </div>
-            {(() => {
-              const incluse = (plan as { email_monthly_included?: number | null }).email_monthly_included;
-              const nonConfigurate = incluse == null;
-              return (
-                <div className={`flex items-center gap-2 text-sm rounded-lg border p-3 ${nonConfigurate ? "border-amber-300 bg-amber-50/60 dark:bg-amber-950/20" : ""}`}>
-                  <Mail className={`h-4 w-4 ${nonConfigurate ? "text-amber-600" : "text-muted-foreground"}`} />
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground">Email/mese incluse</div>
-                    <div className={`font-semibold ${nonConfigurate ? "text-amber-700" : ""}`}>
-                      {displayEmailIncluse(incluse)}
-                    </div>
-                    {nonConfigurate && (
-                      <div className="text-[11px] leading-snug text-amber-700 mt-0.5">
-                        Vale come zero: ogni email va a borsellino e con saldo vuoto l'invio si blocca.
-                        Si imposta per singola azienda dalla scheda azienda → Email.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Moduli inclusi</CardTitle>
-          <CardDescription>Aree funzionali abilitate di default</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {includedModules.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              Nessun modulo core incluso: il gestionale operativo è nascosto al cliente.
-              Il piano vive di CRM/Marketing e delle funzioni tri-state qui sotto.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {ALL_MODULES.filter((mod) => includedModules.includes(mod.key)).map((mod) => (
-                <Badge key={mod.key} variant="default" className="gap-1">
-                  <mod.icon className="h-3 w-3" />
-                  {mod.label}
-                </Badge>
-              ))}
-            </div>
-          )}
-          {includedModules.length > 0 && includedModules.length < ALL_MODULES.length && (
-            <div className="flex flex-wrap gap-2 items-center">
-              <span className="text-xs text-muted-foreground">Esclusi:</span>
-              {ALL_MODULES.filter((mod) => !includedModules.includes(mod.key)).map((mod) => (
-                <Badge key={mod.key} variant="outline" className="gap-1 opacity-60">
-                  <mod.icon className="h-3 w-3" />
-                  {mod.label}
-                </Badge>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {planFeatures.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Bullet features</CardTitle>
-            <CardDescription>Caratteristiche mostrate nella pagina prezzi</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            {planFeatures.map((f, i) => (
-              <p key={i} className="text-sm flex items-center gap-2">
-                <span className="text-primary">✓</span> {f}
-              </p>
             ))}
+          </dl>
+        ))}
+        {plan.email_monthly_included == null && (
+          <p className="border-t bg-amber-50 text-amber-900 text-xs px-4 py-2">
+            Quota email non configurata. Ogni invio usa il saldo aziendale. Verifica la sezione Email della singola azienda.
+          </p>
+        )}
+      </div>
+      <PriceSummary month={Math.round(plan.price_monthly * 100)} year={Math.round(plan.price_yearly * 100)} />
+      <details className="rounded-xl border bg-card">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+          Moduli inclusi · {ALL_MODULES.filter((m) => includedModules.includes(m.key)).length} su {ALL_MODULES.length} ·{" "}
+          {planFeatures.length} caratteristiche a listino
+        </summary>
+        <Card className="border-0 shadow-none">
+          <CardHeader className="p-4">
+            <CardTitle className="text-base">Moduli inclusi</CardTitle>
+            <CardDescription>Aree funzionali abilitate di default</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {includedModules.length === 0 ? (
+              <p className="text-sm text-muted-foreground italic">
+                Nessun modulo core incluso: il gestionale operativo è nascosto al cliente. Il piano vive di CRM/Marketing e delle
+                funzioni tri-state qui sotto.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {ALL_MODULES.filter((mod) => includedModules.includes(mod.key)).map((mod) => (
+                  <Badge key={mod.key} variant="default" className="gap-1">
+                    <mod.icon className="h-3 w-3" />
+                    {mod.label}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {includedModules.length > 0 && includedModules.length < ALL_MODULES.length && (
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="text-xs text-muted-foreground">Esclusi:</span>
+                {ALL_MODULES.filter((mod) => !includedModules.includes(mod.key)).map((mod) => (
+                  <Badge key={mod.key} variant="outline" className="gap-1 opacity-60">
+                    <mod.icon className="h-3 w-3" />
+                    {mod.label}
+                  </Badge>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
-      )}
 
+        {planFeatures.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Caratteristiche commerciali</CardTitle>
+              <CardDescription>Caratteristiche mostrate nella pagina prezzi</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {planFeatures.map((f, i) => (
+                <p key={i} className="text-sm flex items-center gap-2">
+                  <span className="text-primary">✓</span> {f}
+                </p>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </details>
       {/* Editor default per-piano (plan_feature_defaults): toggle/limit/credits per ogni feature */}
-      <PlanFeatureDefaultsCard
-        planId={plan.id}
-        planSlug={plan.slug}
-        planName={plan.name}
-      />
+      <PlanFeatureDefaultsCard planId={plan.id} planSlug={plan.slug} planName={plan.name} />
 
       {/* Legacy: elenco feature legacy da plans_included[] — mantenuto per compat, mostrato solo se ci sono righe */}
       {features.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Zap className="h-4 w-4 text-muted-foreground" />
-              Feature flags legacy (plans_included[])
-            </CardTitle>
-            <CardDescription>
-              Lista derivata dall'array <code>plans_included</code> su
-              <code> platform_feature_flags</code>. La tabella sopra è la sorgente
-              autoritativa; questa vista serve solo per riferimento.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y">
-              {features.map((f) => (
-                <div key={f.id} className="flex items-start justify-between gap-4 py-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm">{f.name}</span>
-                      <code className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                        {f.key}
-                      </code>
-                      {f.is_beta && (
-                        <Badge variant="outline" className="text-xs border-amber-300 text-amber-700">
-                          BETA
-                        </Badge>
-                      )}
+        <details>
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Configurazione precedente · {features.length} funzioni
+          </summary>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Zap className="h-4 w-4 text-muted-foreground" />
+                Associazioni precedenti
+              </CardTitle>
+              <CardDescription>
+                Lista derivata dall'array <code>plans_included</code> su
+                <code> platform_feature_flags</code>. La tabella sopra è la sorgente autoritativa; questa vista serve solo per
+                riferimento.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="divide-y">
+                {features.map((f) => (
+                  <div key={f.id} className="flex items-start justify-between gap-4 py-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-sm">{f.name}</span>
+                        <code className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{f.key}</code>
+                        {f.is_beta && (
+                          <Badge variant="outline" className="text-xs border-amber-300 text-amber-700">
+                            BETA
+                          </Badge>
+                        )}
+                      </div>
+                      {f.description && <p className="text-xs text-muted-foreground mt-0.5">{f.description}</p>}
                     </div>
-                    {f.description && (
-                      <p className="text-xs text-muted-foreground mt-0.5">{f.description}</p>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {f.price_per_month != null && (
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">€{f.price_per_month}/mese</span>
+                      )}
+                      <Button variant="ghost" size="sm" onClick={() => navigate(`/admin/feature-flags`)}>
+                        Catalogo
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {f.price_per_month != null && (
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">
-                        €{f.price_per_month}/mese
-                      </span>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => navigate(`/admin/feature-flags`)}
-                    >
-                      Catalogo
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </details>
       )}
 
       <AlertDialog open={disattivaOpen} onOpenChange={setDisattivaOpen}>
@@ -555,7 +494,12 @@ export default function PlanDetail() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { toggleActiveMutation.mutate(false); setDisattivaOpen(false); }}>
+            <AlertDialogAction
+              onClick={() => {
+                toggleActiveMutation.mutate(false);
+                setDisattivaOpen(false);
+              }}
+            >
               Disattiva
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -567,16 +511,13 @@ export default function PlanDetail() {
           <AlertDialogHeader>
             <AlertDialogTitle>Duplicare il piano "{plan.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              Sarà creata una copia disattiva con slug univoco e le stesse funzionalità. Potrai
-              rinominarla e modificarla prima di attivarla. Gli ID Stripe non vengono copiati.
+              Sarà creata una copia disattiva con slug univoco e le stesse funzionalità. Potrai rinominarla e modificarla prima di
+              attivarla. Gli ID Stripe non vengono copiati.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => duplicatePlanMutation.mutate()}
-              disabled={duplicatePlanMutation.isPending}
-            >
+            <AlertDialogAction onClick={() => duplicatePlanMutation.mutate()} disabled={duplicatePlanMutation.isPending}>
               {duplicatePlanMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Duplica piano
             </AlertDialogAction>
@@ -588,7 +529,7 @@ export default function PlanDetail() {
         open={deleteConfirmOpen}
         plan={{ id: plan.id, name: plan.name, slug: plan.slug }}
         onOpenChange={setDeleteConfirmOpen}
-        onDeleted={() => navigate("/admin/piani")}
+        onDeleted={() => navigate("/admin/fatturato?tab=piani")}
       />
     </div>
   );

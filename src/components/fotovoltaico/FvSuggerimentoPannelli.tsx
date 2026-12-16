@@ -51,7 +51,7 @@ export function FvSuggerimentoPannelli({
           <p role="status" className="mt-2 text-sm text-slate-700">
             {!positivo(consumo) || !positivo(fabbisogno)
               ? t("Conferma i consumi della bolletta nella fase Consumi: il suggerimento si calcola automaticamente.")
-              : t("Calcola la stima solare nella fase Tetto per ottenere il suggerimento. Puoi usare PVGIS anche senza disegnare le falde.")}
+              : t("Calcola la stima solare in Impianto · Posa sul tetto per ottenere il suggerimento. Puoi usare PVGIS anche senza disegnare le falde.")}
           </p>
         )
         : (

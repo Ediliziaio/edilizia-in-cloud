@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment } from "react";
+import "./company-ledger.css";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -73,8 +75,7 @@ const SERVICES = [
   { key: "phone_numbers", label: "Numeri di Telefono", icon: Phone },
 ] as const;
 
-const CREDIT_SERVICES = ["email", "ai_agents", "whatsapp", "sms"] as const;
-type CreditService = (typeof CREDIT_SERVICES)[number];
+type CreditService = "email" | "ai_agents" | "whatsapp" | "sms";
 
 interface BillingOverride {
   id: string;
@@ -393,7 +394,7 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
   const [adjustReason, setAdjustReason] = useState("");
   const [adjustmentsPage, setAdjustmentsPage] = useState(0);
   const [rowVersions, setRowVersions] = useState<Record<string, number>>({});
-  const [customMaxOrders, setCustomMaxOrders] = useState<string>("");
+  const [ordersDraft, setCustomMaxOrders] = useState<string>();
 
   // Filtri storico aggiustamenti (nuovi)
   const [adjustmentsServiceFilter, setAdjustmentsServiceFilter] =
@@ -420,28 +421,14 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
     enabled: !!companyId && permissions.pricing_override,
   });
 
-  const [overridePrice, setOverridePrice] = useState("");
-  const [overrideNotes, setOverrideNotes] = useState("");
-  const [overrideExpiry, setOverrideExpiry] = useState("");
-
-  // Sync planOverride → form locale (FIX: prima il form era sempre vuoto al primo render)
-  const planOverrideSyncRef = useRef(false);
-  useEffect(() => {
-    if (planOverrideSyncRef.current) return;
-    if (planOverride !== undefined) {
-      setOverridePrice(planOverride?.custom_plan_price_eur?.toString() ?? "");
-      setOverrideNotes(planOverride?.override_notes ?? "");
-      // FIX TIMEZONE: il DB ha timestamptz, ma <input type="date"> vuole YYYY-MM-DD.
-      // Estrai solo la parte data senza conversione timezone (assumiamo data salvata
-      // come UTC midnight e mostrata come tale).
-      setOverrideExpiry(
-        planOverride?.override_expires_at
-          ? planOverride.override_expires_at.slice(0, 10)
-          : "",
-      );
-      planOverrideSyncRef.current = true;
-    }
-  }, [planOverride]);
+  const [priceDraft, setOverridePrice] = useState<string>();
+  const [notesDraft, setOverrideNotes] = useState<string>();
+  const [expiryDraft, setOverrideExpiry] = useState<string>();
+  const overridePrice =
+    priceDraft ?? planOverride?.custom_plan_price_eur?.toString() ?? "";
+  const overrideNotes = notesDraft ?? planOverride?.override_notes ?? "";
+  const overrideExpiry =
+    expiryDraft ?? planOverride?.override_expires_at?.slice(0, 10) ?? "";
 
   const saveOverrideMutation = useMutation({
     mutationFn: async () => {
@@ -485,7 +472,6 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
       queryClient.invalidateQueries({
         queryKey: ["company-plan-price-override", companyId],
       });
-      planOverrideSyncRef.current = false; // permette re-sync con nuovi dati
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -515,13 +501,18 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
       queryClient.invalidateQueries({
         queryKey: ["company-plan-price-override", companyId],
       });
-      planOverrideSyncRef.current = false;
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   // Fetch overrides
-  const { data: overrides, isLoading: overridesLoading } = useQuery({
+  const [editing, setEditing] = useState<string | null>(null);
+  const {
+    data: overrides,
+    isLoading: overridesLoading,
+    isError: overridesError,
+    refetch: retryOverrides,
+  } = useQuery({
     queryKey: queryKeys.billingOverrides.byCompany(companyId),
     queryFn: async () => {
       const { data, error } = await supabase
@@ -533,32 +524,12 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
     },
   });
 
-  // Fetch global limits override row (service = '_limits')
-  const { data: limitsOverride } = useQuery({
-    queryKey: [...queryKeys.billingOverrides.byCompany(companyId), "_limits"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("company_billing_overrides" as never)
-        .select("custom_max_orders")
-        .eq("company_id", companyId)
-        .eq("service" as never, "_limits")
-        .maybeSingle();
-      return data as { custom_max_orders: number | null } | null;
-    },
-  });
-
-  // Sync solo al PRIMO load effettivo, non ad ogni refetch
-  const limitsSyncedRef = useRef(false);
-  useEffect(() => {
-    if (limitsSyncedRef.current) return;
-    if (limitsOverride?.custom_max_orders != null) {
-      setCustomMaxOrders(String(limitsOverride.custom_max_orders));
-      limitsSyncedRef.current = true;
-    } else if (limitsOverride === null) {
-      limitsSyncedRef.current = true;
-    }
-  }, [limitsOverride]);
-
+  const customMaxOrders =
+    ordersDraft ??
+    overrides
+      ?.find((row) => row.service === "_limits")
+      ?.custom_max_orders?.toString() ??
+    "";
   // Save custom_max_orders limit override
   // FIX: validazione parseInt — accetta anche "-1" (illimitato) ma non NaN
   const saveLimitsOverride = useMutation({
@@ -588,10 +559,7 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [
-          ...queryKeys.billingOverrides.byCompany(companyId),
-          "_limits",
-        ],
+        queryKey: [...queryKeys.billingOverrides.byCompany(companyId)],
       });
       toast.success("Limite ordini personalizzato salvato");
     },
@@ -621,59 +589,13 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
     onError: (e: Error) => toast.error("Errore reset: " + e.message),
   });
 
-  // Fetch credit balances
-  const { data: emailCredits } = useQuery({
-    queryKey: queryKeys.admin.emailCredits(companyId),
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("email_credits")
-        .select("balance_eur")
-        .eq("company_id", companyId)
-        .maybeSingle();
-      return data;
-    },
-  });
-
-  const { data: aiCredits } = useQuery({
-    queryKey: queryKeys.admin.aiCreditsAdmin(companyId),
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_credits" as never)
-        .select("balance_eur")
-        .eq("company_id", companyId)
-        .maybeSingle();
-      return data as { balance_eur: number } | null;
-    },
-  });
-
-  const { data: waCredits } = useQuery({
-    queryKey: queryKeys.admin.waCredits(companyId),
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("whatsapp_credits" as never)
-        .select("balance_eur")
-        .eq("company_id", companyId)
-        .maybeSingle();
-      return data as { balance_eur: number } | null;
-    },
-  });
-
-  // SMS usa un wallet separato (sms_wallet.crediti = saldo EUR). Il saldo
-  // disponibile è crediti − crediti_riservati (riservati = invii in corso).
-  const { data: smsWallet } = useQuery({
-    queryKey: queryKeys.admin.smsWallet(companyId),
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("sms_wallet" as never)
-        .select("crediti, crediti_riservati")
-        .eq("company_id", companyId)
-        .maybeSingle();
-      return data as { crediti: number; crediti_riservati: number } | null;
-    },
-  });
-
   // Fetch adjustments history with pagination
-  const { data: adjustments, isLoading: adjustmentsLoading } = useQuery({
+  const {
+    data: adjustments,
+    isLoading: adjustmentsLoading,
+    isError: adjustmentsError,
+    refetch: retryAdjustments,
+  } = useQuery({
     queryKey: [
       ...queryKeys.admin.creditAdjustments(companyId),
       adjustmentsPage,
@@ -829,28 +751,6 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
     return map;
   }, [overrides]);
 
-  // Saldo SMS disponibile = crediti − riservati
-  const smsBalance =
-    (smsWallet?.crediti ?? 0) - (smsWallet?.crediti_riservati ?? 0);
-
-  const getBalance = (service: string) => {
-    if (service === "email") return emailCredits?.balance_eur ?? 0;
-    if (service === "ai_agents") return aiCredits?.balance_eur ?? 0;
-    if (service === "whatsapp") return waCredits?.balance_eur ?? 0;
-    if (service === "sms") return smsBalance;
-    return 0;
-  };
-
-  // Saldo totale crediti (email + ai + whatsapp + sms)
-  const totalCreditsBalance =
-    (emailCredits?.balance_eur ?? 0) +
-    (aiCredits?.balance_eur ?? 0) +
-    (waCredits?.balance_eur ?? 0) +
-    smsBalance;
-
-  // Allarme: saldo negativo su qualsiasi servizio
-  const hasNegativeBalance = CREDIT_SERVICES.some((s) => getBalance(s) < 0);
-
   // Export CSV degli aggiustamenti correnti (filtrati)
   const handleExportAdjustmentsCsv = () => {
     if (filteredAdjustments.length === 0) return;
@@ -885,12 +785,21 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
     toast.success(`Esportati ${filteredAdjustments.length} aggiustamenti`);
   };
 
+  if (overridesError)
+    return (
+      <p role="alert">
+        Tariffe e limiti non disponibili.{" "}
+        <Button variant="link" onClick={() => void retryOverrides()}>
+          Riprova
+        </Button>
+      </p>
+    );
   if (overridesLoading) {
     return <Skeleton className="h-[400px]" />;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="company-admin-data space-y-3">
       <p className="text-sm text-muted-foreground">
         Modifica disponibilità, gratuità e tariffe, poi salva tutte le
         impostazioni del servizio insieme. Le quote email si gestiscono nella
@@ -900,7 +809,7 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <Settings2 className="h-4 w-4" /> Controllo Servizi
+            <Settings2 className="h-4 w-4" /> Tariffe per servizio
             <TooltipProvider delayDuration={200}>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -914,31 +823,111 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
             </TooltipProvider>
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {SERVICES.map(({ key, label, icon }) => {
-            const override = overrideByService.get(key) ?? null;
-            return (
-              <ServiceControlRow
-                key={`${key}:${rowVersions[key] ?? 0}`}
-                service={key}
-                label={label}
-                icon={icon}
-                override={override}
-                planDefaults={{
-                  price_per_unit_eur: null, // TODO: caricare default dal piano se serve
-                  markup_multiplier: null,
-                  monthly_fee_eur: null,
-                }}
-                onSave={(payload) => upsertOverride.mutate(payload)}
-                onReset={() => removeServiceOverrideMutation.mutate(key)}
-                isSaving={upsertOverride.isPending}
-                isResetting={
-                  removeServiceOverrideMutation.isPending &&
-                  removeServiceOverrideMutation.variables === key
-                }
-              />
-            );
-          })}
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="billing-grid">
+              <thead>
+                <tr>
+                  {[
+                    "Servizio",
+                    "Configurazione",
+                    "Disponibilità",
+                    "Prezzo unitario",
+                    "Moltiplicatore",
+                    "Canone mensile",
+                    "Azioni",
+                  ].map((v) => (
+                    <th key={v}>{v}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {SERVICES.map(({ key, label, icon }) => {
+                  const override = overrideByService.get(key) ?? null;
+                  const expanded = editing === key;
+                  const price = (v: number | null | undefined) =>
+                    v == null
+                      ? "Da piano"
+                      : v.toLocaleString("it-IT", {
+                          style: "currency",
+                          currency: "EUR",
+                          maximumFractionDigits: 8,
+                        });
+                  return (
+                    <Fragment key={key}>
+                      <tr>
+                        <th scope="row">{label}</th>
+                        <td>{override ? "Personalizzata" : "Piano"}</td>
+                        <td>
+                          <span
+                            className={
+                              !override
+                                ? "text-muted-foreground"
+                                : !override.is_enabled
+                                  ? "text-destructive"
+                                  : "text-emerald-700"
+                            }
+                          >
+                            {!override
+                              ? "Da piano"
+                              : !override.is_enabled
+                                ? "Disattivato"
+                                : override.is_free
+                                  ? "Gratuito"
+                                  : "Attivo"}
+                          </span>
+                        </td>
+                        <td>{price(override?.price_per_unit_eur)}</td>
+                        <td>
+                          {override?.markup_multiplier != null
+                            ? override.markup_multiplier.toLocaleString(
+                                "it-IT",
+                              ) + " ×"
+                            : "Da piano"}
+                        </td>
+                        <td>{price(override?.monthly_fee_eur)}</td>
+                        <td>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-expanded={expanded}
+                            onClick={() => setEditing(expanded ? null : key)}
+                          >
+                            {expanded ? "Chiudi" : "Modifica"}
+                          </Button>
+                        </td>
+                      </tr>
+                      <tr hidden={!expanded}>
+                        <td colSpan={7}>
+                          <ServiceControlRow
+                            key={`${key}:${rowVersions[key] ?? 0}`}
+                            service={key}
+                            label={label}
+                            icon={icon}
+                            override={override}
+                            planDefaults={{
+                              price_per_unit_eur: null, // TODO: caricare default dal piano se serve
+                              markup_multiplier: null,
+                              monthly_fee_eur: null,
+                            }}
+                            onSave={(payload) => upsertOverride.mutate(payload)}
+                            onReset={() =>
+                              removeServiceOverrideMutation.mutate(key)
+                            }
+                            isSaving={upsertOverride.isPending}
+                            isResetting={
+                              removeServiceOverrideMutation.isPending &&
+                              removeServiceOverrideMutation.variables === key
+                            }
+                          />
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
 
@@ -946,7 +935,7 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4" /> Override Limiti di Piano
+            <ShieldAlert className="h-4 w-4" /> Limite ordini
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -972,14 +961,13 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
               size="sm"
               disabled={saveLimitsOverride.isPending}
               onClick={() => {
-                // FIX: parseInt safe — rifiuta valori non numerici e NaN
                 const trimmed = customMaxOrders.trim();
                 if (!trimmed) {
                   saveLimitsOverride.mutate(null);
                   return;
                 }
-                const val = parseInt(trimmed, 10);
-                if (!Number.isFinite(val) || isNaN(val)) {
+                const val = Number(trimmed);
+                if (!Number.isSafeInteger(val)) {
                   toast.error("Inserisci un numero intero valido");
                   return;
                 }
@@ -1022,7 +1010,7 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-amber-600" />
-                Override Prezzo Piano
+                Prezzo personalizzato del piano
               </CardTitle>
               {planOverride?.custom_plan_price_eur != null && (
                 <Button
@@ -1121,7 +1109,7 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle className="text-base">Storico Aggiustamenti</CardTitle>
+            <CardTitle className="text-base">Rettifiche dei crediti</CardTitle>
             <div className="flex items-center gap-2">
               {filteredAdjustments.length > 0 && (
                 <Button
@@ -1184,7 +1172,14 @@ export function CompanyBillingTab({ companyId }: { companyId: string }) {
           </div>
         </CardHeader>
         <CardContent>
-          {adjustmentsLoading ? (
+          {adjustmentsError ? (
+            <p role="alert">
+              Rettifiche non disponibili.{" "}
+              <Button variant="link" onClick={() => void retryAdjustments()}>
+                Riprova
+              </Button>
+            </p>
+          ) : adjustmentsLoading ? (
             <Skeleton className="h-32" />
           ) : !adjustments || adjustmentsTotal === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">

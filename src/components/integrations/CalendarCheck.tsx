@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -106,7 +107,7 @@ export function CalendarCheck(
         }}
       >
         <label className="min-w-0 flex-1 basis-52">
-          Calendario<select
+          Calendario<UniformSelect
             className="mt-1 h-10 w-full rounded-md border bg-background px-2"
             value={selected.id}
             onChange={(e) => {
@@ -117,7 +118,7 @@ export function CalendarCheck(
             {options.map((o) => (
               <option key={o.id} value={o.id}>{o.name} · {o.owner}</option>
             ))}
-          </select>
+          </UniformSelect>
         </label>
         <label>
           Giorno{" "}

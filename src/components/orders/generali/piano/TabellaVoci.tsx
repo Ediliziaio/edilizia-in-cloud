@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/piano/TabellaVoci.tsx
 // Le voci del piano come un foglio di calcolo: ricavi sopra, costi sotto, margine in fondo.
 // Colonne: Voce · Categoria · Mese · Mesi · (Commessa) · (Approvato) · Previsto · Reale a oggi ·
@@ -376,7 +377,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
         >
           {tipo === "ricavo" ? tr("Ricavi") : tr("Costi")}
           {modificabile && tipo === "costo" && (
-            <select className="ml-3 max-w-56 rounded border bg-background p-1 text-xs font-normal normal-case" aria-label="Aggiungi costo per categoria"
+            <UniformSelect className="ml-3 max-w-56 rounded border bg-background p-1 text-xs font-normal normal-case" aria-label="Aggiungi costo per categoria"
               disabled={aggiungi.isPending} value="" onChange={e => {
                 const categoria = CATEGORIE_COSTO.find(c => c === e.target.value);
                 if (categoria) nuovaVoce("costo", categoria);
@@ -384,7 +385,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
               <option value="" disabled>+ Aggiungi per categoria</option>
               {CATEGORIE_COSTO.filter(c => !p.categorieFiltrate?.length || p.categorieFiltrate.includes(c)).map(c =>
                 <option key={c} value={c}>{tr(nomeCategoria(c))}</option>)}
-            </select>
+            </UniformSelect>
           )}
         </th>
       </tr>

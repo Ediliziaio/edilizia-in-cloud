@@ -18,6 +18,7 @@ function monta(esiti: Record<string, typeof SENZA_CARTA | typeof CON_CARTA>) {
   const log = vi.fn();
   const { puoPagare } = gestoriVeri(FILE, ["puoPagare"], {
     cartaPerAzienda: new Map<string, boolean>(),
+    mailConsent:async()=>true,
     checkPaymentMethod,
     supa: {},
     console: { log, error: vi.fn(), warn: vi.fn() },

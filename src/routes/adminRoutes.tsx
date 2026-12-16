@@ -1,3 +1,4 @@
+import { useAuthUser } from "@/contexts/AuthContext";
 // Le pagine si caricano col ritentativo: dopo un deploy i chunk vecchi non
 // esistono più e senza questo la pagina va in errore (vedi lazyWithRetry).
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
@@ -18,6 +19,11 @@ const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
  * La prima pagina di /admin. Chi può solo lavorare sul CRM (call center di piattaforma) non ha le
  * statistiche della piattaforma: va dritto alle opportunità, invece di fermarsi su «Accesso negato».
  */
+function AdminDirectory(){
+  const {user}=useAuthUser();
+  return user ? <UsersList key={user.id} adminId={user.id}/> : null;
+}
+
 function AdminHomeRoute() {
   const { permissions, isLoading } = useSuperAdminPermissions();
   if (!isLoading && !permissions.can_view_platform_stats && permissions.crm_operatore) {
@@ -235,7 +241,7 @@ export default function AdminRoutesContainer() {
         <Route path="aziende" element={<RequireSuperAdmin><CompaniesList /></RequireSuperAdmin>} />
         {/* Gestione utenti globale: prima non esisteva, le persone erano
             raggiungibili solo passando dall'azienda di appartenenza. */}
-        <Route path="utenti" element={<RequireSuperAdmin><UsersList /></RequireSuperAdmin>} />
+        <Route path="utenti" element={<RequireSuperAdmin><AdminDirectory /></RequireSuperAdmin>} />
         {/* Salute piattaforma: job, errori e latenza. Prima un guasto si
             scopriva quando chiamava il cliente. */}
         <Route path="salute" element={<RequireAdminPermission permission="can_view_platform_stats"><PlatformHealthPage /></RequireAdminPermission>} />

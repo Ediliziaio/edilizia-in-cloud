@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Box, CheckCircle2, Layers3, Plus, Ruler, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -186,10 +187,10 @@ export function PianiDaDwg({ riferimento, ritaglio, occupato, onAggiunto, onRico
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="unita-dwg" className="text-xs">{t("Unità del DWG")}</Label>
-          <select id="unita-dwg" value={unita} onChange={(event) => setUnita(event.target.value)} className={classeSelect} disabled={occupato}>
+          <UniformSelect id="unita-dwg" value={unita} onChange={(event) => setUnita(event.target.value)} className={classeSelect} disabled={occupato}>
             <option value="">{t("Scegli l’unità")}</option>
             {Object.entries(UNITA_DWG).map(([id, nome]) => <option key={id} value={id}>{t(nome)}</option>)}
-          </select>
+          </UniformSelect>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="altezza-muri-dwg" className="text-xs">{t("Altezza dei muri (m)")}</Label>
@@ -208,10 +209,10 @@ export function PianiDaDwg({ riferimento, ritaglio, occupato, onAggiunto, onRico
             <div key={i} className="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-2">
               <div className="space-y-1">
                 <Label htmlFor={`quota-dwg-${i}`} className="text-xs">{t("Quota {n} sulla tavola", { n: i + 1 })}</Label>
-                <select id={`quota-dwg-${i}`} className={classeSelect} value={quota?.id ?? ""} onChange={e => scegliQuota(i, e.target.value, "")}>
+                <UniformSelect id={`quota-dwg-${i}`} className={classeSelect} value={quota?.id ?? ""} onChange={e => scegliQuota(i, e.target.value, "")}>
                   <option value="" disabled>{t("Scegli una quota")}</option>
                   {opzioniQuote(quota, [...quoteNelPiano, ...quote]).map(q => <option key={q.id} value={q.id}>{q.testo} · {direzioneQuota(q)}</option>)}
-                </select>
+                </UniformSelect>
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`quota-dwg-metri-${i}`} className="text-xs">{t("Quota {n} in m", { n: i + 1 })}</Label>

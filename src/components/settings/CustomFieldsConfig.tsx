@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { compatibili, regole, type Regole } from "@/lib/custom-fields/anagrafica";
 import { useState, useMemo } from "react";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -2212,18 +2213,18 @@ export function CustomFieldsConfig() {
                 <label>Posizione<Input type="number" min={0} step={1} placeholder={String(customFields.length)} value={ordine} onChange={e => setOrdine(e.target.value)} /></label>
               </div>
               <label className="block">Quando è richiesto
-                <select className="block w-full rounded-md border bg-background p-2" value={required ? "sempre" : criteri.conversione ? "conversione" : "mai"}
+                <UniformSelect className="block w-full rounded-md border bg-background p-2" value={required ? "sempre" : criteri.conversione ? "conversione" : "mai"}
                   onChange={e => { setRequired(e.target.value === "sempre"); setCriteri({...criteri, conversione: e.target.value === "conversione"}); }}>
                   <option value="mai">Facoltativo</option>
                   {criteri.ambito !== "committente" && <option value="conversione">Alla conversione da contatto</option>}
                   <option value="sempre">{objectType === "contact" ? "Creazione rapida, conversione e modifica del valore" : "Conversione e modifica del valore"}</option>
-                </select>
+                </UniformSelect>
               </label>
               {objectType === "customer" ? <>
                 <label className="block">Visibile su
-                  <select className="block w-full rounded-md border bg-background p-2" value={criteri.ambito ?? "entrambi"} onChange={e => setCriteri({...criteri, ambito: e.target.value as Regole["ambito"], conversione: e.target.value !== "committente" && !!criteri.conversione})}>
+                  <UniformSelect className="block w-full rounded-md border bg-background p-2" value={criteri.ambito ?? "entrambi"} onChange={e => setCriteri({...criteri, ambito: e.target.value as Regole["ambito"], conversione: e.target.value !== "committente" && !!criteri.conversione})}>
                     <option value="entrambi">Clienti e committenti</option><option value="cliente">Clienti</option><option value="committente">Committenti</option>
-                  </select>
+                  </UniformSelect>
                 </label>
                 <label className="block"><input type="checkbox" checked={!!criteri.soloAdmin} onChange={e => setCriteri({...criteri, soloAdmin: e.target.checked})} /> Riservato agli amministratori</label>
               </> : <>
@@ -2231,11 +2232,11 @@ export function CustomFieldsConfig() {
                 <label className="block"><input type="checkbox" checked={criteri.filtra !== false} onChange={e => setCriteri({...criteri, filtra: e.target.checked})} /> Proponi nei filtri contatti</label>
                 <label className="block"><input type="checkbox" checked={criteri.esporta !== false} onChange={e => setCriteri({...criteri, esporta: e.target.checked})} /> Includi nell’esportazione contatti</label>
                 <label className="block">Sul profilo cliente
-                  <select className="block w-full rounded-md border bg-background p-2" value={criteri.destinazione || (criteri.mostraCRM ? "leggi" : "")}
+                  <UniformSelect className="block w-full rounded-md border bg-background p-2" value={criteri.destinazione || (criteri.mostraCRM ? "leggi" : "")}
                     onChange={e => setCriteri({...criteri, mostraCRM: e.target.value === "leggi", destinazione: e.target.value === "leggi" ? "" : e.target.value})}>
                     <option value="">Resta nel CRM</option><option value="leggi">Sola lettura con accesso CRM</option>
                     {customFields.filter(c => c.object_type === "customer" && compatibili({id:"", name, field_type: fieldType, options: normalizedOptions}, c)).map(c => <option key={c.id} value={c.id}>Copia alla conversione in {c.name}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>
                 {!!criteri.destinazione && <p>La copia sarà visibile a chi può leggere il campo di destinazione.</p>}
               </>}

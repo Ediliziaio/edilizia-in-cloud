@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Le finestre della Programmazione (26/11/2026): «Riempi i buchi»,
  * «Messaggi per chi non ha l'app», «Porta a domani» e la stampa.
@@ -142,8 +143,8 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
         </TabsContent>
         <TabsContent value="gruppo" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <label className="grid gap-1 text-sm">Interventi da condividere
-            <select className="min-w-0 rounded-lg border p-2" value={filtroGruppo} onChange={e=>filtraGruppo(e.target.value)}>
-            <option value="">Intera giornata</option>{gruppi.map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+            <UniformSelect className="min-w-0 rounded-lg border p-2" value={filtroGruppo} onChange={e=>filtraGruppo(e.target.value)}>
+            <option value="">Intera giornata</option>{gruppi.map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</UniformSelect>
           </label>
           <p className="text-sm text-slate-600">Controlla l’anteprima. Per ogni intervento selezionato sono inclusi tutti gli assegnati.</p>
           <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 ring-1 ring-emerald-100">{gruppo}</pre>

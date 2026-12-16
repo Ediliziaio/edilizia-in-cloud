@@ -1,0 +1,20 @@
+.company-record {container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px}
+.company-record header a{display:inline-flex;align-items:center;gap:5px;color:hsl(var(--primary))}
+.company-record header svg{width:14px;height:14px;flex-shrink:0}
+.company-record table{width:100%;text-align:left;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+.company-record :is(th,td){padding:7px 14px;border-top:1px solid hsl(var(--border))}
+.company-record th{color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.55);font-weight:500}
+.record-fields{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.record-tools{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:12px;padding:8px 12px;border:1px solid hsl(var(--border));background:hsl(var(--card));border-radius:9px}
+.record-fields>[data-ui=card]{min-width:0;box-shadow:none}
+.record-fields>[data-ui=card]:last-child{grid-column:1/-1}
+.record-fields [data-ui=card-header]{padding:12px 16px;border-bottom:1px solid hsl(var(--border))}
+.record-fields [data-ui=card-title]{font-size:14px}
+.record-fields [data-ui=card-content]{padding:12px 16px}
+.record-fields :is(input,label,button[role=combobox]){font-size:13px}
+.record-fields :is(input,button[role=combobox]){height:35px}
+.record-fields :is(.grid,.grid>div){min-width:0;gap:10px}
+.record-fields [data-ui=card-content]> * + *{margin-top:10px}
+@container (min-width: 930px){.record-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width: 480px){.record-fields .grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-height:600px){.record-tools{position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #00000006}}

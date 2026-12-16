@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -293,17 +294,17 @@ export function FishNumberConnectionRequest({
             </div>
           )}
           {usesExistingNumber && <label className="block text-sm">{t("Tipo di linea")}
-            <select className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={kind} onChange={e=>{setKind(e.target.value);setSip(e.target.value==="Centralino SIP"?"yes":"unknown")}}>
+            <UniformSelect className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={kind} onChange={e=>{setKind(e.target.value);setSip(e.target.value==="Centralino SIP"?"yes":"unknown")}}>
               <option value="">{t("Da verificare")}</option>
               {["Centralino SIP","Fisso","Cellulare"].map(v=><option key={v} value={v}>{t(v)}</option>)}
-            </select>
+            </UniformSelect>
             {kind && <span className="block py-1 text-xs text-muted-foreground">{t(kind==="Centralino SIP"?"Verifica il collegamento SIP con il gestore.":"Verifica deviazione, costi e numero del chiamante con il gestore.")}</span>}
           </label>}
           <label className="block text-sm">{t("Quando dovrebbe rispondere l’assistente?")}
-            <select className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={routing} onChange={e=>setRouting(e.target.value)}>
+            <UniformSelect className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={routing} onChange={e=>setRouting(e.target.value)}>
               <option value="">{t("Da concordare")}</option>
               {["Dopo 20 secondi senza risposta","Fuori orario","Sempre"].map(v=><option key={v} value={v}>{t(v)}</option>)}
-            </select>
+            </UniformSelect>
             <span className="block text-xs text-muted-foreground">{t("La preferenza viene inviata per verifica. L’inoltro va attivato sul centralino o dal gestore.")}</span>
           </label>
           <details className="rounded-lg border px-2.5 py-2">

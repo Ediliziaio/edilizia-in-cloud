@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { SimulaLavorazione } from "../SimulaLavorazione";
 /**
  * Tab Commesse — marginalità per cantiere/commessa.
@@ -693,11 +694,11 @@ function SimulaCosti({ righe }: { righe: CommessaRiga[] }) {
       <summary className="cursor-pointer font-medium">Simula il costo a finire</summary>
       <p>La simulazione resta su questo dispositivo e si azzera cambiando cantiere. Usa la stessa base IVA del consuntivo.</p>
       <label className="block">Cantiere
-        <select className="mt-1 block w-full rounded-md border bg-background p-2" value={id}
+        <UniformSelect className="mt-1 block w-full rounded-md border bg-background p-2" value={id}
           onChange={e => { scegli(e.target.value); setImpegni(""); setAltri(""); }}>
           <option value="">Scegli una commessa</option>
           {righe.map(r => <option key={r.id} value={r.id}>{r.order_code} · {r.description}</option>)}
-        </select>
+        </UniformSelect>
       </label>
       {base && (!base.dati_economici_completi ? <p role="status">Servono ricavi e costi registrati.</p> : <>
         <p>Ricavo previsto {formatCurrency(base.preventivo)} · Costi già registrati {formatCurrency(base.consuntivo)}</p>

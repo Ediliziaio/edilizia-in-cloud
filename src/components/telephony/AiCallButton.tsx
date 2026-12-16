@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useVoiceLines } from "@/lib/centralinoLines";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -188,9 +189,9 @@ export function AiCallButton({
                 </SelectContent>
               </Select>
               {agentId && (lines.isError ? <p role="alert">{t("Verifica linee non riuscita")}</p> :
-                choices.length ? <select aria-label={t("Numero di uscita AI")} className="mt-2 h-11 w-full rounded-md border bg-background px-2" value={selected?.line_id || ""} onChange={e=>setLineId(e.target.value)}>
+                choices.length ? <UniformSelect aria-label={t("Numero di uscita AI")} className="mt-2 h-11 w-full rounded-md border bg-background px-2" value={selected?.line_id || ""} onChange={e=>setLineId(e.target.value)}>
                 <option value="">{t("Scegli la linea di uscita")}</option>
-                {choices.map(l=><option key={l.line_id} value={l.line_id}>{l.numero}</option>)}</select>
+                {choices.map(l=><option key={l.line_id} value={l.line_id}>{l.numero}</option>)}</UniformSelect>
                 : <p className="text-sm">{lines.isPending?t("Verifico le linee…"):fish?t("Nessuna linea abilitata in uscita"):t("Verifica della linea precedente alla chiamata")}</p>)}</>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
@@ -53,9 +54,9 @@ export function StrumentiComputo({ companyId, orderId, nomeFase, fase, voceIds =
         <DialogHeader className="border-b px-5 pb-3 pt-4 text-left">
           <DialogTitle>{fase ? fase.nome : t("Strumenti del computo")}</DialogTitle>
           <DialogDescription>{fase ? t("Acquisti e risorse della fase, con le voci del documento collegate.") : t("Disponibilità, abaco e servizi della commessa, raccolti nello stesso punto.")}</DialogDescription>
-          {letti.length > 1 && <select aria-label={t("Computo degli strumenti")} className="mt-2 h-8 max-w-md rounded border bg-background px-2 text-xs" value={computo?.id ?? ""} onChange={e => setScelto(e.target.value)}>
+          {letti.length > 1 && <UniformSelect aria-label={t("Computo degli strumenti")} className="mt-2 h-8 max-w-md rounded border bg-background px-2 text-xs" value={computo?.id ?? ""} onChange={e => setScelto(e.target.value)}>
             {letti.map(c => <option key={c.id} value={c.id}>{c.titolo ?? c.file_name}</option>)}
-          </select>}
+          </UniformSelect>}
         </DialogHeader>
         <Tabs value={sezione} onValueChange={v => setSezione(v as Sezione)} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 overflow-x-auto border-b px-4 py-2"><TabsList className="w-max">

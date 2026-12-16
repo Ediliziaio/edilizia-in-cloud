@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {AiCallButton} from "./AiCallButton";
 import { lazy, Suspense, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -140,12 +141,12 @@ function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, ca
           <div className="grid gap-3 sm:grid-cols-[13rem_1fr]">
             <div className="space-y-1.5">
               <Label htmlFor={`${formId}-outcome`}>{t("Esito del richiamo")}</Label>
-              <select id={`${formId}-outcome`} required value={outcome} disabled={result.isPending}
+              <UniformSelect id={`${formId}-outcome`} required value={outcome} disabled={result.isPending}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                 onChange={event => setOutcome(fishCallbackOutcomes.find(value => value === event.target.value) ?? "")}>
                 <option value="">{t("Seleziona esito")}</option>
                 {fishCallbackOutcomes.map(value => <option key={value} value={value}>{t(value)}</option>)}
-              </select>
+              </UniformSelect>
               {outcome && <p className="text-xs text-muted-foreground">
                 {outcome === "Contattato" ? t("Il richiamo verrà completato.") : t("Il richiamo resterà da gestire.")}
               </p>}

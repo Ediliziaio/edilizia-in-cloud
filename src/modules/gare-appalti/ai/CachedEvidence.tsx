@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,7 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
         Consulta una fonte alla volta. Le citazioni sono estratti da
         ricontrollare sull’originale.
       </p>
-      <select
+      <UniformSelect
         aria-label="Fonte da consultare"
         className="w-full rounded-md border bg-background p-2"
         value={doc?.id ?? ""}
@@ -89,7 +90,7 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
         {documents.map((d) => (
           <option key={d.id} value={d.id}>{d.name} · v{d.version}</option>
         ))}
-      </select>
+      </UniformSelect>
       <form
         className="space-y-2"
         onSubmit={(e) => {

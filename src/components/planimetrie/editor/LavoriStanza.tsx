@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { CompletaVoceStudioDialog } from "../CompletaVoceStudioDialog";
 import { aggiornaVoceStudio } from "@/lib/planimetrie/completaVoceStudio";
 import type { RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
@@ -103,10 +104,10 @@ export function LavoriStanza({documento,livello,variante,iniziale,costi,applica,
       <div className="min-h-0 min-w-0 space-y-3 overflow-y-auto">
       {!stanza?<p role="alert">{t("Seleziona un ambiente interno del progetto.")}</p>:<>
         <div className="flex flex-wrap items-center gap-3">
-          <select aria-label={t("Ambiente di progetto")} className="h-10 min-w-0 flex-1 basis-52 rounded-lg border bg-background px-2 text-sm" value={id}
+          <UniformSelect aria-label={t("Ambiente di progetto")} className="h-10 min-w-0 flex-1 basis-52 rounded-lg border bg-background px-2 text-sm" value={id}
             disabled={tutti||errore||erroreSfrido} onChange={e=>{filtra("tutte");scegli(e.target.value);cambiaSfrido(String(piani[e.target.value]?.sfrido??10));}}>
             {locali.map(l=><option key={l.id} value={l.id}>{nomi.get(l.id)} · {piano.nome}</option>)}
-          </select>
+          </UniformSelect>
           {estendibile && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tutti} onChange={e=>{filtra("tutte");estendi(e.target.checked);}}/>{t("Aggiungi anche alle altre stanze del piano")}</label>}
         </div>
         {tutti && <p className="text-xs text-amber-800">{t("Le voci selezionate si sommano alle scelte delle altre stanze. Controlla ogni ambiente prima di applicare.")}</p>}

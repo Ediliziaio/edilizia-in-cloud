@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {caricaOfferteRicevute,caricaRichiesteOfferta} from '@/lib/preventivi/offerteRicevutePreventivo';
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
@@ -22,7 +23,7 @@ export default function OffertaRicevutaPicker({unita,onScegli,onClose}:{unita:st
  if(!allowed)return <p role="alert">{t('Non hai accesso alle offerte ricevute.')}</p>;
  return <section aria-label={t('Collega offerta ricevuta')} className="space-y-2 rounded border bg-background p-3 text-sm">
  <button type="button" className="float-right underline" onClick={onClose}>{t('Chiudi')}</button><p className="font-medium">{t('Collega offerta ricevuta')}</p>
- <label className="grid gap-1">{t('Richiesta di offerta')}<select value={rfq} onChange={e=>{setRfq(e.target.value);}} className="rounded border p-2"><option value="">{t('Scegli una richiesta')}</option>{elenco.data?.map(r=><option key={String(r.id)} value={String(r.id)}>{String(r.rfq_number)} · {String(r.titolo)}</option>)}</select></label>
+ <label className="grid gap-1">{t('Richiesta di offerta')}<UniformSelect value={rfq} onChange={e=>{setRfq(e.target.value);}} className="rounded border p-2"><option value="">{t('Scegli una richiesta')}</option>{elenco.data?.map(r=><option key={String(r.id)} value={String(r.id)}>{String(r.rfq_number)} · {String(r.titolo)}</option>)}</UniformSelect></label>
  {(elenco.isFetching||offerte.isFetching)&&<p role="status">{t('Caricamento offerte ricevute…')}</p>}
  {(elenco.isError||offerte.isError)&&<div role="alert">{t('Offerte ricevute non disponibili. Verifica i permessi e riprova.')} <button type="button" className="underline" onClick={()=>void(elenco.isError?elenco.refetch():offerte.refetch())}>{t('Riprova')}</button></div>}
  <label className="flex gap-2"><input type="checkbox" checked={verificata} onChange={e=>setVerificata(e.target.checked)}/>{t('Ho verificato che articolo, unità e perimetro dell’offerta corrispondono alla voce.')}</label>

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -263,7 +264,7 @@ export function VerificaPartite({ company, anno, debiti, note, apri }: Props) {
                 value={term}
                 onChange={(e) => setTerm(e.target.value)}
               />
-              <select
+              <UniformSelect
                 className="rounded border bg-background text-sm"
                 aria-label="Fonte"
                 value={tipo}
@@ -277,7 +278,7 @@ export function VerificaPartite({ company, anno, debiti, note, apri }: Props) {
                 )}
                 <option value="Rate">Rate da ricontrollare</option>
                 <option value="Nessuno">Senza riscontro</option>
-              </select>
+              </UniformSelect>
               <Button
                 variant="outline"
                 disabled={q.isFetching}

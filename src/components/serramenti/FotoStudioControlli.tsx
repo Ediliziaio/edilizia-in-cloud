@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { SrPercorsoCliente } from "@/types/serramenti";
 import { SR_PERCORSO_DEFAULT } from "@/types/serramenti";
@@ -28,7 +29,7 @@ export function FotoStudioControlli({
       </legend>
       <label>
         {t("Pagine interne")}
-        <select
+        <UniformSelect
           className="mt-1 block w-full rounded-md border bg-background p-2"
           value={
             blocchi?.studio_immagini === "essenziale"
@@ -45,11 +46,11 @@ export function FotoStudioControlli({
           <option value="essenziale">
             {t("Solo foto aziendali e di prodotto")}
           </option>
-        </select>
+        </UniformSelect>
       </label>
       <label>
         {t("Fasi del lavoro")}
-        <select
+        <UniformSelect
           className="mt-1 block w-full rounded-md border bg-background p-2"
           value={fotoAttive ? "foto" : "testo"}
           onChange={(e) =>
@@ -61,7 +62,7 @@ export function FotoStudioControlli({
         >
           <option value="foto">{t("Percorso fotografico")}</option>
           <option value="testo">{t("Solo testo")}</option>
-        </select>
+        </UniformSelect>
       </label>
       <p className="text-xs text-muted-foreground sm:col-span-2">
         {t(

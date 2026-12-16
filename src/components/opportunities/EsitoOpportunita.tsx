@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, PhoneOutgoing } from "lucide-react";
@@ -281,7 +282,7 @@ export function EsitoOpportunita(p: Props) {
                 </label>
                 <label>
                   {t("Chi richiama")}
-                  <select
+                  <UniformSelect
                     className="block h-10 w-full border rounded-md px-2 bg-background"
                     value={owner}
                     onChange={(e) => setOwner(e.target.value)}
@@ -292,7 +293,7 @@ export function EsitoOpportunita(p: Props) {
                         {n}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </label>
               </div>
               {sostituisce && (
@@ -306,7 +307,7 @@ export function EsitoOpportunita(p: Props) {
             <div className="space-y-2 text-sm">
               <label className="flex items-center gap-2">
                 Preavviso per chi richiama
-                <select
+                <UniformSelect
                   aria-label="Preavviso incaricato"
                   className="rounded-md border bg-background p-2"
                   value={minuti}
@@ -315,7 +316,7 @@ export function EsitoOpportunita(p: Props) {
                   {[5, 10, 15, 30].map((m) => (
                     <option key={m} value={m}>{m} min</option>
                   ))}
-                </select>
+                </UniformSelect>
               </label>
               {conflitto && (
                 <p

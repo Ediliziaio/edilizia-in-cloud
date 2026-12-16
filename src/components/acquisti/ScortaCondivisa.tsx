@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -54,10 +55,10 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
         : !depositi.length ? <p>{t("Nessuna scorta condivisa con questo nome nei depositi accessibili.")}</p>
         : <>
           <label className="grid gap-2 text-sm font-medium">{nome} · {t("Scegli una scorta compatibile")}
-            <select className="w-full min-w-0 rounded-md border bg-background p-2" value={id} onChange={e => { scegli(e.target.value); includi([]); confronta([]); }}>
+            <UniformSelect className="w-full min-w-0 rounded-md border bg-background p-2" value={id} onChange={e => { scegli(e.target.value); includi([]); confronta([]); }}>
               <option value="">{t("Scegli il deposito")}</option>
               {depositi.map(s => <option key={s.id} value={s.id}>{s.deposito.name} · {s.internal_code || s.id.slice(0,8)} · {s.quantity_available == null ? "—" : fmt(s.quantity_available)} {s.unita_misura}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           {stock && depositi.length > 1 && <fieldset className="space-y-2 rounded-lg border p-3 text-sm">
             <legend className="px-1 font-medium">{t("Altri depositi")}</legend>

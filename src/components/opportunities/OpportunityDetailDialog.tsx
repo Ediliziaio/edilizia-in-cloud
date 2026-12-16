@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { firmaNota } from "@/lib/marketing/autoreNota";
 import { queryKeys } from "@/lib/queryKeys";
 import { gruppoPreventivo } from "@/lib/quotes/riepilogoPreventivi";
@@ -1740,10 +1741,10 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   </div>
                   {editorNota(false)}
                   <div className="flex flex-wrap gap-2 items-center">
-                    <select className="rounded-md border bg-background h-9 px-2 text-sm" aria-label="Filtra appunti" value={origineNota} onChange={e=>filtraOrigine(e.target.value)}>
+                    <UniformSelect className="rounded-md border bg-background h-9 px-2 text-sm" aria-label="Filtra appunti" value={origineNota} onChange={e=>filtraOrigine(e.target.value)}>
                       <option value="">Tutti gli appunti</option><option value="preferiti">In evidenza</option>
                       <option value="chiamata">Chiamate</option><option value="richiamo">Richiami</option>
-                    </select>
+                    </UniformSelect>
                     {(storico.length > 1 || ricercaNote) && <Input type="search" className="flex-1 min-w-40 h-9"
                       aria-label={tr("Cerca negli appunti")} placeholder={tr("Cerca testo, autore o data")}
                       value={ricercaNote} onChange={e=>setRicercaNote(e.target.value)} />}

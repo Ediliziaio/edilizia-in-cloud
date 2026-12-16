@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { AssistanceControl } from "./AssistanceControl";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -121,7 +122,7 @@ function LineTests({ line, company }: { line: VoiceLine; company: string }) {
             {t("Registra una prova")}
           </summary>
           <fieldset disabled={save.isPending} className="mt-3 space-y-3">
-            <select
+            <UniformSelect
               aria-label={t("Tipo di prova")}
               className={selectStyle}
               value={channel}
@@ -132,7 +133,7 @@ function LineTests({ line, company }: { line: VoiceLine; company: string }) {
                   {t(v)}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
             <textarea
               aria-label={t("Esito della prova")}
               className="w-full rounded-lg border bg-background p-3 text-sm"
@@ -190,7 +191,7 @@ export function CentralinoLines() {
           <>
             <label className="block text-sm">
               {t("Assistente vocale")}
-              <select
+              <UniformSelect
                 className={selectStyle}
                 value={agent.id}
                 onChange={(e) => pickAgent(e.target.value)}
@@ -200,7 +201,7 @@ export function CentralinoLines() {
                     {a.nome}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
             <FishNumberConnectionRequest
               key={company + agent.id}
@@ -256,7 +257,7 @@ export function CentralinoLines() {
             <p>{t("Caricamento…")}</p>
           ) : line && company ? (
             <>
-              <select
+              <UniformSelect
                 aria-label={t("Linea da verificare")}
                 className={selectStyle}
                 value={line.line_id}
@@ -269,7 +270,7 @@ export function CentralinoLines() {
                       t("Linea aziendale")}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
               <p className="text-sm">
                 {t("Uscita configurata")} ·{" "}
                 {[
@@ -342,7 +343,7 @@ export function BrowserLine() {
     <div className="mb-4 space-y-2">
       <label className="block text-sm font-medium">
         {t("Numero di uscita")}
-        <select
+        <UniformSelect
           className={selectStyle}
           disabled={api.listening || api.status !== "idle"}
           value={chosen?.line_id || ""}
@@ -354,7 +355,7 @@ export function BrowserLine() {
               {l.numero}
             </option>
           ))}
-        </select>
+        </UniformSelect>
       </label>
       {lines.isError ? (
         <Button variant="outline" onClick={() => void lines.refetch()}>

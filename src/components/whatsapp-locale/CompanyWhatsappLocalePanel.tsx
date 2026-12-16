@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { toast } from "sonner";
@@ -464,7 +465,7 @@ export default function CompanyWhatsappLocalePanel(
           <Label htmlFor={`wa-provider-${companyId}`} className="mr-4 inline-block font-semibold">
             Provider preferito nei nuovi messaggi del CRM
           </Label>
-          <select
+          <UniformSelect
             id={`wa-provider-${companyId}`}
             className="w-full max-w-md rounded-md border bg-background p-2 text-sm"
             value={status.data.preferred_provider ?? "meta"}
@@ -473,7 +474,7 @@ export default function CompanyWhatsappLocalePanel(
           >
             <option value="meta">WhatsApp Business API (Meta)</option>
             <option value="openwa">WhatsApp Locale</option>
-          </select>
+          </UniformSelect>
           <p className="text-xs text-muted-foreground">
             Puoi scegliere il canale nella scheda contatto. Se il provider scelto non funziona, il
             sistema blocca l’invio senza cambiare numero. Gli invii automatici rispettano consenso,

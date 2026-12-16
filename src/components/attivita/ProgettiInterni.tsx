@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -68,7 +69,7 @@ export function ProjectPicker({
   return (
     <label className="sm:col-span-2 grid gap-1 text-sm font-medium">
       {t("Progetto")}
-      <select
+      <UniformSelect
         className="h-10 rounded-lg border bg-background px-3"
         value={value ?? q.data.byTask.get(taskId ?? "") ?? ""}
         onChange={(e) => onChange(e.target.value)}
@@ -79,7 +80,7 @@ export function ProjectPicker({
             {p.name}
           </option>
         ))}
-      </select>
+      </UniformSelect>
     </label>
   );
 }

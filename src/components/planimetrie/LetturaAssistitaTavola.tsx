@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Loader2, PenLine, ScanLine, ZoomIn, ZoomOut } from "lucide-react";
@@ -277,10 +278,10 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
           {selezionata.stato === "inserito" ? <p className="text-xs text-emerald-700">{localeSuperficie ? t("Associata a {nome}", { nome: localeSuperficie.nome }) : t("Aggiunto al disegno")}</p> : <>
             {selezionata.tipo === "superficie" && piano.proposte.length > 0 && <label className="grid gap-1 text-xs font-medium">
               {t("Associa nel disegno")}
-              <select className="h-8 rounded-md border bg-background px-2 text-sm" value={propostaSuperficie} onChange={e => { setPropostaSuperficie(e.target.value); setErrore(""); }}>
+              <UniformSelect className="h-8 rounded-md border bg-background px-2 text-sm" value={propostaSuperficie} onChange={e => { setPropostaSuperficie(e.target.value); setErrore(""); }}>
                 <option value="">{t("Stato di fatto")}</option>
                 {piano.proposte.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
-              </select>
+              </UniformSelect>
             </label>}
             <p className="text-xs text-muted-foreground">{selezionata.tipo === "superficie"
               ? localeSuperficie ? t("Associa la superficie indicata a {nome}.", { nome: localeSuperficie.nome }) : t("Verifica il perimetro nell’editor. La scritta deve ricadere in un solo locale.")

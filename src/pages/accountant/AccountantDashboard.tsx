@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -183,12 +184,12 @@ export default function AccountantDashboard() {
                   <Input type="search" className="pl-9" aria-label="Cerca per azienda, partita IVA o città"
                     placeholder="Cerca azienda, P.IVA o città" value={search} onChange={(event) => updateFilter("q", event.target.value)} />
                 </div>
-                <select aria-label="Livello di accesso" value={modeFilter}
+                <UniformSelect aria-label="Livello di accesso" value={modeFilter}
                   onChange={(event) => updateFilter("delega", event.target.value)}
                   className="h-10 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring">
                   <option value="all">Tutti i livelli</option>
                   {ACCESS_MODE_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                </UniformSelect>
                 {hasFilters && <Button type="button" variant="ghost" onClick={clearFilters}>Azzera filtri</Button>}
               </div>
             )}

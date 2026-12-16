@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Dove c'è la banca vorrei che mi uscissero anche le altre, così da poter scegliere e non
  * rischiare di sbagliare nell'inserimento manuale degli altri IBAN» (26/11/2026, Impresa Vulcano).
@@ -108,7 +109,7 @@ export function SceltaContoIncasso({ azienda, iban, nomeBanca, intestatario, onC
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
           <Label className="text-[10px] text-muted-foreground" htmlFor="conto-incasso-xml">{t("Conto su cui incassare")}</Label>
-          <select
+          <UniformSelect
             id="conto-incasso-xml"
             className="h-7 w-full rounded-md border bg-background px-2 text-xs"
             value={scelto?.iban ?? A_MANO}
@@ -121,7 +122,7 @@ export function SceltaContoIncasso({ azienda, iban, nomeBanca, intestatario, onC
               </option>
             ))}
             <option value={A_MANO}>{t("Altro IBAN, lo scrivo io")}</option>
-          </select>
+          </UniformSelect>
         </div>
         <div>
           <Label className="text-[10px] text-muted-foreground" htmlFor="iban-xml">IBAN</Label>

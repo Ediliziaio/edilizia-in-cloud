@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
@@ -22,7 +23,7 @@ export function SceltaFiltro<T extends string>({ titolo, valore, scelte, onScegl
         <span className="truncate">{scelta?.label ?? t("Seleziona")}</span>
         <ChevronDown className="size-4 shrink-0" />
       </span>
-      <select
+      <UniformSelect
         aria-label={titolo}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         value={valore}
@@ -32,7 +33,7 @@ export function SceltaFiltro<T extends string>({ titolo, valore, scelte, onScegl
         }}
       >
         {scelte.map(opzione => <option key={opzione.value} value={opzione.value}>{opzione.label}</option>)}
-      </select>
+      </UniformSelect>
     </label>
   );
 }

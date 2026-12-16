@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, MapPin, Search } from "lucide-react";
@@ -57,7 +58,7 @@ export default function StoricoCantieriMappa({ company, utente, scope }: { compa
 
   return <section aria-label={t("Mappa cantieri conclusi")} className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label={t("Anno dei cantieri")} className={stileFiltro} value={altroAnno ? "altro" : anno ?? ""} onChange={e => {
+      <UniformSelect aria-label={t("Anno dei cantieri")} className={stileFiltro} value={altroAnno ? "altro" : anno ?? ""} onChange={e => {
         const valore = e.target.value;
         setAltroAnno(valore === "altro");
         if (valore !== "altro") impostaAnno(valore ? Number(valore) : null);
@@ -65,7 +66,7 @@ export default function StoricoCantieriMappa({ company, utente, scope }: { compa
         {anni.map(a => <option value={a} key={a}>{a}</option>)}
         <option value="altro">{t("Altro anno…")}</option>
         <option value="">{t("Senza data")}</option>
-      </select>
+      </UniformSelect>
       {altroAnno && <form className="flex items-center gap-1" onSubmit={e => {
         e.preventDefault();
         impostaAnno(Number(new FormData(e.currentTarget).get("anno")));
@@ -75,11 +76,11 @@ export default function StoricoCantieriMappa({ company, utente, scope }: { compa
           defaultValue={anno ?? corrente} required className="w-24" />
         <Button type="submit" size="sm" variant="outline">{t("Vai all’anno")}</Button>
       </form>}
-      <select aria-label={t("Mese dei cantieri")} className={stileFiltro} value={mese} disabled={!anno}
+      <UniformSelect aria-label={t("Mese dei cantieri")} className={stileFiltro} value={mese} disabled={!anno}
         onChange={e => setFiltri(f => ({ ...f, mese: e.target.value, selezionato: null }))}>
         <option value="">{t("Tutto l’anno")}</option>
         {mesi.map((nome, i) => <option value={String(i + 1).padStart(2, "0")} key={nome}>{nome}</option>)}
-      </select>
+      </UniformSelect>
       <div className="relative min-w-32 flex-1 sm:max-w-sm">
         <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
         <Input aria-label={t("Cerca un cantiere concluso")} placeholder={t("Cerca nome, codice o indirizzo")} className="pl-8" value={cerca}

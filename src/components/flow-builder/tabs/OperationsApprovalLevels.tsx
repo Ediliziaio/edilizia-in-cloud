@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { OperationsApprover } from "@/hooks/useOperationsApprovers";
@@ -26,11 +27,11 @@ export function OperationsApprovalLevels({ levels, approvers = [], ready, availa
     {editing && <fieldset disabled={disabled || !ready || !available} className="space-y-3">
       {draft.map((level, index) => <div key={index} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="space-y-1 text-xs"><span>{t("Passaggio")} {index + 1}</span><input aria-label={`${t("Nome passaggio")} ${index + 1}`} maxLength={120} value={level.label} onChange={event => setDraft(value => value.map((row, at) => at === index ? { ...row, label: Array.from(event.target.value).slice(0, 60).join("") } : row))} className="h-9 w-full rounded-md border bg-background px-2 text-sm" /></label>
-        <label className="space-y-1 text-xs"><span>{t("Chi approva")}</span><select aria-label={`${t("Approvatore passaggio")} ${index + 1}`} value={level.approver_id} onChange={event => setDraft(value => value.map((row, at) => at === index ? { ...row, approver_id: event.target.value } : row))} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+        <label className="space-y-1 text-xs"><span>{t("Chi approva")}</span><UniformSelect aria-label={`${t("Approvatore passaggio")} ${index + 1}`} value={level.approver_id} onChange={event => setDraft(value => value.map((row, at) => at === index ? { ...row, approver_id: event.target.value } : row))} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
           <option value="">{t("Scegli una persona")}</option>
           {level.approver_id && !name(level.approver_id) && <option value={level.approver_id}>{t("Persona non più verificabile")}</option>}
           {approvers.map(person => <option key={person.id} value={person.id} disabled={draft.some((other, at) => at !== index && other.approver_id.toLowerCase() === person.id.toLowerCase())}>{person.name}</option>)}
-        </select></label>
+        </UniformSelect></label>
         {draft.length === 3 && <Button type="button" size="sm" variant="ghost" className="sm:mt-5" aria-label={`${t("Rimuovi passaggio")} ${index + 1}`} onClick={() => setDraft(value => value.filter((_, at) => at !== index))}>{t("Rimuovi")}</Button>}
       </div>)}
       <div className="flex flex-wrap gap-2">{draft.length < 3 && <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(value => [...value.slice(0, -1), { label: "Secondo controllo", approver_id: "" }, value[value.length - 1]])}>{t("Aggiungi un passaggio")}</Button>}

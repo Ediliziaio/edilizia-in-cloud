@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Loader2 } from "lucide-react";
@@ -198,16 +199,16 @@ export function RevisioneProposteAiPos({ risultato, modalitaVuota, preesistenti,
                 {!!l.fonti_scheda?.quesiti?.length && <p className="text-xs text-amber-800">{tr("{n} dettagli da confermare sul cantiere", { n: l.fonti_scheda.quesiti.length })}</p>}
                 {!!risultato.ditte?.length && !aggiornamenti[l.id] && <label className="block space-y-1 text-xs">
                   <span>{tr("Chi esegue · {titolo}", { titolo: l.titolo || tr("lavorazione") })}</span>
-                  <select className="block min-h-9 w-full rounded-md border bg-background px-2" disabled={!scelte.has(l.id)}
+                  <UniformSelect className="block min-h-9 w-full rounded-md border bg-background px-2" disabled={!scelte.has(l.id)}
                     value={svolgimento[l.id] ?? l.svolgimento_con}
                     onChange={e => setSvolgimento(prev => ({ ...prev, [l.id]: e.target.value }))}>
                     <option value="">{tr("La nostra impresa")}</option>
                     {risultato.ditte.map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>}
                 {!!destinazioni.length && <label className="block space-y-1 text-xs">
                   <span>{tr("Azione per {titolo}", { titolo: l.titolo || tr("la scheda") })}</span>
-                  <select className="block min-h-9 w-full rounded-md border bg-background px-2"
+                  <UniformSelect className="block min-h-9 w-full rounded-md border bg-background px-2"
                     value={azione ? `${azione.modo}:${azione.id}` : ""}
                     disabled={!scelte.has(l.id)} onChange={e => {
                       const [modo, id] = e.target.value.split(":");
@@ -223,7 +224,7 @@ export function RevisioneProposteAiPos({ risultato, modalitaVuota, preesistenti,
                       .filter(x => testiMancantiDaProposta(x, l).length)
                       .map(x => <option key={x.id} value={`testi:${x.id}`}>{tr("Compila i testi mancanti · {titolo}", { titolo: String(x.titolo ?? "") })}</option>)}
                     {l.fonti_scheda && destinazioni.map(x => <option key={x.id} value={`fonti:${x.id}`}>{tr("Aggiorna le fonti · {titolo}", { titolo: String(x.titolo ?? "") })}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>}
               </li>;
             })}

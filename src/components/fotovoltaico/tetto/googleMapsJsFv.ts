@@ -32,6 +32,7 @@ type FinestraGoogleFv = Window & {
 let caricamento: Promise<LibreriaMapsFv> | null = null;
 const erroriAutenticazione = new Set<() => void>();
 let handlerInstallato = false;
+let accessoNegato = false;
 export function ascoltaErroreGoogleFv(callback: () => void) {
   erroriAutenticazione.add(callback);
   return () => {
@@ -41,12 +42,14 @@ export function ascoltaErroreGoogleFv(callback: () => void) {
 
 /** Solo SDK ufficiale e chiave browser dedicata; non usa immagini Static né tile scaricati. */
 export function caricaGoogleMapsFv(): Promise<LibreriaMapsFv> {
+  if (accessoNegato) return Promise.reject(Error("Google Maps non autorizzato per questo dominio. Verifica la chiave e i domini consentiti."));
   if (caricamento) return caricamento;
   caricamento = (async () => {
     const ambiente = window as FinestraGoogleFv;
     if (!handlerInstallato) {
       const precedente = ambiente.gm_authFailure;
       ambiente.gm_authFailure = () => {
+        accessoNegato = true;
         for (const callback of erroriAutenticazione) callback();
         precedente?.();
       };
@@ -58,6 +61,8 @@ export function caricaGoogleMapsFv(): Promise<LibreriaMapsFv> {
     let data: { configured?: boolean; key?: string; message?: string } | null =
       null;
     try {
+      const locale = import.meta.env.DEV && ["127.0.0.1","localhost"].includes(location.hostname) ? import.meta.env.VITE_FV_MAPS_LOCAL_KEY?.trim() : "";
+      if (locale) data = {configured:true,key:locale}; else {
       const risposta = await supabase.functions.invoke("maps-proxy", {
         body: { action: "browserconfig" },
         signal: controller.signal,
@@ -68,6 +73,7 @@ export function caricaGoogleMapsFv(): Promise<LibreriaMapsFv> {
         );
       }
       data = risposta.data;
+      }
     } finally {
       clearTimeout(timer);
     }
@@ -104,7 +110,7 @@ export function caricaGoogleMapsFv(): Promise<LibreriaMapsFv> {
       const url = new URL("https://maps.googleapis.com/maps/api/js");
       url.search = new URLSearchParams({
         key: data.key!,
-        v: "quarterly",
+        v: "weekly",
         loading: "async",
         callback: "__eicFvMapsReady",
         language: "it",

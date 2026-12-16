@@ -13,6 +13,7 @@
     "supabase/functions/_shared/fvModalitaProgettazione.ts",
     "supabase/functions/_shared/fvHtmlTemplate.ts",
     "src/vite-env.d.ts",
+    "src/lib/campo/lingua/dizionari.d.ts",
     "src/pages/azienda/fotovoltaico/FotovoltaicoWizard.tsx",
     "dev/fotovoltaico-locale/main.tsx"
   ]

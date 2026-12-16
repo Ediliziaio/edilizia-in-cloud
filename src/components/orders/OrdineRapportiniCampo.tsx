@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiPeriodoDialog";
 import { AzioniRapportino } from "./AzioniRapportino";
@@ -434,11 +435,11 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                       aria-label={t("Cerca nei rapportini")} className="h-8 pl-8 text-sm" />
                   </div>
                   {mesi.length > 1 && (
-                    <select value={filtri.mese} onChange={(e) => cambiaFiltri({ mese: e.target.value })} aria-label={t("Mese dei rapportini")}
+                    <UniformSelect value={filtri.mese} onChange={(e) => cambiaFiltri({ mese: e.target.value })} aria-label={t("Mese dei rapportini")}
                       className="h-8 rounded-md border bg-white px-2 text-sm">
                       <option value="">{t("Tutti i mesi")}</option>
                       {mesi.map((m) => <option key={m} value={m}>{fmtSafeDate(`${m}-01`, "LLLL yyyy")}</option>)}
-                    </select>
+                    </UniformSelect>
                   )}
                   <FiltriCampiRapportini campi={campiPropri} regole={filtri.campi} onCambia={(campi) => cambiaFiltri({ campi })} />
                   {conFiltriAttivi && (

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { CatalogoAnalisi } from "./CatalogoAnalisi";
 import {
   componentiModello,
@@ -399,7 +400,7 @@ export default function ModelliLavoroDialog({
               className={stile}
               onChange={(e) => filtra(e.target.value)}
             />
-            <select
+            <UniformSelect
               aria-label="Modello"
               className={stile}
               value={mod.nome}
@@ -414,7 +415,7 @@ export default function ModelliLavoroDialog({
               {visibili.map((t) => (
                 <option key={t.nome}>{t.nome}</option>
               ))}
-            </select>
+            </UniformSelect>
             {filtro && (
               <p role="status" className="text-xs sm:col-span-2">
                 {visibili.length} risultati · seleziona un modello per cambiare
@@ -892,7 +893,7 @@ export default function ModelliLavoroDialog({
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <label>
                         Misura
-                        <select
+                        <UniformSelect
                           className={stile}
                           value={r.regola}
                           onChange={(e) =>
@@ -919,7 +920,7 @@ export default function ModelliLavoroDialog({
                                 {v}
                               </option>
                             ))}
-                        </select>
+                        </UniformSelect>
                       </label>
                       <Numero
                         nome={"Quantità " + r.um}
@@ -928,7 +929,7 @@ export default function ModelliLavoroDialog({
                       />
                       <label>
                         Esecuzione
-                        <select
+                        <UniformSelect
                           className={stile}
                           value={r.modo}
                           onChange={(e) =>
@@ -946,7 +947,7 @@ export default function ModelliLavoroDialog({
                               {v}
                             </option>
                           ))}
-                        </select>
+                        </UniformSelect>
                       </label>
                       {r.modo !== "subappalto" && r.costo === undefined && (
                         <>

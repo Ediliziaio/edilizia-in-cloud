@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-evento — MP-EMAIL-AI-11 · Rileva appuntamento in email → bozza evento
  *
@@ -71,6 +72,7 @@ Deno.serve(async (req) => {
     const dataRif = (email.received_at || new Date().toISOString()).slice(0, 10);
     const corpo = `${email.subject || ""}\n${stripHtml(email.raw_text, email.raw_html)}`.slice(0, 5000).trim();
 
+    if (!await mailConsent(supabase, email.company_id)) return Response.json({error:"Silvio disattivato per la posta"},{status:403,headers:getCorsHeaders(req)});
     const resp = await claudeMessagesBilled({
       model: HAIKU_MODEL,
       max_tokens: 400,

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button } from "@/components/ui/button";
@@ -128,7 +129,7 @@ export function RitaglioFotoStudio({
       />
       <label className="flex items-center justify-between">
         {t("Formato")}
-        <select
+        <UniformSelect
           value={ratio}
           className="rounded border bg-background p-1"
           onChange={(e) => setRatio(+e.target.value)}
@@ -137,7 +138,7 @@ export function RitaglioFotoStudio({
           <option value={4 / 3}>4 ∶ 3</option>
           <option value={1}>1 ∶ 1</option>
           <option value={210 / 297}>A4</option>
-        </select>
+        </UniformSelect>
       </label>
       {(
         [

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
@@ -23,7 +24,7 @@ export function FvVerificaMisure({ piano, modificabile, onChange }: {
       {foto && <div><dt className="text-slate-500">{t("Foto Google Solar")}</dt><dd>{t("{valore} · {valore2} cm/pixel. La data della foto non certifica lo stato attuale del tetto.", { valore: new Date(`${foto.data}T12:00:00`).toLocaleDateString(intlCampo()), valore2: Math.round(foto.risoluzione * 100) })}</dd></div>}
     </dl>
     {modificabile && !stato.confermata && <div className="space-y-3 border-t pt-3">
-      <label className="block text-xs">{t("Fonte del confronto")}<select aria-label={t("Fonte della verifica misure")} value={fonte} className="mt-1 w-full rounded border bg-white p-2" onChange={e => setFonte(e.target.value as typeof fonte)}><option value="sopralluogo">{t("Sopralluogo")}</option><option value="rilievo">{t("Rilievo disponibile")}</option></select></label>
+      <label className="block text-xs">{t("Fonte del confronto")}<UniformSelect aria-label={t("Fonte della verifica misure")} value={fonte} className="mt-1 w-full rounded border bg-white p-2" onChange={e => setFonte(e.target.value as typeof fonte)}><option value="sopralluogo">{t("Sopralluogo")}</option><option value="rilievo">{t("Rilievo disponibile")}</option></UniformSelect></label>
       <label className="block text-xs">{t("Data del sopralluogo o rilievo")}<input aria-label={t("Data della verifica misure")} type="date" max={new Date().toLocaleDateString("en-CA")} value={data} className="mt-1 w-full rounded border p-2" onChange={e => setData(e.target.value)} /></label>
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={conferma} onChange={e => setConferma(e.target.checked)} />{t("Ho confrontato contorni, pendenze e altezza con questa fonte.")}</label>
       <Button type="button" variant="outline" className="w-full whitespace-normal" disabled={!conferma || !dataMisuraValida(data) || data > new Date().toLocaleDateString("en-CA") || stato.altezza == null} onClick={() => onChange({ ...piano, confermaMisure: { firma: improntaMisureFv(piano), fonte, data } })}>{t("Registra il confronto delle misure")}</Button>

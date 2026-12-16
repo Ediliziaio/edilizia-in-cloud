@@ -50,6 +50,7 @@ type AiQueueItem = {
 };
 
 type EmailAiCommandCenterProps = {
+  accountId?: string;
   companyIdOverride?: string | null;
   onSelectThread: (threadId: string) => void;
   onFilterCategory: (category: EmailSmartCategory | undefined) => void;
@@ -162,7 +163,7 @@ function compactRows(rows: RawEmailRow[]): AiQueueItem[] {
 }
 
 export function EmailAiCommandCenter({
-  companyIdOverride,
+  accountId, companyIdOverride,
   onSelectThread,
   onFilterCategory,
 }: EmailAiCommandCenterProps) {
@@ -173,13 +174,13 @@ export function EmailAiCommandCenter({
   const queryClient = useQueryClient();
 
   const { data = [], error, isError, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["email-ai-command-center", userId, companyId],
+    queryKey: ["email-ai-command-center", userId, companyId, accountId],
     enabled: !!userId && !!companyId,
     staleTime: 30_000,
     refetchInterval: 60_000,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
+      const request = (supabase as any)
         .from("v_my_email_inbox")
         .select("id, thread_id, subject, from_email, from_name, preview, received_at, attachments, is_read, is_trashed, ai_category, ai_priority, ai_summary")
         .eq("user_id", userId!)
@@ -188,6 +189,7 @@ export function EmailAiCommandCenter({
         .not("thread_id", "is", null)
         .order("received_at", { ascending: false })
         .limit(180);
+      const {data,error} = await (accountId ? request.eq("oauth_connection_id",accountId) : request);
       if (error) throw error;
       return (data ?? []) as RawEmailRow[];
     },
@@ -198,6 +200,7 @@ export function EmailAiCommandCenter({
       const { data, error } = await supabase.functions.invoke("email-ai-assistant", {
         body: {
           action: "triage_inbox",
+          oauth_connection_id: accountId,
           company_id: companyId,
           limit: 50,
         },
@@ -249,6 +252,7 @@ export function EmailAiCommandCenter({
         tabIndex={0}
         onClick={() => setExpanded((current) => !current)}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             setExpanded((current) => !current);
@@ -257,7 +261,7 @@ export function EmailAiCommandCenter({
         className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left"
         aria-expanded={showBody}
         aria-controls="email-ai-command-body"
-        title={t("Priorità trovate da Silvio")}
+        title={t("Regola automatica")}
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0 text-orange-600" />
         <p className="min-w-0 flex-1 truncate text-xs text-orange-950">
@@ -277,7 +281,7 @@ export function EmailAiCommandCenter({
           className="h-7 shrink-0 gap-1 px-2 text-xs text-orange-700 hover:bg-orange-100"
           onClick={(e) => { e.stopPropagation(); triageInbox.mutate(); }}
           disabled={triageInbox.isPending}
-          title={t("Smista le email recenti con AI")}
+          title={t("Smista le email recenti con regole, senza AI")}
         >
           {triageInbox.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
           {t("Smista")}

@@ -180,184 +180,6 @@ function isEmptyArray(value: unknown) {
   return Array.isArray(value) && value.length === 0;
 }
 
-type TemplateQualityLevel = "ok" | "warning" | "critical";
-
-interface TemplateQualityItem {
-  level: TemplateQualityLevel;
-  title: string;
-  detail: string;
-  section?: string;
-}
-
-function plainText(value: unknown): string {
-  return String(value ?? "")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function hasReadableText(value: unknown, minLength = 8): boolean {
-  return plainText(value).length >= minLength;
-}
-
-function isReviewDraft(value: unknown): boolean {
-  return hasLegacyCopy(value, [
-    "Cliente residenziale",
-    "Cliente privato",
-    "Cliente verificato",
-    "Bozza",
-    "Da completare",
-    "testimonianza reale",
-  ]);
-}
-
-function buildTemplateQualityItems(
-  form: Partial<SrTemplatePdfRow>,
-  companyAnagrafica?: Pick<TemplateCompanyAnagrafica, "ragione_sociale" | "telefono" | "email"> | null,
-): TemplateQualityItem[] {
-  const items: TemplateQualityItem[] = [];
-  const esigenze = (form.esigenze_default ?? []) as SrEsigenza[];
-  const soluzioni = (form.soluzione_default ?? []) as SrSoluzioneItem[];
-  const percheNoi = (form.perche_noi_default ?? []) as string[];
-  const incluso = (form.incluso_default ?? []) as string[];
-  const prossimiPassi = (form.prossimi_passi_default ?? []) as string[];
-  const recensioni = (form.testimonianze_default ?? []) as SrTestimonianza[];
-  const percorso = (form.percorso_cliente as SrPercorsoCliente | null) ?? null;
-  const garanzie = (form.garanzie ?? SR_GARANZIE_DEFAULT) as SrGaranzia[];
-  const faq = (form.faq_items ?? SR_FAQ_DEFAULT) as NonNullable<SrTemplatePdfRow["faq_items"]>;
-  const ctaPassi = (form.pdf_cta_finale_passi ?? []) as string[];
-
-  const ragioneSocialeEffettiva = form.ragione_sociale || companyAnagrafica?.ragione_sociale;
-  const telefonoEffettivo = form.telefono || companyAnagrafica?.telefono;
-  const emailEffettiva = form.email || companyAnagrafica?.email;
-
-  if (!hasReadableText(ragioneSocialeEffettiva, 3)) {
-    items.push({
-      level: "warning",
-      title: "Ragione sociale mancante",
-      detail: "Aggiungi il nome azienda: rende il PDF più riconoscibile e professionale.",
-      section: "Brand",
-    });
-  }
-  if (!hasReadableText(telefonoEffettivo, 6) && !hasReadableText(emailEffettiva, 6)) {
-    items.push({
-      level: "warning",
-      title: "Contatto aziendale assente",
-      detail: "Inserisci almeno telefono o email, così il cliente sa come procedere dopo il preventivo.",
-      section: "Brand",
-    });
-  }
-  if (esigenze.filter((e) => hasReadableText(e.titolo) && hasReadableText(e.descrizione, 16)).length < 3) {
-    items.push({
-      level: "critical",
-      title: "Proposta cliente poco completa",
-      detail: "Servono almeno 3 esigenze con descrizione concreta per spiegare il problema che stai risolvendo.",
-      section: "Contenuti",
-    });
-  }
-  if (soluzioni.filter((s) => hasReadableText(s.titolo) && hasReadableText(s.descrizione, 16)).length < 3) {
-    items.push({
-      level: "critical",
-      title: "Soluzione tecnica da completare",
-      detail: "Aggiungi almeno 3 punti chiari su prodotto, posa e vantaggi della soluzione proposta.",
-      section: "Contenuti",
-    });
-  }
-  if (percheNoi.filter((v) => hasReadableText(v, 12)).length < 3) {
-    items.push({
-      level: "warning",
-      title: "Perché scegliere voi debole",
-      detail: "Inserisci almeno 3 motivi verificabili, evitando numeri non dimostrabili.",
-      section: "Contenuti",
-    });
-  }
-  if (incluso.filter((v) => hasReadableText(v, 10)).length < 4) {
-    items.push({
-      level: "warning",
-      title: "Incluso nel preventivo troppo corto",
-      detail: "Elenca almeno 4 voci incluse: rilievo, posa, assistenza, documenti o gestione cantiere.",
-      section: "Contenuti",
-    });
-  }
-  if (form.chi_siamo_attivo && (!hasReadableText(form.chi_siamo_titolo, 8) || !hasReadableText(form.chi_siamo_testo, 80))) {
-    items.push({
-      level: "critical",
-      title: "Pagina Chi siamo attiva ma incompleta",
-      detail: "Completa titolo e descrizione azienda oppure disattiva la pagina.",
-      section: "Chi siamo",
-    });
-  }
-  if (form.recensioni_attivo !== false && recensioni.length === 0) {
-    items.push({
-      level: "warning",
-      title: "Recensioni assenti",
-      detail: "Va bene così se non hai testimonianze reali. Evita recensioni inventate: puoi nascondere la pagina.",
-      section: "Dicono di noi",
-    });
-  }
-  if (recensioni.length > 0 && recensioni.some((r) => !hasReadableText(r.quote, 35) || !hasReadableText(r.autore, 2) || isReviewDraft(r))) {
-    items.push({
-      level: "critical",
-      title: "Recensioni da verificare",
-      detail: "Una o più recensioni sembrano bozze o mancano di autore/testo reale. Sistemarle prima di inviare il PDF.",
-      section: "Dicono di noi",
-    });
-  }
-  if (!percorso?.attivo || !hasReadableText(percorso?.titolo, 8) || (percorso?.fasi ?? []).filter((f) => hasReadableText(f.nome, 3) && f.step.some((s) => hasReadableText(s, 8))).length < 4) {
-    items.push({
-      level: "warning",
-      title: "Percorso cliente da rifinire",
-      detail: "Mantieni 4 fasi con step pratici: analisi, rilievo, conferma, posa/collaudo.",
-      section: "Percorso",
-    });
-  }
-  if (garanzie.filter((g) => hasReadableText(g.titolo, 5) && hasReadableText(g.descrizione, 30)).length < 4) {
-    items.push({
-      level: "warning",
-      title: "Garanzie troppo deboli",
-      detail: "Servono almeno 4 garanzie concrete: prodotto, rilievo, posa, assistenza o documenti finali.",
-      section: "Le nostre garanzie",
-    });
-  }
-  if (faq.filter((f) => hasReadableText(f.domanda, 10) && hasReadableText(f.risposta, 35)).length < 4) {
-    items.push({
-      level: "warning",
-      title: "FAQ poco utili",
-      detail: "Aggiungi almeno 4 obiezioni reali: prezzo, tempi, misure, posa, render, pagamento.",
-      section: "Domande frequenti",
-    });
-  }
-  if (!hasReadableText(form.render_disclaimer, 60)) {
-    items.push({
-      level: "critical",
-      title: "Disclaimer render mancante",
-      detail: "Il render AI deve essere chiaramente indicato come simulazione non vincolante.",
-      section: "Render",
-    });
-  }
-  if (prossimiPassi.filter((v) => hasReadableText(v, 8)).length < 3 && ctaPassi.filter((v) => hasReadableText(v, 8)).length < 3) {
-    items.push({
-      level: "warning",
-      title: "Prossimi passi poco chiari",
-      detail: "Indica cosa deve fare il cliente dopo il preventivo: dubbi, conferma, firma, acconto, ordine.",
-      section: "CTA finale",
-    });
-  }
-
-  if (items.length === 0) {
-    items.push({
-      level: "ok",
-      title: "Template pronto",
-      detail: "I contenuti principali sono completi e non risultano bozze evidenti.",
-    });
-  }
-
-  return items;
-}
-
 function normalizeSerramentiTemplateCopy(template: Partial<SrTemplatePdfRow>): {
   next: Partial<SrTemplatePdfRow>;
   changed: boolean;
@@ -453,15 +275,6 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
   // template renderizzato + dati cliente demo. Aggiornamento auto su edit
   // (debounced 300ms) — vedi SerramentiTemplatePreviewDialog.
   const [previewOpen, setPreviewOpen] = useState(false);
-  const qualityItems = useMemo(() => {
-    const items = buildTemplateQualityItems(form, companyAnagrafica);
-    if (localModule && (!form.condizioni_legali_attivo || !form.condizioni_legali_testo?.trim())) {
-      items.unshift({ level: "critical", title: tr("Condizioni dell'offerta da completare"), detail: tr("Prima dell'invio, inserisci e verifica i testi approvati dall'azienda: pagamenti, validità, inclusioni, esclusioni e condizioni applicabili."), section: "Condizioni contrattuali" });
-    }
-    return items;
-  }, [form, companyAnagrafica, !!localModule]);
-  const qualityCriticalCount = qualityItems.filter((item) => item.level === "critical").length;
-  const qualityWarningCount = qualityItems.filter((item) => item.level === "warning").length;
   useEffect(() => {
     if (localModule) return;
     if (template) {
@@ -1219,19 +1032,7 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
               {localSaved ? tr("✓ Salvato") : tr("Modello pronto · non ancora salvato")}
             </span>
           )}
-          <span
-            className={
-              "text-xs border rounded-full px-2 py-0.5 font-medium hidden lg:inline-flex items-center gap-1 " +
-              (qualityCriticalCount > 0
-                ? "bg-rose-50 text-rose-700 border-rose-200"
-                : qualityWarningCount > 0
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-emerald-50 text-emerald-700 border-emerald-200")
-            }
-          >
-            {qualityCriticalCount > 0 ? "!" : qualityWarningCount > 0 ? "!" : "✓"}
-            {tr("Qualità:")} {qualityCriticalCount > 0 ? tr("{n} da sistemare", { n: String(qualityCriticalCount ?? "") }) : qualityWarningCount > 0 ? tr("{n} avvisi", { n: String(qualityWarningCount ?? "") }) : tr("pronto")}
-          </span>
+
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {localModule && moduleDefaults && <InterventionTextPicker title={moduleDefaults.pdf_cover_eyebrow || tr("Serramenti")} choices={serramentiCopyChoices(localModule.id, moduleDefaults)} onApply={patch => { setForm(prev => ({ ...prev, ...patch })); setDirty(true); }} />}
@@ -1268,7 +1069,6 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
         </div>
       </div>
 
-      <TemplateQualityPanel items={qualityItems} />
 
       {/* ─── REFACTOR · Layout sidebar + content ─────────────────────────
           Sostituisce lo scroll infinito mono-pagina con una UI app-like:
@@ -2759,92 +2559,6 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
     </div>
   );
 }
-
-function TemplateQualityPanel({ items }: { items: TemplateQualityItem[] }) {
-  const t = useT();
-  const critical = items.filter((item) => item.level === "critical");
-  const warnings = items.filter((item) => item.level === "warning");
-  const isReady = critical.length === 0 && warnings.length === 0;
-  const visibleItems = isReady ? items : [...critical, ...warnings].slice(0, 5);
-
-  return (
-    <div
-      className={
-        "rounded-lg border p-3 shadow-sm " +
-        (isReady
-          ? "border-emerald-200 bg-emerald-50/70"
-          : critical.length > 0
-            ? "border-rose-200 bg-rose-50/70"
-            : "border-amber-200 bg-amber-50/70")
-      }
-    >
-      <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-        <div className="flex items-start gap-2 min-w-0">
-          <div
-            className={
-              "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border " +
-              (isReady
-                ? "border-emerald-200 bg-white text-emerald-700"
-                : critical.length > 0
-                  ? "border-rose-200 bg-white text-rose-700"
-                  : "border-amber-200 bg-white text-amber-700")
-            }
-          >
-            {isReady ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-slate-900">{t("Controllo qualità template")}</p>
-              <Badge variant="outline" className={isReady ? "border-emerald-300 text-emerald-700" : critical.length > 0 ? "border-rose-300 text-rose-700" : "border-amber-300 text-amber-700"}>
-                {isReady ? t("Pronto") : t("{n} errori · {n2} avvisi", { n: critical.length, n2: warnings.length })}
-              </Badge>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-600">
-              {isReady
-                ? t("I blocchi principali sono compilati e non risultano bozze evidenti.")
-                : t("Prima di inviare un preventivo, controlla questi punti: non bloccano il lavoro, ma evitano PDF generici o poco credibili.")}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {!isReady && (
-        <div className="mt-3 grid gap-2 md:grid-cols-2">
-          {visibleItems.map((item) => (
-            <div
-              key={`${item.level}-${item.section ?? "generale"}-${item.title}`}
-              className="rounded-md border border-white/80 bg-white/75 px-3 py-2"
-            >
-              <div className="flex items-start gap-2">
-                <span className={item.level === "critical" ? "mt-0.5 text-rose-600" : "mt-0.5 text-amber-600"}>
-                  {item.level === "critical" ? "●" : "•"}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-xs font-semibold text-slate-900">{t(item.title)}</p>
-                    {item.section && (
-                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                        {t(item.section)}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{t(item.detail)}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-          {[...critical, ...warnings].length > visibleItems.length && (
-            <div className="rounded-md border border-white/80 bg-white/60 px-3 py-2 text-[11px] text-slate-600">{t("+ {n} altri punti da controllare nelle sezioni laterali.", { n: [...critical, ...warnings].length - visibleItems.length })}</div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── SectionHeader ───────────────────────────────────────────────────────────
-// Helper visivo che divide l'editor in macro-sezioni numerate. Aiuta l'utente
-// a orientarsi su una pagina che altrimenti sembrerebbe un muro di SrCard.
 
 function SectionHeader({
   title, description, number,

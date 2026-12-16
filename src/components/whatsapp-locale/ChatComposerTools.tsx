@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {CalendarClock,Sparkles} from "lucide-react";
@@ -51,9 +52,9 @@ export function ChatComposerTools({mode,setMode,companyId,text,last,busy,apply,s
     <p>Solo testo per {to}. Scegli l’ora del dispositivo. La consegna rispetta la fascia 08–20 di Roma e le autorizzazioni.</p>
     <div className="flex flex-wrap gap-2">
      <input className="rounded border bg-background p-1" aria-label="Data e ora" type="datetime-local" value={date} disabled={busy} onChange={e=>{setDate(e.target.value);setError("")}}/>
-     <select className="rounded border bg-background p-1" aria-label="Finalità" value={purpose} disabled={busy} onChange={e=>setPurpose(e.target.value)}>
+     <UniformSelect className="rounded border bg-background p-1" aria-label="Finalità" value={purpose} disabled={busy} onChange={e=>setPurpose(e.target.value)}>
        <option value="">Scegli finalità</option><option value="transactional">Operativa</option><option value="marketing">Marketing</option>
-     </select>
+     </UniformSelect>
      <Button size="sm" disabled={busy||!date||!purpose||!text.trim()||text.length>4096} onClick={()=>{
        if(!Number.isFinite(at)||at<=Date.now()||at>Date.now()+365*86400000){setError("Scegli una data futura entro 365 giorni.");return}
        void schedule({at:new Date(at).toISOString(),purpose});

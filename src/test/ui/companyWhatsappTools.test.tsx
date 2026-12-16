@@ -1,3 +1,5 @@
+import { setupRadixMenus, scegliNelMenu } from "../helpers/radixMenus";
+setupRadixMenus();
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {it,expect,vi,afterEach} from "vitest";
 import {ChatComposerTools} from "@/components/whatsapp-locale/ChatComposerTools";
@@ -16,12 +18,12 @@ it("presenta una proposta AI senza trasmettere la chat quando esiste una bozza",
  expect(screen.queryByText("Usa nella bozza")).toBeNull();
  expect(args.schedule).not.toHaveBeenCalled();
 });
-it("richiede una data futura e una finalità",()=>{
+it("richiede una data futura e una finalità",async ()=>{
  render(<ChatComposerTools {...args} mode="schedule"/>);
  const save=screen.getByText("Conferma programmazione");
  expect(save).toBeDisabled();
  fireEvent.change(screen.getByLabelText("Data e ora"),{target:{value:"2001-01-01T10:00"}});
- fireEvent.change(screen.getByLabelText("Finalità"),{target:{value:"marketing"}});
+ await scegliNelMenu("Finalità", /Marketing/);
  fireEvent.click(save);
  expect(screen.getByRole("alert")).toBeVisible();
  expect(args.schedule).not.toHaveBeenCalled();

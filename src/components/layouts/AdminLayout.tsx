@@ -755,6 +755,7 @@ export function AdminLayout() {
   // utenti, notifiche di piattaforma né l'assistente con i dati di tutte le aziende.
   const soloCrm = role === "platform_callcenter";
   const soloSuperAdmin = role === "super_admin";
+  const isMailbox = /^\/admin\/email\/?$/.test(location.pathname);
   const isSettingsRoute = location.pathname.startsWith("/admin/impostazioni");
   useEffect(() => {
     if (isSettingsRoute) return;
@@ -785,7 +786,7 @@ export function AdminLayout() {
         {/* Settings sub-navigation on mobile */}
         {isSettingsRoute && <AdminMobileSettingsNav />}
 
-        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-28 bg-muted/30">
+        <main className={isMailbox ? "flex-1 min-h-0 overflow-hidden pb-28 bg-muted/30" : "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-28 bg-muted/30"}>
           <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
             <Outlet />
           </ErrorBoundary>
@@ -820,7 +821,7 @@ export function AdminLayout() {
               {soloSuperAdmin && <QuickLoginPopover />}
             </div>
           </header>
-          <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6 bg-muted/30">
+          <main className={isMailbox ? "flex-1 min-h-0 overflow-hidden p-0 bg-muted/30" : "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6 bg-muted/30"}>
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               <Outlet />
             </ErrorBoundary>

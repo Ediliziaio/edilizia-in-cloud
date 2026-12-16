@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,7 @@ export function CampiViaggioRapportino({ valore, quantitaInKm, onChange, orderId
       {CAMPI_TESTO_VIAGGIO.map(([key, label]) => key === "mezzo" && stradali.length > 0 ? (
         <label key={key} className="space-y-1">
           <span>{t("Mezzo")}</span>
-          <select className="h-8 w-full rounded-md border bg-background px-2 text-sm" aria-label={t("Mezzo del viaggio")}
+          <UniformSelect className="h-8 w-full rounded-md border bg-background px-2 text-sm" aria-label={t("Mezzo del viaggio")}
             value={scelto ? scelto.id : aMano ? "altro" : ""}
             onChange={(e) => {
               const m = stradali.find((x) => x.id === e.target.value);
@@ -65,7 +66,7 @@ export function CampiViaggioRapportino({ valore, quantitaInKm, onChange, orderId
             <option value="">{t("Scegli il mezzo")}</option>
             {stradali.map((m) => <option key={m.id} value={m.id}>{[m.nome, m.targa].filter(Boolean).join(" · ")}</option>)}
             <option value="altro">{t("Altro (scrivi)")}</option>
-          </select>
+          </UniformSelect>
           {!scelto && aMano && (
             <Input className="h-8 text-sm" aria-label={t("Mezzo o targa")} placeholder={t("Mezzo o targa")} value={valore.mezzo ?? ""}
               onChange={(e) => onChange({ ...valore, mezzo: e.target.value })} />

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -64,11 +65,11 @@ export function ScritturaChiusuraCassa({ companyId, gruppo, valori, onClose }: {
             <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto]" key={r.id}>
               <div className="space-y-1">
                 <Label htmlFor={`cassa-conto-${r.id}`}>{t(r.nome)}</Label>
-                <select id={`cassa-conto-${r.id}`} className={campoSelect} value={conti[r.id] ?? ""} disabled={annuario.isLoading || registra.isPending}
+                <UniformSelect id={`cassa-conto-${r.id}`} className={campoSelect} value={conti[r.id] ?? ""} disabled={annuario.isLoading || registra.isPending}
                   onChange={(e) => setConti((c) => ({ ...c, [r.id]: e.target.value }))}>
                   <option value="">{t("Scegli il conto")}</option>
                   {annuario.data?.filter((c) => c.natura === r.natura).map((c) => <option key={c.id} value={c.id}>{c.codice} · {c.descrizione}</option>)}
-                </select>
+                </UniformSelect>
               </div>
               <p className="pb-2 text-sm tabular-nums">{t(r.lato)} {formatCurrency(valori[r.id])}</p>
             </div>
@@ -116,11 +117,11 @@ function ContiPos({ companyId, commissioni, conti, onChange, disabled }: {
       {campi.map(({ id, label, natura }) => (
         <label className="space-y-1 text-sm" key={id}>
           <span>{label}</span>
-          <select className={campoSelect} disabled={q.isLoading || disabled}
+          <UniformSelect className={campoSelect} disabled={q.isLoading || disabled}
             value={conti[id as keyof ContiAccredito]} onChange={(e) => onChange({ ...conti, [id]: e.target.value })}>
             <option value="">{t("Scegli il conto")}</option>
             {q.data?.filter((c) => c.natura === natura).map((c) => <option key={c.id} value={c.id}>{c.codice} · {c.descrizione}</option>)}
-          </select>
+          </UniformSelect>
         </label>
       ))}
       {q.isError && <p role="alert" className="text-sm text-destructive">{t("Piano dei conti non disponibile.")} <button className="underline" onClick={() => void q.refetch()}>{t("Riprova")}</button></p>}
@@ -196,13 +197,13 @@ export function AbbinaAccreditoCassa({ companyId, gruppi, onClose, onFatto }: {
             {commissioneValida && candidati.data?.length > 0 && (
               <div className="space-y-1">
                 <Label htmlFor="cassa-pos-accredito">{t("Accredito da abbinare")}</Label>
-                <select id="cassa-pos-accredito" className={campoSelect} value={movimento} disabled={abbina.isPending}
+                <UniformSelect id="cassa-pos-accredito" className={campoSelect} value={movimento} disabled={abbina.isPending}
                   onChange={(e) => { setMovimento(e.target.value); setConti(contiVuoti); }}>
                   <option value="">{t("Scegli conto e movimento")}</option>
                   {candidati.data.map((c) => <option key={c.id} value={c.id}>
                     {c.conto} · {formatDateShort(c.giorno)} · {c.descrizione || t("Accredito")}
                   </option>)}
-                </select>
+                </UniformSelect>
               </div>
             )}
             {contabilizza && valido && <ContiPos companyId={companyId} commissioni={commissione ?? 0} conti={conti}

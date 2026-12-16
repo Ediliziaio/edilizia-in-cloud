@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Passo «Documento» del preventivo con computo (29/10/2026, sul modello di
  * Hausme): si sceglie il documento, quali sezioni escono, quali capitoli, le
@@ -94,12 +95,12 @@ export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSost
         {bozza.progettoNelPdf === "fascicolo" && <p className="break-words text-xs text-muted-foreground">{tr("Tavole, stanze, serramenti, impianti, materiali e render disponibili.")}</p>}
         {bozza.allegati.some(a => a.includi) && <p className="text-xs text-muted-foreground">{tr("Le foto e i file selezionati nel passo Progetto si aggiungono a parte.")}</p>}
       </div>
-      <select id="computo-progetto-nel-pdf" className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={bozza.progettoNelPdf}
+      <UniformSelect id="computo-progetto-nel-pdf" className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={bozza.progettoNelPdf}
         disabled={disabilitato} onChange={e => onChange({ progettoNelPdf: e.target.value as BozzaComputo["progettoNelPdf"] })}>
         <option value="nessuno">{tr("Solo computo")}</option>
         <option value="tavola">{tr("Aggiungi la tavola")}</option>
         <option value="fascicolo">{tr("Aggiungi il fascicolo di progetto")}</option>
-      </select>
+      </UniformSelect>
     </section>}
 
     <div className="grid items-start gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))" }}>

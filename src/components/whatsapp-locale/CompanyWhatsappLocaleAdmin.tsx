@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { CompanyWhatsappSuppressionAdmin } from "./CompanyWhatsappSuppressionAdmin";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -395,7 +396,7 @@ export function CompanyWhatsappLocaleMonitor() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Label>
-            Azienda<select
+            Azienda<UniformSelect
               aria-label="Filtra azienda"
               className="mt-1 w-full rounded border bg-background p-2"
               value={company}
@@ -405,10 +406,10 @@ export function CompanyWhatsappLocaleMonitor() {
               {(data?.companies ?? []).map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-            </select>
+            </UniformSelect>
           </Label>
           <Label>
-            Stato<select
+            Stato<UniformSelect
               aria-label="Filtra stato"
               className="mt-1 w-full rounded border bg-background p-2"
               value={state}
@@ -418,7 +419,7 @@ export function CompanyWhatsappLocaleMonitor() {
               {Object.entries(stateLabels).map(([v, label]) => (
                 <option key={v} value={v}>{label}</option>
               ))}
-            </select>
+            </UniformSelect>
           </Label>
           <Label>
             Dal<Input

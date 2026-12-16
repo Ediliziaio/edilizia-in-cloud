@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { getAdminRevenueBreakdown } from "@/lib/adminRevenue";
+import { getAdminRevenueBreakdown, ADMIN_REVENUE_COMPANY_SELECT, applyPlanPriceOverride, type AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 
 export interface SaasMetrics {
   arpu: number; // €/mese
@@ -26,7 +26,7 @@ export interface CacInput {
 export function useSaasMetrics() {
   const queryClient = useQueryClient();
 
-  const { data: cacInputs, isLoading: isLoadingCac } = useQuery({
+  const { data: cacInputs, isLoading: isLoadingCac, isError: cacError } = useQuery({
     queryKey: ["cac-inputs"],
     staleTime: 5 * 60 * 1_000, // dati finanziari: 5 min di cache — cambiano raramente
     queryFn: async (): Promise<CacInput[]> => {
@@ -45,23 +45,24 @@ export function useSaasMetrics() {
   // NB: la vecchia tabella `mrr_snapshots` non esiste → la query falliva sempre e
   // MRR/ARPU finivano a 0. Ora usiamo getAdminRevenueBreakdown (stessa fonte della
   // Revenue Dashboard) sui dati companies+piani già caricati qui.
-  const { data: churnData, isLoading: isLoadingChurn } = useQuery({
+  const { data: churnData, isLoading: isLoadingChurn, isError: churnError } = useQuery({
     queryKey: ["saas-churn-mrr"],
     staleTime: 5 * 60 * 1_000,
     queryFn: async () => {
       // Cancellazioni ultimi 30 giorni (webhook Stripe + varianti legacy).
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      const { count: cancellazioni } = await supabase
+      const { count: cancellazioni, error: logsError } = await supabase
         .from("subscription_logs")
         .select("id", { count: "exact", head: true })
         .in("event_type", ["cancelled", "canceled", "subscription_canceled"])
         .gte("created_at", thirtyDaysAgo.toISOString());
-      const { data: companies } = await supabase
-        .from("companies")
-        .select("id, status, payment_method, stripe_customer_id, stripe_subscription_status, is_platform_admin_company, subscription_plans:subscription_plan_id(price_monthly, price_yearly)")
-        .eq("is_platform_admin_company", false);
-      const breakdown = getAdminRevenueBreakdown(companies ?? []);
+      if (logsError || cancellazioni == null) throw new Error("Registro cancellazioni non disponibile");
+      const { data: companies, count, error } = await supabase.from("companies")
+        .select(ADMIN_REVENUE_COMPANY_SELECT, {count:"exact"})
+        .eq("is_platform_admin_company", false).is("deleted_at", null);
+      if (error || count !== companies?.length) throw new Error("Elenco aziende incompleto");
+      const breakdown = getAdminRevenueBreakdown(applyPlanPriceOverride(companies as AdminRevenueCompanyLike[]));
       return {
         cancellazioni: cancellazioni ?? 0,
         payingCount: breakdown.payingCompanies,
@@ -108,6 +109,7 @@ export function useSaasMetrics() {
 
   return {
     metrics,
+    isError: cacError || churnError,
     cacInputs: cacInputs ?? [],
     isLoading: isLoadingCac || isLoadingChurn,
     salvaInputCac,

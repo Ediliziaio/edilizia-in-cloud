@@ -115,6 +115,7 @@ interface TaskDialogProps {
   onOpenChange: (open: boolean) => void;
   task?: TaskData | null;
   onSaved: () => void;
+  defaultTitle?: string;
   defaultCategory?: string;
   defaultOrderId?: string;
   defaultStockItemId?: string;
@@ -271,6 +272,7 @@ function TaskEditor({
   onOpenChange,
   task: sourceTask,
   onSaved,
+  defaultTitle,
   defaultCategory,
   defaultOrderId,
   defaultStockItemId,
@@ -303,7 +305,7 @@ function TaskEditor({
   } = usePermissions();
   const isMobile = useIsMobile();
 
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task?.title ?? defaultTitle ?? "");
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [status, setStatus] = useState(task?.status || "da_fare");
   const [priority, setPriority] = useState(task?.priority || "normale");

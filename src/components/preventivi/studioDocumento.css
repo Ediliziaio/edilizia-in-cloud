@@ -183,3 +183,59 @@
   .studio-comparison fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .studio-comparison fieldset > button { grid-column: 2; justify-self: end; }
 }
+
+/* Fotovoltaico: indice temporaneo sopra i campi, anteprima sempre affiancata. */
+@media (min-width: 1024px) {
+  .studio-doc[data-fv] > .studio-tools {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .studio-doc[data-fv] [data-page-trigger] {
+    background: #193958;
+    color: white;
+  }
+  .studio-doc[data-fv][data-side-preview] [data-template-workspace] > div:has(> [data-template-preview]) {
+    grid-template-columns: 0 minmax(0, 1fr) clamp(270px, var(--preview), 48%);
+    column-gap: 0;
+  }
+  .studio-doc[data-fv] [data-template-preview] { padding-left: 14px; }
+  .studio-doc[data-fv] [data-template-navigation] {
+    width: min(320px, 85vw);
+    z-index: 16;
+    top: var(--studio-top, 112px);
+    border-radius: 12px;
+    box-shadow: 0 12px 36px #152c4830;
+  }
+  .studio-doc[data-fv] [data-template-navigation] nav {
+    max-height: min(65dvh, 620px);
+    overscroll-behavior: contain;
+  }
+  .studio-doc[data-fv] [data-template-content] { container-type: inline-size; }
+  @container (max-width: 740px) {
+    .studio-doc[data-fv] [data-template-content] .grid-cols-12 > .col-span-12 { grid-column: span 12; }
+    .studio-doc[data-fv] [data-template-content] .grid-cols-12 > [class*="md:col-span-3"] { grid-column: span 6; }
+    .studio-doc[data-fv] [data-template-content] :is(.md\:grid-cols-3,.lg\:grid-cols-3,.md\:grid-cols-4) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (max-width: 470px) {
+    .studio-doc[data-fv] [data-template-content] :is(.md\:grid-cols-2,.lg\:grid-cols-2,.md\:grid-cols-3,.lg\:grid-cols-3) { grid-template-columns: minmax(0,1fr); }
+  }
+}
+
+.studio-doc[data-fv] [data-template-content] .ProseMirror {
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 12px;
+}
+.studio-doc[data-fv] [data-template-content] .ProseMirror :is(p,li) {
+  font-size: inherit;
+  line-height: inherit;
+  margin-block: .35em;
+}
+.studio-doc[data-fv] [data-template-content] .ProseMirror :is(h1,h2,h3) {
+  font-size: 1.14em;
+  line-height: 1.35;
+  margin-block: .6em;
+}

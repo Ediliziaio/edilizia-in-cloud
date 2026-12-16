@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-digest — MP-EMAIL-AI-14 · "La tua giornata" (brief intelligente)
  *
@@ -71,6 +72,7 @@ Deno.serve(async (req) => {
     // serve sia all'addebito della chiamata AI sia al log del digest.
     const companyId = ((priorita as any[])?.[0]?.company_id) ?? ((scadenze as any[])?.[0]?.company_id) ?? body.company_id ?? null;
 
+    if (!await mailConsent(supabase,companyId,true) || [...(priorita??[]),...(scadenze??[])].some(r=>r.company_id!==companyId)) return json({error:"Riepiloghi automatici disattivati"},403,cors);
     let digest: any = { titolo: "La tua giornata", righe: ["Nessuna urgenza: casella sotto controllo."] };
     if (((priorita as any[])?.length || 0) > 0 || ((scadenze as any[])?.length || 0) > 0) {
         const resp = await claudeMessagesBilled({

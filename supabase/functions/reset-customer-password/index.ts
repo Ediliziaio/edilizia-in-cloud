@@ -114,6 +114,7 @@ Deno.serve(conMetriche("reset-customer-password", async (req) => {
     // Use secure password generator instead of Math.random()
     const finalPassword = newPassword || generateSecurePassword(12);
 
+    if (!targetProfile.email?.trim()) throw new Error("Email non disponibile");
     const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
       targetUserId,
       { password: finalPassword }
@@ -165,7 +166,14 @@ Deno.serve(conMetriche("reset-customer-password", async (req) => {
             metadata:     { target_user_id: targetUserId, fallback_stream: true },
           });
         }
+        await supabaseAdmin.from("admin_audit_log").insert({
+          user_id: caller.id,target_type:"user",target_id:targetUserId,
+          action:result.ok?"reset_email_accepted":"reset_email_failed",
+        });
       } catch (emailErr) {
+        await supabaseAdmin.from("admin_audit_log").insert({
+          user_id:caller.id,target_type:"user",target_id:targetUserId,action:"reset_email_failed",
+        });
         console.error("Failed to send password reset email:", emailErr);
       }
     }
@@ -198,8 +206,8 @@ Deno.serve(conMetriche("reset-customer-password", async (req) => {
 
     return jsonResponse({
       success: true,
-      message: "Password reset successfully. The customer will receive the new password via email.",
-      passwordSentByEmail: true,
+      message: "Password reset. Email delivery not confirmed.",
+      emailStatus: "pending",
       customer: {
         id: targetProfile.id,
         email: targetProfile.email,

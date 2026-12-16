@@ -1,12 +1,6 @@
-import { changeFormControl } from "@/test/helpers/changeFormControl";
+import { economicsCsv } from "@/lib/companyEconomics";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  render,
-  screen,
-  cleanup,
-  fireEvent,
-  within,
-} from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { CompanyEconomicsTab } from "@/components/admin/company/CompanyEconomicsTab";
 import type { EconomicsReport } from "@/lib/companyEconomics";
 const state = vi.hoisted(() => ({
@@ -104,37 +98,25 @@ describe("Scheda economia azienda", () => {
     );
     expect(screen.queryByText("0,00 €")).not.toBeInTheDocument();
   });
-  it("mostra email non misurate, margine parziale e previsione separata", () => {
+  it("mostra email non misurate e margine parziale", () => {
     state.data = data;
     render(<CompanyEconomicsTab companyId="a" />);
     expect(screen.getByText("Non misurato")).toBeInTheDocument();
     expect(screen.getByText("Il margine è provvisorio")).toBeInTheDocument();
     expect(
-      screen.getByRole("columnheader", { name: "Previsione ciclo" }),
-    ).toBeInTheDocument();
-    expect(
       screen.getByText("4 costi da verificare nell’azienda"),
     ).toBeInTheDocument();
   });
-  it("cerca aziende senza cambiare il riparto e ordina il confronto", () => {
+  it("isola scheda ed export mantenendo il riparto globale", () => {
     state.data = data;
-    render(<CompanyEconomicsTab companyId="a" />);
-    changeFormControl(
-      screen.getByRole("textbox", {
-        name: "Cerca azienda nel confronto economico",
-      }),
-      { target: { value: "pagante" } },
-    );
-    expect(screen.getByText("1 di 2 aziende")).toBeInTheDocument();
-    expect(screen.getAllByText("1/2").length).toBeGreaterThan(0);
-    changeFormControl(screen.getByLabelText("Ordina confronto economico"), {
-      target: { value: "margin" },
-    });
-    expect(
-      within(
-        screen.getByRole("table", { name: "Costi e margine per ogni azienda" }),
-      ).getByText("Cliente pagante"),
-    ).toBeInTheDocument();
+    const { rerender } = render(<CompanyEconomicsTab companyId="a" />);
+    expect(screen.queryByText(/Cliente pagante/)).toBeNull();
+    expect(screen.getByText(/1\/2 dei costi/)).toBeInTheDocument();
+    expect(economicsCsv(data, "a")).toContain("Bagni Milano");
+    expect(economicsCsv(data, "a")).not.toContain("Cliente pagante");
+    rerender(<CompanyEconomicsTab companyId="b" />);
+    expect(screen.queryByText(/Bagni Milano/)).toBeNull();
+    expect(screen.getByText(/Cliente pagante/)).toBeInTheDocument();
   });
   it("una nuova azienda non eredita il margine di un’altra", () => {
     state.data = data;

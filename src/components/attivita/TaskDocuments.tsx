@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -159,7 +160,7 @@ export function TaskContext({
           {allowed.length > 0 && (
             <label className="block">
               Documento di origine
-              <select
+              <UniformSelect
                 className={css}
                 value={kind}
                 onChange={(e) => {
@@ -174,7 +175,7 @@ export function TaskContext({
                     {l}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
           )}
           {kind && (
@@ -186,7 +187,7 @@ export function TaskContext({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <select
+              <UniformSelect
                 aria-label="Scegli documento"
                 className={css}
                 value={values.source_id || ""}
@@ -215,7 +216,7 @@ export function TaskContext({
                     {d.label}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </>
           )}
         </>

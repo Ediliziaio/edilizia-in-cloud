@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,10 +55,10 @@ export function StanzaGuidata({ prima, chiudi, aggiungi, tipoIniziale, errore }:
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="pl-tipo">{t("Che stanza è")}</Label>
-            <select id="pl-tipo" value={tipo} onChange={e => setTipo(e.target.value as Destinazione)}
+            <UniformSelect id="pl-tipo" value={tipo} onChange={e => setTipo(e.target.value as Destinazione)}
               className="h-10 w-full rounded-md border bg-background px-2 text-sm">
               {DESTINAZIONI.map(d => <option key={d.valore} value={d.valore}>{t(d.etichetta)}</option>)}
-            </select>
+            </UniformSelect>
           </div>
           <div className="space-y-1">
             <Label htmlFor="pl-nome">{t("Nome (facoltativo)")}</Label>

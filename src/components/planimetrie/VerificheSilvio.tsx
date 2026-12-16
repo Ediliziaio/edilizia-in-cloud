@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { eSpecialista, SPECIALISTI, type VerificaSilvio } from "../../../shared/planimetrie/coordinamentoSilvio.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { useMemoriaSilvio } from "@/lib/planimetrie/useMemoriaSilvio";
@@ -19,13 +20,13 @@ export function VerificheSilvio({ verifiche, memoria }: Props) {
     </ul>
     {memoria.disponibile && <label className="block">
       {t("Da ricontrollare nelle prossime richieste di questo progetto")}
-      <select className="mt-1 block max-w-full rounded border bg-background p-1"
+      <UniformSelect className="mt-1 block max-w-full rounded border bg-background p-1"
         value={memoria.richiamo ?? ""}
         onChange={e => memoria.modificaRichiamo(eSpecialista(e.target.value) ? e.target.value : undefined)}>
         <option value="">{t("Scelta automatica")}</option>
         {Object.entries(SPECIALISTI).filter(([id]) => id !== "ambienti").map(([id, nome]) =>
           <option key={id} value={id}>{t(nome)}</option>)}
-      </select>
+      </UniformSelect>
     </label>}
   </details>;
 }

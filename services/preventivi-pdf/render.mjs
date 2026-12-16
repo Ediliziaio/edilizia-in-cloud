@@ -33,15 +33,6 @@ export async function renderOriginalHtml(html, { assetBaseUrl, allowedOrigins, s
       pages: document.querySelectorAll(".page").length,
       broken: [...document.images].some(img => img.src && (!img.complete || !img.naturalWidth)),
       mappaGoogleDaCaricare: !!document.querySelector("[data-fv-google-pdf]:not([data-fv-google-ready])"),
-      // Match the app's insertion point without changing any original page.
-      allegatiPrimaDi: (() => {
-        const pages = [...document.querySelectorAll(".page")];
-        for (const anchor of ["Condizioni generali di contratto", "Per accettazione", "Modulo di recesso", "Diritto di recesso"]) {
-          const i = pages.findIndex(p => p.textContent.includes(anchor));
-          if (i !== -1) return i;
-        }
-        return pages.length;
-      })(),
     }));
     if (layout.mappaGoogleDaCaricare) throw new Error("La vista Google richiede un renderer che carichi Maps JavaScript. Il PDF incompleto non viene congelato per la firma.");
     if (failures.length || layout.broken) throw new Error("Immagini o caratteri del preventivo non disponibili. Riprova la generazione.");
@@ -49,7 +40,7 @@ export async function renderOriginalHtml(html, { assetBaseUrl, allowedOrigins, s
     const pdf = await PDFDocument.load(bytes);
     if (!layout.pages || pdf.getPageCount() !== layout.pages) throw new Error("Il numero di pagine del PDF non coincide con il preventivo.");
     if (schede.length) {
-      let position = layout.allegatiPrimaDi;
+      let position = pdf.getPageCount();
       let totalBytes = bytes.length;
       for (const href of [...new Set(schede)]) {
         const url = new URL(href, assetBaseUrl);

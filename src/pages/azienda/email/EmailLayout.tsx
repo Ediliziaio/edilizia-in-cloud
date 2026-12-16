@@ -1,3 +1,4 @@
+import {PlannedMail} from "./components/PlannedMail";
 /**
  * EmailLayout — client email 3-pane
  *
@@ -23,6 +24,7 @@ import { EmailAiCommandCenter } from "./components/EmailAiCommandCenter";
 // EmailConnectionHealthPanel rimosso dalla center column 2026-05-26 → manteniamo
 // solo il TIPO `EmailConnectionHealth` perché esteso da EmailConnectionSummary (r.77).
 import { type EmailConnectionHealth } from "./components/EmailConnectionHealthPanel";
+import { EmailDraftList } from "./components/EmailDraftList";
 import { EmailList } from "./components/EmailList";
 import { EmailViewer } from "./components/EmailViewer";
 import { EmailComposeDialog, type ComposeContext } from "./components/EmailComposeDialog";
@@ -123,8 +125,14 @@ export function EmailLayout({
   const [composeContext, setComposeContext] = useState<ComposeContext>({ mode: "new" });
 
   const openCompose = useCallback((ctx: ComposeContext) => {
-    setComposeContext(ctx);
+    setComposeContext({ ...ctx, mailboxSettings:settingsPath,
+      initialAccountId: ctx.initialAccountId ?? filter.accountId });
+
     setComposeOpen(true);
+  }, [filter.accountId,settingsPath]);
+
+  const handleSearch = useCallback((q: SearchQuery | null) => {
+    setFilter(f => (f.search?.raw ?? "") === (q?.raw ?? "") ? f : {...f, search:q});
   }, []);
 
   const applyFilter = useCallback((next: EmailFilter | ((current: EmailFilter) => EmailFilter)) => {
@@ -136,6 +144,7 @@ export function EmailLayout({
   const userId = user?.id;
   const companyId = companyIdOverride ?? effectiveCompany?.id;
   const qc = useQueryClient();
+  const isDrafts = filter.folder.type === "system" && filter.folder.key === "drafts";
 
   // Manual sync — invoca email-poll-inbox (function pubblica con x-cron-secret)
   // e invalida le query email per refetch immediato.
@@ -158,7 +167,9 @@ export function EmailLayout({
       void qc.invalidateQueries({ queryKey: ["email-threads"] });
       void qc.invalidateQueries({ queryKey: ["email-folder-counts"] });
       void qc.invalidateQueries({ queryKey: ["email-oauth-connections"] });
-      void qc.invalidateQueries({ queryKey: ["email-client-connections"] });
+      void qc.invalidateQueries({ queryKey: ["email-client-connections",userId,companyId] });
+      if (selectedThreadId) void qc.invalidateQueries({queryKey:["email-thread-messages",selectedThreadId]});
+      void qc.invalidateQueries({ queryKey: ["email-ai-command-center",userId,companyId] });
 
       const stored = data?.emails_stored ?? 0;
       const checked = data?.connections_checked ?? 0;
@@ -197,23 +208,43 @@ export function EmailLayout({
     onError: (e) => toast.error(t("Errore sync"), { description: String(e) }),
   });
 
-  useEffect(() => {
-    if (queryCustomerEmail) {
+  const [lastRoute,setLastRoute] = useState({queryCustomerEmail,queryThreadId});
+  if (queryCustomerEmail !== lastRoute.queryCustomerEmail || queryThreadId !== lastRoute.queryThreadId) {
+    setLastRoute({queryCustomerEmail,queryThreadId});
+    if (queryCustomerEmail !== lastRoute.queryCustomerEmail) {
       setFilter((current) => {
         if (current.search?.raw === queryCustomerEmail) return current;
         return {
           ...current,
           folder: { type: "system", key: "inbox" },
-          search: { raw: queryCustomerEmail, text: queryCustomerEmail },
+          search: queryCustomerEmail ? { raw: queryCustomerEmail, text: queryCustomerEmail } : null,
         };
       });
     }
-    if (queryThreadId) {
-      setSelectedThreadId(queryThreadId);
-      setMobilePane("viewer");
-    }
-  }, [queryCustomerEmail, queryThreadId]);
+    setSelectedThreadId(queryThreadId);
+    setMobilePane(queryThreadId ? "viewer" : "list");
+  }
 
+  // Connessioni email dell'utente
+  const { data: connections, isLoading: connectionsLoading, isError: connectionsFailed, refetch: retryConnections } = useQuery({
+    queryKey: ["email-client-connections", userId, companyId],
+    enabled: !!userId && !!companyId,
+    queryFn: async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any)
+        .from("v_email_oauth_connections_meta")
+        .select("id, provider, provider_label, email_address, status, last_synced_at, last_sync_error, consecutive_errors, emails_fetched_total, poll_enabled, poll_interval_minutes, expires_at, last_test_ok, last_test_error")
+        .eq("company_id", companyId!)
+        .eq("user_id", userId!);
+      if (error) throw error;
+      return (data ?? []) as EmailConnectionSummary[];
+    },
+  });
+
+  const visibleConnections = filter.accountId ? (connections ?? []).filter(c => c.id === filter.accountId) : (connections ?? []);
+  const scopedIds = (connections ?? []).map(c=>c.id).filter(id=>!scopedAccountIds || scopedAccountIds.includes(id));
+  const accountKey = scopedIds.slice().sort().join("|");
+  const latestSync = Math.max(0,...visibleConnections.map(c=>Date.parse(c.last_synced_at || "") || 0));
   // Realtime: nuova email arrivata → invalidate query + toast.
   // 2026-05-27 (perf fix P1): channel ref-stable.
   // PRIMA: `selectedThreadId` era nelle deps → ogni click su un thread
@@ -229,7 +260,8 @@ export function EmailLayout({
   }, [selectedThreadId]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !companyId || !accountKey) return;
+    const allowed = new Set(accountKey.split("|"));
     let countersTimer: ReturnType<typeof setTimeout> | null = null;
     const scheduleCountersInvalidation = () => {
       if (countersTimer) clearTimeout(countersTimer);
@@ -240,7 +272,7 @@ export function EmailLayout({
       }, 800);
     };
     const channel = supabase
-      .channel(`email-inbox-realtime-${userId}`)
+      .channel(`email-inbox-realtime-${companyId}-${userId}`)
       .on(
         "postgres_changes",
         {
@@ -252,7 +284,11 @@ export function EmailLayout({
         (payload) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const m = payload.new as any;
+          const row = payload.new as {company_id?:string;oauth_connection_id?:string;thread_id?:string};
+          if (!allowed.has(row.oauth_connection_id ?? "") || (row.company_id && row.company_id !== companyId)) return;
           scheduleCountersInvalidation();
+          if (row.thread_id && row.thread_id === selectedThreadIdRef.current)
+            void qc.invalidateQueries({queryKey:["email-thread-messages",row.thread_id]});
           const receivedAt = m?.received_at ? new Date(m.received_at).getTime() : 0;
           const isRecent = receivedAt > Date.now() - 60_000;
           if (isRecent && (m?.from_name || m?.from_email)) {
@@ -272,6 +308,8 @@ export function EmailLayout({
           filter: `user_id=eq.${userId}`,
         },
         (payload) => {
+          const row = payload.new as {company_id?:string;oauth_connection_id?:string;thread_id?:string};
+          if (!allowed.has(row.oauth_connection_id ?? "") || (row.company_id && row.company_id !== companyId)) return;
           scheduleCountersInvalidation();
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const updatedThreadId = (payload.new as any)?.thread_id ?? null;
@@ -288,25 +326,8 @@ export function EmailLayout({
       if (countersTimer) clearTimeout(countersTimer);
       void supabase.removeChannel(channel);
     };
-  }, [userId, qc]);
+  }, [userId, companyId, accountKey, qc, t]);
 
-  // Connessioni email dell'utente
-  const { data: connections, isLoading: connectionsLoading, isError: connectionsFailed, refetch: retryConnections } = useQuery({
-    queryKey: ["email-client-connections", userId, companyId],
-    enabled: !!userId && !!companyId,
-    queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
-        .from("v_email_oauth_connections_meta")
-        .select("id, provider, provider_label, email_address, status, last_synced_at, last_sync_error, consecutive_errors, emails_fetched_total, poll_enabled, poll_interval_minutes, expires_at, last_test_ok, last_test_error")
-        .eq("company_id", companyId!)
-        .eq("user_id", userId!);
-      if (error) throw error;
-      return (data ?? []) as EmailConnectionSummary[];
-    },
-  });
-
-  const visibleConnections = filter.accountId ? (connections ?? []).filter(c => c.id === filter.accountId) : (connections ?? []);
   const syncState = emailClientStatus(visibleConnections, connectionsLoading, connectionsFailed, forceSync.isPending, forceSync.isError);
 
   const handleSelectThread = (threadId: string) => {
@@ -336,6 +357,7 @@ export function EmailLayout({
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       // Ignora se l'utente sta scrivendo in un input/textarea
+      if (composeOpen || e.defaultPrevented) return;
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -345,7 +367,7 @@ export function EmailLayout({
         openCompose({ mode: "new" });
       } else if (e.key === "/") {
         e.preventDefault();
-        const input = document.querySelector<HTMLInputElement>('input[placeholder*="Cerca"]');
+        const input = document.querySelector<HTMLInputElement>('input[data-mail-search]');
         input?.focus();
       } else if (e.key === "Escape" && selectedThreadId) {
         setSelectedThreadId(null);
@@ -354,7 +376,7 @@ export function EmailLayout({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [openCompose, selectedThreadId]);
+  }, [openCompose, selectedThreadId, composeOpen]);
 
   // Contenuto della list pane condiviso tra il render con ResizablePanel
   // (thread selezionato) e quello con <section> normale (nessun thread).
@@ -375,6 +397,7 @@ export function EmailLayout({
           {connections && connections.length > 0 && filter.accountId && (
             <p className="truncate text-[10px] text-slate-500">
               {connections.find((c) => c.id === filter.accountId)?.email_address ?? t("Tutte le caselle")}
+              {syncState.warning && latestSync > 0 && <span className="ml-2 shrink-0 whitespace-nowrap tabular-nums" title={new Date(latestSync).toLocaleString("it-IT")}>· Sync {new Date(latestSync).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span>}
             </p>
           )}
         </div>
@@ -414,10 +437,11 @@ export function EmailLayout({
             </span>
           </div>
           {connections && connections.length > 0 && (
-            <p className="mt-0.5 truncate text-xs text-slate-500">
-              {filter.accountId
+            <p className="mt-0.5 flex min-w-0 items-center text-xs text-slate-500">
+              <span className="truncate">{filter.accountId
                 ? connections.find((c) => c.id === filter.accountId)?.email_address ?? t("Tutte le caselle")
-                : t(connections.length === 1 ? "{n} casella collegata" : "{n} caselle collegate", { n: connections.length })}
+                : t(connections.length === 1 ? "{n} casella collegata" : "{n} caselle collegate", { n: connections.length })}</span>
+              {syncState.warning && latestSync > 0 && <span className="ml-2 shrink-0 whitespace-nowrap tabular-nums" title={new Date(latestSync).toLocaleString("it-IT")}>· Sync {new Date(latestSync).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</span>}
             </p>
           )}
         </div>
@@ -438,6 +462,8 @@ export function EmailLayout({
         </Button>
       </div>
 
+      <PlannedMail company={companyId??""} user={userId??""} accounts={scopedIds.filter(id=>!filter.accountId||id===filter.accountId)}/>
+      {!isDrafts && <>
       <EmailMailboxToolbar
         filter={filter}
         onFilterChange={applyFilter}
@@ -445,7 +471,7 @@ export function EmailLayout({
       {/* EmailConnectionHealthPanel rimosso 2026-05-26: lo stato sync è ora
           in fondo alla sidebar (SyncStatusPanel). La diagnostica completa
           resta accessibile via Impostazioni → Mio profilo → Email. */}
-      <EmailAiCommandCenter
+      <EmailAiCommandCenter accountId={filter.accountId}
         companyIdOverride={companyId}
         onSelectThread={handleSelectThread}
         onFilterCategory={(category) => applyFilter((current) => ({
@@ -454,9 +480,11 @@ export function EmailLayout({
           folder: { type: "system", key: "inbox" },
         }))}
       />
-      <EmailSearchBar
-        initialValue={queryCustomerEmail}
-        onSearch={(q) => setFilter((f) => ({ ...f, search: q }))}
+      </>}
+      <EmailSearchBar key={queryCustomerEmail}
+        drafts={isDrafts}
+        initialValue={filter.search?.raw ?? ""}
+        onSearch={handleSearch}
       />
       {connectionsFailed ? (
         <div role="alert" className="m-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
@@ -464,9 +492,12 @@ export function EmailLayout({
           <Button variant="outline" size="sm" className="mt-2" onClick={() => void retryConnections()}>{t("Riprova caselle")}</Button>
         </div>
       ) : connectionsLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento caselle…")}</p> : (
-      <EmailList
+      isDrafts ? <EmailDraftList userId={userId ?? ""} companyId={companyId ?? ""}
+        accounts={scopedIds.filter(id=>!filter.accountId || filter.accountId===id)}
+        search={filter.search?.raw ?? ""} onOpen={openCompose} /> :
+      <EmailList key={JSON.stringify([filter,accountKey])}
         filter={filter}
-        scopedAccountIds={scopedAccountIds ?? (companyIdOverride ? (connections ?? []).map((connection) => connection.id) : undefined)}
+        scopedAccountIds={scopedIds}
         selectedThreadId={selectedThreadId}
         onSelectThread={handleSelectThread}
       />
@@ -479,7 +510,7 @@ export function EmailLayout({
     // 100vh-4rem la barra di risposta finiva sotto la navigazione dell'app.
     // Da tablet <main> è ad altezza bloccata e senza margine (CompanyLayout):
     // h-full lo riempie, i bottoni di risposta restano sopra la piega.
-    <div className="flex h-full overflow-hidden bg-slate-50">
+    <div className="flex h-full min-h-0 overflow-hidden bg-slate-50">
       {/* Backdrop mobile — chiude sidebar al click esterno */}
       {sidebarOpen && (
         <button
@@ -529,10 +560,10 @@ export function EmailLayout({
           La feature draggable verrà ripristinata in un commit dedicato dopo aver migrato
           il wrapper alla nuova API. */}
       {selectedThreadId ? (
-        <div className="flex-1 flex min-w-0">
+        <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">
           <section
             className={cn(
-              "bg-white border-r border-blue-100 flex flex-col min-w-0",
+              "bg-white border-r border-blue-100 flex flex-col min-h-0 min-w-0 overflow-hidden",
               // Larghezza fissa: al 38% a 1440 restava più stretta della
               // colonna caselle e il riquadro di Silvio andava su sei righe.
               "md:w-[300px] md:shrink-0 lg:w-[320px] xl:w-[340px] 2xl:w-[400px]",
@@ -543,23 +574,24 @@ export function EmailLayout({
           </section>
           <section
             className={cn(
-              "flex-1 flex flex-col min-w-0 bg-white",
+              "flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-white",
               mobilePane !== "viewer" && "hidden md:flex",
             )}
           >
-            <EmailViewer
+            <EmailViewer admin={!!companyIdOverride} key={selectedThreadId}
               threadId={selectedThreadId}
-              scopedAccountIds={scopedAccountIds ?? (companyIdOverride ? (connections ?? []).map(c => c.id) : undefined)}
+              scopedAccountIds={scopedIds.filter(id=>!filter.accountId || filter.accountId===id)}
               onBack={() => setMobilePane("list")}
               onClose={() => {
                 setSelectedThreadId(null);
                 setMobilePane("list");
               }}
-              onReply={(src, mode) => openCompose({ mode, source: src })}
+              onReply={(src, mode) => openCompose({ mode, source: src, initialAccountId: src.oauth_connection_id ?? undefined })}
               onAiDraftReady={(src, draft) =>
                 openCompose({
                   mode: "reply",
                   source: src,
+                  initialAccountId: src.oauth_connection_id ?? undefined,
                   initialSubject: draft.oggetto,
                   initialBody: draft.corpo,
                 })
@@ -570,19 +602,19 @@ export function EmailLayout({
       ) : (
         // Nessun thread selezionato → list pane occupa tutta la larghezza.
         <section className={cn(
-          "flex-1 bg-white flex flex-col min-w-0",
+          "flex-1 bg-white flex flex-col min-h-0 min-w-0 overflow-hidden",
           mobilePane !== "list" && "hidden md:flex",
         )}>
           {renderListPaneContent()}
         </section>
       )}
 
-      <EmailComposeDialog
+      {composeOpen && <EmailComposeDialog mailboxTools
         open={composeOpen}
         onOpenChange={setComposeOpen}
         context={composeContext}
         companyIdOverride={companyId}
-      />
+      />}
 
       {/* FAB compose — visibile solo su mobile e solo quando l'utente è nella lista, rispetta safe area */}
       {mobilePane === "list" && !composeOpen && (

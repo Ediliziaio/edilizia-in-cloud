@@ -1,3 +1,5 @@
+import { setupRadixMenus, scegliNelMenu } from "../helpers/radixMenus";
+setupRadixMenus();
 import {
   act,
   cleanup,
@@ -138,10 +140,7 @@ describe("Company WhatsApp UI", () => {
   });
   it("writes an explicit provider preference without fallback", async () => {
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
-    fireEvent.change(
-      screen.getByLabelText("Provider preferito nei nuovi messaggi del CRM"),
-      { target: { value: "openwa" } },
-    );
+    await scegliNelMenu("Provider preferito nei nuovi messaggi del CRM", /WhatsApp Locale/);
     await waitFor(() =>
       expect(api.invoke).toHaveBeenCalledWith(
         "set_provider",

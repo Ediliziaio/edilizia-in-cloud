@@ -42,10 +42,10 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
   it("mostra tutte le aziende e riparte dalla prima cambiando dimensione", () => {
     show(Array.from({length:60}, (_,i)=>company(i)));
     fireEvent.click(screen.getByRole("button",{name:"Successive"}));
-    fireEvent.change(screen.getByLabelText("Aziende per pagina"),{target:{value:"0"}});
+    Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Aziende per pagina")); fireEvent.click(screen.getByRole("option",{name:"Tutte"}));
     expect(within(usageTable()).getAllByRole("row")).toHaveLength(61);
     expect(screen.queryByRole("button",{name:"Successive"})).toBeNull();
-    fireEvent.change(screen.getByLabelText("Aziende per pagina"),{target:{value:"10"}});
+    Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Aziende per pagina")); fireEvent.click(screen.getByRole("option",{name:"10"}));
     expect(within(usageTable()).getAllByRole("row")).toHaveLength(11);
     expect(screen.getByText("Impresa 00")).toBeVisible();
   });
@@ -74,7 +74,7 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
   });
   it("filtra per stato e ripristina le aziende", () => {
     show([company(1), company(2, { stato: "trial" })]);
-    fireEvent.change(screen.getByLabelText("Stato azienda"), { target: { value: "trial" } });
+    Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByLabelText("Stato azienda")); fireEvent.click(screen.getByRole("option",{name:"In prova"}));
     expect(screen.queryByText("Impresa 01")).toBeNull();
     expect(screen.getByText("Impresa 02")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Azzera filtri utilizzo" }));
@@ -90,7 +90,7 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "assente" } });
     expect(screen.getByText("Nessuna azienda corrisponde ai filtri di utilizzo.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Azzera filtri utilizzo" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Ordina utilizzo aziende" }), { target: { value: "users" } });
+    Element.prototype.scrollIntoView=vi.fn(); fireEvent.click(screen.getByRole("combobox", { name: "Ordina utilizzo aziende" })); fireEvent.click(screen.getByRole("option",{name:"Utenti con accesso 7g"}));
     expect(within(usageTable()).getAllByRole("row")[1]).toHaveTextContent("Impresa 02");
   });
   it("non chiama Mai una data invalida o contraddetta da accessi e non inventa un punteggio salute", () => {

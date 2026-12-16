@@ -1,3 +1,4 @@
+import { CompanyDiagnosis } from "@/components/admin/company/CompanyDiagnosis";
 import { MonitorProgrammazione } from "./MonitorProgrammazione";
 import { ClientOwner } from "@/components/admin/company/ClientOwner";
 import { CompanyFollowUp } from "@/components/admin/company/CompanyFollowUp";
@@ -6,7 +7,7 @@ import CompanyWhatsappLocaleAdmin from "@/components/whatsapp-locale/CompanyWhat
 import { CompanyEconomicsTab } from "@/components/admin/company/CompanyEconomicsTab";
 import { countCompanyLoginAccounts } from "@/lib/companyAdminState";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSubdomainUrl } from "@/utils/subdomainNav";
@@ -146,7 +147,7 @@ export default function CompanyDetail() {
   const safeRequestedTab = COMPANY_TABS.has(requestedTab)
     ? requestedTab
     : "panoramica";
-  const [activeTab, setActiveTab] = useState(safeRequestedTab);
+  const activeTab = safeRequestedTab;
 
   // PERF: lazy-mount tab content. Radix Tabs.Content monta sempre tutti i
   // children React anche se nascosti via CSS → tutti gli hook (useQuery) di
@@ -159,19 +160,7 @@ export default function CompanyDetail() {
   const isTabMounted = (tab: string) => visitedTabs.has(tab);
   const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
-  const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);
-
-  useEffect(() => {
-    setActiveTab(safeRequestedTab);
-    // Aggiunge il tab al cache di visitati quando viene attivato via URL
-    // (navigazione browser back/forward o link diretto).
-    setVisitedTabs((prev) => {
-      if (prev.has(safeRequestedTab)) return prev;
-      const next = new Set(prev);
-      next.add(safeRequestedTab);
-      return next;
-    });
-  }, [safeRequestedTab]);
+  if (!visitedTabs.has(activeTab)) setVisitedTabs(new Set([...visitedTabs,activeTab]));
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
@@ -259,7 +248,7 @@ export default function CompanyDetail() {
       !confermaNavigazioneImpostazioni()
     )
       return;
-    setActiveTab(tab);
+
     setVisitedTabs((prev) => {
       if (prev.has(tab)) return prev;
       const next = new Set(prev);
@@ -387,7 +376,7 @@ export default function CompanyDetail() {
       if (error)
         throw new Error(await edgeErrorMessage(error, "Errore reset password"));
       toast.success(`Password resettata per ${name}`, {
-        description: "La nuova password è stata inviata via email.",
+        description: "Invio email richiesto. Consegna non confermata.",
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Errore sconosciuto";
@@ -448,7 +437,7 @@ export default function CompanyDetail() {
           <FileText className="h-4 w-4 text-teal-700" />
           <AlertDescription className="text-teal-900">
             Gestita {accountantInfo.length > 1 ? "dagli studi" : "dallo studio"}{" "}
-            {accountantInfo.map((a: any, i: any) => (
+            {accountantInfo.map((a:{firmId:string;firmName:string;status:string}, i:number) => (
               <span key={a.firmId}>
                 {i > 0 ? ", " : ""}
                 <strong>{a.firmName}</strong>
@@ -481,31 +470,11 @@ export default function CompanyDetail() {
             resta montato in cache → switching back/forward gratis. Questo
             riduce le query parallele iniziali da ~15 a 1-2 (-90%). */}
         <TabsContent value="panoramica" className="space-y-4">
-          {permissions.super_admin && <MonitorProgrammazione key={h.company.id} company={h.company.id} />}
-          <ClientOwner key={h.company.id + "-owner"} companyId={h.company.id} />
-          <CompanyFollowUp key={h.company.id} companyId={h.company.id} email={h.company.email} phone={h.company.phone} />
-          <CompanyNextActions
-            status={h.company.status}
-            trialEndsAt={h.company.trial_ends_at}
-            onboardingPct={getOnboardingPct(
-              h.stats
-                ? {
-                    order_count: h.stats.ordersCount,
-                    user_count: totalTeam,
-                    has_customers: h.stats.customersCount > 0,
-                    has_staff: totalTeam > 0,
-                  }
-                : undefined,
-            )}
-            daysSinceLastOrder={h.daysSinceLastOrder}
-            paymentMethod={h.company.payment_method || "none"}
-            onNavigateToTab={selectTab}
-          />
-
           {isTabMounted("panoramica") && (
             <CompanyOverviewTab
               companyId={h.company.id}
               stats={h.stats}
+              teamAvailable={!!h.teamData}
               totalTeam={totalTeam}
               recentOrders={h.recentOrders}
               recentTickets={h.recentTickets}
@@ -520,7 +489,27 @@ export default function CompanyDetail() {
               onExtendTrial={(days) => h.extendTrialMutation.mutate(days)}
               isExtendingTrial={h.extendTrialMutation.isPending}
               onNavigateToTab={selectTab}
-            />
+            >
+              {permissions.super_admin && profile?.id && <CompanyDiagnosis key={h.company.id} companyId={h.company.id} viewer={profile.id} />}
+              <div className="grid items-start gap-3 xl:grid-cols-[minmax(16rem,1fr)_minmax(0,3fr)]">
+                <ClientOwner key={h.company.id + "-owner"} companyId={h.company.id} />
+                <CompanyFollowUp key={h.company.id} companyId={h.company.id} email={h.company.email} phone={h.company.phone} />
+              </div>
+              <CompanyNextActions
+                status={h.company.status}
+                trialEndsAt={h.company.trial_ends_at}
+                onboardingPct={h.stats && h.teamData ? getOnboardingPct({
+                  order_count: h.stats.ordersCount,
+                  user_count: totalTeam,
+                  has_customers: h.stats.customersCount > 0,
+                  has_staff: totalTeam > 0,
+                }) : null}
+                daysSinceLastOrder={h.daysSinceLastOrder}
+                paymentMethod={h.company.payment_method || "none"}
+                onNavigateToTab={selectTab}
+              />
+              {permissions.super_admin && <MonitorProgrammazione key={h.company.id} company={h.company.id} />}
+            </CompanyOverviewTab>
           )}
         </TabsContent>
 
@@ -546,7 +535,7 @@ export default function CompanyDetail() {
 
         <TabsContent value="team">
           {isTabMounted("team") && (
-            <CompanyTeamTab
+            <CompanyTeamTab canOpenDirectory={permissions.super_admin}
               teamData={h.teamData}
               totalTeam={totalTeam}
               onCreateStaff={h.openCreateStaff}
@@ -616,7 +605,7 @@ export default function CompanyDetail() {
 
         <TabsContent value="attivita">
           {isTabMounted("attivita") && (
-            <CompanyActivityTab companyId={h.company.id} />
+            <CompanyActivityTab key={h.company.id} companyId={h.company.id} />
           )}
         </TabsContent>
 
@@ -631,7 +620,7 @@ export default function CompanyDetail() {
 
         <TabsContent value="billing">
           {isTabMounted("billing") && (
-            <CompanyBillingTab companyId={h.company.id} />
+            <CompanyBillingTab key={h.company.id} companyId={h.company.id} />
           )}
         </TabsContent>
 
@@ -650,13 +639,13 @@ export default function CompanyDetail() {
 
         <TabsContent value="comunicazioni">
           {isTabMounted("comunicazioni") && (
-            <TabComunicazioni companyId={h.company.id} />
+            <TabComunicazioni key={h.company.id} companyId={h.company.id} />
           )}
         </TabsContent>
 
         <TabsContent value="email">
           {isTabMounted("email") && (
-            <CompanyEmailTab
+            <CompanyEmailTab key={h.company.id}
               companyId={h.company.id}
               companyName={h.company.name}
             />
@@ -664,7 +653,7 @@ export default function CompanyDetail() {
         </TabsContent>
 
         <TabsContent value="supporto">
-          {isTabMounted("supporto") && <TabSupporto companyId={h.company.id} />}
+          {isTabMounted("supporto") && <TabSupporto key={h.company.id} companyId={h.company.id} />}
         </TabsContent>
 
         <TabsContent value="onboarding">
@@ -682,6 +671,7 @@ export default function CompanyDetail() {
         <TabsContent value="ai">
           {isTabMounted("ai") && (
             <CompanyAICockpit
+              teamCount={h.teamData ? totalTeam : undefined}
               companyId={h.company.id}
               company={h.company}
               currentPlan={h.currentPlan}
@@ -708,7 +698,7 @@ export default function CompanyDetail() {
               <SelectValue placeholder="Seleziona piano" />
             </SelectTrigger>
             <SelectContent>
-              {h.plans?.map((plan: any) => (
+              {h.plans?.map((plan:{id:string;name:string;price_monthly:number}) => (
                 <SelectItem key={plan.id} value={plan.id}>
                   {plan.name} — {formatCurrency(plan.price_monthly)}/mese
                 </SelectItem>

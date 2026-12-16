@@ -688,11 +688,20 @@ describe("fotovoltaico PDF — copertina e testata", () => {
     expect(copertina).not.toContain("A cura di");
   });
 
+  it("applica le misure salvate e usa il nome in testata se il logo manca", () => {
+    const d = conLogo();
+    d.template!.pdf_blocchi = { logo_copertina_mm: 23, logo_testata_mm: 8 };
+    const html = renderFvPdfHtml(d);
+    expect(html).toContain(".page .cover-brand .logo-img { height: 23mm;");
+    expect(html).toContain(".page-header .brand-logo { height: 8mm;");
+    expect(renderFvPdfHtml(basePdfData())).toContain('<div class="brand"><span>Demo Solar</span></div>');
+  });
+
   it("la testata di ogni pagina dice azienda e numero del preventivo, mai il nome del cliente", () => {
     const testate = renderFvPdfHtml(conLogo()).match(/<div[^>]*class="page-header">[\s\S]*?<div class="ref">[\s\S]*?<\/div>\s*<\/div>/g) ?? [];
     expect(testate.length).toBeGreaterThan(5);
     for (const t of testate) {
-      expect(t).toContain('<div class="brand"><div class="brand-icon">☀</div><span>Demo Solar</span></div>');
+      expect(t).toContain('<img class="brand-logo" src="data:image/png;base64,iVBORw0KGgo=" alt="Demo Solar"/>');
       expect(t).toContain('<div class="ref">Preventivo <strong>FV-TEST</strong></div>');
       expect(t).not.toMatch(/Mario|Rossi/);
     }

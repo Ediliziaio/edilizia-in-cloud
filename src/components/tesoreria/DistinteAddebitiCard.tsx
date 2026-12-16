@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Distinte e addebiti: il posto solo dove la banca si incontra con le rate (11/12/2026).
  *
@@ -294,11 +295,11 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
             ))}
           </div>
           {contiUsati.length > 1 && (
-            <select value={filtro.conto} onChange={(e) => imposta({ conto: e.target.value })}
+            <UniformSelect value={filtro.conto} onChange={(e) => imposta({ conto: e.target.value })}
               aria-label={t("Tutti i conti")} className="h-8 rounded-md border bg-background px-2 text-xs">
               <option value="">{t("Tutti i conti")}</option>
               {contiUsati.map((id) => <option key={id} value={id}>{conti.data?.nomi.get(id)}</option>)}
-            </select>
+            </UniformSelect>
           )}
           <div className="flex w-full gap-2 sm:w-auto">
           <label className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground sm:flex-none">

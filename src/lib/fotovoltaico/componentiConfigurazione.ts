@@ -49,7 +49,7 @@ export interface ConfigurazioneComponentiFv {
     descrizione: string;
     quantita: number;
     prezzo_vendita: number;
-    unita_misura?: "pz" | "m";
+    unita_misura?: string;
     prezzo_acquisto: number | null;
   }>;
 }

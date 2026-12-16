@@ -53,3 +53,23 @@ export function decodeMailBase64(value:string,urlSafe=false):Uint8Array {
   for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);
   return out;
 }
+
+// Un giro può esaurire il budget di download a metà email. Non rimuovere i
+// riferimenti precedenti né cambiare gli indici usati dalle bozze documentali.
+export function mergeStoredFiles(previous:unknown, incoming:readonly {storage_path?:string|null}[]) {
+  const result:unknown[]=Array.isArray(previous)?[...previous]:[];
+  const byPath=new Map<string,number>();
+  result.forEach((value,i)=>{
+    const path=(value as {storage_path?:string}|null)?.storage_path;
+    if(path)byPath.set(path,i);
+  });
+  for(const item of incoming){
+    if(!item.storage_path)continue;
+    const index=byPath.get(item.storage_path);
+    if(index===undefined){
+      byPath.set(item.storage_path,result.length);
+      result.push(item);
+    }else result[index]={...result[index] as object,...item};
+  }
+  return result;
+}

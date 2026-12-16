@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   AudioLines,
@@ -431,7 +432,7 @@ export default function LocalPhoneTrialPage({
                 >
                   {t("Quanto squilla l’ufficio")}
                 </label>
-                <select
+                <UniformSelect
                   id="office-wait"
                   className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                   value={selected.officeSeconds}
@@ -446,7 +447,7 @@ export default function LocalPhoneTrialPage({
                   {setup.durations.map((seconds) => (
                     <option key={seconds} value={seconds}>{t("{seconds} secondi", { seconds: String(seconds ?? "") })}</option>
                   ))}
-                </select>
+                </UniformSelect>
               </div>
               <label className="flex items-start gap-3 rounded-xl border p-3 text-sm">
                 <input

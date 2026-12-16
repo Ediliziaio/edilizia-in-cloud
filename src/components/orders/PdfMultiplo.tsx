@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
@@ -104,12 +105,12 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
       <DialogDescription>{scelte.length}/{visibili.length}</DialogDescription>
       <fieldset disabled={!!passo}>
         {tipo === "rendiconti" && persone.isError && <p role="alert">{t("Persona")} · {t("non disponibile, riprova")}</p>}
-        {tipo === "rendiconti" && !!persone.data?.size && <select aria-label={t("Persona")} className="mb-1 w-full rounded-md border p-2 text-sm"
+        {tipo === "rendiconti" && !!persone.data?.size && <UniformSelect aria-label={t("Persona")} className="mb-1 w-full rounded-md border p-2 text-sm"
           value={persona} onChange={e => { filtra(e.target.value); scegli([]); }}>
           <option value="">{t("Tutte le persone")}</option>
           {[...persone.data].sort((a,b) => a[1].nome.localeCompare(b[1].nome)).map(([id, p]) =>
             <option key={id} value={id}>{p.nome} ({p.documenti.size})</option>)}
-        </select>}
+        </UniformSelect>}
         <label className="flex items-center gap-3 py-2 font-medium"><input type="checkbox" checked={tutti}
           onChange={() => scegli(tutti ? [] : visibili.map(r => r.id))}/>{t("Seleziona tutti")}</label>
         <div className="max-h-[45dvh] divide-y overflow-auto rounded-lg border">

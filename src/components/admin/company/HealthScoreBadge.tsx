@@ -31,13 +31,14 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
     queryKey: ["health-score-history", companyId],
     queryFn: async () => {
       const thirtyDaysAgo = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("health_score_history" as never)
         .select("score, calculated_at")
         .eq("company_id", companyId)
         .lte("calculated_at", thirtyDaysAgo)
         .order("calculated_at", { ascending: false })
         .limit(1);
+      if (error) throw error;
       return (data || []) as HistoryRow[];
     },
     enabled: !!companyId,
@@ -46,22 +47,25 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
 
   const score = healthScore?.score ?? null;
   const cfg = getScoreConfig(score, healthScore?.health);
-  const oldScore = history?.[0]?.score ?? null;
+  const at = Date.parse(healthScore?.calculated_at ?? "");
+  const oldAt = Date.parse(history?.[0]?.calculated_at ?? "");
+  const distance = (at - oldAt) / 86400000;
+  const oldScore = distance >= 27 && distance <= 33 ? history?.[0]?.score ?? null : null;
   const delta = score != null && oldScore != null ? score - oldScore : null;
 
   const TrendIcon = delta === null ? null : delta > 2 ? TrendingUp : delta < -2 ? TrendingDown : Minus;
   const trendColor = delta === null ? "" : delta > 2 ? "text-emerald-500" : delta < -2 ? "text-destructive" : "text-muted-foreground";
 
-  const circumference = 2 * Math.PI * 24;
+  const circumference = 2 * Math.PI * 21;
   const dashOffset = score != null ? circumference * (1 - score / 100) : circumference;
 
   const breakdown = healthScore
     ? [
         { label: "Login", value: healthScore.login_score, max: 25 },
         { label: "Ordini", value: healthScore.orders_score, max: 25 },
-        { label: "Funzionalità", value: healthScore.features_score, max: 20 },
+        { label: "Anagrafiche", value: healthScore.features_score, max: 20 },
         { label: "Team", value: healthScore.team_score, max: 15 },
-        { label: "Engagement", value: healthScore.engagement_score, max: 15 },
+        { label: "Continuità", value: healthScore.engagement_score, max: 15 },
       ]
     : [];
 
@@ -69,14 +73,14 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className={cn("flex items-center gap-2 cursor-help", className)}>
+          <div tabIndex={0} className={cn("flex items-center gap-2 cursor-help rounded-md focus-visible:ring-2 focus-visible:ring-primary", className)}>
             {/* Score ring */}
-            <div className="relative h-12 w-12 shrink-0">
-              <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90">
-                <circle cx="24" cy="24" r="24" fill="none" stroke="hsl(var(--muted))" strokeWidth="4" />
+            <div className="relative h-14 w-14 shrink-0">
+              <svg aria-hidden="true" width="56" height="56" viewBox="0 0 48 48" className="-rotate-90">
+                <circle cx="24" cy="24" r="21" fill="none" className="stroke-slate-200 dark:stroke-slate-700" strokeWidth="4" />
                 {score != null && (
                   <circle
-                    cx="24" cy="24" r="24"
+                    cx="24" cy="24" r="21"
                     fill="none"
                     strokeWidth="4"
                     strokeLinecap="round"
@@ -88,7 +92,7 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
                 {score != null ? (
-                  <span className={cn("text-sm font-bold tabular-nums", cfg.color)}>{score}</span>
+                  <span className="text-lg font-bold tabular-nums text-foreground">{score}</span>
                 ) : (
                   <Heart className="h-4 w-4 text-muted-foreground" />
                 )}
@@ -103,6 +107,9 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
               >
                 {cfg.label}
               </Badge>
+              <span className="block mt-1 text-[11px] text-muted-foreground">
+                {Number.isFinite(at) ? new Date(at).toLocaleDateString("it-IT") : "Data assente"}
+              </span>
               {TrendIcon && (
                 <div className={cn("flex items-center gap-0.5 text-xs mt-0.5", trendColor)}>
                   <TrendIcon className="h-3 w-3" />
@@ -118,7 +125,7 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
           </div>
         </TooltipTrigger>
         <TooltipContent side="right" className="w-52 p-3">
-          <p className="text-xs font-semibold mb-2">Health Score Breakdown</p>
+          <p className="text-xs font-semibold mb-2">Utilizzo del gestionale · punti</p>
           {breakdown.length > 0 ? (
             <div className="space-y-1.5">
               {breakdown.map((b) => (
@@ -136,7 +143,7 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
               {healthScore?.churn_risk != null && (
                 <div className="border-t pt-1.5 mt-1.5">
                   <span className="text-xs text-muted-foreground">
-                    Churn risk: <span className={healthScore.churn_risk > 60 ? "text-destructive font-semibold" : ""}>{healthScore.churn_risk}%</span>
+                    Indice inverso di utilizzo: <span className={healthScore.churn_risk > 60 ? "text-destructive font-semibold" : ""}>{healthScore.churn_risk}/100</span>
                   </span>
                 </div>
               )}

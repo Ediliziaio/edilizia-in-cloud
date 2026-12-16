@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,11 +20,11 @@ export function ModificaMultiplaArticoli({ aperto, onAperto, quanti, esclusi, fo
       <DialogDescription>{t("Scegli i campi da applicare a tutte le righe selezionate.")}{esclusi > 0 ? " " + t("{esclusi} righe già impegnate o non modificabili sono escluse.", { esclusi }) : ""}</DialogDescription></DialogHeader>
     <fieldset disabled={salvando} className="space-y-4">
       <div className="space-y-2"><label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={m.fornitore} onCheckedChange={v => cambia({ fornitore: !!v })} />{t("Assegna un fornitore")}</label>
-        {m.fornitore && <select aria-label={t("Fornitore della modifica multipla")} className="h-10 w-full rounded-md border bg-background px-3" value={m.supplierId} onChange={e => cambia({ supplierId: e.target.value })}>
-          <option value="">{t("Scegli il fornitore")}</option><option value="_nessuno">{t("Fornitore da scegliere")}</option>{fornitori.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select>}</div>
+        {m.fornitore && <UniformSelect aria-label={t("Fornitore della modifica multipla")} className="h-10 w-full rounded-md border bg-background px-3" value={m.supplierId} onChange={e => cambia({ supplierId: e.target.value })}>
+          <option value="">{t("Scegli il fornitore")}</option><option value="_nessuno">{t("Fornitore da scegliere")}</option>{fornitori.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</UniformSelect>}</div>
       <div className="space-y-2"><label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={m.fase} onCheckedChange={v => cambia({ fase: !!v })} />{t("Sposta in una fase")}</label>
-        {m.fase && <select aria-label={t("Fase della modifica multipla")} className="h-10 w-full rounded-md border bg-background px-3" value={m.phaseId} onChange={e => cambia({ phaseId: e.target.value })}>
-          <option value="">{t("Scegli la fase")}</option><option value="_senza">{t("Senza fase")}</option>{fasi.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}</select>}</div>
+        {m.fase && <UniformSelect aria-label={t("Fase della modifica multipla")} className="h-10 w-full rounded-md border bg-background px-3" value={m.phaseId} onChange={e => cambia({ phaseId: e.target.value })}>
+          <option value="">{t("Scegli la fase")}</option><option value="_senza">{t("Senza fase")}</option>{fasi.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}</UniformSelect>}</div>
       <div className="space-y-2"><label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={m.data} onCheckedChange={v => cambia({ data: !!v })} />{t("Imposta quando servono")}</label>
         {m.data && <><Input aria-label={t("Data di fabbisogno comune")} type="date" value={m.serveEntro} onChange={e => cambia({ serveEntro: e.target.value })} /><p className="text-xs text-muted-foreground">{t("Lascia vuoto per togliere la data specifica e usare quella della fase.")}</p></>}</div>
       <div className="space-y-2"><label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={m.specifiche} onCheckedChange={v => cambia({ specifiche: !!v })} />{t("Sostituisci le specifiche comuni")}</label>

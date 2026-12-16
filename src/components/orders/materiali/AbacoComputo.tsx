@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -26,9 +27,9 @@ export function TabellaAbaco({ righe }: { righe: PosizioneAbaco[] }) {
     <p className="text-muted-foreground">{t("Serramenti: {daDimensioni} pezzi da dimensioni/formule + {ipotizzati} solo ipotizzati dai minimi. {senzaConteggio} righe senza conteggio esplicito nell'abaco complessivo.", { daDimensioni: finestre.pezzi_da_dimensioni_e_formule, ipotizzati: finestre.pezzi_solo_ipotizzati, senzaConteggio: s.posizioni_senza_conteggio })}</p>
     <p className="text-muted-foreground">{t("I pezzi ricostruiti dai minimi contabili richiedono conferma. Le dimensioni del computo vanno verificate sul vano prima della produzione. Le superfici di fatturazione restano separate.")}</p>
     <div className="flex flex-wrap items-center gap-3">
-      <select className="rounded border bg-background p-1" aria-label={t("Famiglia dell'abaco")} value={famiglia} onChange={e => setFamiglia(e.target.value)}>
+      <UniformSelect className="rounded border bg-background p-1" aria-label={t("Famiglia dell'abaco")} value={famiglia} onChange={e => setFamiglia(e.target.value)}>
         <option value="">{t("Tutte le forniture")}</option><option value="serramento">{t("Serramenti")}</option><option value="avvolgibile">{t("Avvolgibili")}</option><option value="oscurante">{t("Oscuranti")}</option>
-      </select>
+      </UniformSelect>
       <label className="flex items-center gap-1"><input type="checkbox" checked={soloMancanti} onChange={e => setSoloMancanti(e.target.checked)} />{t("Solo dimensioni mancanti")}</label>
       <Button className="ml-auto" type="button" size="sm" variant="outline" onClick={() => scarica(righe)}>{t("Esporta abaco CSV")}</Button>
     </div>
@@ -66,6 +67,6 @@ export function AbacoComputo({ companyId, orderId, integrato = false, voceIds, c
   if (integrato) return <AbacoDelComputo key={c.id} id={c.id} voceIds={voceIds} />;
   return <div id="abaco-computo" className="scroll-mt-4 space-y-3 rounded-lg border bg-card p-3">
     <Button type="button" size="sm" variant="outline" aria-expanded={aperto} onClick={() => setAperto(v => !v)}>{aperto ? t("Chiudi abaco dal computo") : t("Abaco serramenti dal computo")}</Button>
-    {aperto && <>{letti.length > 1 && <select aria-label={t("Computo dell'abaco")} value={c.id} onChange={e => setScelto(e.target.value)}>{letti.map(c => <option key={c.id} value={c.id}>{c.titolo ?? c.file_name}</option>)}</select>}<AbacoDelComputo key={c.id} id={c.id} /></>}
+    {aperto && <>{letti.length > 1 && <UniformSelect aria-label={t("Computo dell'abaco")} value={c.id} onChange={e => setScelto(e.target.value)}>{letti.map(c => <option key={c.id} value={c.id}>{c.titolo ?? c.file_name}</option>)}</UniformSelect>}<AbacoDelComputo key={c.id} id={c.id} /></>}
   </div>;
 }

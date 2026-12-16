@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -301,7 +302,7 @@ function ModuloBene({
         </div>
         <div>
           <Label htmlFor="bs-natura">Natura</Label>
-          <select
+          <UniformSelect
             id="bs-natura"
             className={selectClass}
             value={dati.natura}
@@ -312,7 +313,7 @@ function ModuloBene({
                 {n.etichetta} · {n.nota}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </div>
         <div>
           <Label htmlFor="bs-acquisto">Data di acquisto</Label>
@@ -707,7 +708,7 @@ function Tabella({
           <div className="grid gap-3 md:grid-cols-3">
             <div>
               <Label htmlFor="bs-uscita-stato">Motivo</Label>
-              <select
+              <UniformSelect
                 id="bs-uscita-stato"
                 className={selectClass}
                 value={uscita.stato}
@@ -718,7 +719,7 @@ function Tabella({
                     {u.etichetta}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </div>
             <div>
               <Label htmlFor="bs-uscita-data">Data</Label>

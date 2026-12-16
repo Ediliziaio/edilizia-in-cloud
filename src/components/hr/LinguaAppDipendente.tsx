@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Lingua dell'app» nella scheda del dipendente (26/11/2026, richiesta del founder): chi assume l'operaio
  * gli imposta subito la lingua, senza che lui debba trovare la rotella e una scheda scritta in italiano.
@@ -51,11 +52,11 @@ export function LinguaAppDipendente({ userId }: { userId: string }) {
       <p className="text-xs text-muted-foreground max-sm:hidden">
         {t("La lingua in cui vede l'app degli operai. Può cambiarla anche lui da Impostazioni › Lingua.")}
       </p>
-      <select id={`lingua-app-${userId}`} value={valore} disabled={!puoModificare || attuale.isLoading || salva.isPending}
+      <UniformSelect id={`lingua-app-${userId}`} value={valore} disabled={!puoModificare || attuale.isLoading || salva.isPending}
         onChange={e => salva.mutate(e.target.value)}
         className="mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-70">
         {LINGUE.map(l => <option key={l.codice} value={l.codice}>{l.codice === "it" ? l.nome : `${l.nome} · ${l.nomeItaliano}`}</option>)}
-      </select>
+      </UniformSelect>
     </div>
   );
 }

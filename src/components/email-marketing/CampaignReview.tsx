@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
@@ -81,10 +82,10 @@ export function PersonalizedPreview({companyId,brand,subject,html,mobile}:Omit<P
     <div className="flex flex-wrap gap-2">
       <Input className="min-w-0 flex-1" aria-label={t("Cerca contatto per anteprima")} placeholder={t("Cerca un contatto per nome o email…")}
         value={search} onChange={e=>{setSearch(e.target.value);setSelected("");}}/>
-      {query.isError?<Button onClick={()=>query.refetch()}>{t("Riprova")}</Button>:term===search.trim()&&term.length>=2&&<select className="max-w-full rounded border bg-background p-1 text-sm" aria-label={t("Contatti")} value={selected} onChange={e=>setSelected(e.target.value)}>
+      {query.isError?<Button onClick={()=>query.refetch()}>{t("Riprova")}</Button>:term===search.trim()&&term.length>=2&&<UniformSelect className="max-w-full rounded border bg-background p-1 text-sm" aria-label={t("Contatti")} value={selected} onChange={e=>setSelected(e.target.value)}>
         <option value="">{query.isLoading?t("Caricamento…"):query.data?.length?t("Seleziona"):t("Nessun risultato")}</option>
         {query.data?.map(row=><option key={row.id} value={row.id}>{row.first_name} {row.last_name} · {row.email}</option>)}
-      </select>}
+      </UniformSelect>}
     </div>
     <strong className="break-words text-sm">{contact?personalizeBody(subject,contact,brand,false):subject}</strong>
     <iframe sandbox="" referrerPolicy="no-referrer" title={t("Anteprima email")} className="mx-auto h-[55vh] max-w-full rounded border bg-white"

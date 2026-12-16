@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,9 +32,9 @@ export default function CostoDirettoSilvio({ voce, superata, onSave, onClose }: 
     <div><h4 className="text-sm font-semibold">{voce.descrizione.split('\n')[0]}</h4><p className="mt-1 text-xs text-slate-600">Inserisci il costo dell’impresa, al netto IVA. Il prezzo di vendita resta invariato.</p></div>
     <fieldset disabled={busy || superata} className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-xs text-slate-600">Costo interno €<Input aria-label="Costo interno della lavorazione" inputMode="decimal" maxLength={32} className="h-9 w-36 bg-white" value={valore} onChange={e => setValore(e.target.value)} autoFocus /></label>
-      <label className="grid gap-1 text-xs text-slate-600">Applica il costo<select aria-label="Base del costo interno" className="h-9 rounded-md border bg-white px-2 text-sm" value={base} onChange={e => { setBase(e.target.value as typeof base);setValore(''); }}>
+      <label className="grid gap-1 text-xs text-slate-600">Applica il costo<UniformSelect aria-label="Base del costo interno" className="h-9 rounded-md border bg-white px-2 text-sm" value={base} onChange={e => { setBase(e.target.value as typeof base);setValore(''); }}>
         {perUnita && <option value="unitaria">A ogni {voce.unita}</option>}<option value="totale">All’intera lavorazione</option>
-      </select></label>
+      </UniformSelect></label>
       <p className="pb-2 text-xs text-slate-600">Costo totale <strong className="tabular-nums text-slate-900">{totale === null ? '—' : formatCurrency(totale)}</strong></p>
     </fieldset>
     {valore.trim() && prezzo === null && <p role="alert" className="text-xs text-red-700">Inserisci un costo valido, anche zero.</p>}

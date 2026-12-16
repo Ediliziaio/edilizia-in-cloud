@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -63,9 +64,9 @@ export function ModificaVocePianoDialog({ voce: v, chiudi, salva }: {
       }}>
         <label>{t("Descrizione")}<Input value={descrizione} onChange={e => descrivi(e.target.value)} /></label>
         <label>{t("Categoria")}
-          <select className="block h-10 w-full rounded-md border bg-background px-2" value={categoria} onChange={e => sposta(e.target.value as CategoriaPiano)}>
+          <UniformSelect className="block h-10 w-full rounded-md border bg-background px-2" value={categoria} onChange={e => sposta(e.target.value as CategoriaPiano)}>
             {categorieDelTipo(v.tipo).map(c => <option key={c.id} value={c.id}>{t(c.nome)}</option>)}
-          </select>
+          </UniformSelect>
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label>{t("Mese di inizio")}<Input type="month" value={mese} onChange={e => inizio(e.target.value)} /></label>

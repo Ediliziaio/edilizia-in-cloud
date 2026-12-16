@@ -32,11 +32,10 @@ import {
   MessageSquare,
   Palette,
   AlertTriangle,
-  History,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
-import { useAuth } from "@/contexts/AuthContext";
-import { cn } from "@/lib/utils";
+
+import "./company-ledger.css";
 
 /**
  * CreditManagerCard — gestione crediti per singola azienda nel tab Abbonamento
@@ -99,7 +98,7 @@ async function getFunctionErrorMessage(error: unknown): Promise<string> {
 
 export function CreditManagerCard({ companyId }: Props) {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+
   const [adjustDialog, setAdjustDialog] = useState<{
     open: boolean;
     wallet: WalletKey | "";
@@ -384,7 +383,9 @@ export function CreditManagerCard({ companyId }: Props) {
       wallets.forEach((x) =>
         queryClient.invalidateQueries({ queryKey: x.queryKey }),
       );
-      void queryClient.invalidateQueries({ queryKey: ["admin-credit-transactions-kpi", companyId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["admin-credit-transactions-kpi", companyId],
+      });
       // Invalida anche lo storico transazioni (se la view viene letta in parallelo)
       queryClient.invalidateQueries({
         queryKey: ["admin-credit-transactions-unified", companyId],
@@ -469,96 +470,113 @@ export function CreditManagerCard({ companyId }: Props) {
           </Alert>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {wallets.map(({ key, label, icon: Icon, kind }) => {
-            const balance = balanceByKey[key];
-            const balanceLabel =
-              kind === "integer"
-                ? `${balance} crediti`
-                : formatCurrency(balance);
-            const isNegative = balance < 0;
-            const isLow =
-              !isNegative &&
-              (kind === "integer" ? balance < 10 : balance < 5) &&
-              balance > 0;
-            const isZero = balance === 0;
+        <div className="overflow-x-auto">
+          <table className="billing-grid">
+            <thead>
+              <tr>
+                <th>Servizio</th>
+                <th>Saldo disponibile</th>
+                <th>Stato</th>
+                <th>Movimenti</th>
+                <th>Azioni</th>
+              </tr>
+            </thead>
+            <tbody>
+              {wallets.map(({ key, label, kind }) => {
+                const balance = balanceByKey[key];
+                const balanceLabel =
+                  kind === "integer"
+                    ? `${balance} crediti`
+                    : formatCurrency(balance);
+                const isNegative = balance < 0;
+                const isLow =
+                  !isNegative &&
+                  (kind === "integer" ? balance < 10 : balance < 5) &&
+                  balance > 0;
+                const isZero = balance === 0;
 
-            return (
-              <div
-                key={key}
-                className={cn(
-                  "border rounded-lg p-4 space-y-3",
-                  isNegative && "border-destructive bg-destructive/5",
-                  isLow &&
-                    "border-amber-300 bg-amber-50/30 dark:bg-amber-950/20",
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">{label}</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
-                    title={`Vedi storico ${label}`}
-                    onClick={() => scrollToHistory(key)}
-                  >
-                    <History className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-                <p
-                  className={cn(
-                    "text-2xl font-bold",
-                    isNegative && "text-destructive",
-                    isLow && "text-amber-700 dark:text-amber-400",
-                    isZero && "text-muted-foreground",
-                  )}
-                >
-                  {balanceLabel}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      setAdjustDialog({
-                        open: true,
-                        wallet: key,
-                        direction: "add",
-                      });
-                      setAdjustAmount("");
-                      setAdjustReason("");
-                    }}
-                  >
-                    <Plus className="h-3 w-3 mr-1" /> Aggiungi
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    disabled={balance <= 0}
-                    title={
-                      balance <= 0 ? "Saldo già a zero" : "Stuorno crediti"
-                    }
-                    onClick={() => {
-                      setAdjustDialog({
-                        open: true,
-                        wallet: key,
-                        direction: "deduct",
-                      });
-                      setAdjustAmount("");
-                      setAdjustReason("");
-                    }}
-                  >
-                    <Minus className="h-3 w-3 mr-1" /> Deduci
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
+                return (
+                  <tr key={key}>
+                    <th scope="row">{label}</th>
+                    <td className="font-semibold">{balanceLabel}</td>
+                    <td>
+                      <span
+                        className={
+                          isNegative
+                            ? "text-destructive"
+                            : isLow
+                              ? "text-amber-700"
+                              : isZero
+                                ? "text-muted-foreground"
+                                : "text-emerald-700"
+                        }
+                      >
+                        {isNegative
+                          ? "Negativo"
+                          : isLow
+                            ? "In esaurimento"
+                            : isZero
+                              ? "Esaurito"
+                              : "Disponibile"}
+                      </span>
+                    </td>
+                    <td>
+                      <Button
+                        size="sm"
+                        variant="link"
+                        title={`Vedi storico ${label}`}
+                        onClick={() => scrollToHistory(key)}
+                      >
+                        Storico
+                      </Button>
+                    </td>
+                    <td>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => {
+                            setAdjustDialog({
+                              open: true,
+                              wallet: key,
+                              direction: "add",
+                            });
+                            setAdjustAmount("");
+                            setAdjustReason("");
+                          }}
+                        >
+                          <Plus className="h-3 w-3 mr-1" /> Aggiungi
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          disabled={balance <= 0}
+                          title={
+                            balance <= 0
+                              ? "Saldo insufficiente"
+                              : "Storno crediti"
+                          }
+                          onClick={() => {
+                            setAdjustDialog({
+                              open: true,
+                              wallet: key,
+                              direction: "deduct",
+                            });
+                            setAdjustAmount("");
+                            setAdjustReason("");
+                          }}
+                        >
+                          <Minus className="h-3 w-3 mr-1" /> Deduci
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </CardContent>
 

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import CampoAudioRecorder from "@/components/campo/CampoAudioRecorder";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,7 @@ export default function AudioNota({
         </>
       ) : (
         <>
-          <select
+          <UniformSelect
             aria-label="Lingua della registrazione"
             disabled={occupato}
             value={lingua}
@@ -98,7 +99,7 @@ export default function AudioNota({
             <option value="ro">Română</option>
             <option value="en">English</option>
             <option value="es">Español</option>
-          </select>
+          </UniformSelect>
           <CampoAudioRecorder
             confirmLabel="Invia per trascrivere"
             disabled={occupato}

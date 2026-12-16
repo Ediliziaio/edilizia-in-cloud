@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Layers, Truck, Warehouse } from "lucide-react";
@@ -23,9 +24,9 @@ export function NavigazioneArticoli({ vista, onVista, gruppi, scelto, onGruppo, 
     {errore && <p role="alert" className="px-1 text-xs text-amber-800">{t("Disponibilità non verificabile. Apri il piano acquisti per riprovare.")}</p>}
     {/* Sotto i 768px niente tendina: l'elenco è già diviso per gruppo con i titoli, ed era il
         quarto comando impilato sopra gli articoli (collaudo 23/11/2026). */}
-    <select aria-label={t("Scegli il gruppo di articoli")} value={scelto} onChange={e => onGruppo(e.target.value)} className="h-9 w-full rounded border bg-background px-2 text-sm max-md:hidden lg:hidden">
+    <UniformSelect aria-label={t("Scegli il gruppo di articoli")} value={scelto} onChange={e => onGruppo(e.target.value)} className="h-9 w-full rounded border bg-background px-2 text-sm max-md:hidden lg:hidden">
       {voci.map(g => <option key={g.id} value={g.id}>{g.nome} ({g.articoli.length})</option>)}
-    </select>
+    </UniformSelect>
     <nav className="max-h-[65dvh] space-y-1 overflow-y-auto max-lg:hidden" aria-label={vista === "fasi" ? t("Fasi degli articoli") : vista === "fornitori" ? t("Fornitori degli articoli") : t("Disponibilità degli articoli")}>
       {voci.map(g => <button type="button" key={g.id} aria-current={scelto === g.id ? "true" : undefined} onClick={() => onGruppo(g.id)}
         title={g.nome} className={cn("flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-sm", scelto === g.id ? "bg-primary/10 font-semibold text-primary" : "text-foreground hover:bg-muted")}>

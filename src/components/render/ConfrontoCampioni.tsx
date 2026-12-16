@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import {
   Dialog,
@@ -86,7 +87,7 @@ export function ConfrontoCampioni({
         {alternatives.length > 0 && (
           <label className="grid gap-1 text-sm">
             Confronta con
-            <select
+            <UniformSelect
               className="min-w-0 rounded-md border bg-background p-2"
               value={other}
               onChange={(e) => setOther(e.target.value)}
@@ -97,7 +98,7 @@ export function ConfrontoCampioni({
                   {o.label}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
           </label>
         )}
         <div

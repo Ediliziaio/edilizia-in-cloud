@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useQuery } from "@tanstack/react-query";
 import { callFishAgent } from "@/lib/fishAgentProxy";
 import { Input } from "@/components/ui/input";
@@ -186,7 +187,7 @@ export function FishOperatorRules({
         value.routingMembers.length > 0 && (
           <div className="space-y-3">
             <Label htmlFor="routing-strategy">Quando chiedono il reparto</Label>
-            <select
+            <UniformSelect
               id="routing-strategy"
               className="w-full rounded-md border bg-background p-2 text-sm"
               disabled={disabled}
@@ -201,7 +202,7 @@ export function FishOperatorRules({
               <option value="priority">
                 Priorità · primo libero in elenco
               </option>
-            </select>
+            </UniformSelect>
             <p className="text-xs text-muted-foreground">
               Assegna un codice vocale da 2 a 5 cifre, per esempio 201. Se il
               cliente chiede quel codice, l’assistente cerca solo quel collega.

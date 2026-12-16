@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -199,10 +200,10 @@ export default function ProposteCostiMultiple({ richiesta, busy, chiudi, applica
       <RiepilogoConfrontoProposta confronto={confronto} />
       {azione === "copia" && (fontiCopia.length ? <label className="grid gap-1 text-xs font-medium text-slate-700">
         {t("Copia da")}
-        <select className="h-9 w-full rounded-md border bg-white px-2 text-sm" value={origine} disabled={busy} onChange={e => scegliOrigine(e.target.value)}>
+        <UniformSelect className="h-9 w-full rounded-md border bg-white px-2 text-sm" value={origine} disabled={busy} onChange={e => scegliOrigine(e.target.value)}>
           <option value="">{t("Scegli una voce con costi unitari")}</option>
           {fontiCopia.map(({ voce }) => <option key={voce.id} value={voce.id}>{[voce.codice, voce.descrizione].filter(Boolean).join(" · ")}</option>)}
-        </select>
+        </UniformSelect>
       </label> : <p className="rounded-lg border bg-slate-50 px-3 py-2 text-sm">{t("Aggiungi costi per unità a una lavorazione per riusarne la composizione.")}</p>)}
       <p className="text-xs text-slate-600">
         {azione === "copia" ? t("Le quantità si adeguano alla voce di destinazione. Gli importi a corpo e le trasferte restano nella loro voce o fase.")

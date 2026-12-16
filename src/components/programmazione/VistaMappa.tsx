@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * La giornata sulla mappa (Programmazione, 26/11/2026): chi va dove, a che
  * ora, con quali viaggi.
@@ -293,9 +294,9 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
           <input type="search" className="min-h-11 w-full min-w-0 rounded-lg border px-3 text-sm sm:w-64" aria-label="Cerca tappe sulla mappa" placeholder="Cantiere, codice o indirizzo" value={ricerca}
             onChange={e=>{cerca(e.target.value); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); setPersona(null); setRichiediStrade(false);}}/>
           <label className="flex max-w-full items-center gap-2 text-xs font-medium">Prontezza
-            <select aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="min-h-11 min-w-0 rounded-md border bg-background px-3 text-xs">
+            <UniformSelect aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="min-h-11 min-w-0 rounded-md border bg-background px-3 text-xs">
               <option value="tutti">Tutti gli stati</option>{STATI_MAPPA.map(([id,nome]) => <option key={id} value={id}>{nome}</option>)}
-            </select>
+            </UniformSelect>
           </label>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">

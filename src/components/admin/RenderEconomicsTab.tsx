@@ -76,15 +76,15 @@ function KpiCard(props: {
   }[tone];
   return (
     <Card>
-      <CardContent className="p-4 md:p-5 flex items-center gap-3">
-        <div className="rounded-full bg-muted p-2.5">
+      <CardContent className="p-3 flex items-center gap-3">
+        <div className="hidden xl:block">
           <Icon className={`h-5 w-5 ${toneClasses}`} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground truncate">{label}</p>
-          <p className={`text-xl md:text-2xl font-bold ${toneClasses} font-mono`}>{value}</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className={`text-lg font-semibold ${toneClasses} tabular-nums break-words`}>{value}</p>
           {subtitle && (
-            <p className="text-[11px] text-muted-foreground truncate">{subtitle}</p>
+            <p className="text-[11px] text-muted-foreground">{subtitle}</p>
           )}
         </div>
       </CardContent>
@@ -189,11 +189,11 @@ export function RenderEconomicsTab() {
           <p className="text-sm text-muted-foreground">
             Guadagno reale per render AI (costo API vs ricavo credito consumato FIFO)
           </p>
-          <p className="text-xs text-muted-foreground">
-            Periodo: {format(new Date(globalQ.data?.period?.from ?? Date.now()), "dd MMM yyyy", { locale: it })}
+          {globalQ.data?.period?.from && globalQ.data.period.to && <p className="text-xs text-muted-foreground">
+            Periodo: {format(new Date(globalQ.data.period.from), "dd MMM yyyy", { locale: it })}
             {" → "}
-            {format(new Date(globalQ.data?.period?.to ?? Date.now()), "dd MMM yyyy", { locale: it })}
-          </p>
+            {format(new Date(globalQ.data.period.to), "dd MMM yyyy", { locale: it })}
+          </p>}
         </div>
         <div className="flex items-center gap-2">
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
@@ -233,7 +233,7 @@ export function RenderEconomicsTab() {
       )}
 
       {/* Alert margine negativo */}
-      {!isLoading && negativeCount > 0 && (
+      {!isLoading && !hasError && negativeCount > 0 && (
         <Alert className="border-amber-300 bg-amber-50">
           <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertDescription className="text-amber-800">
@@ -244,7 +244,7 @@ export function RenderEconomicsTab() {
         </Alert>
       )}
 
-      {!isLoading && totalRenders > 0 && negativeCount === 0 && (
+      {!isLoading && !hasError && totalRenders > 0 && negativeCount === 0 && (
         <Alert className="border-emerald-200 bg-emerald-50">
           <TrendingUp className="h-4 w-4 text-emerald-600" />
           <AlertDescription className="text-emerald-700">
@@ -258,10 +258,12 @@ export function RenderEconomicsTab() {
         <div className="flex items-center justify-center h-64">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : hasError ? null : !totalRenders && !totals?.total_cost && !totals?.total_revenue && !companies.length && !providers.length ? (
+        <div className="rounded-lg border p-6 text-sm">Nessun render nel periodo. Seleziona un altro intervallo per confrontare costi e ricavi.</div>
       ) : (
         <>
           {/* KPI globali */}
-          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <KpiCard
               label="Render totali"
               value={num(totalRenders)}
@@ -288,7 +290,7 @@ export function RenderEconomicsTab() {
             />
             <KpiCard
               label="Margine %"
-              value={`${(totals?.margin_pct ?? 0).toFixed(1)}%`}
+              value={(totals?.total_revenue ?? 0)>0 && totals?.margin_pct!=null ? totals.margin_pct.toLocaleString("it-IT",{maximumFractionDigits:1})+"%" : "—"}
               icon={Award}
               tone={(totals?.margin_pct ?? 0) >= 40 ? "positive" : "warning"}
             />
@@ -300,19 +302,19 @@ export function RenderEconomicsTab() {
             />
             <KpiCard
               label="Ricavo/render"
-              value={eur4(avgRevenuePerRender)}
+              value={totalRenders ? eur4(avgRevenuePerRender) : "—"}
               icon={DollarSign}
               tone="positive"
             />
             <KpiCard
               label="Costo/render"
-              value={eur4(avgCostPerRender)}
+              value={totalRenders ? eur4(avgCostPerRender) : "—"}
               icon={TrendingDown}
               tone="warning"
             />
             <KpiCard
               label="Margine/render"
-              value={eur4(avgMarginPerRender)}
+              value={totalRenders ? eur4(avgMarginPerRender) : "—"}
               icon={avgMarginPerRender >= 0 ? TrendingUp : TrendingDown}
               tone={avgMarginPerRender >= 0 ? "positive" : "negative"}
             />

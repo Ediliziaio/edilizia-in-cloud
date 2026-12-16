@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-silvio-query — MP-EMAIL-AI-04 · Silvio query in linguaggio naturale
  *
@@ -78,6 +79,7 @@ Deno.serve(async (req) => {
 
     // ─── Passo A: intent parsing (Haiku) ──────────────────────────────────
     const today = new Date().toISOString().slice(0, 10);
+    if (!await mailConsent(supabase, billCompanyId)) return Response.json({error:"Silvio disattivato per la posta"},{status:403,headers:getCorsHeaders(req)});
     const planResp = await claudeMessagesBilled({
       model: HAIKU_MODEL,
       max_tokens: 512,

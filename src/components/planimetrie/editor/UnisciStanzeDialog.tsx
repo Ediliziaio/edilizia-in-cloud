@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -33,20 +34,20 @@ export function UnisciStanzeDialog({ pianta, documento, pianoId, propostaId, pri
     <DialogContent>
       <DialogHeader><DialogTitle>{t("Unisci stanze")}</DialogTitle><DialogDescription>{principale.nome}</DialogDescription></DialogHeader>
       <label className="grid gap-1 text-sm">{t("Stanza da unire")}
-        <select className="h-9 rounded-md border bg-background px-2" value={secondaId} onChange={e => { setSecondaId(e.target.value); setScelto(""); setTogli(false); }}>
+        <UniformSelect className="h-9 rounded-md border bg-background px-2" value={secondaId} onChange={e => { setSecondaId(e.target.value); setScelto(""); setTogli(false); }}>
           <option value="">{t("Seleziona una stanza")}</option>
           {locali.filter(l => l.id !== principale.id && eAmbienteInterno(l)).map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}
-        </select>
+        </UniformSelect>
       </label>
       {seconda && !confini.length && <p role="status">{t("Le stanze selezionate non condividono un tratto demolibile.")}</p>}
       {confini.length > 1 && <label className="grid gap-1 text-sm">{t("Le stanze condividono più tratti. Scegli quale demolire.")}
-        <select className="h-9 rounded-md border bg-background px-2" value={scelto} onChange={e => setScelto(e.target.value)}>
+        <UniformSelect className="h-9 rounded-md border bg-background px-2" value={scelto} onChange={e => setScelto(e.target.value)}>
           <option value="">{t("Scegli il tratto da demolire")}</option>
           {confini.map((c, i) => {
             const p = puntoSulMuro(c.muro, (c.tratto.da + c.tratto.a) / 2);
             return <option key={i} value={i}>{t("Tratto comune")} {i + 1} · {scriviMetri(c.tratto.a - c.tratto.da)} m · X {scriviMetri(p.x)} / Y {scriviMetri(-p.y)}</option>;
           })}
-        </select>
+        </UniformSelect>
       </label>}
       {confine && <p className="text-sm">{t("Tratto comune")} · {scriviMetri(confine.tratto.a - confine.tratto.da)} m</p>}
       {confine && !anteprima && <p role="alert">{t("Il tratto scelto non unisce soltanto questi due locali oppure interferisce con un vano o con zone radianti a passo diverso.")}</p>}

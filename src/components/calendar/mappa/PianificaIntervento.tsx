@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,10 +89,10 @@ export default function PianificaIntervento({ company, ambito, giorno, nomeDesti
         <label className="grid min-w-0 gap-1 text-xs">{t("Alle")}<Input type="time" value={fine} required
           onChange={e => cambiaFascia({ ...fascia, fine: e.target.value })} /></label>
         <label className="grid gap-1 text-xs">{t("Cerca")}
-          <select value={tipo} onChange={e => { setTipo(e.target.value as TipoCandidato); setQualifica(""); setEsito(undefined); setErrore(""); }} className="h-10 min-w-0 rounded-md border bg-background px-2 text-sm">
+          <UniformSelect value={tipo} onChange={e => { setTipo(e.target.value as TipoCandidato); setQualifica(""); setEsito(undefined); setErrore(""); }} className="h-10 min-w-0 rounded-md border bg-background px-2 text-sm">
             {vendite && <option value="vendite">{t("Commerciali")}</option>}
             {lavori && <><option value="operai">{t("Operai")}</option><option value="squadre">{t("Squadre")}</option></>}
-          </select></label>
+          </UniformSelect></label>
         {tipo !== "vendite" && <label className="col-span-2 grid gap-1 text-xs">{t("Mansione o qualifica richiesta")}
           <Input placeholder={t("Facoltativa")} maxLength={100} value={qualifica} onChange={e => { setQualifica(e.target.value); setEsito(undefined); setErrore(""); }} />
         </label>}

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { CAMPI_DIMENSIONAMENTO, CAMPI_INVOLUCRO_DIMENSIONAMENTO, type CampoDimensionamento } from "../../../shared/planimetrie/dimensionamentoCasaCampi";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -48,8 +49,8 @@ export function DimensionamentoCasaDialog({ dati, solaLettura=false, firmaAttual
       {sezioni.map(s=><details key={s.id} open={s.id==="termico"?true:undefined} className="rounded border p-3">
         <summary className="cursor-pointer text-sm font-semibold">{s.nome} · {etichette[s.stato]}</summary>
         <p className="my-2 text-xs text-muted-foreground">{s.criterio}</p>
-        {s.id==="termico"&&<label className="mb-2 block text-xs">Metodo del carico termico<select className="mt-1 block h-9 rounded border bg-background px-2" value={bozza.termico?.metodo??"specifico"} onChange={e=>cambia("termico","metodo",e.target.value)}><option value="specifico">Carico specifico dichiarato</option><option value="involucro">Superfici e trasmittanze dell’involucro</option></select></label>}
-        {s.id==="elettrico"&&<label className="mb-2 block text-xs">Fasi della linea<select className="mt-1 block h-9 rounded border bg-background px-2" value={bozza.elettrico?.fasi??""} onChange={e=>cambia("elettrico","fasi",e.target.value?Number(e.target.value):undefined)}><option value="">Da indicare</option><option value="1">Monofase</option><option value="3">Trifase equilibrata</option></select></label>}
+        {s.id==="termico"&&<label className="mb-2 block text-xs">Metodo del carico termico<UniformSelect className="mt-1 block h-9 rounded border bg-background px-2" value={bozza.termico?.metodo??"specifico"} onChange={e=>cambia("termico","metodo",e.target.value)}><option value="specifico">Carico specifico dichiarato</option><option value="involucro">Superfici e trasmittanze dell’involucro</option></UniformSelect></label>}
+        {s.id==="elettrico"&&<label className="mb-2 block text-xs">Fasi della linea<UniformSelect className="mt-1 block h-9 rounded border bg-background px-2" value={bozza.elettrico?.fasi??""} onChange={e=>cambia("elettrico","fasi",e.target.value?Number(e.target.value):undefined)}><option value="">Da indicare</option><option value="1">Monofase</option><option value="3">Trifase equilibrata</option></UniformSelect></label>}
         <div className="grid gap-3 sm:grid-cols-2">{(s.id==="termico"&&bozza.termico?.metodo==="involucro"?CAMPI_INVOLUCRO_DIMENSIONAMENTO:CAMPI_DIMENSIONAMENTO[s.id]).map(c=>campoNumero(s.id,c))}</div>
         {s.id==="termico"&&bozza.termico?.metodo==="involucro"&&<div className="mt-3 space-y-2">
           {(bozza.termico.superfici??[]).map((sf,i)=><fieldset className="grid gap-2 rounded border p-2 sm:grid-cols-3" key={i}>

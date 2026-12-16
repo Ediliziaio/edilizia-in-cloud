@@ -60,7 +60,7 @@ function sourceTone(source: RecipientSource): string {
     case "contact_supplier": return "text-emerald-700 bg-emerald-50 border-emerald-100";
     case "contact_billing":  return "text-amber-700 bg-amber-50 border-amber-100";
     case "contact":          return "text-slate-700 bg-slate-50 border-slate-100";
-    case "inbox_history":    return "text-violet-700 bg-violet-50 border-violet-100";
+    case "inbox_history":    return "text-blue-700 bg-blue-50 border-blue-100";
     case "outbox_history":   return "text-rose-700 bg-rose-50 border-rose-100";
     default:                 return "text-slate-600 bg-slate-50 border-slate-100";
   }
@@ -91,11 +91,6 @@ export function RecipientField({
     limit: 8,
     disabled: !open,
   });
-
-  // Reset highlight quando cambiano i suggerimenti
-  useEffect(() => {
-    setHighlight(0);
-  }, [suggestions.length]);
 
   // Auto focus
   useEffect(() => {
@@ -207,6 +202,7 @@ export function RecipientField({
           type="text"
           value={inputText}
           onChange={(e) => {
+            setHighlight(0);
             setInputText(e.target.value);
             setOpen(true);
           }}

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -550,7 +551,7 @@ export default function ChiusuraIntervento() {
 
             {ticket?.impianto_id && statoChiusura === "completato" && <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3">
               <Label htmlFor="piano-manutenzione-chiusura">{t("Collega alla visita periodica (facoltativo)")}</Label>
-              {piani.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento piani…")}</p> : piani.isError ? <p role="alert" className="text-sm text-amber-700">{t("Piani non disponibili. Puoi registrare la visita dalla manutenzione.")} <button type="button" className="underline" onClick={() => void piani.refetch()}>{t("Riprova")}</button></p> : <select id="piano-manutenzione-chiusura" value={pianoCompletato} onChange={(e) => setPianoCompletato(e.target.value)} className="h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="">{t("Non registrare una visita periodica")}</option>{(piani.data ?? []).map((piano) => <option key={piano.id} value={piano.id}>{piano.titolo}{piano.prossima_scadenza ? ` · ${piano.prossima_scadenza}` : ""}</option>)}</select>}
+              {piani.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento piani…")}</p> : piani.isError ? <p role="alert" className="text-sm text-amber-700">{t("Piani non disponibili. Puoi registrare la visita dalla manutenzione.")} <button type="button" className="underline" onClick={() => void piani.refetch()}>{t("Riprova")}</button></p> : <UniformSelect id="piano-manutenzione-chiusura" value={pianoCompletato} onChange={(e) => setPianoCompletato(e.target.value)} className="h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="">{t("Non registrare una visita periodica")}</option>{(piani.data ?? []).map((piano) => <option key={piano.id} value={piano.id}>{piano.titolo}{piano.prossima_scadenza ? ` · ${piano.prossima_scadenza}` : ""}</option>)}</UniformSelect>}
               <p className="text-xs text-muted-foreground">{t("Selezionando un piano confermi che la visita è stata eseguita con esito regolare: saranno aggiornati lo storico e la prossima scadenza.")}</p>
             </div>}
 

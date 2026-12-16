@@ -1,31 +1,14 @@
-import { useMemo, useState } from "react";
+import { CompanyLedger } from "./CompanyLedger";
+import { stamp } from "./companyLedgerTime";
+import { LedgerDetail } from "./LedgerDetail";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { escapeCsvCell } from "@/lib/csvExport";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Activity,
-  ClipboardList,
-  CreditCard,
-  MessageSquare,
-  Bell,
-  Loader2,
-  ChevronDown,
-  Download,
-} from "lucide-react";
 import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { statusLabels } from "./CompanyDeliveryHistory";
 
 interface CompanyActivityTabProps {
   companyId: string;
@@ -46,11 +29,9 @@ interface TimelineEvent {
   action: string;
   details: string;
   date: string;
-  icon: typeof Activity;
-  color: string;
+  status?: string;
 }
 
-const PAGE_SIZE = 20;
 const ACTION_LABELS: Record<string, string> = {
   impersonation_start: "Accesso amministrativo all’azienda",
   impersonation_end: "Fine accesso amministrativo",
@@ -63,7 +44,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
   const [filter, setFilter] = useState<EventType>("all");
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [detail, setDetail] = useState<string | null>(null);
 
   const {
     data: feed,
@@ -202,8 +183,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
               ? "Disponibilità o limiti di una funzionalità"
               : entry.field_name,
           date: entry.created_at,
-          icon: Activity,
-          color: "text-blue-600",
         });
       for (const entry of pick<{
         id: string;
@@ -216,8 +195,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: ACTION_LABELS[entry.action] ?? "White label modificato",
           details: "Marchio e dominio",
           date: entry.created_at,
-          icon: Activity,
-          color: "text-blue-600",
         });
       for (const entry of pick<{
         id: string;
@@ -232,8 +209,7 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
             action: "Invio email della piattaforma",
             details: entry.subject || "Senza oggetto",
             date: entry.sent_at,
-            icon: MessageSquare,
-            color: "text-amber-600",
+            status: statusLabels[entry.status] ?? entry.status,
           });
       for (const entry of pick<{
         id: string;
@@ -247,12 +223,10 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: "Contatto annotato",
           details: entry.oggetto || entry.tipo,
           date: entry.created_at,
-          icon: MessageSquare,
-          color: "text-amber-600",
         });
 
       (auditRes.data || []).forEach((e) => {
-        const det = e.details as Record<string, any> | null;
+        const det = e.details as Record<string, unknown> | null;
         timeline.push({
           id: `audit-${e.id}`,
           type: "audit",
@@ -261,8 +235,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
             ? `${ACTION_LABELS[e.action] ?? e.action} — ${det.company_name}`
             : (ACTION_LABELS[e.action] ?? e.action),
           date: e.created_at,
-          icon: Activity,
-          color: "text-blue-600",
         });
       });
 
@@ -273,8 +245,7 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: ACTION_LABELS[e.event_type] ?? e.event_type,
           details: e.notes || `${e.old_status} → ${e.new_status}`,
           date: e.created_at,
-          icon: CreditCard,
-          color: "text-violet-600",
+          status: e.new_status,
         });
       });
 
@@ -285,8 +256,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: "Ordine creato",
           details: `${e.order_code || ""} ${e.description || ""}`.trim(),
           date: e.created_at,
-          icon: ClipboardList,
-          color: "text-green-600",
         });
       });
 
@@ -297,8 +266,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: "Ticket",
           details: e.subject,
           date: e.created_at,
-          icon: MessageSquare,
-          color: "text-amber-600",
         });
       });
 
@@ -309,8 +276,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           action: e.notification_type,
           details: e.message || e.notification_type,
           date: e.created_at,
-          icon: Bell,
-          color: "text-red-600",
         });
       });
 
@@ -328,7 +293,6 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
   const events = feed?.events ?? [];
   const filtered =
     filter === "all" ? events : events.filter((e) => e.type === filter);
-  const visible = filtered.slice(0, limit);
 
   const typeLabels: Record<EventType, string> = {
     all: "Tutti",
@@ -340,37 +304,43 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
     communication: "Comunicazioni",
   };
 
-  // Conta per tipo (KPI strip)
-  const counts = useMemo(() => {
-    const acc: Record<EventType, number> = {
-      all: events.length,
-      audit: 0,
-      subscription: 0,
-      order: 0,
-      ticket: 0,
-      notification: 0,
-      communication: 0,
-    };
-    events.forEach((e) => {
-      acc[e.type] = (acc[e.type] ?? 0) + 1;
-    });
-    return acc;
-  }, [events]);
-
-  // Export CSV degli eventi filtrati
-  const handleExportCsv = () => {
-    if (filtered.length === 0) return;
-    const escape = (v: string) => escapeCsvCell(v, ",");
-    const headers = ["Data", "Tipo", "Azione", "Dettaglio"];
-    const rows = filtered.map((e) =>
-      [
-        escape(format(new Date(e.date), "yyyy-MM-dd HH:mm")),
-        escape(typeLabels[e.type]),
-        escape(e.action),
-        escape(e.details),
-      ].join(","),
-    );
-    const csv = [headers.join(","), ...rows].join("\r\n");
+  const sources: Record<string, string> = {
+    config: "Configurazione",
+    brand: "Marchio",
+    audit: "Amministrazione",
+    sub: "Piano",
+    order: "Ordini",
+    ticket: "Assistenza",
+    notif: "Notifiche",
+    email: "Email",
+    contact: "Registro contatti",
+  };
+  const columns = [
+    "Azione",
+    "Tipo",
+    "Origine",
+    "Dettaglio",
+    "Stato",
+    "Data e ora",
+  ];
+  const records = filtered.map((e) => ({
+    id: e.id,
+    date: e.date,
+    open: () => setDetail(e.id),
+    values: [
+      e.action,
+      typeLabels[e.type],
+      sources[e.id.split("-")[0]] || "—",
+      e.details === e.action ? "—" : e.details || "—",
+      e.status || "—",
+      stamp(e.date),
+    ],
+  }));
+  const handleExportCsv = (ids: string[]) => {
+    const lookup = new Map(records.map((r) => [r.id, r.values]));
+    const csv = [columns, ...ids.map((id) => lookup.get(id)!)]
+      .map((row) => row.map((v) => escapeCsvCell(v, ",")).join(","))
+      .join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], {
       type: "text/csv;charset=utf-8;",
     });
@@ -380,7 +350,7 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
     a.download = `attivita-${companyId.slice(0, 8)}-${format(new Date(), "yyyy-MM-dd")}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(`Esportati ${filtered.length} eventi`);
+    toast.success(`Esportati ${ids.length} eventi`);
   };
 
   return (
@@ -402,136 +372,49 @@ export function CompanyActivityTab({ companyId }: CompanyActivityTabProps) {
           </Button>
         </p>
       )}
-      {/* KPI strip — count per tipo, cliccabili per filtrare */}
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-        {(Object.keys(typeLabels) as EventType[]).map((type) => {
-          const count = counts[type] ?? 0;
-          const active = filter === type;
-          return (
-            <button
-              key={type}
-              type="button"
-              onClick={() => {
-                setFilter(type);
-                setLimit(PAGE_SIZE);
-              }}
-              className={cn(
-                "rounded-lg border p-3 text-left transition-colors",
-                active
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                  : "hover:bg-muted/50",
-              )}
-            >
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide truncate">
-                {typeLabels[type]}
-              </p>
-              <p className="text-xl font-bold leading-tight mt-0.5">{count}</p>
-            </button>
-          );
-        })}
-      </div>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Activity className="h-4 w-4 text-primary" />
-              Attività Recente
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <Select
-                value={filter}
-                onValueChange={(v) => {
-                  setFilter(v as EventType);
-                  setLimit(PAGE_SIZE);
-                }}
-              >
-                <SelectTrigger className="w-[150px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(typeLabels).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>
-                      {v}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {!isError && (
+        <>
+          <div className="flex flex-wrap gap-1">
+            {(Object.keys(typeLabels) as EventType[]).map((t) => (
               <Button
-                variant="outline"
+                key={t}
                 size="sm"
-                className="h-9 hidden sm:inline-flex"
-                onClick={handleExportCsv}
-                disabled={filtered.length === 0}
+                variant={filter === t ? "default" : "outline"}
+                aria-pressed={filter === t}
+                onClick={() => setFilter(t)}
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                CSV
+                {typeLabels[t]}{" "}
+                {events.filter((e) => t === "all" || e.type === t).length}
               </Button>
-            </div>
+            ))}
           </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : isError ? (
-            <p className="text-sm text-muted-foreground py-8">
-              Registro non disponibile: riprova il caricamento.
-            </p>
-          ) : visible.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">
-              Nessuna attività registrata
-            </p>
-          ) : (
-            <div className="space-y-1">
-              {visible.map((event) => {
-                const Icon = event.icon;
-                return (
-                  <div
-                    key={event.id}
-                    className="flex items-start gap-3 py-2.5 border-b last:border-0"
-                  >
-                    <div className={`mt-0.5 ${event.color}`}>
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium truncate">
-                          {event.action}
-                        </span>
-                        <Badge variant="outline" className="text-xs shrink-0">
-                          {typeLabels[event.type]}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {event.details}
-                      </p>
-                    </div>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {format(new Date(event.date), "dd/MM/yy HH:mm", {
-                        locale: it,
-                      })}
-                    </span>
-                  </div>
-                );
-              })}
-              {visible.length < filtered.length && (
-                <div className="pt-3 text-center">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setLimit((l) => l + PAGE_SIZE)}
-                  >
-                    <ChevronDown className="h-4 w-4 mr-1" />
-                    Mostra altri ({filtered.length - visible.length} rimanenti)
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          <CompanyLedger
+            key={filter}
+            title="Attività recenti"
+            hint="Fino a 50 eventi per fonte. Il CSV comprende tutte le righe filtrate."
+            columns={columns}
+            rows={records}
+            loading={isLoading}
+            error=""
+            filters={[2]}
+            action={(ids) => (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!ids.length}
+                onClick={() => handleExportCsv(ids)}
+              >
+                Esporta CSV
+              </Button>
+            )}
+          />
+          <LedgerDetail
+            columns={columns}
+            values={records.find((r) => r.id === detail)?.values}
+            onClose={() => setDetail(null)}
+          />
+        </>
+      )}
     </div>
   );
 }

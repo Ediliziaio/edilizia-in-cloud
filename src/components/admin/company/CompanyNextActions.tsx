@@ -8,12 +8,12 @@ import {
   ListChecks,
   UserX,
 } from "lucide-react";
-import { differenceInDays } from "date-fns";
+import { differenceInCalendarDays } from "date-fns";
 
 interface CompanyNextActionsProps {
   status: string;
   trialEndsAt: string | null;
-  onboardingPct: number;
+  onboardingPct: number | null;
   daysSinceLastOrder: number | null;
   paymentMethod: string;
   onNavigateToTab?: (tab: string) => void;
@@ -22,6 +22,7 @@ interface CompanyNextActionsProps {
 interface Action {
   icon: typeof Lightbulb;
   message: string;
+  tab: string;
   priority: "high" | "medium" | "low";
 }
 
@@ -37,27 +38,23 @@ export function getNextActions({
 
   // Trial expiring soon
   if (status === "trial" && trialEndsAt) {
-    const daysLeft = differenceInDays(new Date(trialEndsAt), new Date());
-    if (daysLeft <= 3 && daysLeft >= 0) {
+    const daysLeft = differenceInCalendarDays(new Date(trialEndsAt), new Date());
+    if (daysLeft <= 7) {
       actions.push({
-        icon: AlertTriangle,
-        message: `Trial scade tra ${daysLeft}gg — Proponi piano Pro`,
-        priority: "high",
-      });
-    } else if (daysLeft <= 7) {
-      actions.push({
-        icon: Clock,
-        message: `Trial scade tra ${daysLeft}gg — Invia reminder upgrade`,
-        priority: "medium",
+        icon: daysLeft <= 3 ? AlertTriangle : Clock,
+        tab: "abbonamento",
+        message: daysLeft < 0 ? "Periodo di prova scaduto · Verifica abbonamento"
+          : daysLeft === 0 ? "La prova scade oggi" : daysLeft === 1 ? "La prova scade domani" : `La prova scade tra ${daysLeft} giorni`,
+        priority: daysLeft <= 3 ? "high" : "medium",
       });
     }
   }
 
   // Onboarding incomplete
-  if (onboardingPct < 100) {
+  if (onboardingPct !== null && onboardingPct < 100) {
     const prio = onboardingPct < 40 ? "high" : "medium";
     actions.push({
-      icon: ListChecks,
+      icon: ListChecks, tab: "onboarding",
       message: `Configurazione piattaforma (${onboardingPct}%) — Apri percorso di avvio`,
       priority: prio,
     });
@@ -66,8 +63,8 @@ export function getNextActions({
   // No payment method
   if (!hasPayment && (status === "trial" || status === "active")) {
     actions.push({
-      icon: CreditCard,
-      message: "Nessun metodo pagamento — Genera link checkout",
+      icon: CreditCard, tab: "abbonamento",
+      message: "Metodo di pagamento assente · Verifica abbonamento",
       priority: "medium",
     });
   }
@@ -79,8 +76,8 @@ export function getNextActions({
     status === "active"
   ) {
     actions.push({
-      icon: UserX,
-      message: `Inattiva da ${daysSinceLastOrder}gg — Schedula follow-up`,
+      icon: UserX, tab: "attivita",
+      message: `Nessun nuovo ordine da ${daysSinceLastOrder} giorni · Verifica attività`,
       priority: daysSinceLastOrder > 30 ? "high" : "medium",
     });
   }
@@ -88,8 +85,8 @@ export function getNextActions({
   // Expired
   if (status === "expired") {
     actions.push({
-      icon: AlertTriangle,
-      message: "Trial scaduto — Contatta per conversione o estensione",
+      icon: AlertTriangle, tab: "abbonamento",
+      message: "Abbonamento scaduto · Verifica stato",
       priority: "high",
     });
   }
@@ -133,16 +130,7 @@ export function CompanyNextActions(props: CompanyNextActionsProps) {
                   <button
                     type="button"
                     className="text-left underline-offset-4 hover:underline"
-                    onClick={() =>
-                      props.onNavigateToTab?.(
-                        action.message.startsWith("Configurazione")
-                          ? "onboarding"
-                          : action.message.includes("pagamento") ||
-                              action.message.includes("Trial")
-                            ? "abbonamento"
-                            : "supporto",
-                      )
-                    }
+                    onClick={() => props.onNavigateToTab?.(action.tab)}
                   >
                     {action.message}
                   </button>

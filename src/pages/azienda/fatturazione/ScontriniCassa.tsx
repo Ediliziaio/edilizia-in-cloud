@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -175,12 +176,12 @@ function ArchivioCassa({ companyId }: { companyId: string }) {
             {punti.length > 0 && (
               <div className="min-w-40 space-y-1">
                 <Label htmlFor="cassa-filtro-punto">{t("Punto vendita")}</Label>
-                <select id="cassa-filtro-punto" className="block h-10 w-full rounded-md border bg-background px-3 text-sm"
+                <UniformSelect id="cassa-filtro-punto" className="block h-10 w-full rounded-md border bg-background px-3 text-sm"
                   value={filtro} disabled={!!avanzamento}
                   onChange={(e) => aggiornaFiltro(setPunto, e.target.value)}>
                   <option value="">{t("Tutti i punti vendita")}</option>
                   {punti.map((p) => <option key={p.punto_vendita_id} value={p.punto_vendita_id}>{p.nome} · {p.punto_vendita_id}</option>)}
-                </select>
+                </UniformSelect>
               </div>
             )}
             {puoImportare && punti.length > 0 && (

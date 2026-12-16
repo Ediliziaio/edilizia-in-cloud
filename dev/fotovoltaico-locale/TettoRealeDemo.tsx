@@ -1,5 +1,5 @@
 import {TracciaAreaPosa} from "./TracciaAreaPosa";
-import {SceltaPosaLocale} from "./SceltaPosaLocale";
+import {SceltaPosaLocale} from "../../src/components/fotovoltaico/tetto/SceltaPosaLocale";
 import {useState} from "react";
 import {pannelliDalDisegnoReale,cambiaModuloReale,sagomeOstacoliEdificio,type SelezioneReale,type InquadraturaReale} from "./tettoReale";
 import {FotoTettoReale} from "./FotoTettoReale";

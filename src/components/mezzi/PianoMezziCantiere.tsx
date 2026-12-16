@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { SpesePianoMezzo } from "./SpesePianoMezzo";
 import { ViaggioSelect } from "./ViaggioSelect";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
@@ -407,12 +408,12 @@ export function PianoMezziCantiere({
                 <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
                 <Input value={ricerca} onChange={e => setRicerca(e.target.value)} aria-label={tr("Cerca mezzi e attrezzature")} placeholder={tr("Cerca mezzo, targa o fornitore…")} className="h-9 bg-background pl-9" />
               </div>
-              <select aria-label={tr("Tipo di risorsa")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs" value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value)}>
+              <UniformSelect aria-label={tr("Tipo di risorsa")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs" value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value)}>
                 <option value="">{tr("Tutti i tipi")}</option><option value="mezzo">{tr("Mezzi")}</option><option value="attrezzatura">{tr("Attrezzature")}</option>
-              </select>
-              <select aria-label={tr("Possesso della risorsa")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs" value={possessoFiltro} onChange={e => setPossessoFiltro(e.target.value)}>
+              </UniformSelect>
+              <UniformSelect aria-label={tr("Possesso della risorsa")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs" value={possessoFiltro} onChange={e => setPossessoFiltro(e.target.value)}>
                 <option value="">{tr("Tutti i possessi")}</option><option value="proprieta">{tr("Di proprietà")}</option><option value="noleggio">{tr("A noleggio")}</option><option value="leasing">{tr("In leasing")}</option>
-              </select>
+              </UniformSelect>
             </div>}
           </div>
         )}

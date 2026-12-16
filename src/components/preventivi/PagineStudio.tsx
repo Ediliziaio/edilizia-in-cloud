@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { viste } from "@/lib/moduli-vendita/visteOfferta";
 import { VistaSettore } from "./VistaSettore";
 import { PosizioneCopertina } from "../computo/PosizioneCopertina";
@@ -476,10 +477,10 @@ export function PagineStudio<T extends object>({
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <select className="max-w-full rounded-lg border p-3" aria-label={t("Contenuto da salvare")} value={ambito} onChange={e=>setAmbito(e.target.value)}>
+                  <UniformSelect className="max-w-full rounded-lg border p-3" aria-label={t("Contenuto da salvare")} value={ambito} onChange={e=>setAmbito(e.target.value)}>
                     <option value="">{t("Tutto il modello")}</option>
                     {pages.map(k=><option key={k} value={k}>{t("Solo sezione")} · {t(k)}</option>)}
-                  </select>
+                  </UniformSelect>
                   <input
                     maxLength={70}
                     aria-label={t("Nome della versione")}

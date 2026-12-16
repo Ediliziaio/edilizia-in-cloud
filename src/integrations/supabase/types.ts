@@ -45430,6 +45430,12 @@ export type Database = {
           },
         ]
       }
+      mail_silvio_settings: {
+        Row: {company_id:string; enabled:boolean; background:boolean}
+        Insert: {company_id:string; enabled?:boolean; background?:boolean}
+        Update: {enabled?:boolean; background?:boolean}
+        Relationships: []
+      }
       email_ai_coda_blocchi: {
         Row: {
           bloccata_il: string
@@ -48143,6 +48149,7 @@ export type Database = {
           provider_response: Json | null
           reply_to: string | null
           rfc_message_id: string | null
+          scheduled_by_mailbox: boolean
           scheduled_for: string | null
           sent_at: string | null
           status: string
@@ -48174,6 +48181,7 @@ export type Database = {
           provider_response?: Json | null
           reply_to?: string | null
           rfc_message_id?: string | null
+          scheduled_by_mailbox?: boolean
           scheduled_for?: string | null
           sent_at?: string | null
           status?: string
@@ -48205,6 +48213,7 @@ export type Database = {
           provider_response?: Json | null
           reply_to?: string | null
           rfc_message_id?: string | null
+          scheduled_by_mailbox?: boolean
           scheduled_for?: string | null
           sent_at?: string | null
           status?: string

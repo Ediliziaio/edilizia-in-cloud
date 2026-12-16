@@ -12,6 +12,7 @@ import { CompanyFeatureOverridesCard } from "@/components/admin/company/CompanyF
 const state = vi.hoisted(() => ({
   error: false,
   upserts: 0,
+  preview:false,
   errors: [] as string[],
 }));
 vi.mock("sonner", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       data: [
         {
           feature_key: "modulo_bagni_attivo",
+          access_level:state.preview?"preview":"enabled",
           is_enabled: true,
           source: "plan_default",
         },
@@ -47,7 +49,7 @@ vi.mock("@/integrations/supabase/client", () => ({
             ? [
                 {
                   key: "modulo_bagni_attivo",
-                  name: "Bagni",
+                  name: "Bagni",is_beta:true,
                   default_value: false,
                 },
                 {
@@ -83,6 +85,7 @@ afterEach(cleanup);
 beforeEach(() => {
   state.error = false;
   state.upserts = 0;
+  state.preview=false;
   state.errors = [];
 });
 const open = () =>
@@ -101,6 +104,33 @@ const open = () =>
     </QueryClientProvider>,
   );
 describe("Stato funzionalità azienda", () => {
+  it("separa la vecchia etichetta beta dallo stato aziendale",async()=>{
+    open();
+    const row=await screen.findByRole("row",{name:/Bagni/});
+    expect(row).toHaveTextContent("Attiva");
+    expect(row).not.toHaveTextContent(/beta/i);
+    fireEvent.click(within(row).getByRole("button",{name:"Bagni"}));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Beta");
+  });
+  it("distingue l’anteprima e mostra i moduli assenti in sola lettura",async()=>{
+    state.preview=true;
+    open();
+    expect(await screen.findByRole("row",{name:/Bagni/})).toHaveTextContent("Anteprima");
+    fireEvent.click(screen.getByRole("button",{name:/Fuori catalogo/}));
+    expect(screen.getByRole("switch",{name:/Disponibilità Fotovoltaico/})).toBeDisabled();
+    expect(state.upserts).toBe(0);
+  });
+  it("riepiloga la prova e annulla senza scrivere",async()=>{
+    open();
+    fireEvent.click(await screen.findByRole("checkbox",{name:"Seleziona Bagni"}));
+    fireEvent.click(screen.getByRole("button",{name:"Prova 30 giorni"}));
+    const review=screen.getByRole("dialog");
+    expect(review).toHaveTextContent("Bagni");
+    expect(within(review).getByRole("button",{name:/Conferma/})).toBeDisabled();
+    fireEvent.click(within(review).getByRole("button",{name:"Annulla"}));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.upserts).toBe(0);
+  });
   it("usa il resolver del piano anche se il default del catalogo è spento", async () => {
     open();
     expect(

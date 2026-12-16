@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {StudioDocumento} from "@/components/preventivi/StudioDocumento";
 import {BozzaStudio} from "@/components/preventivi/BozzaStudio";
 import {CollezioniComputo} from "./CollezioniComputo";
@@ -146,8 +147,8 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
 
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-slate-50 px-3 py-1 text-xs">
       <label className="flex items-center gap-2 font-medium">{tr("Simula il PDF")}
-       <select className="rounded-lg border bg-white px-2 py-1.5" value={numeroVoci} onChange={e=>setNumeroVoci(+e.target.value)}>
-       {[1,6,20,50,100].map(n=><option key={n} value={n}>{n} {n===1?tr("voce"):tr("voci")}</option>)}</select></label>
+       <UniformSelect className="rounded-lg border bg-white px-2 py-1.5" value={numeroVoci} onChange={e=>setNumeroVoci(+e.target.value)}>
+       {[1,6,20,50,100].map(n=><option key={n} value={n}>{n} {n===1?tr("voce"):tr("voci")}</option>)}</UniformSelect></label>
        <label className="flex items-center gap-2"><input type="checkbox" checked={estese} onChange={e=>setEstese(e.target.checked)}/>{tr("Descrizioni lunghe")}</label>
        <span className="ml-auto text-slate-600">{tr("Solo dati di esempio")}</span>
     </div>

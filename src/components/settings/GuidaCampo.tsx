@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -97,11 +98,11 @@ export function GuidaCampo({ regole, applica, riepilogo, disabled, modulo, avanz
             <div className="guida-domande" key={passo}>
               {base && passo === 0 && <>
                 <label className="grid gap-1 text-sm font-medium">{t("Modello di settore")}
-                  <select className="h-11 min-w-0 rounded-md border bg-background px-2"
+                  <UniformSelect className="h-11 min-w-0 rounded-md border bg-background px-2"
                     value={codice} onChange={e => modello(e.target.value)}>
                     <option value="">{t("Mantieni il modulo attuale")}</option>
                     {base.modelli.map(p => <option key={p.id} value={p.id}>{t(p.nome)}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>
                 <p className="text-sm text-muted-foreground">{settore?.descrizione ? t(settore.descrizione) :
                   t("Puoi aggiungere i campi del tuo settore senza sostituire quelli già configurati.")}</p>

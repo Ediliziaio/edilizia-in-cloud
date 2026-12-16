@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,7 +90,7 @@ function Scelte({
         </p>
         <label className="grid gap-1">
           Come vuoi programmare?
-          <select
+          <UniformSelect
             className="rounded-md border bg-background p-3"
             value={cfg.vista}
             onChange={(e) =>
@@ -101,11 +102,11 @@ function Scelte({
             <option value="ibrida">Scrittura e schede</option>
             <option value="mappa">Mappa</option>
             <option value="periodo">Periodo</option>
-          </select>
+          </UniformSelect>
         </label>
         <label className="grid gap-1">
           Da dove parte una nuova giornata?
-          <select
+          <UniformSelect
             className="rounded-md border bg-background p-3"
             value={cfg.origine}
             onChange={(e) =>
@@ -117,7 +118,7 @@ function Scelte({
             </option>
             <option value="manuale">Manuale · giornata vuota</option>
             <option value="ibrida">Ibrida · suggerimenti separati</option>
-          </select>
+          </UniformSelect>
         </label>
         <fieldset className="grid gap-2 sm:grid-cols-2">
           <legend className="mb-2 font-medium">Pannelli visibili</legend>

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -177,12 +178,12 @@ export default function ProgettoPlanimetria({ companyId, scope, titolo, allegati
                   className="pl-9" disabled={occupato} onChange={e => setRicerca(e.target.value)} />
               </div>
               <Label htmlFor="computo-scegli-pianta">{t("Planimetria")}</Label>
-              <select id="computo-scegli-pianta" className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={piantaId} disabled={occupato} onChange={e => {
+              <UniformSelect id="computo-scegli-pianta" className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={piantaId} disabled={occupato} onChange={e => {
                 setPiantaId(e.target.value); setLivelloId(""); setScelta(""); setErrore("");
               }}>
                 <option value="">{t("Scegli una pianta")}</option>
                 {opzioni.map(p => <option key={p.id} value={p.id}>{p.titolo}</option>)}
-              </select>
+              </UniformSelect>
               {!trovate.length && <p role="status" className="text-xs text-muted-foreground">{t("Nessuna planimetria corrisponde alla ricerca.")}</p>}
             </div>}
             {piantaId && pianta.isLoading && <p role="status" className="text-sm">{t("Leggo i piani del progetto…")}</p>}
@@ -190,20 +191,20 @@ export default function ProgettoPlanimetria({ companyId, scope, titolo, allegati
             {dati && livello && <>
               {dati.versione.documento.livelli.length > 1 && <div className="space-y-1.5">
                 <Label htmlFor="computo-scegli-piano">{t("Piano")}</Label>
-                <select id="computo-scegli-piano" className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={livello.id} disabled={occupato} onChange={e => {
+                <UniformSelect id="computo-scegli-piano" className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={livello.id} disabled={occupato} onChange={e => {
                   setLivelloId(e.target.value); setScelta(""); setErrore("");
                 }}>
                   {dati.versione.documento.livelli.map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}
-                </select>
+                </UniformSelect>
               </div>}
               <div className="space-y-1.5">
                 <Label htmlFor="computo-scegli-proposta">{t("Variante da collegare")}</Label>
-                <select id="computo-scegli-proposta" className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+                <UniformSelect id="computo-scegli-proposta" className="h-10 w-full rounded-md border bg-background px-2 text-sm"
                   value={propostaSelezionata} disabled={occupato} onChange={e => setScelta(e.target.value)}>
                   {livello.proposte.map(p => <option key={p.id} value={`p:${p.id}`}>{p.nome}</option>)}
                   <option value="nuova">{t("Nuova proposta di ristrutturazione")}</option>
                   <option value="fatto">{t("Stato di fatto · superfici e misure")}</option>
-                </select>
+                </UniformSelect>
                 {propostaSelezionata === "nuova" && <p className="text-xs text-muted-foreground">{t("Crei una variante di lavoro a partire dalla planimetria.")}</p>}
                 <Link className="text-xs text-blue-700 underline" to={percorsiPlanimetrie.pianta(dati.riga.id, livello.id, propostaSelezionata.startsWith("p:") ? `progetto:${propostaSelezionata.slice(2)}` : undefined)} target="_blank" rel="noopener">{t("Apri il disegno")}</Link>
               </div>

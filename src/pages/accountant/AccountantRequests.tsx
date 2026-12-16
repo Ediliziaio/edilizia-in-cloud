@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * /commercialista/richieste — storico delle richieste di modifica inviate
  * dal commercialista alle aziende clienti (workflow approval_required).
@@ -152,12 +153,12 @@ export default function AccountantRequests() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="studio-request-history" className="text-base font-semibold">Storico richieste</h2>
           {historyCompanies.length > 0 && (
-            <select aria-label="Filtra richieste per azienda" value={companyFilter}
+            <UniformSelect aria-label="Filtra richieste per azienda" value={companyFilter}
               onChange={(event) => updateFilter("filtroAzienda", event.target.value)}
               className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring">
               <option value="all">Tutte le aziende</option>
               {historyCompanies.map((id) => <option key={id} value={id}>{companyById.get(id) ?? "Azienda"}</option>)}
-            </select>
+            </UniformSelect>
           )}
         </div>
         {isError && (

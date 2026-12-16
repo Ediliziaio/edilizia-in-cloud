@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi";
@@ -38,7 +39,7 @@ export function VerificaSuperficie({ documento, verifica, solaLettura, onAggiorn
     </dl>
     {!solaLettura && !piano.tavolaDwg && !piano.ricalco?.bloccata && <Button type="button" variant="outline" size="sm" className="h-7 text-xs" aria-expanded={aperta} onClick={() => { setAperta(!aperta); if (!aperta) onEvidenzia(); }}>{t("Calibra da una misura nota")}</Button>}
     {aperta && !solaLettura && <div className="space-y-2">
-      <label className="block">{t("Misura interna del locale")}<select className="mt-1 block w-full rounded border p-1.5" value={asse} onChange={e => setAsse(e.target.value as "x" | "y")}><option value="x">{t("Larghezza totale")}</option><option value="y">{t("Profondità totale")}</option></select></label>
+      <label className="block">{t("Misura interna del locale")}<UniformSelect className="mt-1 block w-full rounded border p-1.5" value={asse} onChange={e => setAsse(e.target.value as "x" | "y")}><option value="x">{t("Larghezza totale")}</option><option value="y">{t("Profondità totale")}</option></UniformSelect></label>
       <label className="block">{t("Distanza verificata (cm)")}<Input inputMode="decimal" value={misura} onChange={e => setMisura(e.target.value)} className="mt-1 h-8" /></label>
       {anteprima && ("errore" in anteprima ? <p role="alert">{anteprima.errore}</p> : <div className="space-y-1 rounded bg-slate-50 p-2" aria-live="polite">
         <p className="font-medium">{t("Anteprima della scala")}</p>

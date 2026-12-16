@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, Search, Send, Video } from "lucide-react";
@@ -129,7 +130,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <select
+              <UniformSelect
                 className="max-w-[48%] rounded border bg-background text-xs"
                 aria-label="Filtra richieste"
                 value={filter}
@@ -143,7 +144,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                     {!admin && k === "open" ? "Aperte" : v} ({rows.filter((t) => t.status === k).length})
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </div>
           </div>
           <div className="min-h-0 flex-1 divide-y overflow-auto">
@@ -234,7 +235,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
             </p>
             <fieldset disabled={creating} className="min-w-0 space-y-3">
               {admin && (
-                <select
+                <UniformSelect
                   required
                   aria-label="Azienda"
                   className="h-9 w-full rounded-md border bg-background text-sm"
@@ -247,7 +248,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                       {c.name}
                     </option>
                   ))}
-                </select>
+                </UniformSelect>
               )}
               <Input
                 required
@@ -532,7 +533,7 @@ function ThreadChat({
           >
             {blocked ? "In carico a un collega" : ticket.owner_id ? "Rilascia" : "Prendi in carico"}
           </Button>
-          <select
+          <UniformSelect
             aria-label="Priorità richiesta"
             disabled={busy || blocked}
             className="h-8 rounded border bg-background"
@@ -544,7 +545,7 @@ function ThreadChat({
                 {supportPriorityLabels[key]}
               </option>
             ))}
-          </select>
+          </UniformSelect>
           {ticket.status !== "resolved" && (
             <Button disabled={busy || blocked} size="sm" onClick={() => void change("resolve")}>
               Risolvi

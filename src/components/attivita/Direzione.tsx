@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -76,7 +77,7 @@ function Regole({ company, user }: { company: string; user: string }) {
                 value={r.title}
                 onChange={(e) => change(i, { title: e.target.value })}
               />
-              <select
+              <UniformSelect
                 className="min-w-0 rounded-lg border"
                 aria-label={"Incaricato " + (i + 1)}
                 value={r.owner}
@@ -97,7 +98,7 @@ function Regole({ company, user }: { company: string; user: string }) {
                       {p.first_name} {p.last_name}
                     </option>
                   ))}
-              </select>
+              </UniformSelect>
               <input
                 aria-label={"Giorni " + (i + 1)}
                 type="number"

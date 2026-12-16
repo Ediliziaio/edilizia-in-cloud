@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { corrispondePagamento, filtroPagamento, pagamentiRicevute, type FiltroPagamento } from "@/lib/fatturazione/filtroPagamentoRicevute";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
@@ -1508,10 +1509,10 @@ export default function FattureRicevutePage() {
               setPagamentoFilter("da_pagare");
             }}>{tr("SEPA e carte")}{addebito ? " ×" : ""}</Button>
           {addebito && <>
-            <select className="h-9 rounded-md border bg-background px-2" aria-label={tr("Metodo di addebito")} value={addebito}
+            <UniformSelect className="h-9 rounded-md border bg-background px-2" aria-label={tr("Metodo di addebito")} value={addebito}
               onChange={e => { setAddebito(e.target.value as MetodoAddebito); setSelezionate(new Set()); }}>
               <option value="rid">SEPA Direct Debit / RID</option><option value="carta">{tr("Carta di credito")}</option>
-            </select>
+            </UniformSelect>
             <label>{tr("Scadenza dal")} <input type="date" className="h-9 rounded-md border bg-background px-2" max={oggiIso}
               value={dal} onChange={e => { setDal(e.target.value); setSelezionate(new Set()); }} /></label>
             <label>{tr("al")} <input type="date" className="h-9 rounded-md border bg-background px-2" max={oggiIso}

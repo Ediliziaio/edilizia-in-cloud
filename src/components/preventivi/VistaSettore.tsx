@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   leggiVista,
@@ -43,7 +44,7 @@ export function VistaSettore({
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">
           {t("Vista delle pagine interne")}
-          <select
+          <UniformSelect
             className="max-w-full rounded-lg border p-2"
             value={scelta ?? ""}
             onChange={(e) => update({ studio_vista: e.target.value || null })}
@@ -56,11 +57,11 @@ export function VistaSettore({
                 {t(nome)}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </label>
         <label className="flex flex-wrap items-center gap-2 text-xs font-semibold">
           {t("Presentazione")}
-          <select
+          <UniformSelect
             className="max-w-full rounded-lg border p-2"
             value={presentazione}
             onChange={(e) => update({ studio_presentazione: e.target.value })}
@@ -72,7 +73,7 @@ export function VistaSettore({
             <option value="premium">
               {t("Premium · pagina dedicata al progetto con foto")}
             </option>
-          </select>
+          </UniformSelect>
         </label>
         <span className="text-xs text-slate-600">{t(viste[vista][1])}</span>
       </div>

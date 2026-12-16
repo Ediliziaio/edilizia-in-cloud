@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useModalita } from "@/hooks/useModalitaProgrammazione";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export default function AliasNota({
           placeholder="Es. Ale"
           maxLength={70}
         />
-        <select
+        <UniformSelect
           aria-label="Nome da associare"
           className="min-w-0 rounded border p-2"
           value={nome}
@@ -58,7 +59,7 @@ export default function AliasNota({
           {candidati.map((n) => (
             <option key={n}>{n}</option>
           ))}
-        </select>
+        </UniformSelect>
       </div>
       {duplicato && <p role="alert">Già presente nel dizionario aziendale.</p>}
       <Button

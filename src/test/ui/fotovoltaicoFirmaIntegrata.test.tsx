@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FvComponente, FvManodopera, FvServizio } from "@/lib/fotovoltaico/tipi";
 const state = vi.hoisted(() => ({ progetto: {} as Record<string, unknown>, edit: true, invoke: vi.fn(), signed: vi.fn(), download: vi.fn(), error: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPreventivi: state.edit, canViewMargins: false, canViewCosts: false }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/fotovoltaico/queries", () => ({

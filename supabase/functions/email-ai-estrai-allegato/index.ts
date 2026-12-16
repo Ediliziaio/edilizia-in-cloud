@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-estrai-allegato — MP-EMAIL-AI-06 · PDF allegato → bozza gestionale
  *
@@ -144,6 +145,7 @@ serveConMetricheRapida("email-ai-estrai-allegato", async (req) => {
     // ── Carta (o abbonamento) prima di spendere: la visione è AI a consumo ──
     // Il tentativo si registra come «credito»: il dispatcher riprova fra un'ora e
     // non lo abbandona dopo 6 giri, così riparte da solo quando la carta c'è.
+    if (!await mailConsent(supabase, att.company_id,isCron)) return Response.json({error:"Silvio disattivato per la posta"},{status:403,headers:getCorsHeaders(req)});
     const pagamento = await checkPaymentMethod(supabase, att.company_id);
     if (!pagamento.allowed) {
       const motivo = pagamento.message ?? PAYMENT_METHOD_REQUIRED_MESSAGE;

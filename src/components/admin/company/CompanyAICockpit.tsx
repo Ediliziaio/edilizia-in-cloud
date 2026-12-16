@@ -37,7 +37,6 @@ import {
   Mail,
   Brain,
   Zap,
-  AlertTriangle,
   CheckCircle2,
   Send,
 } from "lucide-react";
@@ -50,10 +49,11 @@ import {
   enqueueWorkflow,
   type WorkflowKey,
 } from "@/lib/customer-os/workflowRunner";
-import { format, formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow, subDays } from "date-fns";
 import { it } from "date-fns/locale";
 
 interface Props {
+  teamCount?: number;
   companyId: string;
   company?: Company;
   currentPlan?: { name?: string; price_monthly?: number } | null;
@@ -76,7 +76,7 @@ interface WorkflowRun {
   error_message: string | null;
 }
 
-export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
+export function CompanyAICockpit({ teamCount, companyId, company, currentPlan }: Props) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const { data: profile, isLoading: profileLoading } =
@@ -85,30 +85,27 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
     useCustomerContext(companyId);
 
   // Health history ultimi 30 giorni
-  const { data: healthHistory = [] } = useQuery({
+  const { data: healthHistory = [], isLoading: loadingHistory, isError: historyError, refetch: retryHistory } = useQuery({
     queryKey: ["company-health-score-history", companyId],
     queryFn: async (): Promise<HealthSnapshot[]> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sp = supabase as any;
-      const { data } = await sp
+      const { data, error } = await sp
         .from("health_score_history")
-        .select("calculated_at, score")
+        .select("calculated_at, score, health")
         .eq("company_id", companyId)
         .gte(
           "calculated_at",
           new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10),
         )
         .order("calculated_at", { ascending: true });
+      if (error) throw error;
       return (data ?? []).map(
-        (row: { calculated_at: string; score: number }) => ({
+        (row: { calculated_at: string; score: number; health?: string }) => ({
           snapshot_date: row.calculated_at,
           health_score: row.score,
-          health_label:
-            row.score >= 80
-              ? "Sano"
-              : row.score >= 50
-                ? "A rischio"
-                : "Critico",
+          health_label: row.health ? ({healthy:"Sano",at_risk:"A rischio",critical:"Critico"}[row.health] ?? "Non classificato")
+            : row.score >= 60 ? "Sano" : row.score >= 30 ? "A rischio" : "Critico",
         }),
       );
     },
@@ -116,12 +113,12 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
   });
 
   // Workflow runs su questo cliente
-  const { data: workflowRuns = [] } = useQuery({
+  const { data: workflowRuns = [], isLoading: loadingRuns, isError: runsError, refetch: retryRuns } = useQuery({
     queryKey: ["company-workflow-runs", companyId],
     queryFn: async (): Promise<WorkflowRun[]> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sp = supabase as any;
-      const { data } = await sp
+      const { data, error } = await sp
         .from("customer_workflow_runs")
         .select(
           "id, workflow_key, status, started_at, completed_at, cost_usd, output, error_message",
@@ -129,6 +126,7 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
         .eq("company_id", companyId)
         .order("started_at", { ascending: false })
         .limit(15);
+      if (error) throw error;
       return (data ?? []) as WorkflowRun[];
     },
     staleTime: 30_000,
@@ -167,8 +165,8 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
       <EmptyState
         icon={Brain}
         size="md"
-        title="Customer OS non ancora popolato"
-        description="Il sistema agentico inizierà a tracciare dati appena gli eventi prodotto fluiscono. Attendere 24h dopo l'attivazione."
+        title="Profilo di analisi non disponibile"
+        description="Le analisi saranno visibili quando il profilo sarà disponibile."
       />
     );
   }
@@ -177,6 +175,7 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
     <div className="space-y-4">
       {/* Profilo header */}
       <ProfileCard
+        teamCount={teamCount}
         profile={profile}
         companyId={companyId}
         company={company}
@@ -185,28 +184,33 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
 
       {/* Tabs interne */}
       <Tabs defaultValue="signals" className="space-y-3">
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="signals" className="gap-2">
-            <Activity className="h-4 w-4" /> Segnali AI
+            Segnali AI
           </TabsTrigger>
           <TabsTrigger value="interactions" className="gap-2">
-            <Mail className="h-4 w-4" /> Interazioni
+            Interazioni
           </TabsTrigger>
           <TabsTrigger value="events" className="gap-2">
-            <Zap className="h-4 w-4" /> Eventi prodotto
+            Eventi prodotto
           </TabsTrigger>
           <TabsTrigger value="workflows" className="gap-2">
-            <Brain className="h-4 w-4" /> Workflow Run
+            Esecuzioni
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="signals" className="space-y-3">
-          <HealthHistoryChart history={healthHistory} />
+          {loadingHistory ? <Skeleton className="h-10" /> : historyError ?
+            <p role="alert">Storico non disponibile. <Button variant="link" onClick={() => void retryHistory()}>Riprova</Button></p> :
+            <HealthHistoryChart history={healthHistory} />}
+          <details className="rounded-xl border bg-card p-3">
+            <summary className="cursor-pointer text-sm font-medium">Avvia un’automazione manualmente</summary>
           <QuickActions
             profile={profile}
             onTrigger={(key) => triggerMutation.mutate(key)}
             pending={triggerMutation.isPending}
           />
+          </details>
         </TabsContent>
 
         <TabsContent value="interactions">
@@ -220,7 +224,9 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
         </TabsContent>
 
         <TabsContent value="workflows">
-          <WorkflowRunsList runs={workflowRuns} />
+          {loadingRuns ? <Skeleton className="h-10" /> : runsError ?
+            <p role="alert">Esecuzioni non disponibili. <Button variant="link" onClick={() => void retryRuns()}>Riprova</Button></p> :
+            <WorkflowRunsList runs={workflowRuns} />}
         </TabsContent>
       </Tabs>
     </div>
@@ -230,12 +236,29 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
 // ─── Sub-components ─────────────────────────────────────────────────────
 
 function ProfileCard({
+  teamCount,
   profile,
   companyId,
   company,
   currentPlan,
 }: Props & { profile: CustomerProfile }) {
   const health = useCompanyHealthScore(companyId);
+  // Il profilo aggregato sostituisce le rilevazioni mancanti con zero.
+  const usage = useQuery({
+    queryKey: ["company-daily-access-summary", companyId],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const today = new Date();
+      const { data, error } = await supabase.from("customer_usage_daily")
+        .select("login_count,usage_date")
+        .eq("company_id", companyId)
+        .gte("usage_date", format(subDays(today, 29), "yyyy-MM-dd"))
+        .lte("usage_date", format(today, "yyyy-MM-dd"));
+      if (error) throw error;
+      const days = data.filter(row => row.login_count != null);
+      return { days: days.length, count: days.reduce((sum, row) => sum + Number(row.login_count), 0) };
+    },
+  });
   const price = useCompanyPlanPriceOverride(companyId);
   const nominalPrice =
     price.data ?? currentPlan?.price_monthly ?? profile.plan_price_monthly ?? 0;
@@ -245,7 +268,7 @@ function ProfileCard({
       <CardContent className="p-4">
         <div className="grid gap-3 md:grid-cols-4">
           <div>
-            <p className="text-xs uppercase text-slate-500">Health Score</p>
+            <p className="text-xs uppercase text-slate-500">Utilizzo gestionale</p>
             {health.isError ? (
               <p role="alert" className="text-sm">
                 Punteggio non disponibile
@@ -259,26 +282,34 @@ function ProfileCard({
               />
             )}
             <p className="text-xs text-muted-foreground">
-              Stessa metrica del riepilogo azienda
+              Punti su 100 · ultima valutazione
             </p>
           </div>
           <div>
-            <p className="text-xs uppercase text-slate-500">Onboarding</p>
+            <p className="text-xs uppercase text-slate-500">Avvio cliente</p>
             <p className="text-base font-semibold">
-              {profile.onboarding_phase ?? "—"}
+              {profile.onboarding_phase ? ({
+                kickoff: "Avviato", first_login: "Primo accesso", first_value: "Primo risultato",
+                team_invited: "Team invitato", integrated: "Integrazione completata",
+                graduated: "Completato", stalled: "In sospeso",
+              }[profile.onboarding_phase] ?? "Da verificare") : "—"}
             </p>
             <p className="text-[11px] text-slate-500">
-              Day {profile.days_since_signup}
+              Giorni dalla registrazione · {profile.days_since_signup ?? "—"}
             </p>
           </div>
           <div>
-            <p className="text-xs uppercase text-slate-500">Engagement 30gg</p>
+            <p className="text-xs uppercase text-slate-500">Utilizzo · 30 giorni</p>
             <p className="text-base font-semibold">
-              {profile.login_count_30d} login ·{" "}
-              {profile.features_used_30d_count} feat
+              Accessi {usage.data?.days ? usage.data.count : "—"} ·{" "}
+              Funzioni rilevate {profile.features_used_30d_count ?? "—"}
             </p>
             <p className="text-[11px] text-slate-500">
-              {profile.team_size} utenti team
+              Persone nel team · {teamCount ?? "—"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {usage.isError ? <button className="underline" onClick={() => void usage.refetch()}>Accessi non disponibili · Riprova</button> :
+                usage.isPending ? "Verifica accessi…" : usage.data?.days ? `Accessi · ${usage.data.days}/30 giorni rilevati` : "Nessuna rilevazione degli accessi"}
             </p>
           </div>
           <div>
@@ -300,21 +331,13 @@ function ProfileCard({
             </p>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {health.data && health.data.score < 50 && (
-            <Badge
-              variant="outline"
-              className="border-rose-200 bg-rose-50 text-rose-700 gap-1"
-            >
-              <AlertTriangle className="h-3 w-3" /> At-risk
-            </Badge>
-          )}
+        <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
           {profile.is_upsell_candidate && (
             <Badge
               variant="outline"
               className="border-emerald-200 bg-emerald-50 text-emerald-700 gap-1"
             >
-              <CheckCircle2 className="h-3 w-3" /> Upsell candidate
+              <CheckCircle2 className="h-3 w-3" /> Possibile ampliamento piano
             </Badge>
           )}
           {profile.angry_msgs_30d > 0 && (
@@ -322,7 +345,7 @@ function ProfileCard({
               variant="outline"
               className="border-amber-200 bg-amber-50 text-amber-700"
             >
-              {profile.angry_msgs_30d} msg negativi ultimi 30gg
+              {profile.angry_msgs_30d} messaggi negativi in 30 giorni
             </Badge>
           )}
         </div>
@@ -333,18 +356,7 @@ function ProfileCard({
 
 function HealthHistoryChart({ history }: { history: HealthSnapshot[] }) {
   if (history.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-4">
-          <EmptyState
-            icon={Activity}
-            size="sm"
-            title="No history yet"
-            description="Elena CS popola questo grafico ogni giorno (cron 06:00 UTC)"
-          />
-        </CardContent>
-      </Card>
-    );
+    return <p className="rounded-lg border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">Nessun punteggio registrato negli ultimi 30 giorni.</p>;
   }
 
   const max = Math.max(...history.map((h) => h.health_score), 100);
@@ -352,7 +364,7 @@ function HealthHistoryChart({ history }: { history: HealthSnapshot[] }) {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">
-          Health Score · ultimi {history.length} snapshot
+          Utilizzo gestionale · {history.length} {history.length === 1 ? "rilevazione" : "rilevazioni"}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -360,9 +372,9 @@ function HealthHistoryChart({ history }: { history: HealthSnapshot[] }) {
           {history.map((h) => {
             const pct = (h.health_score / max) * 100;
             const barColor =
-              h.health_score >= 80
+              h.health_label === "Sano"
                 ? "bg-emerald-500"
-                : h.health_score >= 50
+                : h.health_label === "A rischio"
                   ? "bg-amber-500"
                   : "bg-red-500";
             return (
@@ -410,9 +422,9 @@ function QuickActions({
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">Trigger manuale workflow</CardTitle>
+        <CardTitle className="text-sm">Azioni disponibili</CardTitle>
         <CardDescription>
-          Forza l'esecuzione di un agent su questo cliente
+          Ogni pulsante avvia subito l’azione per questa azienda.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2 md:grid-cols-2">
@@ -429,7 +441,7 @@ function QuickActions({
           className="justify-start gap-2"
         >
           <Send className="h-4 w-4 text-orange-500" />
-          Sofia: email first-value
+          Sofia · Invia email di avvio
         </Button>
         <Button
           variant="outline"
@@ -439,7 +451,7 @@ function QuickActions({
           className="justify-start gap-2"
         >
           <Activity className="h-4 w-4 text-blue-500" />
-          Elena: aggiorna analisi AI
+          Elena · Aggiorna analisi AI
         </Button>
         <Button
           variant="outline"
@@ -449,7 +461,7 @@ function QuickActions({
           className="justify-start gap-2"
         >
           <Zap className="h-4 w-4 text-emerald-500" />
-          Tommaso: upsell analysis
+          Tommaso · Analizza opportunità
         </Button>
         <Button
           variant="outline"
@@ -458,8 +470,8 @@ function QuickActions({
           disabled={pending}
           className="justify-start gap-2"
         >
-          <Brain className="h-4 w-4 text-violet-500" />
-          Marco: genera proposta
+          <Brain className="h-4 w-4 text-blue-500" />
+          Marco · Genera proposta
         </Button>
       </CardContent>
     </Card>
@@ -580,7 +592,7 @@ function RecentEvents({
             icon={Zap}
             size="sm"
             title="Nessun evento tracciato"
-            description="Tommaso popolerà ogni giorno (cron 07:00 UTC)"
+            description="Qui vedrai le attività registrate nel gestionale."
           />
         </CardContent>
       </Card>
@@ -627,8 +639,8 @@ function WorkflowRunsList({ runs }: { runs: WorkflowRun[] }) {
           <EmptyState
             icon={Brain}
             size="sm"
-            title="Nessun workflow run su questo cliente"
-            description="I primi workflow scattano automaticamente via cron o eventi"
+            title="Nessuna esecuzione registrata"
+            description="Qui vedrai lo stato delle automazioni aziendali."
           />
         </CardContent>
       </Card>

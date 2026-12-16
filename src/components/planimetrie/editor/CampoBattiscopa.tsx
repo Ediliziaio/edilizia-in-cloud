@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -31,7 +32,7 @@ export function CampoBattiscopa({ locale, onChange }: Props) {
   };
   return <fieldset className="space-y-2 border-t pt-2">
     <label htmlFor={id} className="text-xs font-medium">{t("Battiscopa")}</label>
-    <select id={id} className="h-9 w-full rounded-md border bg-background px-2 text-xs" value={selezionato === undefined ? "automatico" : selezionato?.materiale ?? "nessuno"}
+    <UniformSelect id={id} className="h-9 w-full rounded-md border bg-background px-2 text-xs" value={selezionato === undefined ? "automatico" : selezionato?.materiale ?? "nessuno"}
       onChange={e => {
         const materiale = e.target.value;
         if (materiale === "automatico") onChange(undefined);
@@ -41,12 +42,12 @@ export function CampoBattiscopa({ locale, onChange }: Props) {
       <option value="automatico">{t("Automatico")} · {base ? t(MATERIALI_BATTISCOPA[base.materiale].nome) : t("Nessuno")}</option>
       <option value="nessuno">{t("Nessun battiscopa")}</option>
       {Object.entries(MATERIALI_BATTISCOPA).map(([chiave, mat]) => <option value={chiave} key={chiave}>{t(mat.nome)}</option>)}
-    </select>
+    </UniformSelect>
     {effettivo && <label className="flex items-center justify-between gap-2 text-xs">{t("Posa del battiscopa")}
-      <select aria-label={t("Posa del battiscopa")} className="h-8 rounded border bg-background px-2" value={effettivo.posa ?? "applicato"}
+      <UniformSelect aria-label={t("Posa del battiscopa")} className="h-8 rounded border bg-background px-2" value={effettivo.posa ?? "applicato"}
         onChange={e=>onChange({ ...effettivo, posa:e.target.value==="filomuro"?"filomuro":undefined })}>
         <option value="applicato">{t("Applicato")}</option><option value="filomuro">{t("A filo muro")}</option>
-      </select>
+      </UniformSelect>
     </label>}
     {effettivo && <div className="flex items-end gap-2">
       <span aria-hidden="true" className="mb-1 h-6 w-6 shrink-0 rounded border" style={{backgroundColor:MATERIALI_BATTISCOPA[effettivo.materiale].colore}} />

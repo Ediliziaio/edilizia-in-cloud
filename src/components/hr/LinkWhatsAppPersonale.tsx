@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -85,7 +86,7 @@ export function Benvenuto(
     <div className="space-y-2">
       <label>
         Benvenuto alla creazione
-        <select
+        <UniformSelect
           className="block rounded-md border bg-background p-2 w-full"
           value={value?.id ?? ""}
           onChange={(e) =>
@@ -99,7 +100,7 @@ export function Benvenuto(
               Invia da {l.locale ? "Locale" : "Meta"} +{l.da}
             </option>
           ))}
-        </select>
+        </UniformSelect>
       </label>
       {value && (
         <p className="rounded-lg bg-muted p-2">
@@ -288,7 +289,7 @@ function Riga({ azienda, r }: { azienda: string; r: Persona }) {
             Scheda HR
           </Link>
         )}
-        <select
+        <UniformSelect
           className="rounded-md border bg-background p-2"
           aria-label={"Permessi di " + r.nome}
           value={modo}
@@ -298,7 +299,7 @@ function Riga({ azienda, r }: { azienda: string; r: Persona }) {
           <option value="ruolo">Come da ruolo</option>
           <option value="lettura">Sola lettura</option>
           <option value="sospeso">Sospeso</option>
-        </select>
+        </UniformSelect>
         {modo !== r.modo
           ? (
             <Button

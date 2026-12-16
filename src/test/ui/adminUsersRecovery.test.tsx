@@ -39,9 +39,9 @@ describe("Recupero e sicurezza delle azioni nella directory utenti", () => {
   it("permette di tornare indietro quando l'ultima pagina diventa vuota", () => {
     qa.emptyNext = true; render(<UsersList />);
     fireEvent.click(screen.getByRole("button", { name: "Pagina utenti successiva" }));
-    expect(screen.getByText("Nessun utente corrisponde alla ricerca")).toBeInTheDocument();
+    expect(qa.filters).toHaveBeenLastCalledWith(expect.objectContaining({page:0}));
     expect(screen.queryByText("Pagina 2 di 1")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Pagina utenti precedente" }));
+
     expect(screen.getByRole("button", { name: "Apri scheda di Persona sintetica" })).toBeInTheDocument();
   });
   it("cambiando azienda rimuove il gruppo precedente", () => {
@@ -82,7 +82,10 @@ describe("Recupero e sicurezza delle azioni nella directory utenti", () => {
     render(<UsersList />);
     fireEvent.click(screen.getByRole("button", { name: "Apri scheda di Persona sintetica" }));
     fireEvent.click(screen.getByRole("button", { name: "Blocca" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(qa.block).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Motivo del blocco"),{target:{value:"Prova locale"}});
+    fireEvent.click(screen.getByRole("button",{name:"Conferma"}));
     act(() => qa.block.mock.calls[0][1].onSuccess());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

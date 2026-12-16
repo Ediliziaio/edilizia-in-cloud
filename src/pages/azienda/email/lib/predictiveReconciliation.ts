@@ -81,7 +81,13 @@ function attachmentNames(value: unknown): string[] {
 }
 
 function includesAny(text: string, terms: string[]): boolean {
-  return terms.some((term) => text.includes(term));
+  // Le sigle non sono sottostringhe: "conoscitiva" non indica IVA, "coda" non indica OdA.
+  return terms.some((term) => {
+    if (term==="oda" || term==="ddt" || term==="iva" || term==="f24") {
+      return new RegExp(`(?:^|[^a-z])${term}(?![a-z])`).test(text);
+    }
+    return text.includes(term);
+  });
 }
 
 function addTarget(
@@ -140,7 +146,7 @@ export function predictEmailReconciliation(input: PredictiveEmailInput): Predict
     addTarget(targets, "ddt", "DDT", 0.88);
   }
 
-  if (includesAny(text, ["fattura", "ricevuta", "iva", "bonifico", "pagamento", "scadenza", "insoluto", "estratto conto"])) {
+  if (includesAny(text, ["fattura", "ricevuta fiscale", "ricevuta di pagamento", "bonifico", "pagamento", "scadenza", "insoluto", "estratto conto"])) {
     score("invoice", 38, "rilevati termini fattura/pagamento");
     addTarget(targets, "fattura", "Fattura o pagamento", 0.82);
   }

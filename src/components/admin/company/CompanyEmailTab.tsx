@@ -1,3 +1,6 @@
+import { CompanyLedger } from "./CompanyLedger";
+import { stamp } from "./companyLedgerTime";
+import { LedgerDetail } from "./LedgerDetail";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 /**
  * SuperAdmin → CompanyDetail → "Email" tab.
@@ -16,7 +19,7 @@ import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
  *   - Table `email_delivery_log`                 → recent per-recipient log
  *   - Table `company_billing_overrides`          → override write target (service='email')
  */
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -121,35 +124,7 @@ const fmtInt = (n: number | null | undefined) =>
 const fmtLimit = (n: number | null | undefined) =>
   n === -1 ? "Illimitato" : n == null ? "—" : fmtInt(n);
 
-const statusBadge = (s: string) => {
-  const map: Record<
-    string,
-    {
-      variant: "default" | "secondary" | "destructive" | "outline";
-      icon: React.ReactNode;
-    }
-  > = {
-    sent: { variant: "default", icon: <CheckCircle2 className="h-3 w-3" /> },
-    delivered: {
-      variant: "default",
-      icon: <CheckCircle2 className="h-3 w-3" />,
-    },
-    queued: { variant: "secondary", icon: <Clock className="h-3 w-3" /> },
-    failed: { variant: "destructive", icon: <XCircle className="h-3 w-3" /> },
-    bounced: {
-      variant: "destructive",
-      icon: <AlertTriangle className="h-3 w-3" />,
-    },
-  };
-  const cfg = map[s] ?? { variant: "outline" as const, icon: null };
-  return (
-    <Badge variant={cfg.variant} className="gap-1 capitalize text-xs">
-      {cfg.icon}
-      {s}
-    </Badge>
-  );
-};
-
+import { statusLabels } from "./CompanyDeliveryHistory";
 export function CompanyEmailTab({ companyId, companyName }: Props) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -285,7 +260,13 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
   });
 
   // ── Delivery log (last 20 for this company) ──────────────────────────────
-  const { data: recentLog = [], isLoading: logLoading } = useQuery({
+  const [deliveryId, setDeliveryId] = useState<string | null>(null);
+  const {
+    data: recentLog = [],
+    isLoading: logLoading,
+    isError: logError,
+    refetch: reloadLog,
+  } = useQuery({
     queryKey: ["company-email-delivery-log", companyId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -295,13 +276,36 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
         )
         .eq("company_id", companyId)
         .order("sent_at", { ascending: false })
-        .limit(20);
+        .limit(100);
       if (error) throw error;
       return data ?? [];
     },
     staleTime: 30_000,
   });
 
+  const columns = [
+    "Oggetto",
+    "Stato",
+    "Destinatario",
+    "Modello",
+    "Provider",
+    "Errore",
+    "Data e ora",
+  ];
+  const deliveries = recentLog.map((r) => ({
+    id: r.id,
+    date: r.sent_at,
+    open: () => setDeliveryId(r.id),
+    values: [
+      r.subject || "Senza oggetto",
+      statusLabels[r.status] || r.status || "—",
+      r.recipient || "—",
+      r.template_type || "—",
+      r.provider || "—",
+      r.error_message || "—",
+      stamp(r.sent_at),
+    ],
+  }));
   // ── Local form state (prefilled from quota) ──────────────────────────────
   const [isFree, setIsFree] = useState(false);
   const [customLimit, setCustomLimit] = useState<string>("");
@@ -321,8 +325,7 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
           : String(baseline.override_price_eur)));
   useSettingsDraftGuard(dirty || saving);
 
-  useEffect(() => {
-    if (!quota || baseline?.company_id === companyId) return;
+  if (quota && baseline?.company_id !== companyId) {
     setBaseline({ ...quota, company_id: companyId });
     setIsFree(quota.is_free);
     setCustomLimit(
@@ -331,16 +334,21 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
     setCustomPrice(
       quota.override_price_eur == null ? "" : String(quota.override_price_eur),
     );
-  }, [quota, baseline?.company_id, companyId]);
+  }
 
   // ── Mutation: upsert override into company_billing_overrides ─────────────
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!user?.id) throw new Error("Utente non autenticato");
       const parsedLimit =
-        customLimit.trim() === "" ? null : parseInt(customLimit, 10);
-      if (parsedLimit != null && Number.isNaN(parsedLimit)) {
-        throw new Error("Limite mensile non valido");
+        customLimit.trim() === "" ? null : Number(customLimit);
+      if (
+        parsedLimit != null &&
+        (!Number.isSafeInteger(parsedLimit) || parsedLimit < -1)
+      ) {
+        throw new Error(
+          "Inserisci un numero intero da 0 in su oppure -1 per il piano illimitato",
+        );
       }
       const parsedPrice =
         customPrice.trim() === "" ? null : Number(customPrice);
@@ -463,7 +471,7 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
         : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="company-admin-data space-y-3">
       {/* ── Header card: plan + wallet ───────────────────────────────────── */}
       <Card>
         <CardHeader className="pb-3">
@@ -629,34 +637,59 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
                 <div className="text-xs font-medium mb-2">
                   Per tipologia (mese corrente)
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                  {breakdown.per_stream_current_month.map((s) => (
-                    <div
-                      key={s.stream}
-                      className="rounded border p-2 bg-background"
-                    >
-                      <div className="text-xs text-muted-foreground capitalize">
-                        {s.stream === "transactional"
-                          ? "Transazionali"
-                          : s.stream === "marketing"
-                            ? "Marketing"
-                            : s.stream}
-                      </div>
-                      <div className="text-sm font-semibold">
-                        {fmtInt(s.total)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {fmtEurShort(s.charged_eur)} addebitati
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tipologia</TableHead>
+                      <TableHead className="text-right">Invii</TableHead>
+                      <TableHead className="text-right">Addebiti</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {breakdown.per_stream_current_month.map((s) => (
+                      <TableRow key={s.stream}>
+                        <TableCell>
+                          {s.stream === "transactional"
+                            ? "Transazionali"
+                            : s.stream === "marketing"
+                              ? "Marketing"
+                              : s.stream}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {fmtInt(s.total)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {fmtEurShort(s.charged_eur)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             )}
         </CardContent>
       </Card>
 
       {/* ── Override form ────────────────────────────────────────────────── */}
+      <CompanyLedger
+        title="Ultime consegne"
+        hint="Ultimi 100 invii dell’azienda. Apri una riga per leggere l’esito completo."
+        rows={deliveries}
+        columns={columns}
+        filters={[1, 3]}
+        loading={logLoading}
+        error={logError ? "Impossibile aggiornare le consegne." : ""}
+        action={
+          <Button variant="outline" size="sm" onClick={() => void reloadLog()}>
+            {logError ? "Riprova" : "Aggiorna"}
+          </Button>
+        }
+      />
+      <LedgerDetail
+        columns={columns}
+        values={deliveries.find((r) => r.id === deliveryId)?.values}
+        onClose={() => setDeliveryId(null)}
+      />
       <Card className="border-amber-200/60">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm flex items-center gap-2">
@@ -691,7 +724,7 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">
-                Limite mensile custom
+                Limite mensile personalizzato
                 <span className="text-muted-foreground font-normal ml-1">
                   (default: {fmtLimit(quota.plan_limit)})
                 </span>
@@ -968,83 +1001,6 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
           </CardContent>
         </Card>
       )}
-
-      {/* ── Recent delivery log ──────────────────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Clock className="h-4 w-4" />
-            Ultime consegne
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Ultimi 20 invii email per questa azienda (qualsiasi stream).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          {logLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : recentLog.length === 0 ? (
-            <div className="text-sm text-muted-foreground text-center py-8">
-              Nessuna email registrata per questa azienda.
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[150px]">Quando</TableHead>
-                  <TableHead>Destinatario</TableHead>
-                  <TableHead>Oggetto</TableHead>
-                  <TableHead>Template</TableHead>
-                  <TableHead className="w-[110px]">Stato</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentLog.map(
-                  (row: {
-                    id: string;
-                    recipient: string;
-                    subject: string | null;
-                    status: string;
-                    provider: string | null;
-                    template_type: string | null;
-                    sent_at: string;
-                    error_message: string | null;
-                  }) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(row.sent_at).toLocaleString("it-IT", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </TableCell>
-                      <TableCell
-                        className="text-xs max-w-[200px] truncate"
-                        title={row.recipient}
-                      >
-                        {row.recipient}
-                      </TableCell>
-                      <TableCell
-                        className="text-xs max-w-[260px] truncate"
-                        title={row.subject ?? ""}
-                      >
-                        {row.subject ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.template_type ?? "—"}
-                      </TableCell>
-                      <TableCell>{statusBadge(row.status)}</TableCell>
-                    </TableRow>
-                  ),
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

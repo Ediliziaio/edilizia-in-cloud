@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Persona non in elenco»: un operaio occasionale, un aiuto per un giorno. Crea una scheda vera nel Personale
  * (stessa funzione di Manodopera e Mezzi, stesso permesso) e la mette nel cantiere scelto, così compare in
@@ -59,17 +60,17 @@ export function NuovaPersonaVeloce({ aperto, onChiudi, persone, interventi, inte
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1 text-sm font-medium text-slate-700">Telefono <span className="text-xs font-normal text-slate-400">per mandargli il programma</span><Input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" aria-label="Telefono" /></label>
             <label className="grid gap-1 text-sm font-medium text-slate-700">Mansione
-              <select value={mansione} onChange={(e) => setMansione(e.target.value)} aria-label="Mansione" className="h-10 rounded-md border border-input bg-background px-2 text-sm">
+              <UniformSelect value={mansione} onChange={(e) => setMansione(e.target.value)} aria-label="Mansione" className="h-10 rounded-md border border-input bg-background px-2 text-sm">
                 {MANSIONI_VELOCI.map((m) => <option key={m}>{m}</option>)}
-              </select>
+              </UniformSelect>
             </label>
           </div>
           {interventi.length > 0 && (
             <label className="grid gap-1 text-sm font-medium text-slate-700">Mettilo nel cantiere
-              <select value={dove} onChange={(e) => setDove(e.target.value)} aria-label="Cantiere" className="h-10 rounded-md border border-input bg-background px-2 text-sm">
+              <UniformSelect value={dove} onChange={(e) => setDove(e.target.value)} aria-label="Cantiere" className="h-10 rounded-md border border-input bg-background px-2 text-sm">
                 {interventi.map((i) => <option key={i.id} value={i.id}>{i.titolo}</option>)}
                 <option value="">Per ora in nessun cantiere</option>
-              </select>
+              </UniformSelect>
             </label>
           )}
           <label className="flex items-center gap-2 text-sm text-slate-600">

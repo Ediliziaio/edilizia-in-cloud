@@ -1,3 +1,5 @@
+import {localPlanCosts} from "./dev/planCosts/plugin.mts";
+import { diagnosiLocale } from "./dev/diagnosi/plugin.mts";
 import { ufficioLocale } from "./dev/ufficio-locale/plugin";
 import { personaleLocale } from "./dev/personale-local/plugin.mts";
 import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
@@ -104,6 +106,8 @@ export default defineConfig(({ command, mode }) => {
     __EIC_BUILD__: JSON.stringify(DATA_BUILD),
   },
   plugins: [
+    diagnosiLocale(),
+    localPlanCosts(),
     ...gareSandbox.plugins,
     ufficioLocale(),
     isolatedTailwind(__dirname),

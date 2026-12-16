@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Il versamento mensile alla Cassa Edile. L'importo da bonificare sta nella denuncia
  * mensile (MUT) che la Cassa riceve dall'ufficio paghe: la busta riporta solo la quota
@@ -139,9 +140,9 @@ export function CassaEdileVersamenti({ companyId, canEdit, anno: annoVista, mese
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1"><Label>Mese di competenza</Label>
-              <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={mese} onChange={(e) => setMese(e.target.value)}>
+              <UniformSelect className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={mese} onChange={(e) => setMese(e.target.value)}>
                 {NOMI_MESI.map((n, i) => <option key={n} value={String(i + 1)}>{n}</option>)}
-              </select></div>
+              </UniformSelect></div>
             <div className="space-y-1"><Label>Anno</Label><Input inputMode="numeric" value={anno} onChange={(e) => setAnno(e.target.value.replace(/\D/g, "").slice(0, 4))} /></div>
             <div className="space-y-1"><Label>Importo della denuncia (€)</Label><Input inputMode="decimal" value={importo} onChange={(e) => setImporto(e.target.value)} placeholder="0,00" /></div>
             <div className="space-y-1"><Label>Da pagare entro</Label><Input type="date" value={scadenza} onChange={(e) => setScadenza(e.target.value)} /></div>

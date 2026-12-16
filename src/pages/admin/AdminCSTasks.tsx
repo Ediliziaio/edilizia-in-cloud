@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { duplicateCandidates, planDraft, planRows } from "@/lib/attivita/adminQueue";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -341,17 +342,17 @@ function TeamTable({storageKey}:{storageKey:string}) {
 
   const [detailId,setDetailId] = useState<string | null>(null);
   const detail = visibleTasks.find(t=>t.id===detailId);
-  const owner=(t:CSTask)=><select aria-label={"Responsabile · "+t.title} disabled={peopleError||edit.isPending} className="w-full truncate bg-transparent py-1 text-xs" title={people.find(p=>p.id===t.assigned_to)?.email??undefined} value={t.assigned_to??""} onChange={e=>edit.mutate({ids:[t.id],patch:{assigned_to:e.target.value||null}})}>
+  const owner=(t:CSTask)=><UniformSelect aria-label={"Responsabile · "+t.title} disabled={peopleError||edit.isPending} className="w-full truncate bg-transparent py-1 text-xs" title={people.find(p=>p.id===t.assigned_to)?.email??undefined} value={t.assigned_to??""} onChange={e=>edit.mutate({ids:[t.id],patch:{assigned_to:e.target.value||null}})}>
     <option value="">Non assegnata</option>
     {t.assigned_to&&!people.some(p=>p.id===t.assigned_to)&&<option value={t.assigned_to}>Assegnata</option>}
     {people.map(p=><option key={p.id} value={p.id}>{[p.first_name,p.last_name].filter(Boolean).join(" ")||p.email}</option>)}
-  </select>;
-  const priority=(t:CSTask)=><select aria-label={"Priorità · "+t.title} disabled={edit.isPending} className={cn("w-full bg-transparent py-1 text-xs",t.priority==="high"&&"text-rose-700")} value={t.priority} onChange={e=>edit.mutate({ids:[t.id],patch:{priority:e.target.value}})}>
+  </UniformSelect>;
+  const priority=(t:CSTask)=><UniformSelect aria-label={"Priorità · "+t.title} disabled={edit.isPending} className={cn("w-full bg-transparent py-1 text-xs",t.priority==="high"&&"text-rose-700")} value={t.priority} onChange={e=>edit.mutate({ids:[t.id],patch:{priority:e.target.value}})}>
     <option value="high">Alta</option><option value="medium">Media</option><option value="low">Bassa</option>
-  </select>;
-  const status=(t:CSTask)=><select aria-label={"Stato · "+t.title} disabled={updateStatus.isPending} className="w-full bg-transparent py-1 text-xs" value={t.status} onChange={e=>updateStatus.mutate({id:t.id,status:e.target.value})}>
+  </UniformSelect>;
+  const status=(t:CSTask)=><UniformSelect aria-label={"Stato · "+t.title} disabled={updateStatus.isPending} className="w-full bg-transparent py-1 text-xs" value={t.status} onChange={e=>updateStatus.mutate({id:t.id,status:e.target.value})}>
     <option value="open">Da fare</option><option value="in_progress">In corso</option><option value="completed">Completata</option>
-  </select>;
+  </UniformSelect>;
   const shown=columns.filter(([key])=>!hidden.includes(key));
   const scope=visibleTasks.filter(t=>!selected.size||selected.has(t.id));
   const advise=(intent:string)=>{
@@ -486,16 +487,16 @@ function TeamTable({storageKey}:{storageKey:string}) {
               <SelectItem value="completed">Completati</SelectItem>
             </SelectContent>
           </Select>
-          <select aria-label="Categoria" className="h-9 rounded-md border bg-background px-2 text-sm" value={kind} onChange={e=>setKind(e.target.value)}>
+          <UniformSelect aria-label="Categoria" className="h-9 rounded-md border bg-background px-2 text-sm" value={kind} onChange={e=>setKind(e.target.value)}>
             <option value="all">Tutte le categorie</option>{TASK_TYPES.map(t=><option key={t.value} value={t.value}>{t.value==="support"?"Assistenza":t.label}</option>)}
-          </select>
-          <select aria-label="Verifiche" className="h-9 rounded-md border bg-background px-2 text-sm" value={queue} onChange={e=>setQueue(e.target.value)}>
+          </UniformSelect>
+          <UniformSelect aria-label="Verifiche" className="h-9 rounded-md border bg-background px-2 text-sm" value={queue} onChange={e=>setQueue(e.target.value)}>
             <option value="all">Tutte le verifiche</option><option value="urgent">Scadute urgenti</option><option value="old">Scadute da 30+ giorni</option><option value="duplicate">Possibili duplicati</option>
-          </select>
+          </UniformSelect>
           <Button variant="outline" size="sm" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}>Filtri e colonne</Button>
-          {permissions.super_admin && <select aria-label="Chiedi a Silvio" className="h-9 rounded-md border bg-background px-2 text-sm text-primary" value="" disabled={!scope.some(t=>t.status!=="completed")} onChange={e=>advise(e.target.value)}>
+          {permissions.super_admin && <UniformSelect aria-label="Chiedi a Silvio" className="h-9 rounded-md border bg-background px-2 text-sm text-primary" value="" disabled={!scope.some(t=>t.status!=="completed")} onChange={e=>advise(e.target.value)}>
             <option value="" disabled>Silvio AI</option>{["Organizza la giornata","Chi devo richiamare?","Verifica possibili duplicati","Pianifica il recupero degli arretrati","Quali attività potrebbero essere superate?"].map(q=><option key={q}>{q}</option>)}
-          </select>}
+          </UniformSelect>}
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => {
               setAssignee("all");setKind("all");setQueue("all");setUnassignedOnly(false); setFilterStatus("active"); setGroupBy("none"); setFilterPriority("all"); setFilterCompany("all"); setFilterDate("all"); setSearch("");
@@ -512,10 +513,10 @@ function TeamTable({storageKey}:{storageKey:string}) {
 
         {settings && <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
           <div className="flex flex-wrap gap-2">
-          <select aria-label="Filtra per responsabile" className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm" value={assignee} onChange={e=>{setAssignee(e.target.value);setUnassignedOnly(false)}}>
+          <UniformSelect aria-label="Filtra per responsabile" className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm" value={assignee} onChange={e=>{setAssignee(e.target.value);setUnassignedOnly(false)}}>
             <option value="all">Tutti i responsabili</option>
             {people.map(p=><option key={p.id} value={p.id}>{[p.first_name,p.last_name].filter(Boolean).join(" ")||p.email}</option>)}
-          </select>
+          </UniformSelect>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
             <SelectTrigger className="w-[120px] h-9"><SelectValue placeholder="Priorità" /></SelectTrigger>
             <SelectContent>

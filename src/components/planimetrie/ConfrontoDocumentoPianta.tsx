@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, RotateCcw } from "lucide-react";
@@ -66,8 +67,8 @@ export function ConfrontoDocumentoPianta({ documento, verificaIniziale, livelloI
           {verificaConfermata(documento, v) && "✓ "}{nomeVoce(v)}
         </button>)}
       </div>}
-      {attiva && <label className="block text-xs font-medium"><span className="sr-only">{t("Controllo selezionato")}</span><select className="mt-1 block w-full rounded border bg-white p-1.5 text-xs" value={attiva.id} onChange={e => { const v = verifiche.find(v => v.id === e.target.value); if (v) { seleziona(v); setRicerca(""); } } }>
-        {verifiche.map(v => <option key={v.id} value={v.id}>{verificaConfermata(documento, v) ? "✓ " : ""}{nomeVoce(v)}</option>)}</select></label>}
+      {attiva && <label className="block text-xs font-medium"><span className="sr-only">{t("Controllo selezionato")}</span><UniformSelect className="mt-1 block w-full rounded border bg-white p-1.5 text-xs" value={attiva.id} onChange={e => { const v = verifiche.find(v => v.id === e.target.value); if (v) { seleziona(v); setRicerca(""); } } }>
+        {verifiche.map(v => <option key={v.id} value={v.id}>{verificaConfermata(documento, v) ? "✓ " : ""}{nomeVoce(v)}</option>)}</UniformSelect></label>}
       {prossimaAperta && prossimaAperta !== attiva && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => { setRicerca(""); seleziona(prossimaAperta); }}>{t("Prossimo da verificare")} →</Button>}
       {attiva && <VoceVerifica key={attiva.id} verifica={attiva} documento={documento} solaLettura={solaLettura} onConferma={confermaEAvanza} onAggiorna={onAggiorna} onSeleziona={seleziona} evidenziata={attiva.id === attivaId} />}
       <p className="text-xs text-muted-foreground">{t("Conferma solo le misure verificate. Puoi salvare la bozza con i controlli ancora aperti.")}</p>

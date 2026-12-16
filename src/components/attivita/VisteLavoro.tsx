@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import TaskDiscussion from "./TaskDiscussion";
 import { useSearchParams } from "react-router-dom";
 import { TaskContext } from "./TaskDocuments";
@@ -266,7 +267,7 @@ export function VisteLavoro({
   const change = (r: DashboardTask) => {
     const def = getTaskStatusDefinition(r.status, statuses);
     return (
-      <select
+      <UniformSelect
         aria-label={t("Stato") + " · " + r.title}
         value={r.status}
         disabled={!canMove(r)}
@@ -283,7 +284,7 @@ export function VisteLavoro({
               {t(s.label)}
             </option>
           ))}
-      </select>
+      </UniformSelect>
     );
   };
   if (query.isError)
@@ -324,7 +325,7 @@ export function VisteLavoro({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <select
+            <UniformSelect
               aria-label={t("Progetto")}
               className="h-9 max-w-full rounded-lg border bg-card px-3 text-sm"
               value={project}
@@ -336,8 +337,8 @@ export function VisteLavoro({
                   {label}
                 </option>
               ))}
-            </select>
-            <select
+            </UniformSelect>
+            <UniformSelect
               aria-label={t("Persona")}
               className="h-9 rounded-lg border bg-card px-3 text-sm"
               value={who}
@@ -349,7 +350,7 @@ export function VisteLavoro({
                   {label}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
             {mode === "progetti" && admin && !readOnly && catalog.data && (
               <NewProject
                 companyId={companyId}

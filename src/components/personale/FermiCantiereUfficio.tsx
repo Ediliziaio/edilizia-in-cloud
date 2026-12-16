@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Fermi cantiere segnati dall'app (26/11/2026, piano campo completo, punto 2.6), per la domanda di cassa
  * integrazione: giorno, cantiere, causa, persone con le ore perse, meteo del giorno. Esportazione in CSV.
@@ -67,9 +68,9 @@ export function FermiCantiereUfficio() {
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><CloudRain className="size-4 text-primary" aria-hidden="true" />{t("Fermi cantiere")}</CardTitle>
         <div className="flex items-center gap-2">
-          <select aria-label={t("Periodo")} value={giorni} onChange={e => setGiorni(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm">
+          <UniformSelect aria-label={t("Periodo")} value={giorni} onChange={e => setGiorni(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm">
             {[30, 60, 180].map(g => <option key={g} value={g}>{t("Ultimi {n} giorni", { n: g })}</option>)}
-          </select>
+          </UniformSelect>
           <Button size="sm" variant="outline" onClick={esporta} disabled={!fermi.length}><Download className="mr-1 size-4" />CSV</Button>
         </div>
       </CardHeader>

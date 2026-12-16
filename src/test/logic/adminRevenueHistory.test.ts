@@ -19,3 +19,6 @@ describe("Storico mensile ricavi", () => {
     expect(formatMrrAxis(0)).toBe("0 €");
   });
 });
+it("confronta in centesimi Stripe meno gestionale alla data effettiva",()=>{
+ expect(monthlyMrrSeries([{...row("2026-12-15",22400),mrr_interno_cents:22401}])[0]).toMatchObject({giorno:"15/12/2026",scarto:-0.01,aziende:2})
+})

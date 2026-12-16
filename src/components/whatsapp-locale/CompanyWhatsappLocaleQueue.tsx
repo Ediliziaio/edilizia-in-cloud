@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -91,10 +92,10 @@ export function CompanyWhatsappLocaleQueue(
         : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Filtra per stato" className="rounded-lg border bg-background px-3 py-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value)}>
+              <UniformSelect aria-label="Filtra per stato" className="rounded-lg border bg-background px-3 py-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value)}>
                 <option value="">Tutti gli stati</option>
                 {Object.entries(labels).map(([k,label])=><option key={k} value={k}>{label} ({q.data.jobs.filter(j=>j.status===k).length})</option>)}
-              </select>
+              </UniformSelect>
               <span role="status" className="text-xs text-muted-foreground">{jobs.length} di {q.data.jobs.length}</span>
             </div>
             {!jobs.length && <p className="text-sm">Nessun invio con questo stato.</p>}

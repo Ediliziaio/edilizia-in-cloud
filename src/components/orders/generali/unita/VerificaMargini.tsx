@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { ScenariMargine } from "./ScenariMargine";
 import { Calculator, CheckCircle2, ChevronDown, Download, RotateCcw, Sparkles, AlertTriangle, ArrowUpRight } from "lucide-react";
 import "./verificaMargini.css";
@@ -131,9 +132,9 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
     </div>
     {sim.risultati && unita ? <div className="scenario-unita rounded-lg border p-3">
       <label className="min-w-0 text-xs text-muted-foreground">Unità da analizzare
-        <select className={input + " h-9 text-sm font-medium text-foreground"} value={unita.id} onChange={e=>scegli(e.target.value)}>
+        <UniformSelect className={input + " h-9 text-sm font-medium text-foreground"} value={unita.id} onChange={e=>scegli(e.target.value)}>
           {righe.map(r => <option key={r.u.orderId} value={r.u.orderId}>{r.u.sigla}</option>)}
-        </select>
+        </UniformSelect>
       </label>
       <div><span>Prezzo netto</span><b>{euro(unita.ricavo)}</b></div>
       <div><span>Costo simulato</span><b>{euro(unita.costo)}</b></div>
@@ -153,11 +154,11 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
       <details>
         <summary>Riparto dei costi comuni a finire per categoria {cambiato && "· Simulazione"} <ChevronDown size={15}/></summary>
         <div className="scenario-campi pb-3">{gruppi.map(k => <label key={k}>{categoria(k)}
-          <select disabled={inCorso} className={input} value={criteri[k] ?? "attuale"} onChange={e => riparti({...criteri,[k]:e.target.value as Metodo})}>
+          <UniformSelect disabled={inCorso} className={input} value={criteri[k] ?? "attuale"} onChange={e => riparti({...criteri,[k]:e.target.value as Metodo})}>
             <option value="attuale">Pesi della tabella</option><option value="prezzo">Prezzo</option>
             <option value="mq" disabled={!!mq}>Superficie</option><option value="millesimi" disabled={righe.some(r=>!r.u.millesimi)}>Millesimi</option>
             <option value="uguale">Parti uguali</option>
-          </select>
+          </UniformSelect>
         </label>)}</div>
         {salvaRiparto && cambiato && <button type="button" disabled={inCorso || !sim.risultati}
           className="mb-3 rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async () => {

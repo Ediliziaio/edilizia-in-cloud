@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { resolveEdileSectionPage } from "@/components/preventivi/pdf/sectionDestinations";
 import { EstrattoStudio } from "./EstrattoStudio";
 import { useEffect, useState, type RefObject } from "react";
@@ -128,7 +129,7 @@ export function VerificaPagine({
             {t("Pagine da verificare")} · {esito?.length}
           </button>
         )}
-        <select
+        <UniformSelect
           aria-label={t("Vista anteprima")}
           value={modo}
           onChange={(e) => onModo(e.target.value)}
@@ -137,7 +138,7 @@ export function VerificaPagine({
           <option value="pdf">{t("Documento")}</option>
           <option value="mobile">{t("Telefono · 360 px")}</option>
           <option value="grigio">{t("Stampa in grigio")}</option>
-        </select>
+        </UniformSelect>
       </div>
       {open && (
         <div className="max-h-[36vh] overflow-auto px-3 pb-2">

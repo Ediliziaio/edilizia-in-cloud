@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 // La scheda «Automazioni» del WhatsApp hub: le cose che il bot fa da solo
 // (report del mattino, le cose del giorno agli operai, avvisi, promemoria
 // appuntamenti). Il titolare le crea e le gestisce qui, in parole semplici,
@@ -203,11 +204,11 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
       </div>
 
       {canale==="openwa" && lista.length>0 && <div className="flex items-center gap-2">
-        <select className="rounded-lg border bg-background p-2 text-sm" aria-label="Filtra automazioni" value={routineFilter} onChange={e=>setRoutineFilter(e.target.value)}>
+        <UniformSelect className="rounded-lg border bg-background p-2 text-sm" aria-label="Filtra automazioni" value={routineFilter} onChange={e=>setRoutineFilter(e.target.value)}>
           <option value="">Tutte ({lista.length})</option>
           <option value="on">Attive ({lista.filter(r=>r.attiva).length})</option>
           <option value="off">Disattivate ({lista.filter(r=>!r.attiva).length})</option>
-        </select>
+        </UniformSelect>
         {routineFilter && !lista.some(r=>r.attiva===(routineFilter==="on")) && <span className="text-sm text-muted-foreground">Nessuna automazione con questo stato.</span>}
       </div>}
       {lista.length === 0 ? (

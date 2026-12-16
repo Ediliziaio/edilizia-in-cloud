@@ -34,16 +34,16 @@ const LocalModuleContext = createContext<string | undefined>(undefined);
 export const useTemplateEditorModuleId = () => useContext(LocalModuleContext);
 
 /** Keeps one mounted preview: switching the compact view must not reset drafts or zoom. */
-export function TemplateEditorWorkspace({ children, moduleId, azioni, modello }: { modello?: object | null; children: ReactNode; moduleId?: string; azioni?: ReactNode }) {
+export function TemplateEditorWorkspace({ children, moduleId, azioni, modello, navigazioneFv }: { navigazioneFv?: ReactNode; modello?: object | null; children: ReactNode; moduleId?: string; azioni?: ReactNode }) {
   const [view, setView] = useState<VistaEditorDocumento>("modifica");
   const [request, setRequest] = useState(0);
   const [wide, setWide] = useState(false);
-  const [normalOpen, setNormalOpen] = useState(false);
+  const [normalOpen, setNormalOpen] = useState(!!navigazioneFv);
   const [wideOpen, setWideOpen] = useState(true);
   const setSideOpen = wide ? setWideOpen : setNormalOpen;
   const idVista = useId();
   const t = useT();
-  return <LocalModuleContext.Provider value={moduleId}><StudioDocumento sidePreview={{
+  return <LocalModuleContext.Provider value={moduleId}><StudioDocumento navigazioneFv={navigazioneFv} sidePreview={{
     open: wide ? wideOpen : normalOpen,
     toggle: () => setSideOpen(open => !open),
     onWideChange: next => {

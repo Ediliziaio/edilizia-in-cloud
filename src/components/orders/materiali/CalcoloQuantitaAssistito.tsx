@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useId, useState } from "react";
 import { Calculator } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -39,7 +40,7 @@ export function CalcoloQuantitaAssistito({ baseIniziale, onApplica }: { baseIniz
     <Button type="button" variant="ghost" size="sm" className="h-auto gap-2 px-0 text-xs" aria-expanded={aperto} onClick={() => setAperto(v => !v)}><Calculator className="h-3.5 w-3.5" aria-hidden />{t("Calcola da resa e confezione")}</Button>
     {aperto && <div className="mt-3 space-y-3 text-xs">
       <p className="leading-5 text-muted-foreground">{t("Usa i valori della scheda del prodotto. Il calcolo aggiorna la proposta; controllala prima di confermare.")}</p>
-      <div><label htmlFor={idModo}>{t("Tipo di resa")}</label><select id={idModo} className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={modo} onChange={e => setModo(e.target.value as typeof modo)}><option value="consumo">{t("Consumo per unità di lavoro, es. kg/m²")}</option><option value="copertura">{t("Copertura per unità di prodotto, es. m²/l")}</option></select></div>
+      <div><label htmlFor={idModo}>{t("Tipo di resa")}</label><UniformSelect id={idModo} className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={modo} onChange={e => setModo(e.target.value as typeof modo)}><option value="consumo">{t("Consumo per unità di lavoro, es. kg/m²")}</option><option value="copertura">{t("Copertura per unità di prodotto, es. m²/l")}</option></UniformSelect></div>
       <div className="grid grid-cols-2 gap-3"><label>{t("Quantità di lavoro")}<Input className="mt-1" inputMode="decimal" value={base} onChange={e => setBase(e.target.value)} /></label><label>{modo === "consumo" ? t("Consumo per unità") : t("Copertura per unità")}<Input className="mt-1" inputMode="decimal" value={resa} onChange={e => setResa(e.target.value)} /></label>
         <label>{t("Mani o strati")}<Input className="mt-1" inputMode="numeric" value={mani} onChange={e => setMani(e.target.value)} /></label><label>{t("Sfrido %")}<Input className="mt-1" inputMode="decimal" value={sfrido} onChange={e => setSfrido(e.target.value)} /></label>
         <label>{t("Unità del prodotto")}<Input className="mt-1" placeholder={t("kg, l, m²…")} value={unita} onChange={e => setUnita(e.target.value)} /></label><label>{t("Contenuto confezione")}<Input className="mt-1" placeholder={t("Facoltativo, es. 25")} inputMode="decimal" value={confezione} onChange={e => setConfezione(e.target.value)} /></label>

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { CalendarCheck, MessageCircle } from "lucide-react";
@@ -192,7 +193,7 @@ function Editor({
           <MessageCircle className="size-4" />
           {t("Conferma e promemoria WhatsApp")}
         </span>
-        <select
+        <UniformSelect
           className="mt-2 h-11 w-full rounded-lg border bg-background px-2"
           value={draft.wa_template || ""}
           onChange={(e) =>
@@ -210,7 +211,7 @@ function Editor({
               {o.name}
             </option>
           ))}
-        </select>
+        </UniformSelect>
       </label>
       {preview && (
         <p className="whitespace-pre-wrap break-words rounded-xl bg-muted p-3">

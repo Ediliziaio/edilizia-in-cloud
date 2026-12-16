@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { preventivoDelModulo } from "@/lib/moduli/quoteBridge";
 import { euroTot } from "@/lib/preventivi/hubAnalisi";
 import { useState, useMemo } from "react";
@@ -110,7 +111,7 @@ function Report({ company, user }: { company: string; user?: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold tracking-tight">{t("Analisi preventivi")}</h1>
         <div className="flex flex-wrap gap-2">
-          <select
+          <UniformSelect
             aria-label={t("Periodo")}
             className={select}
             value={months}
@@ -121,8 +122,8 @@ function Report({ company, user }: { company: string; user?: string }) {
                 {t(["Ultimi 3 mesi", "Ultimi 6 mesi", "Ultimo anno", "Ultimi 2 anni"][i])}
               </option>
             ))}
-          </select>
-          <select
+          </UniformSelect>
+          <UniformSelect
             aria-label={t("Commerciale")}
             className={select}
             value={sp}
@@ -135,8 +136,8 @@ function Report({ company, user }: { company: string; user?: string }) {
                 {p.first_name} {p.last_name}
               </option>
             ))}
-          </select>
-          <select
+          </UniformSelect>
+          <UniformSelect
             aria-label={t("Stato approvazione")}
             className={select}
             value={approval}
@@ -154,7 +155,7 @@ function Report({ company, user }: { company: string; user?: string }) {
                 {t(l)}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </div>
       </div>
       {data && rules.data ? (

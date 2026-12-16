@@ -159,18 +159,21 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
   const [openFolders, setOpenFolders] = useState<Record<SystemFolderKey, boolean>>({
     inbox: true,
     starred: false,
-    drafts: true,
+    drafts: false,
     sent: false,
     archive: false,
     spam: false,
     trash: false,
   });
 
-  useEffect(() => {
-    if (filter.folder.type !== "system") return;
-    const folderKey = filter.folder.key;
-    setOpenFolders((current) => ({ ...current, [folderKey]: true }));
-  }, [filter.folder]);
+  const [lastFolder,setLastFolder] = useState(filter.folder);
+  if (lastFolder !== filter.folder) {
+    setLastFolder(filter.folder);
+    if (filter.folder.type === "system") {
+      const key = filter.folder.key;
+      setOpenFolders(current => ({...current,[key]:true}));
+    }
+  }
 
   // Counter sincronizzati per cartella/account. La view è RLS-safe e personale.
 	  const { data: counts } = useQuery({
@@ -251,20 +254,20 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
   };
 
   return (
-    <ScrollArea className="flex-1 bg-gradient-to-b from-white via-white to-blue-50/40">
-      <div className="p-3 space-y-4">
+    <ScrollArea className="flex-1 bg-slate-50/60">
+      <div className="p-3 space-y-3">
         {/* Sotto i 768px c'e' gia' il bottone tondo «Scrivi» sopra la lista. */}
         <Button
-          className="h-11 w-full justify-start gap-2 rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-200 hover:bg-blue-700 max-md:hidden"
+          className="h-10 w-full justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-200 hover:bg-blue-700 max-md:hidden"
           onClick={onCompose}
         >
           <PencilLine className="h-4 w-4" />
           {t("Scrivi")}
         </Button>
 
-        <div className="rounded-2xl border border-blue-100 bg-white p-2 shadow-sm">
-          <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-700">
-            {t("Caselle sincronizzate")}
+        <div className="rounded-lg border border-slate-200 bg-white p-1">
+          <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            {t("Caselle personali")}
           </p>
           <button
             type="button"
@@ -294,13 +297,13 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
             const expanded = openFolders[f.key];
             const Icon = f.icon;
             const folderCounts = counts?.[f.key];
-            const count = folderCounts?.unread || folderCounts?.total || 0;
+            const count = (f.key === "inbox" ? folderCounts?.unread : folderCounts?.total) ?? 0;
 
             return (
               <div key={f.key} className="space-y-1">
                 <div
                   className={cn(
-                    "group flex items-center rounded-xl transition-colors",
+                    "group flex items-center rounded-lg transition-colors",
                     activeAllAccounts ? "bg-blue-600 text-white shadow-sm shadow-blue-100" : "text-slate-700 hover:bg-blue-50/70",
                   )}
                 >
@@ -420,18 +423,18 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
 
         {aiSettingsPath && <Link
           to={aiSettingsPath}
-          className="block rounded-2xl border border-orange-100 bg-orange-50/70 p-3 transition-colors hover:bg-orange-100/70"
+          className="block rounded-lg border border-blue-100 bg-blue-50/60 p-3 transition-colors hover:bg-orange-100/70"
           title={t("Apprendimento e regole di instradamento")}
         >
           <div className="flex items-start gap-2">
             <Mail className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1 text-xs font-semibold text-orange-900">
-                {t("AI della casella")}
+                {t("Regole e Silvio AI")}
                 <ChevronRight className="h-3.5 w-3.5 text-orange-500" />
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-orange-800/80">
-                {t("Classifica lead, preventivi, fatture e priorità. Tocca per regole e apprendimento.")}
+                {t("Configura le regole e scegli se abilitare Silvio.")}
               </p>
             </div>
           </div>

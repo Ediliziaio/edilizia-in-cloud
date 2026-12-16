@@ -28,7 +28,7 @@ export default function AdminEmailClientPage() {
           Il log delle transazionali di piattaforma vive in
           /admin/impostazioni/email (AdminSettingsEmail), accanto alla
           configurazione del provider. */}
-      <div className="-m-3 md:-m-6">
+      <div className="h-full min-h-0 overflow-y-auto overscroll-contain">
         <Suspense fallback={
           <div className="flex h-[60vh] items-center justify-center">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

@@ -1,3 +1,4 @@
+import "./directory.css";
 import { useAdminClientOwners } from "@/hooks/useAdminClientOwners";
 import { ClientListViews } from "@/components/admin/company/ClientListViews";
 import { changeClientView, clientDetailHref } from "@/lib/admin/clientNavigation";
@@ -135,10 +136,13 @@ const REVENUE_LABELS_MAP: Record<RevenueFilter, string> = {
   stripe_issue: "Stripe non attivo",
   nopay: "Non paganti",
 };
-type ColKey = "sector" | "plan" | "mrr" | "users" | "customers" | "orders" | "lastAccess" | "trial" | "health" | "tags";
+type ColKey = "email" | "owner" | "created" | "sector" | "plan" | "mrr" | "users" | "customers" | "orders" | "lastAccess" | "trial" | "health" | "tags";
 type CompanyHealthMap = ReturnType<typeof buildCompanyHealthMap>;
 
 const ALL_COLUMNS: { key: ColKey; label: string }[] = [
+  { key: "email", label: "Email" },
+  { key: "owner", label: "Responsabile" },
+  { key: "created", label: "Registrazione" },
   { key: "sector", label: "Settore" },
   { key: "plan", label: "Piano" },
   { key: "mrr", label: "MRR pagante" },
@@ -150,7 +154,7 @@ const ALL_COLUMNS: { key: ColKey; label: string }[] = [
   { key: "health", label: "Attività" },
   { key: "tags", label: "Tag" },
 ];
-const DEFAULT_COLS: ColKey[] = ["plan", "lastAccess", "health"];
+const DEFAULT_COLS: ColKey[] = ["plan", "mrr", "users", "customers", "orders", "lastAccess", "health", "email", "owner", "created", "trial"];
 const PREVIOUS_DEFAULT_COLS: ColKey[] = ["plan", "mrr", "users", "lastAccess", "health"];
 const VALID_COLS = new Set<ColKey>(ALL_COLUMNS.map((column) => column.key));
 // Valori che indicano "azienda attiva/trial SENZA metodo di pagamento reale"
@@ -258,7 +262,7 @@ export default function CompaniesList() {
           : [];
         // Aggiorna solo la vecchia selezione predefinita, rispettando le colonne scelte dall'utente.
         if (JSON.stringify(valid) === JSON.stringify(PREVIOUS_DEFAULT_COLS)) return DEFAULT_COLS;
-        return valid.length ? valid : DEFAULT_COLS;
+        return Array.isArray(parsed) ? [...new Set(valid)] : DEFAULT_COLS;
       }
     } catch { /* storage non disponibile — silenzioso */ }
     return DEFAULT_COLS;
@@ -1411,10 +1415,11 @@ export default function CompaniesList() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Colonne visibili</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {ALL_COLUMNS.map(({ key, label }) => (
+              {ALL_COLUMNS.filter(c => c.key !== "owner" || permissions.super_admin).map(({ key, label }) => (
                 <DropdownMenuCheckboxItem
                   key={key}
                   checked={col(key)}
+                  onSelect={event => event.preventDefault()}
                   onCheckedChange={() => toggleCol(key)}
                 >
                   {label}
@@ -1859,7 +1864,7 @@ export default function CompaniesList() {
           {/* DESKTOP VIEW (>=md): tabella completa con scroll orizzontale */}
           <Card className="hidden md:block">
           <CardContent className="p-0 overflow-x-auto">
-            <Table aria-label="Elenco aziende" className="min-w-[760px]">
+            <Table aria-label="Elenco aziende" wrapperClassName="admin-directory company-directory" className="min-w-full">
               <TableHeader className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 dark:bg-slate-900/70 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500 dark:[&_th]:text-slate-400">
                 <TableRow className="border-b-2 border-slate-200 hover:bg-transparent dark:border-slate-700">
                   <TableHead className="w-10 px-2">
@@ -1870,7 +1875,7 @@ export default function CompaniesList() {
                     />
                   </TableHead>
                   <TableHead className="w-10"><span className="sr-only">Espandi dettagli</span></TableHead>
-                  <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("name")}>
+                  <TableHead className="directory-pin cursor-pointer select-none" onClick={() => toggleSort("name")}>
                     <span className="inline-flex items-center">Azienda<SortIcon col="name" sortKey={sortKey} sortDir={sortDir} /></span>
                   </TableHead>
                   {col("sector") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("sector")}><span className="inline-flex items-center">Settore<SortIcon col="sector" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
@@ -1886,7 +1891,10 @@ export default function CompaniesList() {
                   {col("trial") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("trial")}><span className="inline-flex items-center">Trial / Scadenza<SortIcon col="trial" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
                   {col("health") && <TableHead className="text-center"><span className="inline-flex items-center"><Heart className="h-3 w-3 mr-1" />Attività</span></TableHead>}
                   {col("tags") && <TableHead>Tag</TableHead>}
-                  <TableHead className="text-right">Azioni</TableHead>
+                  {col("email") && <TableHead>Email</TableHead>}
+                  {col("owner") && permissions.super_admin && <TableHead>Responsabile</TableHead>}
+                  {col("created") && <TableHead>Registrazione</TableHead>}
+                  <TableHead className="directory-pin directory-actions text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1901,7 +1909,7 @@ export default function CompaniesList() {
 
                   return (
                     <React.Fragment key={company.id}>
-                       <TableRow className={`cursor-pointer ${selectedIds.has(company.id) ? "bg-primary/5" : ""}`} onClick={() => navigate(clientDetailHref(company.id, searchParams.toString()))}>
+                       <TableRow className={`directory-row cursor-pointer ${selectedIds.has(company.id) ? "bg-primary/5" : ""}`} onClick={() => navigate(clientDetailHref(company.id, searchParams.toString()))}>
                         <TableCell className="w-10 px-2" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selectedIds.has(company.id)}
@@ -1914,26 +1922,13 @@ export default function CompaniesList() {
                             <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
                           </Button>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            {company.logo_url ? (
-                              <img width={32} height={32} loading="lazy" src={company.logo_url} alt={company.name} className="h-8 w-8 rounded-lg object-cover" />
-                            ) : (
-                              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                                <Building2 className="h-4 w-4 text-primary" />
-                              </div>
-                            )}
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <p className="font-medium">{company.name}</p>
+                        <TableCell className="directory-pin">
+                          <div className="flex items-center gap-1.5">
+                            <button className="directory-name hover:underline" title={company.name}>{company.name}</button>
                                 {groups.filter(g => g.companyIds.includes(company.id)).map(g => <button key={g.name} onClick={e => { e.stopPropagation(); setFilter({ group: g.name }); }} title={`Mostra le aziende del gruppo ${g.name}`}><Badge variant="secondary">{g.name}</Badge></button>)}
                                 {resellerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title={`Rivenditore di ${parentNameByChild[company.id] || "—"}`}>Riv.</Badge>}
                                 {accountantIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-teal-300 bg-teal-50 text-teal-700" title={`Studio: ${accountantFirmByCompany[company.id] || "—"}`}>Studio</Badge>}
                                 {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
-                              </div>
-                              <p className="text-xs text-muted-foreground">{company.email}</p>
-                              {permissions.super_admin && <p className="text-xs text-muted-foreground">Responsabile: {clientOwnerLabel(company.id)}</p>}
-                            </div>
                           </div>
                         </TableCell>
                         {col("sector") && <TableCell><Badge variant="secondary">{sectorLabels[company.sector] || company.sector}</Badge></TableCell>}
@@ -1941,7 +1936,7 @@ export default function CompaniesList() {
                         {col("mrr") && (
                           <TableCell>
                             {plan ? (
-                              <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-1">
                                 <span className={`text-sm font-medium ${countsAsRevenue ? "" : "text-muted-foreground"}`}>
                                   {countsAsRevenue ? formatCurrency(monthlyRevenue) : "Escluso"}
                                 </span>
@@ -1977,7 +1972,7 @@ export default function CompaniesList() {
                         {col("customers") && <TableCell className="text-center"><span className="text-sm font-medium">{splitCountsAvailable ? customerCounts[company.id] ?? 0 : usersLoading ? "…" : "N/D"}</span></TableCell>}
                         {col("orders") && <TableCell className="text-center"><span className="text-sm font-medium">{ordersAvailable ? orderStats[company.id]?.count ?? 0 : ordersLoading ? "…" : "N/D"}</span></TableCell>}
                         {col("lastAccess") && <TableCell>{accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[company.id] || null} /> : <span className="text-xs text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>}</TableCell>}
-                        {col("trial") && <TableCell><TrialBadge company={company} /></TableCell>}
+                        {col("trial") && <TableCell>{company.status==="trial" && company.trial_ends_at ? <TrialBadge company={company} /> : "—"}</TableCell>}
                         {col("health") && <TableCell className="text-center">
                           {(() => {
                             if (isServerHealthError || isServerHealthLoading) return <span className="text-xs text-muted-foreground">{isServerHealthLoading ? "…" : "N/D"}</span>;
@@ -1989,20 +1984,23 @@ export default function CompaniesList() {
                           })()}
                         </TableCell>}
                         {col("tags") && <TableCell><CompanyTagsCell companyId={company.id} tags={companyTags[company.id] || []} /></TableCell>}
-                        <TableCell className="text-right">
+                        {col("email") && <TableCell className="max-w-[200px] truncate text-muted-foreground" title={company.email ?? ""}>{company.email || "—"}</TableCell>}
+                        {col("owner") && permissions.super_admin && <TableCell>{clientOwnerLabel(company.id)}</TableCell>}
+                        {col("created") && <TableCell>{company.created_at && isValid(new Date(company.created_at)) ? format(new Date(company.created_at),"dd/MM/yyyy") : "—"}</TableCell>}
+                        <TableCell className="directory-pin directory-actions">
                           <div className="flex items-center justify-end gap-1">
                             <CompanyQuickActions company={company} permissions={permissions} onDelete={permissions.super_admin ? () => setDeletionTarget({ id: company.id, name: company.name }) : undefined} />
-                            <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); navigate(clientDetailHref(company.id, searchParams.toString())); }}>
-                              <ExternalLink className="h-4 w-4 mr-1" />Apri
+                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={(e) => { e.stopPropagation(); navigate(clientDetailHref(company.id, searchParams.toString())); }}>
+                              Apri
                             </Button>
                             <Button
                               variant="outline"
-                              size="sm"
+                              size="sm" className="h-7 px-2 text-xs"
                               onClick={(e) => handleImpersonate(e, company.id, company.name)}
                               disabled={!permissions.impersonation}
                               title="Accedi come azienda con conferma di sicurezza"
                             >
-                              <LogIn className="h-4 w-4 mr-1" />Accedi
+                              Accedi
                             </Button>
                           </div>
                         </TableCell>
@@ -2016,7 +2014,8 @@ export default function CompaniesList() {
                         } | null;
                         return (
                           <TableRow className="bg-muted/30 hover:bg-muted/30">
-                            <TableCell colSpan={5 + visibleCols.length} className="p-4">
+                            <TableCell colSpan={5 + visibleCols.filter(key=>key!=="owner" || permissions.super_admin).length} className="p-0">
+                              <div className="company-detail-panel">
                               <CompanyExpandedRow
                                 company={company}
                                 orderStats={orderStats[company.id]}
@@ -2034,6 +2033,7 @@ export default function CompaniesList() {
                                 latestNote={latestNotes[company.id]}
                                 tags={companyTags[company.id] || []}
                               />
+                              </div>
                             </TableCell>
                           </TableRow>
                         );

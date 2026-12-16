@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CompanyActivityTab } from "@/components/admin/company/CompanyActivityTab";
 const state = vi.hoisted(() => ({ fail: "" }));
@@ -60,6 +60,14 @@ const open = () =>
     </QueryClientProvider>,
   );
 describe("Registro operazioni: fonti e guasti", () => {
+  it("cerca nei dettagli e apre la riga filtrata", async () => {
+    open();
+    await screen.findByText("Benvenuto");
+    fireEvent.change(screen.getByRole("textbox"), {target:{value:"benvenuto"}});
+    expect(screen.queryByText("Accesso amministrativo all’azienda")).toBeNull();
+    fireEvent.click(screen.getByText("Invio email della piattaforma"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Inviata");
+  });
   it("include gli invii e traduce i nomi tecnici delle operazioni", async () => {
     open();
     expect(

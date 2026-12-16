@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {LetturaLocale} from "../reader/LetturaLocale";
 import {SourceReader} from '../reader/SourceReader';
 import {useState} from 'react';
@@ -45,5 +46,5 @@ function SourceReading({document:doc}:{document:GareDocument}){
 export function SourceIntake({documents}:{documents:GareDocument[]}){
  const[selected,setSelected]=useState('');const doc=documents.find(d=>d.id===selected)||documents.find(d=>/disciplinare/i.test(d.name))||documents[0];
  if(!doc)return null;
- return <details className="rounded-lg border border-blue-200 bg-white"><summary className="flex cursor-pointer items-center gap-2 p-3 text-sm font-semibold text-secondary"><BookOpen className="h-4 w-4"/>Acquisizione e lettura degli originali <span className="ml-auto text-[10px] font-normal text-muted-foreground">ZIP · P7M · DOC · OCR</span></summary><div className="space-y-4 border-t p-4"><label className="block space-y-1 text-xs font-medium">Originale da lavorare<select className="h-10 w-full rounded-md border bg-white px-3 text-xs" value={doc.id} onChange={e=>setSelected(e.target.value)}>{documents.map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}{d.source_parent_id?' · da ZIP':''}</option>)}</select></label>{/\.zip$/i.test(doc.name)?<ArchiveIntake key={doc.id} document={doc}/>:<SourceReading key={doc.id} document={doc}/>}</div></details>;
+ return <details className="rounded-lg border border-blue-200 bg-white"><summary className="flex cursor-pointer items-center gap-2 p-3 text-sm font-semibold text-secondary"><BookOpen className="h-4 w-4"/>Acquisizione e lettura degli originali <span className="ml-auto text-[10px] font-normal text-muted-foreground">ZIP · P7M · DOC · OCR</span></summary><div className="space-y-4 border-t p-4"><label className="block space-y-1 text-xs font-medium">Originale da lavorare<UniformSelect className="h-10 w-full rounded-md border bg-white px-3 text-xs" value={doc.id} onChange={e=>setSelected(e.target.value)}>{documents.map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}{d.source_parent_id?' · da ZIP':''}</option>)}</UniformSelect></label>{/\.zip$/i.test(doc.name)?<ArchiveIntake key={doc.id} document={doc}/>:<SourceReading key={doc.id} document={doc}/>}</div></details>;
 }

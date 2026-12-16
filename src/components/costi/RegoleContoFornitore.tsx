@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -100,18 +101,18 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose, 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="regola-fornitore">{t("Fornitore")}</Label>
-              <select id="regola-fornitore" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={fornitore} onChange={e => scegli(e.target.value)} disabled={bloccato}>
+              <UniformSelect id="regola-fornitore" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={fornitore} onChange={e => scegli(e.target.value)} disabled={bloccato}>
                 <option value="">{filtrati.length ? t("Seleziona fornitore") : t("Nessun fornitore trovato")}</option>
                 {filtrati.map(f => <option key={f.id} value={f.id}>{f.name}{f.vat_number ? ` · ${f.vat_number}` : ""}</option>)}
-              </select>
+              </UniformSelect>
             </div>
             <div className="min-w-0 space-y-1">
               <Label htmlFor="regola-categoria">{t("Conto di costo")}</Label>
-              <select id="regola-categoria" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={assegnata}
+              <UniformSelect id="regola-categoria" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={assegnata}
                 onChange={e => setCategoria({ attesa: categoria?.attesa ?? corrente, scelta: e.target.value })} disabled={bloccato || !fornitore}>
                 <option value="">{t("Seleziona conto")}</option>
                 {categorie.map(c => <option key={c.id} value={c.id}>{etichettaCategoria(c.name)}</option>)}
-              </select>
+              </UniformSelect>
             </div>
           </div>
           <label className="flex items-start gap-2 text-sm">

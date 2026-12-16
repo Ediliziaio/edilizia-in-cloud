@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import Giornata from "./Giornata";
 import {useRoster} from "@/hooks/useRegistroRoster";
 import { RegistryDocument } from "./TaskDocuments";
@@ -377,7 +378,7 @@ export default function RegistroGiornata({
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <select
+            <UniformSelect
               className="h-10 rounded-md border bg-background px-2 text-sm"
               aria-label="Periodo"
               value={period}
@@ -389,14 +390,14 @@ export default function RegistroGiornata({
               <option value="1">Giorno</option>
               <option value="7">7 giorni</option>
               <option value="30">30 giorni</option>
-            </select>
+            </UniformSelect>
             <Button variant="outline" onClick={() => chooseDay(today)}>
               {t("Oggi")}
             </Button>
           </div>
         </div>
         <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]">
-          <select
+          <UniformSelect
             className={selectStyle}
             aria-label={t("Persona")}
             value={person}
@@ -415,8 +416,8 @@ export default function RegistroGiornata({
                 {p.nome || t("Nome non disponibile")}
               </option>
             ))}
-          </select>
-          <select
+          </UniformSelect>
+          <UniformSelect
             className={selectStyle}
             aria-label={t("Modulo")}
             value={area}
@@ -431,7 +432,7 @@ export default function RegistroGiornata({
                 {name}
               </option>
             ))}
-          </select>
+          </UniformSelect>
           <div className="relative col-span-2 sm:col-span-1">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input

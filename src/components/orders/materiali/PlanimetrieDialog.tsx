@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Tavole e conteggi: le planimetrie della commessa (PDF tra i documenti) e
  * quanti simboli ci sono, per locale.
@@ -277,7 +278,7 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
           <Button size="sm" role="tab" aria-selected={vista === "cad"} variant={vista === "cad" ? "default" : "outline"} className="h-8" onClick={() => setVista("cad")}>{tr("Disegno CAD (DWG / DXF)")}</Button>
         </div>
 
-        {canEditOrders && <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{tr("Nuovi disegni visibili a")}<select aria-label={tr("Visibilità dei nuovi disegni")} className="h-8 rounded-md border bg-background px-2" value={scopeDocumento} onChange={e => setScopeDocumento(e.target.value as "operativo" | "riservato")}><option value="operativo">{tr("Uffici con accesso alla commessa")}</option><option value="riservato">{tr("Solo amministratori")}</option></select><span>{tr("I documenti già caricati conservano la loro riservatezza.")}</span></label>}
+        {canEditOrders && <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{tr("Nuovi disegni visibili a")}<UniformSelect aria-label={tr("Visibilità dei nuovi disegni")} className="h-8 rounded-md border bg-background px-2" value={scopeDocumento} onChange={e => setScopeDocumento(e.target.value as "operativo" | "riservato")}><option value="operativo">{tr("Uffici con accesso alla commessa")}</option><option value="riservato">{tr("Solo amministratori")}</option></UniformSelect><span>{tr("I documenti già caricati conservano la loro riservatezza.")}</span></label>}
 
         {vista === "cad" && (
           <DisegnoCadPannello key={`${companyId}:${orderId}`} orderId={orderId} companyId={companyId} fasi={fasi} puoScrivere={puoScrivere}
@@ -302,7 +303,7 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
               <Button size="sm" variant="outline" className="h-8" disabled={!tavola || !!lavoro} onClick={() => void rilevaLegenda()}><ScanSearch className="mr-1.5 h-3.5 w-3.5" /> {tr("Leggi legenda con AI")}</Button>
             </>
           )}
-          {pagine > 1 && <label className="text-xs">{tr("Pagina")}<select aria-label={tr("Pagina della tavola")} className="ml-2 h-8 rounded border bg-background px-2" value={pagina} disabled={!!lavoro} onChange={e => { interrompi(); setPagina(Number(e.target.value)); setLettura(null); }}>{Array.from({length:pagine},(_,i) => <option key={i} value={i+1}>{i+1}</option>)}</select></label>}
+          {pagine > 1 && <label className="text-xs">{tr("Pagina")}<UniformSelect aria-label={tr("Pagina della tavola")} className="ml-2 h-8 rounded border bg-background px-2" value={pagina} disabled={!!lavoro} onChange={e => { interrompi(); setPagina(Number(e.target.value)); setLettura(null); }}>{Array.from({length:pagine},(_,i) => <option key={i} value={i+1}>{i+1}</option>)}</UniformSelect></label>}
           {lavoro && <><span role="status" className="text-xs text-slate-600">{lavoro}</span><Button size="sm" variant="ghost" onClick={interrompi}>{tr("Annulla lettura")}</Button></>}
         </div>
         )}

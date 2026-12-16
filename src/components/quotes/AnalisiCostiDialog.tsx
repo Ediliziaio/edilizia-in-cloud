@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { AnalisiSuRichiesta } from "./CatalogoAnalisi";
 import { Fragment, lazy, Suspense, useMemo, useRef, useState } from "react";
 import { ArrowRight, Calculator, CalendarDays, ChevronDown, Download, Layers, Plus, Sparkles, Trash2, X } from "lucide-react";
@@ -302,10 +303,10 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
         <div className={`shrink-0 space-y-2 border-b px-3 pb-3 pt-3 sm:px-5 ${pannelloAperto ? "max-lg:hidden" : ""}`}>
           {!!props.revisioni?.length && <label className="flex flex-wrap items-center gap-2 text-xs">
             {tr("Versione dell’analisi")}
-            <select className={stileSelect} value={props.versioneSelezionata} disabled={comandiTabellaBloccati} onChange={e => props.onRevisione(e.target.value)}>
+            <UniformSelect className={stileSelect} value={props.versioneSelezionata} disabled={comandiTabellaBloccati} onChange={e => props.onRevisione(e.target.value)}>
               <option value="">{tr("Preventivo corrente")}</option>
               {props.revisioni.map(r => <option key={r.id} value={r.id}>{r.nome}</option>)}
-            </select>
+            </UniformSelect>
           </label>}
           <dl className="grid grid-cols-3 divide-x divide-slate-200">
             {riepilogo.map(([nome, valore]) => <div key={nome} className="min-w-0 px-2 py-1 first:pl-0 last:pr-0 sm:px-4">
@@ -570,9 +571,9 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
                   valuta={valutaStima} onProponi={onSave ? proponiStima : undefined}
                 /> : <section className="space-y-3" aria-label={tr("Simulazione del prezzo")}>
                 <div className="flex flex-wrap items-end gap-2">
-                  <label className="grid grow gap-1 text-xs">{tr("Metodo")}<select className={stileSelect} value={metodo} onChange={e => { cambiaMetodo(e.target.value === "margine" ? "margine" : "ricarico"); chiediConferma(null); }}>
+                  <label className="grid grow gap-1 text-xs">{tr("Metodo")}<UniformSelect className={stileSelect} value={metodo} onChange={e => { cambiaMetodo(e.target.value === "margine" ? "margine" : "ricarico"); chiediConferma(null); }}>
                     <option value="margine">{tr("Margine sulla vendita")}</option><option value="ricarico">{tr("Ricarico sul costo")}</option>
-                  </select></label>
+                  </UniformSelect></label>
                   <label className="grid w-24 gap-1 text-xs">{tr("Percentuale")}<Input value={obiettivo} inputMode="decimal" aria-invalid={!obiettivoValido} onChange={e => { cambiaObiettivo(e.target.value); chiediConferma(null); }} /></label>
                 </div>
                 {!obiettivoValido && <p role="status" className="text-xs text-amber-800">{metodo === "margine" ? tr("Inserisci un margine da 0% a meno del 100%.") : tr("Inserisci un ricarico pari o superiore a zero.")}</p>}
@@ -749,12 +750,12 @@ function RigaRisorsa({ r, indice, leggi, unitaria, onChange, onRemove }: {
       {!leggi && <Button type="button" variant="ghost" size="icon" className="mt-auto h-9 w-9 text-red-700 hover:text-red-800" aria-label={tr("Togli risorsa {n}", { n: indice })} onClick={onRemove}><Trash2 className="h-4 w-4" /></Button>}
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2">
-      <label className="grid gap-1 text-xs">{tr("Tipo")}<select className={stileSelect} aria-label={tr("Tipo risorsa {n}", { n: indice })} value={r.tipo} disabled={leggi}
-        onChange={e => onChange({ tipo: e.target.value as TipoRisorsaCosto })}>{Object.entries(categorieCosto).map(([key, nome]) => <option key={key} value={key}>{tr(nome)}</option>)}</select></label>
-      <label className="grid gap-1 text-xs">{tr("Base")}<select className={stileSelect} aria-label={tr("Base risorsa {n}", { n: indice })} value={r.base} disabled={leggi}
+      <label className="grid gap-1 text-xs">{tr("Tipo")}<UniformSelect className={stileSelect} aria-label={tr("Tipo risorsa {n}", { n: indice })} value={r.tipo} disabled={leggi}
+        onChange={e => onChange({ tipo: e.target.value as TipoRisorsaCosto })}>{Object.entries(categorieCosto).map(([key, nome]) => <option key={key} value={key}>{tr(nome)}</option>)}</UniformSelect></label>
+      <label className="grid gap-1 text-xs">{tr("Base")}<UniformSelect className={stileSelect} aria-label={tr("Base risorsa {n}", { n: indice })} value={r.base} disabled={leggi}
         onChange={e => onChange({ base: e.target.value as RisorsaCosto["base"] })}>
         <option value="totale">{tr("Totale")}</option>{unitaria && <option value="unitaria">{tr("Per unità di lavoro")}</option>}<option value="percentuale">{tr("% dei costi diretti")}</option>
-      </select></label>
+      </UniformSelect></label>
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2">
       {r.base !== "percentuale" && <>

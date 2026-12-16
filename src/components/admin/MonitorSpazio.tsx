@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { andamento } from "./andamentoSpazio";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -211,7 +212,7 @@ export function MonitorSpazio() {
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}
         />
-        <select
+        <UniformSelect
           aria-label="Modulo"
           className="max-w-full rounded-md border bg-background p-2"
           value={categoria}
@@ -221,7 +222,7 @@ export function MonitorSpazio() {
           {categorie.map((c) => (
             <option key={c}>{c}</option>
           ))}
-        </select>
+        </UniformSelect>
         <label>
           <input
             type="checkbox"

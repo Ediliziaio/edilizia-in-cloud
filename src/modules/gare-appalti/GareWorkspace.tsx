@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {AssistantMenu} from './ai/AssistantMenu';
 import { createContext,useContext,useEffect,useRef,useState,type ReactNode } from 'react';
 import { Link,Navigate,useLocation,useNavigate } from 'react-router-dom';
@@ -40,7 +41,7 @@ export function GareWorkspace({children}:{children:ReactNode}){
  const page=gareSections.find(item=>item.id===section)!;
  return <Context.Provider value={{section,href,backTo,backLabel:backLabels[navigation.origin?.section||section]}}>
   <div className="ga-workspace ga-workspace--pages">
-   <div className="ga-workspace-heading"><div className="ga-workspace-title"><Gavel size={19} aria-hidden="true"/><h1>{isHub?page.title:'Gare e appalti'}</h1><span className="ga-pilot-badge">Pilota · Bozze</span></div><div className="ga-workspace-page-actions"><select aria-label="Pagina Gare e appalti" value={section} onChange={e=>navigate(href(e.target.value as GareSection))}>{gareSections.map(item=><option value={item.id} key={item.id}>{item.title}</option>)}</select><AssistantMenu/>{isHub&&canEdit&&<Button size="sm" asChild><Link to={`${gareRoot}/nuova`}><Plus className="h-4 w-4"/>Importa bando</Link></Button>}</div></div>
+   <div className="ga-workspace-heading"><div className="ga-workspace-title"><Gavel size={19} aria-hidden="true"/><h1>{isHub?page.title:'Gare e appalti'}</h1><span className="ga-pilot-badge">Pilota · Bozze</span></div><div className="ga-workspace-page-actions"><UniformSelect aria-label="Pagina Gare e appalti" value={section} onChange={e=>navigate(href(e.target.value as GareSection))}>{gareSections.map(item=><option value={item.id} key={item.id}>{item.title}</option>)}</UniformSelect><AssistantMenu/>{isHub&&canEdit&&<Button size="sm" asChild><Link to={`${gareRoot}/nuova`}><Plus className="h-4 w-4"/>Importa bando</Link></Button>}</div></div>
    <nav className="ga-section-links" aria-label="Sezioni gare">{gareSections.map(item=><Link aria-current={section===item.id?'page':undefined} key={item.id} to={href(item.id)}>{item.title}</Link>)}</nav>
   </div>
   <div ref={content} tabIndex={-1} id="gare-workspace-content" aria-label="Contenuto Gare e appalti" className="min-w-0 pt-4 outline-none">{children}</div>

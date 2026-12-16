@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -62,7 +63,7 @@ export function AnticipoFornitoreForm({ costId, residuo, onClose }: {
       {q.isError ? <p role="alert" className="text-destructive">{q.error.message} <Button variant="link" onClick={() => void q.refetch()}>{t("Riprova")}</Button></p> : (
         q.data?.anticipi.length ? <>
           <label className="block">{t("Anticipo registrato")}
-            <select className={selettore} value={anticipoId} onChange={(e) => {
+            <UniformSelect className={selettore} value={anticipoId} onChange={(e) => {
               const a = q.data?.anticipi.find((item) => item.id === e.target.value);
               setAnticipoId(e.target.value);
               setTestoImporto(a ? String(Math.min(residuo, Number(a.residuo))) : "");
@@ -71,13 +72,13 @@ export function AnticipoFornitoreForm({ costId, residuo, onClose }: {
             }}>
               <option value="">{t("Scegli l’anticipo")}</option>
               {q.data.anticipi.map((a) => <option key={a.id} value={a.id}>{formatDate(a.data)} · {a.descrizione} · {formatCurrency(Number(a.residuo))}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           <label className="block">{t("Conto debiti del fornitore")}
-            <select className={selettore} value={conto} onChange={(e) => { setContoId(e.target.value); setRichiesta(crypto.randomUUID()); }}>
+            <UniformSelect className={selettore} value={conto} onChange={(e) => { setContoId(e.target.value); setRichiesta(crypto.randomUUID()); }}>
               <option value="">{t("Scegli il conto")}</option>
               {q.data.conti.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           <label className="block">{t("Importo da compensare")}
             <Input inputMode="decimal" value={testoImporto} onChange={(e) => { setTestoImporto(e.target.value); setRichiesta(crypto.randomUUID()); }} />

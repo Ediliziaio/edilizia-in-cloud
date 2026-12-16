@@ -1,3 +1,4 @@
+import {costruisciPagineSchedeTecniche,inserisciPagineSchede} from "@/lib/fotovoltaico/schedeTecnichePreventivo";
 /**
  * Il documento vero del fotovoltaico, a destra del wizard (07/11/2026).
  *
@@ -54,10 +55,13 @@ export function PdfVeroFotovoltaico({ progettoId, versione, extra, attivo }: Pro
         const dettaglio = await (error as { context?: Response }).context?.json?.().catch((): null => null);
         throw new Error((dettaglio as { error?: string } | null)?.error || t("La pagina non si è aggiornata: riprova."));
       }
-      const d = (data ?? {}) as { html?: string; pages_count?: number };
+      const d = (data ?? {}) as { html?: string; pages_count?: number; allegati?:{azienda:string;kit:string|null;articoli:string[]} };
       if (typeof d.html !== "string" || !d.html) throw new Error(t("Il server non ha restituito la pagina."));
-      setHtml(d.html);
-      setPagine(typeof d.pages_count === "number" ? d.pages_count : null);
+      const a=d.allegati;
+      const allegati=a?await costruisciPagineSchedeTecniche(a.articoli,a.azienda,a.kit):"";
+      const documento=inserisciPagineSchede(d.html,allegati);
+      setHtml(documento);
+      setPagine(allegati?new DOMParser().parseFromString(documento,"text/html").querySelectorAll(".page").length:typeof d.pages_count === "number" ? d.pages_count : null);
       setErrore("");
       setAggiornatoAlle(new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {

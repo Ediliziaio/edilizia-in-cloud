@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { CalendarCheck, History, warning } from "./CalendarCheck";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -677,7 +678,7 @@ function Account(
               />Sincronizza appuntamenti
             </label>
             <label className="block font-medium">
-              Direzione<select
+              Direzione<UniformSelect
                 className={selectStyle}
                 value={cfg.direction}
                 onChange={(e) => {
@@ -699,13 +700,13 @@ function Account(
                     {d.label}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
             {!team.flags.inbound && (
               <p>Importazione disabilitata a livello di piattaforma.</p>
             )}
             <label className="block font-medium">
-              Calendario predefinito<select
+              Calendario predefinito<UniformSelect
                 className={selectStyle}
                 value={primary}
                 onChange={(e) =>
@@ -728,7 +729,7 @@ function Account(
                     {!i.scrivibile ? " · Sola lettura" : ""}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
             <fieldset className="space-y-2">
               <legend className="font-medium">
@@ -776,7 +777,7 @@ function Account(
               )}
             </fieldset>
             <label className="block font-medium">
-              Cosa vedono i colleghi nelle fasce occupate<select
+              Cosa vedono i colleghi nelle fasce occupate<UniformSelect
                 className={selectStyle}
                 value={cfg.privacy}
                 onChange={(e) =>
@@ -789,7 +790,7 @@ function Account(
               >
                 <option value="busy_only">Solo occupato, senza titolo</option>
                 <option value="full">Orario e titolo</option>
-              </select>
+              </UniformSelect>
             </label>
             {inbound && (
               <label className="flex gap-2">

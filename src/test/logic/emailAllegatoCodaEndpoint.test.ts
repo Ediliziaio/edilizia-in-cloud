@@ -32,6 +32,7 @@ beforeEach(()=>{
   const db={from,rpc,auth:{getUser:async()=>({data:{user:{id:'user'}}})},storage:{from:()=>({download})}};
   vm.runInNewContext(code,{Deno:{env:{get:(key:string)=>key==='PROACTIVE_CRON_SECRET'?'fixture-secret':'fixture'}},
     serveConMetricheRapida:(_name:string,fn:typeof handler)=>{handler=fn;},createClient:()=>db,
+    mailConsent:async()=>true,
     checkPaymentMethod:async()=>({allowed,message:'Carta mancante'}),PAYMENT_METHOD_REQUIRED_MESSAGE:'Carta mancante',
     getCorsHeaders:()=>({}),callOpenRouterAddebitato:provider,CreditoAiInsufficiente,
     jsonDalModello,calcolaTentativoEstrazione,bytesToBase64,allegatoDentroAzienda,...validation,

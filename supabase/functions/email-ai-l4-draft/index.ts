@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-l4-draft — MP-EMAIL-AI-02 · Livello 4 (Motore Bozze Risposte)
  *
@@ -253,6 +254,7 @@ ISTRUZIONE: scrivi la bozza seguendo la playbook "${playbook.key}". Output SOLO 
 
     // ─── Chiamata Sonnet (statico cached + variabile) ───────────────────────
     const apiStart = Date.now();
+    if (!await mailConsent(supabase, email.company_id)) return Response.json({error:"Silvio disattivato per la posta"},{status:403,headers:getCorsHeaders(req)});
     const response = await claudeMessagesBilled({
       model: SONNET_MODEL,
       max_tokens: 1500,

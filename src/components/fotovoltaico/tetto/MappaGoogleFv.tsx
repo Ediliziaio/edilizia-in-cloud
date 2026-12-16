@@ -87,7 +87,10 @@ export function MappaGoogleFv(props: Props) {
       void caricaGoogleMapsFv().then((api) => {
         if (!attivo || !host.current) return;
         const p = correnti.current;
-        const map = new api.Map(host.current, {
+        const superficie = document.createElement("div");
+        superficie.style.cssText = "width:100%;height:100%";
+        host.current.replaceChildren(superficie);
+        const map = new api.Map(superficie, {
           center: p.centro,
           zoom: p.zoom,
           mapTypeId: "satellite",
@@ -163,7 +166,7 @@ export function MappaGoogleFv(props: Props) {
       visibilita?.disconnect();
       observer?.disconnect();
       scollegaAuth();
-      listeners.forEach((l) => l.remove());
+      listeners.forEach((l) => l?.remove?.());
       mappa.current?.unbindAll();
       mappa.current = null;
       libreria.current = null;

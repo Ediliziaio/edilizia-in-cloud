@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/unita/TabellaUnita.tsx
 // Le unità in tabella (da tablet e computer): prezzi, stato, acquirente, pagato, margine.
 // Una riga si apre come una casella del tabellone.
@@ -409,15 +410,15 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
         {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + (criteri && Object.keys(criteri).length ? " · Residui per categoria" : " · Costi comuni " + NOMI_CRITERIO[conti.criterio]) : "Prezzo netto − costi attribuiti finora · esclude i costi a finire"}</span>}
         <div className="flex-1" />
         {margini && <label className="text-xs text-muted-foreground">Simula IVA
-          <select className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>
+          <UniformSelect className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>
             <option value="scheda">Da scheda</option><option value="0">0%</option><option value="4">4%</option><option value="10">10%</option><option value="22">22%</option>
-          </select>
+          </UniformSelect>
         </label>}
-        <select aria-label="Vista colonne unità" className="rounded-md border bg-background px-2 py-1.5 text-xs" value={vista} onChange={e=>scegliVista(e.target.value)}>
+        <UniformSelect aria-label="Vista colonne unità" className="rounded-md border bg-background px-2 py-1.5 text-xs" value={vista} onChange={e=>scegliVista(e.target.value)}>
           <option value="completa">Completa</option>
           <option value="commerciale">Commerciale</option>
           {margini && <option value="economica">Economica</option>}
-        </select>
+        </UniformSelect>
         <SceltaColonne colonne={colonne} />
         <div className="flex items-center rounded-md border bg-background">
           {[-1, 1].map(verso => <button key={verso} type="button" className="p-1.5 hover:bg-muted"

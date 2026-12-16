@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-opportunita — MP-EMAIL-AI-08 · Richiesta preventivo → bozza opportunità
  *
@@ -95,6 +96,7 @@ export async function estraiOpportunita(req: Request): Promise<Response> {
       });
       if (error) throw new Error("Impossibile registrare il prossimo tentativo di estrazione");
     };
+    if (!await mailConsent(supabase, email.company_id,isCron)) return Response.json({error:"Silvio disattivato per la posta"},{status:403,headers:getCorsHeaders(req)});
     const pagamento = await checkPaymentMethod(supabase, email.company_id);
     if (!pagamento.allowed) {
       const motivo = pagamento.message ?? PAYMENT_METHOD_REQUIRED_MESSAGE;

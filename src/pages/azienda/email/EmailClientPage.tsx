@@ -177,7 +177,7 @@ const demoEmailRows = [
     subject: "Le tue inserzioni sono state approvate",
     preview: "La campagna lead generation può iniziare. Controlla budget, creatività e pubblico.",
     badge: "Ads",
-    color: "bg-indigo-600",
+    color: "bg-blue-600",
     unread: false,
     starred: false,
     time: "21 mag",
@@ -402,8 +402,8 @@ export default function EmailClientPage({
 
   useEffect(() => {
     if (!isCheckingConnections) {
-      setShowSlowFallback(false);
-      return;
+      const reset=window.setTimeout(()=>setShowSlowFallback(false),0);
+      return ()=>window.clearTimeout(reset);
     }
     const timer = window.setTimeout(() => setShowSlowFallback(true), 2500);
     return () => window.clearTimeout(timer);
@@ -1885,13 +1885,12 @@ function DemoMailboxExperience() {
             </details>
           )}
           {(() => {
-            let lastBucket: "Oggi" | "Ieri" | "Più vecchie" | null = null;
+
             return visibleEmailRows.map((row, rowMapIndex) => {
               const rowIndex = emailRows.findIndex((item) => item.subject === row.subject);
               const selected = row.subject === selectedRow.subject;
               const bucket = getDemoTimeBucket(row.time);
-              const showBucketHeader = bucket !== lastBucket;
-              lastBucket = bucket;
+              const showBucketHeader = rowMapIndex===0 || bucket !== getDemoTimeBucket(visibleEmailRows[rowMapIndex-1].time);
             const isRowSelected = selectedDemoRowKeys.has(row.subject);
             const isSwipingThisRow = swipeRowKey === row.subject;
             // bg-row OPACO per evitare che il reveal swipe trasparisca attraverso

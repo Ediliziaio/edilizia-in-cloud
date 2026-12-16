@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { ThreadDesk } from "./ThreadDesk";
 import { useAuth } from "@/contexts/AuthContext";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
@@ -332,7 +333,7 @@ export function AdminSupportChatList() {
             </button>
           ))}
         </div>
-        <select aria-label="Apri chat aziendale" value="" className="h-8 w-full min-w-0 rounded-md border bg-background px-2 text-xs"
+        <UniformSelect aria-label="Apri chat aziendale" value="" className="h-8 w-full min-w-0 rounded-md border bg-background px-2 text-xs"
           onChange={event => {
             const company = companies?.find(c => c.id === event.target.value && isDemoCompanyId(c.id) === demo);
             if (company) setSelected(conversations.find(c => c.companyId === company.id) ?? {
@@ -342,7 +343,7 @@ export function AdminSupportChatList() {
           }}>
           <option value="">Apri chat con…</option>
           {companies?.filter(c => isDemoCompanyId(c.id) === demo).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        </UniformSelect>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 border-b px-2 py-2">
         <div className="flex w-full items-center justify-between overflow-x-auto" role="group" aria-label="Vista ticket">
@@ -387,11 +388,11 @@ export function AdminSupportChatList() {
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72">
               <label className="mb-4 block text-sm font-medium">Presa in carico
-                <select className="mt-1 block h-9 w-full rounded-md border bg-background px-2" value={owner} onChange={event => setOwner(event.target.value)}>
+                <UniformSelect className="mt-1 block h-9 w-full rounded-md border bg-background px-2" value={owner} onChange={event => setOwner(event.target.value)}>
                   <option value="all">Tutti</option>
                   <option value="mine">In carico a me</option>
                   <option value="free">Da assegnare</option>
-                </select>
+                </UniformSelect>
               </label>
               <SupportFilters
                 statusFilter={statusFilter}

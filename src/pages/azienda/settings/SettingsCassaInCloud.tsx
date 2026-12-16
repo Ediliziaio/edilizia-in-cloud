@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -152,7 +153,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-48 max-w-full space-y-1">
                   <Label htmlFor="cassa-punto-collega">{t("Punto vendita")}</Label>
-                  <select id="cassa-punto-collega" className="block h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  <UniformSelect id="cassa-punto-collega" className="block h-10 w-full rounded-md border bg-background px-3 text-sm"
                     value={puntoId} onChange={(e) => setPuntoId(e.target.value)} disabled={occupato}>
                     <option value="">{t("Seleziona un punto vendita")}</option>
                     {punti.map((p) => (
@@ -160,7 +161,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
                         {[p.nome, p.citta, p.partita_iva, `#${p.id}`, !p.compatibile && t("Partita IVA diversa")].filter(Boolean).join(" · ")}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </div>
                 <Button type="button" disabled={occupato || !punto} onClick={collega}>{esistente ? t("Aggiorna collegamento") : t("Collega punto vendita")}</Button>
               </div>

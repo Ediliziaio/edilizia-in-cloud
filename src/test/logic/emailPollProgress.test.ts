@@ -109,6 +109,7 @@ function poller(failMessage?:string,provider:"gmail"|"outlook"="gmail"){
     return Response.json({id,internalDate:String(Date.now()),payload:{headers:[{name:"Message-ID",value:id},{name:"From",value:"sender@example.test"}],body:{data:Buffer.from("Test body").toString("base64url")}}});
   };
   const requireFake=(name:string)=>{
+    if(name.includes("mailConsent"))return {mailConsent:async()=>false};
     if(name.includes("supabase-js"))return {createClient:()=>db};
     if(name==="./progresso.ts")return progress;
     if(name==="./limiti.ts")return {LIMITI_POLL,fermaIlGiro};
@@ -190,5 +191,75 @@ describe("IMAP protocol cursor cannot silently skip failed fetches",()=>{
     server("5");
     try {expect((await imapScaricaNuovi(config,new Date(),3,null,true)).map(m=>m.uid)).toEqual(["4","6"])}
     finally {vi.unstubAllGlobals();}
+  });
+});
+
+describe("allegati storici",()=>{
+  const files=[{filename:"ordine.pdf",storage_path:"azienda/1/ordine.pdf"},{filename:"ddt.xml",storage_path:"azienda/1/ddt.xml"}];
+  it.each(["gmail","outlook"] as const)("la rilettura %s senza file conserva i riferimenti",async provider=>{
+    const p=poller(undefined,provider);
+    const id=provider==="gmail"?"m0":"o0";
+    p.rows.set(id,{company_id:"company",user_id:"user",oauth_connection_id:"conn",message_id:id,id,attachments:files});
+    expect((await p.run()).status).toBe(200);
+    expect(p.rows.get(id).subject).toBeTruthy();
+    expect(p.rows.get(id).attachments).toEqual(files);
+  });
+  it("una pagina parziale conserva indici, aggiorna e non duplica",()=>{
+    const extra={filename:"ordine.pdf",storage_path:"azienda/1/altro.pdf"};
+    const partial=[{...files[1],size:123},extra];
+    const once=progress.mergeStoredFiles(files,partial);
+    expect(once).toEqual([files[0],...partial]);
+    expect(progress.mergeStoredFiles(once,partial)).toEqual(once);
+  });
+});
+
+describe("original files on demand",()=>{
+  function fixture(provider:string, allowed=true) {
+    const fetch = vi.fn(async (url:string)=>{
+      if(url.endsWith("/$value"))return new Response(new Uint8Array([97]));
+      if(url.includes("?$select")) return Response.json({value:[{"@odata.type":"#microsoft.graph.fileAttachment",name:"file.txt",size:1,id:"part"}]});
+      if(url.endsWith("/attachments/part")) return Response.json({data:"YQ=="});
+      return Response.json({payload:{parts:[{parts:[{filename:"file.txt",body:{size:1,attachmentId:"part"}}]}]}});
+    });
+    const db={
+      auth:{getUser:async()=>({data:{user:{id:"owner"}}})},
+      from(table:string){
+        const filters:Record<string,string>={};
+        const chain={select:()=>chain,eq:(k:string,v:string)=>{filters[k]=v;return chain},maybeSingle:async()=>({
+          data:!allowed || filters.user_id!=="owner" ? null : table==="email_inbox"
+            ? {company_id:"co",oauth_connection_id:"box",provider_message_id:"abc",message_id:"<m>"}
+            : filters.company_id==="co" && filters.id==="box" && filters.status==="active" ? {provider,id:"box"} : null
+        })};
+        return chain;
+      },
+      rpc:async()=>({data:[{provider,access_token:"test",expires_at:"2099-01-01"}]})
+    };
+    let handler!:(req:Request)=>Promise<Response>;
+    const code=ts.transpileModule(readFileSync("supabase/functions/email-poll-inbox/index.ts","utf8"),
+      {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+    const fake=(name:string)=>{
+      if(name==="./limiti.ts")return {LIMITI_POLL,fermaIlGiro};
+      if(name.includes("supabase-js"))return {createClient:()=>db};
+      if(name.includes("withMetricsRapida"))return {serveConMetricheRapida:(_n:string,h:typeof handler)=>{handler=h}};
+      if(name.includes("headers"))return {getCorsHeaders:()=>({})};
+      if(name.includes("imapSmtpClient"))return {imapScaricaNuovi:async()=>[{messageId:"<m>",attachments:[{filename:"file.txt",mime:"text/plain",contentBase64:"YQ=="}]}]};
+      if(name==="./progresso.ts")return progress;
+      return {};
+    };
+    new Function("require","exports","Deno","fetch",code)(fake,{}, {env:{get:()=>"stub"}}, fetch);
+    return {fetch,run:(fileKey?:string)=>handler(new Request("https://fake.example.test",{method:"POST",
+      headers:{Authorization:"Bearer user"},body:JSON.stringify({modo:"original_files",mailId:"msg",fileKey})}))};
+  }
+  it.each(["gmail","outlook","imap"])("lists and reads only known %s attachments",async provider=>{
+    const {run}=fixture(provider);
+    const list=await (await run()).json();
+    expect(list.files[0].name).toBe("file.txt");
+    expect(await (await run(list.files[0].key)).text()).toBe("a");
+    expect((await run("other")).status).toBe(422);
+  });
+  it("does not fetch an inaccessible message",async()=>{
+    const {run,fetch}=fixture("gmail",false);
+    expect((await run()).status).toBe(422);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

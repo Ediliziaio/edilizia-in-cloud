@@ -25,7 +25,7 @@ export function problemiConfigurazioneFv(data: Configurazione, listino?: Listino
   const disegno = leggiDisegnoCommerciale(data.layout_overlay);
   if (disegno && pannelliDaRivedere(disegno).length) issues.push("Riposiziona i pannelli fuori falda o sovrapposti prima di salvare la configurazione.");
   if (disegno && data.numero_pannelli_scelti !== disegno.pannelli.length) issues.push('La quantità del preventivo deve corrispondere ai pannelli disegnati.');
-  if (disegno && data.kit_bundle_id) issues.push('Il disegno con quantità modificabili richiede una configurazione a componenti, senza kit a prezzo fisso.');
+  if (disegno && data.kit_bundle_id && !disegno.pannelli.length) issues.push("Disponi i pannelli del kit o escludi il disegno dal PDF.");
   if (!positive(data.potenza_kwp)) issues.push('Indica una potenza kWp valida');
   if (!nonnegative(data.iva_aliquota) || data.iva_aliquota > 1) issues.push('Verifica l’aliquota IVA (formato decimale del modulo FV)');
   if (data.prezzo_vendita_manuale != null && !nonnegative(data.prezzo_vendita_manuale)) issues.push('Correggi il prezzo di vendita manuale');

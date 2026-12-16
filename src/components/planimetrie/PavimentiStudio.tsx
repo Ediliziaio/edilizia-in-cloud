@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,7 +52,7 @@ export function PavimentiStudio(props: Props) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           {t("Piano e ambiente")}
-          <select
+          <UniformSelect
             className="block h-10 w-full rounded-md border bg-background px-2"
             value={indice}
             onChange={(e) => setIndice(Number(e.target.value))}
@@ -61,7 +62,7 @@ export function PavimentiStudio(props: Props) {
                 {l.piano} · {l.descrizione}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </label>
         <label className="text-sm">
           {t("Budget variante senza IVA (€) · simulazione")}

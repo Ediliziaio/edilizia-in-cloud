@@ -97,8 +97,8 @@ export function RichTextEditor({
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           className={cn(
-            "px-3 py-2.5 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-violet-500/30 prose prose-sm max-w-none",
-            "prose-a:text-violet-600 prose-blockquote:border-l-4 prose-blockquote:border-violet-300 prose-blockquote:bg-violet-50/50 prose-blockquote:py-1 prose-blockquote:px-3 prose-blockquote:not-italic",
+            "px-3 py-2.5 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-blue-500/30 prose prose-sm max-w-none",
+            "prose-a:text-blue-600 prose-blockquote:border-l-4 prose-blockquote:border-blue-300 prose-blockquote:bg-blue-50/50 prose-blockquote:py-1 prose-blockquote:px-3 prose-blockquote:not-italic",
           )}
           style={{ minHeight: `${rows * 1.5}rem` }}
           suppressContentEditableWarning

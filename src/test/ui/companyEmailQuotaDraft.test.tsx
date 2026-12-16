@@ -68,6 +68,18 @@ function open() {
   return client;
 }
 describe("Quote email e bozze", () => {
+  it("mostra l’errore di consegna nel dettaglio della mail", async () => {
+    const client = open();
+    await screen.findByText("Ultime consegne");
+    await act(async () => {
+      client.setQueryData(["company-email-delivery-log","demo"], [{
+        id:"test",subject:"Prova locale",status:"failed",recipient:"test@example.invalid",
+        error_message:"Casella piena",sent_at:"2026-10-14T08:00:00Z",
+      }]);
+    });
+    fireEvent.click(await screen.findByText("Prova locale"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Casella piena");
+  });
   it("una quota zero descrive il consumo senza falso esaurimento", async () => {
     open();
     expect(

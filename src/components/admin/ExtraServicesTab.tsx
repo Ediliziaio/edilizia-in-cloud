@@ -1,3 +1,4 @@
+import { trackedMargin } from "@/lib/revenueChecks";
 /**
  * ExtraServicesTab — P&L unificato dei servizi extra rivenduti.
  *
@@ -39,6 +40,7 @@ interface ServizioRow {
   cost_tracked: boolean;
   cost_note?: string;
   n_operazioni: number;
+  email_detail?: { gross:number; refunded:number; refunds:number; previous:number; unmatched:number; repeated:number };
 }
 
 interface EconomicsData {
@@ -49,7 +51,7 @@ interface EconomicsData {
 const SERVICE_ICONS: Record<string, React.ReactNode> = {
   sms: <Smartphone className="h-4 w-4 text-sky-600" />,
   whatsapp: <MessageSquare className="h-4 w-4 text-emerald-600" />,
-  email: <Mail className="h-4 w-4 text-violet-600" />,
+  email: <Mail className="h-4 w-4 text-slate-600" />,
   ai: <Zap className="h-4 w-4 text-amber-600" />,
   render: <Sparkles className="h-4 w-4 text-pink-600" />,
 };
@@ -66,7 +68,7 @@ function periodoRange(p: Periodo): { from: Date; to: Date } {
 export default function ExtraServicesTab() {
   const [periodo, setPeriodo] = useState<Periodo>("30d");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["extra-services-economics", periodo],
     queryFn: async (): Promise<EconomicsData> => {
       const { from, to } = periodoRange(periodo);
@@ -76,6 +78,9 @@ export default function ExtraServicesTab() {
       } as never);
       if (error) throw error;
       const parsed = data as unknown as EconomicsData;
+      if (!Array.isArray(parsed?.servizi) || !parsed.totals ||
+          [parsed.totals.revenue, parsed.totals.cost_tracked, parsed.totals.margin_tracked].some(v=>v==null || !Number.isFinite(Number(v))))
+        throw new Error("Dati servizi incompleti");
       return {
         servizi: (parsed.servizi ?? []).map((s) => ({
           ...s,
@@ -102,16 +107,18 @@ export default function ExtraServicesTab() {
     );
   }
 
-  const totals = data?.totals;
-  const marginPct =
-    totals && totals.revenue > 0 ? (totals.margin_tracked / totals.revenue) * 100 : 0;
+  if (isError || !data) return <p role="alert">Servizi non disponibili. <button className="underline" onClick={()=>void refetch()}>Riprova</button></p>;
+  const email = data.servizi.find(row=>row.key==="email");
+  const detail = email?.email_detail;
+  const totals = data.totals;
+  const {base, percent} = trackedMargin(data.servizi, totals.margin_tracked);
 
   const kpis = [
     {
       icon: <Coins className="h-4 w-4" />,
       label: "Ricavo servizi extra",
       value: eur(totals?.revenue ?? 0),
-      sub: "incassato dalle aziende nel periodo",
+      sub: "Movimenti netti del periodo",
     },
     {
       icon: <TrendingUp className="h-4 w-4" />,
@@ -121,9 +128,9 @@ export default function ExtraServicesTab() {
     },
     {
       icon: <PiggyBank className="h-4 w-4" />,
-      label: "Margine",
+      label: "Margine su costi noti",
       value: eur(totals?.margin_tracked ?? 0),
-      sub: `${marginPct.toFixed(1)}% sui servizi con costo tracciato`,
+      sub: percent == null ? "Percentuale non calcolabile" : `${percent.toLocaleString("it-IT",{maximumFractionDigits:1})}% su ${eur(base)} di ricavi con costo noto`,
     },
   ];
 
@@ -163,6 +170,14 @@ export default function ExtraServicesTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Dettaglio per servizio</CardTitle>
+          {detail && email ? (
+            <div className="rounded-lg border bg-muted/30 p-3 text-sm tabular-nums">
+              <strong>Email · netto {eur(email.revenue)}</strong> · {email.n_operazioni} addebiti per {eur(detail.gross)} · {detail.refunds} rimborsi per {eur(detail.refunded)}
+              {detail.previous > 0 && <p>Di cui {eur(detail.previous)} per invii precedenti al periodo.</p>}
+              {email.revenue < 0 && <p className="text-amber-700">I rimborsi superano gli addebiti di {eur(-email.revenue)} nel periodo.</p>}
+              {(detail.unmatched > 0 || detail.repeated > 0) && <p className="text-amber-700">Da verificare · {detail.unmatched} rimborsi senza riferimento valido · {detail.repeated} riferimenti ripetuti.</p>}
+            </div>
+          ) : email && email.revenue < 0 && <p className="text-sm text-amber-700">Saldo email negativo. Dettaglio addebiti e rimborsi non disponibile per questa rilevazione.</p>}
           <CardDescription>
             WhatsApp ed Email: il costo provider non transita dal database
             (fatturazione Meta diretta / piano email) — escluso dal margine totale.

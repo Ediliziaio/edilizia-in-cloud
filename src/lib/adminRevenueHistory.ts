@@ -15,6 +15,8 @@ export function monthlyMrrSeries(snapshots: MrrSnapshot[]) {
     months.set(snapshot.data.slice(0, 7), snapshot);
   }
   return [...months.entries()].slice(-12).map(([month, snapshot]) => ({
+    giorno: snapshot.data.slice(0, 10).split("-").reverse().join("/"),
+    scarto: (snapshot.mrr_stripe_cents - snapshot.mrr_interno_cents) / 100,
     mese: new Date(`${month}-01T12:00:00`).toLocaleDateString("it-IT", { month: "short", year: "2-digit" }),
     mrrStripe: snapshot.mrr_stripe_cents / 100,
     mrrInterno: snapshot.mrr_interno_cents / 100,

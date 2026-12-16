@@ -2715,10 +2715,10 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               setAvviso(tr("Scala del modello riscontrata sulla parete selezionata."));
             }}>
               <Label className="block space-y-1.5"><span>{tr("Parete di riferimento")}</span>
-                <select className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={verificaScala.muroId} onChange={e =>
+                <UniformSelect className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={verificaScala.muroId} onChange={e =>
                   setVerificaScala({ ...verificaScala, muroId: e.target.value, errore: undefined })}>
                   {muri.map((m, i) => <option key={m.id} value={m.id}>{tr("Parete {i} · {valore} m", { i: i + 1, valore: String(scriviMetri(dist(m.p1, m.p2)) ?? "") })}</option>)}
-                </select>
+                </UniformSelect>
               </Label>
               <Label className="block space-y-1.5"><span>{tr("Misura nota in metri")}</span>
                 <Input value={verificaScala.misura} inputMode="decimal" onChange={e => setVerificaScala({ ...verificaScala, misura: e.target.value, errore: undefined })} />

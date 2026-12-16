@@ -28,16 +28,19 @@ export function useCompanyGroups() {
 }
 
 export interface AccountsOverview {
-  accounts: number; with_profile: number; without_profile: number; portal: number; roles: string[];
-  companies: Array<{ id: string | null; name: string; accounts: number; portal: number }>;
+  legacy?:boolean; accounts: number; with_profile: number; without_profile: number; portal: number; roles: string[];
+  companies: Array<{ id: string | null; name: string; accounts: number; shared?:number; portal: number }>;
 }
 export function useAccountsOverview() {
   return useQuery({
     queryKey: ["admin-accounts-overview"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_accounts_overview" as never);
+      const response=await supabase.rpc("admin_accounts_overview_v2" as never);
+      const legacy=response.error?.code==="PGRST202";
+      const {data,error}=legacy?await supabase.rpc("admin_accounts_overview" as never):response;
       if (error) throw error;
-      return data as unknown as AccountsOverview;
+      const overview=data as unknown as AccountsOverview;
+      return {...overview,legacy,companies:overview.companies.map(c=>legacy && !c.id ? {...c,accounts:Math.max(0,c.accounts-overview.without_profile)}:c)};
     },
     staleTime: 30_000,
   });

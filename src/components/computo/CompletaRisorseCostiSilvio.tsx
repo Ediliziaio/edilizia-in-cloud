@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -22,7 +23,7 @@ export default function CompletaRisorseCostiSilvio({voce,risorse,onSave,onClose,
     <label className="space-y-1 text-xs text-slate-600">{r.base==='percentuale'?'Percentuale':'Costo unitario €'}<Input className="h-8 bg-white text-sm" inputMode="decimal" maxLength={32} aria-label={`Costo risorsa ${i+1}`} value={r.prezzo} onChange={e=>patch(r.id,{prezzo:e.target.value})}/></label>
    </div>
    <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Base di calcolo{r.base==='unitaria'?` · per ${voce.unita}`:r.base==='percentuale'?' · percentuale':' · intera lavorazione'}{r.fattore!=='1'?` · fattore ${r.fattore}`:''}</summary><div className="mt-2 flex flex-wrap items-end gap-3">
-    <label className="grid gap-1">Applica quantità e costo<select aria-label={`Base risorsa ${i+1}`} className="h-8 rounded-md border bg-white px-2" value={r.base} onChange={e=>patch(r.id,{base:e.target.value as RisorsaCosto['base']})}><option value="totale">All’intera lavorazione</option><option value="unitaria">A ogni {voce.unita||'unità di lavoro'}</option>{r.base==='percentuale'&&<option value="percentuale">% dei costi diretti</option>}</select></label>
+    <label className="grid gap-1">Applica quantità e costo<UniformSelect aria-label={`Base risorsa ${i+1}`} className="h-8 rounded-md border bg-white px-2" value={r.base} onChange={e=>patch(r.id,{base:e.target.value as RisorsaCosto['base']})}><option value="totale">All’intera lavorazione</option><option value="unitaria">A ogni {voce.unita||'unità di lavoro'}</option>{r.base==='percentuale'&&<option value="percentuale">% dei costi diretti</option>}</UniformSelect></label>
     {r.base!=='percentuale'&&<label className="grid w-24 gap-1">{r.tipo==='manodopera'?'Persone':'Fattore'}<Input className="h-8 bg-white" inputMode="decimal" maxLength={32} aria-label={`Fattore risorsa ${i+1}`} value={r.fattore} onChange={e=>patch(r.id,{fattore:e.target.value})}/></label>}
    </div></details>
   </fieldset>)}</div>

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { ArrowRight, Building2, CheckCircle2, FileText, Fingerprint } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -42,13 +43,13 @@ export function TenderDossierGuide({ plan }: { plan: OfficePlan }) {
  return <Panel className="ga-tender-dossier" title="Fascicolo per questa gara" description="Verifica l’operatore e usa i suoi dati nei documenti della procedura."
   action={<Button size="sm" variant="outline" asChild><Link to={dossier}>Apri fascicolo operatore</Link></Button>}>
   <label className="ga-tender-actor"><span><Building2 size={15}/>Operatore della gara</span>
-   <select value={actor.id} onChange={e => setParams(current => {
+   <UniformSelect value={actor.id} onChange={e => setParams(current => {
     const next = new URLSearchParams(current);
     next.set('operatore_gara', e.target.value);
     return next;
    }, { replace: true, preventScrollReset: true })}>
     {plan.subjects.map(s => <option value={s.id} key={s.id}>{s.name} · {subjectKinds[s.kind]}</option>)}
-   </select>
+   </UniformSelect>
   </label>
   <ol className="ga-dossier-steps">
    <li><Fingerprint size={18}/><div>

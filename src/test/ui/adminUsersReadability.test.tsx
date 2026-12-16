@@ -42,3 +42,43 @@ describe("Leggibilità della pagina Utenti", () => {
     expect(screen.getByText(/1 sessione attiva/)).toBeInTheDocument();
   });
 });
+
+it("cerca nel riepilogo laterale e apre gli utenti dell’azienda scelta", () => {
+  render(<UsersList />);
+  fireEvent.click(screen.getByRole("button",{name:"Account per azienda"}));
+  const search = screen.getByLabelText("Cerca azienda nel riepilogo");
+  fireEvent.change(search,{target:{value:"inesistente"}});
+  expect(screen.getByText("Nessuna azienda trovata")).toBeInTheDocument();
+  fireEvent.change(search,{target:{value:"azienda a"}});
+  fireEvent.click(screen.getByRole("button",{name:/^Azienda A · 5/}));
+  expect(usersQuery).toHaveBeenLastCalledWith(expect.objectContaining({companyId:"company-a",page:0}));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("salva una vista personale senza conservare il testo cercato", () => {
+  const view=render(<UsersList adminId="test-one"/>);
+  fireEvent.click(screen.getByRole("button",{name:"Bloccati"}));
+  fireEvent.change(screen.getByLabelText("Cerca utenti"),{target:{value:"privato@example.invalid"}});
+  fireEvent.click(screen.getByRole("button",{name:"Viste"}));
+  fireEvent.change(screen.getByLabelText("Nome vista"),{target:{value:"Controlli"}});
+  fireEvent.click(screen.getByRole("button",{name:"Salva"}));
+  expect(localStorage.getItem("directory:v2:test-one:views")).not.toContain("privato@example.invalid");
+  view.unmount();
+  const other=render(<UsersList adminId="test-two"/>);
+  fireEvent.click(screen.getByRole("button",{name:"Viste"}));
+  expect(screen.queryByText("Controlli")).not.toBeInTheDocument();
+  other.unmount();
+  render(<UsersList adminId="test-one"/>);
+  fireEvent.click(screen.getByRole("button",{name:"Viste"}));
+  fireEvent.click(screen.getByRole("button",{name:"Controlli"}));
+  expect(usersQuery).toHaveBeenLastCalledWith(expect.objectContaining({stato:"bloccati",search:""}));
+  localStorage.removeItem("directory:v2:test-one:views");
+});
+
+it("gli account senza profilo rimangono in sola lettura",()=>{
+  usersQuery.mockClear();
+  render(<UsersList/>);
+  fireEvent.click(screen.getByRole("button",{name:/senza profilo/}));
+  expect(usersQuery).toHaveBeenLastCalledWith(expect.objectContaining({scope:"missing",page:0}));
+  expect(screen.queryByRole("button",{name:/Apri scheda/})).not.toBeInTheDocument();
+});

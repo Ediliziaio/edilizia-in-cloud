@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -946,10 +947,10 @@ export function ChatDisegnoPlanimetria({
         </div>
         {puoRicostruire ? <>
           <label className="flex items-center justify-between gap-2 text-xs">{tr("Unità del DWG")}
-            <select className="h-8 min-w-28 rounded-md border bg-background px-2" disabled={!!fase} value={unita} onChange={e => setUnita(e.target.value)}>
+            <UniformSelect className="h-8 min-w-28 rounded-md border bg-background px-2" disabled={!!fase} value={unita} onChange={e => setUnita(e.target.value)}>
               <option value="">{tr("Scegli")}</option>
               {Object.entries(UNITA_DWG).map(([chiave, nome]) => <option key={chiave} value={chiave}>{nome}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           <Button size="sm" className="w-full" disabled={!!fase || !unitaDwgValida(Number(unita))} onClick={() => void ricostruisciCad()}>{tr("Ricostruisci il piano")}</Button>
         </> : <p className="text-xs text-muted-foreground">{originaleProtetto ? tr("Questo piano ha già un DWG di riferimento. Apri un piano vuoto per importare la nuova tavola.") : tr("La ricostruzione richiede un piano vuoto in «Com’è oggi» e una tavola DWG con coordinate leggibili.")}</p>}

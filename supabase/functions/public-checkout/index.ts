@@ -292,6 +292,8 @@ Deno.serve(conMetriche("public-checkout", async (req) => {
         "metadata[type]": "plan_signup",
         "metadata[plan_slug]": planSlug,
         "metadata[plan_id]": String(plan.id),
+        "subscription_data[metadata][plan_id]": String(plan.id),
+        "subscription_data[metadata][plan_name]": String(plan.name),
         "subscription_data[metadata][company_id]": companyId,
         "subscription_data[metadata][plan_slug]": planSlug,
       });

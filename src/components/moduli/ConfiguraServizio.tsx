@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import { useState } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -109,7 +110,7 @@ export function ConfiguraServizio({
         {campo("note", t("Descrizione"), true)}
         <label className="grid gap-1 text-xs font-medium">
           {t("Unità di misura")}
-          <select
+          <UniformSelect
             className="h-10 rounded-md border bg-background px-2"
             value={unita}
             onChange={(e) => {
@@ -120,7 +121,7 @@ export function ConfiguraServizio({
             {["cad", "mq", "ml", "mc", "h", "kg", "corpo"].map((u) => (
               <option key={u}>{u}</option>
             ))}
-          </select>
+          </UniformSelect>
         </label>
         {campo(
           "q",

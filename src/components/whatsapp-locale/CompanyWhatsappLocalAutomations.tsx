@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -382,7 +383,7 @@ function Workspace({ companyId }: { companyId: string }) {
                 </div>
                 <div>
                   <Label htmlFor="local-flow-trigger">Quando parte</Label>
-                  <select
+                  <UniformSelect
                     id="local-flow-trigger"
                     className="block w-full rounded border bg-background p-2"
                     value={trigger}
@@ -394,13 +395,13 @@ function Workspace({ companyId }: { companyId: string }) {
                     {triggerValues.map((t) => (
                       <option key={t.id} value={t.id}>{t.label}</option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </div>
                 <div>
                   <Label htmlFor="local-flow-session">
                     Numero WhatsApp Locale aziendale
                   </Label>
-                  <select
+                  <UniformSelect
                     id="local-flow-session"
                     className="block w-full rounded border bg-background p-2"
                     value={session}
@@ -416,7 +417,7 @@ function Workspace({ companyId }: { companyId: string }) {
                         {s.phone ?? "Numero da abbinare"} · {s.state}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 </div>
                 <p className="text-sm">
                   Azione: <strong>Invia WhatsApp Locale aziendale</strong>
@@ -446,7 +447,7 @@ function Workspace({ companyId }: { companyId: string }) {
                 />
                 <div>
                   <Label htmlFor="local-flow-purpose">Finalità</Label>
-                  <select
+                  <UniformSelect
                     id="local-flow-purpose"
                     className="block w-full rounded border bg-background p-2"
                     value={purpose}
@@ -461,7 +462,7 @@ function Workspace({ companyId }: { companyId: string }) {
                     <option value="transactional">
                       Comunicazione operativa richiesta
                     </option>
-                  </select>
+                  </UniformSelect>
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <div>
@@ -545,7 +546,7 @@ function Workspace({ companyId }: { companyId: string }) {
                   {contacts.isError && (
                     <p role="alert">Impossibile verificare i contatti.</p>
                   )}
-                  <select
+                  <UniformSelect
                     aria-label="Scegli contatto destinatario"
                     disabled={!canManage}
                     value={contactId}
@@ -560,7 +561,7 @@ function Workspace({ companyId }: { companyId: string }) {
                         · {c.phone}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                   <p className="text-sm text-muted-foreground">
                     L’avvio invierà messaggi reali dal numero Locale scelto. La
                     coda verifica consenso, opposizioni, fasce e disponibilità

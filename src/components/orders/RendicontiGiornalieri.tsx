@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 /**
  * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, più rendiconti anche nello stesso
@@ -283,11 +284,11 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                     aria-label={tr("Cerca nei rendiconti")} className="h-8 pl-8 text-sm" />
                 </div>
                 {mesi.length > 1 && (
-                  <select value={filtri.mese} onChange={(e) => cambiaFiltri({ mese: e.target.value })} aria-label={tr("Mese dei rendiconti")}
+                  <UniformSelect value={filtri.mese} onChange={(e) => cambiaFiltri({ mese: e.target.value })} aria-label={tr("Mese dei rendiconti")}
                     className="h-8 rounded-md border bg-white px-2 text-sm">
                     <option value="">{tr("Tutti i mesi")}</option>
                     {mesi.map((m) => <option key={m} value={m}>{fmtSafeDate(`${m}-01`, "LLLL yyyy")}</option>)}
-                  </select>
+                  </UniformSelect>
                 )}
                 {filtriRendicontiAttivi(filtri) && (
                   <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setFiltri(FILTRI_RENDICONTI_VUOTI); setQuanti(10); }}>

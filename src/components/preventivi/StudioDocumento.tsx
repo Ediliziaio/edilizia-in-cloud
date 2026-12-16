@@ -15,7 +15,9 @@ export function StudioDocumento({
   titolo,
   azioni,
   sidePreview,
+  navigazioneFv,
 }: {
+  navigazioneFv?: ReactNode;
   children: ReactNode;
   titolo: string;
   azioni?: ReactNode;
@@ -23,8 +25,8 @@ export function StudioDocumento({
 }) {
   const t = useT();
   const [wide, setWide] = useState(false);
-  const [pages, setPages] = useState(true);
-  const [width, setWidth] = useState(sidePreview ? 26 : 44);
+  const [pages, setPages] = useState(!navigazioneFv);
+  const [width, setWidth] = useState(navigazioneFv ? 33 : sidePreview ? 26 : 44);
   const changeWide = (next: boolean) => {
     setWide(next);
     sidePreview?.onWideChange(next);
@@ -37,14 +39,16 @@ export function StudioDocumento({
     const returnFocus = trigger.current;
     const toolbar = container.querySelector<HTMLElement>(".studio-tools");
     const banner = document.querySelector<HTMLElement>("[data-impersonation-banner]");
+    const fv = container.dataset.fv === "true";
     const measure = () => {
-      container.style.setProperty("--banner-height", (banner?.offsetHeight ?? 0) + "px");
+      container.style.setProperty("--banner-height", (fv && banner ? Math.max(banner.offsetHeight, banner.getBoundingClientRect().bottom) : banner?.offsetHeight ?? 0) + "px");
       container.style.setProperty("--tools-height", (toolbar?.offsetHeight ?? 0) + "px");
     };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     if (toolbar) observer?.observe(toolbar);
     if (banner) observer?.observe(banner);
+    if (fv && banner?.parentElement) observer?.observe(banner.parentElement);
     const siblings: HTMLElement[] = [];
     // Lascia disponibili i dialoghi e i menu che Radix monta sul body.
     for (
@@ -74,11 +78,23 @@ export function StudioDocumento({
     <div
       ref={root}
       className="studio-doc"
+      data-fv={navigazioneFv ? "true" : undefined}
+      onClick={event => {
+        if (navigazioneFv && pages && (event.target as Element).closest("[data-studio-section]")) {
+          setPages(false);
+          root.current?.querySelector<HTMLButtonElement>("[data-page-trigger]")?.focus({preventScroll:true});
+        }
+      }}
       data-wide={wide}
       data-pages={sidePreview && pages}
       data-side-preview={sidePreview?.open}
       style={{ "--preview": width + "%" } as CSSProperties}
       onKeyDown={(e) => {
+        if (navigazioneFv && pages && e.key === "Escape") {
+          setPages(false);
+          root.current?.querySelector<HTMLButtonElement>("[data-page-trigger]")?.focus();
+          return;
+        }
         if (
           wide &&
           e.key === "Escape" &&
@@ -92,14 +108,14 @@ export function StudioDocumento({
     >
       <div className="studio-tools">
         {sidePreview && (
-          <button type="button" aria-pressed={pages} onClick={() => setPages(value => !value)}
+          <button type="button" data-page-trigger aria-expanded={pages} aria-pressed={pages} onClick={() => setPages(value => !value)}
             className="hidden min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium hover:bg-slate-50 aria-pressed:bg-slate-100 lg:inline-flex">
             <PanelLeft size={16} aria-hidden="true" /> {t("Pagine")}
           </button>
         )}
-        <strong className="mr-auto truncate text-sm">{titolo}</strong>
+        {navigazioneFv ?? <strong className="mr-auto truncate text-sm">{titolo}</strong>}
         {azioni}
-        {sidePreview && (
+        {sidePreview && !navigazioneFv && (
           <button
             type="button"
             className="hidden min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium hover:bg-slate-50 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-900 lg:inline-flex"
@@ -116,8 +132,8 @@ export function StudioDocumento({
           <input
             className="w-24 accent-teal-700"
             type="range"
-            min={sidePreview ? 24 : 34}
-            max={sidePreview ? 40 : 55}
+            min={navigazioneFv ? 25 : sidePreview ? 24 : 34}
+            max={navigazioneFv ? 48 : sidePreview ? 40 : 55}
             value={width}
             onChange={(e) => setWidth(+e.target.value)}
           />
@@ -134,6 +150,7 @@ export function StudioDocumento({
           {wide ? t("Esci dallo studio") : t("Schermo intero")}
         </button>
       </div>
+      {navigazioneFv && pages && <button type="button" className="fixed inset-0 z-10 hidden bg-slate-950/10 lg:block" aria-label={t("Chiudi elenco pagine")} onClick={() => setPages(false)} />}
       <StudioWriting.Provider value={!!sidePreview}>{children}</StudioWriting.Provider>
     </div>
   );

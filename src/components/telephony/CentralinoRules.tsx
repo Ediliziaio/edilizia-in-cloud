@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { PianoPbx } from "./PianoPbx";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -122,7 +123,7 @@ function RuleEditor({
           <>
             <label className="block">
               {t("Quando risponde Fish")}
-              <select
+              <UniformSelect
                 className={field}
                 value={draft.mode}
                 onChange={(e) => patch({ mode: e.target.value })}
@@ -132,7 +133,7 @@ function RuleEditor({
                     {t(text)}
                   </option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
             {needsHours && (
               <>
@@ -340,7 +341,7 @@ export function CentralinoRules() {
           </Link>
         ) : (
           <>
-            <select
+            <UniformSelect
               aria-label={t("Linea aziendale")}
               className={field}
               value={line?.line_id || ""}
@@ -356,7 +357,7 @@ export function CentralinoRules() {
                     t("Linea aziendale")}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
             {rule.isError || agents.isError ? (
               <Button
                 onClick={() => {

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import type { UnitaGenerale } from "@/lib/orders/generali/unita";
 import type { ContiUnita } from "@/lib/orders/generali/unitaConti";
@@ -15,10 +16,10 @@ export function SogliaVendita({ unita, conti }: { unita: UnitaGenerale[]; conti:
   return <details className="rounded-lg border bg-card p-3 text-sm">
     <summary className="cursor-pointer font-medium">Simula il prezzo minimo di vendita</summary>
     <div className="my-3 grid gap-2 sm:grid-cols-3">
-      <label className="min-w-0">Unità da valutare<select className={campo} value={id} onChange={e => { scegli(e.target.value); scrivi(""); }}>
+      <label className="min-w-0">Unità da valutare<UniformSelect className={campo} value={id} onChange={e => { scegli(e.target.value); scrivi(""); }}>
         <option value="">Scegli unità…</option>
         {unita.map(u => <option key={u.orderId} value={u.orderId}>{[u.edificio, u.sigla].filter(Boolean).join(" · ")}</option>)}
-      </select></label>
+      </UniformSelect></label>
       <label>Margine sui ricavi (%)<input className={campo} inputMode="decimal" value={margine} onChange={e => imposta(e.target.value)} /></label>
       <label>Costi ancora da sostenere (€)<input className={campo} inputMode="decimal" placeholder="0 se tutti registrati" value={costi} onChange={e => scrivi(e.target.value)} /></label>
     </div>

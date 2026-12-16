@@ -159,10 +159,11 @@ export function companyEconomics(report: EconomicsReport, id: string) {
     partial: true as const,
   };
 }
-export function economicsCsv(report: EconomicsReport): string {
+export function economicsCsv(report: EconomicsReport, companyId?: string): string {
   const escape = (value: string) =>
     `"${(/^[=+@\-\t\r]/.test(value) ? "'" : "") + value.replaceAll('"', '""')}"`;
   const rows = report.companies
+    .filter((c) => companyId === undefined || c.id === companyId)
     .map((c) => companyEconomics(report, c.id)!)
     .map((r) => [
       r.company.name,

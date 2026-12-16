@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, LoaderCircle } from 'lucide-react';
@@ -44,7 +45,7 @@ export function ReviewDialog({ document: initial, entry, onClose }: { document: 
       <section className="ga-review-preview-pane" aria-label="Documento da leggere"><div className="ga-review-pane-label"><strong>Documento</strong><span>{doc.name}</span></div><ReviewContent document={doc} focus={xmlFocus} /></section>
       <section className="ga-review-control-pane" aria-label="Controlli e consegna">
         <div className="ga-review-control-toolbar"><h3>Controlli del documento</h3><Button type="button" size="sm" disabled={busy || !canEdit && !canApprove} onClick={() => void run()}>{busy && <LoaderCircle className="h-4 w-4 animate-spin" />}{busy ? 'Controlli in corso…' : 'Aggiorna controlli'}</Button></div>
-        {/\.xml$/i.test(doc.name) && doc.category !== 'fonte' && !doc.generation_snapshot?.source_id && <label className="ga-review-request">Request originale<select aria-label="Request originale per il confronto" value={requestId} disabled={busy || sent} onChange={e => { setRequestId(e.target.value); setCurrent(false); }}><option value="">Collega la Request della gara</option>{data.documents.filter(d => d.tender_id === doc.tender_id && d.category === 'fonte' && /\.xml$/i.test(d.name) && !data.documents.some(n => n.previous_id === d.id) && !d.archived).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
+        {/\.xml$/i.test(doc.name) && doc.category !== 'fonte' && !doc.generation_snapshot?.source_id && <label className="ga-review-request">Request originale<UniformSelect aria-label="Request originale per il confronto" value={requestId} disabled={busy || sent} onChange={e => { setRequestId(e.target.value); setCurrent(false); }}><option value="">Collega la Request della gara</option>{data.documents.filter(d => d.tender_id === doc.tender_id && d.category === 'fonte' && /\.xml$/i.test(d.name) && !data.documents.some(n => n.previous_id === d.id) && !d.archived).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</UniformSelect></label>}
         {report && !current && <Notice>Rapporto superato: esegui di nuovo i controlli.</Notice>}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {busy && <p role="status" className="text-xs">Verifica del file e delle dipendenze…</p>}

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import type { Planimetria } from "../../../../shared/planimetrie/modello";
 import { distanza } from "../../../../shared/planimetrie/geometria";
@@ -30,10 +31,10 @@ export function RilievoGuidatoDialog({ documento, livelloId, onChiudi, onApplica
       {righe.map((r, i) => <fieldset className="grid grid-cols-[1fr_8rem] gap-2 rounded border p-2" key={i}>
         <legend className="px-1 text-sm font-medium">{t("Misura")} {i + 1}</legend>
         <label className="text-xs">{t("Parete misurata")}
-          <select className="mt-1 h-10 w-full rounded border bg-background px-2" value={r.muroId}
+          <UniformSelect className="mt-1 h-10 w-full rounded border bg-background px-2" value={r.muroId}
             onChange={e => setRighe(v => v.map((x,j) => j === i ? { ...x, muroId: e.target.value } : x))}>
             {muri.map((m,j) => <option value={m.id} key={m.id}>{t("Parete")} {j+1} · {numero(distanza(m.p1,m.p2)/100)} m</option>)}
-          </select>
+          </UniformSelect>
         </label>
         <label className="text-xs">{t("Rilevata (m)")}<Input className="mt-1" aria-label={t("Misura rilevata {n}",{n:i+1})} inputMode="decimal" value={r.metri}
           onChange={e => setRighe(v => v.map((x,j) => j === i ? { ...x, metri: e.target.value } : x))}/></label>

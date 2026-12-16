@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-l3-batch — MP-EMAIL-AI-01 · Livello 3 (Haiku batch)
  *
@@ -191,6 +192,7 @@ serveConMetricheRapida("email-ai-l3-batch", async (req) => {
         if (!data || data.length === 0) break;
         for (const c of new Set<string>(data.map((r: any) => r.company_id))) {
           if (creditoAzienda.has(c)) continue;
+          if (!await mailConsent(supabase,c,true)) { creditoAzienda.set(c,false); senzaCredito.push(c); continue; }
           const pre = await precallCheck(supabase, { company_id: c, task_kind: "email_ai_l3_batch" as never, estimated_tokens_total: 4000 });
           creditoAzienda.set(c, pre.allow);
           if (!pre.allow) senzaCredito.push(c);
@@ -210,6 +212,7 @@ serveConMetricheRapida("email-ai-l3-batch", async (req) => {
     // ha la sua chiamata, il suo controllo del credito e il suo addebito.
     const perAzienda = new Map<string, any[]>();
     for (const r of rows) {
+      if (!await mailConsent(supabase,r.company_id,true)) continue;
       if (!r.company_id) continue;
       const g = perAzienda.get(r.company_id) ?? [];
       g.push(r);

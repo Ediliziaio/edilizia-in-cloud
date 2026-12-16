@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, AlertTriangle, ChevronDown } from "lucide-react";
 import { Label } from "@/components/ui/label";
@@ -305,7 +306,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
                 </Button>
               )}
               <div className="flex w-full items-center gap-2 pb-1">
-                <select className="h-8 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs"
+                <UniformSelect className="h-8 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs"
                   aria-label={t("Metodo di pagamento") + " · " + (i + 1)}
                   disabled={disabled} value={sc.metodo_pagamento || metodoEffettivo}
                   onChange={e => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: {
@@ -315,7 +316,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
                   <option value="" disabled>{t("Scegli il metodo di pagamento")}</option>
                   {Object.entries(METODI_PAGAMENTO_SDI).map(([code, nome]) =>
                     <option key={code} value={code}>{code} – {nome}</option>)}
-                </select>
+                </UniformSelect>
                 <label className="flex items-center gap-1">
                   <input type="checkbox" disabled={disabled} checked={sc.anticipo_xml === true}
                     aria-label={t("Anticipo") + " · " + (i + 1)}
@@ -380,7 +381,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
             {conti.length > 1 && (
               <div>
                 <Label className="text-[10px] text-muted-foreground" htmlFor="conto-fattura">{t("Conto su cui incassare")}</Label>
-                <select
+                <UniformSelect
                   id="conto-fattura"
                   className="h-6 w-full rounded-md border bg-background px-2 text-[10px]"
                   value={contoScelto?.iban ?? ""}
@@ -393,7 +394,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
                       {nomeConto(c)} · ···{c.ultime}{c.principale ? ` ${t("· principale")}` : ""}
                     </option>
                   ))}
-                </select>
+                </UniformSelect>
               </div>
             )}
             <div>

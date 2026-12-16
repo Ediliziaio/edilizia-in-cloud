@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { RegoleNotificheProgrammazione } from "@/components/programmazione/RegoleNotificheProgrammazione";
@@ -151,10 +152,10 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
                     <span className="min-w-0"><span className="font-medium">{ETICHETTE[c.id]}</span>
                       <span className={cn("block text-xs", c.disponibile ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>{c.disponibile ? "Pronto" : c.motivo || "Da collegare"}</span></span>
                   </label>
-                  {on && c.opzioni.length > 0 && <select aria-label={`Mittente ${c.id}`} className="mt-2 h-9 w-full rounded-md border bg-background px-2 text-sm" disabled={ro}
+                  {on && c.opzioni.length > 0 && <UniformSelect aria-label={`Mittente ${c.id}`} className="mt-2 h-9 w-full rounded-md border bg-background px-2 text-sm" disabled={ro}
                     value={(c.id === "email" ? prom.email_connessione : prom.whatsapp_numero) ?? ""}
                     onChange={e => setProm({ ...prom, ...(c.id === "email" ? { email_connessione: e.target.value || null } : { whatsapp_numero: e.target.value || null }) })}>
-                    <option value="">Scegli il mittente</option>{c.opzioni.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>}
+                    <option value="">Scegli il mittente</option>{c.opzioni.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</UniformSelect>}
                 </div>;
               })}</div></div>
             <div className="space-y-1.5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Prova o invio vero</p>
@@ -183,7 +184,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
           {!ruoli.length && <p className="rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">Nessun ruolo personalizzato. Bastano quelli di base nella maggior parte dei casi.</p>}
           <div className="space-y-2">{ruoli.map(r => <div key={r.id} className={cn("grid items-center gap-2 rounded-lg border p-2 sm:grid-cols-[1fr_1fr_auto]", !r.attivo && "opacity-60")}>
             <Input aria-label={`Nome ruolo ${r.id}`} value={r.nome} disabled={ro} onChange={e => modifica(r.id, { nome: e.target.value })} />
-            <label className="flex items-center gap-2 text-xs text-muted-foreground"><span className="shrink-0">come</span><select aria-label={`Funzione del ruolo ${r.id}`} className="h-10 w-full rounded-md border bg-background px-2 text-sm text-foreground" disabled={ro} value={r.base} onChange={e => modifica(r.id, { base: e.target.value })}>{baseRuoli.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground"><span className="shrink-0">come</span><UniformSelect aria-label={`Funzione del ruolo ${r.id}`} className="h-10 w-full rounded-md border bg-background px-2 text-sm text-foreground" disabled={ro} value={r.base} onChange={e => modifica(r.id, { base: e.target.value })}>{baseRuoli.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</UniformSelect></label>
             <label className="flex items-center gap-2 text-sm"><Switch aria-label={`Ruolo ${r.nome} attivo`} checked={r.attivo} disabled={ro} onCheckedChange={v => modifica(r.id, { attivo: v })} />Attivo</label>
           </div>)}</div>
           <p className="mt-2 text-xs text-muted-foreground">Dopo il primo utilizzo un ruolo si può rinominare o spegnere, non cancellare: lo storico resta.</p>

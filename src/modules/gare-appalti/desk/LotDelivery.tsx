@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { ArrowUpRight, FileCheck2, FolderOpen, Upload } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -49,7 +50,7 @@ export function LotDelivery({ participation, tender, onLots }: { participation: 
   {deadline.expired&&<Notice>Termine registrato trascorso. La checklist è consultabile per la revisione d’archivio.</Notice>}
   {!lot||!delivery ? <p className="py-3 text-sm text-muted-foreground">Seleziona un lotto per vedere la relativa consegna.</p> : <>
    <label className="ga-delivery-lot-select"><span>Lotto della consegna</span>
-    <select aria-label="Lotto della consegna" value={lot.id} onChange={e=>selectLot(e.target.value)}>{lots.map(l=><option key={l.id} value={l.id}>{l.code} · {l.title}</option>)}</select>
+    <UniformSelect aria-label="Lotto della consegna" value={lot.id} onChange={e=>selectLot(e.target.value)}>{lots.map(l=><option key={l.id} value={l.id}>{l.code} · {l.title}</option>)}</UniformSelect>
    </label>
    <div className="ga-delivery-portal">
     <Upload size={17}/><div><strong>Destinazione sul portale</strong><p>{portal ? new URL(portal).hostname : 'Collegamento ufficiale da confermare in Dati gara'}{instructions&&` · ${instructions}`}</p></div>

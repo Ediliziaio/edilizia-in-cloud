@@ -25,6 +25,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => (
   },
 }) }));
 vi.mock("../../../supabase/functions/_shared/withMetricsRapida.ts", () => ({ serveConMetricheRapida: vi.fn() }));
+vi.mock("../../../supabase/functions/_shared/mailConsent.ts",()=>({mailConsent:async()=>true}));
 vi.mock("../../../supabase/functions/_shared/headers.ts", () => ({ getCorsHeaders: () => ({}) }));
 vi.mock("../../../supabase/functions/_shared/requirePaymentMethod.ts", () => ({
   checkPaymentMethod: state.payment, PAYMENT_METHOD_REQUIRED_MESSAGE: "Carta richiesta",

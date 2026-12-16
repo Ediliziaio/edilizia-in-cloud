@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { ChatComposerTools } from "./ChatComposerTools";
 import { lazy,Suspense } from "react";
@@ -323,10 +324,10 @@ export default function CompanyWhatsappLocaleInbox(
               {threadRows.some(r=>r.workspace) && <button type="button" aria-pressed={mine} onClick={()=>onlyMine(!mine)} className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground">Assegnate a me</button>}
               <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={showArchive} onClick={()=>{setWaiting(false);setArchive(true)}}>Archiviate</button>
             </div>
-            {(line || (state.data?.sessions.length??0)>1) && <select className="w-full rounded-md border bg-background p-2 text-xs" aria-label="Numero aziendale" value={line} onChange={e=>{setLine(e.target.value);choose("")}}>
+            {(line || (state.data?.sessions.length??0)>1) && <UniformSelect className="w-full rounded-md border bg-background p-2 text-xs" aria-label="Numero aziendale" value={line} onChange={e=>{setLine(e.target.value);choose("")}}>
               <option value="">Tutti i numeri</option>
               {state.data?.sessions.map(s=><option key={s.id} value={s.id}>{s.profile_name || s.purpose} · {s.phone || "In collegamento"}</option>)}
-            </select>}
+            </UniformSelect>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {q.isLoading && <p role="status" className="p-4 text-sm text-muted-foreground">Caricamento conversazioni…</p>}
@@ -369,11 +370,11 @@ export default function CompanyWhatsappLocaleInbox(
               </div>}
               {shared && canSend && <div className="space-y-2 border-y py-3">
                 <label className="block text-xs">Assegna a
-                  <select className="mt-1 w-full rounded border bg-background p-2" value={shared.assignee??""} disabled={updating||!staff.data} onChange={e=>void changeChat("assignee",e.target.value||null)}>
+                  <UniformSelect className="mt-1 w-full rounded border bg-background p-2" value={shared.assignee??""} disabled={updating||!staff.data} onChange={e=>void changeChat("assignee",e.target.value||null)}>
                     <option value="">Nessun assegnatario</option>
                     {shared.assignee&&!staff.data?.some(r=>r.id===shared.assignee)&&<option value={shared.assignee}>Collaboratore</option>}
                     {staff.data?.map(r=><option key={r.id} value={r.id}>{r.first_name} {r.last_name}</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>
                 {state.data?.sessions.some(r=>r.id===sessionId && r.purpose==="operativo") && <>
                   <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("paused",!shared.paused)}>{shared.paused?"Riattiva Silvio":"Metti in pausa Silvio"}</Button>

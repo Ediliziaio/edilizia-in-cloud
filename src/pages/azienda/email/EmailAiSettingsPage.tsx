@@ -1,3 +1,6 @@
+import {MailPreferences} from "./components/MailPreferences";
+import {useMailConsent} from "./hooks/useMailConsent";
+import {useAuth} from "@/contexts/AuthContext";
 /**
  * EmailAiSettingsPage — Impostazioni AI della casella (livello azienda)
  *
@@ -22,6 +25,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { backPath?: string } = {}) {
   const t = useT();
+  const consent=useMailConsent(useAuth().effectiveCompany?.id);
   return (
     <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
       <div className="mb-4 flex items-center gap-3">
@@ -33,14 +37,15 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
-          <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">{t("AI della casella email")}</h1>
+          <h1 className="text-lg font-semibold text-slate-900 sm:text-xl">{t("Regole e Silvio AI")}</h1>
           <p className="text-xs text-slate-500 sm:text-sm">
             {t("Apprendimento, metriche e regole di instradamento automatico.")}
           </p>
         </div>
       </div>
 
-      <Tabs defaultValue="giornata" className="w-full">
+      <MailPreferences />
+      <Tabs defaultValue="regole" className="w-full">
         <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
           <TabsTrigger value="giornata" className="gap-1.5">
             <Sun className="h-4 w-4" /> {t("Giornata")}
@@ -69,11 +74,11 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
         </TabsList>
 
         <TabsContent value="giornata" className="mt-0">
-          <DigestCard />
+          {consent.isSuccess && consent.data.background ? <DigestCard /> : <p>Riepiloghi automatici disattivati.</p>}
         </TabsContent>
 
         <TabsContent value="silvio" className="mt-0">
-          <SilvioHub />
+          {consent.isSuccess && consent.data.enabled ? <SilvioHub /> : <p>Silvio è disattivato per la posta.</p>}
         </TabsContent>
 
         <TabsContent value="sequenze" className="mt-0">

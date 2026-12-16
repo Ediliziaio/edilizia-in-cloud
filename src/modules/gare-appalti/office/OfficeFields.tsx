@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ export function OfficeFields<T extends Field>({questions,values,focusedKey,rende
  const current=Math.min(page,pages-1);
  return <section className="ga-office-fields" aria-label="Dati da compilare nei moduli">
   <header><div><h4>Completa i dati dei moduli</h4><p>{filled}/{questions.length} campi valorizzati · {missing} obbligatori da completare</p></div><span>{filtered.length?`${current*pageSize+1}–${Math.min((current+1)*pageSize,filtered.length)} di ${filtered.length}`:'Nessun campo'}</span></header>
-  <div className="ga-office-field-filters"><label><Search size={15}/><input aria-label="Cerca un campo del modello" placeholder="Cerca un dato o una dichiarazione…" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></label><select aria-label="Campi da mostrare" value={onlyMissing?'missing':'all'} onChange={event=>{setOnlyMissing(event.target.value==='missing');setPage(0);}}><option value="all">Tutti i campi</option><option value="missing">Solo obbligatori vuoti ({missing})</option></select></div>
+  <div className="ga-office-field-filters"><label><Search size={15}/><input aria-label="Cerca un campo del modello" placeholder="Cerca un dato o una dichiarazione…" value={query} onChange={event=>{setQuery(event.target.value);setPage(0);}}/></label><UniformSelect aria-label="Campi da mostrare" value={onlyMissing?'missing':'all'} onChange={event=>{setOnlyMissing(event.target.value==='missing');setPage(0);}}><option value="all">Tutti i campi</option><option value="missing">Solo obbligatori vuoti ({missing})</option></UniformSelect></div>
   <div className="grid gap-3 lg:grid-cols-2">{filtered.slice(current*pageSize,(current+1)*pageSize).map(renderQuestion)}</div>
   {!filtered.length&&<p className="ga-office-field-empty">{onlyMissing&&!query?'I campi obbligatori hanno un valore. Controlla comunque contenuti e dichiarazioni.':'Nessun campo corrisponde ai filtri.'}</p>}
   {pages>1&&<footer><Button type="button" variant="outline" size="sm" disabled={current===0} onClick={()=>setPage(current-1)}><ChevronLeft size={14}/>Precedenti</Button><span>Pagina {current+1} di {pages} · i valori restano salvati</span><Button type="button" variant="outline" size="sm" disabled={current===pages-1} onClick={()=>setPage(current+1)}>Prossimi dati<ChevronRight size={14}/></Button></footer>}

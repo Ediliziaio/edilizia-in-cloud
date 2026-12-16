@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Le mie spese (24/11/2026, richiesta del founder): carburante, pedaggio, parcheggio…
  * Foto dello scontrino (facoltativa, come ogni foto), importo, tipo e cantiere: un invio. L'ufficio la approva
@@ -230,10 +231,10 @@ export default function CampoSpese() {
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
               {t("Cantiere di partenza")}
-              <select value={partenzaId} onChange={(e) => setPartenzaId(e.target.value)} className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground">
+              <UniformSelect value={partenzaId} onChange={(e) => setPartenzaId(e.target.value)} className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground">
                 <option value="">{t("Nessun cantiere indicato")}</option>
                 {cantieri.map(c => <option key={c.id} value={c.id}>{c.codice}</option>)}
-              </select>
+              </UniformSelect>
             </label>
             <p className="text-xs text-muted-foreground">
               {t("Cantiere di destinazione")} · {cantieri.find(c => c.id === cantiereScelto)?.codice || t("Nessun cantiere indicato")}

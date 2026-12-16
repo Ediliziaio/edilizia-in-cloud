@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import type { RfqSupplier } from "@/hooks/useSupplierRfqs";
 import type { confrontoOfferta, coperturaOfferta } from "@/lib/acquisti/confronto";
@@ -29,11 +30,11 @@ export function SintesiOfferte({fornitori,confronti,coperture,numero,apri}:Props
   return <section className="mb-4 overflow-hidden rounded-xl border" aria-label={t("Sintesi delle risposte")}>
     <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 text-xs">
       <strong>{t("{n} su {tot} offerte confrontabili",{n:valide.length,tot:risposte.length})}</strong>
-      {valide.length>1 && <select aria-label={t("Ordina offerte")} className="rounded-md border bg-background px-2 py-1.5"
+      {valide.length>1 && <UniformSelect aria-label={t("Ordina offerte")} className="rounded-md border bg-background px-2 py-1.5"
         value={rapida?"tempo":"costo"} onChange={e=>setRapida(e.target.value==="tempo")}>
         <option value="costo">{t("Prezzo più basso")}</option>
         <option value="tempo">{t("Consegna più rapida")}</option>
-      </select>}
+      </UniformSelect>}
     </div>
     <div className="divide-y">
       {risposte.map(f=>{

@@ -1,0 +1,173 @@
+.company-ledger {
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  overflow: hidden;
+  min-width: 0;
+  font-size: 12px;
+}
+.company-ledger :is(header, footer, .ledger-filters) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.company-ledger header {
+  justify-content: space-between;
+}
+.company-ledger h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.company-ledger p {
+  padding: 4px 16px 10px;
+}
+.company-ledger p:not([role="alert"]),
+.company-ledger th {
+  color: hsl(var(--muted-foreground));
+}
+.company-ledger footer {
+  justify-content: flex-end;
+}
+.ledger-filters input {
+  flex: 1 1 190px;
+  height: 36px;
+  font-size: 13px;
+}
+.ledger-scroll {
+  overflow: auto;
+  max-height: 62dvh;
+}
+.ledger-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ledger-scroll :is(td, th) {
+  padding: 0 12px;
+  height: 40px;
+  border-top: 1px solid hsl(var(--border));
+  max-width: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ledger-scroll th {
+  position: sticky;
+  top: 0;
+  background: hsl(var(--muted));
+  z-index: 2;
+  font-weight: 600;
+}
+.ledger-scroll td {
+  background: hsl(var(--card));
+}
+.ledger-scroll tr {
+  cursor: pointer;
+}
+.ledger-scroll tbody tr:is(:hover, :focus-within) td {
+  background: hsl(var(--accent));
+}
+.ledger-scroll tr > :first-child {
+  min-width: 180px;
+  max-width: clamp(190px, 24vw, 380px);
+  font-weight: 600;
+}
+.ledger-scroll td button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ledger-scroll td button:hover {
+  text-decoration: underline;
+}
+@media (min-width: 1000px) {
+  .ledger-scroll tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    border-right: 1px solid hsl(var(--border));
+  }
+  .ledger-scroll thead tr > :first-child {
+    z-index: 3;
+  }
+}
+.company-ledger :is([data-state], h3 span) {
+  display: inline-block;
+  background: #eff6ff;
+  color: #1854a2;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.company-ledger
+  :is([data-state="Urgente"], [data-state="Fallita"], [data-state="Respinta"]) {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+.company-ledger
+  :is(
+    [data-state="Alta"],
+    [data-state="In lavorazione"],
+    [data-state="In coda"]
+  ) {
+  background: #fff3d4;
+  color: #92400e;
+}
+.company-ledger
+  :is([data-state="Risolto"], [data-state="Consegnata"], [data-state="SMS"]) {
+  background: #dcfce7;
+  color: #166534;
+}
+.company-ledger
+  :is(
+    [data-state="Bassa"],
+    [data-state="Manuale"],
+    [data-state="Annotazione"]
+  ) {
+  background: #edf1f6;
+  color: #475569;
+}
+.billing-grid {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.billing-grid tr:not([hidden]):hover {
+  background: hsl(var(--muted) / 0.35);
+}
+.billing-grid :is(th, td:not([colspan])) {
+  padding: 6px 12px;
+  white-space: nowrap;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.billing-grid thead th {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  padding-block: 10px;
+}
+.billing-grid td[colspan] {
+  padding: 10px;
+}
+.company-admin-data :is(th, td):not([colspan]) {
+  white-space: nowrap;
+  padding-block: 7px;
+}
+.company-ledger [data-state="Email"],
+.company-ledger [data-state="Ordini"] {
+  background: #dcfce7;
+  color: #166534;
+}
+.company-ledger [data-state="Assistenza"],
+.company-ledger [data-state="Notifiche"] {
+  background: #fff3d4;
+  color: #92400e;
+}

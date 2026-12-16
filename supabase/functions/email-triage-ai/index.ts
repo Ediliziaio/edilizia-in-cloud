@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-triage-ai — GAP 7 (Email Triage AI)
  *
@@ -411,6 +412,7 @@ async function processIngest(
 
   // Senza carta o con l'abbonamento sospeso l'AI non parte: l'email resta salvata con
   // i tentativi interi, la classifica il poller quando il blocco è tolto (11/11/2026).
+  if (!await mailConsent(supa,companyId,true)) return Response.json({success:true,email_id:inserted.id,triaged:false},{status:202,headers:cors});
   const gate = await checkPaymentMethod(supa, companyId);
   if (!gate.allowed) {
     return new Response(JSON.stringify({
@@ -457,6 +459,7 @@ async function processTriagePending(
     .from("email_inbox")
     .select("id, company_id, subject, raw_text, from_email")
     .eq("status", "new")
+    .is("categoria",null)
     .is("ai_processed_at", null)
     .lt("ai_triage_attempts", 3)
     .or(`ai_triage_retry_at.is.null,ai_triage_retry_at.lte.${new Date().toISOString()}`)
@@ -493,6 +496,7 @@ async function processTriagePending(
   const puoPagare = async (companyId: string): Promise<boolean> => {
     const giaVisto = cartaPerAzienda.get(companyId);
     if (giaVisto !== undefined) return giaVisto;
+    if (!await mailConsent(supa,companyId,true)) { cartaPerAzienda.set(companyId,false); return false; }
     const esito = await checkPaymentMethod(supa, companyId);
     cartaPerAzienda.set(companyId, esito.allowed);
     if (!esito.allowed) {

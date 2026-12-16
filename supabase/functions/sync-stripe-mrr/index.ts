@@ -1,3 +1,4 @@
+import { resolvePlan } from "./plan.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 
@@ -15,6 +16,7 @@ interface StripeSubscription {
   items: {
     data: Array<{
       price: {
+        id?: string;
         unit_amount: number | null;
         recurring: { interval: string; interval_count: number } | null;
       };
@@ -75,6 +77,7 @@ type InternalCompany = {
   } | null;
   company_subscriptions?: Array<{
     status: string | null;
+    plan_id: string | null;
     stripe_subscription_id: string | null;
     billing_period: string | null;
   }> | null;
@@ -213,6 +216,7 @@ function riconcilia(
   subscriptions: StripeSubscription[],
   attive: InternalCompany[],
   registrati: Map<string, string>,
+  plans: Parameters<typeof resolvePlan>[1],
 ) {
   // L'account Stripe e' CONDIVISO con gli altri prodotti AEDIX. Una
   // sottoscrizione che non risale a nessuna azienda non e' fatturato di
@@ -252,10 +256,10 @@ function riconcilia(
   const regalate = attive.filter(isRegalata);
   const mrrRegalato = regalate.reduce((s, c) => s + companyMrrCents(c), 0);
 
-  // Breakdown per piano (Stripe metadata.plan_name)
-  const breakdownPerPiano: Record<string, number> = {};
+  // Importi Stripe raggruppati per piano riconosciuto
+  const breakdownPerPiano: Record<string, number> = Object.create(null);
   subPiano.forEach((sub) => {
-    const planName = sub.metadata?.plan_name ?? "sconosciuto";
+    const planName = resolvePlan(sub, plans, perCustomer.get(sub.customer)?.company_subscriptions ?? []);
     breakdownPerPiano[planName] = (breakdownPerPiano[planName] ?? 0) + calcMrrCents(sub);
   });
 
@@ -363,15 +367,20 @@ serveConMetriche("sync-stripe-mrr", async (req: Request) => {
 
     // Calcola MRR interno pagante: accessi demo/regalati restano utilizzabili,
     // ma non devono entrare in MRR, ARR o riconciliazione revenue.
-    const { data: companies } = await supabase
+    const { data: companies, error: companyError, count } = await supabase
       .from("companies")
-      .select("id, name, status, payment_method, stripe_customer_id, stripe_subscription_status, subscription_plans:subscription_plan_id(price_monthly, price_yearly), company_subscriptions(status, stripe_subscription_id, billing_period)")
+      .select("id, name, status, payment_method, stripe_customer_id, stripe_subscription_status, subscription_plans:subscription_plan_id(price_monthly, price_yearly), company_subscriptions(status, plan_id, stripe_subscription_id, billing_period)", {count:"exact"})
       .eq("status", "active")
-      .eq("is_platform_admin_company", false);
+      .eq("is_platform_admin_company", false)
+      .is("deleted_at", null);
+    if (companyError || count !== companies?.length) throw new Error("Aziende incomplete");
+    const catalog = await supabase.from("subscription_plans")
+      .select("id,name,slug,stripe_price_monthly_id,stripe_price_yearly_id", {count:"exact"});
+    if (catalog.error || catalog.count !== catalog.data?.length) throw new Error("Catalogo piani incompleto");
 
     const attive = (companies ?? []) as InternalCompany[];
 
-    const r = riconcilia(subscriptions, attive, await accessoriRegistrati());
+    const r = riconcilia(subscriptions, attive, await accessoriRegistrati(), catalog.data ?? []);
 
     const oggi = new Date().toISOString().split("T")[0];
 

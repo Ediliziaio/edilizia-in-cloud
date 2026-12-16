@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { CheckCheck, Loader2, Paperclip, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function ScegliRapportoRumorePos({ companyId, orderId, posId, allegati, c
   return <div className="space-y-2 rounded-md border bg-muted/20 p-3">
     <label className="block space-y-1.5 text-sm font-medium">
       <span>{t("Originale del rapporto")}</span>
-      <select className={stileSelect} value={selezionato} onChange={e => setSelezionato(e.target.value)} disabled={inCorso}>
+      <UniformSelect className={stileSelect} value={selezionato} onChange={e => setSelezionato(e.target.value)} disabled={inCorso}>
         <option value="">{documenti.isLoading ? t("Caricamento archivio…") : t("Scegli il documento")}</option>
         {!!rapporti.length && <optgroup label={t("Archivio sicurezza")}>
           {rapporti.map(d => <option key={d.id} value={`archivio:${d.id}`}>{d.titolo}{d.data_documento ? ` · ${d.data_documento}` : ""}</option>)}
@@ -57,7 +58,7 @@ export function ScegliRapportoRumorePos({ companyId, orderId, posId, allegati, c
         {!!allegati.length && <optgroup label={t("Allegati del POS")}>
           {allegati.map(d => <option key={d.file_path} value={`allegato:${d.file_path}`}>{d.nome}</option>)}
         </optgroup>}
-      </select>
+      </UniformSelect>
     </label>
     {documenti.isError && <p role="alert" className="text-xs text-destructive">{t("Archivio sicurezza non disponibile. Riprova o scegli un allegato del POS.")}</p>}
     {!documenti.isLoading && !rapporti.length && !allegati.length && <p className="text-xs text-muted-foreground">{t("Carica il rapporto in Archivio sicurezza o negli Allegati del POS e salva la bozza.")}</p>}
@@ -86,17 +87,17 @@ function RegistroDpiPos({ l, companyId, orderId, aggiungi, aggiungiInGruppo }: {
   return <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
     <label className="space-y-1.5 text-xs font-medium">
       <span>{t("DPI previsto dalla scheda")}</span>
-      <select className={stileSelect} value={richiesto} onChange={e => { setPrevisto(e.target.value); setConsegna(""); }}>
+      <UniformSelect className={stileSelect} value={richiesto} onChange={e => { setPrevisto(e.target.value); setConsegna(""); }}>
         <option value="">{t("Scegli il DPI")}</option>
         {previsti.map(d => <option key={d}>{d}</option>)}
-      </select>
+      </UniformSelect>
     </label>
     <label className="space-y-1.5 text-xs font-medium">
       <span>{t("Consegna registrata all’addetto")}</span>
-      <select className={stileSelect} value={scelto?.consegna_id ?? ""} onChange={e => setConsegna(e.target.value)} disabled={!richiesto || !disponibili.length}>
+      <UniformSelect className={stileSelect} value={scelto?.consegna_id ?? ""} onChange={e => setConsegna(e.target.value)} disabled={!richiesto || !disponibili.length}>
         <option value="">{quadro.isLoading ? t("Lettura del registro…") : richiesto && !disponibili.length ? t("Nessuna consegna disponibile") : t("Scegli addetto e consegna")}</option>
         {disponibili.map(r => <option key={r.consegna_id} value={r.consegna_id}>{r.addetto} · {TIPI_DPI[r.tipo] ? t(TIPI_DPI[r.tipo]) : r.tipo} · {r.data}</option>)}
-      </select>
+      </UniformSelect>
     </label>
     <Button type="button" size="sm" variant="outline" disabled={!scelto} onClick={() => {
       if (!scelto) return;

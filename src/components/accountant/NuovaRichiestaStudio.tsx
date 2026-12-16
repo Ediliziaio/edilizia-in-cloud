@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,19 +58,19 @@ export function NuovaRichiestaStudio({ studioId, aziende, aziendaIniziale, comme
       }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{t("Azienda")}
-            <select className={selectClasses} value={aziendaId} required onChange={event => {
+            <UniformSelect className={selectClasses} value={aziendaId} required onChange={event => {
               setAziendaId(event.target.value); setOrdineId(""); setCerca("");
             }}>
               <option value="">{t("Scegli l’azienda")}</option>
               {aziende.map(riga => <option key={riga.id} value={riga.company_id}>{riga.company?.name ?? t("Azienda")}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           <label className="space-y-1 text-sm font-medium">{t("Modifica da proporre")}
-            <select className={selectClasses} value={ordineId} required disabled={!azienda} onChange={event => setOrdineId(event.target.value)}>
+            <UniformSelect className={selectClasses} value={ordineId} required disabled={!azienda} onChange={event => setOrdineId(event.target.value)}>
               <option value="">{t("Seleziona una modifica")}</option>
               <option value="libera">{t("Richiesta libera · applicazione manuale")}</option>
               {ordini.data?.map(riga => <option key={riga.id} value={riga.id}>{t("Descrizione commessa · {codice}", { codice: riga.order_code ?? riga.description.slice(0, 60) })}</option>)}
-            </select>
+            </UniformSelect>
           </label>
         </div>
         {azienda && !commessa && ordineId !== "libera" && <label className="block text-sm">{t("Filtra commesse per codice")}

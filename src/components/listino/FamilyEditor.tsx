@@ -900,6 +900,9 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
         return created.id;
       } else if (family) {
         await updateFamily.mutateAsync({ id: family.id, patch: payload });
+        void queryClient.invalidateQueries({queryKey: ["fv-kit-prodotti", companyId]});
+        void queryClient.invalidateQueries({queryKey: ["fv", "listino-per-fv", companyId]});
+        void queryClient.invalidateQueries({queryKey: ["fv", "articoli", companyId]});
         toast.success(tr("Prodotto aggiornato"));
         initialSnapshotRef.current = currentSnapshot;
         return family.id;
@@ -1279,6 +1282,35 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
                       rows={2}
                     />
                   </div>
+
+                  <details className="rounded-lg border p-3">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      Testo per il preventivo fotovoltaico · {String(customFieldValues.fv_descrizione_pdf ?? "").trim() ? "Personalizzato" : "Standard"}
+                    </summary>
+                    <div className="mt-3 space-y-2">
+                      <Label htmlFor="fv-testo-pdf">Descrizione breve per il cliente</Label>
+                      <Textarea id="fv-testo-pdf" rows={3}
+                        value={String(customFieldValues.fv_descrizione_pdf ?? "")}
+                        placeholder="Es. Fornitura e posa di cavo solare in tubazione protettiva."
+                        onChange={e => {
+                          const value = e.target.value;
+                          setCustomFieldValues(prev => {
+                            const next = {...prev};
+                            if (value) next.fv_descrizione_pdf = value;
+                            else delete next.fv_descrizione_pdf;
+                            return next;
+                          });
+                        }} />
+                      <p className="text-xs text-muted-foreground">
+                        {String(customFieldValues.fv_descrizione_pdf ?? "").length} caratteri · Consigliati fino a 250.
+                        Vale per tutti i kit e i componenti collegati. Lascia vuoto per usare il testo standard del prodotto o della variante.
+                      </p>
+                      <div className="rounded-md bg-muted/40 p-3 break-words">
+                        <strong className="text-sm">{nome}</strong>
+                        <p className="text-xs text-muted-foreground">{String(customFieldValues.fv_descrizione_pdf ?? "").trim() || descrizione || "Nessuna descrizione"}</p>
+                      </div>
+                    </div>
+                  </details>
 
                   {/* Tipo di disegno: il sistema disegna l'articolo da solo, al posto della foto. */}
                   {(disegno.tipologia || macrocategorie.find((m) => m.id === macrocategoriaId)?.tipologia === "serramenti") && (

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { VerificaPassaggi } from "./VerificaPassaggi";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -108,7 +109,7 @@ export function CentralinoInterni({
             )}
           </div>
           {list.length > 0 ? (
-            <select
+            <UniformSelect
               aria-label="Assistente da verificare"
               className="w-full rounded-md border bg-background p-2 text-sm"
               value={agent.id}
@@ -123,7 +124,7 @@ export function CentralinoInterni({
                   {a.nome}
                 </option>
               ))}
-            </select>
+            </UniformSelect>
           ) : (
             <Link to="?tab=linee" className="text-sm underline">
               Apri Linee e AI

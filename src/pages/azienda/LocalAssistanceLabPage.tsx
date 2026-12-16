@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -349,7 +350,7 @@ export default function LocalAssistanceLabPage() {
                   <h2 className="font-semibold">{t("Imposta la prova")}</h2>
                   <div>
                     <Label htmlFor="local-customer">{t("Cliente di test")}</Label>
-                    <select
+                    <UniformSelect
                       id="local-customer"
                       className={selectClass}
                       value={customer}
@@ -364,11 +365,11 @@ export default function LocalAssistanceLabPage() {
                           {c.name}
                         </option>
                       ))}
-                    </select>
+                    </UniformSelect>
                   </div>
                   <div>
                     <Label htmlFor="local-scenario">{t("Caso da provare")}</Label>
-                    <select
+                    <UniformSelect
                       id="local-scenario"
                       className={selectClass}
                       value={scenario}
@@ -383,11 +384,11 @@ export default function LocalAssistanceLabPage() {
                           {s.name}
                         </option>
                       ))}
-                    </select>
+                    </UniformSelect>
                   </div>
                   <div>
                     <Label htmlFor="local-calendar">{t("Agenda di test")}</Label>
-                    <select
+                    <UniformSelect
                       id="local-calendar"
                       className={selectClass}
                       value={calendar}
@@ -400,7 +401,7 @@ export default function LocalAssistanceLabPage() {
                       {bootstrap.calendars.map((c) => (
                         <option key={c.id} value={c.id}>{t("{name} · {duration_minutes} min", { name: String(c.name ?? ""), duration_minutes: String(c.duration_minutes ?? "") })}</option>
                       ))}
-                    </select>
+                    </UniformSelect>
                   </div>
                   {snapshot ? (
                     <Button
@@ -431,7 +432,7 @@ export default function LocalAssistanceLabPage() {
                     <Label htmlFor="local-resume">
                       {t("Riapri una prova salvata")}
                     </Label>
-                    <select
+                    <UniformSelect
                       id="local-resume"
                       className={selectClass}
                       value=""
@@ -450,7 +451,7 @@ export default function LocalAssistanceLabPage() {
                           · {ref(saved.id)}
                         </option>
                       ))}
-                    </select>
+                    </UniformSelect>
                   </section>
                 )}
                 {fixture && (

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import {supabase} from '@/integrations/supabase/client';
@@ -44,9 +45,9 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
   </div>
   {economia.daConfermare>0&&<p role="status" className="text-xs text-amber-800">{t('Da confermare')}: {economia.daConfermare}</p>}
   {editable&&!merceRicevuta&&<div className="flex flex-wrap items-end gap-3">
-   <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><select id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded border bg-background px-2">
+   <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><UniformSelect id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded border bg-background px-2">
     <option value="none">{t('Nessuno')}</option><option value="percent">%</option><option value="amount">€</option>
-   </select></div>
+   </UniformSelect></div>
    {tipo!=='none'&&<div><Label htmlFor={`sconto-valore-${order.id}`}>{t('Valore sconto')}</Label><Input id={`sconto-valore-${order.id}`} className="w-40" inputMode="decimal" value={valore} disabled={busy} onChange={e=>setValore(e.target.value)} placeholder={tipo==='percent'?'10 + 5':'0,00'}/></div>}
    <Button type="button" disabled={busy||!!errore} onClick={()=>void salva()}>{busy?t('Salvataggio…'):t('Applica sconto')}</Button>
    {errore&&<p role="alert" className="text-sm text-destructive">{t(errore)}</p>}

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Il pannello «Manda su WhatsApp» del riepilogo: scegli da quale numero dell'azienda (Business o Locale),
  * poi «Invia a tutti» o «Invia» sulla singola persona. Ogni riga dice com'è andata: inviato, da mandare a mano
@@ -82,16 +83,16 @@ export function InvioWhatsApp({ companyId, giorno, destinatari, puoInviare, onCo
           ) : (
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid gap-1 text-xs font-medium text-slate-600">Manda dal numero
-                <select value={numero?.id ?? ""} onChange={(e) => setScelto(e.target.value)} className="h-9 min-w-56 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">
+                <UniformSelect value={numero?.id ?? ""} onChange={(e) => setScelto(e.target.value)} className="h-9 min-w-56 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">
                   {numeri.map((n) => <option key={n.id} value={n.id}>{n.etichetta}</option>)}
-                </select>
+                </UniformSelect>
               </label>
               {numero?.canale === "meta" && (
                 <label className="grid gap-1 text-xs font-medium text-slate-600">Per chi non scrive da 24 ore
-                  <select value={modelloScelto} onChange={(e) => setModelloScelto(e.target.value)} className="h-9 min-w-48 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">
+                  <UniformSelect value={modelloScelto} onChange={(e) => setModelloScelto(e.target.value)} className="h-9 min-w-48 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">
                     <option value="">Nessun modello: li mando a mano</option>
                     {(modelli.data ?? []).map((m) => <option key={m.nome} value={m.nome}>Modello «{m.nome}»</option>)}
-                  </select>
+                  </UniformSelect>
                 </label>
               )}
               <Button disabled={!puoInviare || inviando || conNumero.length === 0} onClick={() => void invia(conNumero)} className="ml-auto gap-1.5 bg-emerald-600 hover:bg-emerald-700">

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * L'elenco dei materiali proposti da «Genera dal computo» (14/11/2026, ridisegno).
  *
@@ -107,10 +108,10 @@ function RettificaMateriale({ m, onApplica, onReset }: { m: MaterialeCollegato; 
       {r && <p className="font-medium text-amber-900">{r.stato === "sospesa" ? t("Rettifica sospesa: le origini sono cambiate") : t("Rettifica manuale applicata")}</p>}
       <label className="block">{t("Quantità tecnica netta")} ({m.unita_misura})<input type="text" inputMode="decimal" className="mt-1 w-full rounded border p-1" value={netta} onChange={e => setNetta(e.target.value)} /></label>
       <label className="block">{t("Sfrido")} (%)<input type="text" inputMode="decimal" className="mt-1 w-full rounded border p-1" value={sfrido} onChange={e => setSfrido(e.target.value)} /></label>
-      <label className="block">{t("Responsabile della fornitura")}<select className="mt-1 w-full rounded border p-1" value={fornitura} onChange={e => setFornitura(e.target.value as typeof fornitura)}>
+      <label className="block">{t("Responsabile della fornitura")}<UniformSelect className="mt-1 w-full rounded border p-1" value={fornitura} onChange={e => setFornitura(e.target.value as typeof fornitura)}>
         <option value="impresa">{t("Impresa")}</option><option value="committente">{t("Committente")}</option>
         <option value="altra_impresa">{t("Altra impresa")}</option><option value="recupero">{t("Materiale di recupero")}</option>
-      </select></label>
+      </UniformSelect></label>
       <label className="block">{t("Motivazione della rettifica")}<input className="mt-1 w-full rounded border p-1" value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
       <label className="block">{t("Fonte tecnica della rettifica")}<input className="mt-1 w-full rounded border p-1" value={fonte} onChange={e => setFonte(e.target.value)} /></label>
       <p>{t("Prima: {netta} nette, {lorda} lorde", { netta: num(m.quantita_netta), lorda: num(m.quantita_calcolata) })} {m.unita_misura}</p>

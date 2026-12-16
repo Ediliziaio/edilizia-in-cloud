@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -232,7 +233,7 @@ export function PercorsoProgetto(p: Props) {
             ))}
         </div>
         {costi && varianti && !p.variante && (
-          <select
+          <UniformSelect
             aria-label={t("Variante per il computo")}
             className="max-w-full rounded-lg border bg-background p-2 text-sm"
             value=""
@@ -247,10 +248,10 @@ export function PercorsoProgetto(p: Props) {
                 {nome}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         )}
         {disponibili && (!costi || p.variante) && (
-          <select
+          <UniformSelect
             aria-label={costi ? t("Ambiente da preventivare") : t("Ambiente per 3D e riprese")}
             className="max-w-full rounded-lg border bg-background p-2 text-sm"
             value={scelta ? p.locale : ""}
@@ -264,7 +265,7 @@ export function PercorsoProgetto(p: Props) {
                 {nome}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         )}
       </div>
       <div className="my-3 flex flex-wrap items-center justify-between gap-3">

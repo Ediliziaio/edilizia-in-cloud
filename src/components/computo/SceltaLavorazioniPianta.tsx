@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -56,16 +57,16 @@ export function SceltaLavorazioniPianta({ misure, scelte, setScelte, bloccata, p
     <div className="grid min-w-0 grid-cols-2 gap-2">
       <Input type="search" value={cerca} className="col-span-2 h-9" placeholder={t("Cerca posa, bagno, intonaco…")}
         aria-label={t("Cerca lavorazioni")} onChange={e=>{cercaPer(e.target.value);mostra(pagina);}}/>
-      <select aria-label={t("Ambiente o zona")} value={luogo} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
+      <UniformSelect aria-label={t("Ambiente o zona")} value={luogo} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
         onChange={e=>{scegliLuogo(e.target.value);mostra(pagina);}}>
         <option value="">{t("Tutti gli ambienti")}</option>
         {luoghi.map(l=><option key={l}>{l}</option>)}
-      </select>
-      <select aria-label={t("Fase di lavoro")} value={fase} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
+      </UniformSelect>
+      <UniformSelect aria-label={t("Fase di lavoro")} value={fase} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
         onChange={e=>{scegliFase(e.target.value);mostra(pagina);}}>
         <option value="">{t("Tutte le fasi")}</option>
         {fasi.map(f=><option key={f}>{f}</option>)}
-      </select>
+      </UniformSelect>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-1">
       <Button type="button" size="sm" variant="outline" disabled={!visibili.length} onClick={()=>seleziona(visibili,!tutte)}>

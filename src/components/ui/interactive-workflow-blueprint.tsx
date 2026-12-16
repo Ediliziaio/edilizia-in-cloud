@@ -1,5 +1,6 @@
 "use client";
 
+import { UniformSelect } from "@/components/ui/uniform-select";
 // Lavagna del flusso: i passaggi di un processo come schede collegate, da
 // spostare, collegare, modificare e allungare con le azioni della colonna a
 // destra. Adattato da interactive-workflow-blueprint: tutto in italiano, niente
@@ -387,7 +388,7 @@ export default function WorkflowBlueprint({ initialGraph, apps, title = "Il tuo 
         </div> : <div className="wb-editor">
           <div className="wb-edit-row">
             <label htmlFor={`${uid}-selected`}>Passaggio scelto (i nuovi vanno dopo)</label>
-            <select ref={selectedRef} id={`${uid}-selected`} value={graph.nodes.some(n => n.id === selected) ? selected : ""} onChange={e => focusNode(e.target.value)}><option value="">Nuovo passaggio staccato</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.data.label}</option>)}</select>
+            <UniformSelect ref={selectedRef} id={`${uid}-selected`} value={graph.nodes.some(n => n.id === selected) ? selected : ""} onChange={e => focusNode(e.target.value)}><option value="">Nuovo passaggio staccato</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.data.label}</option>)}</UniformSelect>
             <button ref={editButtonRef} type="button" onClick={editSelected} disabled={!graph.nodes.some(n => n.id === selected)}>Modifica</button>
             <button type="button" onClick={remove} disabled={!graph.nodes.some(n => n.id === selected)}>Togli</button>
           </div>
@@ -398,9 +399,9 @@ export default function WorkflowBlueprint({ initialGraph, apps, title = "Il tuo 
             <div><button type="submit" className="wb-primary">Salva</button><button type="button" onClick={() => { setEditing(null); editButtonRef.current?.focus(); }}>Lascia stare</button></div>
           </form>}
           <form className="wb-connect" onSubmit={e => { e.preventDefault(); connect({ source, target }); }}>
-            <label>Da<select value={source} onChange={e => setSource(e.target.value)}><option value="">Scegli da dove</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.data.label}</option>)}</select></label>
+            <label>Da<UniformSelect value={source} onChange={e => setSource(e.target.value)}><option value="">Scegli da dove</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.data.label}</option>)}</UniformSelect></label>
             <span aria-hidden="true">→</span>
-            <label>A<select value={target} onChange={e => setTarget(e.target.value)}><option value="">Scegli dove arriva</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.data.label}</option>)}</select></label>
+            <label>A<UniformSelect value={target} onChange={e => setTarget(e.target.value)}><option value="">Scegli dove arriva</option>{graph.nodes.map(n => <option key={n.id} value={n.id}>{n.data.label}</option>)}</UniformSelect></label>
             <button type="submit" disabled={!source || !target}>Collega</button>
           </form>
           <details className="wb-details"><summary>Collegamenti ({graph.edges.length}) e come si usa</summary><p>Trascina le schede per spostarle, tira una linea da un pallino all'altro per collegarle, oppure usa «Da» e «A». Con la tastiera: Tab per arrivare a una scheda, Invio per sceglierla, frecce per spostarla. Se togli un passaggio che sta in mezzo a due, quei due restano collegati. «Annulla» torna indietro di una modifica.</p>{graph.edges.length ? <ul>{graph.edges.map(edge => <li key={edge.id}><span>{nome(edge.source)} → {nome(edge.target)}</span><button type="button" aria-label={`Togli il collegamento da ${nome(edge.source)} a ${nome(edge.target)}`} onClick={() => commit({ ...graph, edges: graph.edges.filter(e => e.id !== edge.id) }, "Collegamento tolto.")}>Togli</button></li>)}</ul> : <p>Ancora nessun collegamento.</p>}</details>

@@ -1,3 +1,4 @@
+import { mailConsent } from "../_shared/mailConsent.ts";
 /**
  * email-ai-embed-backfill — MP-EMAIL-AI-04 · Genera embedding per email storiche
  *
@@ -63,6 +64,7 @@ serveConMetricheRapida("email-ai-embed-backfill", async (req) => {
     // Embedding regalati dal 16/11/2026: nessun controllo del credito, il costo
     // resta registrato come costo della piattaforma.
     for (const e of rows) {
+      if (!await mailConsent(supabase,e.company_id,true)) continue;
       if (embedded >= limit) break;
       const text = `${e.subject || ""}\n${stripHtml(e.raw_text, e.raw_html)}`.slice(0, 8000).trim();
       if (text.length < 10) continue;

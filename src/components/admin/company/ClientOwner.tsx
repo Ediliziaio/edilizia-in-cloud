@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,21 +55,21 @@ export function ClientOwner({ companyId }: { companyId: string }) {
     const result = await current.refetch();
     if (!result.isError) { setDraft(null); save.reset(); }
   };
-  return <section className="rounded-lg border bg-card p-4" aria-label="Responsabile cliente">
-    <label className="text-sm font-medium" htmlFor="client-owner">Responsabile stabile del cliente</label>
+  return <section className="min-w-0 rounded-xl border bg-card p-4" aria-label="Responsabile cliente">
+    <label className="text-sm font-semibold" htmlFor="client-owner">Responsabile stabile del cliente</label>
     {current.isError || team.isError ? <p role="alert">Responsabile non disponibile. <Button variant="link" onClick={() => { void reload(); void team.refetch(); }}>Riprova</Button></p> : <div className="mt-2 flex flex-wrap gap-2">
-      <select id="client-owner" className="h-9 min-w-48 rounded border bg-background px-2 text-sm" value={selected}
+      <UniformSelect id="client-owner" className="h-9 w-full rounded-lg bg-background text-sm" value={selected}
         disabled={current.isPending || team.isPending || save.isPending}
-        onChange={e => setDraft({ ownerId: e.target.value, revision: draft?.revision ?? current.data?.revision ?? 0 })}>
+        onChange={e => setDraft(e.target.value === (current.data?.owner_id ?? "") ? null : { ownerId: e.target.value, revision: draft?.revision ?? current.data?.revision ?? 0 })}>
         <option value="">Non assegnato</option>
         {selected && !team.data?.some(p => p.id === selected) && <option value={selected}>Responsabile precedente non disponibile</option>}
         {team.data?.map(p => <option key={p.id} value={p.id}>{[p.first_name, p.last_name].filter(Boolean).join(" ") || p.email}</option>)}
-      </select>
-      <Button size="sm" disabled={!draft || save.isPending || current.isPending || team.isPending}
-        onClick={() => { if (saving.current) return; saving.current = true; save.mutate(); }}>{save.isPending ? "Salvataggio…" : "Salva responsabile"}</Button>
+      </UniformSelect>
+      {draft && <Button size="sm" disabled={ save.isPending || current.isPending || team.isPending}
+        onClick={() => { if (saving.current) return; saving.current = true; save.mutate(); }}>{save.isPending ? "Salvataggio…" : "Salva responsabile"}</Button>}
       {draft && <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => { setDraft(null); save.reset(); }}>Annulla</Button>}
     </div>}
     {save.isError && <p role="alert" className="mt-2 text-sm text-destructive">{save.error.message} <Button variant="link" size="sm" onClick={() => void reload()}>Ricarica responsabile</Button></p>}
-    <p className="mt-2 text-xs text-muted-foreground">Segue il rapporto con il cliente. Le attività già assegnate restano invariate.</p>
+    <p className="mt-2 text-xs text-muted-foreground">Il cambio di responsabile lascia invariate le attività già assegnate.</p>
   </section>;
 }

@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Conteggi da un disegno CAD: DXF nel browser, DWG convertito dal motore locale.
  *   1. Il file si legge nel browser, in un Web Worker: la pagina non si
@@ -238,7 +239,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
 
   return (
     <section aria-label={t("Disegno CAD")} className="space-y-3 rounded border p-2 text-sm">
-      {documenti.length > 0 && <div className="flex flex-wrap items-end gap-2"><label className="min-w-0 flex-1 text-xs">{t("Disegno tra i documenti della commessa")}<select aria-label={t("Disegno salvato")} className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={disegnoSalvatoId} disabled={stato !== null || scaricando || salvo} onChange={e => setDisegnoSalvatoId(e.target.value)}><option value="">{t("Scegli un DWG o DXF già caricato")}</option>{documenti.map(d => <option key={d.id} value={d.id}>{d.file_name}</option>)}</select></label><Button size="sm" variant="outline" disabled={!disegnoSalvatoId || stato !== null || scaricando || salvo} onClick={() => void apriSalvato()}>{scaricando ? t("Scarico…") : t("Leggi disegno salvato")}</Button></div>}
+      {documenti.length > 0 && <div className="flex flex-wrap items-end gap-2"><label className="min-w-0 flex-1 text-xs">{t("Disegno tra i documenti della commessa")}<UniformSelect aria-label={t("Disegno salvato")} className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={disegnoSalvatoId} disabled={stato !== null || scaricando || salvo} onChange={e => setDisegnoSalvatoId(e.target.value)}><option value="">{t("Scegli un DWG o DXF già caricato")}</option>{documenti.map(d => <option key={d.id} value={d.id}>{d.file_name}</option>)}</UniformSelect></label><Button size="sm" variant="outline" disabled={!disegnoSalvatoId || stato !== null || scaricando || salvo} onClick={() => void apriSalvato()}>{scaricando ? t("Scarico…") : t("Leggi disegno salvato")}</Button></div>}
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" accept=".dxf,.dwg" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) apri(f); e.target.value = ""; }} />
         <Button size="sm" className="h-8" disabled={stato !== null || scaricando || salvo || caricoDocumento} onClick={() => input.current?.click()}>

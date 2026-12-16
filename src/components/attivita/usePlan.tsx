@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -125,7 +126,7 @@ export function usePlan(
           <fieldset disabled={save.isPending} className="space-y-3 text-sm">
             <label className="block">
               Modifica{" "}
-              <select
+              <UniformSelect
                 className="rounded border bg-background p-2"
                 value={draft.mode}
                 onChange={(e) => {
@@ -136,7 +137,7 @@ export function usePlan(
                 <option value="move">Periodo intero</option>
                 <option value="start">Solo inizio</option>
                 <option value="end">Solo scadenza</option>
-              </select>
+              </UniformSelect>
             </label>
             <label className="block">
               Giorni di spostamento{" "}

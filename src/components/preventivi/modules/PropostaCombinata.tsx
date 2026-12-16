@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,7 @@ export function PropostaCombinata({
               onChange={(e) => update({ video: e.target.value })}
             />
           </label>
-          <select
+          <UniformSelect
             aria-label="Area da combinare"
             className={select}
             value={area.id}
@@ -183,8 +184,8 @@ export function PropostaCombinata({
                 {a.title}
               </option>
             ))}
-          </select>
-          <select
+          </UniformSelect>
+          <UniformSelect
             aria-label="Aggiungi intervento"
             className={select + " md:col-span-2"}
             value=""
@@ -196,7 +197,7 @@ export function PropostaCombinata({
                 {m.title}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </div>
         {draft.righe.map((r, i) => {
           const [a, m] = r.modello.split("/");
@@ -265,7 +266,7 @@ export function PropostaCombinata({
                 ))}
               </div>
               <div className="flex flex-wrap gap-3 items-center">
-                <select
+                <UniformSelect
                   aria-label={"Categoria " + (i + 1)}
                   className={select}
                   value={r.categoria ?? "posa"}
@@ -280,8 +281,8 @@ export function PropostaCombinata({
                   <option value="nolo">Noleggio</option>
                   <option value="trasporto">Trasporto</option>
                   <option value="smaltimento">Smaltimento</option>
-                </select>
-                <select
+                </UniformSelect>
+                <UniformSelect
                   aria-label={"Livello " + (i + 1)}
                   className={select}
                   value={r.livello}
@@ -292,7 +293,7 @@ export function PropostaCombinata({
                       Da {l}
                     </option>
                   ))}
-                </select>
+                </UniformSelect>
                 <label>
                   <input
                     type="checkbox"
@@ -345,11 +346,11 @@ export function PropostaCombinata({
           </p>
         ) : (
           <> <label className="flex flex-wrap items-center gap-2 text-sm">Soluzione consigliata al cliente
-            <select className="rounded-md border bg-background px-2 py-1" value={draft.consigliata ?? ""}
+            <UniformSelect className="rounded-md border bg-background px-2 py-1" value={draft.consigliata ?? ""}
               onChange={e=>update({consigliata:e.target.value===""?undefined:Number(e.target.value)})}>
               <option value="">Nessuna preferenza</option>
               {livelli.map((l,i)=><option key={l} value={i}>{l}</option>)}
-            </select>
+            </UniformSelect>
           </label>
           <div className="grid gap-2 sm:grid-cols-3">
             {sums.map((s, i) => (
@@ -400,7 +401,7 @@ export function PropostaCombinata({
         <div className="flex flex-wrap gap-2 items-center">
           <label className="text-xs">
             Rate senza interessi{" "}
-            <select
+            <UniformSelect
               className={select}
               value={draft.rate}
               onChange={(e) => update({ rate: +e.target.value })}
@@ -408,7 +409,7 @@ export function PropostaCombinata({
               {Array.from({ length: 36 }, (_, j) => (
                 <option key={j}>{j + 1}</option>
               ))}
-            </select>
+            </UniformSelect>
           </label>
           <Button variant="outline" onClick={restore}>
             Riapri bozza

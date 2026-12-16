@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { Link,useSearchParams } from 'react-router-dom';
 import { Search,ArrowRight,GitBranch,List,FolderOpen,ClipboardCheck,Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -71,14 +72,14 @@ export function ParticipationsPage() {
     <div className="ga-opportunity-search"><Search size={16} aria-hidden="true"/>
      <Input aria-label="Cerca partecipazioni" placeholder="Cerca gara, ente o responsabile" value={search} onChange={e=>set('q',e.target.value)}/>
     </div>
-    <select aria-label="Stato della partecipazione" value={stage} onChange={e=>set('stato',e.target.value)}>
+    <UniformSelect aria-label="Stato della partecipazione" value={stage} onChange={e=>set('stato',e.target.value)}>
      <option value="">Tutti gli stati</option>
      {Object.entries(stageLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-    </select>
-    <select aria-label="Responsabile della partecipazione" value={owner} onChange={e=>set('responsabile',e.target.value)}>
+    </UniformSelect>
+    <UniformSelect aria-label="Responsabile della partecipazione" value={owner} onChange={e=>set('responsabile',e.target.value)}>
      <option value="">Tutti i responsabili</option>
      {owners.map(value=><option key={value}>{value}</option>)}
-    </select>
+    </UniformSelect>
    </div>
    <div className="ga-participation-count">
     <span role="status">{rows.length===1?'1 fascicolo':`${rows.length} fascicoli`}</span>

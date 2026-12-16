@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Search } from "lucide-react";
@@ -47,14 +48,14 @@ function Filtro({ label, value, onChange, children }: {
   children: ReactNode;
 }) {
   return (
-    <select
+    <UniformSelect
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       className="h-9 max-w-full rounded-md border bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}
-    </select>
+    </UniformSelect>
   );
 }
 

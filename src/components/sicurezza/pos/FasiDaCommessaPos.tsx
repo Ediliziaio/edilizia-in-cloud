@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Layers, Loader2, Search } from "lucide-react";
@@ -235,7 +236,7 @@ function SceltaLavorazioni({ companyId, orderId, lavorazioni, puoLeggereComputo,
                   : proposte.length > 1 ? tr("Più schede compatibili: scegli quella pertinente ({n}).", { n: proposte.length }) : tr("Nessun modello individuato. Verifica che sia un’attività operativa del POS.")}
               </p>}
               {!collegata && selezionata && <div className="grid min-w-0 gap-2">
-                <select aria-label={tr("Testo di partenza per {titolo}", { titolo: String(voce.titolo ?? "") })}
+                <UniformSelect aria-label={tr("Testo di partenza per {titolo}", { titolo: String(voce.titolo ?? "") })}
                   className="h-9 min-w-0 w-full rounded-md border bg-background px-2 text-sm"
                   value={schedaScelta(voce, proposte)} disabled={query.isError}
                   onChange={event => setSchede(prev => ({ ...prev, [voce.chiave]: event.target.value }))}>
@@ -247,7 +248,7 @@ function SceltaLavorazioni({ companyId, orderId, lavorazioni, puoLeggereComputo,
                     {SCHEDE_STANDARD_POS.filter(s => !opzioniSuggerite.has(s.id)).map(s =>
                       <option key={s.id} value={s.id}>{tr(s.titolo)}</option>)}
                   </optgroup>
-                </select>
+                </UniformSelect>
                 <details className="rounded-md bg-muted/40 p-2 text-xs">
                   <summary className="cursor-pointer font-medium">{tr("Anteprima e verifiche richieste")}</summary>
                   {scelta ? <div className="space-y-2 pt-2">
@@ -259,14 +260,14 @@ function SceltaLavorazioni({ companyId, orderId, lavorazioni, puoLeggereComputo,
                     <ul className="list-disc space-y-1 pl-4">{scelta.quesiti.map(domanda => <li key={domanda}>{tr(domanda)}</li>)}</ul>
                   </div> : <p className="pt-2">{tr("Sarà inserito solo il titolo con la sua fonte. Descrizione, procedure e rischi restano da completare.")}</p>}
                 </details>
-                {richiedeAssegnazione && <select aria-label={tr("Chi svolge {titolo}", { titolo: String(voce.titolo ?? "") })}
+                {richiedeAssegnazione && <UniformSelect aria-label={tr("Chi svolge {titolo}", { titolo: String(voce.titolo ?? "") })}
                   className="h-9 min-w-0 w-full rounded-md border bg-background px-2 text-sm"
                   value={assegnazioneValida(voce.chiave) ? assegnazioni[voce.chiave] : ""} disabled={query.isError}
                   onChange={event => setAssegnazioni(prev => ({ ...prev, [voce.chiave]: event.target.value }))}>
                   <option value="">{tr("Chi svolge la lavorazione?")}</option>
                   <option value="diretto">{tr("Impresa di questo POS")}</option>
                   {imprese.map(nome => <option key={nome} value={`ditta:${nome}`}>{tr("{nome} · Subappalto", { nome: String(nome ?? "") })}</option>)}
-                </select>}
+                </UniformSelect>}
               </div>}
             </li>;
           })}

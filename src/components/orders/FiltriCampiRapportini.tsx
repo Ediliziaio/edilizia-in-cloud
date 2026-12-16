@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Filtra per campo» nell'elenco dei rapportini (08/12/2026, Lotto 6).
  *
@@ -87,7 +88,7 @@ export function FiltriCampiRapportini({ campi, regole, onCambia }: Props) {
           const conOpzioni = (campo?.opzioni ?? []).filter((o) => o.trim());
           return (
             <div key={i} className="flex flex-wrap items-center gap-1.5">
-              <select
+              <UniformSelect
                 className={`${CLASSE_SELECT} flex-1`}
                 aria-label={t("Campo da filtrare")}
                 value={regola.chiave}
@@ -101,15 +102,15 @@ export function FiltriCampiRapportini({ campi, regole, onCambia }: Props) {
                     {c.etichetta}{c.archiviato || c.fuoriModulo ? ` ${t("(archiviato)")}` : ""}
                   </option>
                 ))}
-              </select>
-              <select
+              </UniformSelect>
+              <UniformSelect
                 className={CLASSE_SELECT}
                 aria-label={t("Confronto")}
                 value={regola.operatore}
                 onChange={(e) => cambia(i, { operatore: e.target.value as OperatoreCampo, valore: "", valore2: "" })}
               >
                 {operatori.map((o) => <option key={o} value={o}>{etichettaOperatore(o, t)}</option>)}
-              </select>
+              </UniformSelect>
               {!operatoreSenzaValore(regola.operatore) && (
                 regola.operatore === "tra" ? (
                   <span className="flex items-center gap-1">
@@ -134,16 +135,16 @@ export function FiltriCampiRapportini({ campi, regole, onCambia }: Props) {
                     />
                   </span>
                 ) : tipo === "boolean" ? (
-                  <select className={CLASSE_SELECT} aria-label={t("Valore")} value={regola.valore} onChange={(e) => cambia(i, { valore: e.target.value })}>
+                  <UniformSelect className={CLASSE_SELECT} aria-label={t("Valore")} value={regola.valore} onChange={(e) => cambia(i, { valore: e.target.value })}>
                     <option value="">{t("scegli…")}</option>
                     <option value="si">{t("Sì")}</option>
                     <option value="no">{t("No")}</option>
-                  </select>
+                  </UniformSelect>
                 ) : conOpzioni.length > 0 ? (
-                  <select className={`${CLASSE_SELECT} flex-1`} aria-label={t("Valore")} value={regola.valore} onChange={(e) => cambia(i, { valore: e.target.value })}>
+                  <UniformSelect className={`${CLASSE_SELECT} flex-1`} aria-label={t("Valore")} value={regola.valore} onChange={(e) => cambia(i, { valore: e.target.value })}>
                     <option value="">{t("scegli…")}</option>
                     {conOpzioni.map((o) => <option key={o} value={o}>{o}</option>)}
-                  </select>
+                  </UniformSelect>
                 ) : (
                   <Input
                     className="h-8 flex-1 text-sm"

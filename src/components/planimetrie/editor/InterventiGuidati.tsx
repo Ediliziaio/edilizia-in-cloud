@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
@@ -51,10 +52,10 @@ export function InterventiGuidati({documento, variante, locali, iniziale, costi,
       </DialogHeader>
       {stanza && <section className="space-y-3">
         <label className="block text-sm font-medium">{t("Dove vuoi cambiare il pavimento?")}
-          <select value={stanza.id} className="mt-1 h-11 w-full rounded-md border bg-background px-2"
+          <UniformSelect value={stanza.id} className="mt-1 h-11 w-full rounded-md border bg-background px-2"
             onChange={e=>{setId(e.target.value); scegli("");}}>
             {stanze.map(l=><option key={l.id} value={l.id}>{nomi.get(l.id)} · {l.stimata ? "≈ " : ""}{l.mq.toLocaleString("it-IT",{maximumFractionDigits:2})} m²</option>)}
-          </select>
+          </UniformSelect>
         </label>
         {stanza.finiture?.pavimento && <p className="text-xs text-muted-foreground">{t("Finitura della stanza")} · {stanza.finiture.pavimento}</p>}
         <div className="grid max-h-[30dvh] grid-cols-2 gap-2 overflow-auto p-1 sm:grid-cols-3">

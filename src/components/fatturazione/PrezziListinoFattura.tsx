@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Fattura contro il listino del fornitore (23/11/2026). Si vede solo quando c'è un confronto
  * da fare: voci riconosciute nel listino. Le voci pagate più del listino si raggruppano per
@@ -114,11 +115,11 @@ export function PrezziListinoFattura({ dataFattura, fornitoreId, righe, xmlRaw, 
                 <p className="text-foreground">{g.descrizione} · {formatCurrency(g.prezzo)} <span className="text-muted-foreground">· {g.righe.length === 1 ? t("riga") : t("righe")} {g.righe.join(", ")}</span></p>
                 {puoModificare && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select aria-label={t("Voce del listino per {descrizione}", { descrizione: String(g.descrizione ?? "") })} className="h-8 min-w-0 max-w-full flex-1 rounded-md border bg-background px-2 text-xs"
+                    <UniformSelect aria-label={t("Voce del listino per {descrizione}", { descrizione: String(g.descrizione ?? "") })} className="h-8 min-w-0 max-w-full flex-1 rounded-md border bg-background px-2 text-xs"
                       value={scelte[g.chiave] ?? ""} onChange={(e) => setScelte({ ...scelte, [g.chiave]: e.target.value })}>
                       <option value="">{t("È questa voce del listino…")}</option>
                       {voci.map((v) => <option key={v.id} value={v.id}>{v.descrizione} · {formatCurrency(v.prezzo)}{v.unita ? `/${v.unita}` : ""}</option>)}
-                    </select>
+                    </UniformSelect>
                     <Button type="button" size="sm" variant="outline" className="h-8 px-2 text-xs" disabled={!scelte[g.chiave] || abbina.isPending}
                       onClick={() => abbina.mutate({ chiave: g.chiave, voce: scelte[g.chiave], codice: g.codice, descrizione: g.descrizione })}>{t("Abbina")}</Button>
                   </div>

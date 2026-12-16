@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { preparaPbx, type GruppoPbx } from "@/lib/centralinoPbx";
 import { Button } from "@/components/ui/button";
@@ -85,7 +86,7 @@ export function PianoPbx() {
               </label>
               <label className="block">
                 Squillo
-                <select
+                <UniformSelect
                   className={field}
                   value={g.modalita}
                   onChange={(e) =>
@@ -97,7 +98,7 @@ export function PianoPbx() {
                 >
                   <option value="linear">A cascata</option>
                   <option value="ringall">Simultaneo</option>
-                </select>
+                </UniformSelect>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {(["squillo", "attesa"] as const).map((k) => (

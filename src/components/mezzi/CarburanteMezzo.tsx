@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fuel } from "lucide-react";
@@ -112,11 +113,11 @@ function PrezzoPubblico({ provincia, regione, giorno, config, modifica, salvatag
   return <section aria-label={tr("Prezzo medio pubblico")} className="space-y-2 rounded-lg border bg-muted/30 px-2.5 py-2">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <p className="text-sm font-semibold">{tr("Prezzo medio pubblico")} <a href={PAGINA_MIMIT} className="ml-1 font-normal text-primary underline underline-offset-2" target="_blank" rel="noreferrer">MIMIT</a></p>
-      {selezionabili.length > 0 && <select aria-label={tr("Territorio del prezzo medio")} value={area} onChange={e => setScelto(e.target.value)}
+      {selezionabili.length > 0 && <UniformSelect aria-label={tr("Territorio del prezzo medio")} value={area} onChange={e => setScelto(e.target.value)}
         className="h-8 max-w-full rounded-md border bg-background px-2 text-xs">
         <option value="">{nomeSede ? tr("Sede · {nomeSede}", { nomeSede: String(nomeSede ?? "") }) : tr("Provincia della sede")}</option>
         {selezionabili.map(t => <option value={t.chiave} key={t.chiave}>{t.nome}</option>)}
-      </select>}
+      </UniformSelect>}
     </div>
     {(storico.isPending || live.isFetching) && <p role="status" className="text-xs text-muted-foreground">{tr("Carico la rilevazione…")}</p>}
     {!territorio && !storico.isPending && !live.isFetching && <p className="text-xs text-muted-foreground">
@@ -135,11 +136,11 @@ function PrezzoPubblico({ provincia, regione, giorno, config, modifica, salvatag
     </>}
     {modifica && config?.riferimento && <div className="flex flex-wrap items-end gap-2 border-t pt-2">
       <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted-foreground">{tr("Fonte per le stime da questa data")}
-        <select value={preferisciMimit ? "mimit" : "aziendale"} onChange={e => setModalita(e.target.value === "mimit")}
+        <UniformSelect value={preferisciMimit ? "mimit" : "aziendale"} onChange={e => setModalita(e.target.value === "mimit")}
           className="h-8 min-w-0 rounded-md border bg-background px-2 text-xs text-foreground">
           <option value="mimit">{tr("MIMIT, aziendale se manca")}</option>
           <option value="aziendale">{tr("Aziendale, MIMIT se manca")}</option>
-        </select>
+        </UniformSelect>
       </label>
       <Button type="button" size="sm" variant="outline" disabled={salvataggio || (area === predefinito && preferisciMimit === preferenza)}
         onClick={() => onSalva({ zona: area || null, preferisciMimit })}>{tr("Salva zona e fonte")}</Button>
@@ -172,10 +173,10 @@ function Parametri({ dati, modifica, salvataggio, onSalva }: {
     </div>
     {modifica && <fieldset disabled={salvataggio} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
       <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">{t("Carburante")}
-        <select value={tipo} onChange={e => { setTipo(e.target.value as TipoCarburante); setPrezzo(""); }}
+        <UniformSelect value={tipo} onChange={e => { setTipo(e.target.value as TipoCarburante); setPrezzo(""); }}
           className="h-10 w-full rounded-md border bg-background px-2 text-sm text-foreground">
           {Object.entries(tipi).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
-        </select>
+        </UniformSelect>
       </label>
       <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">{t("Consumo medio (L/100 km)")}
         <Input inputMode="decimal" disabled={escluso} value={escluso ? "" : litri} onChange={e => setLitri(e.target.value)} placeholder={t("Es. 8,5")} />

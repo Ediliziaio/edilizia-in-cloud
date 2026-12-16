@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Come viene»: il modulo in anteprima, su dati finti, prima di accenderlo per tutte le squadre.
  * Tre viste, telefono, ufficio e stampa, e la possibilità di cambiare chi compila e quando,
@@ -318,7 +319,7 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
         {tipo === "rapportino" && <div className="modulo-scelta">
           <label htmlFor={scenarioId} className="text-xs font-medium text-muted-foreground">{t("Scenario di prova")}</label>
           {ripristina}
-          <select id={scenarioId} className="modulo-scenario mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground"
+          <UniformSelect id={scenarioId} className="modulo-scenario mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground"
             value={scenario} onChange={e => {
               const next = e.target.value as Scenario;
               scegli(next);
@@ -331,7 +332,7 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
             }}>
             {Object.entries(scenari).filter(([id]) => id !== "commessa" || aziendaProva).map(([id,[label]]) =>
               <option key={id} value={id}>{t(label)}</option>)}
-          </select>
+          </UniformSelect>
         </div>}
         {modello && <label className="flex items-start gap-2 rounded-md border bg-background p-2 text-xs">
           <input type="checkbox" checked={provaSettore} onChange={e => {setProvaSettore(e.target.checked); aggiorna({});}} />

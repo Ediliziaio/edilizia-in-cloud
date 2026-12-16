@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -53,7 +54,7 @@ export function CareInbox() {
     <div className="space-y-4">
       <label className="block text-sm font-medium">
         Numero di assistenza
-        <select
+        <UniformSelect
           className={field}
           value={line.id}
           onChange={(e) => setChosen(e.target.value)}
@@ -64,7 +65,7 @@ export function CareInbox() {
                 n.id.slice(0, 8)}
             </option>
           ))}
-        </select>
+        </UniformSelect>
       </label>
       <CustomerCareQueue key={line.id} line={line.id} />
     </div>
@@ -200,7 +201,7 @@ export function CustomerCareQueue({ line }: { line: string }) {
         </button>
         <label>
           Mostra
-          <select
+          <UniformSelect
             className={field}
             value={filter}
             onChange={(e) => {
@@ -213,7 +214,7 @@ export function CustomerCareQueue({ line }: { line: string }) {
                 {title}
               </option>
             ))}
-          </select>
+          </UniformSelect>
         </label>
       </div>
       {update.isError && (
@@ -318,7 +319,7 @@ export function CustomerCareQueue({ line }: { line: string }) {
                 {d.admin && (
                   <label className="block">
                     Assegna o cambia responsabile
-                    <select
+                    <UniformSelect
                       className={field}
                       value={r.owner ?? ""}
                       disabled={update.isPending}
@@ -341,7 +342,7 @@ export function CustomerCareQueue({ line }: { line: string }) {
                           {o.name}
                         </option>
                       ))}
-                    </select>
+                    </UniformSelect>
                   </label>
                 )}
                 <CaseTools

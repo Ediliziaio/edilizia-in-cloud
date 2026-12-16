@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { ArrowUpRight, Construction, Route, Truck, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -37,11 +38,11 @@ export default function MezziMappa({ mezzi, selezione, giorno, personale, tipoMe
   return <section aria-label={t("Mezzi sulla mappa")} className="divide-y">
     <div className="space-y-2 p-3">
       <div className="flex flex-wrap gap-2">
-        <select aria-label={t("Tipo di mezzo")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={tipoMezzi}
+        <UniformSelect aria-label={t("Tipo di mezzo")} className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={tipoMezzi}
           onChange={e => onFiltri({ tipoMezzi: e.target.value as FiltroMezzi })}>
           <option value="tutti">{t("Mezzi e attrezzature")}</option><option value="stradali">{t("Veicoli stradali")}</option><option value="cantiere">{t("Mezzi da cantiere")}</option>
           <option value="attrezzature">{t("Attrezzature")}</option>
-        </select>
+        </UniformSelect>
         <Input aria-label={t("Cerca un mezzo")} className="min-w-28 flex-1" placeholder={t("Nome, targa, cantiere o persona")} value={cercaMezzi}
           onChange={e => onFiltri({ cercaMezzi: e.target.value })} />
       </div>

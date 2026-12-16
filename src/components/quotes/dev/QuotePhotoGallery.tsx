@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useId, useRef, useState } from 'react';
 import { Camera, ChevronDown, ImagePlus, LayoutTemplate, ScanLine, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -36,7 +37,7 @@ export function QuotePhotoGallery({ photos, disabled, persistent, onRole, onRemo
         const Icon = roleIcons[photo.role];
         return <article key={photo.id} className="quote-photo-card" data-photo-role={photo.role}>
           <PhotoPreview photo={photo} />
-          <div className="quote-photo-info"><p className="quote-photo-name" title={photo.name}>{photo.name}</p><div className="quote-photo-role"><Icon size={12} aria-hidden="true" /><select aria-label={`Tipo di riferimento: ${photo.name}`} value={photo.role} disabled={disabled} onChange={event => onRole(photo.id, event.target.value as QuotePhotoRole)}>{(['current', 'desired', 'drawing'] as const).map(role => <option key={role} value={role}>{photoRoleLabel(role)}</option>)}</select></div></div>
+          <div className="quote-photo-info"><p className="quote-photo-name" title={photo.name}>{photo.name}</p><div className="quote-photo-role"><Icon size={12} aria-hidden="true" /><UniformSelect aria-label={`Tipo di riferimento: ${photo.name}`} value={photo.role} disabled={disabled} onChange={event => onRole(photo.id, event.target.value as QuotePhotoRole)}>{(['current', 'desired', 'drawing'] as const).map(role => <option key={role} value={role}>{photoRoleLabel(role)}</option>)}</UniformSelect></div></div>
           <button type="button" disabled={disabled} aria-label={`Rimuovi foto ${photo.name}`} className="quote-photo-remove" onClick={() => onRemove(photo.id)}><X size={14} aria-hidden="true" /></button>
         </article>;
       })}</div>

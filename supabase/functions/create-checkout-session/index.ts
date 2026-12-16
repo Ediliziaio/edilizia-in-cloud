@@ -1005,6 +1005,8 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       cancel_url: `${appUrl}${paginaDiRitorno}?payment=cancelled`,
       "metadata[company_id]": company_id,
       "metadata[plan_id]": plan_id,
+        "subscription_data[metadata][plan_id]": String(plan.id),
+        "subscription_data[metadata][plan_name]": String(plan.name),
     };
     if (stripePriceId) {
       checkoutParams["line_items[0][price]"] = stripePriceId;

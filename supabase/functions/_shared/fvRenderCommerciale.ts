@@ -1,3 +1,4 @@
+import {profiloFalda} from "./fvProfiloFalda.ts";
 /** Vista del fabbricato: con la mappa usa la geometria geografica del 3D e del PDF.
  * Gli schemi senza mappa mantengono quote e pendenze illustrative.
  */
@@ -9,10 +10,10 @@ export function svgVistaTetto(piano: DisegnoCommercialeFv, lato = 0, copertura?:
     if (!tetto) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" role="img" aria-label="Tetto da verificare"><text x="20" y="60">Controlla i contorni delle falde sulla mappa prima di aprire il 3D.</text></svg>';
     return svgTettoDocumento(tetto, "3d", lato);
   }
+  const profilo=profiloFalda(piano);
   const b = limitiDisegno(piano), theta = lato * Math.PI / 2;
-  const rot = (p: PuntoFv) => { const x=p.x-b.x-b.w/2,y=p.y-b.y-b.h/2;return {x:x*Math.cos(theta)-y*Math.sin(theta),y:x*Math.sin(theta)+y*Math.cos(theta)}; };
-  const rettangolari = piano.falde.length === 2 && piano.falde.every(f => f.punti.length === 4 && f.punti.every(p => Math.abs(p.x-b.x)<.001 || Math.abs(p.x-b.x-b.w)<.001)) && piano.falde.every(f => f.punti.every(p => [b.y,b.y+b.h/2,b.y+b.h].some(y=>Math.abs(p.y-y)<.001)));
-  const quota = (p:PuntoFv) => 3 + (rettangolari ? Math.max(0,b.h/2-Math.abs(p.y-b.y-b.h/2))*.35 : 0);
+  const rot = (p: PuntoFv) => { const x=p.x-b.x-b.w/2,y=(p.y-b.y-b.h/2)*profilo.coseno;return {x:x*Math.cos(theta)-y*Math.sin(theta),y:x*Math.sin(theta)+y*Math.cos(theta)}; };
+  const quota = (p:PuntoFv) => profilo.quota(p.y);
   const proietta = (p:PuntoFv,z=quota(p)) => { const r=rot(p);return {x:(r.x-r.y)*.866,y:(r.x+r.y)*.5-z}; };
   const tutti=piano.falde.flatMap(f=>f.punti.flatMap(p=>[proietta(p),proietta(p,0)]));
   const minX=Math.min(...tutti.map(p=>p.x)),maxX=Math.max(...tutti.map(p=>p.x)),minY=Math.min(...tutti.map(p=>p.y)),maxY=Math.max(...tutti.map(p=>p.y));

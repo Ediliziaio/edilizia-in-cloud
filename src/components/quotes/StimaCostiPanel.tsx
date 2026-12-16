@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useLayoutEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Link } from "react-router-dom";
@@ -183,12 +184,12 @@ export default function StimaCostiPanel({
   const nomeCosto = stima && campione.length === 1 ? t("Da 1 commessa") : t("Costo lavorazione");
 
   const controlloEsecuzione = <label className={campo}>{t("Chi eseguirà il lavoro")}
-    <select className={scheda !== "costi" ? "h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm text-foreground" : select} value={esecuzione} disabled={busy}
+    <UniformSelect className={scheda !== "costi" ? "h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm text-foreground" : select} value={esecuzione} disabled={busy}
       onChange={e => setEsecuzione(e.target.value as ModalitaEsecuzione | "")}>
       <option value="">{scheda === "rapida" ? t("Automatico") : campione[0] && !esecuzione
         ? t("Dallo storico · {modalita}", { modalita: t(modalitaEsecuzione[campione[0].esecuzione]) }) : t("Automatico dallo storico")}</option>
       {Object.entries(modalitaEsecuzione).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
-    </select>
+    </UniformSelect>
   </label>;
   const statoStorico = storico.isPending ? <p role="status" className="text-xs text-slate-600">{t("Cerco i consuntivi della tua azienda…")}</p>
     : storico.isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 text-xs">
@@ -281,9 +282,9 @@ export default function StimaCostiPanel({
       <div className="space-y-3 rounded-lg border bg-slate-50 p-3">
         <h4 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4 text-blue-700" />{t("Trasferta e trasporti")}</h4>
         <label className={campo}>{t("Come li vuoi conteggiare?")}
-          <select className={select} data-campo-stima="trasferta" value={piano.metodo} onChange={e => cambia("metodo")(e.target.value)}>
+          <UniformSelect className={select} data-campo-stima="trasferta" value={piano.metodo} onChange={e => cambia("metodo")(e.target.value)}>
             {Object.entries(metodiTrasporto).map(([key, value]) => <option key={key} value={key} disabled={key === "comuni" && !aggregati.comuni}>{t(value)}</option>)}
-          </select>
+          </UniformSelect>
         </label>
         {piano.metodo === "km" && <>
           <div className="grid grid-cols-2 gap-2">

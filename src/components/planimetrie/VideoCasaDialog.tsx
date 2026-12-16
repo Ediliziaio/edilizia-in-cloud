@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {MatitaVideo} from "./MatitaVideo";
 import {direzione} from "@/lib/planimetrie/trattoCamera";
 import {Pencil} from "lucide-react";
@@ -378,7 +379,7 @@ export default function VideoCasaDialog({
           <fieldset disabled={!!stato} className="min-w-0 space-y-3">
             <div className="flex items-center justify-between">
               <strong>Sequenza · {durataCasa(scene.length)} s</strong>
-              <select
+              <UniformSelect
                 aria-label="Formato video"
                 className="rounded border bg-background p-2 text-sm"
                 value={formato}
@@ -390,15 +391,15 @@ export default function VideoCasaDialog({
               >
                 <option value="16:9">16:9 Orizzontale</option>
                 <option value="9:16">9:16 Verticale</option>
-              </select>
+              </UniformSelect>
             </div>
             <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
               Qualità video 3D
-              <select aria-label="Qualità video 3D" className="max-w-full rounded border bg-background p-2" value={hd?"hd":"rapida"}
+              <UniformSelect aria-label="Qualità video 3D" className="max-w-full rounded border bg-background p-2" value={hd?"hd":"rapida"}
                 onChange={e=>{qualita(e.target.value==="hd");salva(undefined);segnala("");}}>
                 <option value="rapida">Rapida · 360p · 12 fps</option>
                 <option value="hd">HD · 720p · 24 fps</option>
-              </select>
+              </UniformSelect>
             </label>
             {hd && <p className="text-xs text-muted-foreground">La qualità HD richiede più tempo e memoria. Tieni aperta la scheda durante la creazione.</p>}
             {!scene.length && (
@@ -440,7 +441,7 @@ export default function VideoCasaDialog({
                   </Button>
                 </div>
                 {!!soggettiScena(s).length && (
-                  <select
+                  <UniformSelect
                     className="w-full rounded border bg-background p-1 text-sm"
                     aria-label={"Inquadra " + s.nome}
                     value={s.arredoId ?? ""}
@@ -460,9 +461,9 @@ export default function VideoCasaDialog({
                         {j + 1}. {nomeDelTipo(a.tipo)}
                       </option>
                     ))}
-                  </select>
+                  </UniformSelect>
                 )}
-                <select
+                <UniformSelect
                   aria-label={"Movimento " + s.nome}
                   className="w-full rounded border bg-background p-1 text-sm"
                   value={s.tratto?"matita":s.movimento}
@@ -482,7 +483,7 @@ export default function VideoCasaDialog({
                       {n}
                     </option>
                   ))}
-                </select>
+                </UniformSelect>
                 <div className="flex flex-wrap gap-1">
                   <Button
                     size="sm"

@@ -1,0 +1,13 @@
+.feature-grid :is(th,td){white-space:nowrap;font-size:12px;padding:5px 10px;height:40px}
+.feature-grid th{position:sticky;top:0;background:hsl(var(--muted));z-index:2}
+.feature-grid [data-feature]{border-radius:18px;padding:3px 9px;font-weight:600;font-size:11px;color:#475569;background:#edf1f6}
+.feature-grid [data-feature=Attiva]{color:#056346;background:#d6faea}
+.feature-grid [data-feature=Anteprima]{color:#184ea4;background:#e0edff}
+.feature-grid [data-feature="Da verificare"]{color:#92400e;background:#fff3d4}
+.feature-grid {font-variant-numeric:tabular-nums}
+.feature-grid input[type=checkbox]{accent-color:#2563eb;vertical-align:middle;cursor:pointer}
+.feature-grid input:disabled{cursor:not-allowed}
+@media(min-width:1000px){
+  .feature-grid tr>:nth-child(2){position:sticky;left:0;background:hsl(var(--card));border-right:1px solid hsl(var(--border));z-index:1}
+  .feature-grid thead tr>:nth-child(2){z-index:3;background:hsl(var(--muted))}
+}

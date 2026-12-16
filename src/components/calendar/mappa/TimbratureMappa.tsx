@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import type { AppDatabase } from "@/integrations/supabase/appDatabase";
 import { partiNelFuso } from "../../../../shared/mappa-operativa/calcoli";
 import { dettagliTimbratura, type VoceMappa } from "./dati";
@@ -39,11 +40,11 @@ export function TimbratureMappa({
       <p className="text-xs text-muted-foreground">{t("Posizioni rilevate al momento di entrate, uscite e pause.")}</p>
       {persone.size > 1 && <label className="grid w-fit max-w-full gap-1 text-xs font-medium">
         {t("Persona")}
-        <select aria-label={t("Persona")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm font-normal" value={persona}
+        <UniformSelect aria-label={t("Persona")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm font-normal" value={persona}
           onChange={e => onPersona(e.target.value)}>
           <option value="">{t("Tutte le persone")}</option>
           {[...persone].sort(([, a], [, b]) => a.localeCompare(b, "it")).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
-        </select>
+        </UniformSelect>
       </label>}
       {limite && <p className="text-xs text-muted-foreground">{t("Mostrate le prime 500 timbrature con coordinate.")}</p>}
     </div>

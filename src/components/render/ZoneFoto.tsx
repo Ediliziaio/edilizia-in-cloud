@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { colourContour } from "@/lib/render/colourContour";
 import { useState, useCallback, useRef } from "react";
 import {
@@ -232,7 +233,7 @@ export function ZoneFoto({
           {targets && (
             <label className="flex flex-wrap items-center gap-2 text-sm">
               Elemento della zona
-              <select
+              <UniformSelect
                 className="max-w-full rounded-lg border bg-background p-2"
                 value={target}
                 disabled={disabled}
@@ -242,7 +243,7 @@ export function ZoneFoto({
                 {targets.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
-              </select>
+              </UniformSelect>
             </label>
           )}
           <div className="flex flex-wrap gap-2 text-sm">

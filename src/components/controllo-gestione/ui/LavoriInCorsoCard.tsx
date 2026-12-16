@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Hai questo lavoro fatto e non fatturato.»
  *
@@ -130,12 +131,12 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="rimanenza-mese">{t("Mese di chiusura")}</Label>
-              <select id="rimanenza-mese" className="h-9 w-full rounded-md border bg-background px-3"
+              <UniformSelect id="rimanenza-mese" className="h-9 w-full rounded-md border bg-background px-3"
                 value={meseScelto} onChange={(e) => { setMese(Number(e.target.value)); setImporto(""); }}>
                 {Array.from({ length: mesiChiusi }, (_, i) => (
                   <option key={i + 1} value={i + 1}>{new Date(anno, i, 1).toLocaleDateString(intlCampo(), { month: "long" })}</option>
                 ))}
-              </select>
+              </UniformSelect>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rimanenza-esercizio">{t("Esercizio")}</Label>

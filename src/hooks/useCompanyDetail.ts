@@ -47,7 +47,7 @@ export type CompanyFormData = z.infer<typeof formSchema>;
 
 export interface CompanyStats {
   ordersCount: number;
-  ordersValue: number;
+  ordersValue: number | null;
   customersCount: number;
   ticketsCount: number;
   openTicketsCount: number;
@@ -95,14 +95,7 @@ export function useCompanyDetail(id: string | undefined) {
     queryFn: async () => {
       if (!id) return null;
 
-      // 🛠️ 2026-05-10 — Performance fix: prima caricavamo 5000 orders + 5000
-      // tickets per company per calcolare 4 numeri (count + sum). Su company
-      // medie/grandi: 200-500 KB di payload e 50-200ms di parse client.
-      //
-      // Ora: 5 head-only COUNT queries (parallel) + 1 GET orders solo
-      // total_amount con limit 5000 per la sum (necessario senza RPC server).
-      // Riduzione attesa: 80-95% bandwidth, latenza simile o migliore grazie
-      // a head:true che salta il transfer dei row data.
+      // Non presentare una somma parziale quando il server limita le righe.
       const [
         companyRes,
         ordersCountRes,
@@ -115,8 +108,7 @@ export function useCompanyDetail(id: string | undefined) {
         supabase.from("companies").select("*").eq("id", id).is("deleted_at", null).single(),
         // Count orders senza payload
         supabase.from("orders").select("id", { count: "exact", head: true }).eq("company_id", id),
-        // Per la sum: solo la colonna numerica, limite di sicurezza
-        supabase.from("orders").select("total_amount").eq("company_id", id).limit(5000),
+        supabase.from("orders").select("total_amount").eq("company_id", id).order("id").range(0, 999),
         supabase.from("profiles").select("id", { count: "exact", head: true }).eq("company_id", id),
         supabase.from("tickets").select("id", { count: "exact", head: true }).eq("company_id", id),
         // Count tickets aperti (server-side filter via .neq)
@@ -129,16 +121,36 @@ export function useCompanyDetail(id: string | undefined) {
         // super admin via user_can_access_company.
         supabase.rpc("get_customer_stats" as never, { p_company_id: id } as never),
       ]);
+      if (companyRes.error) throw companyRes.error;
       if (!companyRes.data) return null;
       const company = companyRes.data as unknown as Company;
-      const ordersValue = ordersAmountRes.data?.reduce(
-        (sum, o) => sum + (o.total_amount || 0),
-        0,
-      ) || 0;
+      const customerTotal = (customersCountRes.data as { total?: number } | null)?.total;
+      if (ordersCountRes.count == null || ticketsCountRes.count == null ||
+          openTicketsCountRes.count == null || profilesCountRes.count == null || customerTotal == null) {
+        return { company, stats: null };
+      }
+      const expected = ordersCountRes.count;
+      let page = ordersAmountRes.data;
+      let seen = 0;
+      let cents = 0;
+      let complete = !ordersAmountRes.error && page != null;
+      while (page?.length) {
+        for (const row of page) {
+          if (row.total_amount == null || !Number.isFinite(Number(row.total_amount))) complete = false;
+          else cents += Math.round(Number(row.total_amount) * 100);
+        }
+        seen += page.length;
+        if (!complete || seen >= expected) break;
+        const next = await supabase.from("orders").select("total_amount")
+          .eq("company_id", id).order("id").range(seen, seen + 999);
+        if (next.error) { complete = false; break; }
+        page = next.data;
+      }
+      const ordersValue = complete && seen === expected ? cents / 100 : null;
       const stats: CompanyStats = {
         ordersCount: ordersCountRes.count || 0,
         ordersValue,
-        customersCount: (customersCountRes.data as { total?: number } | null)?.total ?? 0,
+        customersCount: customerTotal,
         ticketsCount: ticketsCountRes.count || 0,
         openTicketsCount: openTicketsCountRes.count || 0,
         teamCount: profilesCountRes.count || 0,
@@ -171,6 +183,7 @@ export function useCompanyDetail(id: string | undefined) {
   useEffect(() => {
     if (company && company.id !== lastResetId.current) {
       lastResetId.current = company.id;
+      setSameAsLegal(false);
       resetFormWithCompany(company);
     }
   }, [company, resetFormWithCompany]);

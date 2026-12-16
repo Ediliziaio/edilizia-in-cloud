@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -87,9 +88,9 @@ export function FvAnteprimaDocumento({ html, numero, onClose, onPrint, loading }
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-1 max-sm:basis-full">
           <Button variant="outline" size="icon" aria-label={t("Pagina precedente del preventivo")} disabled={pagina <= 0} onClick={() => vai(pagina - 1)}><ChevronLeft size={16}/></Button>
-          <select aria-label={t("Pagina del preventivo")} className="h-11 min-w-0 flex-1 rounded-md border bg-white px-2 text-sm" value={pagina} disabled={!pagine.length} onChange={e => vai(Number(e.target.value))}>
+          <UniformSelect aria-label={t("Pagina del preventivo")} className="h-11 min-w-0 flex-1 rounded-md border bg-white px-2 text-sm" value={pagina} disabled={!pagine.length} onChange={e => vai(Number(e.target.value))}>
             {pagine.length ? pagine.map((titolo, i) => <option key={i} value={i}>{i + 1} / {pagine.length} · {titolo}</option>) : <option>{t("Caricamento…")}</option>}
-          </select>
+          </UniformSelect>
           <Button variant="outline" size="icon" aria-label={t("Pagina successiva del preventivo")} disabled={pagina >= pagine.length - 1} onClick={() => vai(pagina + 1)}><ChevronRight size={16}/></Button>
         </div>
         <Button className="max-sm:w-full" onClick={onPrint} disabled={loading || mappe.caricando || !!mappe.errore}><Printer size={16} className="mr-2"/>{t("Stampa / Salva PDF")}</Button>

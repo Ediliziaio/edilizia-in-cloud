@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, RefreshCw } from "lucide-react";
@@ -47,9 +48,9 @@ export default function ConsumiAziendePage() {
       <p className="text-muted-foreground">La copertura è parziale: le normali richieste del gestionale al database, i backup, lo spazio dei file e la RAM per azienda non sono inclusi. I tempi comprendono le attese e non misurano la CPU. Le categorie possono riferirsi alla stessa attività: non vanno sommate. I costi AI sono quelli registrati dal sistema, anche stimati, e non gli addebiti ai clienti.</p>
     </div>
     <div className="flex flex-wrap gap-3 items-end">
-      <label className="text-sm space-y-1">Periodo<select className="block rounded-md border bg-background p-2" value={giorni} onChange={e => setGiorni(Number(e.target.value))}><option value={1}>Ultime 24 ore</option><option value={7}>Ultimi 7 giorni</option></select></label>
-      <label className="text-sm space-y-1">Categoria<select className="block rounded-md border bg-background p-2" value={fonte} onChange={e => setFonte(e.target.value)}>{["AI","API integrazioni","Automazioni"].map(f => <option key={f}>{f}</option>)}</select></label>
-      <label className="text-sm space-y-1">Ordina per<select className="block rounded-md border bg-background p-2" value={ordine} onChange={e => setOrdine(e.target.value as Ordine)}><option value="operazioni">Più operazioni</option><option value="errori">Più errori</option><option value="durata_media_ms">Più lente</option><option value="costo_eur">Costo AI maggiore</option></select></label>
+      <label className="text-sm space-y-1">Periodo<UniformSelect className="block rounded-md border bg-background p-2" value={giorni} onChange={e => setGiorni(Number(e.target.value))}><option value={1}>Ultime 24 ore</option><option value={7}>Ultimi 7 giorni</option></UniformSelect></label>
+      <label className="text-sm space-y-1">Categoria<UniformSelect className="block rounded-md border bg-background p-2" value={fonte} onChange={e => setFonte(e.target.value)}>{["AI","API integrazioni","Automazioni"].map(f => <option key={f}>{f}</option>)}</UniformSelect></label>
+      <label className="text-sm space-y-1">Ordina per<UniformSelect className="block rounded-md border bg-background p-2" value={ordine} onChange={e => setOrdine(e.target.value as Ordine)}><option value="operazioni">Più operazioni</option><option value="errori">Più errori</option><option value="durata_media_ms">Più lente</option><option value="costo_eur">Costo AI maggiore</option></UniformSelect></label>
       <label className="text-sm space-y-1">Cerca azienda<Input value={ricerca} onChange={e => setRicerca(e.target.value)} placeholder="Nome azienda" /></label>
     </div>
     {query.isError && <div role="alert" className="rounded-lg border border-destructive p-3">Impossibile aggiornare i consumi. <Button variant="outline" onClick={() => void query.refetch()}>Riprova</Button></div>}

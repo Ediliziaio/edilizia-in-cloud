@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { cloneElement, isValidElement, useId, useState, type ReactNode, type FormEvent } from 'react';
 import { AlertCircle, Loader2, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -30,7 +31,7 @@ export function Field({label,name,defaultValue='',type='text',required=false,chi
  return <div className="space-y-1.5"><Label htmlFor={fieldId}>{label}{required?' *':''}</Label>{control}{help&&<p id={helpId} className="text-xs leading-5 text-muted-foreground">{help}</p>}</div>;
 }
 export function SelectField({label,name,defaultValue='',required=false,options}:{label:string;name:string;defaultValue?:string;required?:boolean;options:{value:string;label:string}[]}) {
- return <Field label={label} name={name} required={required}><select id={name} name={name} defaultValue={defaultValue} required={required} className="flex h-10 w-full rounded-md border bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>;
+ return <Field label={label} name={name} required={required}><UniformSelect id={name} name={name} defaultValue={defaultValue} required={required} className="flex h-10 w-full rounded-md border bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</UniformSelect></Field>;
 }
 export function Check({name,label,defaultChecked=false,value,required=false}:{name:string;label:string;defaultChecked?:boolean;value?:string;required?:boolean}) {return <label className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input name={name} type="checkbox" value={value} required={required} defaultChecked={defaultChecked} className="mt-1 h-4 w-4 accent-primary"/>{label}</label>;}
 export function TextField({name,label,defaultValue='',required=false,rows=3,minLength}:{name:string;label:string;defaultValue?:string;required?:boolean;rows?:number;minLength?:number}) {return <Field name={name} label={label} required={required}><textarea name={name} id={name} defaultValue={defaultValue} required={required} minLength={minLength} rows={rows} className="w-full rounded-md border bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"/></Field>;}
