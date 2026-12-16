@@ -46,8 +46,8 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
   };
   const admin = {
     storage:{from:(bucket:string)=>({
-      download:async(path:string)=>{calls.push({name:"download",args:{bucket,path}});return {data:new Blob(["%PDF-firma"]),error:null};},
-      upload:async(path:string)=>{calls.push({name:"upload",args:{bucket,path}});return {error:null};},
+      download:async(path:string)=>{calls.push({name:"download",args:{bucket,path}});return {data:new Blob(["%PDF-firma"]),error:null as null};},
+      upload:async(path:string)=>{calls.push({name:"upload",args:{bucket,path}});return {error:null as null};},
       createSignedUrl:async(path:string,seconds:number)=>({data:{signedUrl:"https://example.test/storage/v1/object/sign/"+bucket+"/"+path+"?token=test"+seconds}})
     })},
     auth: {
@@ -77,7 +77,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     rpc(name:string,args:Record<string,any>) {
       if(name.startsWith("programmazione_"))return {setHeader:(k:string,v:string)=>admin.risultatoRpc(name,{...args,[k]:v})};
       if(name==="acquisti_materiali_da_ordinare") return admin.from("validati").eq("company_id",args.p_company);
-      if(name==="resolve_company_feature") return {maybeSingle:async()=>({data:{access_level:"enabled"},error:null})};
+      if(name==="resolve_company_feature") return {maybeSingle:async()=>({data:{access_level:"enabled"},error:null as null})};
       return admin.risultatoRpc(name,args);
     },
     async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
@@ -164,7 +164,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     calcolaQuantita: () => ({}),
     // Gli import si tolgono: la funzione vera si passa qui (dal #290 la chiamano index, silvioTools e aziendaTools).
     assertCommercialServiceSurface,
-    quoteStorageForActor:()=>admin,fvSchedeFirma:async()=>[],btoa,
+    quoteStorageForActor:()=>admin,fvSchedeFirma:async():Promise<never[]>=>[],btoa,
     fotovoltaicoPdfOriginale:async()=>{
       if(rows.cambia)rows.fv_progetti[0].numero="altra revisione";
       return new TextEncoder().encode("%PDF-test");
@@ -644,7 +644,7 @@ describe("Assistenti personali e modelli", () => {
     s.rows.orders=[{company_id:COMPANY,id:ENTITY}];
     s.rows.rientri=[{id:"X:S",stockItemId:REQUEST,protocolVersion:2,verified:true,trackingMode:"fungible",avanzano:1.75,rientrati:0}];
     const info=JSON.parse((await s.call("materiali_restituibili_commessa",{commessa_id:ENTITY})).body.result.content[0].text);
-    const args={commessa_id:ENTITY,candidato_id:"X:S",quantita:0.75,matricole:[],revisione:info.materiali[0].revisione,...scrittura};
+    const args={commessa_id:ENTITY,candidato_id:"X:S",quantita:0.75,matricole:[] as string[],revisione:info.materiali[0].revisione,...scrittura};
     expect((await s.call("registra_rientro_commessa",{...args,matricole:["A1"],request_id:webcrypto.randomUUID()})).body.result.isError).toBe(true);
     const ok=JSON.parse((await s.call("registra_rientro_commessa",args)).body.result.content[0].text);
     expect(ok).toMatchObject({quantita:0.75,matricole:[],residuo:1});
@@ -715,7 +715,7 @@ describe("Assistenti personali e modelli", () => {
     const s=server({staff:logStaff}),company_id=COMPANY;
     s.rows.ddt_ricezione=[{id:ENTITY,company_id,supplier_id:ACTOR}];
     s.rows.ddt_righe=[{id:ACTOR,company_id,ddt_ricezione_id:ENTITY,quantita:10,unita_misura:"pz"}];
-    const ingresso={id:REQUEST,company_id,ddt_id:ENTITY,riga_id:ACTOR,tipo:"ingresso",destinazione:"magazzino",stock_item_id:ENTITY,warehouse_id:ACTOR,order_id:null,quantita:6,unita_misura:"pz"};
+    const ingresso={id:REQUEST,company_id,ddt_id:ENTITY,riga_id:ACTOR,tipo:"ingresso",destinazione:"magazzino",stock_item_id:ENTITY,warehouse_id:ACTOR,order_id:null as null,quantita:6,unita_misura:"pz"};
     const reso={...ingresso,id:ACTOR,tipo:"reso",consegna_origine_id:REQUEST,quantita:2};
     s.rows.ddt_consegne=[ingresso,reso,{...reso,id:ENTITY,ddt_id:ACTOR,quantita:1}];
     s.rows.quoteDocumento=[{riga_id:ACTOR,quantita:3}];
@@ -1134,6 +1134,13 @@ describe("Assistenti personali e modelli", () => {
     s.rows.social_accounts=[{company_id:COMPANY,platform_id:"facebook",page_id:"123",is_active:true}];
     return s;
   };
+  it("mostra solo la presenza dei media del post senza trasmettere URL o file",async()=>{
+    const s=social();
+    Object.assign(s.rows.social_posts[0],{image_url:"https://media.example.test/privato",media:["foto-privata"],media_item_id:"id-privato"});
+    const result=(await s.call("anteprima_post_social",{post_id:ENTITY})).body.result;
+    expect(JSON.parse(result.content[0].text).allegati).toBe(true);
+    expect(JSON.stringify(result)).not.toMatch(/media\.example|foto-privata|id-privato/);
+  });
   const programma={post_id:ENTITY,versione,pagina_id:"123",quando:"2099-12-31T12:00:00+01:00",...scrittura};
   it("richiede invii abilitati, conferma e approvazione social",async()=>{
     const s=social();

@@ -75,6 +75,7 @@ const RENDER = "genera immagini da un'immagine dell'utente: non ne ricava dati";
 
 /** Mandano immagini a un modello ma non leggono documenti di terzi per ricavarne dati. Il motivo è scritto accanto. */
 const NON_LEGGONO_DOCUMENTI: Record<string, string> = {
+  "platform-mcp": "image_url serve solo a indicare la presenza degli allegati social. L’anteprima elimina URL e media. Le copie PDF sono generate per il client, senza estrazione AI.",
   "ai-ads-video-generate": "genera video per le inserzioni, non legge documenti",
   "ai-foto-cantiere-quality": "giudizio descrittivo su foto del cantiere dell'azienda",
   "ai-preventivo-conversazione": "chat del preventivatore con foto e voce dell'utente; ogni proposta passa da una conferma",

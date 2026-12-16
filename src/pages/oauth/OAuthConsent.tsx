@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /**
  * Pagina di consenso OAuth per il connettore AI.
@@ -51,19 +52,20 @@ export default function OAuthConsent() {
   const amministratore = role === "company_admin" || superAdmin;
   // I dipendenti collegano il PROPRIO assistente solo se l'azienda lo permette;
   // l'assistente farà solo ciò che il dipendente può fare nell'app (server MCP).
-  const [dipendentiAmmessi, setDipendentiAmmessi] = useState(false);
-  useEffect(() => {
-    setDipendentiAmmessi(false);
-    if (amministratore || !companyId || !role || !RUOLI_DIPENDENTI.includes(role)) return;
-    let vivo = true;
-    (supabase as unknown as LetturaAzienda).from("companies")
-      .select("ai_connettore_dipendenti").eq("id", companyId).maybeSingle()
-      .then(({ data }) => {
-        if (vivo) setDipendentiAmmessi(data?.ai_connettore_dipendenti === true);
-      });
-    return () => { vivo = false; };
-  }, [amministratore, companyId, role]);
-  const puoAutorizzare = amministratore || dipendentiAmmessi;
+  const dipendente = !!user?.id && !!companyId && !!role && RUOLI_DIPENDENTI.includes(role);
+  const autorizzazione = useQuery({
+    queryKey: ["ai-connettore-dipendenti", companyId, user?.id, role, authorizationId],
+    enabled: !amministratore && dipendente,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { data } = await (supabase as unknown as LetturaAzienda).from("companies")
+        .select("ai_connettore_dipendenti").eq("id", companyId!).maybeSingle();
+      return data?.ai_connettore_dipendenti === true;
+    },
+  });
+  const puoAutorizzare = amministratore || (dipendente && autorizzazione.isSuccess
+    && autorizzazione.fetchStatus === "idle" && autorizzazione.data === true);
   // Il super admin può collegare l'assistente alla propria area (statistiche,
   // aziende, piani, CRM della piattaforma) invece che a un'azienda.
   const [ambitoScelto, setAmbito] = useState<AmbitoConnettore | null>(null);
@@ -299,7 +301,7 @@ export default function OAuthConsent() {
                       <span className="text-sm font-semibold">{l.titolo}</span>
                       {attivo && <Check className="ml-auto h-4 w-4 text-primary" />}
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{l.descrizione}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{t(l.descrizione)}</p>
                   </button>
                 );
               })}
