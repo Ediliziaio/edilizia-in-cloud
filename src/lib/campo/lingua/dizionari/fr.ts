@@ -74369,5 +74369,15 @@ const dizionario: Dizionario = {
   "Tocca il primo punto del colmo sulla falda selezionata.": "Touchez le premier point du faîtage sur le pan sélectionné.",
   "Tocca il secondo punto del colmo.": "Touchez le deuxième point du faîtage.",
   "Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.": "Faites glisser un pan pour déplacer le toit entier. Utilisez les flèches pour affiner.",
+  "Verifica dei documenti non riuscita.": "Échec de la vérification des documents.",
+  "Associazioni": "Associations",
+  "Aree, kit e manodopera": "Domaines, kits et main-d’œuvre",
+  "Le serie di profilo si modificano nelle variabili del prodotto.": "Modifiez les séries de profilés dans les variables du produit.",
+  "Aree abilitate dalla tipologia": "Domaines activés par le type",
+  "La tipologia non limita le aree di utilizzo.": "Le type ne limite pas les domaines d’utilisation.",
+  "Categoria fotovoltaico": "Catégorie photovoltaïque",
+  "La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.": "La disponibilité dans les devis dépend aussi du statut du produit et des règles du configurateur.",
+  "{mq} m² totali": "{mq} m² au total",
+  "Linee infissi": "Gammes de menuiseries",
 };
 export default dizionario;

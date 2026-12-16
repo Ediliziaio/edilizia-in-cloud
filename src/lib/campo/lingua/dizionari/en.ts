@@ -74369,5 +74369,15 @@ const dizionario: Dizionario = {
   "Tocca il primo punto del colmo sulla falda selezionata.": "Tap the first ridge point on the selected plane.",
   "Tocca il secondo punto del colmo.": "Tap the second ridge point.",
   "Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.": "Drag a plane to move the entire roof. Use the arrow keys for fine adjustments.",
+  "Verifica dei documenti non riuscita.": "Document verification failed.",
+  "Associazioni": "Associations",
+  "Aree, kit e manodopera": "Areas, kits and labour",
+  "Le serie di profilo si modificano nelle variabili del prodotto.": "Edit profile series in the product variables.",
+  "Aree abilitate dalla tipologia": "Areas enabled by product type",
+  "La tipologia non limita le aree di utilizzo.": "The product type does not restrict usage areas.",
+  "Categoria fotovoltaico": "Solar PV category",
+  "La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.": "Availability in quotes also depends on product status and configurator rules.",
+  "{mq} m² totali": "{mq} m² total",
+  "Linee infissi": "Window and door ranges",
 };
 export default dizionario;

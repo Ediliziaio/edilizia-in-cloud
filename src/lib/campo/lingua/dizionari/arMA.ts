@@ -74369,5 +74369,15 @@ const dizionario: Dizionario = {
   "Tocca il primo punto del colmo sulla falda selezionata.": "المس النقطة الأولى لخط القمة على السطح المحدد.",
   "Tocca il secondo punto del colmo.": "المس النقطة الثانية لخط القمة.",
   "Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.": "اسحب أحد الأسطح لتحريك السقف بالكامل. استخدم الأسهم للضبط الدقيق.",
+  "Verifica dei documenti non riuscita.": "تعذّر التحقق من الوثائق.",
+  "Associazioni": "الارتباطات",
+  "Aree, kit e manodopera": "المجالات والأطقم واليد العاملة",
+  "Le serie di profilo si modificano nelle variabili del prodotto.": "يمكن تعديل سلاسل المقاطع في متغيرات المنتَج.",
+  "Aree abilitate dalla tipologia": "المجالات المتاحة حسب النوع",
+  "La tipologia non limita le aree di utilizzo.": "النوع لا يقيّد مجالات الاستعمال.",
+  "Categoria fotovoltaico": "فئة الطاقة الشمسية الكهروضوئية",
+  "La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.": "يعتمد التوفر في عروض الأسعار كذلك على حالة المنتَج وقواعد أداة الإعداد.",
+  "{mq} m² totali": "المجموع {mq} م²",
+  "Linee infissi": "سلاسل الأبواب والنوافذ",
 };
 export default dizionario;

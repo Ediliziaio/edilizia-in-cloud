@@ -74671,5 +74671,15 @@ const dizionario: Dizionario = {
   "Tocca il primo punto del colmo sulla falda selezionata.": "Atinge primul punct al coamei pe apa selectată.",
   "Tocca il secondo punto del colmo.": "Atinge al doilea punct al coamei.",
   "Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.": "Trage o apă pentru a muta tot acoperișul. Folosește săgețile pentru reglaje fine.",
+  "Verifica dei documenti non riuscita.": "Verificarea documentelor a eșuat.",
+  "Associazioni": "Asocieri",
+  "Aree, kit e manodopera": "Domenii, kituri și manoperă",
+  "Le serie di profilo si modificano nelle variabili del prodotto.": "Seriile de profile se modifică în variabilele produsului.",
+  "Aree abilitate dalla tipologia": "Domenii activate de tipul produsului",
+  "La tipologia non limita le aree di utilizzo.": "Tipul nu limitează domeniile de utilizare.",
+  "Categoria fotovoltaico": "Categorie fotovoltaică",
+  "La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.": "Disponibilitatea în oferte depinde și de starea produsului și de regulile configuratorului.",
+  "{mq} m² totali": "{mq} m² în total",
+  "Linee infissi": "Game de tâmplărie",
 };
 export default dizionario;

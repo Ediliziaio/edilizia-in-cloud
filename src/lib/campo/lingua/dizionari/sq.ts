@@ -74651,5 +74651,15 @@ const dizionario: Dizionario = {
   "Tocca il primo punto del colmo sulla falda selezionata.": "Prek pikën e parë të kulmit në faqen e zgjedhur.",
   "Tocca il secondo punto del colmo.": "Prek pikën e dytë të kulmit.",
   "Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.": "Tërhiq një faqe për të lëvizur tërë çatinë. Përdor shigjetat për rregullime të sakta.",
+  "Verifica dei documenti non riuscita.": "Verifikimi i dokumenteve dështoi.",
+  "Associazioni": "Lidhjet",
+  "Aree, kit e manodopera": "Fushat, kompletet dhe puna",
+  "Le serie di profilo si modificano nelle variabili del prodotto.": "Seritë e profileve ndryshohen te variablat e produktit.",
+  "Aree abilitate dalla tipologia": "Fushat e aktivizuara nga lloji",
+  "La tipologia non limita le aree di utilizzo.": "Lloji nuk i kufizon fushat e përdorimit.",
+  "Categoria fotovoltaico": "Kategoria fotovoltaike",
+  "La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.": "Disponueshmëria në oferta varet edhe nga gjendja e produktit dhe rregullat e konfiguruesit.",
+  "{mq} m² totali": "Gjithsej {mq} m²",
+  "Linee infissi": "Linjat e dyerve dhe dritareve",
 };
 export default dizionario;

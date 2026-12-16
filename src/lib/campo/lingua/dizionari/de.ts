@@ -74369,5 +74369,15 @@ const dizionario: Dizionario = {
   "Tocca il primo punto del colmo sulla falda selezionata.": "Ersten Firstpunkt auf der gewählten Dachfläche antippen.",
   "Tocca il secondo punto del colmo.": "Zweiten Firstpunkt antippen.",
   "Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.": "Eine Fläche ziehen, um das ganze Dach zu bewegen. Mit den Pfeiltasten feinjustieren.",
+  "Verifica dei documenti non riuscita.": "Dokumentenprüfung fehlgeschlagen.",
+  "Associazioni": "Zuordnungen",
+  "Aree, kit e manodopera": "Bereiche, Sets und Arbeitsleistung",
+  "Le serie di profilo si modificano nelle variabili del prodotto.": "Profilserien lassen sich in den Produktvariablen ändern.",
+  "Aree abilitate dalla tipologia": "Vom Typ freigegebene Bereiche",
+  "La tipologia non limita le aree di utilizzo.": "Der Typ schränkt die Einsatzbereiche nicht ein.",
+  "Categoria fotovoltaico": "Photovoltaik-Kategorie",
+  "La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.": "Die Verfügbarkeit in Angeboten hängt auch vom Produktstatus und den Regeln des Konfigurators ab.",
+  "{mq} m² totali": "Insgesamt {mq} m²",
+  "Linee infissi": "Fenster- und Türserien",
 };
 export default dizionario;
