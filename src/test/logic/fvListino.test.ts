@@ -12,7 +12,7 @@ it("non perde testo o ripete il nome",()=>{
  expect(testoListino("Cavo","Cavo solare")).toBe("Cavo solare");
 });
 it("allinea gli extra agli sconti del listino e rispetta la vendita salvata",()=>{
- const r={prezzo_base_vendita:null,prezzo_base_acquisto:100,prezzo_base_mode:"acquisto_markup",markup_tipo:"percentuale",markup_valore:25,sconto_fornitore_1:20,sconto_fornitore_2:10};
+ const r={prezzo_base_vendita:null as null,prezzo_base_acquisto:100,prezzo_base_mode:"acquisto_markup",markup_tipo:"percentuale",markup_valore:25,sconto_fornitore_1:20,sconto_fornitore_2:10};
  expect(prezziListinoFv(r)).toEqual({prezzo:90,prezzo_acquisto:72});
  expect(prezziListinoFv({...r,prezzo_base_vendita:110}).prezzo).toBe(110);
 });
