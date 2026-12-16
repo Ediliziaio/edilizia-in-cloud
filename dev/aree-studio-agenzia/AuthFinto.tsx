@@ -1,6 +1,7 @@
 import { createContext } from "react";
 const auth = {
-  user: { id: "demo", email: "demo@esempio.it" }, role: "accountant", isLoading: false, multiCompanyAccesses: [] as unknown[],
+  user: { id: "demo", email: "demo@esempio.it" }, role: "accountant", isLoading: false, 
+  multiCompanyAccesses: ["Edil Nord Esempio Srl", "Serramenti Prova Snc", "Impianti Demo Srl", "Coperture Campione Srl", "Bagni Modello"].map((name, i) => ({ company_id: `az-${i}`, access_role: "company_staff", company: { id: `az-${i}`, name } })) as unknown[],
   signOut: async () => {},
   switchMultiCompany: async (id: string) => { sessionStorage.setItem("multi_company_selected", id); },
 };

@@ -39,14 +39,16 @@ beforeAll(async () => {
   create table fiscalita_impostazioni_iva(company_id uuid, anno int, periodicita text, regime text);
   create table marketing_contacts(id uuid primary key default gen_random_uuid(), company_id uuid, created_at timestamptz, deleted_at timestamptz, source text, source_channel text,
     meta_lead_id text, fbclid text, gclid text, meta_campaign_id text, google_campaign_id text, attr_campaign text);
-  create table marketing_opportunities(id uuid primary key default gen_random_uuid(), company_id uuid, contact_id uuid, created_at timestamptz, updated_at timestamptz, won_at timestamptz, deleted_at timestamptz, status text, value numeric);
+  create table marketing_opportunities(id uuid primary key default gen_random_uuid(), company_id uuid, contact_id uuid, created_at timestamptz, updated_at timestamptz, won_at timestamptz, deleted_at timestamptz, status text, value numeric, next_action_date date);
   create table marketing_opportunity_stage_history(opportunity_id uuid, company_id uuid, stage_id uuid, entered_at timestamptz);
-  create table marketing_contact_activities(contact_id uuid, company_id uuid, activity_type text, created_at timestamptz);
+  create table marketing_contact_activities(contact_id uuid, company_id uuid, activity_type text, created_at timestamptz, created_by uuid);
   create table marketing_pipeline_stages(id uuid, name text);
-  create table appointments(id uuid default gen_random_uuid(), company_id uuid, opportunity_id uuid, appointment_date date, status text, is_blocked_slot boolean);
+  create table appointments(id uuid default gen_random_uuid(), company_id uuid, opportunity_id uuid, appointment_date date, status text, is_blocked_slot boolean, contact_id uuid);
   create table mkt_spesa_giornaliera(company_id uuid, canale text, giorno date, spesa numeric);
-  create table mkt_spesa_inserzione(company_id uuid, campagna_id text, campagna_nome text, gruppo_id text, inserzione_id text, giorno date, spesa numeric);
-  create table google_ads_insights_cache(company_id uuid, ad_group_id uuid, ad_id uuid, date_start date, cost_micros int8);
+  create table mkt_spesa_inserzione(company_id uuid, campagna_id text, campagna_nome text, gruppo_id text, inserzione_id text, giorno date, spesa numeric, canale text default 'meta', obiettivo text, lead_dichiarati int);
+  create table google_ads_insights_cache(company_id uuid, ad_group_id uuid, ad_id uuid, date_start date, cost_micros int8, campaign_id uuid);
+  create table google_ads_campaigns(id uuid, company_id uuid, google_campaign_id text, name text);
+  create function mkt_obiettivo_awareness(p text) returns boolean language sql immutable as $$select coalesce(p,'')='OUTCOME_AWARENESS'$$;
   create table campaign_costs(company_id uuid, date date, spend_amount numeric);
   create table integrations(company_id uuid, provider text, status text, updated_at timestamptz);
   `);

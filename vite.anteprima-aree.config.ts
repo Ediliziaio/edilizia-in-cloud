@@ -12,6 +12,7 @@ export default defineConfig({
   plugins: [react()],
   cacheDir: qui("node_modules/.vite-anteprima-aree"),
   resolve: {
+    dedupe: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
     alias: [
       { find: /^@\/integrations\/supabase\/client$/, replacement: qui("dev/aree-studio-agenzia/supabaseFinto.ts") },
       { find: /^@\/contexts\/AuthContext$/, replacement: qui("dev/aree-studio-agenzia/AuthFinto.tsx") },

@@ -7,6 +7,13 @@ import AccountantOverview from "@/pages/accountant/AccountantOverview";
 import AgenziaLayout from "@/pages/agenzia/AgenziaLayout";
 import AgenziaClienti from "@/pages/agenzia/AgenziaClienti";
 import AgenziaCliente from "@/pages/agenzia/AgenziaCliente";
+import AgenziaLead from "@/pages/agenzia/AgenziaLead";
+import AgenziaCampagne from "@/pages/agenzia/AgenziaCampagne";
+import AgenziaObiettivi from "@/pages/agenzia/AgenziaObiettivi";
+import AgenziaReport from "@/pages/agenzia/AgenziaReport";
+import AgenziaReportSalvato from "@/pages/agenzia/AgenziaReportSalvato";
+import AgenziaAttivita from "@/pages/agenzia/AgenziaAttivita";
+import { Toaster } from "sonner";
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient()}>
@@ -20,10 +27,17 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/agenzia" element={<AgenziaLayout />}>
           <Route index element={<AgenziaClienti />} />
           <Route path="clienti/:companyId" element={<AgenziaCliente />} />
+          <Route path="lead" element={<AgenziaLead />} />
+          <Route path="campagne" element={<AgenziaCampagne />} />
+          <Route path="obiettivi" element={<AgenziaObiettivi />} />
+          <Route path="report" element={<AgenziaReport />} />
+          <Route path="report/:reportId" element={<AgenziaReportSalvato />} />
+          <Route path="attivita" element={<AgenziaAttivita />} />
         </Route>
         <Route path="/azienda/*" element={<p className="p-6">Qui si aprirebbe il gestionale dell’azienda scelta. <Link className="underline" to="/agenzia">Indietro</Link></p>} />
         <Route path="*" element={<Navigate to="/commercialista/quadro" replace />} />
       </Routes>
+      <Toaster position="bottom-center" />
     </HashRouter>
   </QueryClientProvider>,
 );

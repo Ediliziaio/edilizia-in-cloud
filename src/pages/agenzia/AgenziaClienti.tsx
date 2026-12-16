@@ -10,11 +10,13 @@ import { Numero } from "@/components/piu-aziende/Numero";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
+import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
+import { avanzamento, passoMese } from "@/lib/agenzia/lavoro";
 import { avvisiCliente, indici, totali } from "@/lib/agenzia/riepilogo";
 import { erroreRiepilogo } from "@/lib/erroreRiepilogo";
 import { formatCount, formatCurrency } from "@/lib/formatters";
-import { creaCsv, intervalloPeriodo, leggiPeriodo, variazione } from "@/lib/periodoReport";
+import { creaCsv, giornoIso, intervalloPeriodo, leggiPeriodo, variazione } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
 const euro = (v: number | null) => (v === null ? "—" : formatCurrency(v));
@@ -38,18 +40,30 @@ export default function AgenziaClienti() {
     return p;
   }, { replace: true });
 
+  const schede = useSchedeClienti(al), persone = usePersoneAgenzia(), attivita = useAttivitaAgenzia();
+  const io = persone.data?.find((p) => p.io)?.id ?? "";
+  const miei = params.get("seguiti") === "io" && io !== "";
+  const oggi = giornoIso(new Date());
+  const scadute = (attivita.data ?? []).filter((a) => a.scadenza !== null && a.scadenza <= oggi);
   const tot = useMemo(() => totali(data ?? []), [data]);
   const ix = indici(tot);
   const clienti = useMemo(() => {
     const peso = { attenzione: (c: Riga) => c.avvisi.reduce((t, a) => t + (a.grave ? 10 : 1), 0), lead: (c: Riga) => c.lead, spesa: (c: Riga) => c.ix.spesa, valore: (c: Riga) => c.valore_vendite, nome: () => 0 }[ordine];
-    return (data ?? []).map((c) => ({ ...c, avvisi: avvisiCliente(c), ix: indici(c) }))
-      .filter((c) => `${c.nome} ${c.citta ?? ""}`.toLowerCase().includes(cerca.trim().toLowerCase()))
+    const perCliente = new Map((schede.data ?? []).map((s) => [s.company_id, s]));
+    return (data ?? []).map((c) => {
+      const scheda = perCliente.get(c.company_id);
+      // Gli obiettivi sono mensili: su un trimestre non c'è niente da giudicare.
+      const fuori = scheda && passoMese(dal, al) && c.livello === "completo" ? avanzamento(c, scheda, dal, al).filter((m) => m.esito === "fuori" || m.esito === "attenzione") : [];
+      const avvisi = [...avvisiCliente(c), ...fuori.map((m) => ({ testo: `${m.titolo}: ${m.testo.charAt(0).toLowerCase()}${m.testo.slice(1)}`, grave: m.esito === "fuori", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}` }))];
+      return { ...c, scheda, avvisi, ix: indici(c) };
+    })
+      .filter((c) => (!miei || c.scheda?.referente_id === io) && `${c.nome} ${c.citta ?? ""}`.toLowerCase().includes(cerca.trim().toLowerCase()))
       .sort((a, b) => peso(b) - peso(a) || a.nome.localeCompare(b.nome, "it"));
-  }, [data, cerca, ordine]);
+  }, [data, schede.data, cerca, ordine, miei, io, dal, al, periodo]);
 
   function esporta() {
     scaricaCsv(`clienti-agenzia-${dal}-${al}.csv`, creaCsv(
-      ["Cliente", "Lead", "Lead periodo prima", "Appuntamenti", "Vendite", "Valore vendite", "Spesa Meta", "Spesa Google", "Altri costi", "Costo per lead", "Costo per vendita", "Lead fermi", "Ore al primo contatto"],
+      ["Cliente", "Lead", "Lead periodo prima", "Appuntamenti", "Vendite", "Valore vendite", "Spesa Meta", "Spesa Google", "Altri costi", "Costo per lead", "Costo per vendita", "Lead senza risposta", "Ore al primo contatto"],
       clienti.filter((c) => c.livello === "completo").map((c) => [c.nome, c.lead, c.lead_prec, c.appuntamenti, c.vendite, c.valore_vendite, c.spesa_meta, c.spesa_google, c.spesa_altro,
         c.ix.cpl === null ? null : Math.round(c.ix.cpl * 100) / 100, c.ix.costoVendita === null ? null : Math.round(c.ix.costoVendita * 100) / 100, c.ferme, c.ore_primo_contatto]),
     ));
@@ -74,11 +88,13 @@ export default function AgenziaClienti() {
       ) : <>
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
           <Numero titolo="Lead" valore={formatCount(tot.lead)} adesso={tot.lead} prima={tot.lead_prec} />
-          <Numero titolo="Appuntamenti" valore={formatCount(tot.appuntamenti)} nota={`${formatCount(tot.ferme)} lead fermi da 48 ore`} />
+          <Numero titolo="Appuntamenti" valore={formatCount(tot.appuntamenti)} nota={`${formatCount(tot.ferme)} lead senza risposta`} />
           <Numero titolo="Vendite" valore={formatCurrency(tot.valore_vendite)} adesso={tot.valore_vendite} prima={tot.valore_vendite_prec} nota={`${formatCount(tot.vendite)} chiuse`} />
           <Numero titolo="Spesa pubblicitaria" valore={ix.spesa > 0 ? formatCurrency(ix.spesa) : "—"} nota={ix.spesa > 0 ? `su ${tot.clienti} clienti` : "Nessuna spesa registrata"} />
           <Numero titolo="Ritorno sulla spesa" valore={tot.ritorno === null ? "—" : `${tot.ritorno.toFixed(1).replace(".", ",")}×`} nota="Tutto il venduto diviso spesa" />
         </div>
+
+        {scadute.length > 0 && <p className="text-sm"><Link to="/agenzia/attivita" className="font-medium underline underline-offset-2">{scadute.length === 1 ? "1 attività da fare oggi o in ritardo" : `${formatCount(scadute.length)} attività da fare oggi o in ritardo`}</Link></p>}
 
         <section aria-labelledby="agenzia-clienti" className="rounded-xl border bg-card">
           <div className="flex flex-wrap items-center gap-2 border-b p-3 sm:p-4">
@@ -87,18 +103,19 @@ export default function AgenziaClienti() {
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input type="search" aria-label="Cerca cliente" placeholder="Cerca cliente" className="pl-9" value={cerca} onChange={(e) => cambia("q", e.target.value)} />
             </div>
+            {io && (schede.data ?? []).some((s) => s.referente_id) && <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={miei} onChange={(e) => cambia("seguiti", e.target.checked ? "io" : "")} /> Solo i miei</label>}
             <select aria-label="Ordina per" value={ordine} onChange={(e) => cambia("ordine", e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">
               {ORDINI.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
-          {clienti.length === 0 && <p className="p-5 text-sm">Nessun cliente con questo nome.</p>}
+          {clienti.length === 0 && <p className="p-5 text-sm">{miei && !cerca ? "Nessun cliente è affidato a te." : "Nessun cliente con questo nome."}</p>}
           <ul className="divide-y">
             {clienti.map((c) => {
               const delta = variazione(c.lead, c.lead_prec);
               return (
                 <li key={c.company_id} className="space-y-2.5 p-3 sm:p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="min-w-0 break-words text-sm font-semibold">{c.nome}{c.propria && <span className="font-normal text-muted-foreground"> · la tua azienda</span>}{c.citta && <span className="font-normal text-muted-foreground"> · {c.citta}</span>}</h3>
+                    <h3 className="min-w-0 break-words text-sm font-semibold">{c.nome}{c.propria && <span className="font-normal text-muted-foreground"> · la tua azienda</span>}{c.citta && <span className="font-normal text-muted-foreground"> · {c.citta}</span>}{c.scheda?.referente && <span className="font-normal text-muted-foreground"> · lo segue {c.scheda.referente}</span>}</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {c.livello === "completo" && <Button asChild size="sm" variant="outline"><Link aria-label={`Report di ${c.nome}`} to={`/agenzia/clienti/${c.company_id}?periodo=${periodo}`}>Report</Link></Button>}
                       {c.livello !== "senza_permesso" && <Button size="sm" disabled={inApertura !== null} aria-label={`Apri il marketing di ${c.nome}`} onClick={() => void apri(c.company_id, "/azienda/marketing")}>{inApertura === c.company_id ? "Apertura…" : "Apri marketing"}</Button>}
@@ -114,8 +131,12 @@ export default function AgenziaClienti() {
                         ))}
                       </dl>
                       {c.avvisi.length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                        {c.avvisi.map((a) => <button type="button" key={a.testo} disabled={inApertura !== null} onClick={() => void apri(c.company_id, a.pagina)}
-                          className={cn("text-left font-medium hover:underline", a.grave ? "text-red-700 dark:text-red-300" : "text-amber-800 dark:text-amber-300")}>{a.grave ? "Urgente: " : ""}{a.testo}</button>)}
+                        {c.avvisi.map((a) => {
+                          const stile = cn("py-1 text-left font-medium hover:underline", a.grave ? "text-red-700 dark:text-red-300" : "text-amber-800 dark:text-amber-300");
+                          const testo = `${a.grave ? "Urgente: " : ""}${a.testo}`;
+                          return a.pagina.startsWith("/agenzia") ? <Link key={a.testo} className={stile} to={a.pagina.startsWith("/agenzia/lead") ? `${a.pagina}&periodo=${periodo}` : a.pagina}>{testo}</Link>
+                            : <button type="button" key={a.testo} disabled={inApertura !== null} onClick={() => void apri(c.company_id, a.pagina)} className={stile}>{testo}</button>;
+                        })}
                       </div>}
                     </>}
                 </li>
