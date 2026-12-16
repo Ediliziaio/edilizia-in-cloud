@@ -2,7 +2,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { useFattureFornitoreContestuali } from "@/hooks/useFattureFornitoreContestuali";
+import { perimetroSaldi, useFattureFornitoreContestuali } from "@/hooks/useFattureFornitoreContestuali";
 
 const stato = vi.hoisted(() => ({ chiamate: [] as Array<{ tipo: string; azienda?: string; ids?: string[]; filtro?: string }>, errore: false, erroreSaldi: false }));
 vi.mock("@/integrations/supabase/client", () => {
@@ -15,6 +15,7 @@ vi.mock("@/integrations/supabase/client", () => {
       or: (valore: string) => { filtro = valore; return q; },
       in: (_campo: string, valori: string[]) => { ids = valori; return q; },
       order: () => q,
+      abortSignal: () => q,
       range: async (da: number, a: number): Promise<{ data: unknown[] | null; error: Error | null }> => {
         stato.chiamate.push({ tipo, azienda, ids, filtro });
         if (stato.errore && tipo === "scadenzario") return { data: null, error: new Error("Scadenzario non disponibile") };
@@ -65,4 +66,16 @@ it("mostra un errore quando il servizio dei saldi non è disponibile", async () 
   const { result } = renderHook(() => useFattureFornitoreContestuali({ companyId: azienda, fatturaId: "F0", supplierId: fornitore, enabled: true }), { wrapper });
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current.data).toBeUndefined();
+});
+
+it("limita saldi per anno certo e documento senza perdere date nulle o anni diversi", () => {
+  const a = { id: "a", data_fattura: "2026-01-01" };
+  const b = { id: "b", data_fattura: "2025-12-31" };
+  expect(perimetroSaldi([a])).toEqual({ anno: 2026, ids: ["a"] });
+  expect(perimetroSaldi([a, b])).toEqual({ anno: null, ids: ["a", "b"] });
+  for (const data_fattura of [null, "9999-12-31", "2026-02-31"]) {
+    expect(perimetroSaldi([a, { ...b, data_fattura }]).anno).toBeNull();
+  }
+  expect(perimetroSaldi(Array(100).fill(a)).ids).toHaveLength(100);
+  expect(perimetroSaldi(Array(101).fill(a))).toEqual({ anno: 2026, ids: null });
 });
