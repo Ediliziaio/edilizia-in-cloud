@@ -257,6 +257,8 @@ const AgenziaClienti = lazy(() => import("@/pages/agenzia/AgenziaClienti"));
 const AgenziaCliente = lazy(() => import("@/pages/agenzia/AgenziaCliente"));
 const AgenziaLead = lazy(() => import("@/pages/agenzia/AgenziaLead"));
 const AgenziaCampagne = lazy(() => import("@/pages/agenzia/AgenziaCampagne"));
+const AgenziaCommerciale = lazy(() => import("@/pages/agenzia/AgenziaCommerciale"));
+const AgenziaCollegamenti = lazy(() => import("@/pages/agenzia/AgenziaCollegamenti"));
 const AgenziaObiettivi = lazy(() => import("@/pages/agenzia/AgenziaObiettivi"));
 const AgenziaReport = lazy(() => import("@/pages/agenzia/AgenziaReport"));
 const AgenziaReportSalvato = lazy(() => import("@/pages/agenzia/AgenziaReportSalvato"));
@@ -892,6 +894,8 @@ const Gestionale = () => (
                 <Route path="clienti/:companyId" element={<AgenziaCliente />} />
                 <Route path="lead" element={<AgenziaLead />} />
                 <Route path="campagne" element={<AgenziaCampagne />} />
+                <Route path="commerciale" element={<AgenziaCommerciale />} />
+                <Route path="collegamenti" element={<AgenziaCollegamenti />} />
                 <Route path="obiettivi" element={<AgenziaObiettivi />} />
                 <Route path="report" element={<AgenziaReport />} />
                 <Route path="report/:reportId" element={<AgenziaReportSalvato />} />

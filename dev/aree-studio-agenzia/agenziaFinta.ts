@@ -44,6 +44,27 @@ const CAMPAGNE: [string, string, string, boolean, number, number, number, number
 ];
 const campagne = () => CAMPAGNE.map(([company_id, campagna, canale, notorieta, l, lp, vendite, valore, spesa, spesa_prec], i) => ({ company_id, azienda: nome(company_id), chiave: `c${i}`, campagna, canale, notorieta, lead: l, lead_prec: lp, vendite, valore, spesa, spesa_prec, ultima_spesa: spesa ? fra(i === 8 ? -6 : 0) : null }));
 
+// azienda, nome, nuove, convertite, vinte, perse, aperte, ferme, venduto, in trattativa, appuntamenti, effettuati, non presentati, senza esito
+const VENDITORI: [string, string | null, ...number[]][] = [
+  ["az-0", "Carlo Venditore", 26, 3, 4, 7, 14, 3, 58400, 212000, 12, 9, 1, 2], ["az-0", "Silvia Commerciale", 19, 2, 2, 9, 11, 5, 28000, 148500, 8, 5, 2, 1], ["az-0", null, 7, 0, 0, 0, 6, 6, 0, 41000, 0, 0, 0, 0],
+  ["az-1", "Roberta Infissi", 24, 2, 3, 5, 18, 2, 31250, 96400, 9, 1, 0, 7], ["az-2", "Nicola Impianti", 11, 1, 1, 13, 12, 8, 7800, 54000, 4, 2, 2, 0],
+];
+const venditori = () => VENDITORI.map(([company_id, chi, ...n], i) => ({ company_id, azienda: nome(company_id), venditore_id: chi ? `v${i}` : null, nome: chi, nuove: n[0], convertite: n[1], vinte: n[2], perse: n[3], aperte: n[4], ferme: n[5],
+  venduto: n[6], in_trattativa: n[7], giorni_vinte: n[2] * 34, appuntamenti: n[8], effettuati: n[9], non_presentati: n[10], senza_esito: n[11] }));
+const commerciale = (solo?: string) => ({
+  venditori: venditori().filter((v) => !solo || v.company_id === solo),
+  fasi: AZIENDE.slice(0, 3).flatMap((a, i) => (["Nuovo lead", "Contattato", "Sopralluogo fissato", "Preventivo inviato"] as const).map((fase, j) => ({ company_id: a.company_id, pipeline: "Vendita", fase, n: [[12, 8, 5, 6], [5, 4, 3, 6], [6, 3, 1, 2]][i][j], ferme: [[6, 4, 1, 3], [0, 1, 0, 1], [5, 2, 0, 1]][i][j], valore: [0, 42000, 96000, 180000][j] }))).filter((f) => !solo || f.company_id === solo),
+  motivi: ([["az-0", "prezzo", 6], ["az-0", "nessuna_risposta", 5], ["az-0", "Fuori zona", 3], ["az-0", null, 2], ["az-1", "concorrente", 3], ["az-1", "prezzo", 2], ["az-2", "nessuna_risposta", 9], ["az-2", null, 4]] as const).map(([company_id, motivo, n]) => ({ company_id, motivo, n })).filter((m) => !solo || m.company_id === solo),
+  prima: [{ company_id: "az-0", nuove: 44, vinte: 5, perse: 13, venduto: 61000, appuntamenti: 18 }, { company_id: "az-1", nuove: 30, vinte: 4, perse: 6, venduto: 44000, appuntamenti: 10 }, { company_id: "az-2", nuove: 20, vinte: 4, perse: 8, venduto: 7000, appuntamenti: 7 }],
+});
+const conto = (id: string, n: string, spesa_30: number | null, quando: number | null, stato = "1") => ({ id: `act_${id}`, nome: n, valuta: "EUR", stato, spesa_30, ultima_spesa: quando === null ? null : fra(quando), aggiornato: fa(5) });
+const collegamenti = () => [
+  { company_id: "az-0", azienda: nome("az-0"), meta: { stato: "connected", salute: "ok", ultimo_ok: fa(2) }, google: { stato: "connected", account: "Edil Nord Esempio", ultimo_ok: fa(6), errore: false }, account: [conto("100000000000001", "Edil Nord — Lead", 1660.5, 0), conto("100000000000002", "Edil Nord — Marchio", 180, -4)], account_non_scelti: 3, pagine: [{ nome: "Edil Nord Esempio", business: "Edil Nord Business" }], moduli: 4, ultimo_lead_meta: fa(3) },
+  { company_id: "az-1", azienda: nome("az-1"), meta: { stato: "connected", salute: "ok", ultimo_ok: fa(2) }, google: null, account: [conto("100000000000003", "Serramenti Prova", 620, -1, "3")], account_non_scelti: 0, pagine: [{ nome: "Serramenti Prova", business: null }], moduli: 2, ultimo_lead_meta: fa(30) },
+  { company_id: "az-2", azienda: nome("az-2"), meta: { stato: "token_expired", salute: "critical", ultimo_ok: fa(90) }, google: { stato: "needs_customer_selection", account: null, ultimo_ok: null, errore: false }, account: [conto("100000000000004", "Impianti Demo", 910, -3)], account_non_scelti: 1, pagine: [{ nome: "Impianti Demo", business: null }], moduli: 1, ultimo_lead_meta: fa(80) },
+  { company_id: "az-3", azienda: nome("az-3"), meta: null, google: null, account: [], account_non_scelti: 0, pagine: [], moduli: 0, ultimo_lead_meta: null },
+];
+
 const schede: Riga[] = AZIENDE.map((a, i) => ({ company_id: a.company_id, azienda: a.nome, obiettivo_mese: i === 3 ? null : fra(-40).slice(0, 8) + "01", lead: [90, 40, 60, null][i], costo_lead: [30, 18, 25, null][i], budget: [2000, 900, 1800, null][i], vendite: [8, null, 4, null][i],
   referente_id: ["demo", "demo", "p2", null][i], referente: ["Giulia Esempio", "Giulia Esempio", "Marco Prova", null][i], note: i === 0 ? "Vuole i lead solo entro 40 km. Chiamata fissa il primo lunedì del mese." : null }));
 const attivita: Riga[] = ([["az-2", "Rifare il collegamento Meta", -3, "mai", "p2"], ["az-0", "Report mensile", 0, "mese", "demo"], ["az-0", "Nuove foto per la campagna ristrutturazioni", 3, "mai", "p2"], ["az-1", "Proporre la campagna persiane di primavera", 25, "mai", "demo"], ["az-3", "Sentire il titolare: lead fermi da settimane", null, "mai", null]] as const)
@@ -59,10 +80,10 @@ export function risposteAgenzia(clienti: (dal: string, al: string) => Riga[]): R
     const prima = { ...clienti(iso(d), iso(f)).find((c) => c.company_id === a.p_azienda)!, lead: np, vendite: cliente.vendite_prec, valore_vendite: cliente.valore_vendite_prec, appuntamenti: Math.round(np * 0.25), spesa_meta: Number(cliente.spesa_meta) * 0.9 };
     const imbuto = (x: number, v: number) => ({ lead: x, contattati: Math.round(x * 0.82), appuntamenti: Math.round(x * 0.3), preventivi: Math.round(x * 0.22), vendite: v, persi: Math.round(x * 0.2) });
     const s = schede.find((x) => x.company_id === a.p_azienda);
-    return { cliente, prima, imbuto: imbuto(n, Number(cliente.vendite) - (n > 5 ? 1 : 0)), imbuto_prima: imbuto(np, Number(cliente.vendite_prec)), campagne: campagne().filter((c) => c.company_id === a.p_azienda), obiettivi: a.p_dal.slice(0, 7) === a.p_al.slice(0, 7) && s?.obiettivo_mese ? s : null };
+    return { cliente, prima, imbuto: imbuto(n, Number(cliente.vendite) - (n > 5 ? 1 : 0)), imbuto_prima: imbuto(np, Number(cliente.vendite_prec)), campagne: campagne().filter((c) => c.company_id === a.p_azienda), commerciale: commerciale(a.p_azienda), obiettivi: a.p_dal.slice(0, 7) === a.p_al.slice(0, 7) && s?.obiettivo_mese ? s : null };
   };
   return {
-    agenzia_lead: lead, agenzia_campagne_clienti: campagne, agenzia_schede: () => schede.map((s) => ({ ...s })), agenzia_persone: () => PERSONE, agenzia_report_dati: dati, agenzia_marchio: () => [marchio],
+    agenzia_lead: lead, agenzia_campagne_clienti: campagne, agenzia_commerciale: () => commerciale(), agenzia_collegamenti: collegamenti, agenzia_schede: () => schede.map((s) => ({ ...s })), agenzia_persone: () => PERSONE, agenzia_report_dati: dati, agenzia_marchio: () => [marchio],
     agenzia_scheda_salva: (a) => { Object.assign(schede.find((s) => s.company_id === a.p_azienda)!, { obiettivo_mese: a.p_mese, lead: a.p_lead, costo_lead: a.p_costo_lead, budget: a.p_budget, vendite: a.p_vendite, referente_id: a.p_referente, referente: persona(a.p_referente), note: a.p_note || null }); },
     agenzia_attivita_elenco: (a) => attivita.filter((t) => (t.fatta_il !== null) === !!a.p_fatte).map((t) => ({ ...t })),
     agenzia_attivita_salva: (a) => {

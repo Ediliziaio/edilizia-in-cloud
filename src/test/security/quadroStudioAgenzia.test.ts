@@ -20,11 +20,13 @@ beforeAll(async () => {
   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid', true), '')::uuid$$;
   create table profiles(id uuid primary key, company_id uuid, is_blocked boolean);
   create function utente_bloccato() returns boolean language sql stable security definer as $$select coalesce((select is_blocked from public.profiles where id=auth.uid()),false)$$;
+  create table staff_permissions(user_id uuid, company_id uuid, only_assigned boolean);
   create table companies(id uuid primary key, name text, logo_url text, legal_city text, is_platform_admin_company boolean);
   create table accountant_firms(id uuid, status text);
   create table accountant_firm_members(firm_id uuid, user_id uuid, role text, status text);
   create table accountant_company_access(firm_id uuid, company_id uuid, status text);
   create table multi_company_access(user_id uuid, company_id uuid, access_role text, status text, expires_at timestamptz);
+  create function e_amministratore_di(p uuid) returns boolean language sql stable security definer as $$select exists(select 1 from public.multi_company_access m where m.user_id=auth.uid() and m.company_id=p and m.access_role='company_admin' and m.status='active')$$;
   create table permessi_test(user_id uuid, company_id uuid, permesso text);
   create table ristrette_test(company_id uuid);
   create function has_permission_for_company(_user_id uuid,_permission text,_company_id uuid) returns boolean language sql stable as

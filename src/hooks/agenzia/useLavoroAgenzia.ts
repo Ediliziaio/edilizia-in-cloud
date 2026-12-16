@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
+import type { Collegamento, DatiCommerciale } from "@/lib/agenzia/commerciale";
 import type { AttivitaAgenzia, CampagnaClienti, DatiReport, Marchio, PaginaLead, PersonaAgenzia, ReportSalvato, SchedaCliente } from "@/lib/agenzia/lavoro";
 
 // Le funzioni agenzia_* non sono ancora nei tipi generati dal database.
@@ -27,6 +28,8 @@ export const useLeadAgenzia = (f: FiltriLead, limite: number, salta: number) => 
 export const leggiLead = (f: FiltriLead, limite: number) => chiama<PaginaLead>("agenzia_lead", argomentiLead(f, limite, 0));
 
 export const useCampagneClienti = (dal: string, al: string) => useLettura<CampagnaClienti[]>([dal, al], "agenzia_campagne_clienti", { p_dal: dal, p_al: al });
+export const useCommerciale = (dal: string, al: string) => useLettura<DatiCommerciale>([dal, al], "agenzia_commerciale", { p_dal: dal, p_al: al }, { tieni: true });
+export const useCollegamenti = () => useLettura<Collegamento[]>([], "agenzia_collegamenti");
 export const useSchedeClienti = (mese: string) => useLettura<SchedaCliente[]>([mese], "agenzia_schede", { p_mese: mese });
 export const usePersoneAgenzia = () => useLettura<PersonaAgenzia[]>([], "agenzia_persone");
 export const useAttivitaAgenzia = (fatte = false) => useLettura<AttivitaAgenzia[]>([fatte], "agenzia_attivita_elenco", { p_fatte: fatte });

@@ -1,4 +1,5 @@
 /** Il lavoro quotidiano dell'agenzia: lead, campagne, obiettivi, report, attività. Modulo puro. */
+import type { DatiCommerciale } from "@/lib/agenzia/commerciale";
 import { indici, type CampagnaAgenzia, type ClienteAgenzia } from "@/lib/agenzia/riepilogo";
 import { formatCurrency } from "@/lib/formatters";
 import { PERIODI, dataBreve, giornoIso, intervalloPeriodo, variazione, type PeriodoReport } from "@/lib/periodoReport";
@@ -142,7 +143,7 @@ export function avanzamento(c: Numeri, o: Obiettivi, dal: string, al: string): M
 
 // ─── Report ─────────────────────────────────────────────────────────────────
 export interface Imbuto { lead: number; contattati: number; appuntamenti: number; preventivi: number; vendite: number; persi: number }
-export interface DatiReport { cliente: ClienteAgenzia; prima: ClienteAgenzia; imbuto: Imbuto; imbuto_prima: Imbuto; campagne: CampagnaAgenzia[]; obiettivi: Obiettivi | null }
+export interface DatiReport { cliente: ClienteAgenzia; prima: ClienteAgenzia; imbuto: Imbuto; imbuto_prima: Imbuto; campagne: CampagnaAgenzia[]; obiettivi: Obiettivi | null; /** I report salvati prima di questa sezione non ce l’hanno. */ commerciale?: DatiCommerciale }
 export interface ReportSalvato { id: string; company_id: string; azienda: string; dal: string; al: string; commento: string; salvato_il: string; salvato_da: string | null; lead: number; vendite: number; valore: number }
 export interface Marchio { nome: string; contatti: string | null; logo: string | null; salvato: boolean }
 

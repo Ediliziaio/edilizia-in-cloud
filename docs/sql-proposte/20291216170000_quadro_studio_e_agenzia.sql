@@ -135,6 +135,9 @@ BEGIN
     IF public.has_permission_for_company(v_uid, v_permesso, p_company) THEN v_ok := true; EXIT; END IF;
   END LOOP;
   IF NOT v_ok THEN RETURN 'senza_permesso'; END IF;
+  -- «Vede solo i propri»: come solo_assegnati_attivo(), ma per l'azienda chiesta e non per quella aperta.
+  IF NOT public.e_amministratore_di(p_company) AND EXISTS (SELECT 1 FROM public.staff_permissions sp
+       WHERE sp.user_id = v_uid AND sp.company_id = p_company AND sp.only_assigned) THEN RETURN 'limitato'; END IF;
   IF private.commercial_rpc_restricted(p_company, ARRAY[]::uuid[]) THEN RETURN 'limitato'; END IF;
   RETURN 'completo';
 END;

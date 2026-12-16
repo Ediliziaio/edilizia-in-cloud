@@ -1,9 +1,11 @@
 /** Il report di un cliente: lo stesso sullo schermo, in stampa e nello storico. Riceve i numeri, non li chiede. */
 import { Avanzamento } from "@/components/agenzia/Avanzamento";
+import { FasiAperte, MotiviPerdita, TabellaVenditori } from "@/components/agenzia/Commerciale";
 import { BENE, GRAVE } from "@/components/agenzia/comuni";
 import { LeadAlGiorno } from "@/components/piu-aziende/LeadAlGiorno";
 import { Numero } from "@/components/piu-aziende/Numero";
 import { avanzamento, confronti, costoLead, nomePeriodo, passiImbuto, type DatiReport, type Marchio } from "@/lib/agenzia/lavoro";
+import { pct as pctCommerciale, somma, tassi } from "@/lib/agenzia/commerciale";
 import { indici } from "@/lib/agenzia/riepilogo";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { dataBreve, giornoIso } from "@/lib/periodoReport";
@@ -79,6 +81,15 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
           ))}</ul>
         </section>
       </div>
+
+      {dati.commerciale && dati.commerciale.venditori.length > 0 && <>
+        <section aria-labelledby="report-commerciale" className="rounded-xl border bg-card">
+          <h2 id="report-commerciale" className="break-after-avoid border-b p-3 text-sm font-semibold sm:p-4">Commerciale</h2>
+          <p className="break-after-avoid px-3 pt-3 text-sm sm:px-4">{(() => { const t = tassi(somma(dati.commerciale.venditori)); return `Tasso di conversione ${pctCommerciale(t.conversione)}, tasso di chiusura ${pctCommerciale(t.chiusura)}${t.giorni !== null ? `, in media ${Math.round(t.giorni)} giorni per chiudere` : ""}.`; })()}</p>
+          <TabellaVenditori righe={dati.commerciale.venditori} />
+        </section>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-3"><FasiAperte fasi={dati.commerciale.fasi} /><MotiviPerdita motivi={dati.commerciale.motivi} /></div>
+      </>}
 
       <section aria-labelledby="report-campagne" className="rounded-xl border bg-card">
         <h2 id="report-campagne" className="break-after-avoid border-b p-3 text-sm font-semibold sm:p-4">Campagne</h2>

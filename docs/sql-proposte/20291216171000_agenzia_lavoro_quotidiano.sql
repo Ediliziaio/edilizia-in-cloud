@@ -302,6 +302,140 @@ AS $function$
     'vendite', count(*) FILTER (WHERE l.stato = 'vinto'), 'persi', count(*) FILTER (WHERE l.stato = 'perso')) FROM l;
 $function$;
 
+-- ─── Commerciale: opportunità, appuntamenti, venditori ────────────────────
+-- Le regole sono quelle di Reportistica → Venditori (vendite_opportunita e
+-- vendite_appuntamenti): l'agenzia e il cliente devono leggere lo stesso numero.
+--   chiusura    vinte / (vinte + perse) del periodo; le scartate non contano
+--   conversione opportunità nate nel periodo e già vinte / nate nel periodo
+--   ferma       aperta senza movimento oltre la soglia della sua fase (14 giorni se manca)
+--   venditore nullo = nessuno se ne occupa: si mostra, non si nasconde.
+-- Le aziende le passa solo chi le ha già controllate.
+CREATE OR REPLACE FUNCTION private.agenzia_commerciale_dati(p_aziende uuid[], p_dal date, p_al date)
+RETURNS jsonb
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  WITH az AS (SELECT a.cid, c.name AS azienda FROM unnest(p_aziende) AS a(cid) JOIN public.companies c ON c.id = a.cid),
+  opp AS MATERIALIZED (
+    SELECT az.cid, v.*, (v.aperta AND greatest(o.last_activity_at, o.stage_changed_at, o.created_at)
+                          < now() - make_interval(days => coalesce(s.stalled_threshold_days, 14))) AS ferma
+      FROM az CROSS JOIN LATERAL public.vendite_opportunita(az.cid, p_dal, p_al) v
+      JOIN public.marketing_opportunities o ON o.id = v.id
+      LEFT JOIN public.marketing_pipeline_stages s ON s.id = v.stage_id
+     WHERE v.aperta OR v.creata OR v.vinta OR v.persa
+  ),
+  app AS MATERIALIZED (
+    SELECT az.cid, x.* FROM az CROSS JOIN LATERAL public.vendite_appuntamenti(az.cid, p_dal, p_al) x
+  ),
+  chi AS (SELECT o.cid, o.venditore FROM opp o UNION SELECT a.cid, a.venditore FROM app a),
+  ov AS (
+    SELECT o.cid, o.venditore, count(*) FILTER (WHERE o.creata) AS nuove, count(*) FILTER (WHERE o.creata AND o.stato = 'won') AS convertite,
+           count(*) FILTER (WHERE o.vinta) AS vinte, count(*) FILTER (WHERE o.persa) AS perse, count(*) FILTER (WHERE o.aperta) AS aperte,
+           count(*) FILTER (WHERE o.ferma) AS ferme, coalesce(sum(o.valore) FILTER (WHERE o.vinta), 0) AS venduto,
+           coalesce(sum(o.valore) FILTER (WHERE o.aperta), 0) AS in_trattativa, coalesce(sum(o.giorni_ciclo) FILTER (WHERE o.vinta), 0) AS giorni_vinte
+      FROM opp o GROUP BY o.cid, o.venditore
+  ),
+  av AS (
+    SELECT a.cid, a.venditore, count(*) AS appuntamenti, count(*) FILTER (WHERE a.effettuato) AS effettuati,
+           count(*) FILTER (WHERE a.no_show) AS non_presentati, count(*) FILTER (WHERE a.senza_esito) AS senza_esito
+      FROM app a GROUP BY a.cid, a.venditore
+  ),
+  ven AS (
+    SELECT az.azienda, chi.cid, chi.venditore, coalesce(nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), p.email) AS nome,
+           coalesce(ov.nuove, 0) AS nuove, coalesce(ov.convertite, 0) AS convertite, coalesce(ov.vinte, 0) AS vinte, coalesce(ov.perse, 0) AS perse,
+           coalesce(ov.aperte, 0) AS aperte, coalesce(ov.ferme, 0) AS ferme, coalesce(ov.venduto, 0) AS venduto, coalesce(ov.in_trattativa, 0) AS in_trattativa,
+           coalesce(ov.giorni_vinte, 0) AS giorni_vinte, coalesce(av.appuntamenti, 0) AS appuntamenti, coalesce(av.effettuati, 0) AS effettuati,
+           coalesce(av.non_presentati, 0) AS non_presentati, coalesce(av.senza_esito, 0) AS senza_esito
+      FROM chi JOIN az ON az.cid = chi.cid
+      LEFT JOIN ov ON ov.cid = chi.cid AND ov.venditore IS NOT DISTINCT FROM chi.venditore
+      LEFT JOIN av ON av.cid = chi.cid AND av.venditore IS NOT DISTINCT FROM chi.venditore
+      LEFT JOIN public.profiles p ON p.id = chi.venditore
+  ),
+  fas AS (
+    SELECT o.cid, o.stage_id, count(*) AS n, count(*) FILTER (WHERE o.ferma) AS ferme, sum(o.valore) AS valore FROM opp o WHERE o.aperta GROUP BY o.cid, o.stage_id
+  ),
+  mot AS (
+    SELECT o.cid, coalesce(nullif(btrim(m.lost_reason_category), ''), CASE WHEN m.loss_reason ~ '[[:alnum:]]' THEN left(btrim(m.loss_reason), 80) END,
+                           CASE WHEN m.lost_reason ~ '[[:alnum:]]' THEN left(btrim(m.lost_reason), 80) END) AS motivo, count(*) AS n
+      FROM opp o JOIN public.marketing_opportunities m ON m.id = o.id WHERE o.persa GROUP BY 1, 2
+  )
+  SELECT jsonb_build_object(
+    'venditori', coalesce((SELECT jsonb_agg(jsonb_build_object('company_id', v.cid, 'azienda', v.azienda, 'venditore_id', v.venditore, 'nome', v.nome,
+        'nuove', v.nuove, 'convertite', v.convertite, 'vinte', v.vinte, 'perse', v.perse, 'aperte', v.aperte, 'ferme', v.ferme, 'venduto', v.venduto, 'in_trattativa', v.in_trattativa,
+        'giorni_vinte', v.giorni_vinte, 'appuntamenti', v.appuntamenti, 'effettuati', v.effettuati, 'non_presentati', v.non_presentati, 'senza_esito', v.senza_esito)
+        ORDER BY v.venduto DESC, v.vinte DESC, v.aperte DESC, v.nome) FROM ven v), '[]'),
+    'fasi', coalesce((SELECT jsonb_agg(jsonb_build_object('company_id', f.cid, 'pipeline', k.name, 'fase', s.name, 'n', f.n, 'ferme', f.ferme, 'valore', f.valore)
+        ORDER BY f.cid, k.position, k.name, s.position) FROM fas f LEFT JOIN public.marketing_pipeline_stages s ON s.id = f.stage_id LEFT JOIN public.marketing_pipelines k ON k.id = s.pipeline_id), '[]'),
+    'motivi', coalesce((SELECT jsonb_agg(jsonb_build_object('company_id', m.cid, 'motivo', m.motivo, 'n', m.n) ORDER BY m.n DESC, m.motivo) FROM mot m), '[]'));
+$function$;
+
+-- I totali del periodo prima servono solo per il confronto: niente fasi né motivi.
+CREATE OR REPLACE FUNCTION private.agenzia_commerciale_prima(p_aziende uuid[], p_dal date, p_al date)
+RETURNS jsonb
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT coalesce(jsonb_agg(jsonb_build_object('company_id', a.cid, 'nuove', o.nuove, 'vinte', o.vinte, 'perse', o.perse, 'venduto', o.venduto, 'appuntamenti', x.n)), '[]')
+    FROM unnest(p_aziende) AS a(cid)
+    CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE v.creata) AS nuove, count(*) FILTER (WHERE v.vinta) AS vinte, count(*) FILTER (WHERE v.persa) AS perse,
+                               coalesce(sum(v.valore) FILTER (WHERE v.vinta), 0) AS venduto FROM public.vendite_opportunita(a.cid, p_dal, p_al) v) o
+    CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.vendite_appuntamenti(a.cid, p_dal, p_al)) x;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.agenzia_commerciale(p_dal date, p_al date)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE v_aziende uuid[]; v_giorni integer := p_al - p_dal + 1;
+BEGIN
+  PERFORM private.agenzia_periodo_valido(p_dal, p_al);
+  SELECT coalesce(array_agg(a.cid), '{}') INTO v_aziende FROM private.agenzia_aziende() a WHERE a.livello = 'completo';
+  RETURN private.agenzia_commerciale_dati(v_aziende, p_dal, p_al)
+    || jsonb_build_object('prima', private.agenzia_commerciale_prima(v_aziende, p_dal - v_giorni, p_dal - 1));
+END;
+$function$;
+
+-- ─── Collegamenti: cosa è collegato e se arrivano i dati ───────────────────
+-- Mai un token né l'email di chi ha collegato. Gli account pubblicitari che il cliente
+-- non ha scelto si contano soltanto: possono essere di altre aziende di chi ha collegato.
+CREATE OR REPLACE FUNCTION public.agenzia_collegamenti()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE v_out jsonb; v_oggi date := (now() AT TIME ZONE 'Europe/Rome')::date;
+BEGIN
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'company_id', c.id, 'azienda', c.name,
+    'meta', (SELECT jsonb_build_object('stato', i.status, 'salute', i.health, 'ultimo_ok', i.last_healthy_at) FROM public.integrations i
+              WHERE i.company_id = c.id AND i.provider = 'meta' ORDER BY (i.status = 'connected') DESC, i.updated_at DESC LIMIT 1),
+    'google', (SELECT jsonb_build_object('stato', g.status, 'account', g.customer_descriptive_name, 'ultimo_ok', g.last_sync_at, 'errore', g.last_error IS NOT NULL)
+                 FROM public.google_ads_connections g WHERE g.company_id = c.id ORDER BY (g.status = 'connected') DESC, g.updated_at DESC LIMIT 1),
+    'account', coalesce((SELECT jsonb_agg(jsonb_build_object('id', m.asset_id, 'nome', m.asset_name, 'valuta', m.metadata ->> 'currency',
+        'stato', m.metadata ->> 'account_status', 'spesa_30', s.spesa, 'ultima_spesa', s.ultima, 'aggiornato', s.aggiornato) ORDER BY m.asset_name)
+        FROM public.meta_assets m LEFT JOIN LATERAL (
+          SELECT sum(r.spesa) FILTER (WHERE r.liv = 1) AS spesa, max(r.giorno) FILTER (WHERE r.spesa > 0) AS ultima, max(r.sincronizzato_il) AS aggiornato
+            FROM (SELECT k.giorno, k.spesa, k.sincronizzato_il, dense_rank() OVER (PARTITION BY k.campagna_id, k.giorno ORDER BY
+                           CASE WHEN k.inserzione_id IS NOT NULL THEN 1 WHEN k.gruppo_id IS NOT NULL THEN 2 ELSE 3 END) AS liv
+                    FROM public.mkt_spesa_inserzione k
+                   WHERE k.company_id = c.id AND k.account_esterno_id = m.asset_id AND k.giorno > v_oggi - 30) r) s ON true
+       WHERE m.company_id = c.id AND m.asset_type = 'ad_account' AND m.selected), '[]'),
+    'account_non_scelti', (SELECT count(*) FROM public.meta_assets m WHERE m.company_id = c.id AND m.asset_type = 'ad_account' AND NOT m.selected),
+    'pagine', coalesce((SELECT jsonb_agg(jsonb_build_object('nome', m.asset_name, 'business', m.metadata ->> 'biz_name') ORDER BY m.asset_name)
+        FROM public.meta_assets m WHERE m.company_id = c.id AND m.asset_type = 'page' AND m.selected), '[]'),
+    'moduli', (SELECT count(*) FROM public.meta_lead_forms f WHERE f.company_id = c.id AND f.status = 'active'),
+    'ultimo_lead_meta', (SELECT max(mc.created_at) FROM public.marketing_contacts mc WHERE mc.company_id = c.id AND mc.deleted_at IS NULL AND mc.meta_lead_id IS NOT NULL)
+  ) ORDER BY c.name), '[]') INTO v_out
+    FROM private.agenzia_aziende() a JOIN public.companies c ON c.id = a.cid WHERE a.livello = 'completo';
+  RETURN v_out;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.agenzia_report_dati(p_azienda uuid, p_dal date, p_al date)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -322,6 +456,7 @@ BEGIN
     'prima', (SELECT to_jsonb(r) - 'lead_giorni' FROM public.agenzia_riepilogo_clienti(v_prec, p_dal - 1, p_azienda) r),
     'imbuto', private.agenzia_imbuto(p_azienda, p_dal, p_al), 'imbuto_prima', private.agenzia_imbuto(p_azienda, v_prec, p_dal - 1),
     'campagne', coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM public.agenzia_campagne_cliente(p_azienda, p_dal, p_al) c), '[]'),
+    'commerciale', private.agenzia_commerciale_dati(ARRAY[p_azienda], p_dal, p_al),
     'obiettivi', v_obiettivi) INTO v_out;
   RETURN v_out;
 END;
@@ -541,10 +676,10 @@ DECLARE f record;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS firma, n.nspname AS schema
              FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-            WHERE (n.nspname = 'private' AND p.proname IN ('agenzia_mia', 'agenzia_colleghi', 'agenzia_segue', 'agenzia_imbuto', 'agenzia_report_mio', 'agenzia_attivita_mia'))
+            WHERE (n.nspname = 'private' AND p.proname IN ('agenzia_mia', 'agenzia_colleghi', 'agenzia_segue', 'agenzia_imbuto', 'agenzia_report_mio', 'agenzia_attivita_mia', 'agenzia_commerciale_dati', 'agenzia_commerciale_prima'))
                OR (n.nspname = 'public' AND p.proname IN ('agenzia_persone', 'agenzia_lead', 'agenzia_campagne_clienti', 'agenzia_schede', 'agenzia_scheda_salva',
                    'agenzia_report_dati', 'agenzia_report_salva', 'agenzia_report_elenco', 'agenzia_report_apri', 'agenzia_report_commenta', 'agenzia_report_elimina',
-                   'agenzia_marchio', 'agenzia_marchio_salva', 'agenzia_attivita_elenco', 'agenzia_attivita_salva', 'agenzia_attivita_segna', 'agenzia_attivita_elimina'))
+                   'agenzia_marchio', 'agenzia_marchio_salva', 'agenzia_attivita_elenco', 'agenzia_attivita_salva', 'agenzia_attivita_segna', 'agenzia_attivita_elimina', 'agenzia_commerciale', 'agenzia_collegamenti'))
   LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f.firma);
     IF f.schema = 'public' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', f.firma); END IF;

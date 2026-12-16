@@ -1,7 +1,7 @@
 /** Area agenzia: barra laterale su computer, menu a scomparsa su telefono. Sopra il lavoro su tutti i clienti, sotto gli strumenti di uno. */
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, FileText, ListChecks, LogOut, Megaphone, Menu, Target, UsersRound } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, Building2, FileText, ListChecks, LogOut, Megaphone, Menu, Plug, Target, UsersRound } from "lucide-react";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
 import { GestisciCliente } from "@/components/agenzia/GestisciCliente";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,9 @@ import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 
 const SEZIONI = [
   { a: "/agenzia", nome: "Clienti", icona: Building2 }, { a: "/agenzia/lead", nome: "Lead", icona: UsersRound }, { a: "/agenzia/campagne", nome: "Campagne", icona: Megaphone },
+  { a: "/agenzia/commerciale", nome: "Commerciale", icona: BriefcaseBusiness },
   { a: "/agenzia/obiettivi", nome: "Obiettivi", icona: Target }, { a: "/agenzia/report", nome: "Report", icona: FileText }, { a: "/agenzia/attivita", nome: "Attività", icona: ListChecks },
+  { a: "/agenzia/collegamenti", nome: "Collegamenti", icona: Plug },
 ] as const;
 const VOCE = "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 lg:min-h-9";
 const SPENTA = "text-white/70 hover:bg-white/10 hover:text-white";

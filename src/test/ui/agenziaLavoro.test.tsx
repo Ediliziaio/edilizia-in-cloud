@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AgenziaAttivita from "@/pages/agenzia/AgenziaAttivita";
 import AgenziaCampagne from "@/pages/agenzia/AgenziaCampagne";
+import AgenziaCollegamenti from "@/pages/agenzia/AgenziaCollegamenti";
+import AgenziaCommerciale from "@/pages/agenzia/AgenziaCommerciale";
 import AgenziaLayout from "@/pages/agenzia/AgenziaLayout";
 import AgenziaLead from "@/pages/agenzia/AgenziaLead";
 import AgenziaObiettivi from "@/pages/agenzia/AgenziaObiettivi";
@@ -33,7 +35,7 @@ const dove = () => screen.getByLabelText("dove").textContent;
 function apri(percorso: string) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[percorso]}><Dove /><Routes>
     <Route path="/agenzia" element={<AgenziaLayout />}><Route index element={null} /><Route path="clienti/:companyId" element={null} /><Route path="lead" element={<AgenziaLead />} /><Route path="campagne" element={<AgenziaCampagne />} />
-      <Route path="obiettivi" element={<AgenziaObiettivi />} /><Route path="attivita" element={<AgenziaAttivita />} /></Route>
+      <Route path="commerciale" element={<AgenziaCommerciale />} /><Route path="collegamenti" element={<AgenziaCollegamenti />} /><Route path="obiettivi" element={<AgenziaObiettivi />} /><Route path="attivita" element={<AgenziaAttivita />} /></Route>
     <Route path="*" element={null} />
   </Routes></MemoryRouter></QueryClientProvider>);
 }
@@ -111,4 +113,28 @@ it("prima che il database sia pronto si dice, senza rompere la pagina", async ()
   apri("/agenzia/lead");
   expect(await screen.findByRole("alert", {}, { timeout: 4500 })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Attività" })).toBeTruthy();
+});
+
+const venditore = (x: Riga): Riga => ({ company_id: "a", azienda: "Impresa Alfa", venditore_id: "v", nome: "Vito Vendite", nuove: 10, convertite: 2, vinte: 3, perse: 1, aperte: 4, ferme: 1, venduto: 9000, in_trattativa: 5000, giorni_vinte: 30, appuntamenti: 5, effettuati: 0, non_presentati: 0, senza_esito: 5, ...x });
+it("commerciale: scelto un cliente restano i suoi venditori e le sue opportunità si aprono nella sua azienda", async () => {
+  risposte.agenzia_commerciale = { venditori: [venditore({}), venditore({ company_id: "b", azienda: "Impresa Beta", nome: "Bea Vendite" })], fasi: [], motivi: [{ company_id: "a", motivo: "prezzo", n: 2 }], prima: [] };
+  apri("/agenzia/commerciale");
+  expect((await screen.findAllByText("Bea Vendite")).length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByLabelText("Cliente"), { target: { value: "a" } });
+  expect(await screen.findByText("Prezzo troppo alto")).toBeTruthy();
+  expect(screen.queryByText("Bea Vendite")).toBeNull();
+  expect(screen.getByText("Tasso di conversione").parentElement?.textContent).toContain("20%");
+  expect(screen.getByText("Si presentano").parentElement?.textContent).toContain("—");
+  fireEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "Opportunità" }));
+  await waitFor(() => expect(dove()).toBe("/azienda/marketing/opportunita"));
+  expect(finto.cambia).toHaveBeenCalledWith("a");
+});
+
+it("collegamenti: «Da sistemare» tiene solo chi ha un problema", async () => {
+  const base: Riga = { google: null, account: [{ id: "act_1", nome: "Conto", valuta: "EUR", stato: "1", spesa_30: 10, ultima_spesa: null, aggiornato: null }], account_non_scelti: 0, pagine: [], moduli: 1, ultimo_lead_meta: null };
+  risposte.agenzia_collegamenti = [{ ...base, company_id: "a", azienda: "Impresa Alfa", meta: { stato: "connected", salute: "ok", ultimo_ok: null } }, { ...base, company_id: "b", azienda: "Impresa Beta", meta: { stato: "token_expired", salute: "critical", ultimo_ok: null } }];
+  apri("/agenzia/collegamenti");
+  fireEvent.click(await screen.findByRole("button", { name: /Da sistemare/ }));
+  expect(screen.getByRole("heading", { name: "Impresa Beta" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Impresa Alfa" })).toBeNull();
 });
