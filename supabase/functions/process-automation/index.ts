@@ -598,17 +598,36 @@ async function handleTrigger(supabase: any, body: any) {
 async function processQueue(supabase: any) {
   const now = new Date().toISOString();
 
-  // Fetch up to 50 pending items ready to execute
-  const { data: items, error } = await supabase
+  // Fino a 50 passi da eseguire. I passi fermi (iscrizione in pausa, flusso in
+  // bozza) si ricontrollano in una corsia a parte: ogni 5 minuti tornano
+  // «scaduti» e, mescolati agli altri, 387 passi fermi di un'azienda si
+  // prendevano i 50 posti di ogni giro. Un lead nuovo aspettava tre minuti a
+  // passo, venti prima del WhatsApp (16/12/2026).
+  const { data: daEseguire, error } = await supabase
     .from("automation_queue")
     .select("*")
     .eq("status", "pending")
     .lte("execute_at", now)
+    .or("last_error.is.null,last_error.not.like.*in pausa*")
     .order("execute_at", { ascending: true })
     .limit(50);
-
   if (error) throw error;
-  if (!items || items.length === 0) {
+
+  // Ai fermi vanno i posti avanzati, mai meno di 10: chi riprende un'iscrizione
+  // non deve restare indietro quando la coda è piena.
+  const { data: fermi, error: erroreFermi } = await supabase
+    .from("automation_queue")
+    .select("*")
+    .eq("status", "pending")
+    .lte("execute_at", now)
+    .like("last_error", "%in pausa%")
+    .order("execute_at", { ascending: true })
+    .limit(Math.max(10, 50 - (daEseguire?.length ?? 0)));
+  // I passi fermi non devono poter bloccare quelli da eseguire.
+  if (erroreFermi) console.error("[process-automation] passi in pausa non letti:", erroreFermi);
+
+  const items: any[] = [...new Map([...(daEseguire ?? []), ...(fermi ?? [])].map((i: any) => [i.id, i])).values()];
+  if (items.length === 0) {
     return jsonResponse({ processed: 0 });
   }
 
@@ -2995,7 +3014,10 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           if(sent.error||!sent.data?.id||!sent.data.created_at)return {success:false,error:"Conferma temporale dell’invio Locale non disponibile"};
           return {success:true,output:{...output,sent_at:sent.data.created_at,message_row_id:sent.data.id}};
         }
-        if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:1,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
+        // I primi dieci controlli ogni minuto, poi ogni mezz'ora: chi compila il
+        // modulo di sera aspetta la fascia del mattino, e a un minuto l'uno i 48
+        // rinvii finivano in meno di un'ora chiudendo il flusso in errore.
+        if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:Number(queueItem.context_json?._defer_count??0)<10?1:30,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
         return {success:false,output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
       } catch(e){return {success:false,error:(e as Error).message||"Accodamento WhatsApp Locale non riuscito"};}
     }

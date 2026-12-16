@@ -248,6 +248,15 @@ describe("automation runtime regressions (isolated)", () => {
       expect(mock.calls.filter(q=>q.table==="commercial_automation_resolve_wait")).toHaveLength(1);expect(mock.calls.some(q=>has(q,"insert")||has(q,"update"))).toBe(false);
     });
   });
+  it("i passi in pausa hanno una corsia a parte e non tolgono posti a quelli da eseguire", async () => {
+    const mock = db(q => ({ data: q.table === "automation_queue" && has(q, "or") ? Array.from({ length: 45 }, (_, i) => ({ id: `vero-${i}`, flow_id: "flow", enrollment_id: "e", company_id: "company", context_json: {} })) : [] }));
+    await load("processQueue")(mock);
+    const letture = mock.calls.filter(q => q.table === "automation_queue" && has(q, "select"));
+    expect(letture[0].steps).toContainEqual(["or", "last_error.is.null,last_error.not.like.*in pausa*"]);
+    expect(letture[0].steps).toContainEqual(["limit", 50]);
+    expect(letture[1].steps).toContainEqual(["like", "last_error", "%in pausa%"]);
+    expect(letture[1].steps).toContainEqual(["limit", 10]);
+  });
   it.each(["paused", "removed", "canceled", "completed", "failed", null, "read-error"])("does not execute a queued action when enrollment is %s", async status => {
     const item = { id: "queue", current_node_id: "node", flow_id: "flow", enrollment_id: "enrollment", entity_id: id, entity_type: "contact", company_id: "company", context_json: {} };
     const mock = db(q => {
