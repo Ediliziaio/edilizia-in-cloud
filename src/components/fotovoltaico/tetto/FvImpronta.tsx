@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RasterSolarFv } from "@/lib/fotovoltaico/solarRaster";
 import { improntaSolar } from "./improntaSolar";
 
@@ -12,16 +12,12 @@ export function FvImpronta({
   posizione: { lat: number; lng: number };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [nota, setNota] = useState("");
   const [punto, seleziona] = useState<{ lat: number; lng: number } | null>(
     null,
   );
-  useEffect(() => {
-    if (!canvas.current || !mask.pixel || !mask.valori) return;
-    const ctx = canvas.current.getContext("2d");
-    if (!ctx) return;
-    const { w, h } = mask;
-    ctx.clearRect(0, 0, w, h);
+  const {w,h} = mask;
+  const {r, nota} = useMemo(() => {
+    if (!mask.pixel || !mask.valori) return {r:null, nota:""};
     const a = mask.pixel(rgb.gps(0, 0)),
       b = mask.pixel(rgb.gps(rgb.w, 0)),
       c = mask.pixel(rgb.gps(0, rgb.h));
@@ -35,19 +31,22 @@ export function FvImpronta({
         Math.abs(c.y - h),
       ) > 1
     ) {
-      setNota(
-        "Foto e rilevamento disallineati. Verifica il perimetro manualmente.",
-      );
-      return;
+      return {r:null, nota:"Foto e rilevamento disallineati. Verifica il perimetro manualmente."};
     }
     const p = mask.pixel(punto ?? posizione);
     const r = improntaSolar(mask, p.x, p.y);
     if (!r) {
-      setNota(
-        "Nessuna copertura nel punto selezionato. Tocca il tetto nella foto.",
-      );
-      return;
+      return {r:null, nota:"Nessuna copertura nel punto selezionato. Tocca il tetto nella foto."};
     }
+    return {r, nota: r.bordo
+      ? "Copertura tagliata dal bordo. Verifica l’intero edificio."
+      : Math.round(r.mq) + " m² in pianta · verifica eventuali tetti contigui. La superficie utile dipende da falde e ostacoli."};
+  }, [mask, rgb, posizione, punto, w, h]);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0,0,w,h);
+    if (!r) return;
     const img = ctx.createImageData(w, h);
     r.pixels.forEach((v, i) => {
       if (!v) return;
@@ -59,13 +58,7 @@ export function FvImpronta({
       img.data.set([30, 235, 172, edge ? 255 : 68], 4 * i);
     });
     ctx.putImageData(img, 0, 0);
-    setNota(
-      r.bordo
-        ? "Copertura tagliata dal bordo. Verifica l’intero edificio."
-        : Math.round(r.mq) +
-            " m² in pianta · verifica eventuali tetti contigui. La superficie utile dipende da falde e ostacoli.",
-    );
-  }, [mask, rgb, posizione.lat, posizione.lng, punto]);
+  }, [r,w,h]);
   return (
     <>
       <div

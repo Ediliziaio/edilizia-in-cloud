@@ -72,7 +72,7 @@ import {
   Building2,
   Plus,
   Wallet,
-  Zap, Wrench, CheckCircle2, Eye,
+  CheckCircle2, Eye,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SelezionaCliente } from "@/components/preventivatore/SelezionaCliente";
@@ -160,7 +160,7 @@ import { etichettaAzimut } from "@/lib/fotovoltaico/tetto";
 import type { FvDisegnoPreventivoProps } from "@/components/fotovoltaico/FvDisegnoPreventivo";
 import FvEditorTetto from "@/components/fotovoltaico/tetto/FvEditorTetto";
 import { datiDalDisegno } from "@/lib/fotovoltaico/disegnoPreventivo";
-import { svgDisegnoCommerciale, leggiDisegnoCommerciale, pannelliDaRivedere, type DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { leggiDisegnoCommerciale, pannelliDaRivedere, type DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 
 import { cambiaModalitaProgettazione, preventivoSenzaMappa, validaDatiTettoFv } from "../../../../supabase/functions/_shared/fvModalitaProgettazione";
 import { leggiPiano } from "../../../../supabase/functions/_shared/fvPianoTetto";
@@ -3595,7 +3595,11 @@ export function Step5Configurazione({
   const wattDisegno = data.kit_bundle_id ? data.potenza_kwp*1000/Math.max(1,data.numero_pannelli_scelti) : Number(articoloDisegno?.potenza_w ?? (provaKit && data.numero_pannelli_scelti>0 ? data.potenza_kwp*1000/data.numero_pannelli_scelti : 0));
   const misureCatalogo=misureModulo(articoloDisegno), misureConfermate=disegnoBozza?.modulo??disegnoAttuale?.modulo;
   const moduloDisegno=misureConfermate??misureCatalogo;
-  useEffect(()=>{if(geometriaInAttesa&&wattDisegno>0&&!readOnlyMode){setDisegnoBozza({...geometriaInAttesa,modulo:misureModulo(articoloDisegno)});setGeometriaInAttesa(null);setDisegnoAperto(true);}},[geometriaInAttesa,wattDisegno,articoloDisegno,readOnlyMode]);
+  if (geometriaInAttesa && wattDisegno > 0 && !readOnlyMode) {
+    setDisegnoBozza({...geometriaInAttesa, modulo: misureModulo(articoloDisegno)});
+    setGeometriaInAttesa(null);
+    setDisegnoAperto(true);
+  }
   const problemiDisegno = disegnoBozza ? pannelliDaRivedere(disegnoBozza) : [];
   const posaKitValida = !!disegnoBozza?.pannelli.length && !problemiDisegno.length &&
     disegnoBozza.pannelli.length === data.numero_pannelli_scelti && wattDisegno > 0;
@@ -3670,7 +3674,7 @@ export function Step5Configurazione({
 
   // Configurazione prima del kit: «Rimuovi» la ripristina (prima restavano
   // potenza e accumulo del kit).
-  const primaDelKit = useRef<{
+  const [primaDelKit, setPrimaDelKit] = useState<{
     conDisegno: boolean;
     manodopera_righe: WizardData["manodopera_righe"];
     servizi_righe: WizardData["servizi_righe"];
@@ -3701,7 +3705,7 @@ export function Step5Configurazione({
   };
   const applicaKit = (k: Bundle,quantita?:number) => {
     if (!data.kit_bundle_id) {
-      primaDelKit.current = {
+      setPrimaDelKit({
         conDisegno: !!leggiDisegnoCommerciale(data.layout_overlay),
         manodopera_righe: data.manodopera_righe,
         servizi_righe: data.servizi_righe,
@@ -3710,7 +3714,7 @@ export function Step5Configurazione({
         numero_pannelli_scelti: data.numero_pannelli_scelti,
         con_accumulo: data.con_accumulo,
         capacita_accumulo_kwh: data.capacita_accumulo_kwh,
-      };
+      });
     }
     setDisegnoBozza(null);
     update("kit_bundle_id", k.id);
@@ -3737,7 +3741,7 @@ export function Step5Configurazione({
     update("kit_bundle_id", null);
     update("kit_nome", null);
     update("kit_prezzo", null);
-    const prima = primaDelKit.current;
+    const prima = primaDelKit;
     if (prima) {
       update("potenza_kwp", prima.potenza_kwp);
       update("numero_pannelli_scelti", prima.numero_pannelli_scelti);
@@ -3749,7 +3753,7 @@ export function Step5Configurazione({
       if (prima.conDisegno && preventivoSenzaMappa(data.layout_overlay) && data.layout_overlay.piano_precedente) {
         update("layout_overlay", cambiaModalitaProgettazione(data.layout_overlay, false));
       }
-      primaDelKit.current = null;
+      setPrimaDelKit(null);
     } else {
       // Dopo una ricarica la configurazione di prima non c'è più: la potenza torna moduli × watt, non resta quella del kit.
       update("potenza_kwp", potenzaDaModuli(data.numero_pannelli_scelti, data.pannello_id));
@@ -3972,7 +3976,7 @@ export function Step5Configurazione({
                           {tr("Cambia kit")}
                         </button>
                         <button type="button" onClick={()=>{rimuoviKit();cambiaFase(1)}} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold">
-                          {primaDelKit.current ? tr("Ripristina configurazione manuale") : tr("Passa alla configurazione manuale")}
+                          {primaDelKit ? tr("Ripristina configurazione manuale") : tr("Passa alla configurazione manuale")}
                         </button>
                       </div>
                     )}
