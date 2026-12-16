@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { combinazioneEsatta, fmtEur, leggiImporto } from "@/lib/finance/reconciliationAnalysis";
+import { coincideImporto, combinazioneEsatta, fmtEur, leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CandidatoRipartizione {
@@ -88,10 +88,9 @@ export function RipartizioneMovimento({
   const visibili = useMemo(() => {
     const q = onSearch ? "" : cerca.trim().toLowerCase();
     if (!q) return candidati;
-    const importo = leggiImporto(q);
     return candidati.filter((c) =>
       c.titolo.toLowerCase().includes(q) || (c.sottotitolo ?? "").toLowerCase().includes(q)
-      || (importo !== null && Math.abs(c.residuo - importo) < 0.005));
+      || coincideImporto(q, c.residuo));
   }, [candidati, cerca, onSearch]);
   const elenco = [...scelti.filter(k => !visibili.some(c => c.key === k)).map(k => perChiave.get(k)!).filter(Boolean), ...visibili];
 

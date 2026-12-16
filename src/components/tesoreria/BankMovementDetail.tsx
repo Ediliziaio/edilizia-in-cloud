@@ -1,3 +1,4 @@
+import { coincideImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useCandidatiBanca } from "./useCandidatiBanca";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -256,7 +257,7 @@ function Detail({
   const pos = accreditoPos.data;
   const [ricercaQuote, cercaQuote] = useState("");
   const filtro = ricercaQuote.trim().toLowerCase();
-  const quote = m.links.financial.filter(f => m.links.financial.length <= 5 || !filtro || [f.label, f.note, monetaryQuota(f.amount), ...(f.jobs ?? []).map(j => j.label)]
+  const quote = m.links.financial.filter(f => m.links.financial.length <= 5 || !filtro || coincideImporto(filtro, f.amount) || [f.label, f.note, monetaryQuota(f.amount), ...(f.jobs ?? []).map(j => j.label)]
     .some(v => v?.toLowerCase().includes(filtro)));
   function monetaryQuota(n: unknown) { return money(n, "—", m.currency); }
   const conEsito = !!esito.data && esito.data.natura !== "gia_riconciliato";

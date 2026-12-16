@@ -56,6 +56,7 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await pg.exec(await readFile("supabase/migrations/20291216093000_banca_ricerca_importi.sql", "utf8"));
 }, 30_000);
 beforeEach(async () => {
   await pg.exec(`reset role;select set_config('test.role','service_role',false);select set_config('test.user','${user}',false);select set_config('test.external','false',false);select set_config('test.blocked','false',false);
@@ -291,6 +292,18 @@ describe("registro bancario e ripartizioni reali PostgreSQL", () => {
         ])
       ).count,
     ).toBe(0);
+  });
+  it("trova gli addebiti per importo, conservando i filtri di direzione", async () => {
+    await pg.exec(`reset role; select set_config('test.role','service_role',false); insert into bank_transactions(company_id,account_id,booking_date,amount,currency,transaction_type)
+      values('${company}','${account}','2026-11-11',-1234.50,'EUR','debit'); select set_config('test.role','authenticated',false); set role authenticated;`);
+    const cerca = async (search: string, direction = "all") =>
+      (await rpc<{count: number}>("bank_movimenti_elenco", [company, JSON.stringify({search,direction}),0,50])).count;
+    for (const q of ["1.234,50", "123450", "-1234.50", "€ 1 234,50", "1234,5", "−1.234,50 €"]) {
+      expect(await cerca(q), q).toBe(1);
+    }
+    expect(await cerca("1234.51")).toBe(0);
+    expect(await cerca("1234.50", "credit")).toBe(0);
+    expect(await cerca("1.000")).toBe(1);
   });
   it("totali e conteggio comprendono tutte le pagine e restano separati per valuta", async () => {
     await pg.exec(

@@ -78,6 +78,12 @@ it.each([false, true])(
       );
       await db.exec(patch);
       await db.exec(patch);
+      const workspace = await readFile("supabase/migrations/20290316140000_bank_movimenti_workspace_ripartizioni.sql","utf8");
+      const start = workspace.indexOf("CREATE OR REPLACE FUNCTION public.bank_movimenti_elenco(");
+      await db.exec(workspace.slice(start, workspace.indexOf("END $$;", start) + 7));
+      const ricerca = await readFile("supabase/migrations/20291216093000_banca_ricerca_importi.sql", "utf8");
+      await db.exec(ricerca);
+      await db.exec(ricerca);
       expect(rate(await prima())).toBe(86);
       await db.exec("update rate_fornitori set scadenza='2026-11-02'");
       const a = await prima();
@@ -107,6 +113,20 @@ it.each([false, true])(
       )).rows[0].v;
       expect(pagati).toHaveLength(100);
       expect(await pagina(company, pagati[99].cursore, true)).toHaveLength(5);
+      await db.exec(`update rate_fornitori set importo=1234.50 where importo=1198;
+        insert into prima_nota_entries(company_id,amount,direction,entry_date,description)
+        values('${company}',1234.5,'uscita','2026-10-01','Saldo');`);
+      const cerca = async (term: string, existing: boolean) => (await db.query<{v: Voce[]}>(
+        "select bank_candidati_movimento($1,$2,$3,$4) v",[company,tx,term,existing])).rows[0].v;
+      for (const existing of [false,true]) {
+        for (const q of ["1.234,50","1234.50","1234,5","123450","€ 1 234,50","-1.234,50"]) {
+          expect(await cerca(q,existing), q).toHaveLength(1);
+        }
+        expect(await cerca("1234,51",existing)).toHaveLength(0);
+      }
+      expect(await cerca("1.500",false)).toHaveLength(100);
+      expect(await cerca("Saldo",true)).toHaveLength(1);
+      expect(await cerca("Estranee",false)).toHaveLength(100);
     } finally {
       await db.close();
     }
