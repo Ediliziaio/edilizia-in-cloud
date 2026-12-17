@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Vérifiez le consentement avant toute nouvelle connexion.",
+  "Cronologia tentativi in attesa": "Historique des tentatives en attente",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Tentatives précédentes ou sans banque depuis plus de 24 h. Aucune connexion supprimée.",
+  "Ultimi 365 giorni": "365 derniers jours",
+  "Dati insufficienti per confrontare le date.": "Données insuffisantes pour comparer les dates.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "Au moins 14 jours sans mouvement entre deux écritures. Vérifiez le relevé, cela peut être normal.",
+  "Nessuna pausa interna di almeno 14 giorni.": "Aucun intervalle interne de 14 jours ou plus.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "Fichier sélectionné. Cliquez sur Enregistrer pour le joindre.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "Annulation ou remboursement possible. Vérifiez la facture initiale, les avoirs et le solde avant de saisir un paiement.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "Ri.Ba. groupée possible. Comparez le bordereau aux échéances et vérifiez le total avant rapprochement.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "Aucune mise à jour depuis au moins 24 h. Actualisez les opérations puis vérifiez le consentement si nécessaire.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "Premier import non confirmé. Vérifiez les comptes sélectionnés et actualisez les opérations.",
   "Consigliati": "Recommandés",
   "Impianto sportivo": "Installation sportive",
   "Dati del sito e attività previste.": "Données du site et activités prévues.",

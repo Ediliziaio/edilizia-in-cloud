@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Check existing consent before connecting again.",
+  "Cronologia tentativi in attesa": "Pending attempt history",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Earlier attempts or bank unknown for over 24 hours. No connections removed.",
+  "Ultimi 365 giorni": "Last 365 days",
+  "Dati insufficienti per confrontare le date.": "Insufficient data to compare dates.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "At least 14 days without transactions between entries. Check the statement. Inactivity may be normal.",
+  "Nessuna pausa interna di almeno 14 giorni.": "No internal gaps of 14 days or more.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "File selected. Press Save to attach it.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "Possible reversal or refund. Check the original invoice, credit notes and balance before recording payments.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "Possible grouped Ri.Ba. Check the batch against individual due items and verify the total before matching.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "No updates for 24 hours or more. Refresh transactions and check consent if this persists.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "First import unconfirmed. Check selected accounts and refresh transactions.",
   "Consigliati": "Recommended",
   "Impianto sportivo": "Sports facility",
   "Dati del sito e attività previste.": "Site details and planned activities.",

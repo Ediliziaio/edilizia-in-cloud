@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Comprueba el consentimiento antes de volver a conectar.",
+  "Cronologia tentativi in attesa": "Historial de intentos pendientes",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Intentos anteriores o sin banco desde hace más de 24 horas. No se eliminó ninguna conexión.",
+  "Ultimi 365 giorni": "Últimos 365 días",
+  "Dati insufficienti per confrontare le date.": "Datos insuficientes para comparar fechas.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "Al menos 14 días sin movimientos entre registros. Comprueba el extracto, puede ser inactividad normal.",
+  "Nessuna pausa interna di almeno 14 giorni.": "Sin pausas internas de 14 días o más.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "Archivo seleccionado. Pulsa Guardar para adjuntarlo.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "Posible anulación o reembolso. Revisa la factura original, los abonos y el saldo antes de registrar pagos.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "Posible Ri.Ba. agrupada. Compara la remesa con cada vencimiento y verifica el total antes de conciliar.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "Sin actualizar desde hace al menos 24 horas. Actualiza los movimientos y revisa el consentimiento si persiste.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "Primera importación sin confirmar. Revisa las cuentas y actualiza los movimientos.",
   "Consigliati": "Recomendados",
   "Impianto sportivo": "Instalación deportiva",
   "Dati del sito e attività previste.": "Datos del lugar y actividades previstas.",

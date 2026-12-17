@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "تحقق من الموافقة الحالية قبل إنشاء اتصال جديد.",
+  "Cronologia tentativi in attesa": "سجل المحاولات المعلقة",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "محاولات سابقة أو بدون بنك لأكثر من 24 ساعة. لم يُحذف أي اتصال.",
+  "Ultimi 365 giorni": "آخر 365 يومًا",
+  "Dati insufficienti per confrontare le date.": "بيانات غير كافية لمقارنة التواريخ.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "14 يومًا على الأقل دون معاملات بين قيدين. راجع كشف الحساب فقد يكون هذا طبيعيًا.",
+  "Nessuna pausa interna di almeno 14 giorni.": "لا توجد فترات توقف داخلية تبلغ 14 يومًا أو أكثر.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "تم اختيار الملف. اضغط على حفظ لإرفاقه.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "احتمال إلغاء أو استرداد. تحقق من الفاتورة الأصلية والإشعارات الدائنة والرصيد قبل تسجيل المدفوعات.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "قد تكون Ri.Ba. مجمعة. قارن الكشف بكل استحقاق وتحقق من الإجمالي قبل المطابقة.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "لا تحديث منذ 24 ساعة على الأقل. حدّث المعاملات وتحقق من الموافقة إذا استمرت المشكلة.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "لم يتأكد الاستيراد الأول. تحقق من الحسابات المختارة وحدّث المعاملات.",
   "Consigliati": "مقترحات",
   "Impianto sportivo": "منشأة رياضية",
   "Dati del sito e attività previste.": "بيانات الموقع والأنشطة المقررة.",

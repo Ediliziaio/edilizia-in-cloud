@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Vor einer neuen Verbindung die bestehende Zustimmung prüfen.",
+  "Cronologia tentativi in attesa": "Verlauf ausstehender Versuche",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Frühere Versuche oder seit über 24 Stunden ohne Bank. Keine Verbindung gelöscht.",
+  "Ultimi 365 giorni": "Letzte 365 Tage",
+  "Dati insufficienti per confrontare le date.": "Zu wenige Daten für den Datumsvergleich.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "Mindestens 14 Tage ohne Umsatz zwischen Buchungen. Kontoauszug prüfen, dies kann normal sein.",
+  "Nessuna pausa interna di almeno 14 giorni.": "Keine internen Lücken ab 14 Tagen.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "Datei ausgewählt. Zum Anhängen auf Speichern klicken.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "Mögliches Storno oder Erstattung. Vor Zahlungserfassung Originalrechnung, Gutschriften und Restbetrag prüfen.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "Mögliche Sammel-Ri.Ba. Liste mit einzelnen Fälligkeiten vergleichen und vor Zuordnung Summe prüfen.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "Seit mindestens 24 Stunden kein Update. Umsätze aktualisieren und bei Bedarf Zustimmung prüfen.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "Erster Import unbestätigt. Gewählte Konten prüfen und Umsätze aktualisieren.",
   "Consigliati": "Empfohlen",
   "Impianto sportivo": "Sportanlage",
   "Dati del sito e attività previste.": "Standortdaten und geplante Aktivitäten.",

@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Kontrollo pëlqimin ekzistues para një lidhjeje të re.",
+  "Cronologia tentativi in attesa": "Historiku i përpjekjeve në pritje",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Përpjekje të mëparshme ose pa bankë prej mbi 24 orësh. Asnjë lidhje nuk u fshi.",
+  "Ultimi 365 giorni": "365 ditët e fundit",
+  "Dati insufficienti per confrontare le date.": "Të dhëna të pamjaftueshme për krahasimin e datave.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "Të paktën 14 ditë pa lëvizje mes regjistrimeve. Kontrollo ekstraktin, mund të jetë normale.",
+  "Nessuna pausa interna di almeno 14 giorni.": "Pa ndërprerje të brendshme prej 14 ditësh ose më shumë.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "Skedari u zgjodh. Shtyp Ruaj për ta bashkëngjitur.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "Anulim ose rimbursim i mundshëm. Kontrollo faturën fillestare, notat e kreditit dhe bilancin para regjistrimit të pagesave.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "Ri.Ba. e mundshme e grupuar. Krahaso listën me afatet dhe kontrollo totalin para lidhjes.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "Pa përditësim prej të paktën 24 orësh. Përditëso lëvizjet dhe kontrollo pëlqimin nëse problemi vazhdon.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "Importi i parë i pakonfirmuar. Kontrollo llogaritë dhe përditëso lëvizjet.",
   "Consigliati": "Të rekomanduara",
   "Impianto sportivo": "Objekt sportiv",
   "Dati del sito e attività previste.": "Të dhënat e vendit dhe aktivitetet e planifikuara.",

@@ -2,6 +2,18 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Verifică acordul existent înainte de o nouă conectare.",
+  "Cronologia tentativi in attesa": "Istoricul încercărilor în așteptare",
+  "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Încercări anterioare sau fără bancă de peste 24 de ore. Nu s-a șters nicio conexiune.",
+  "Ultimi 365 giorni": "Ultimele 365 de zile",
+  "Dati insufficienti per confrontare le date.": "Date insuficiente pentru compararea datelor calendaristice.",
+  "Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività.": "Cel puțin 14 zile fără tranzacții între înregistrări. Verifică extrasul, poate fi normal.",
+  "Nessuna pausa interna di almeno 14 giorni.": "Fără pauze interne de minimum 14 zile.",
+  "File selezionato. Premi Salva per allegarlo al documento.": "Fișier selectat. Apasă Salvează pentru a-l atașa.",
+  "Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.": "Posibilă stornare sau rambursare. Verifică factura inițială, notele de credit și soldul înainte de a înregistra plăți.",
+  "Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.": "Posibilă Ri.Ba. cumulată. Compară borderoul cu scadențele și verifică totalul înainte de asociere.",
+  "Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.": "Fără actualizări de minimum 24 de ore. Actualizează tranzacțiile și verifică acordul dacă problema persistă.",
+  "Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.": "Primul import neconfirmat. Verifică conturile selectate și actualizează tranzacțiile.",
   "Consigliati": "Recomandate",
   "Impianto sportivo": "Bază sportivă",
   "Dati del sito e attività previste.": "Date despre amplasament și activitățile planificate.",
