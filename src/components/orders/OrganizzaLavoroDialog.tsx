@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { nomeBreve } from "@/lib/acquisti/fabbisogno";
-import { INTERA_COMMESSA, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
+import { selezionaLavorazione, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
 import type { AperturaSubappalto } from "./SubappaltoLavorazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -33,6 +33,8 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, occupato, onC
   const t = useT();
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [cerca, setCerca] = useState("");
+  const [esteso, estendi] = useState(false);
+  const [indice, mostraIndice] = useState(true);
   const [naviga, setNaviga] = useState(false);
   const [espansione, setEspansione] = useState<Record<string, boolean>>({});
   const corpo = useRef<HTMLDivElement>(null);
@@ -71,18 +73,7 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, occupato, onC
       {guida}
       <Checkbox aria-label={t("Seleziona {nome}", { nome: r.nome })} checked={scelte.has(r.id)} disabled={occupato}
         onCheckedChange={(si) => {
-          const candidati = apertura.ids.filter((id) => {
-            if (id === INTERA_COMMESSA) return false;
-            if (apertura.sezione !== "previsionale") return true;
-            // La ripartizione lavora su ambiti distinti. Selezionare una
-            // voce al posto della fase permette di ripartire fra più voci.
-            if (r.id !== r.faseId) return id !== r.faseId;
-            return albero.find((a) => a.id === id)?.faseId !== r.id;
-          });
-          const ids = r.id === INTERA_COMMESSA
-            ? (si ? [r.id] : [])
-            : si ? [...candidati, r.id] : apertura.ids.filter((id) => id !== r.id);
-          onCambio({ ...apertura, ids });
+          onCambio({ ...apertura, ...selezionaLavorazione(albero, apertura, r, si === true) });
         }} />
       <button type="button" className={cn("min-w-0 flex-1 rounded-sm py-2 text-left text-sm leading-snug",
         apertura.attiva === r.id ? "font-semibold text-primary" : "text-foreground")} disabled={occupato}
@@ -96,17 +87,22 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, occupato, onC
   );
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !occupato) onChiudi(); }}>
-      <DialogContent className="flex h-[min(50rem,90dvh)] max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,96vw)] max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"
+      <DialogContent className={cn("flex w-full flex-col gap-0 overflow-hidden p-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none",
+        esteso ? "h-[100dvh] max-w-none rounded-none sm:max-w-none" : "h-[94dvh] sm:max-w-[min(100rem,96vw)]")}
         onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className="shrink-0 border-b bg-slate-50/70 px-4 py-2.5 pr-14 text-left sm:flex-row sm:items-baseline sm:gap-3 sm:space-y-0">
           <DialogTitle className="text-base">{t("Organizza il lavoro")}</DialogTitle>
           <DialogDescription>{t("{fasi} fasi · {voci} voci", { fasi: albero.filter((r) => r.id === r.faseId).length, voci: albero.filter((r) => r.faseId && r.id !== r.faseId).length })}</DialogDescription>
+          <div className="ml-auto hidden gap-1 md:flex">
+            <Button size="sm" variant="ghost" aria-expanded={indice} onClick={() => mostraIndice(!indice)}>{indice ? t("Nascondi indice") : t("Mostra indice")}</Button>
+            <Button size="sm" variant="outline" aria-pressed={esteso} onClick={() => estendi(!esteso)}>{esteso ? t("Riduci") : t("Schermo intero")}</Button>
+          </div>
         </DialogHeader>
         <Button type="button" variant="ghost" size="sm" className="m-2 justify-start md:hidden" aria-expanded={naviga} onClick={() => setNaviga(!naviga)}>
           <ListTree className="mr-2 h-4 w-4" />{naviga ? t("Torna al dettaglio") : t("Fasi e voci")}
         </Button>
-        <div className="relative flex min-h-0 flex-1 md:pl-56 lg:pl-64">
-          <aside aria-label={t("Fasi e voci")} className={cn("w-full shrink-0 flex-col border-r bg-slate-50/70 dark:bg-muted/30 md:absolute md:inset-y-0 md:left-0 md:w-56 lg:w-64", naviga ? "flex" : "hidden md:flex")}>
+        <div className={cn("relative flex min-h-0 flex-1", indice && "md:pl-56 lg:pl-64")}>
+          <aside aria-label={t("Fasi e voci")} className={cn("w-full shrink-0 flex-col border-r bg-slate-50/70 dark:bg-muted/30 md:absolute md:inset-y-0 md:left-0 md:w-56 lg:w-64", naviga ? "flex" : "hidden", indice ? "md:flex" : "md:hidden")}>
             <div className="shrink-0 border-b border-border/70 p-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -147,13 +143,13 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, occupato, onC
                     aria-label={padre ? t("Voce dopo") : t("Fase dopo")} onClick={() => vai(vicine[posizione + 1])}><ChevronRight size={15} /></Button>
                 </div>}
               </div>
-              <nav aria-label={t("Sezioni lavorazione")} className="flex flex-wrap gap-0.5 sm:flex-nowrap sm:gap-1 sm:overflow-x-auto">
-                {sezioni.map(([id, nome]) => <button key={id} type="button" disabled={occupato}
-                  aria-current={apertura.sezione === id ? "page" : undefined}
-                  onClick={() => onCambio({ ...apertura, sezione: id })}
-                  className={cn("shrink-0 rounded-t-md border-b-2 px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 sm:px-2.5 sm:text-sm",
-                    apertura.sezione === id ? "border-primary bg-primary/5 font-semibold text-primary" : "border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground")}>{nome}</button>)}
-              </nav>
+              <div role="navigation" aria-label={t("Sezioni lavorazione")} className="flex min-h-0 items-center gap-1 overflow-x-auto py-1">
+                {sezioni.map(([id,nome]) => <button key={id} type="button" disabled={occupato}
+                  aria-current={apertura.sezione===id ? "page" : undefined}
+                  onClick={() => onCambio({...apertura,sezione:id})}
+                  className={cn("inline-flex !h-8 !min-h-8 shrink-0 items-center whitespace-nowrap rounded-md !px-2.5 !py-0 text-sm font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                    apertura.sezione===id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>{nome}</button>)}
+              </div>
             </div>
             <div ref={corpo} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4 [scrollbar-gutter:stable]" tabIndex={0}>
               {attiva && titoloAmbito(attiva) !== attiva.nome && <details key={attiva.id} className="mb-3 rounded-lg border px-3 py-2 text-sm">

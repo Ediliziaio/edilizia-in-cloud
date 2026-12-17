@@ -24,8 +24,8 @@ vi.mock("@tanstack/react-query", () => ({
     assegnazioni: [] as never[], ditte: [] as never[], storico: [] as never[], varianti: [] as never[], contratti: [] as never[], schede: [] as never[], sottofasi: [] as never[], senzaSquadra: [] as never[],
   } : [] as never[] }),
 }));
+vi.mock("@/hooks/useAffidamentiCommessa", () => ({ useAffidamentiCommessa: () => ({ data: [] as never[] }), }));
 vi.mock("@/components/orders/AffidaVociDialog", () => ({
-  useAffidamentiCommessa: () => ({ data: [] as never[] }),
   AffidaVociDialog: ({ voci, onChiudi }: { voci: { descrizione: string }[]; onChiudi: () => void }) => (
     <div role="dialog" aria-label="Affidamenti attività">
       {voci.map((v) => <p key={v.descrizione}>{v.descrizione}</p>)}

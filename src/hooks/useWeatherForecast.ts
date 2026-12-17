@@ -66,8 +66,9 @@ export function weatherCodeToLabel(code: number): string {
  * Fetch meteo per una singola location.
  * @param forecastDays — quanti giorni (default 7, max 16 per Open-Meteo)
  */
-export function useWeatherForecast(lat = 45.4654, lng = 9.1859, forecastDays = 7) {
+export function useWeatherForecast(lat = 45.4654, lng = 9.1859, forecastDays = 7, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["weather-forecast", lat, lng, forecastDays],
     // Meteo = API esterna non critica → silent:true evita i toast rumorosi
     // sulle stale refetch failures (vedi QueryCache onError in App.tsx).

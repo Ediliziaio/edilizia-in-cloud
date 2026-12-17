@@ -374,3 +374,54 @@ it("richiede conferma per tutte le fasi e invia una sola operazione", async () =
   fireEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
   expect(elimina).toHaveBeenCalledExactlyOnceWith(["f1", "f2"]);
 });
+
+describe("Modifiche dal cantiere", () => {
+  it("ricalcola il venduto sui metri previsti anche con la virgola", () => {
+    const onSalvaVoce = vi.fn();
+    mostra({ onSalvaVoce, voci: [{ ...voci[0], quantita: 180, importo: 3726 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Modifica quantità di Controparete" }));
+    fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "185,0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva quantità e prezzi" }));
+    expect(onSalvaVoce.mock.calls[0][1]).toMatchObject({ quantita: 185, importo: 3829.5 });
+  });
+
+  it("mantiene il totale fisso senza inviare i costi nascosti", () => {
+    const onSalvaVoce = vi.fn();
+    mostra({ onSalvaVoce, vedeCosti: false });
+    fireEvent.click(screen.getByRole("button", { name: "Modifica quantità di Controparete" }));
+    fireEvent.click(screen.getByLabelText(/Imponibile fisso/));
+    fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "14,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva quantità e prezzi" }));
+    expect(onSalvaVoce.mock.calls[0][1]).toEqual({ quantita: 14.5, unita: "mq" });
+  });
+
+  it("protegge la quantità eseguita e non trasforma il campo vuoto in zero", () => {
+    mostra({ onSalvaVoce: vi.fn(), sottofasiDi: new Map([["f1", [{ ...sottofase, quantita_fatta: 6 }]]]) });
+    fireEvent.click(screen.getByRole("button", { name: "Modifica quantità di Controparete" }));
+    for (const value of ["", "-1", "5,99"]) {
+      fireEvent.change(screen.getByLabelText("Quantità"), { target: { value } });
+      expect(screen.getByRole("button", { name: "Salva quantità e prezzi" })).toBeDisabled();
+    }
+    expect(screen.getByLabelText("Unità di misura")).toBeDisabled();
+  });
+
+  it("riordina separatamente fasi e sottofasi senza cambiare date", () => {
+    const onRiordinaFasi = vi.fn();
+    mostra({ onRiordinaFasi, sottofasiDi: new Map([["f1", [sottofase, { ...sottofase, id: "s2", name: "Posa", position: 1 }]]]) });
+    fireEvent.click(screen.getByRole("button", { name: "Riordina" }));
+    expect(screen.getByRole("button", { name: "Sposta su Murature" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Sposta giù Murature" }));
+    expect(onRiordinaFasi).toHaveBeenCalledExactlyOnceWith(["f2", "f1"]);
+    fireEvent.click(screen.getByText("2 sottofasi"));
+    fireEvent.click(screen.getByRole("button", { name: "Sposta su Posa" }));
+    expect(azioni.onRiordina).toHaveBeenCalledExactlyOnceWith(["s2", "s1"]);
+    expect(azioni.onDateFase).not.toHaveBeenCalled();
+  });
+});
+
+it("mostra l’effetto dell’aumento sulla percentuale già misurata", () => {
+  mostra({ onSalvaVoce: vi.fn(), sottofasiDi: new Map([["f1", [{ ...sottofase, percentuale: 60, quantita_fatta: 6 }]]]) });
+  fireEvent.click(screen.getByRole("button", { name: "Modifica quantità di Controparete" }));
+  fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "12" } });
+  expect(screen.getByText(/Avanzamento dopo la modifica/)).toHaveTextContent("50%");
+});

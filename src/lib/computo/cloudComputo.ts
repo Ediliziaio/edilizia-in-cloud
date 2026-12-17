@@ -1,3 +1,4 @@
+import { pagineArchivio } from "./pagineArchivio";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { progressionePubblica, statoCostoProgressivoSchema } from "@/lib/preventivi/progressioneVoce";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -95,8 +96,7 @@ export async function primoComputoCloudEsistente(companyId: string, ids: string[
 }
 export async function elencaComputiCloud(companyId: string): Promise<RiepilogoComputoCloud[]> {
   verifica(companyId);
-  const { data, error } = await db.from("computo_preventivo_drafts").select("id,title,client_name,items_count,total,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).limit(200);
-  if (error) throw new Error("L'elenco dei computi salvati non si apre adesso.");
+  const data = await pagineArchivio((da,a)=>db.from("computo_preventivo_drafts").select("id,title,client_name,items_count,total,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).order("id").range(da,a));
   const totali = new Map((data ?? []).map(r => [r.id, r.total == null ? null : Number(r.total)]));
   // Il totale si scrive a ogni salvataggio dal 30/10/2026: per i computi salvati prima, e mai
   // più toccati, lo si calcola qui leggendoli interi (pochi, e sempre meno).

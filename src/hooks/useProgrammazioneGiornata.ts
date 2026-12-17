@@ -213,7 +213,7 @@ export function useFasiAssistenze(companyId: string | null, giorno: string, tick
     queryFn: async ({ signal }) => {
       signal.throwIfAborted();
       // I tipi del database saranno rigenerati dopo la migrazione.
-      const db = supabase as any;
+      const db = dbLibero;
       const disponibilita = await db.rpc("programmazione_fasi_servizio_disponibili").setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
       signal.throwIfAborted();
       if (disponibilita.error || disponibilita.data !== true) throw disponibilita.error ?? new Error("Il servizio lavorazioni non è aggiornato.");
@@ -578,7 +578,7 @@ export interface GiornataServer {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dbLibero = supabase as any;
 
-async function leggiProgramma(companyId: string | null, giorno: string, signal?: AbortSignal) {
+export async function leggiProgramma(companyId: string | null, giorno: string, signal?: AbortSignal) {
   function leggi(nome: string) {
     const richiesta = dbLibero.rpc(nome, { p_company_id: companyId, p_giorno: giorno });
     return signal ? richiesta.setHeader("x-azienda-scheda", companyId!).abortSignal(signal) : richiesta;

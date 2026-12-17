@@ -95,7 +95,7 @@ export function valutaFormula(expr: string): number | null {
   let i = 0;
   const peek = () => src[i];
   const numero = (): number | null => {
-    const m = /^\d+(?:[.,]\d+)?/.exec(src.slice(i));
+    const m = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)/.exec(src.slice(i));
     if (!m) return null;
     i += m[0].length;
     return Number(m[0].replace(",", "."));

@@ -52,6 +52,9 @@ export interface ContractExtractFirma {
   pagine: number[];
 }
 export interface ContractExtractItem {
+  /** Indice nell'originale, anche con tariffe duplicate. -1 per le integrazioni manuali. */
+  indice_computo?: number;
+  prezzo_da_confermare?: boolean;
   quantita_da_confermare?: boolean;
   codice?: string | null;
   unita?: string | null;
@@ -225,6 +228,19 @@ export function articoliDalContratto(ex: Pick<ContractExtract, "voci" | "posizio
   };
 }
 
+/** Una sottofase per ogni riga operativa, anche quando il testo è identico. */
+export function fasiComputo(voci: ContractExtractItem[], precedenti: ContractExtractWorkPhase[] = []): ContractExtractWorkPhase[] {
+  const gruppi = new Map<string, ContractExtractWorkPhase>();
+  for (const v of voci) {
+    const nome = v.capitolo?.trim();
+    if (!nome || (!v.quantita && !v.quantita_da_confermare)) continue;
+    const fase = gruppi.get(nome) ?? { nome, giorni: precedenti.find(f => f.nome === nome)?.giorni ?? null, sottofasi: [] as string[] };
+    fase.sottofasi.push(v.descrizione.trim().slice(0,160));
+    gruppi.set(nome, fase);
+  }
+  return [...gruppi.values()];
+}
+
 export function fasiDaCapitoli(voci: ContractExtractItem[], limite = MAX_FASI_CONTRATTO, limiteSottofasi = 30): ContractExtractWorkPhase[] {
   const perCapitolo = new Map<string, string[]>();
   for (const v of voci) {
@@ -239,7 +255,7 @@ export function fasiDaCapitoli(voci: ContractExtractItem[], limite = MAX_FASI_CO
   return [...perCapitolo.entries()].slice(0, limite).map(([nome, sottofasi]): ContractExtractWorkPhase => ({ nome: nome.slice(0, 80), giorni: null, sottofasi: sottofasi.slice(0, limiteSottofasi) }));
 }
 
-export function fasiLavoroDalTesto(raw: unknown, limite = MAX_FASI_CONTRATTO, limiteSottofasi = MAX_SOTTOFASI_CONTRATTO): ContractExtractWorkPhase[] {
+export function fasiLavoroDalTesto(raw: unknown, limite = MAX_FASI_CONTRATTO, limiteSottofasi = MAX_SOTTOFASI_CONTRATTO, conservaRipetizioni = false): ContractExtractWorkPhase[] {
   if (!Array.isArray(raw)) return [];
   const viste = new Set<string>();
   const out: ContractExtractWorkPhase[] = [];
@@ -253,7 +269,7 @@ export function fasiLavoroDalTesto(raw: unknown, limite = MAX_FASI_CONTRATTO, li
     const g = toNum(o.giorni);
     const sottofasi = (Array.isArray(o.sottofasi) ? o.sottofasi : [])
       .map((x) => (toStr(x) ?? "").replace(/\s+/g, " ").slice(0, 160).trim())
-      .filter((x, i, a) => x && a.indexOf(x) === i)
+      .filter((x, i, a) => x && (conservaRipetizioni || a.indexOf(x) === i))
       .slice(0, limiteSottofasi);
     const lavorazioni = Array.isArray(o.lavorazioni) ? oggetti(o.lavorazioni).slice(0, 1000).flatMap(l => {
       const riferimento = toStr(l.riferimento), descrizione = toStr(l.descrizione), q = toNum(l.quantita);
@@ -344,6 +360,8 @@ export function parseContractExtract(raw: unknown): ContractExtract {
     voci: voci
       .filter((v): v is Record<string, unknown> => !!v && typeof v === "object")
       .map((v) => ({
+        ...(r.origine_lettura === "computo" && typeof v.indice_computo === "number" && Number.isInteger(v.indice_computo) ? { indice_computo: v.indice_computo } : {}),
+        ...(v.prezzo_da_confermare === true ? { prezzo_da_confermare: true } : {}),
         ...((toNum(v.quantita) == null || v.quantita_da_confermare === true) ? { quantita_da_confermare: true } : {}),
         ...(toStr(v.codice) ? { codice: toStr(v.codice)!.slice(0, 80) } : {}),
         ...(toStr(v.unita ?? v.unita_misura) ? { unita: toStr(v.unita ?? v.unita_misura)!.slice(0, 30) } : {}),
@@ -397,7 +415,7 @@ export function parseContractExtract(raw: unknown): ContractExtract {
     data_fine_lavori: toStr(r.data_fine_lavori),
     fasi_lavoro: senzaTappeDiPagamento(fasiLavoroDalTesto(r.fasi_lavoro,
       r.origine_lettura === "computo" || oggetti(r.fasi_lavoro).some(f => Array.isArray(f.lavorazioni)) ? 80 : MAX_FASI_CONTRATTO,
-      r.origine_lettura === "computo" || oggetti(r.fasi_lavoro).some(f => Array.isArray(f.lavorazioni)) ? 1000 : MAX_SOTTOFASI_CONTRATTO), fasi.map((f) => (f && typeof f === "object" ? toStr((f as Record<string, unknown>).descrizione) : null) ?? "")),
+      r.origine_lettura === "computo" || oggetti(r.fasi_lavoro).some(f => Array.isArray(f.lavorazioni)) ? 1000 : MAX_SOTTOFASI_CONTRATTO, r.origine_lettura === "computo"), fasi.map((f) => (f && typeof f === "object" ? toStr((f as Record<string, unknown>).descrizione) : null) ?? "")),
     note_a_mano: noteDalTesto(r.note_a_mano),
     posizioni_allegato: posizioniDalTesto(r.posizioni_allegato),
     firma: firmaDalTesto(r.firma),
@@ -417,6 +435,7 @@ export function contractNeedsAllocation(extract: ContractExtract): boolean {
 
 /** Somma quantita×prezzo delle voci (0 se non ci sono voci prezzate). */
 export function contractSommaVoci(extract: ContractExtract): number {
+  if (extract.origine_lettura === "computo") return round2(extract.voci.reduce((s,v) => s + (v.importo_eur ?? round2(v.quantita * v.prezzo_unitario_eur)), 0));
   return round2(extract.voci.reduce((s, v) => s + (v.quantita || 1) * (v.prezzo_unitario_eur || 0), 0));
 }
 

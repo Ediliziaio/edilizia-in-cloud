@@ -9,6 +9,7 @@ export type RigaRichiesta = Pick<RigaElencoLavori, "fase" | "sottofase" | "descr
 };
 
 export interface RichiestaDaLavorazioni {
+  varianteId?: string;
   attivita?: string;
   id: string;
   dittaId: string;
@@ -22,6 +23,7 @@ export interface RichiestaDaLavorazioni {
   istruzioni?: string | null;
   destinatario?: { indirizzo?: string | null; partitaIva?: string | null; email?: string | null };
   inviataIl?: string;
+  pubblicata?: boolean;
   contrattoId?: string;
   offerta?: { data: string; riferimento: string; prezzi: Record<string, number>; contrattoId?: string };
 }
@@ -34,6 +36,8 @@ export interface RegistroSubappalto {
 export type ArchivioSubappalto = RegistroSubappalto & { versione: number };
 type Offerta = NonNullable<RichiestaDaLavorazioni["offerta"]>;
 export type OperazioneSubappalto =
+  | { tipo: "multiple"; richiesta: RichiestaDaLavorazioni; altre: Array<{id:string; dittaId:string}> }
+  | { tipo: "pubblica"; id:string }
   | { tipo: "crea"; richiesta: RichiestaDaLavorazioni }
   | { tipo: "importa"; registro: RegistroSubappalto }
   | { tipo: "invia"; id: string }
@@ -59,7 +63,10 @@ export function situazioneSubappalto(
   const contrattata = misura(collegamenti.aCorpo + quantitaCoperta(contratti.filter((a) => !eBozza(a.contratto_id))));
   const inContrattoBozza = misura(collegamenti.aCorpoInBozza + quantitaCoperta(contratti.filter((a) => eBozza(a.contratto_id))));
   const inAffidamentoBozza = misura(quantitaCoperta(affidamenti.filter((a) => a.stato === "bozza" && !a.contratto_id)));
-  const residua = Math.max(0, misura(quantita - contrattata - inContrattoBozza - inAffidamentoBozza));
+  // Una stessa superficie può avere posa a contratto e finitura ancora in bozza.
+  // La copertura va calcolata per attività su tutti gli stati insieme.
+  const coperta = quantitaCoperta(affidamenti.filter(a => a.stato === "bozza" || a.stato === "a_contratto" || a.contratto_id));
+  const residua = Math.max(0, misura(quantita - coperta - collegamenti.aCorpo - collegamenti.aCorpoInBozza));
   const richieste = registro.richieste.filter((r) => r.righe.some((v) =>
     v.ambito === chiave && !r.contrattoId && !(r.offerta?.contrattoId && r.offerta.prezzi[v.id] != null)));
   const offerta = richieste.some((r) => r.righe.some((v) => v.ambito === chiave && r.offerta?.prezzi[v.id] != null));

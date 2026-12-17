@@ -1,3 +1,5 @@
+import { useCalendarioCommessa } from "@/hooks/useOrderWorkPhases";
+import { useCalendarioCantiere } from "@/hooks/useCalendarioCantiere";
 import { lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
@@ -42,6 +44,9 @@ export function LavorazioniAmbito({ orderId, orderCode, importo, fase, figlia, o
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const companyId = effectiveCompany?.id;
+  const piano = useCalendarioCommessa(orderId,companyId);
+  const calendario = useCalendarioCantiere();
+  const giorni = piano.data?.giorni;
   const puoVedereExtra = figlia && permessi.canViewOrderAmounts;
   const { data: ordine } = useDatiCantiere(orderId, companyId, puoVedereExtra);
 
@@ -60,7 +65,8 @@ export function LavorazioniAmbito({ orderId, orderCode, importo, fase, figlia, o
           companyName: effectiveCompany?.name }} /> : undefined} />
     <div id="section-mezzi" className="scroll-mt-24 space-y-3">
       <ErrorBoundary><CantiereLogistica orderId={orderId} showSiteEquipment={false} /></ErrorBoundary>
-      <ErrorBoundary><PianoMezziCantiere orderId={orderId} conViaggi /></ErrorBoundary>
+      <ErrorBoundary><PianoMezziCantiere orderId={orderId} conViaggi
+        lavorativo={giorni && !piano.isError ? data => giorni.includes(new Date(data+"T12:00:00Z").getUTCDay()) && !calendario.chiusure.has(data) : undefined} /></ErrorBoundary>
     </div>
   </>;
 }

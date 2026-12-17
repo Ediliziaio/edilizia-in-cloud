@@ -1,3 +1,4 @@
+import { QuotaSal } from "./QuotaSal";
 import { totaleVariante } from "@/lib/subappaltatori/pianificazioneDitta";
 import { AffidaContrattoDaCommessa } from "@/components/orders/AffidaContrattoDialog";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
@@ -242,6 +243,7 @@ export function ContrattiSubappalto({
 
   const { data: sal = [], isLoading: caricoSal, isError: erroreSal } = useQuery({
     queryKey: [...chiaviContratti.salTutti(sub.id), ids.join(","), companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await supabase.from("sal_subappaltatori" as never)
         .select("id, company_id, contratto_id, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato, data_emissione")
@@ -290,12 +292,13 @@ export function ContrattiSubappalto({
   const chiaveFatture = ["fatture-sub", sub.id, companyId, ids.join(","), pivaSub] as const;
   const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture } = useQuery({
     queryKey: chiaveFatture,
+    refetchInterval: 10000,
     queryFn: async (): Promise<FatturaContrattoSub[]> => {
       const filtri = [ids.length ? `contratto_subappalto_id.in.(${ids.join(",")})` : null,
         ...valoriPivaSub(pivaSub).map(piva => `cedente_piva.ilike.${piva}`)].filter(Boolean).join(",");
       if (!filtri) return [];
       const data = await loadCatalogPages((from, to) => supabase.from("fatture_ricevute")
-        .select("id, company_id, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto, cedente_ragione_sociale, stato, righe, note")
+        .select("id, company_id, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto, cedente_ragione_sociale, stato, righe, note, costo:company_costs(is_paid)")
         .eq("company_id", companyId).or(filtri).order("data_fattura", { ascending: false }).order("id").range(from, to));
       return (data ?? []).map(({ righe, note, ...f }) => ({ ...f, testo: testoFattura({ righe, note }) })) as FatturaContrattoSub[];
     },
@@ -565,6 +568,24 @@ export function ContrattiSubappalto({
   // Fattura → contratto e SAL: la contabilizza se serve e ne porta il costo
   // sulla commessa del contratto (subappalto_collega_fattura). Così il
   // pagamento del SAL paga proprio quella fattura.
+  const riconcilia = useMutation({
+    mutationFn: async ({ fattura, sal }: { fattura: string; sal: string }) => {
+      const rpc = supabase as unknown as {
+        rpc: (name: "riconcilia_versamenti_sal", params: { p_fattura: string; p_sal: string }) => Promise<{ error: { message: string } | null }>;
+      };
+      const { error } = await rpc.rpc("riconcilia_versamenti_sal", { p_fattura: fattura, p_sal: sal });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      refreshFinancialQueries(qc);
+      toast.success(t("Versamenti riconciliati senza nuove uscite"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["fatture-sub", sub.id] });
+      void qc.invalidateQueries({ queryKey: ["fornitore-fatture-debiti", companyId] });
+    },
+  });
   const collegaFattura = useMutation({
     mutationFn: async ({ fatturaId, contrattoId, salId = null, acconto = false, prove: esiti = [] }: {
       fatturaId: string; contrattoId: string | null; salId?: string | null;
@@ -1033,7 +1054,7 @@ export function ContrattiSubappalto({
                   <TabsContent value="fatture" className="mt-0 space-y-3">
                     {datiContabiliDisponibili && (
                       <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
-                        {([["SAL approvati", r.approvato], ["Fatturato", r.fatturato], ["Pagato", r.pagato], ["Maturato da fatturare", r.maturatoNonFatturato], ["Residuo su approvato", r.residuoSuApprovato]] as const).map(([label, amount]) => (
+                        {([["SAL approvati", r.approvato], ["Fatturato", r.fatturato], ["Pagato", r.pagato], ["Lordo maturato meno fatture (prima delle trattenute)", r.maturatoNonFatturato], ["Residuo su approvato", r.residuoSuApprovato]] as const).map(([label, amount]) => (
                           <div key={label} className="bg-muted px-2.5 py-2 sm:px-4 sm:py-3">
                             <dt className="text-xs text-muted-foreground">{t(label)}</dt>
                             <dd className="mt-0.5 text-sm font-semibold tabular-nums sm:text-base">{euro(amount)}</dd>
@@ -1057,7 +1078,7 @@ export function ContrattiSubappalto({
                                 </div>
                                 <dl className="grid grid-cols-3 gap-2 text-xs">
                                   {([
-                                    ["Atteso", euro(s.importo_netto ?? 0)],
+                                    ["Netto atteso", euro(s.importo_netto ?? 0)],
                                     ["Collegato", euro(fatturato)],
                                     [differenza < 0 ? "Eccedenza" : "Da fatturare", euro(Math.abs(differenza))],
                                   ] as const).map(([label, value]) => (
@@ -1136,6 +1157,21 @@ export function ContrattiSubappalto({
                                       <p className="text-xs text-muted-foreground">{dataIT(f.data_fattura)} · {suoSal ? t("SAL n. {numero_sal}", { numero_sal: String(suoSal.numero_sal ?? "") }) : f.subappalto_acconto ? t("Acconto") : t("SAL non assegnato")}</p>
                                     </div>
                                     <span className="shrink-0 text-sm font-medium tabular-nums">{euro(imponibileFattura(f))}</span>
+                                    {suoSal && f.costo?.is_paid && <span className="text-xs text-emerald-700">{t("Costo saldato")}</span>}
+                                    {suoSal && f.costo?.is_paid === false && Number(suoSal.pagato_registrato) > 0 &&
+                                      puoCollegareFatture && f.stato !== "rifiutata" && f.tipo_documento !== "TD04" &&
+                                      <QuotaSal fatture={permessiLavori.isAdmin ? suoFatture.filter(x=>x.sal_subappaltatore_id===suoSal.id && x.costo?.is_paid===false && x.stato!=="rifiutata" && x.tipo_documento!=="TD04") : []} companyId={companyId!} sal={suoSal.id} fattura={f.id} numero={f.numero_fattura} />}
+                                    {suoSal && f.costo?.is_paid === false && Number(suoSal.pagato_registrato) > 0 &&
+                                      suoFatture.filter(x => x.sal_subappaltatore_id === suoSal.id).length === 1 && Number(suoSal.pagato_registrato) === Number(suoSal.importo_netto) &&
+                                      puoCollegareFatture && f.stato !== "rifiutata" && f.tipo_documento !== "TD04" && (
+                                      <Button size="sm" variant="outline" disabled={riconcilia.isPending || collegaFattura.isPending}
+                                        onClick={() => {
+                                          if (window.confirm(t("Attribuire i versamenti già registrati sul SAL a questa fattura? Nessuna nuova uscita verrà creata.") +
+                                            " " + f.numero_fattura + " · SAL " + suoSal.numero_sal + " · " + euro(Number(suoSal.pagato_registrato)))) {
+                                            riconcilia.mutate({ fattura: f.id, sal: suoSal.id });
+                                          }
+                                        }}>{t("Riconcilia versamenti")}</Button>
+                                    )}
                                     {!suoSal && !f.subappalto_acconto && coperturaSal.length > 0 && puoCollegareFatture && f.stato !== "rifiutata" && (
                                       <Button variant="ghost" size="sm" onClick={() => setCollega({ contrattoId: c.id, fattura: f })}>{t("Assegna SAL")}</Button>
                                     )}
@@ -1286,7 +1322,7 @@ export function ContrattiSubappalto({
               {quadroChiusura ? <>
                 <p>{t("Dati registrati prima delle modifiche")}</p>
                 <dl className="grid gap-2 sm:grid-cols-2">
-                  {[[t("Residuo lavori"),euro(quadroChiusura.residuo)],[t("Maturato da fatturare"),euro(quadroChiusura.maturatoNonFatturato)],
+                  {[[t("Residuo lavori"),euro(quadroChiusura.residuo)],[t("Residuo lordo prima delle trattenute"),euro(quadroChiusura.maturatoNonFatturato)],
                     [t("Da pagare sui SAL"),euro(quadroChiusura.daPagare)],[t("Ritenute trattenute"),euro(quadroChiusura.ritenuteTrattenute)]].map(([label,importo])=>
                     <div className="rounded-md bg-muted/50 p-2" key={label}><dt>{label}</dt><dd className="font-semibold">{importo}</dd></div>)}
                 </dl>
@@ -1411,6 +1447,7 @@ export function useQuadroDitta(subId:string){
 
   const { data: sal = [], isLoading: caricoSal, isError: erroreSal, refetch: ricaricaSal } = useQuery({
     queryKey: [...chiaviContratti.salTutti(subId), ids.join(",")],
+    refetchInterval: 10000,
     queryFn: async () => {
       const data = await loadCatalogPages((from, to) => supabase.from("sal_subappaltatori" as never)
         .select("id, contratto_id, data_emissione, data_pagamento, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato").in("contratto_id", ids).order("id").range(from, to));
@@ -1430,6 +1467,7 @@ export function useQuadroDitta(subId:string){
   });
   const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture, refetch: rileggiFatture } = useQuery({
     queryKey: ["fatture-sub", subId, "quadro", ids.join(",")],
+    refetchInterval: 10000,
     queryFn: async () => {
       const data = await loadCatalogPages((from, to) => supabase.from("fatture_ricevute" as never)
         .select("id, stato, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto")

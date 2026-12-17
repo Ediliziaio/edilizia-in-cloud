@@ -171,6 +171,12 @@ describe("Importa voci: il popup", () => {
     expect(screen.getByRole("button", { name: "Aggiungi 0 voci" })).toBeDisabled();
     fireEvent.click(capitolo);
     expect(screen.getByText(/importo lavori/)).toHaveTextContent("300,00 €");
+    const campo = screen.getAllByLabelText("Quantità")[0];
+    expect(campo).toBeEnabled();
+    fireEvent.change(campo, { target: { value: "12,5" } });
+    expect(screen.getByText(/importo lavori/)).toHaveTextContent("312,50 €");
+    fireEvent.click(screen.getByRole("button", { name: "Ripristina misure" }));
+    expect(screen.getByText(/importo lavori/)).toHaveTextContent("300,00 €");
     expect(screen.getByText("Opzionale · fuori dal totale")).toBeVisible();
     expect(onAggiungi).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi 2 voci" }));
@@ -185,4 +191,48 @@ describe("Importa voci: il popup", () => {
     expect(copiate[0].misure[0].id).not.toBe(voci[0].misure[0].id);
     expect(voci[0].costo).toBe("12");
   });
+});
+
+it("filtra senza perdere le selezioni e chiede conferma prima di uscire",async()=>{
+  const chiusura=vi.fn();
+  const salva=await apri([new File([CSV],"prova.csv",{type:"text/csv"})],{onOpenChange:chiusura});
+  const campo=await screen.findByLabelText("Cerca nelle voci");
+  fireEvent.pointerDown(campo);
+  fireEvent.change(campo,{target:{value:"Battiscopa"}});
+  expect(screen.getAllByLabelText("Descrizione")).toHaveLength(1);
+  expect(screen.getByTestId("contatore-selezione")).toHaveTextContent("3 selezionate su 3");
+  fireEvent.pointerDown(document.body);
+  expect(chiusura).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
+  fireEvent.click(screen.getByRole("button",{name:"Continua revisione"}));
+  expect(campo).toHaveValue("Battiscopa");
+  fireEvent.keyDown(document,{key:"Escape"});
+  fireEvent.click(await screen.findByRole("button",{name:"Esci senza importare"}));
+  expect(chiusura).toHaveBeenCalledWith(false);
+  expect(salva).not.toHaveBeenCalled();
+});
+
+it("separa file e documenti già archiviati",()=>{
+  render(<ImportaVociDialog open onOpenChange={vi.fn()} onAggiungi={vi.fn()} vociPresenti={0} archivioSeparato altreFonti={<p>Archivio demo</p>}/>);
+  expect(screen.queryByText("Archivio demo")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Computi e preventivi"}));
+  expect(screen.getByText("Archivio demo")).toBeVisible();
+  expect(screen.queryByText("Scegli file")).toBeNull();
+});
+
+it("conserva la revisione se il salvataggio fallisce e chiude solo dopo la conferma del database", async () => {
+  let rifiuta!: (errore: Error) => void;
+  const richiesta = new Promise<void>((_, reject) => { rifiuta = reject; });
+  const salva = vi.fn().mockReturnValueOnce(richiesta).mockResolvedValueOnce(undefined);
+  const chiudi = vi.fn();
+  await apri([new File([CSV], "test.csv", {type:"text/csv"})], {onAggiungi: salva, onOpenChange: chiudi});
+  fireEvent.click(await screen.findByRole("button", {name:"Aggiungi 3 voci"}));
+  expect(chiudi).not.toHaveBeenCalled();
+  expect(screen.getByText(/Importazione in corso/)).toBeDisabled();
+  await act(async () => rifiuta(new Error("Errore di prova")));
+  expect(screen.getByText("Errore di prova")).toBeInTheDocument();
+  expect(chiudi).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByRole("button", {name:"Aggiungi 3 voci"})); });
+  expect(salva.mock.calls[0][0]).toEqual(salva.mock.calls[1][0]);
+  expect(chiudi).toHaveBeenCalledWith(false);
 });

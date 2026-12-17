@@ -1,3 +1,4 @@
+import { PreventiviDitta } from "./PreventiviDitta";
 import { ConfrontoSalDitta } from "@/components/subappaltatori/ConfrontoSalDitta";
 import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
 /**
@@ -62,6 +63,7 @@ export default function SubContratti() {
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-24">
       <h1 className="flex items-center gap-2 text-lg font-semibold"><Euro className="size-5 text-primary" aria-hidden="true" />{t("Contratto e pagamenti")}</h1>
+      {user && <PreventiviDitta key={user.id} utente={user.id}/>}
       {q.isError ? (
         <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere i contratti. Riprova tra poco.")} <button type="button" className="min-h-11 underline" onClick={()=>void q.refetch()}>{t("Riprova")}</button></p>
       ) : q.isLoading ? (

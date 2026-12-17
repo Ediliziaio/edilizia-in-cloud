@@ -13,6 +13,7 @@ export function useContrattiSubappaltatore(subId: string | undefined) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: [...chiaviContratti.elenco(subId), companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("contratti_subappalto" as never)

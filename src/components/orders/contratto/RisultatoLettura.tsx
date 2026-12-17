@@ -7,6 +7,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { FasiComputo } from "./FasiComputo";
+import { RevisioneComputo } from "./RevisioneComputo";
 import { ModificaArticoli, ModificaDate, ModificaFasi, ModificaImporto, ModificaPagamento } from "./ModificaContratto";
 import { ETICHETTA_PARTE, ORDINE_PARTI, partiPresenti, type ParteContratto } from "@/lib/orders/sceltaContratto";
 import { AlertTriangle, Check, CheckCircle2, FileText, Pencil } from "lucide-react";
@@ -70,9 +72,10 @@ export function RisultatoLettura({ extract, verifica, testoDocumento, daConferma
   const trovati = verifica && !verifica.senzaTesto ? verifica.campi.filter((c) => c.pagina != null) : [];
   // Chi può correggere vede anche le schede vuote che si riempiono a mano (fasi, date).
   const presenti = partiPresenti(extract);
-  const parti = onModifica ? ORDINE_PARTI.filter((k) => presenti.includes(k) || k === "lavorazioni" || k === "date") : presenti;
+  const computo = !!onModifica && extract.origine_lettura === "computo";
+  const parti = onModifica ? ORDINE_PARTI.filter((k) => presenti.includes(k) || k === "lavorazioni" || k === "date" || (computo && k === "articoli")) : presenti;
   const [scheda, setScheda] = useState<ParteContratto | null>(null);
-  const attiva = scheda && parti.includes(scheda) ? scheda : parti[0];
+  const attiva = scheda && parti.includes(scheda) ? scheda : computo ? "articoli" : parti[0];
   const [inModifica, setInModifica] = useState(false);
   const capitoli = fasiDaCapitoli(extract.voci, extract.origine_lettura === "computo" ? 80 : 15, extract.origine_lettura === "computo" ? 1000 : 30);
   const etichetta = (k: ParteContratto) => k === "articoli" && extract.origine_lettura === "computo" ? tr("Voci di lavoro") : tr(ETICHETTA_PARTE[k]);
@@ -151,14 +154,14 @@ export function RisultatoLettura({ extract, verifica, testoDocumento, daConferma
                     <span className="text-muted-foreground">{attiva === "articoli" && extract.origine_lettura === "computo" ? tr("le voci si scompongono nei materiali dopo la creazione") : tr(SPIEGA[attiva])}</span>
                   </label>
                 )}
-                {modificabile && (
+                {modificabile && !(computo && (attiva === "articoli" || attiva === "lavorazioni")) && (
                   <Button type="button" size="sm" variant={inModifica ? "default" : "outline"} className="ml-auto h-7 text-xs" onClick={() => setInModifica((v) => !v)}>
                     {inModifica ? <><Check className="mr-1 h-3.5 w-3.5" aria-hidden />{tr("Fatto")}</> : <><Pencil className="mr-1 h-3.5 w-3.5" aria-hidden />{tr("Modifica")}</>}
                   </Button>
                 )}
               </div>
             ) : null}
-            {onModifica && attiva === "lavorazioni" && capitoli.length > 0 && (
+            {!computo && onModifica && attiva === "lavorazioni" && capitoli.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed px-2.5 py-1.5 text-xs">
                 <span className="min-w-0 flex-1">{tr("Gli articoli sono divisi in {n} capitoli: possono diventare le fasi, con le loro lavorazioni.", { n: capitoli.length })}</span>
                 <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => onModifica({ ...extract, fasi_lavoro: capitoli })}>
@@ -166,7 +169,8 @@ export function RisultatoLettura({ extract, verifica, testoDocumento, daConferma
                 </Button>
               </div>
             )}
-            {inModifica && onModifica ? (
+            {computo && attiva === "lavorazioni" && onModifica ? <FasiComputo extract={extract} onModifica={onModifica} /> :
+              computo && attiva === "articoli" && onModifica ? <RevisioneComputo extract={extract} onModifica={onModifica} /> : inModifica && onModifica ? (
               attiva === "importo" ? <ModificaImporto extract={extract} onModifica={onModifica} />
                 : attiva === "lavorazioni" ? <ModificaFasi extract={extract} onModifica={onModifica} />
                 : attiva === "articoli" ? <ModificaArticoli extract={extract} onModifica={onModifica} />

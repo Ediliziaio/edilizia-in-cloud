@@ -1,3 +1,5 @@
+import { OfferteExtra } from "./OfferteExtra";
+import { usePermissions } from "@/hooks/usePermissions";
 /**
  * Il lavoro extra, in tre passi (06/11/2026). Florin: «il popup delle varianti per la creazione non è troppo
  * complicato?». Prima: dodici campi, tre sezioni richiudibili, «Salva bozza», «Prepara PDF», «Crea link»,
@@ -48,6 +50,8 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const tr = useT();
   // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
   const chiediConferma = useConfirm();
+  const permessi=usePermissions();
+  const [mostraOfferte,apriOfferte]=useState(false);
   const workflow = useVariationWorkflow(order, company);
   const { refresh } = workflow;
   const [form, setForm] = useState<VariationDraft>(() => (!existing && bozzaIniziale) ? bozzaIniziale : ({ ...emptyVariationDraft(), documentCompanyName: context.companyName, documentCompanyDetails: context.companyDetails, documentCustomerName: context.customerName, documentCustomerDetails: context.customerAddress }));
@@ -88,9 +92,10 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     });
   }, [existing, condizioniAzienda.disponibile, condizioniAzienda.testo]);
   const dirty = JSON.stringify(form) !== saved;
-  const editable = canEdit && (!receipt || receipt.variation.status === "bozza");
+  const editable = canEdit && ((!existing && !receipt) || receipt?.variation.status === "bozza");
   const stato = receipt?.variation.status;
   const approvata = stato === "approvato";
+  const archiviata = stato === "rifiutato" || stato === "annullato";
   const pending = stato === "in_attesa";
 
   const absorb = useCallback((data: WorkflowResponse) => {
@@ -114,20 +119,23 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   }, [id, order, company]);
 
   const aggiornamentoFirma = useQuery({
-    queryKey: ["variation-signature-status", company, order, id],
+    queryKey: ["variation-signature-status", company, order, id, pending],
+    // Il caricamento o la pubblicazione ha appena restituito lo stato corrente.
+    initialData: pending && receipt ? receipt : undefined,
+    gcTime: 0,
     queryFn: () => workflow.request(id, "load"),
     enabled: pending,
     refetchInterval: 8000,
-    staleTime: 0,
+    staleTime: 7500,
     meta: { silent: true },
   });
   useEffect(() => {
     const firmata = aggiornamentoFirma.data;
-    if (!pending || firmata?.variation.status !== "approvato") return;
+    if (!pending || !firmata || !["approvato","rifiutato","annullato"].includes(firmata.variation.status)) return;
     const aggiorna = window.setTimeout(() => {
       absorb(firmata);
       setPasso("manda");
-      void refresh(true);
+      void refresh(firmata.variation.status === "approvato");
     }, 0);
     return () => window.clearTimeout(aggiorna);
   }, [pending, aggiornamentoFirma.data, absorb, refresh]);
@@ -302,7 +310,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     });
     if (!ok) return;
     absorb(await workflow.request(id,"approve_offline",{evidence_id:selectedEvidence,signer_name:signer,signed_on:signedOn,confirmed:true}));
-    toast.success(tr("Lavoro extra accettato: lo trovi nelle Lavorazioni"));
+    toast.success(tr("Variante approvata"));
   });
 
   /**
@@ -322,16 +330,17 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     if (dirty || !receipt) await save();
     absorb(await workflow.request(id, "approve_interno", { confirmed: true, signer_name: nomeCliente.trim() }));
     if (alive.current) setPasso("manda");
-    toast.success(tr("Lavoro extra accettato: lo trovi nelle Lavorazioni"));
+    toast.success(tr("Variante approvata"));
   });
 
   const passoCorrente = PASSI.findIndex(p => p.id === passo);
   const titolo = receipt ? tr("Lavoro extra #{n}", { n: receipt.variation.numero_odv }) : tr("Nuovo lavoro extra");
-  const sottotitolo = approvata ? tr("Accettato dal cliente: è una fase delle Lavorazioni.")
+  const sottotitolo = archiviata ? tr("Proposta chiusa. Nessun importo aggiunto al contratto.")
+    : approvata ? tr("Variante approvata e registrata nel contratto.")
     : pending ? tr("Mandato al cliente: aspetta la firma.")
     : tr("Scrivi cosa fai, guardi il PDF, lo mandi. Niente parte senza il tuo clic.");
 
-  const indicatore = !approvata && <ol className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" aria-label={tr("A che punto sei")}>
+  const indicatore = !archiviata && !approvata && <ol className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" aria-label={tr("A che punto sei")}>
         {PASSI.map((p, i) => {
           const fatto = i < passoCorrente;
           const ora = i === passoCorrente;
@@ -365,12 +374,18 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     <div className={cn("min-h-0 p-4", passo === "rivedi" && !inline
       ? "flex flex-col gap-3 overflow-hidden"
       : "space-y-4 overflow-y-auto")}>
-      {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error} {existing && !receipt && <Button variant="outline" size="sm" onClick={() => void run("Riprovo…", async () => absorb(await workflow.request(id,"load")))}>{tr("Riprova")}</Button>}</div>}
+      {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error} {existing && !receipt && <Button variant="outline" size="sm" onClick={() => void run("Riprovo…", async () => { const risposta=await workflow.request(id,"load"); absorb(risposta); if(risposta.variation.status!=="bozza")setPasso("manda"); })}>{tr("Riprova")}</Button>}</div>}
 
-      {passo === "cosa" && <>
+      {passo === "cosa" && (!existing || receipt) && <>
         {editable && <VariationTemplatePicker companyId={company} draft={form} context={variationDocumentContext(form,context)} disabled={busy} onApply={draft => {setForm(draft);setPdf(null);}} />}
         {phases.isError && <p role="alert" className="text-sm text-destructive">{tr("Lavorazioni non disponibili.")} <Button variant="outline" size="sm" onClick={() => void phases.refetch()}>{tr("Riprova")}</Button></p>}
         <VariationEditor orderId={order} draft={form} setDraft={draft => {setForm(draft);setPdf(null);}} phases={phases.data ?? []} chiPuo={chiPuo.data} context={variationDocumentContext(form,context)} busy={busy || !editable} review={false} onBack={()=>setPasso("cosa")} persistentDraft showPdfPreview={false} error="" />
+        {editable && form.kind!=="riduzione" && permessi.canViewCosts && permessi.canViewSubappaltatoriAmministrazione &&
+          <details className="rounded-lg border p-3" onToggle={e=>apriOfferte(e.currentTarget.open)}>
+            <summary className="cursor-pointer text-sm font-medium">{tr("Chiedi il costo ai subappaltatori")}</summary>
+            {dirty || !receipt ? <Button className="mt-2" variant="outline" disabled={busy} onClick={()=>void run("Salvo…",async()=>{await save();})}>{tr("Salva la bozza per preparare le richieste")}</Button>
+              : mostraOfferte && <OfferteExtra id={id} order={order} company={company} form={form} blocca={busy} applica={estimatedCost=>setForm({...form,estimatedCost})}/>}
+          </details>}
       </>}
 
       {passo === "rivedi" && <>
@@ -390,10 +405,16 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       </>}
 
       {passo === "manda" && <>
-        {approvata ? (
+        {archiviata ? (
+          <section className="space-y-2 rounded-lg border p-4">
+            <h3 className="font-semibold">{stato==="rifiutato" ? tr("Proposta rifiutata") : tr("Proposta annullata")}</h3>
+            <p>{receipt?.variation.titolo}</p>
+            {receipt?.document && <Button disabled={busy} variant="outline" onClick={()=>void run("Apro…",()=>showDocument())}>{tr("Apri la proposta PDF")}</Button>}
+          </section>
+        ) : approvata ? (
           <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
             <p className="flex items-center gap-2 text-sm font-medium text-emerald-900"><Check className="h-4 w-4" />{receipt?.variation.approval_channel === "interno" ? tr("Accettato in azienda, senza documento") : receipt?.variation.approval_channel === "offline" ? tr("Accettato dal cliente con firma su carta") : tr("Accettato dal cliente online, dal link")}{receipt?.variation.firmato_da ? ` · ${receipt.variation.firmato_da}` : ""}.</p>
-            <p className="text-sm text-emerald-900">{tr("L'importo è nel contratto della commessa e il lavoro è una fase delle Lavorazioni, con le sue sottofasi.")}</p>
+            <p className="text-sm text-emerald-900">{form.kind==="riduzione" ? tr("Riduzione registrata. Non viene creata una fase.") : tr("Importo registrato. Nell’elenco dei lavori extra puoi verificare la fase e il suo avanzamento.")}</p>
             <div className="flex flex-wrap gap-2">
               {copiaFirmata && <Button variant="outline" size="sm" disabled={busy}
                 onClick={() => void run("Apro…", () => showDocument(copiaFirmata))}>{tr("Apri la copia firmata")}</Button>}
@@ -462,7 +483,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       <Button variant="outline" disabled={busy} onClick={close}>
         {dirty && editable ? (inline ? tr("Salva bozza") : tr("Salva bozza e chiudi")) : (inline ? tr("Torna alle varianti") : tr("Chiudi"))}
       </Button>
-      {canEdit && approval.data === true && (!receipt || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="outline" disabled={busy} onClick={accettaQui}>
+      {canEdit && approval.data === true && ((!existing && !receipt) || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="outline" disabled={busy} onClick={accettaQui}>
         {busy && azione.startsWith("Accetto") ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}{tr("Accettalo tu, senza documento")}
       </Button>}
       {passo === "cosa" && editable && <Button disabled={busy} onClick={vaiARivedi}>{busy ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" />{tr(azione)}</> : tr("Avanti: guarda il PDF")}</Button>}
@@ -470,7 +491,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
         {editable && <Button variant="outline" disabled={busy} onClick={() => setPasso("cosa")}>{tr("Correggi")}</Button>}
         <Button disabled={busy || !receipt?.document} onClick={() => { setPdf(null); setPasso("manda"); }}>{inline ? tr("Vai alla firma") : tr("Avanti: mandalo")}</Button>
       </>}
-      {passo === "manda" && !approvata && <Button variant="outline" disabled={busy} onClick={() => {
+      {passo === "manda" && !approvata && !archiviata && <Button variant="outline" disabled={busy} onClick={() => {
         if (editable) setPasso("cosa");
         else tornaAlPdf();
       }}>{editable ? tr("Correggi") : tr("Rivedi il PDF")}</Button>}
@@ -482,7 +503,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
           cancelLabel: tr("Lascialo com'è"),
           variant: "destructive",
         });
-        if (ok) absorb(await workflow.request(id,"cancel"));
+        if (ok) { absorb(await workflow.request(id,"cancel")); setPdf(null); setPasso("manda"); }
       })}>{tr("Annulla")}</Button>}
   </>;
 
@@ -500,7 +521,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   );
 
   return <Dialog open onOpenChange={open => { if(!open) close(); }}>
-    <DialogContent className={cn("flex max-h-[94dvh] flex-col overflow-hidden p-0", passo === "rivedi" ? "sm:max-w-5xl" : "sm:max-w-3xl")}>
+    <DialogContent onInteractOutside={event=>event.preventDefault()} className={cn("flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 sm:w-[94vw]", passo === "rivedi" ? "sm:max-w-7xl" : "sm:max-w-5xl")}>
       <DialogHeader className="shrink-0 border-b p-4 pr-10">
         <DialogTitle>{titolo}</DialogTitle>
         <DialogDescription>{sottotitolo}</DialogDescription>

@@ -1,3 +1,4 @@
+import type { pianoIncarichi } from "@/lib/orders/pianoIncarichi";
 import { messaggioErrore } from "@/lib/orders/sottofasi";
 import { MODELLI_STANDARD } from "@/lib/orders/modelliStandard";
 import { useMemo } from "react";
@@ -247,7 +248,7 @@ export interface AddAssignmentPayload {
   } | null;
 }
 
-export function useOrderWorkPhases(orderId: string | null | undefined) {
+export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=false, letturaOperaiAdmin=false) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
@@ -340,17 +341,24 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     },
   });
 
-  const { data: employees = [] } = useQuery({
-    queryKey: ["employees_active", companyId],
-    enabled: !!companyId,
+  const elencoOperai = useQuery({
+    queryKey: ["employees_active", companyId, orderId, user?.id, letturaOperaiAdmin],
+    enabled: !!companyId && !!orderId && !!user?.id,
     queryFn: async () => {
-      const { data, error } = await db
-        .from("employees")
-        .select("id, first_name, last_name, user_id")
-        .eq("company_id", companyId!)
-        .eq("is_active", true)
-        .order("last_name");
-      if (error) throw error;
+      const risposta = await db.rpc("commessa_operai_assegnabili", {
+        p_order_id: orderId, p_company_id: companyId,
+      });
+      let data = risposta.data;
+      if (risposta.error) {
+        // Compatibilità solo se PostgREST non conosce la funzione. Gli errori di autorizzazione restano bloccanti.
+        if (!letturaOperaiAdmin || risposta.error.code !== "PGRST202") throw risposta.error;
+        const ordine = await db.from("orders").select("id").eq("company_id", companyId).eq("id", orderId).is("deleted_at", null).maybeSingle();
+        if (ordine.error || !ordine.data) throw ordine.error ?? risposta.error;
+        const elenco = await db.from("employees").select("id,first_name,last_name,user_id")
+          .eq("company_id", companyId).eq("is_active", true).order("last_name").order("first_name").order("id");
+        if (elenco.error) throw elenco.error;
+        data = elenco.data;
+      }
       return (data ?? []).map((e: { id: string; first_name: string; last_name: string; user_id: string | null }) => ({
         id: e.id,
         label: `${e.first_name} ${e.last_name}`.trim(),
@@ -358,6 +366,8 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
       })) as ExecutorOption[];
     },
   });
+
+  const employees = elencoOperai.data ?? [];
 
   const { data: externalTeams = [] } = useQuery({
     queryKey: ["external_teams_active", companyId],
@@ -485,6 +495,33 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     onError,
   });
 
+  const chiavePiano=["crono-impostazioni",orderId,companyId];
+  const piano = useCalendarioCommessa(orderId,companyId,conPiano);
+  const modificaPiano=useMutation({
+    mutationFn:async (patch:{giorni:number[]}|{fase:string;dopo:string})=>{
+      if(!piano.data || piano.isError) throw Error("Piano non disponibile");
+      const {error}=await db.rpc("crono_modifica",{
+        p_ordine:orderId,p_versione:piano.data.revisione,
+        p_giorni:"giorni" in patch?patch.giorni:null,
+        p_fase:"fase" in patch?patch.fase:null,
+        p_dopo:"dopo" in patch?patch.dopo||null:null,
+      });
+      if(error) throw error;
+    },
+    onError:(e:{message?:string})=>toast.error(e.message??"Modifica non salvata"),
+    onSettled:()=>qc.invalidateQueries({queryKey:chiavePiano}),
+  });
+  const spostaDate = useMutation({
+    mutationFn: async (date: import("@/lib/orders/spostaGantt").CambioGantt[]) => {
+      const { error } = await db.rpc("sposta_gantt", {
+        p_order_id: orderId,
+        p_date: date.map(({id,prima,fine,dal,al,sotto}) => ({id,prima,fine,dal,al,sotto})),
+      });
+      if(error) throw error;
+    },
+    onSettled: () => invalidate(),
+  });
+
   const updatePhase = useMutation({
     // "percentuale" è correggibile dall'ufficio: prima l'avanzamento poteva
     // solo salire dai rapportini (Math.max) e un 100 digitato per errore
@@ -566,6 +603,30 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     },
     onSuccess: invalidate,
     onError,
+  });
+
+  const salvaIncarichi = useMutation({
+    mutationFn: async (piano: ReturnType<typeof pianoIncarichi>) => {
+      if (!orderId) throw new Error("Commessa non disponibile");
+      const { data, error } = await db.rpc("commessa_pianifica_incarichi", { p_order_id: orderId, p_piano: piano });
+      // Solo l'assenza certa della funzione consente il percorso precedente.
+      // Un timeout potrebbe essere arrivato dopo il commit.
+      if (error?.code === "PGRST202") return false;
+      if (error) throw error;
+      if (data !== true) throw new Error("Piano non confermato");
+      return true;
+    },
+    retry: false,
+    onSuccess: (salvato, piano) => {
+      if (!salvato) return;
+      invalidate();
+      void invalidaSquadreCollegate(qc);
+      void qc.invalidateQueries({ queryKey: ["order-work-subphase-chi", orderId] });
+      void qc.invalidateQueries({ queryKey: ["cantiere-disponibilita", companyId] });
+      const coinvolti = new Set(piano.diretti.map(r => r.persona));
+      const senzaApp = employees.filter(e => coinvolti.has(e.id) && !e.campoUserId);
+      if (senzaApp.length) toast.warning("Persone senza accesso all’app", { description: senzaApp.map(e => e.label).join(", ") });
+    },
   });
 
   const addAssignment = useMutation({
@@ -757,14 +818,17 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     isError,
     refetch,
     employees,
+    elencoOperai,
     externalTeams,
     totals: { ...totals, scostamento: totals.consuntivo - totals.preventivo },
     addPhase,
     applyTemplate,
     updatePhase,
+    spostaDate, piano, modificaPiano,
     riordinaFasi,
     deletePhase, deletePhases,
     addAssignment,
+    salvaIncarichi,
     updateAssignment,
     deleteAssignment,
     materialsByPhase,
@@ -775,4 +839,22 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     setMaterialPhase,
     splitMaterial,
   };
+}
+
+export function useCalendarioCommessa(orderId:string|null|undefined,companyId:string|null|undefined,conPiano=true) {
+  return useQuery({
+    queryKey:["crono-impostazioni",orderId,companyId],
+    enabled:conPiano && !!orderId && !!companyId,
+    staleTime:30000,
+    queryFn:async()=>{
+      const {data:config,error}=await db.from("crono_impostazioni")
+        .select("giorni,revisione,crono_precedenze(fase,dopo)").eq("order_id",orderId).maybeSingle();
+      if(error) throw error;
+      return {
+        giorni:(config?.giorni??[1,2,3,4,5]) as number[],
+        revisione:Number(config?.revisione??0),
+        dopo:Object.fromEntries((config?.crono_precedenze??[]).map((r:{fase:string;dopo:string})=>[r.fase,r.dopo])) as Record<string,string>,
+      };
+    },
+  });
 }

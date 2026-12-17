@@ -1,4 +1,4 @@
-import { arrotondaDecimale, calcolaVoce, numeroEditor, type VoceEditor } from "./editorNativo";
+import { arrotondaDecimale, calcolaVoce, numeroEditor, rettificaQuantitaMisurata, type VoceEditor } from "./editorNativo";
 import { bozzaDaComputoStrutturato, vociDaEstrazioneAi, type EsitoImportComputo } from "./importaComputo";
 import type { ComputoStrutturato } from "./computoStrutturato";
 import type { ComputoVoceEstratta, ComputoVoceLocal } from "@/types/computo";
@@ -148,6 +148,16 @@ export function totaleVoci(voci: VoceEditor[]): number {
 export function correggi(v: VoceImportata, patch: Partial<VoceEditor>): VoceImportata {
   const nuova = { ...v, ...patch };
   return { ...nuova, avvisi: avvisiVoce(nuova) };
+}
+
+/** Dopo la digitazione conserva i dettagli misurati con una rettifica, se rappresentabile. */
+export function conservaMisure(v: VoceImportata, misure?: VoceEditor["misure"]): VoceImportata {
+  if (!misure?.length || v.misure.length) return v;
+  const q = calcolaVoce(v).quantita;
+  const base = { ...v, misure };
+  if (q == null || misure.length >= 500 || calcolaVoce(base).quantita == null) return v;
+  const nuova = { ...base, misure: rettificaQuantitaMisurata(base, q) };
+  return calcolaVoce(nuova).quantita === q ? nuova : v;
 }
 
 // ── Verso i preventivatori ───────────────────────────────────────────────────

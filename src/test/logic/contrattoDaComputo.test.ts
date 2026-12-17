@@ -92,3 +92,32 @@ function eNonLavoroRiga(r: { super_categoria?: string | null; categoria?: string
   return /oneri tecnici|\biva\b|visto di conformit|asseveraz|inarcassa|\bcassa\b|progettazion|spese tecniche/i
     .test([r.super_categoria, r.categoria, r.sotto_categoria].filter(Boolean).join(" | "));
 }
+
+it("mantiene le correzioni dopo la rilettura, anche con codici ripetuti, rimozioni e integrazioni", async () => {
+  const { aggiornaComputo, modificaRiga, vociRevisionate } = await import("@/lib/orders/revisioneComputo");
+  const { daComputoStrutturato, totaleVoci } = await import("@/lib/computo/importaVoci");
+  const { rigaDaVoce } = await import("@/lib/computo/computoDaVoci");
+  const { parseContractExtract } = await import("@/lib/orders/contractExtract");
+  const c: ComputoStrutturato = {
+    formato: "primus_pdf", metadata: {}, prezzari: [], riepiloghi: [], avvisi: [], totale_dichiarato: 220,
+    voci: [voce(1, "Rimossa", 20), { ...voce(2, "Posa", 180), codice_tariffa: "C1", quantita: 90, prezzo_unitario: 2,
+      misure: [{ descrizione: "Vedi voce n° 1 [m² 180.00]", parti_uguali: 0.5, lunghezza: null, larghezza: null,
+        altezza_peso: null, formula: null, quantita: 90 }] }, voce(3, "IVA Oneri Tecnici Sismabonus", 20)],
+  };
+  const lettura = contrattoDaComputo(c);
+  const originale = daComputoStrutturato(c, "demo.pdf").voci;
+  expect(totaleVoci(originale)).toBe(220);
+  const ex = parseContractExtract(aggiornaComputo(lettura, [
+    modificaRiga(lettura.voci[1], { descrizione: "Posa rivista", quantita: 91.25, prezzo_unitario_eur: 4, unita: "m²" }),
+    { indice_computo: -1, descrizione: "Aggiunta", quantita: 2, unita: "cad", prezzo_unitario_eur: 3 },
+  ]));
+  expect(ex.importo_totale_eur).toBe(371);
+  expect(ex.dati_appalto?.stima_eur).toBe(371);
+  const righe = vociRevisionate(originale, lettura.voci, ex.voci);
+  const salvate = righe.map(rigaDaVoce);
+  expect(salvate[0].voce).toMatchObject({ descrizione_breve: "Posa rivista", unita_misura: "m²", quantita: 91.25, prezzo_unitario_computo: 4, importo_computo: 365 });
+  expect(salvate[0].misure).toHaveLength(2);
+  expect(righe[1]).toBe(originale[2]);
+  expect(salvate[2].voce.importo_computo).toBe(6);
+  expect(totaleVoci(originale)).toBe(220);
+});

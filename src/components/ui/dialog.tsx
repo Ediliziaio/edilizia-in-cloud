@@ -62,6 +62,7 @@ const DialogContent = React.forwardRef<
   DialogContentProps
 >(({ className, children, onOpenAutoFocus, ampiezza, struttura = "libera", overlayClassName, ...props }, ref) => {
   const t = useT();
+  const idContenuto=React.useId();
   const cls = typeof className === "string" ? className : "";
   const elementi = struttura === "scorrevole" ? React.Children.toArray(children) : [];
   const testata = elementi.filter(e => React.isValidElement(e) && e.type === DialogHeader);
@@ -96,6 +97,18 @@ const DialogContent = React.forwardRef<
       data-ampiezza={ampiezza}
       data-pagina-mobile={foglio && struttura === "libera" ? "" : undefined}
       {...props}
+      data-dialog-instance={idContenuto}
+      onPointerDownOutside={event=>{
+        const originale=event.detail.originalEvent;
+        const interno=originale.composedPath().some(el=>el instanceof HTMLElement && el.dataset.dialogInstance===idContenuto);
+        // I menu in portale e i clic interni non devono chiudere il dialog sottostante.
+        if (interno ||
+            (originale.target instanceof Element && originale.target.closest("[data-radix-popper-content-wrapper]"))) {
+          event.preventDefault();
+          return;
+        }
+        props.onPointerDownOutside?.(event);
+      }}
     >
       {struttura === "scorrevole" ? (
         <>{testata}<DialogBody>{corpo}</DialogBody>{azioni}</>

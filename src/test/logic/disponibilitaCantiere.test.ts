@@ -27,3 +27,26 @@ it("conserva il totale anche nel riparto frazionario e rifiuta quote fuori dal m
   expect(validaRipartizione([6_000_000, 4_000_000], 8, 2)).toBe(false);
   expect(validaRipartizione([8_000_000, 0], 8, 2)).toBe(false);
 });
+
+it("sottrae le indisponibilità e segnala le giornate senza ore certe", () => {
+  const esito = riepilogoDisponibilita({
+    oreGiornaliere: { p: 8 }, assegnazioniVerificate: true, assenzeVerificate: true,
+    assenze: [{ persona: "p", giorno: "lun", ore: 2.5 }, { persona: "p", giorno: "mar", ore: null }],
+    impegni: [{ persona: "p", giorno: "lun", ore: 3, commessa: "c", codice: "C" }],
+  }, ["p"], ["lun", "mar"], 4)[0];
+  expect(esito.date[0]).toMatchObject({ residuo: 2.5, eccedenza: 1.5, daVerificare: false });
+  expect(esito.date[1].daVerificare).toBe(true);
+});
+
+it("usa i minuti approvati senza conservare motivo o tipo di assenza", async () => {
+  const { leggiAssenzeCantiere } = await import("@/lib/orders/assenzeCantiere");
+  const giorno = "2026-12-17";
+  const query = {
+    from() { return this; }, select() { return this; }, in() { return this; }, eq() { return this; },
+    lte() { return this; }, gte() { return this; },
+    limit: () => ({ data: [{ id: "a", profilo_id: "hr", stato: "approvata", tipo: "permesso", motivo: "riservato",
+      data_inizio: giorno, data_fine: giorno, consumo_minuti: [{ data: giorno, minuti: 90 }] }], error: null as null }),
+  };
+  expect(await leggiAssenzeCantiere(query as never, "az", giorno, giorno, new Map([["hr", "p"]]), new Map(), { p: 8 }))
+    .toEqual({ complete: true, assenze: [{ persona: "p", giorno, ore: 1.5 }] });
+});

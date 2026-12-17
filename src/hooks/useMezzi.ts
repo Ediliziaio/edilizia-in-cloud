@@ -1,3 +1,4 @@
+import { montaggioPresente } from "@/lib/mezzi/pianoCantiere";
 import { invalidaFontiSicurezzaMezzi } from "@/lib/sicurezza/invalidaFontiMezzi";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -829,7 +830,7 @@ export function useMontaggiDellaCommessa(orderId: string | undefined) {
         .map((r) => ({
           id: r.id, piano_id: r.piano_id, mezzo_id: r.mezzo_id, nome: r.mezzo!.nome, unita_misura: r.mezzo!.unita_misura,
           quantita_totale: Number(r.mezzo!.quantita_totale ?? 0), rata_mensile: r.mezzo!.rata_mensile,
-          quantita: Number(r.quantita), dal: r.dal, al: r.al, adesso: !r.al || r.al > oggi,
+          quantita: Number(r.quantita), dal: r.dal, al: r.al, adesso: montaggioPresente(r.dal, r.al, oggi),
         }))
         .sort((a, b) => Number(b.adesso) - Number(a.adesso) || a.nome.localeCompare(b.nome));
     },

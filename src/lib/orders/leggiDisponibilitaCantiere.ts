@@ -1,3 +1,4 @@
+import { leggiAssenzeCantiere } from "./assenzeCantiere";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { caricoPerGiorno, type DisponibilitaCantiere, type ImpegnoCantiere } from "./disponibilitaCantiere";
 import { dateLavorative, type PianoPrevisto } from "./previsionaleSalvato";
@@ -23,17 +24,19 @@ export async function disponibilitaAltriCantieri(client: SupabaseClient, azienda
   const idProfili = ids.filter((id) => id.startsWith("hr:")).map((id) => id.slice(3));
   const vuoto: { data: never[]; error: null } = { data: [], error: null };
   const [dip, prof, singoli] = await Promise.all([
-    idDipendenti.length ? client.from("hr_profili").select("id,employee_id,ore_giornaliere").eq("attivo", true).eq("company_id", azienda).in("employee_id", idDipendenti) : vuoto,
-    idProfili.length ? client.from("hr_profili").select("id,employee_id,ore_giornaliere").eq("attivo", true).eq("company_id", azienda).in("id", idProfili) : vuoto,
+    idDipendenti.length ? client.from("hr_profili").select("id,user_id,employee_id,ore_giornaliere").eq("attivo", true).eq("company_id", azienda).in("employee_id", idDipendenti) : vuoto,
+    idProfili.length ? client.from("hr_profili").select("id,user_id,employee_id,ore_giornaliere").eq("attivo", true).eq("company_id", azienda).in("id", idProfili) : vuoto,
     idDipendenti.length ? client.from("order_employees").select("employee_id,order_id,phase_id,orders!inner(company_id,deleted_at)")
       .eq("orders.company_id", azienda).is("orders.deleted_at", null).neq("order_id", commessa).in("employee_id", idDipendenti).limit(1000) : vuoto,
   ]);
   let assegnazioniVerificate = !dip.error && !prof.error && !singoli.error && (singoli.data?.length ?? 0) < 1000;
+  const utenti = new Map<string, string>();
   const profili = new Map<string, string>();
   const oreGiornaliere: Record<string, number> = {};
   for (const p of [...(dip.data ?? []), ...(prof.data ?? [])]) {
     const id = p.employee_id ?? `hr:${p.id}`;
     profili.set(p.id, richieste.has(id) ? id : `hr:${p.id}`);
+    if (p.user_id) utenti.set(p.user_id, profili.get(p.id)!);
     const ore = Number(p.ore_giornaliere);
     if (ore > 0 && ore <= 24) oreGiornaliere[profili.get(p.id)!] = ore;
   }
@@ -49,7 +52,8 @@ export async function disponibilitaAltriCantieri(client: SupabaseClient, azienda
     idDipendenti.length ? `employee_id.in.(${idDipendenti.join(",")})` : "",
     membri.size ? `external_team_id.in.(${[...membri.keys()].join(",")})` : "",
   ].filter(Boolean).join(",");
-  const [squadre, voci] = await Promise.all([
+  const [disponibilita, squadre, voci] = await Promise.all([
+    leggiAssenzeCantiere(client, azienda, dal, al, profili, utenti, oreGiornaliere).catch(() => ({ assenze: [] as never[], complete: false })),
     membri.size ? client.from("squadre_commesse").select("squadra_id,order_id,phase_id,dal,al")
       .eq("company_id", azienda).neq("order_id", commessa).in("squadra_id", [...membri.keys()])
       .or(`al.is.null,al.gte.${dal}`).or(`dal.is.null,dal.lte.${al}`).limit(1000) : vuoto,
@@ -134,5 +138,7 @@ export async function disponibilitaAltriCantieri(client: SupabaseClient, azienda
     for (const giorno of dateLavorative(da, aGiorno, () => true)) for (const persona of personeAssegnate) registra(persona, ordine, giorno, null);
   };
   for (const a of [...assegnazioni, ...assegnazioniSquadre]) registraAssegnazione(a);
-  return { oreGiornaliere, impegni: [...impegni.values()], assegnazioniVerificate };
+  const mappate = new Set(profili.values());
+  const assenzeVerificate = disponibilita.complete && !dip.error && !prof.error && ids.every(id => mappate.has(id));
+  return { oreGiornaliere, assenze: disponibilita.assenze, assenzeVerificate, impegni: [...impegni.values()], assegnazioniVerificate };
 }

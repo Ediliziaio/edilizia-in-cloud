@@ -42,7 +42,8 @@ import { caricaDatiSocietari, righeSocietarie } from "../../../supabase/function
 import { clausoleArchivioDelContratto, testoComprende, totaleElencoLavori, unisciArticoliPersonalizzati, type DatiContrattoSubappalto, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import { OfficeSelect } from "./OfficeSelect";
 import { AbbinaListinoDialog } from "./AbbinaListinoDialog";
-import { AffidaVociDialog, useAffidamentiCommessa } from "./AffidaVociDialog";
+import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
+import { AffidaVociDialog } from "./AffidaVociDialog";
 import { LavorazioniAffidateDialog } from "@/components/subappaltatori/LavorazioniAffidateDialog";
 import { MacrofasiSubappalto } from "@/components/subappaltatori/MacrofasiSubappalto";
 import { AffidaContrattoDaCommessa, AffidaContrattoDialog, type ComputoDaLavorazioni } from "./AffidaContrattoDialog";
@@ -93,7 +94,7 @@ export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto,
         <Users className="mr-1.5 h-4 w-4" />{tr("Ditte e contratti")}
       </Button>
       <Dialog open={aperto} onOpenChange={setAperto}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[min(90rem,96vw)]">
           <DialogHeader>
             <DialogTitle>{tr("Ditte, listino e contratti")}</DialogTitle>
             <DialogDescription>
@@ -356,7 +357,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{r.f.name}</p>
                   <button type="button" className="text-xs text-blue-700 hover:underline" onClick={() => setVociAperte(vociAperte === r.f.id ? null : r.f.id)}>
-                    {r.nVoci ? tr(r.nVoci === 1 ? "{n} voce · lavoro {importo}" : "{n} voci · lavoro {importo}", { n: r.nVoci, importo: formatCurrency(r.costo) }) : tr("Nessuna voce: aggiungile dal listino")}
+                    {r.nVoci ? tr(r.nVoci === 1 ? "{n} voce · lavoro {importo}" : "{n} voci · lavoro {importo}", { n: r.nVoci, importo: r.costo > 0 ? formatCurrency(r.costo) : tr("da verificare") }) : tr("Nessuna voce: aggiungile dal listino")}
                   </button>
                 </div>
                 <div className="flex min-w-[16rem] flex-wrap items-center justify-end gap-2">
@@ -430,7 +431,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
           </p>
           <Button size="sm" disabled={!daApplicare.length || applica.isPending} onClick={() => applica.mutate()}>
             {applica.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1.5 h-4 w-4" />}
-            {daApplicare.length ? tr("Assegna ditte e costi ({n})", { n: daApplicare.length }) : tr("Ditte e costi già a posto")}
+            {daApplicare.length ? tr("Assegna ditte e costi ({n})", { n: daApplicare.length }) : tr("Nessuna modifica da applicare")}
           </Button>
         </div>
       </section>

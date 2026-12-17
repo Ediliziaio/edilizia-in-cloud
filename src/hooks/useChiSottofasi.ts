@@ -1,6 +1,7 @@
 // src/hooks/useChiSottofasi.ts
 // Chi fa ogni sottofase: una persona, una squadra o una ditta (tabella della 20281213160000, vincoli unici
 // della 20281213170000). Se la lettura fallisce lo schermo resta quello di prima.
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,10 +22,11 @@ export function useChiSottofasi(orderId: string | null | undefined) {
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<DatiChiSottofasi> => {
-      const { data, error } = await db.from("order_work_subphase_chi").select("id, subphase_id, employee_id, external_team_id").eq("order_id", orderId).limit(5000);
-      if (error) return { disponibile: false, perSottofase: new Map() };
+      const data = await tutteLePagine<ChiSottofase>((from, to) => db.from("order_work_subphase_chi")
+        .select("id, subphase_id, employee_id, external_team_id")
+        .eq("order_id", orderId).order("id").range(from, to), 500);
       const perSottofase = new Map<string, ChiSottofase[]>();
-      for (const r of (data ?? []) as ChiSottofase[]) perSottofase.set(r.subphase_id, [...(perSottofase.get(r.subphase_id) ?? []), r]);
+      for (const r of data) perSottofase.set(r.subphase_id, [...(perSottofase.get(r.subphase_id) ?? []), r]);
       return { disponibile: true, perSottofase };
     },
   });
@@ -33,7 +35,7 @@ export function useChiSottofasi(orderId: string | null | undefined) {
     mutationFn: async ({ sottofaseIds, persona, ditta }: { sottofaseIds: string[]; persona?: string; ditta?: string }) => {
       // Chi c'è già resta: l'indice unico rifiuterebbe il doppione e fermerebbe anche gli altri.
       const gia = query.data?.perSottofase ?? new Map<string, ChiSottofase[]>();
-      const righe = sottofaseIds
+      const righe = [...new Set(sottofaseIds)]
         .filter((id) => !(gia.get(id) ?? []).some((c) => (persona && c.employee_id === persona) || (ditta && c.external_team_id === ditta)))
         .map((subphase_id) => ({ order_id: orderId, subphase_id, employee_id: persona ?? null, external_team_id: ditta ?? null }));
       if (righe.length === 0) return;
@@ -48,12 +50,12 @@ export function useChiSottofasi(orderId: string | null | undefined) {
   });
   const togli = useMutation({
     mutationFn: async (id: string) => {
-      const { data, error } = await db.from("order_work_subphase_chi").delete().eq("id", id).select("id");
+      const { data, error } = await db.from("order_work_subphase_chi").delete().eq("id", id).eq("order_id", orderId).select("id");
       if (error) throw error;
       if (!data?.length) throw new Error("Non puoi modificare chi fa questa sottofase.");
     },
     onSuccess: aggiorna,
     onError: (e: Error) => toast.error(e.message || "Non tolto"),
   });
-  return { dati: query.data ?? { disponibile: false, perSottofase: new Map<string, ChiSottofase[]>() }, aggiungi, togli };
+  return { errore: query.isError, riprova: query.refetch, dati: (!query.isError && query.data) || { disponibile: false, perSottofase: new Map<string, ChiSottofase[]>() }, aggiungi, togli };
 }

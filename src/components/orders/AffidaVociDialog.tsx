@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
-import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
+import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import {
@@ -36,19 +36,6 @@ const ORIGINE: Record<AffidamentoChiFaCosa["origine_prezzo"], string> = {
   listino_ditta: "listino della ditta", costo_aziendale: "costo nostro, non della ditta", manuale: "a mano",
 };
 const qt = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
-
-/** Gli affidamenti di una commessa: la stessa cache per la finestra e per i contratti delle ditte. */
-export function useAffidamentiCommessa(orderId: string) {
-  return useQuery({
-    queryKey: chiaveAffidamenti(orderId),
-    queryFn: async (): Promise<AffidamentoChiFaCosa[]> => {
-      const data = await tutteLePagine<AffidamentoChiFaCosa>((from, to) => db.from("subappalto_affidamenti")
-        .select("id, voce_id, attivita, subappaltatore_id, quantita, prezzo_unitario, origine_prezzo, comprende, stato, contratto_id")
-        .eq("order_id", orderId).order("id").range(from, to));
-      return ((data ?? []) as AffidamentoChiFaCosa[]).map((a) => ({ ...a, quantita: Number(a.quantita), prezzo_unitario: a.prezzo_unitario == null ? null : Number(a.prezzo_unitario) }));
-    },
-  });
-}
 
 export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onCambio, dittaFissa, onAffidate }: {
   orderId: string; companyId: string;
@@ -70,7 +57,10 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
     },
   });
 
-  const lista = useMemo(() => affidamenti.data ?? [], [affidamenti.data]);
+  const lista = useMemo(() => {
+    const incluse = new Set(voci.map(v => v.id));
+    return (affidamenti.data ?? []).filter(a => incluse.has(a.voce_id));
+  }, [affidamenti.data, voci]);
   const nome = (id: string) => ditte.data?.find((d) => d.id === id)?.ragione_sociale ?? t("Ditta");
   const riepilogo = useMemo(() => riepilogoChiFaCosa(voci, lista), [voci, lista]);
   const ditteRiep = useMemo(() => perDitta(voci, lista), [voci, lista]);
@@ -103,10 +93,14 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
   const sceltePiene = [...scelte].filter((id) => { const v = voci.find((x) => x.id === id); return v && statoVoce(v, listaAttivita).piena; });
   const quantitaUnica = scelte.size === 1 && quantita.trim() ? parseAssignmentAmount(quantita, 3) : null;
 
+  const singola = scelte.size===1 ? voci.find(v=>scelte.has(v.id)) : undefined;
+  const residuo = singola ? statoVoce(singola,listaAttivita).residua : null;
+  const eccedenza = residuo!==null && quantitaUnica!==null && quantitaUnica>residuo+0.0005;
   const aggiorna = () => { void qc.invalidateQueries({ queryKey: chiaveAffidamenti(orderId) }); refreshWorkQueries(qc, orderId, companyId); onCambio(); };
 
   const affida = useMutation({
     mutationFn: async () => {
+      if (eccedenza) throw new Error(t("Quantità superiore al residuo."));
       if (!ditta) throw new Error(t("Scegli la ditta."));
       if (scelte.size === 1 && quantita.trim() && (quantitaUnica == null || quantitaUnica <= 0)) throw new Error(t("La quantità non si legge."));
       const righe = [...scelte].map((voce_id) => (scelte.size === 1 && quantitaUnica ? { voce_id, quantita: quantitaUnica } : { voce_id })).map(r => attivita.trim() ? { ...r, attivita: attivita.trim() } : r);
@@ -154,7 +148,7 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
 
   return (
     <Dialog open onOpenChange={(o) => !o && !occupato && onChiudi()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-[min(90rem,96vw)]">
         <DialogHeader>
           <DialogTitle>{dittaFissa ? t("Nuove voci per {ditta}", { ditta: dittaFissa.nome }) : t("Affida le voci alle ditte")}</DialogTitle>
           <DialogDescription>
@@ -287,7 +281,11 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
                     aria-label={t("Quantità da affidare (vuoto = tutto il resto)")} className="h-9 w-44" />
                 )}
                 <Button size="sm" variant="ghost" disabled={occupato} onClick={() => setScelte(new Set())}>{t("Annulla")}</Button>
-                <Button size="sm" disabled={!ditta || occupato} onClick={() => affida.mutate()}>
+                {singola && residuo!==null && <p role={eccedenza?"alert":"status"} className={eccedenza?"text-sm text-destructive":"text-sm"}>
+                  {eccedenza?t("Quantità superiore al residuo."):t("Disponibile")} {qt(residuo)} {singola.unita}
+                  {!eccedenza && quantitaUnica!==null && quantitaUnica>0 && <> · {t("Dopo l’affidamento")} {qt(Math.max(0,residuo-quantitaUnica))} {singola.unita}</>}
+                </p>}
+                <Button size="sm" disabled={!ditta || occupato || eccedenza} onClick={() => affida.mutate()}>
                   {affida.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t("Affida")}
                 </Button>
               </div>
