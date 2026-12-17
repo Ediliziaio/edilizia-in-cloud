@@ -40,6 +40,7 @@ beforeEach(() => {
     studio_elenco_clienti: [{ company_id: "a", responsabile: "io", nota: "Nota interna", iva_periodicita: null, iva_regime: null }, { company_id: "b", responsabile: null, nota: null, iva_periodicita: null, iva_regime: null }],
     studio_scadenze: ["a", "b"].map((company_id): Record<string, unknown> => ({ origine: "studio", id: `s-${company_id}`, company_id, chiave: null, titolo: "Estratti conto", scadenza: oggi, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null })),
     studio_chiusura_periodo: [chiusura("a", { bozze: 2 }), chiusura("b")], studio_cliente_scaduti: [{ id: "x", verso: "entrata", descrizione: "Fattura 41", scadenza: "2026-01-10", residuo: 50, quante: 80, totale: 4000 }], studio_cliente_andamento: [],
+    studio_movimenti_da_riconciliare: [{ company_id: "b", da_lavorare: 4, con_proposta: 1, importo: 900, piu_vecchio: "2026-11-02" }],
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? 1, error: null }; });
 });
@@ -183,4 +184,22 @@ it("portafoglio: le viste filtrano, gli importi sono a richiesta, una lettura ma
   expect(screen.getByRole("button", { name: "Pronte per il controllo —" })).toBeTruthy();
   expect(screen.getAllByText("Vendite anno").length).toBeGreaterThan(0);
   expect(await screen.findAllByText(/^100\s€$/)).toHaveLength(2);
+});
+
+it("«Oggi»: i movimenti bancari da lavorare aprono la riconciliazione; senza la funzione la categoria non c'è", async () => {
+  apri("/commercialista");
+  const bottone = await screen.findByRole("button", { name: /^1 ?azienda ?Movimenti da riconciliare · 4 operazioni$/ });
+  fireEvent.click(bottone);
+  const azione = await screen.findAllByRole("link", { name: "Controlla le proposte" });
+  expect(new URL(azione[0].getAttribute("href")!, "http://x").searchParams.get("commercialistaCompany")).toBe("b");
+  expect(azione[0].getAttribute("href")).toContain("/azienda/tesoreria?tab=riconciliazione");
+  expect(screen.getAllByText("4 movimenti da riconciliare (1 con una proposta pronta) · il più vecchio del 02/11/2026").length).toBeGreaterThan(0);
+  cleanup();
+
+  finto.risposte.studio_movimenti_da_riconciliare = Object.assign(new Error("x"), { code: "PGRST202" });
+  apri("/commercialista");
+  expect(await screen.findByRole("button", { name: /Attività scadute/ })).toBeTruthy();
+  // La lettura si ritenta una volta, poi la categoria sparisce: nessun «—» fisso, nessun allarme.
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Movimenti da riconciliare/ })).toBeNull(), { timeout: 4000 });
+  expect(screen.queryByRole("alert")).toBeNull();
 });

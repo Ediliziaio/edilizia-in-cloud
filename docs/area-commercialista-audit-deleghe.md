@@ -96,7 +96,7 @@ Legenda delle fonti:
 - In cima a `/commercialista`, una riga per ogni azienda che chiede attenzione: stato (Urgente, Da verificare, Attesa impresa), perché è qui, prossima azione con il link che apre le righe giuste (scadenzario filtrato sul cliente e sul ritardo, documenti dentro l'azienda, chiusura del cliente, proposte in attesa).
 - Quattro riquadri: attività scadute, documenti da verificare, periodi cambiati dopo la chiusura, proposte in attesa dell'impresa. Ognuno dice quante aziende e quante operazioni, e un clic filtra l'elenco. Ogni operazione sta in una sola categoria: nessun doppio conteggio (`aziendeOggi`, `contaOggi`, 4 prove).
 - Se una lettura non risponde, il suo riquadro mostra «—» e un avviso dice cosa manca, con «Riprova»: mai uno zero falso.
-- Non c'è: i movimenti bancari da riconciliare, che il portale dello studio oggi non legge (servirebbe una funzione nuova sul server).
+- I movimenti bancari da riconciliare sono arrivati dopo: vedi il paragrafo qui sotto.
 - Il riquadro «Da sistemare dai clienti» e i quattro contatori di prima sono confluiti in «Oggi».
 
 **Portafoglio dello studio (17/12, seguito):**
@@ -107,9 +107,17 @@ Legenda delle fonti:
 - Non ci sono, e non si inventano: «Delega in scadenza» (le deleghe non hanno una data di fine) e «Ultima sincronizzazione» (lo studio legge i dati dell'azienda direttamente, non una copia). Se servisse la scadenza della delega, va aggiunta una colonna `expires_at` e decisa con il titolare.
 - Lo stato della delega (Tutte/Attive/Inviti/Sospese) è passato da una riga di pulsanti a una tendina, per lasciare la riga alle viste.
 
+**Movimenti bancari in «Oggi» (17/12, seguito):**
+- Quinta categoria, «Movimenti da riconciliare»: per ogni azienda quanti movimenti sono ancora da lavorare, quanti hanno già una proposta pronta e la data del più vecchio. Il link apre la Tesoreria dell'azienda sulla scheda Riconciliazione. La stessa riga entra nella priorità del Portafoglio.
+- La regola è quella del filtro «Riconciliazione» di Tesoreria (`bank_movimenti_workspace`, stato `work`): movimento contabilizzato dalla banca, in attesa, parziale o con proposta, non chiuso senza documento. Così il numero dello studio è quello che il commercialista ritrova dentro l'azienda.
+- Serve una funzione nuova, `studio_movimenti_da_riconciliare`: proposta in `docs/sql-proposte/20291217110000_studio_movimenti_da_riconciliare.sql`, **non applicata**. Solo deleghe attive, solo conteggi e somme (mai le righe), REVOKE da PUBLIC/anon e GRANT ad authenticated; la prova in transazione annullata è in fondo al file.
+- Finché la funzione non c'è, la categoria non si mostra: niente «—» fisso e niente allarme. Se la funzione c'è e non risponde, vale la regola di sempre: «—» e «Riprova».
+- Sul telefono i cinque riquadri di «Oggi» sono diventati righe compatte (222 px invece di circa 330).
+- Verificato: una prova unitaria, una prova della pagina (compresa la funzione assente), anteprima con dati inventati su computer e telefono. Da verificare: la funzione vera, dopo che sarà applicata, confrontando il numero con la Tesoreria di un'azienda.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
-- i movimenti bancari in «Oggi» e la scadenza delle deleghe;
+- l'applicazione di `studio_movimenti_da_riconciliare` e la scadenza delle deleghe;
 - la revisione mensile;
 - il report per il titolare;
 - l'onboarding;

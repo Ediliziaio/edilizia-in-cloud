@@ -10,7 +10,7 @@ const PRIMA = 12;
 const tanti = (n: number, uno: string, piu: string) => `${n} ${n === 1 ? uno : piu}`;
 
 /** Una lettura per categoria: se non risponde, il suo numero è «—» e l'elenco lo dice. */
-type Lettura = { isPending: boolean; isError: boolean; refetch: () => unknown };
+type Lettura = { isPending: boolean; isError: boolean; refetch: () => unknown; assente?: boolean };
 
 interface Props {
   righe: AziendaOggi[];
@@ -22,9 +22,10 @@ interface Props {
 
 export function OggiStudio({ righe, letture, categoria, onCategoria, returnTo }: Props) {
   const [tutte, setTutte] = useState(false);
+  // Una lettura «assente» (funzione non ancora sul database) toglie la sua categoria, senza allarmi.
   const caricamento = Object.values(letture).some((l) => l.isPending && !l.isError);
-  const mancano = CATEGORIE_OGGI.filter((c) => letture[c.value].isError);
-  const conti = contaOggi(righe);
+  const mancano = CATEGORIE_OGGI.filter((c) => letture[c.value].isError && !letture[c.value].assente);
+  const conti = contaOggi(righe).filter((c) => !letture[c.value].assente);
   const scelta = conti.find((c) => c.value === categoria);
   const elenco = scelta ? righe.filter((r) => r.motivi.some((m) => m.categoria === scelta.value)) : righe;
   const visibili = tutte ? elenco : elenco.slice(0, PRIMA);
@@ -38,14 +39,14 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, returnTo }:
         <h2 id="oggi-titolo" className="text-base font-semibold">Oggi</h2>
         <p className="text-xs text-muted-foreground">{caricamento ? "Sto leggendo i clienti…" : `${tanti(righe.length, "azienda chiede", "aziende chiedono")} attenzione · ${tanti(righe.reduce((s, r) => s + r.operazioni, 0), "operazione", "operazioni")}${mancano.length ? " (incompleto)" : ""}`}</p>
       </div>
-      <div role="group" aria-label="Perché sono qui" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+      <div role="group" aria-label="Perché sono qui" className={cn("grid gap-1.5 sm:grid-cols-2 sm:gap-3", conti.length > 4 ? "md:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
         {conti.map((c) => {
           const attivo = categoria === c.value, l = letture[c.value], ignoto = l.isError || l.isPending;
           return (
             <button key={c.value} type="button" aria-pressed={attivo} onClick={() => { onCategoria(attivo ? "" : c.value); setTutte(false); }}
-              className={cn("min-w-0 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", attivo && "border-primary ring-1 ring-primary")}>
-              <span className={cn("block text-2xl font-semibold leading-tight tabular-nums", c.grave && c.aziende > 0 && "text-red-700 dark:text-red-300")}>{ignoto ? "—" : c.aziende}<span className="ml-1 text-sm font-normal text-muted-foreground">{c.aziende === 1 ? "azienda" : "aziende"}</span></span>
-              <span className="block text-xs text-muted-foreground">{c.label}{l.isError ? " · non letto" : !ignoto && c.operazioni > 0 && ` · ${tanti(c.operazioni, "operazione", "operazioni")}`}</span>
+              className={cn("flex min-w-0 items-baseline gap-2 rounded-lg border bg-card px-3 py-1.5 text-left transition-colors sm:block sm:rounded-xl sm:py-2.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", attivo && "border-primary ring-1 ring-primary")}>
+              <span className={cn("block shrink-0 text-lg font-semibold leading-tight tabular-nums sm:text-2xl", c.grave && c.aziende > 0 && "text-red-700 dark:text-red-300")}>{ignoto ? "—" : c.aziende}<span className="ml-1 text-sm font-normal text-muted-foreground">{c.aziende === 1 ? "azienda" : "aziende"}</span></span>
+              <span className="block min-w-0 text-xs text-muted-foreground">{c.label}{l.isError ? " · non letto" : !ignoto && c.operazioni > 0 && ` · ${tanti(c.operazioni, "operazione", "operazioni")}`}</span>
             </button>
           );
         })}

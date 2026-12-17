@@ -10,6 +10,7 @@ import { erroreStudio } from "@/lib/commercialista/erroreStudio";
 import type { ClienteStudio, CollegaStudio } from "@/lib/commercialista/clientiStudio";
 import { unisciScadenze, type RigaScadenza } from "@/lib/commercialista/scadenzarioStudio";
 import type { RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
+import type { RigaBancaStudio } from "@/lib/commercialista/oggiStudio";
 import type { MeseCliente, RigaScaduto } from "@/lib/commercialista/schedaCliente";
 
 async function chiama<T>(nome: string, argomenti: Record<string, unknown>): Promise<T> {
@@ -63,6 +64,16 @@ export function useScadenzarioStudio(dal: string, al: string) {
   const voci = useMemo(() => (righe.data ? unisciScadenze(elenco.clienti, righe.data, dal, al) : []), [elenco.clienti, righe.data, dal, al]);
   return { voci, clienti: elenco.clienti, isPending: elenco.isPending || righe.isPending, isError: elenco.isError || righe.isError, error: elenco.error ?? righe.error,
     refetch: () => { elenco.refetch(); void righe.refetch(); } };
+}
+
+/**
+ * Movimenti bancari da lavorare per cliente. `assente`: la funzione non è ancora sul database (proposta in
+ * docs/sql-proposte/20291217110000): chi legge nasconde la categoria invece di segnalare un errore fisso.
+ */
+export function useMovimentiDaRiconciliare() {
+  const q = useLettura<RigaBancaStudio>("studio_movimenti_da_riconciliare", {});
+  const codice = (q.error as { code?: string } | null)?.code;
+  return { ...q, assente: codice === "PGRST202" || codice === "42883" };
 }
 
 export const useChiusure = (dal: string, al: string) => useLettura<RigaChiusura>("studio_chiusura_periodo", { p_dal: dal, p_al: al });

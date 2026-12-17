@@ -21,7 +21,7 @@ import { CreateAziendaDialog } from "@/components/accountant/CreateAziendaDialog
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { ACCESS_MODE_OPTIONS } from "@/lib/commercialista/livelliAccesso";
-import { useAzioneStudio, useChiusure, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useAzioneStudio, useChiusure, useMovimentiDaRiconciliare, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
 import { useQuadroStudio } from "@/hooks/accountant/useQuadroStudio";
 import { contieneParole, seguitoDa } from "@/lib/commercialista/clientiStudio";
 import { codiceUltimoMese, periodoDaCodice } from "@/lib/commercialista/chiusuraPeriodo";
@@ -84,6 +84,7 @@ export default function AccountantClients() {
   const scadenzario = useScadenzarioStudio(giorniDa(iso, -GIORNI_INDIETRO), giorniDa(iso, 90));
   const chiusure = useChiusure(mese.dal, mese.al);
   const quadro = useQuadroStudio(firm?.id, `${oggi.getFullYear()}-01-01`, iso);
+  const banca = useMovimentiDaRiconciliare();
 
   const search = params.get("q") ?? "";
   const statusFilter = STATUS_FILTERS.find((item) => item.value === params.get("stato"))?.value ?? "all";
@@ -124,9 +125,9 @@ export default function AccountantClients() {
   const inAttesa = useMemo(() => (requestsError ? [] : (requests ?? []).filter((r) => r.status === "pending")), [requests, requestsError]);
   const portafoglio = useMemo(() => {
     const nomiAziende = new Map(companies.map((a) => [a.company_id, a.company?.name ?? "Azienda"]));
-    const priorita = aziendeOggi({ oggi: iso, nomi: nomiAziende, scadenze: scadenzario.voci, quadro: quadro.data ?? [], chiusure: chiusure.data ?? [], inAttesa });
+    const priorita = aziendeOggi({ oggi: iso, nomi: nomiAziende, scadenze: scadenzario.voci, quadro: quadro.data ?? [], chiusure: chiusure.data ?? [], inAttesa, banca: banca.data });
     return righePortafoglio({ oggi: iso, mese: periodoDaCodice(codiceMese, new Date(iso))!, chiusure: chiusure.data ?? [], scadenze: scadenzario.voci, priorita, inAttesa });
-  }, [companies, iso, codiceMese, scadenzario.voci, quadro.data, chiusure.data, inAttesa]);
+  }, [companies, iso, codiceMese, scadenzario.voci, quadro.data, chiusure.data, inAttesa, banca.data]);
   const quadroPer = useMemo(() => new Map((quadro.data ?? []).map((r) => [r.company_id, r])), [quadro.data]);
 
   // Tutti i filtri tranne la vista: i numeri delle viste dicono quante ne apre ciascuna.
@@ -158,6 +159,8 @@ export default function AccountantClients() {
   const companiesReady = !companiesLoading && !companiesError;
   const letture = [
     { nome: "scadenze", q: scadenzario }, { nome: "chiusura del mese", q: chiusure }, { nome: "documenti e importi", q: quadro },
+    // Finché la funzione dei movimenti non è sul database, non è una lettura mancata: semplicemente non c'è.
+    ...(banca.assente ? [] : [{ nome: "movimenti bancari", q: banca }]),
   ];
   const nonLette = letture.filter((l) => l.q.isError);
   const pronta = (q: { isPending: boolean; isError: boolean }) => !q.isPending && !q.isError;

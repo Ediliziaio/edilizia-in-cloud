@@ -7,9 +7,10 @@
  *  - documenti: scarti SdI, possibili doppioni, ricevute da contabilizzare, bozze, periodicità IVA
  *    mancante (documenti dell'anno, dal quadro);
  *  - riaperta: periodo già chiuso i cui numeri sono cambiati dopo la chiusura (ultimo mese);
- *  - attesa: proposte dello studio che aspettano la risposta dell'impresa.
- * I movimenti bancari da riconciliare non ci sono: il portale dello studio non li legge ancora, e
- * non si inventano.
+ *  - attesa: proposte dello studio che aspettano la risposta dell'impresa;
+ *  - banca: movimenti bancari ancora da lavorare, con la regola del filtro «Riconciliazione» di
+ *    Tesoreria (studio_movimenti_da_riconciliare). Finché quella funzione non c'è, la categoria non si
+ *    mostra: non si inventano zeri.
  */
 import { eAperta, type VoceScadenzario } from "@/lib/commercialista/scadenzarioStudio";
 import type { RigaQuadroStudio } from "@/lib/commercialista/quadroStudio";
@@ -17,10 +18,11 @@ import { segnaliStudio } from "@/lib/commercialista/quadroStudio";
 import { cambiatoDopo, type RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 
-export type CategoriaOggi = "scadute" | "documenti" | "riaperta" | "attesa";
+export type CategoriaOggi = "scadute" | "documenti" | "banca" | "riaperta" | "attesa";
 export const CATEGORIE_OGGI: ReadonlyArray<{ value: CategoriaOggi; label: string; grave: boolean }> = [
   { value: "scadute", label: "Attività scadute", grave: true },
   { value: "documenti", label: "Documenti da verificare", grave: false },
+  { value: "banca", label: "Movimenti da riconciliare", grave: false },
   { value: "riaperta", label: "Cambiati dopo la chiusura", grave: true },
   { value: "attesa", label: "Proposte in attesa dell’impresa", grave: false },
 ];
@@ -53,6 +55,8 @@ export interface DatiOggi {
   chiusure: RigaChiusura[];
   /** Le proposte dello studio in attesa (status pending), una riga per proposta. */
   inAttesa: Array<{ company_id: string }>;
+  /** Movimenti bancari da lavorare, una riga per azienda; assente = non letti. */
+  banca?: RigaBancaStudio[];
   /**
    * Solo le aziende di chi si guarda (filtro «Chi»); assente = tutte. Non vale per le scadenze, che
    * arrivano già filtrate per incaricato come nello scadenzario, così i numeri coincidono.
@@ -60,8 +64,10 @@ export interface DatiOggi {
   seguita?: (companyId: string) => boolean;
 }
 
+export interface RigaBancaStudio { company_id: string; da_lavorare: number; con_proposta: number; importo: number; piu_vecchio: string | null }
+
 const tanti = (n: number, uno: string, piu: string) => `${n} ${n === 1 ? uno : piu}`;
-const ORDINE: Record<CategoriaOggi, number> = { scadute: 0, riaperta: 1, documenti: 2, attesa: 3 };
+const ORDINE: Record<CategoriaOggi, number> = { scadute: 0, riaperta: 1, documenti: 2, banca: 3, attesa: 4 };
 
 export function aziendeOggi(d: DatiOggi): AziendaOggi[] {
   const per = new Map<string, MotivoOggi[]>();
@@ -96,6 +102,15 @@ export function aziendeOggi(d: DatiOggi): AziendaOggi[] {
     if (!diff.length) continue;
     metti(r.company_id, { categoria: "riaperta", testo: `Periodo chiuso cambiato dopo: ${diff.join(", ")}`, operazioni: 1, grave: true,
       vai: { studio: `/commercialista/chiusure?cliente=${encodeURIComponent(r.company_id)}` }, azione: "Rivedi la chiusura" });
+  }
+
+  for (const r of d.banca ?? []) {
+    const n = Number(r.da_lavorare);
+    if (!(n > 0)) continue;
+    const proposte = Number(r.con_proposta) || 0;
+    const dal = r.piu_vecchio ? ` · il più vecchio del ${r.piu_vecchio.slice(8, 10)}/${r.piu_vecchio.slice(5, 7)}/${r.piu_vecchio.slice(0, 4)}` : "";
+    metti(r.company_id, { categoria: "banca", testo: `${tanti(n, "movimento da riconciliare", "movimenti da riconciliare")}${proposte ? ` (${proposte} con una proposta pronta)` : ""}${dal}`,
+      operazioni: n, grave: false, vai: { azienda: "/azienda/tesoreria?tab=riconciliazione" }, azione: proposte ? "Controlla le proposte" : "Apri la riconciliazione" });
   }
 
   const attesa = new Map<string, number>();
