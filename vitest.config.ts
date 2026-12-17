@@ -18,7 +18,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     // Select e Dialog devono condividere lo stack del focus anche in jsdom.
-    server: { deps: { inline: [/@radix-ui\/react-(select|dialog|focus-scope|dismissable-layer)\//] } },
+    server: { deps: { inline: [/@radix-ui\/react-select\//] } },
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
