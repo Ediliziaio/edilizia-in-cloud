@@ -66,6 +66,7 @@ con la spesa contata una volta per campagna e giorno (`mkt_spesa_inserzione`, li
 7. «Dal lead all'ordine» ha anche i totali per canale, sommati e non mediati.
 8. Dalla segnalazione all'attività (§8): «Crea attività» su ogni voce di «Da verificare oggi» apre il modulo con titolo fisso per tipo di problema, valore iniziale, cosa escludere, chi e data di ricontrollo (domani se urgente, fra tre giorni altrimenti). Una segnalazione già in carico con un'attività non scaduta scende in fondo e lo dice; una in ritardo resta al suo posto, in rosso. Restano: stato «in lavorazione/sospesa» con motivo e confronto automatico valore iniziale/aggiornato (serve una colonna su `agenzia_attivita`).
 9. Copertura dei dati (§5): in Collegamenti ogni cliente ha la tabella metrica → fonte, dettaglio (giorno, campagna, gruppo, inserzione), stato (disponibile, parziale, manca l'autorizzazione, non collegata, non disponibile), cosa fare e chi. Dedotta dai collegamenti, senza letture in più. Restano fuori parole chiave e termini di ricerca Google, che il sistema non legge.
+10. «Come si arriva a questo numero?» (§7.8): in «Dal lead all'ordine», per ogni campagna e per il totale, ogni passo con la regola di `agenzia_percorso`, chi resta fuori (lead senza tentativo, fissati non svolti, appuntamenti senza esito, ordini scollegati, opportunità vinte contate a parte) e il conto scritto coi numeri veri («3.000 € ÷ 150 = 20,00 €»).
 
 ## 5. Prove eseguite
 

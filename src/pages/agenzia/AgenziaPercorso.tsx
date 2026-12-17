@@ -2,11 +2,13 @@
  * /agenzia/percorso — dal lead all'ordine per un cliente, campagna per campagna.
  * Due letture sempre dichiarate: «Esito dei lead acquisiti» (coorte con finestra) e «Attività del periodo».
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Route as IconaPercorso } from "lucide-react";
 import { Attesa, Errore, Esporta, FILTRO, Fascia, NessunCliente, Periodo, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
 import { SpiegaKpi } from "@/components/agenzia/SpiegaKpi";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { comeSiArriva } from "@/lib/agenzia/comeSiArriva";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useClienteScelto } from "@/hooks/agenzia/useClienteScelto";
@@ -33,6 +35,27 @@ function Quota({ r }: { r: Rapporto }) {
 
 type Riga = RigaPercorso & { id: string };
 
+const LINK = "text-xs font-medium text-primary underline-offset-2 hover:underline max-lg:inline-flex max-lg:min-h-10 max-lg:items-center";
+
+/** «Come si arriva a questo numero?»: ogni passo con la regola, chi resta fuori e il conto fatto. */
+function ComeSiArriva({ riga, titolo, modo, finestra, ordiniScollegati, totale, chiudi }: { riga: RigaPercorso | null; titolo: string; modo: ModoPercorso; finestra: number; ordiniScollegati?: number; totale: boolean; chiudi: () => void }) {
+  return (
+    <Dialog open={riga !== null} onOpenChange={(o) => { if (!o) chiudi(); }}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Come si arriva a questi numeri</DialogTitle>
+          <DialogDescription>{titolo} · {modo === "coorte" ? `esito dei lead acquisiti, seguiti per ${finestra} giorni` : "attività del periodo"}</DialogDescription></DialogHeader>
+        {riga && <ol className="divide-y rounded-lg border text-[13px]">{comeSiArriva(riga, { modo, finestra, ordiniScollegati, totale }).map((p) => (
+          <li key={p.nome} className="grid gap-x-3 gap-y-0.5 p-2.5 sm:grid-cols-[minmax(0,11rem)_5.5rem_minmax(0,1fr)]">
+            <span className="font-medium">{p.nome}</span>
+            <span className="font-semibold tabular-nums sm:text-right">{p.numero}</span>
+            <span className="min-w-0 text-xs"><span className="block">{p.regola}.</span>{p.fuori && <span className="block text-muted-foreground">Fuori: {p.fuori}.</span>}</span>
+          </li>))}</ol>}
+        <p className="text-xs text-muted-foreground">Una persona conta una volta in ogni passo, anche con più appuntamenti o revisioni. Validi e qualificati non sono registrati in modo uniforme nel CRM e non vengono stimati.</p>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function AgenziaPercorso() {
   useSEO({ title: "Percorso dal lead all'ordine", noindex: true });
   const { leggi, cambia } = useFiltriUrl();
@@ -53,10 +76,22 @@ export default function AgenziaPercorso() {
   const canali: Riga[] = useMemo(() => perCanale(righe).map((r) => ({ ...r, id: `canale-${r.canale ?? "nd"}` })), [righe]);
   const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0);
   const vinte = righe.reduce((s, r) => s + r.vinte, 0), valoreVinte = righe.reduce((s, r) => s + Number(r.valore_vinte), 0);
+  const [spiega, setSpiega] = useState<{ riga: RigaPercorso; titolo: string; totale: boolean } | null>(null);
+  // Il totale come una riga sola: somme delle campagne, mai medie.
+  const rigaTotale: RigaPercorso = useMemo(() => {
+    const t: RigaPercorso = { chiave: null, campagna: "Tutte le campagne", canale: null, spesa: null, lead: 0, contattati: 0, fissati: 0, svolti: 0, senza_esito: 0, preventivi: 0, ordini: 0, clienti: 0, valore_ordini: 0, vinte: 0, valore_vinte: 0 };
+    for (const r of righe) {
+      if (r.spesa !== null) t.spesa = Number(t.spesa ?? 0) + Number(r.spesa);
+      for (const k of ["lead", "contattati", "fissati", "svolti", "senza_esito", "preventivi", "ordini", "clienti", "vinte"] as const) t[k] += r[k];
+      t.valore_ordini += Number(r.valore_ordini); t.valore_vinte += Number(r.valore_vinte);
+    }
+    return t;
+  }, [righe]);
 
   const colonne: Colonna<Riga>[] = [
     { titolo: "Campagna", posto: "testa", classe: "min-w-56", ordina: (r) => r.campagna, cella: (r) => <div className="min-w-0"><p className="break-words font-semibold">{r.campagna}</p>
-      <p className="text-xs text-muted-foreground">{r.canale ? CANALE[r.canale] ?? r.canale : "Origine non nota"}{r.senza_esito > 0 && <> · {formatCount(r.senza_esito)} appuntamenti senza esito</>}</p></div> },
+      <p className="text-xs text-muted-foreground">{r.canale ? CANALE[r.canale] ?? r.canale : "Origine non nota"}{r.senza_esito > 0 && <> · {formatCount(r.senza_esito)} appuntamenti senza esito</>}</p>
+      <button type="button" className={LINK} aria-label={`Come si arriva ai numeri di ${r.campagna}`} onClick={() => setSpiega({ riga: r, titolo: r.campagna, totale: false })}>Come si arriva</button></div> },
     { titolo: "Spesa", numero: true, ordina: (r) => Number(r.spesa ?? 0) || null, cella: (r) => euro(Number(r.spesa ?? 0)) },
     { titolo: "Lead", numero: true, ordina: (r) => r.lead, cella: (r) => formatCount(r.lead) },
     { titolo: "Contattati", numero: true, ordina: (r) => r.contattati, cella: (r) => <Quota r={rapporto(r.contattati, r.lead)} /> },
@@ -110,7 +145,7 @@ export default function AgenziaPercorso() {
         </Fascia>
 
         <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
-          <Riquadro titolo="Dove si perde" nota="Ogni passo è sui lead del passo prima: una persona conta una volta, anche con più appuntamenti o revisioni dello stesso preventivo.">
+          <Riquadro titolo="Dove si perde" destra={righe.length > 0 && <button type="button" className={LINK} onClick={() => setSpiega({ riga: rigaTotale, titolo: `${nomeCliente ?? "Cliente"}, tutte le campagne`, totale: true })}>Come si arriva</button>} nota="Ogni passo è sui lead del passo prima: una persona conta una volta, anche con più appuntamenti o revisioni dello stesso preventivo.">
             <ol className="divide-y">{passi(totale).map((p) => {
               const q = p.sulPrima?.valore ?? null;
               return <li key={p.nome} className="flex items-center gap-3 px-3 py-2 text-[13px] sm:px-4">
@@ -143,6 +178,7 @@ export default function AgenziaPercorso() {
           {righe.length === 0 ? <Vuoto>Nessun lead e nessuna spesa nel periodo.</Vuoto> : <Elenco etichetta="Percorso per campagna" righe={righe} colonne={colonne} chiave={(r) => r.id} />}
         </Riquadro>
       </>}
+      <ComeSiArriva riga={spiega?.riga ?? null} titolo={spiega?.titolo ?? ""} modo={modo} finestra={finestra} ordiniScollegati={spiega?.totale ? data?.ordini_scollegati : undefined} totale={spiega?.totale ?? false} chiudi={() => setSpiega(null)} />
     </div>
   );
 }
