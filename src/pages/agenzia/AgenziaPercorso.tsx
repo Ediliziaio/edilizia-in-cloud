@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { Route as IconaPercorso } from "lucide-react";
 import { Attesa, Errore, Esporta, FILTRO, Fascia, NessunCliente, Periodo, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
+import { SpiegaKpi } from "@/components/agenzia/SpiegaKpi";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useClienteScelto } from "@/hooks/agenzia/useClienteScelto";
@@ -99,12 +100,12 @@ export default function AgenziaPercorso() {
 
       {aziende.length === 0 ? <NessunCliente /> : error ? <Errore errore={error} riprova={refetch} /> : isPending ? <Attesa>Calcolo del percorso…</Attesa> : !data ? null : <>
         <Fascia label={nomeCliente ?? "Cliente"} title={modo === "coorte" ? `${formatCount(data.lead)} lead acquisiti` : "Attività del periodo"} icon={IconaPercorso}>
-          <OperationalSummaryMetric label="Spesa" value={totale.spesa ? formatCurrency(totale.spesa) : "—"} />
-          <OperationalSummaryMetric label="Costo per lead" value={euroKpi(ix.cpl)} hint="Spesa / lead del CRM, non il dato di Meta o Google" />
+          <OperationalSummaryMetric label={<SpiegaKpi voce="spesa">Spesa</SpiegaKpi>} value={totale.spesa ? formatCurrency(totale.spesa) : "—"} />
+          <OperationalSummaryMetric label={<SpiegaKpi voce="cpl">Costo per lead</SpiegaKpi>} value={euroKpi(ix.cpl)} hint="Spesa / lead del CRM, non il dato di Meta o Google" />
           <OperationalSummaryMetric label="Appuntamenti svolti" value={formatCount(totale.svolti ?? 0)} hint={`Costo per svolto ${euroKpi(ix.costoSvolto)}`} />
           <OperationalSummaryMetric label="Ordini" value={formatCount(totale.ordini ?? 0)} hint={`Costo per ordine ${euroKpi(ix.costoOrdine)}`} />
           <OperationalSummaryMetric label="Valore ordini" value={totale.valore ? formatCurrency(totale.valore) : "—"} hint={`Ritorno ${volte(ix.ritorno)}`} />
-          <OperationalSummaryMetric label="Lead → cliente" value={percentuale(conversioneClienti(totale))} hint={testoPercentuale(conversioneClienti(totale))} />
+          <OperationalSummaryMetric label={<SpiegaKpi voce="conversione">Lead → cliente</SpiegaKpi>} value={percentuale(conversioneClienti(totale))} hint={testoPercentuale(conversioneClienti(totale))} />
           <OperationalSummaryMetric label="Opportunità vinte" value={formatCount(vinte)} hint={valoreVinte ? formatCurrency(valoreVinte) : "Valore delle opportunità, non ordini"} />
         </Fascia>
 

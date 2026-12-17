@@ -60,7 +60,7 @@ con la spesa contata una volta per campagna e giorno (`mkt_spesa_inserzione`, li
    mappatura delle fasi per pipeline (§6 del master prompt) prima di stimarli.
 3. **Ordini non collegati**: in produzione 850 ordini su 1.020 dell'ultimo anno non hanno né
    opportunità né preventivo. Finché restano così, il costo per ordine vale solo per chi collega.
-4. **Banner «Stai lavorando per X come Y»** con «Torna al portafoglio» quando si entra nel cliente.
+4. ~~Fascia «Stai lavorando per X come Y» con ritorno~~: fatto (`FasciaAgenzia`, ritorno alla stessa pagina e agli stessi filtri). Viste salvate e spiegazione di ogni KPI: fatte.
 5. Report pianificati e PDF con anteprima coi diritti del destinatario (oggi: report salvati a mano).
 6. Prove di carico con 5/25/100 aziende simulate.
 
