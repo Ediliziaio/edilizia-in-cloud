@@ -38,9 +38,9 @@ export function Testata({ titolo, azioni, nuovo }: { titolo: ReactNode; azioni?:
 export function Esporta({ disabled, onClick, children = "Esporta per Excel" }: { disabled?: boolean; onClick: () => void; children?: ReactNode }) {
   return <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={disabled} onClick={onClick}><Download aria-hidden="true" /> {children}</Button>;
 }
-export function Periodo({ periodo, dal, al, onChange }: { periodo: PeriodoReport; dal: string; al: string; onChange: (p: PeriodoReport) => void }) {
+export function Periodo<P extends string = PeriodoReport>({ periodo, dal, al, onChange, voci = PERIODI as unknown as readonly { value: P; label: string }[] }: { periodo: P; dal: string; al: string; onChange: (p: P) => void; voci?: readonly { value: P; label: string }[] }) {
   return <>
-    <select aria-label="Periodo" className={FILTRO} value={periodo} onChange={(e) => onChange(e.target.value as PeriodoReport)}>{PERIODI.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
+    <select aria-label="Periodo" className={FILTRO} value={periodo} onChange={(e) => onChange(e.target.value as P)}>{voci.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
     <span className="text-xs tabular-nums text-muted-foreground">{dataBreve(dal)} – {dataBreve(al)}</span>
   </>;
 }

@@ -5,21 +5,24 @@ import { Archive, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Attesa, Errore, Periodo, Testata } from "@/components/agenzia/comuni";
+import { Attesa, Errore, Esporta, Periodo, Testata } from "@/components/agenzia/comuni";
+import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
+import { INTESTAZIONI_REPORT, righeReportCsv } from "@/lib/agenzia/reportCsv";
 import { ReportCliente } from "@/components/agenzia/ReportCliente";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
-import { dataBreve, giornoIso, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
+import { creaCsv, dataBreve, giornoIso } from "@/lib/periodoReport";
+import { PERIODI_REPORT, intervalloReport, leggiPeriodoReport, periodoChiuso } from "@/lib/agenzia/periodo";
 
 export default function AgenziaCliente() {
   const { companyId = "" } = useParams<{ companyId: string }>();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const periodo = leggiPeriodo(params.get("periodo"));
-  const { dal, al } = intervalloPeriodo(periodo);
+  const periodo = leggiPeriodoReport(params.get("periodo"));
+  const { dal, al } = intervalloReport(periodo);
   const { data, error, isPending, refetch } = useClientiAgenzia(dal, al);
   const clienti = (data ?? []).filter((c) => c.livello === "completo");
   const cliente = clienti.find((c) => c.company_id === companyId);
@@ -31,7 +34,7 @@ export default function AgenziaCliente() {
   const [commenti, setCommenti] = useState<Record<string, string>>({});
   const chiave = `${companyId}|${dal}`;
   // Nel mese in corso la data finale cambia ogni giorno: si riparte dall'ultimo commento salvato per lo stesso periodo.
-  const ultimo = (salvati.data ?? []).find((r) => r.company_id === companyId && r.dal === dal && (periodo.endsWith("scorso") ? r.al === al : r.al <= al));
+  const ultimo = (salvati.data ?? []).find((r) => r.company_id === companyId && r.dal === dal && (periodoChiuso(periodo) ? r.al === al : r.al <= al));
   const commento = commenti[chiave] ?? ultimo?.commento ?? "";
   useSEO({ title: cliente ? `Report ${cliente.nome}` : "Report cliente", noindex: true });
 
@@ -50,9 +53,9 @@ export default function AgenziaCliente() {
   return (
     <div className="space-y-3 lg:space-y-4 print:space-y-3 print:px-px">
       <div className="space-y-3 print:hidden">
-        <Testata titolo={cliente.nome} azioni={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!dati.data?.cliente || inCorso} onClick={() => void salva()}><Archive aria-hidden="true" /> {inCorso ? "Salvo…" : "Salva nello storico"}</Button>}
+        <Testata titolo={cliente.nome} azioni={<><Esporta disabled={!dati.data?.cliente} onClick={() => dati.data && scaricaCsv(`report-${cliente.nome.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${dal}-${al}.csv`, creaCsv(INTESTAZIONI_REPORT, righeReportCsv(dati.data)))} /><Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!dati.data?.cliente || inCorso} onClick={() => void salva()}><Archive aria-hidden="true" /> {inCorso ? "Salvo…" : "Salva nello storico"}</Button></>}
           nuovo={<Button size="sm" className={BOTTONE_NUOVO} disabled={!dati.data?.cliente} onClick={() => window.print()}><Printer aria-hidden="true" className="size-3.5" /> Stampa o PDF</Button>} />
-        <div className="flex flex-wrap items-center gap-2"><Periodo periodo={periodo} dal={dal} al={al} onChange={(p) => setParams({ periodo: p }, { replace: true })} /></div>
+        <div className="flex flex-wrap items-center gap-2"><Periodo voci={PERIODI_REPORT} periodo={periodo} dal={dal} al={al} onChange={(p) => setParams({ periodo: p }, { replace: true })} /></div>
       </div>
 
       <section className="rounded-xl border bg-card p-3 sm:p-4 print:hidden">

@@ -61,7 +61,7 @@ con la spesa contata una volta per campagna e giorno (`mkt_spesa_inserzione`, li
 3. **Ordini non collegati**: in produzione 850 ordini su 1.020 dell'ultimo anno non hanno né
    opportunità né preventivo. Finché restano così, il costo per ordine vale solo per chi collega.
 4. ~~Fascia «Stai lavorando per X come Y» con ritorno~~: fatto (`FasciaAgenzia`, ritorno alla stessa pagina e agli stessi filtri). Viste salvate e spiegazione di ogni KPI: fatte.
-5. Report al cliente: aggiunti i tre punti da seguire con piano d'azione e responsabile, e «Da dove vengono i numeri» (periodo, fonti, copertura Meta). Restano: report pianificati e PDF con anteprima coi diritti del destinatario (oggi: report salvati a mano).
+5. Report al cliente: aggiunti i tre punti da seguire con piano d'azione e responsabile, e «Da dove vengono i numeri» (periodo, fonti, copertura Meta); report settimanale (questa settimana, settimana scorsa) ed esportazione CSV con gli stessi numeri del report. Restano: report pianificati e PDF con anteprima coi diritti del destinatario (oggi: report salvati a mano).
 6. Prove di carico con 5/25/100 aziende simulate.
 
 ## 5. Prove eseguite
