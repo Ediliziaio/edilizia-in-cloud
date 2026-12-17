@@ -64,6 +64,7 @@ con la spesa contata una volta per campagna e giorno (`mkt_spesa_inserzione`, li
 5. Report al cliente: aggiunti i tre punti da seguire con piano d'azione e responsabile, e «Da dove vengono i numeri» (periodo, fonti, copertura Meta); report settimanale (questa settimana, settimana scorsa) ed esportazione CSV con gli stessi numeri del report. Restano: report pianificati e PDF con anteprima coi diritti del destinatario (oggi: report salvati a mano).
 6. Prove di carico: il calcolo lato pagina (segnalazioni e viste) per 100 clienti sta sotto i 200 ms (`agenziaCanaliCarico.test.ts`). Resta da misurare il lato server (`agenzia_riepilogo_clienti` con 25 e 100 aziende), da fare su un ramo di prova, non in produzione.
 7. «Dal lead all'ordine» ha anche i totali per canale, sommati e non mediati.
+8. Dalla segnalazione all'attività (§8): «Crea attività» su ogni voce di «Da verificare oggi» apre il modulo con titolo fisso per tipo di problema, valore iniziale, cosa escludere, chi e data di ricontrollo (domani se urgente, fra tre giorni altrimenti). Una segnalazione già in carico con un'attività non scaduta scende in fondo e lo dice; una in ritardo resta al suo posto, in rosso. Restano: stato «in lavorazione/sospesa» con motivo e confronto automatico valore iniziale/aggiornato (serve una colonna su `agenzia_attivita`).
 
 ## 5. Prove eseguite
 

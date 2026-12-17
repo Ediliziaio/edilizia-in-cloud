@@ -68,11 +68,11 @@ export default function AgenziaAttivita() {
   const clienti = useMemo(() => schede.data ?? [], [schede.data]);
 
   const referente = (id: string) => clienti.find((c) => c.company_id === id)?.referente_id ?? "";
-  const vuota = (per: string, titolo: string): Bozza => ({ id: null, company_id: per, titolo, note: "", scadenza: "", ripete: "mai", assegnata_a: referente(per), persona: null });
+  const vuota = (per: string, titolo: string, note = "", scadenza = ""): Bozza => ({ id: null, company_id: per, titolo, note, scadenza, ripete: "mai", assegnata_a: referente(per), persona: null });
   // Da un lead o da una campagna si arriva col modulo già compilato: si apre quando si sa chi segue il cliente.
-  const daLink = leggi("nuova") === "1" && schede.data ? vuota(clienti.some((c) => c.company_id === leggi("per")) ? leggi("per") : "", leggi("titolo")) : null;
+  const daLink = leggi("nuova") === "1" && schede.data ? vuota(clienti.some((c) => c.company_id === leggi("per")) ? leggi("per") : "", leggi("titolo"), leggi("note"), /^\d{4}-\d{2}-\d{2}$/.test(leggi("entro")) ? leggi("entro") : "") : null;
   const bozza = modifica ?? daLink;
-  const chiudi = () => { setModifica(null); if (leggi("nuova")) cambia({ nuova: "", per: "", titolo: "" }); };
+  const chiudi = () => { setModifica(null); if (leggi("nuova")) cambia({ nuova: "", per: "", titolo: "", note: "", entro: "" }); };
 
   const scelte = (data ?? []).filter((a) => (!cliente || a.company_id === cliente) && (!persona || (persona === "nessuno" ? !a.assegnata_a : a.assegnata_a === persona)));
   const gruppi = fatte ? (scelte.length ? [{ titolo: "Fatte", righe: scelte }] : []) : gruppiAttivita(scelte);

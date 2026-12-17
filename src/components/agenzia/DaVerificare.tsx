@@ -8,10 +8,12 @@ import { AVVISO, GRAVE, Riquadro, Vuoto } from "./comuni";
 const PRIME = 3;
 const TIPO: Record<Segnalazione["tipo"], string> = { dati: "Dati", operativo: "Lavoro", rendimento: "Risultati" };
 
-export function DaVerificare({ voci, apri, destra, nota }: {
+export function DaVerificare({ voci, apri, seguito, destra, nota }: {
   voci: Segnalazione[];
   /** Il link o il bottone che porta dove si sistema. */
   apri: (s: Segnalazione, testo: string, stile: string) => ReactNode;
+  /** «Crea attività», oppure l'attività già aperta per questa segnalazione. */
+  seguito?: (s: Segnalazione) => ReactNode;
   destra?: ReactNode;
   nota?: ReactNode;
 }) {
@@ -36,6 +38,7 @@ export function DaVerificare({ voci, apri, destra, nota }: {
                   <span><span className="text-muted-foreground">Cosa:</span> {s.azione}</span>
                   <span className="rounded bg-muted px-1.5 text-[11px] text-muted-foreground">{TIPO[s.tipo]}</span>
                 </p>
+                {seguito && <div className="mt-1 text-xs">{seguito(s)}</div>}
               </div>
             </li>
           ))}

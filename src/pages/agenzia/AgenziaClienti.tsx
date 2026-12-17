@@ -19,9 +19,10 @@ import { useSEO } from "@/hooks/useSEO";
 import { avanzamento, passoMese } from "@/lib/agenzia/lavoro";
 import { avvisiCliente, costoLeadTotale, indici, leadDiTutti, totali, type AvvisoAgenzia } from "@/lib/agenzia/riepilogo";
 import { datiInsufficienti, segnalazioniCliente, type Segnalazione } from "@/lib/agenzia/segnalazioni";
+import { linkSeguito, ordinaPerSeguito, seguitoAperto } from "@/lib/agenzia/seguito";
 import { VISTE, inVista, leggiVista } from "@/lib/agenzia/viste";
 import { formatCount, formatCurrency } from "@/lib/formatters";
-import { creaCsv, giornoIso, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
+import { creaCsv, dataBreve, giornoIso, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
 const euro = (v: number | null) => (v === null ? "—" : formatCurrency(v));
@@ -85,7 +86,8 @@ export default function AgenziaClienti() {
   const visibili = clienti.filter((c) => c.livello === "completo"), chiusi = clienti.filter((c) => c.livello !== "completo");
   const vista = leggiVista(params.get("vista"));
   const inLista = visibili.filter((c) => inVista(c, vista));
-  const daFare = clienti.flatMap((c) => c.daVerificare).sort((a, b) => Number(b.grave) - Number(a.grave) || b.priorita - a.priorita || a.cliente.localeCompare(b.cliente, "it"));
+  // Quelle già prese in carico con un'attività non scaduta scendono in fondo, senza sparire.
+  const daFare = ordinaPerSeguito(clienti.flatMap((c) => c.daVerificare).sort((a, b) => Number(b.grave) - Number(a.grave) || b.priorita - a.priorita || a.cliente.localeCompare(b.cliente, "it")), attivita.data ?? []);
   const pochiDati = datiInsufficienti(visibili);
   const conSpesa = visibili.filter((c) => c.ix.spesa > 0).length;
   const serie = useMemo(() => leadDiTutti(data ?? []), [data]);
@@ -122,6 +124,14 @@ export default function AgenziaClienti() {
           <LeadAlGiorno serie={serie} />
           <DaVerificare voci={daFare}
             apri={(seg, testo, stile) => avviso({ company_id: seg.company_id } as RigaCliente, { testo: seg.titolo, grave: seg.grave, pagina: seg.pagina }, testo, stile)}
+            seguito={attivita.error ? undefined : (seg) => {
+              const aperta = seguitoAperto(seg, attivita.data ?? []);
+              if (!aperta) return <Link to={linkSeguito(seg)} className="inline-flex items-center font-medium text-primary underline-offset-2 hover:underline max-lg:min-h-10" aria-label={`Crea un'attività per ${seg.titolo}, ${seg.cliente}`}>Crea attività</Link>;
+              const ritardo = aperta.scadenza !== null && aperta.scadenza < oggi;
+              return <Link to={`/agenzia/attivita?cliente=${aperta.company_id}`} className={cn("inline-flex items-center underline-offset-2 hover:underline max-lg:min-h-10", ritardo ? GRAVE : "text-muted-foreground")}>
+                {ritardo ? `Attività in ritardo: era per il ${dataBreve(aperta.scadenza ?? "")}${aperta.persona ? `, ${aperta.persona}` : ""}`
+                  : `Già in carico${aperta.persona ? ` a ${aperta.persona}` : ""}${aperta.scadenza ? `, entro il ${dataBreve(aperta.scadenza)}` : ""}`}</Link>;
+            }}
             destra={scadute.length > 0 && <Link to="/agenzia/attivita" className={cn("py-1 text-xs font-medium underline-offset-2 hover:underline", GRAVE)}>{scadute.length === 1 ? "1 attività da fare oggi o in ritardo" : `${formatCount(scadute.length)} attività da fare oggi o in ritardo`}</Link>}
             nota={pochiDati.length > 0 ? `Pochi dati per giudicare: ${pochiDati.map((c) => c.nome).join(", ")} (meno di 10 lead e nessuna spesa).` : undefined} />
         </div>
