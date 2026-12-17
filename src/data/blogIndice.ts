@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261215-cambio-costo-orario",
+    "slug": "cambio-costo-orario-manodopera-gestionale-edile",
+    "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
+    "excerpt": "Prova un gestionale edile con due tariffe, un rapportino tardivo e due commesse. Controlla che ore, decorrenza e costi effettivi tornino.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "costo orario manodopera",
+      "costo cantiere",
+      "gestionale edile",
+      "rapportini"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+    "publishedAt": "2026-12-17",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261214-prova-permessi",
     "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
     "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
