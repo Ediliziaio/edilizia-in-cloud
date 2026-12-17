@@ -174,3 +174,19 @@ it("crea la fornitura a corpo senza moltiplicare il prezzo per i pezzi",async()=
     purchase_order_id:"oda-vulcano",quantity:1,unit_price:390,unit_of_measure:"corpo",description,price_pending:false,vat_rate:22
   })));
 });
+
+it("separa i pezzi senza moltiplicare il prezzo per i pezzi",async()=>{
+  apri();
+  azioneMenu("Modifica ordine");
+  fireEvent.click(screen.getByText("+ Fornitura a corpo"));
+  const modal = within(await screen.findByRole("dialog"));
+  const description = "7 travi HEB 140\n2 tubolari\n4 piastre";
+  fireEvent.change(modal.getByLabelText("Articoli e quantità"), {target:{value:description}});
+  fireEvent.change(modal.getByLabelText("Totale imponibile (€)"), {target:{value:"390,00"}});
+  fireEvent.click(modal.getByRole("checkbox"));
+  fireEvent.click(modal.getByRole("button",{name:"Aggiungi"}));
+  await waitFor(()=>expect(m.aggiungi).toHaveBeenCalledWith([
+    expect.objectContaining({quantity:1,unit_price:390}),
+    ...[7,2,4].map(quantity=>expect.objectContaining({quantity,unit_price:0,price_pending:false}))
+  ]));
+});

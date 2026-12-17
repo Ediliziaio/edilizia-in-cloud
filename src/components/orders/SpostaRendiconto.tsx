@@ -14,7 +14,7 @@ export function SpostaRendiconto({companyId, documento:d, chiudi}:{
   const [motivo, scrivi] = useState("");
   const [cerca, cercaPer] = useState("");
   const blocco = d.sal_id ? "Rendiconto collegato a un SAL. Verifica prima la fatturazione."
-    : d.stato !== "bozza" ? "Per cambiare commessa devi prima riaprire il rendiconto, se consentito."
+    : d.stato === "annullato" ? "Per cambiare commessa devi prima riaprire il rendiconto, se consentito."
     : !d.committente_id ? "Collega prima il committente alla commessa."
     : d.rapportino_id || d.rapportini ? "Verifica i rapportini di origine prima di cambiare commessa." : "";
   const lista = useQuery({
@@ -31,8 +31,8 @@ export function SpostaRendiconto({companyId, documento:d, chiudi}:{
   const opzioni = lista.data?.filter(o => o.nome.toLowerCase().includes(cerca.trim().toLowerCase())) ?? [];
   const salva = useMutation({
     mutationFn:async () => {
-      const rpc = supabase.rpc.bind(supabase) as unknown as (name:string, args:Record<string,string>)=>Promise<{data:number;error:Error|null}>;
-      const {data,error} = await rpc("sposta_rendiconto_bozza",{p_id:d.id,p_origine:d.order_id,p_destinazione:dest,p_motivo:motivo.trim()});
+      const rpc = supabase.rpc.bind(supabase) as unknown as (name:string, args:Record<string,string|boolean>)=>Promise<{data:number;error:Error|null}>;
+      const {data,error} = await rpc("sposta_rendiconto_bozza",{p_riapri:d.stato==="confermato",p_id:d.id,p_origine:d.order_id,p_destinazione:dest,p_motivo:motivo.trim()});
       if (error) throw new Error(error.message);
       return data;
     },
@@ -56,7 +56,7 @@ export function SpostaRendiconto({companyId, documento:d, chiudi}:{
         <textarea aria-label="Motivazione" className="rounded border p-2" placeholder="Motivazione obbligatoria" maxLength={500} value={motivo} onChange={e=>scrivi(e.target.value)}/>
         <p className="text-sm">Il numero verrà riassegnato. I PDF già inviati restano invariati.</p>
         {salva.error && <p role="alert">{salva.error.message}</p>}
-        <Button disabled={!dest || motivo.trim().length<3 || salva.isPending} onClick={()=>salva.mutate()}>Conferma spostamento</Button>
+        <Button disabled={!dest || motivo.trim().length<3 || salva.isPending} onClick={()=>salva.mutate()}>{d.stato==="confermato" ? "Riapri come bozza e sposta" : "Conferma spostamento"}</Button>
       </fieldset>}
     </DialogContent>
   </Dialog>;

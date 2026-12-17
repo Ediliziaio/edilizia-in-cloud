@@ -5,7 +5,7 @@ create table if not exists private.storico_spostamenti_rendiconto (
  motivo text not null, autore uuid not null, registrato timestamptz not null default now()
 );
 revoke all on private.storico_spostamenti_rendiconto from public, anon, authenticated;
-create or replace function public.sposta_rendiconto_bozza(p_id uuid,p_origine uuid,p_destinazione uuid,p_motivo text)
+create or replace function public.sposta_rendiconto_bozza(p_id uuid,p_origine uuid,p_destinazione uuid,p_motivo text,p_riapri boolean default false)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare d public.rendiconti_giornalieri%rowtype; n integer; precedente text := current_setting('eic.rendiconto_giornaliero',true);
 begin
@@ -19,6 +19,13 @@ begin
   where a.id=p_origine and b.id=p_destinazione and a.company_id=d.company_id and a.deleted_at is null and b.deleted_at is null)
  then raise exception 'Scegli una commessa dello stesso cliente'; end if;
  perform 1 from public.appalto_rendiconto_righe where rendiconto_giornaliero_id=p_id for update;
+ if exists(select 1 from public.warehouse_movements where rendiconto_id=p_id) then raise exception 'Movimenti di magazzino collegati'; end if;
+ if p_riapri and d.stato='confermato' and d.accettato_il is null and d.accettato_da_nome is null and d.rapportino_id is null then
+   perform public.rendiconto_giornaliero_riapri(p_id);
+   select * into strict d from public.rendiconti_giornalieri where id=p_id and order_id=p_origine;
+   p_motivo := '[Riapertura] ' || trim(p_motivo);
+ elsif p_riapri then raise exception 'Stato cambiato o documento vincolato';
+ end if;
  if d.stato <> 'bozza' or d.accettato_il is not null or d.accettato_da_nome is not null or d.rapportino_id is not null
  or exists(select 1 from public.rendiconto_giornaliero_rapportini where rendiconto_giornaliero_id=p_id)
  or exists(select 1 from public.appalto_rendiconto_righe r where r.rendiconto_giornaliero_id=p_id and
@@ -34,5 +41,5 @@ begin
  values(d.company_id,p_id,p_origine,p_destinazione,d.numero,n,trim(p_motivo),auth.uid());
  return n;
 end $$;
-revoke all on function public.sposta_rendiconto_bozza(uuid,uuid,uuid,text) from public,anon;
-grant execute on function public.sposta_rendiconto_bozza(uuid,uuid,uuid,text) to authenticated;
+revoke all on function public.sposta_rendiconto_bozza(uuid,uuid,uuid,text,boolean) from public,anon;
+grant execute on function public.sposta_rendiconto_bozza(uuid,uuid,uuid,text,boolean) to authenticated;
