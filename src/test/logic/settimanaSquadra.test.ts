@@ -1,8 +1,8 @@
 import {it,expect,vi} from "vitest";
-import {settimanaDi,verificaSettimana} from "@/lib/programmazione/settimanaSquadra";
+import {settimanaDi,verificaSettimana,type PianoTurni,type BozzaLetta} from "@/lib/programmazione/settimanaSquadra";
 const date=["2027-01-11","2027-01-13"];
-const piano={date,persone:["a","a","b"],commessa:{id:"o",cliente:"Demo",codice:null,descrizione:null,indirizzo:null,inizio:null},faseId:"f",inizio:"08:00",fine:"12:00"};
-const leggi=async(g:string)=>({esiste:g===date[0],versione:3,stato:"bozza",interventi:[]});
+const piano:PianoTurni={date,persone:["a","a","b"],commessa:{id:"o",cliente:"Demo",codice:null,descrizione:null,indirizzo:null,inizio:null},faseId:"f",inizio:"08:00",fine:"12:00"};
+const leggi=async(g:string):Promise<BozzaLetta>=>({esiste:g===date[0],versione:3,stato:"bozza",interventi:[]});
 it("include la domenica della settimana corrente anche nel cambio ora",()=>{
  expect(settimanaDi("2027-03-28")).toEqual([22,23,24,25,26,27,28].map(d=>"2027-03-"+d));
 });

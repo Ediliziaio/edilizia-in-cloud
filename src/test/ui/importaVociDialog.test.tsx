@@ -213,7 +213,7 @@ it("filtra senza perdere le selezioni e chiede conferma prima di uscire",async()
 });
 
 it("separa file e documenti già archiviati",()=>{
-  render(<ImportaVociDialog open onOpenChange={vi.fn()} onAggiungi={vi.fn()} vociPresenti={0} archivioSeparato altreFonti={<p>Archivio demo</p>}/>);
+  render(<ImportaVociDialog consentiAi={false} open onOpenChange={vi.fn()} onAggiungi={vi.fn()} vociPresenti={0} archivioSeparato altreFonti={<p>Archivio demo</p>}/>);
   expect(screen.queryByText("Archivio demo")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Computi e preventivi"}));
   expect(screen.getByText("Archivio demo")).toBeVisible();

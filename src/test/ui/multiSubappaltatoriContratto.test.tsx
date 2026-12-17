@@ -6,7 +6,7 @@ import { AffidaContrattoDialog } from '@/components/orders/AffidaContrattoDialog
 import { chiaveAffidamenti } from '@/lib/subappaltatori/affidamentiCommessa';
 
 const api=vi.hoisted(()=>({rpc:vi.fn(async()=>({data:[],error:null})),invoke:vi.fn(async()=>({data:{},error:null}))}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select(){return this},eq(){return this},single:async()=>({data:{order_code:"Demo"},error:null})}),rpc:api.rpc,functions:{invoke:api.invoke}}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select(){return this},eq(){return this},single:async()=>({data:{order_code:"Demo"},error: null as null})}),rpc:api.rpc,functions:{invoke:api.invoke}}}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'u'},effectiveCompany:{id:'c'}})}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canEditSettingsPricing:true,canViewOrderAmounts:true,canViewMargins:true})}));
 vi.mock('@/hooks/use-mobile',()=>({useIsMobile:()=>false}));

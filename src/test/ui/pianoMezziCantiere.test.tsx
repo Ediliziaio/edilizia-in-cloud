@@ -354,7 +354,7 @@ describe("UX pianificazione mezzi", () => {
 
   it("separa la fase dai mezzi comuni ed esclude le altre fasi", () => {
     state.rows = ["fase-a","fase-b",""].map((id,i)=>({
-      id:"p"+i, mezzo_id:"betoniera",fase_ids:id?[id]:[],dal:"2026-11-01",al:null,quantita:1,annullato:false,
+      id:"p"+i, mezzo_id:"betoniera",fase_ids:id?[id]:[],dal:"2026-11-01",al: null as null,quantita:1,annullato:false,
     }));
     render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
     expect(screen.getByRole("button",{name:"Tutti i mezzi · 2"})).toBeVisible();

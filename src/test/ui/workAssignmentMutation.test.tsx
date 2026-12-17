@@ -180,7 +180,7 @@ it.each([[false,"PGRST202"],[true,"42501"] ] as const)("non usa la lettura alter
 
 it("legge gli operai attivi per amministratore se manca la funzione, dopo la verifica della commessa",async()=>{
   mocks.rpc.mockResolvedValueOnce({error:{code:"PGRST202"}});
-  const chain={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:{id:"order"}}),order:vi.fn().mockReturnThis(),data:[{id:"e",first_name:"Test",last_name:"Operaio",user_id:null}]};
+  const chain={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:{id:"order"}}),order:vi.fn().mockReturnThis(),data:[{id:"e",first_name:"Test",last_name:"Operaio",user_id: null as null}]};
   mocks.from.mockReturnValue(chain);
   const {result}=renderHook(()=>useOrderWorkPhases("order",false,true));
   await expect(result.current.elencoOperai.refetch()).resolves.toEqual([{id:"e",label:"Test Operaio",campoUserId:null}]);

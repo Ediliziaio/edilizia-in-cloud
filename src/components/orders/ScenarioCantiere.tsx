@@ -31,7 +31,7 @@ export function ScenarioCantiere({dopo,occupato,collega,suVincoli,orderId,fasi,a
   function cambia(id:string,patch:Vincolo){
     if(patch.dopo!==undefined && patch.dopo!==vincoli[id]?.dopo) collega(id,patch.dopo);
     if(Object.keys(patch).length===1 && patch.dopo!==undefined) return;
-    const prossimi={...locali,[id]:{...locali[id],...patch,dopo:undefined}};
+    const prossimi: Record<string, Vincolo> = {...locali,[id]:{...locali[id],...patch,dopo:undefined}};
     set(prossimi);
     try{localStorage.setItem(key,JSON.stringify(prossimi));segnala(false);}catch{segnala(true);}
   }

@@ -17,7 +17,7 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "azienda", name: "Impresa test" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
-  const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({data:null,error:null}), single: async () => ({ data: { email: "preventivi@example.invalid" }, error: null }) };
+  const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({data: null as null,error: null as null}), single: async () => ({ data: { email: "preventivi@example.invalid" }, error: null as null }) };
   return builder;
 } } }));
 vi.mock("@/pages/azienda/email/components/EmailComposeDialog", () => ({
