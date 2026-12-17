@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteAgenzia } from "@/lib/agenzia/riepilogo";
-import { daVerificareOggi, datiInsufficienti, segnalazioniCliente } from "@/lib/agenzia/segnalazioni";
+import { criticitaReport, daVerificareOggi, datiInsufficienti, segnalazioniCliente } from "@/lib/agenzia/segnalazioni";
 
 const cliente = (p: Partial<ClienteAgenzia> = {}): ClienteAgenzia => ({
   company_id: "c1", nome: "Serramenti Nord", logo_url: null, citta: null, propria: false, livello: "completo",
@@ -38,5 +38,18 @@ describe("Da verificare oggi", () => {
     const c = cliente({ lead: 3, lead_prec: 2, spesa_meta: 0 });
     expect(segnalazioniCliente(c)).toEqual([]);
     expect(datiInsufficienti([c])).toHaveLength(1);
+  });
+});
+
+describe("criticità del report al cliente", () => {
+  it("al massimo tre, le gravi prima, anche senza livello d'accesso nei dati salvati", () => {
+    const c = cliente({ meta_stato: "expired", ferme: 9, lead: 0, lead_prec: 30, livello: undefined as never });
+    const r = criticitaReport(c);
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.length).toBeLessThanOrEqual(3);
+    expect(r[0]).toMatchObject({ grave: true, responsabile: "Integrazioni" });
+  });
+  it("cliente in ordine: nessuna criticità", () => {
+    expect(criticitaReport(cliente())).toEqual([]);
   });
 });

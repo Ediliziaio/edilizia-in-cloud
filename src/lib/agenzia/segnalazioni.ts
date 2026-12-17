@@ -42,7 +42,7 @@ export interface Segnalazione {
   casi: number | null;
 }
 
-const STATI_META: Record<string, string> = { expired: "scaduto", error: "in errore", disconnected: "scollegato", revoked: "revocato", pending: "da completare" };
+export const STATI_META: Record<string, string> = { expired: "scaduto", error: "in errore", disconnected: "scollegato", revoked: "revocato", pending: "da completare" };
 
 const fmt = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -108,4 +108,12 @@ export function daVerificareOggi(clienti: ClienteAgenzia[]): Segnalazione[] {
 /** I clienti su cui un giudizio non è possibile: pochi lead e nessuna spesa. Si dice, non si giudica. */
 export function datiInsufficienti(clienti: ClienteAgenzia[]): ClienteAgenzia[] {
   return clienti.filter((c) => c.livello === "completo" && c.lead < SOGLIE.baseMinima && c.lead_prec < SOGLIE.baseMinima && indici(c).spesa === 0);
+}
+
+/**
+ * Le tre criticità del report al cliente (§9): le stesse regole di «Da verificare oggi», le prime tre.
+ * I dati del report non portano sempre il livello d'accesso (report salvati): chi ha il report li vede tutti.
+ */
+export function criticitaReport(cliente: ClienteAgenzia, quante = 3): Segnalazione[] {
+  return daVerificareOggi([{ ...cliente, livello: "completo" }]).slice(0, quante);
 }

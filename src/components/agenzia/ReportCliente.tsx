@@ -7,6 +7,7 @@ import { Numero } from "@/components/piu-aziende/Numero";
 import { avanzamento, confronti, costoLead, nomePeriodo, passiImbuto, type DatiReport, type Marchio } from "@/lib/agenzia/lavoro";
 import { pct as pctCommerciale, somma, tassi } from "@/lib/agenzia/commerciale";
 import { indici } from "@/lib/agenzia/riepilogo";
+import { criticitaReport, STATI_META } from "@/lib/agenzia/segnalazioni";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { dataBreve, giornoIso } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
   const finePrima = new Date(`${dal}T12:00:00`); finePrima.setDate(finePrima.getDate() - 1);
   const periodoPrima = nomePeriodo(giornoIso(inizioPrima), giornoIso(finePrima));
 
+  const criticita = criticitaReport(cliente);
   const campagne = dati.campagne.map((c) => ({ c, celle: [["Spesa", euro(c.spesa)], ["Lead", formatCount(c.lead)], ["Costo per lead", euro(costoLead(c.spesa, c.lead))], ["Vendite", formatCount(c.vendite)], ["Valore", euro(c.valore)]] as const }));
 
   return (
@@ -44,6 +46,17 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
         <Numero titolo="Spesa pubblicitaria" valore={euro(ix.spesa)} nota={ix.cpl !== null ? `${formatCurrency(ix.cpl)} per lead` : ix.spesa > 0 ? undefined : "Nessuna spesa registrata"} />
         <Numero titolo="Ritorno sulla spesa" valore={ix.ritorno === null ? "—" : `${ix.ritorno.toFixed(1).replace(".", ",")}×`} nota="Tutto il venduto diviso spesa" />
       </div>
+
+      <section aria-labelledby="report-piano" className="break-inside-avoid rounded-xl border bg-card">
+        <h2 id="report-piano" className="border-b p-3 text-sm font-semibold sm:p-4">Punti da seguire e piano d&apos;azione</h2>
+        {criticita.length === 0 ? <p className="p-3 text-sm text-muted-foreground sm:p-4">Nessuna criticità secondo le regole di controllo: collegamenti attivi, lead che arrivano e ricevono risposta.</p>
+          : <ol className="divide-y">{criticita.map((s, i) => (
+            <li key={s.id} className="grid gap-x-4 gap-y-1 p-3 text-sm sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:p-4 print:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] print:p-2">
+              <div className="min-w-0"><p className={cn("font-semibold", s.grave && GRAVE)}>{i + 1}. {s.titolo}</p>
+                <p className="text-xs text-muted-foreground">{s.osservato}{s.confronto ? ` · ${s.confronto}` : ""}</p></div>
+              <div className="min-w-0 text-[13px]"><p><span className="text-muted-foreground">Cosa facciamo: </span>{s.azione}</p><p><span className="text-muted-foreground">Chi: </span>{s.responsabile}</p></div>
+            </li>))}</ol>}
+      </section>
 
       {misure.length > 0 && <section aria-labelledby="report-obiettivi" className="break-inside-avoid rounded-xl border bg-card p-3 sm:p-4">
         <h2 id="report-obiettivi" className="text-sm font-semibold">Obiettivi del mese</h2>
@@ -109,6 +122,15 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
             ))}</tbody>
           </table></>}
         <p className="border-t p-3 text-xs text-muted-foreground">Le vendite per campagna sono quelle nate dai lead di questo periodo: possono essere meno delle vendite chiuse in alto, che contano anche i lead arrivati prima. Dati dal {dataBreve(dal)} al {dataBreve(al)}.</p>
+      </section>
+      <section aria-labelledby="report-fonti" className="break-inside-avoid rounded-xl border bg-card p-3 text-xs text-muted-foreground sm:p-4">
+        <h2 id="report-fonti" className="text-sm font-semibold text-foreground">Da dove vengono i numeri</h2>
+        <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+          <li>Periodo: dal {dataBreve(dal)} al {dataBreve(al)}, confrontato con {periodoPrima}.</li>
+          <li>Lead, appuntamenti, preventivi e vendite: CRM di {cliente.nome}. Ogni persona conta una volta.</li>
+          <li>Spesa: piattaforme pubblicitarie collegate, contata una sola volta per campagna.{cliente.meta_stato && cliente.meta_stato !== "connected" ? ` Collegamento Meta ${STATI_META[cliente.meta_stato] ?? cliente.meta_stato}: la spesa può essere incompleta.` : ""}</li>
+          <li>Costo per lead: spesa divisa per i lead del CRM, non il dato dichiarato da Meta o Google. Senza spesa si scrive «—», mai zero.</li>
+        </ul>
       </section>
     </article>
   );
