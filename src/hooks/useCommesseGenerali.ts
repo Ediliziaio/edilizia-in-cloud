@@ -582,7 +582,19 @@ export async function leggiMovimentiUnita(companyId: string): Promise<{
     if (unita.error || movimenti.error) return { incassi, permute, statoVendita };
     const righe = (unita.data ?? []) as { id: string; order_id: string; stato_vendita: StatoVenditaUnita | null }[];
     const ordineDi = new Map(righe.map((u) => [u.id, u.order_id]));
-    for (const u of righe) if (u.stato_vendita) statoVendita.set(u.order_id, u.stato_vendita);
+    // Una scheda immobiliare rimasta dopo lo scollegamento non trasforma
+    // il contratto autonomo in un prezzo di listino. Incassi e permute restano storici.
+    if (righe.length) {
+      const scollegate = new Set<string>();
+      for (let i = 0; i < righe.length; i += 100) {
+        const autonome = await db.from("orders").select("id")
+          .eq("company_id", companyId).is("deleted_at", null)
+          .is("commessa_generale_id", null).eq("workflow_kind", "commessa")
+          .in("id", righe.slice(i, i + 100).map(u => u.order_id));
+        if (!autonome.error) for (const o of autonome.data ?? []) scollegate.add(o.id);
+      }
+      for (const u of righe) if (u.stato_vendita && !scollegate.has(u.order_id)) statoVendita.set(u.order_id, u.stato_vendita);
+    }
     for (const m of (movimenti.data ?? []) as { unita_id: string; importo: number | string; tipo: string }[]) {
       const ordine = ordineDi.get(m.unita_id);
       if (!ordine) continue;

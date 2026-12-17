@@ -487,7 +487,10 @@ export async function tariffaOreIniziale(orderId: string, data: string): Promise
   const generale = await chiama<Array<{ categoria: string; descrizione?: string; tariffa_id: string; unita: string; prezzo: number | null; fonte: FonteRiga; abbinamento_ambiguo?: boolean; unita_diverse?: boolean }>>(
     "commessa_listino_cerca", { p_order_id: orderId, p_data: data, p_testo: "manodopera", p_limite: 100 });
   if (!Array.isArray(generale) || generale.length >= 100) return null;
-  const voci = generale.filter(v => v.categoria === "manodopera" && v.tariffa_id && perOperai(v));
+  // Il listino restituisce in categoria anche il gruppo di lavorazione (es. posa).
+  // Accettiamo solo il nome esplicito delle ore operai, mai una generica voce di posa.
+  const voci = generale.filter(v => v.tariffa_id && perOperai(v) &&
+    (v.categoria === "manodopera" || /^ore (in )?economia operai$/i.test(v.descrizione?.trim() ?? "")));
   const v = voci[0];
   return voci.length === 1 && !v.abbinamento_ambiguo && !v.unita_diverse && v.unita?.trim() && !avvisoUnitaVoce("ora", v.unita) && v.prezzo != null && v.prezzo > 0
     ? { listino_voce_id: v.tariffa_id, unita: v.unita, prezzo: v.prezzo, fonte: v.fonte } : null;

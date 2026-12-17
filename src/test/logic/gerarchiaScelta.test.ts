@@ -24,6 +24,11 @@ describe("generale e figlie nei selettori", () => {
     expect(appartenenza(g)).toBeNull();
   });
 
+  it("non presenta come figlia una commessa rimasta sotto una generale eliminata", async () => {
+    const [voce] = await conGenerali([{id:"0005", commessa_generale_id:"0006"}], async () => []);
+    expect(appartenenza(voce)).toBeNull();
+  });
+
   it("prende il nome della generale dall'elenco, e legge a parte solo quelle che mancano", async () => {
     const leggi = vi.fn(async (ids: string[]) => ids.map((id) => ({ id, order_code: "O-0001", description: "Cherubini" })));
     const sole = [{ ...g, description: "Via Lotti" }, { id: "f", commessa_generale_id: "g" }, { id: "o", commessa_generale_id: "x" }];
