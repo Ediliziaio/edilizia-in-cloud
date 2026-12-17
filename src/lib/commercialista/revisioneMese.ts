@@ -41,6 +41,9 @@ export interface RigaRevisione {
   sollecitato_il: string | null; revisione: number; aggiornato_da: string | null; aggiornato_il: string | null;
 }
 
+/** Un controllo che per quel cliente non fa parte dell'incarico: vale in ogni periodo come «non applicabile». */
+export interface RigaPerimetro { company_id: string; controllo: ChiaveControllo; motivo: string; deciso_da: string | null; deciso_il: string | null }
+
 /** Ciò che non viene dalla chiusura: la banca (undefined = non letta) e le scadenze arretrate del cliente. */
 export interface AltriNumeri { banca?: { da_lavorare: number; con_proposta: number } | null; scadute?: number }
 
@@ -118,21 +121,27 @@ export interface ControlloRevisione {
   riga: RigaRevisione | null;
   /** Spuntato con la chiusura di prima: verificato, ma senza traccia di chi, quando e su cosa. */
   spuntaVecchia: boolean;
+  /** Fuori dall'incarico del cliente (perimetro). Senza una riga del periodo vale «non applicabile». */
+  fuoriIncarico: RigaPerimetro | null;
   /** I numeri di adesso: confrontati con quelli della verifica. */
   numeri: Record<string, number>;
 }
 
-/** I cinque controlli di un cliente. `righe`: le righe di revisione di QUEL cliente e periodo. */
-export function controlliRevisione(r: RigaChiusura, righe: RigaRevisione[], altri: AltriNumeri, periodo: PeriodoChiusura): ControlloRevisione[] {
+/**
+ * I cinque controlli di un cliente. `righe` e `esclusi`: le righe di revisione e del perimetro di QUEL cliente.
+ * Precedenza: la riga del periodo, poi il perimetro (fuori incarico = non applicabile), poi la spunta di prima.
+ */
+export function controlliRevisione(r: RigaChiusura, righe: RigaRevisione[], altri: AltriNumeri, periodo: PeriodoChiusura, esclusi: RigaPerimetro[] = []): ControlloRevisione[] {
   return CONTROLLI_REVISIONE.map((c) => {
     const riga = righe.find((x) => x.controllo === c.value) ?? null;
-    const spuntaVecchia = !riga && r.controlli.includes(c.value);
-    const salvato: StatoControllo = riga?.stato ?? (spuntaVecchia ? "verificato" : "da_iniziare");
+    const fuoriIncarico = esclusi.find((x) => x.controllo === c.value) ?? null;
+    const spuntaVecchia = !riga && !fuoriIncarico && r.controlli.includes(c.value);
+    const salvato: StatoControllo = riga?.stato ?? (fuoriIncarico ? "non_applicabile" : spuntaVecchia ? "verificato" : "da_iniziare");
     const numeri = numeriControllo(c.value, r, altri);
     const riaperto = salvato === "verificato" ? motiviRiapertura(riga?.fonti ?? null, numeri) : [];
     const s = segnali(c.value, r, altri, periodo);
     return { chiave: c.value, label: c.label, breve: c.breve, cosa: c.cosa, stato: riaperto.length ? "da_verificare" : salvato, salvato, riaperto,
-      segnali: s.segnali, info: s.info, aperti: s.segnali.reduce((t, x) => t + x.quanti, 0), riga, spuntaVecchia, numeri };
+      segnali: s.segnali, info: s.info, aperti: s.segnali.reduce((t, x) => t + x.quanti, 0), riga, spuntaVecchia, fuoriIncarico, numeri };
   });
 }
 

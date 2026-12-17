@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { AndamentoMesi } from "@/components/accountant/area/AndamentoMesi";
 import { ElencoScadenze } from "@/components/accountant/area/ElencoScadenze";
+import { PerimetroIncarico } from "@/components/accountant/area/PerimetroIncarico";
 import { collegamento, riquadro, Scelta, StatoLettura } from "@/components/accountant/area/comuni";
 import { Numero } from "@/components/piu-aziende/Numero";
 import { useSEO } from "@/hooks/useSEO";
@@ -161,6 +162,10 @@ export default function AccountantClient() {
               <section aria-labelledby="nota-cliente" className={cn(riquadro, "p-3 sm:p-4")}>
                 <h2 id="nota-cliente" className="mb-2 text-sm font-semibold">Nota dello studio</h2>
                 <NotaCliente key={companyId} cliente={cliente} puoScrivere={colleghi.puoScrivere} />
+              </section>
+              <section id="incarico" aria-labelledby="incarico-titolo" className={cn(riquadro, "scroll-mt-20 p-3 sm:p-4")}>
+                <h2 id="incarico-titolo" className="text-sm font-semibold">Controlli dell’incarico</h2>
+                <PerimetroIncarico azienda={companyId} puoDecidere={colleghi.puoAssegnare} />
               </section>
             </aside>
           </div>

@@ -49,6 +49,15 @@ describe("revisione del mese", () => {
     expect(nelFiltro("da_verificare", c)).toBe(true);
   });
 
+  it("fuori incarico vale «non applicabile» in ogni periodo; la riga del periodo vince, la spunta di prima no", () => {
+    const fuori = [{ company_id: "a", controllo: "f24" as const, motivo: "Niente dipendenti", deciso_da: "Anna", deciso_il: "2026-09-01T10:00:00Z" }];
+    const c = controlliRevisione(chiusura({ controlli: ["f24"] }), [], {}, nov, fuori);
+    expect(per(c, "f24")).toMatchObject({ stato: "non_applicabile", spuntaVecchia: false, fuoriIncarico: { motivo: "Niente dipendenti" } });
+    expect(per(controlliRevisione(chiusura(), [riga("f24", "in_lavorazione")], {}, nov, fuori), "f24").stato).toBe("in_lavorazione");
+    const tutti = (["documenti_ricevuti", "prima_nota", "banca", "registri_iva"] as const).map((k) => riga(k, "verificato"));
+    expect(situazioneRevisione(chiusura(), controlliRevisione(chiusura(), tutti, {}, nov, fuori))).toBe("pronta");
+  });
+
   it("pronta solo con tutti i controlli conclusi; chiusa e poi riaperta diventa «cambiata»", () => {
     const tutti = (["documenti_ricevuti", "prima_nota", "banca", "registri_iva"] as const).map((k) => riga(k, "verificato"));
     const c = controlliRevisione(chiusura(), [...tutti, riga("f24", "non_applicabile", { motivo: "Nessun dipendente" })], {}, nov);

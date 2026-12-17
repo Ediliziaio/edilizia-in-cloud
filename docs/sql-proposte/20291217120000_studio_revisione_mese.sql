@@ -16,6 +16,11 @@
 -- (studio_clienti.responsabile). Gli altri portano il controllo a «da verificare» e lo assegnano a lui.
 -- Le fonti le fotografa il server, mai il browser: la pagina le confronta con i numeri di adesso e, se un
 -- problema cresce o una fattura entra o esce, mostra il controllo riaperto con la causa.
+-- Il perimetro dell'incarico: per ogni cliente lo studio può dire una volta sola che un controllo non
+-- fa parte dell'incarico (niente banca, niente dipendenti), col motivo. Vale per tutti i periodi come
+-- «non applicabile», finché qualcuno non lo rimette; una riga del periodo, se c'è, vince. Lo decidono
+-- titolare e amministratori: è un accordo con il cliente, non una scelta di lavoro.
+--
 -- Le scadenze arretrate (F24) la pagina le mostra ma non le fotografa: vengono dallo scadenzario, che unisce
 -- calendario fiscale e adempimenti dell'azienda nel browser.
 
@@ -43,6 +48,61 @@ CREATE TABLE IF NOT EXISTS public.studio_revisione_controlli (
 CREATE INDEX IF NOT EXISTS studio_revisione_controlli_company ON public.studio_revisione_controlli(company_id);
 ALTER TABLE public.studio_revisione_controlli ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.studio_revisione_controlli FROM PUBLIC, anon, authenticated;
+
+CREATE TABLE IF NOT EXISTS public.studio_cliente_controlli_esclusi (
+  firm_id uuid NOT NULL REFERENCES public.accountant_firms(id) ON DELETE CASCADE,
+  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  controllo text NOT NULL CHECK (controllo IN ('documenti_ricevuti', 'prima_nota', 'banca', 'registri_iva', 'f24')),
+  motivo text NOT NULL CHECK (length(btrim(motivo)) BETWEEN 5 AND 1000),
+  deciso_da uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  deciso_il timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (firm_id, company_id, controllo)
+);
+CREATE INDEX IF NOT EXISTS studio_cliente_controlli_esclusi_company ON public.studio_cliente_controlli_esclusi(company_id);
+ALTER TABLE public.studio_cliente_controlli_esclusi ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.studio_cliente_controlli_esclusi FROM PUBLIC, anon, authenticated;
+
+-- I controlli fuori incarico, per tutti i clienti con delega attiva: li legge chiunque sia nello studio.
+CREATE OR REPLACE FUNCTION public.studio_perimetro_clienti(p_studio uuid)
+RETURNS TABLE (company_id uuid, controllo text, motivo text, deciso_da text, deciso_il timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+BEGIN
+  PERFORM private.studio_ruolo(p_studio);
+  RETURN QUERY
+  SELECT e.company_id, e.controllo, e.motivo, private.studio_nome(e.deciso_da), e.deciso_il
+    FROM public.studio_cliente_controlli_esclusi e
+   WHERE e.firm_id = p_studio AND e.company_id = ANY (private.studio_aziende(p_studio));
+END;
+$function$;
+
+-- Togliere un controllo dall'incarico (p_escluso = true, col motivo) o rimetterlo (false: la riga sparisce).
+CREATE OR REPLACE FUNCTION public.studio_perimetro_cliente(p_studio uuid, p_azienda uuid, p_controllo text, p_escluso boolean, p_motivo text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+DECLARE v_motivo text := nullif(btrim(coalesce(p_motivo, '')), '');
+BEGIN
+  IF private.studio_ruolo(p_studio) NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Cosa comprende l''incarico lo decidono il titolare e gli amministratori dello studio.' USING ERRCODE = '42501';
+  END IF;
+  PERFORM private.studio_verifica_azienda(p_studio, p_azienda);
+  IF p_controllo IS NULL OR p_controllo NOT IN ('documenti_ricevuti', 'prima_nota', 'banca', 'registri_iva', 'f24') OR p_escluso IS NULL THEN
+    RAISE EXCEPTION 'Dati del perimetro non validi' USING ERRCODE = '22023';
+  END IF;
+  IF NOT p_escluso THEN
+    DELETE FROM public.studio_cliente_controlli_esclusi e
+     WHERE e.firm_id = p_studio AND e.company_id = p_azienda AND e.controllo = p_controllo;
+    RETURN;
+  END IF;
+  IF length(coalesce(v_motivo, '')) NOT BETWEEN 5 AND 1000 THEN
+    RAISE EXCEPTION 'Scrivi perché il controllo non fa parte dell''incarico.' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO public.studio_cliente_controlli_esclusi AS e (firm_id, company_id, controllo, motivo, deciso_da)
+  VALUES (p_studio, p_azienda, p_controllo, v_motivo, auth.uid())
+  ON CONFLICT (firm_id, company_id, controllo) DO UPDATE
+    SET motivo = excluded.motivo, deciso_da = excluded.deciso_da, deciso_il = now();
+END;
+$function$;
 
 -- I numeri di un controllo, adesso: gli stessi nomi di numeriControllo() in src/lib/commercialista/revisioneMese.ts.
 CREATE OR REPLACE FUNCTION private.studio_numeri_controllo(p_azienda uuid, p_dal date, p_al date, p_controllo text)
@@ -232,12 +292,17 @@ BEGIN
     IF p_al >= (now() AT TIME ZONE 'Europe/Rome')::date THEN
       RAISE EXCEPTION 'Il periodo non è ancora finito.' USING ERRCODE = '22023';
     END IF;
-    -- Conclusi: con una riga verificata o non applicabile, oppure spuntati prima della revisione.
+    -- Conclusi: con una riga verificata o non applicabile, fuori incarico, oppure spuntati prima della revisione.
     SELECT count(*) INTO v_non_conclusi
       FROM unnest(ARRAY['documenti_ricevuti', 'prima_nota', 'banca', 'registri_iva', 'f24']) k
      WHERE NOT EXISTS (SELECT 1 FROM public.studio_revisione_controlli r
                         WHERE r.firm_id = p_studio AND r.company_id = p_azienda AND r.dal = p_dal AND r.al = p_al
                           AND r.controllo = k AND r.stato IN ('verificato', 'non_applicabile'))
+       -- Fuori incarico e senza una riga del periodo che dica altro.
+       AND NOT (EXISTS (SELECT 1 FROM public.studio_cliente_controlli_esclusi e
+                         WHERE e.firm_id = p_studio AND e.company_id = p_azienda AND e.controllo = k)
+                AND NOT EXISTS (SELECT 1 FROM public.studio_revisione_controlli r
+                                 WHERE r.firm_id = p_studio AND r.company_id = p_azienda AND r.dal = p_dal AND r.al = p_al AND r.controllo = k))
        AND NOT (k = ANY (coalesce(v_ora.controlli, '{}')) AND NOT EXISTS (
                  SELECT 1 FROM public.studio_revisione_controlli r
                   WHERE r.firm_id = p_studio AND r.company_id = p_azienda AND r.dal = p_dal AND r.al = p_al AND r.controllo = k));
@@ -267,6 +332,8 @@ REVOKE ALL ON FUNCTION
   public.studio_revisione_controlli(uuid, date, date),
   public.studio_salva_controllo(uuid, uuid, date, date, text, text, uuid, text, integer),
   public.studio_revisione_sollecitata(uuid, uuid, date, date),
+  public.studio_perimetro_clienti(uuid),
+  public.studio_perimetro_cliente(uuid, uuid, text, boolean, text),
   public.studio_salva_chiusura(uuid, uuid, date, date, text[], text, text, integer)
 FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION private.studio_numeri_controllo(uuid, date, date, text) FROM authenticated;
@@ -274,6 +341,8 @@ GRANT EXECUTE ON FUNCTION
   public.studio_revisione_controlli(uuid, date, date),
   public.studio_salva_controllo(uuid, uuid, date, date, text, text, uuid, text, integer),
   public.studio_revisione_sollecitata(uuid, uuid, date, date),
+  public.studio_perimetro_clienti(uuid),
+  public.studio_perimetro_cliente(uuid, uuid, text, boolean, text),
   public.studio_salva_chiusura(uuid, uuid, date, date, text[], text, text, integer)
 TO authenticated;
 
@@ -286,5 +355,7 @@ TO authenticated;
 -- select public.studio_salva_controllo('<studio>', '<azienda>', '2026-11-01', '2026-11-30', 'banca', 'verificato', null, null, 1);   -- 42501
 -- select public.studio_salva_controllo('<studio>', '<azienda>', '2026-11-01', '2026-11-30', 'f24', 'non_applicabile', null, 'no', 0); -- 22023
 -- select * from public.studio_revisione_controlli('<studio>', '2026-11-01', '2026-11-30');
+-- select public.studio_perimetro_cliente('<studio>', '<azienda>', 'banca', true, 'Nessun conto'); -- 42501 per un collaboratore
+-- (da titolare) la stessa chiamata passa; poi una chiusura con banca fuori incarico non la conta fra i non conclusi
 -- select controlli from public.studio_chiusure where firm_id = '<studio>' and company_id = '<azienda>'; -- (non leggibile da authenticated: provare da owner)
 -- rollback;

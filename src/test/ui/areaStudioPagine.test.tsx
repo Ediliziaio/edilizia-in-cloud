@@ -41,7 +41,7 @@ beforeEach(() => {
     studio_scadenze: ["a", "b"].map((company_id): Record<string, unknown> => ({ origine: "studio", id: `s-${company_id}`, company_id, chiave: null, titolo: "Estratti conto", scadenza: oggi, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null })),
     studio_chiusura_periodo: [chiusura("a", { bozze: 2 }), chiusura("b")], studio_cliente_scaduti: [{ id: "x", verso: "entrata", descrizione: "Fattura 41", scadenza: "2026-01-10", residuo: 50, quante: 80, totale: 4000 }], studio_cliente_andamento: [],
     studio_movimenti_da_riconciliare: [{ company_id: "b", da_lavorare: 4, con_proposta: 1, importo: 900, piu_vecchio: "2026-11-02" }],
-    studio_revisione_controlli: [],
+    studio_revisione_controlli: [], studio_perimetro_clienti: [],
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? 1, error: null }; });
 });
@@ -136,6 +136,33 @@ it("revisione: un solo sollecito per impresa con ciò che si aspetta, segnato qu
     "- Documenti del periodo: 2 fatture in bozza", "- Scadenze e F24: Manca la delega F24 firmata", "", "Grazie."].join("\n"));
   fireEvent.click(alfa.getByRole("button", { name: "Segna come inviato" }));
   await waitFor(() => expect(chiamate("studio_revisione_sollecitata")).toEqual([{ p_studio: "studio", p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30" }]));
+});
+
+it("perimetro: il titolare toglie un controllo dall'incarico col motivo, e la revisione lo conta come non applicabile", async () => {
+  apri("/commercialista/clienti/a");
+  const incarico = within(await screen.findByRole("list", { name: "Controlli dell’incarico" }));
+  fireEvent.click(incarico.getByRole("checkbox", { name: /Banca/ }));
+  const togli = incarico.getByRole("button", { name: "Togli" }) as HTMLButtonElement;
+  expect(togli.disabled).toBe(true);
+  fireEvent.change(incarico.getByLabelText("Perché Banca non fa parte dell’incarico"), { target: { value: "Nessun conto aziendale" } });
+  fireEvent.click(togli);
+  await waitFor(() => expect(chiamate("studio_perimetro_cliente")).toEqual([{ p_studio: "studio", p_azienda: "a", p_controllo: "banca", p_escluso: true, p_motivo: "Nessun conto aziendale" }]));
+  cleanup();
+
+  finto.risposte.studio_perimetro_clienti = [{ company_id: "a", controllo: "banca", motivo: "Nessun conto aziendale", deciso_da: "Anna", deciso_il: "2026-12-01T10:00:00Z" }];
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  expect(await alfa.findByText(/Fuori incarico: Nessun conto aziendale · deciso da Anna il 01\/12\/2026/)).toBeTruthy();
+  expect((alfa.getByLabelText("Stato di Banca per Impresa Alfa") as HTMLSelectElement).value).toBe("non_applicabile");
+});
+
+it("perimetro: chi non è titolare né amministratore lo legge ma non lo cambia", async () => {
+  finto.risposte.studio_colleghi = colleghi("collaborator");
+  finto.risposte.studio_perimetro_clienti = [{ company_id: "a", controllo: "f24", motivo: "Niente dipendenti", deciso_da: "Anna", deciso_il: null }];
+  apri("/commercialista/clienti/a");
+  const incarico = within(await screen.findByRole("list", { name: "Controlli dell’incarico" }));
+  expect((incarico.getByRole("checkbox", { name: /Scadenze e F24/ }) as HTMLInputElement)).toMatchObject({ checked: false, disabled: true });
+  expect(incarico.getByText("Fuori incarico: Niente dipendenti")).toBeTruthy();
 });
 
 it("chiusure: chi è pronto si chiude dalla riga, i gruppi filtrano e le frecce cambiano periodo", async () => {

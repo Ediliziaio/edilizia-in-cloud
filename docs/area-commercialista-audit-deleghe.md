@@ -138,10 +138,19 @@ Legenda delle fonti:
   - anteprima con dati inventati su computer (1440) e telefono (375, nessuno scorrimento laterale).
 - Da verificare: le funzioni vere, una volta applicate, con un insert vero in transazione annullata, impersonando un collaboratore che non segue il cliente (deve ricevere 42501 su «verificato»).
 
+**Controlli dell'incarico per cliente (17/12, seguito):**
+- Nella scheda del cliente, «Controlli dell'incarico»: i cinque controlli della revisione, ognuno con una casella. Togliendone uno si scrive il motivo una volta sola («Forfettario senza dipendenti: gli F24 li prepara il consulente del lavoro»), e da lì vale «non applicabile» in ogni revisione del cliente, con chi l'ha deciso e quando.
+- Lo decidono titolare e amministratori, perché è un accordo con il cliente; gli altri lo leggono con le caselle spente. Il server lo ripete (42501).
+- Precedenza: lo stato scelto nel periodo, poi il perimetro, poi la spunta di prima. Se in un mese un controllo fuori incarico va lavorato lo stesso, gli si dà uno stato in quel periodo e la pagina lo dice.
+- Conta come concluso nella revisione, nel Portafoglio, nel cruscotto e nella chiusura (anche sul server: `studio_salva_chiusura` non lo conta fra i non conclusi).
+- SQL nello stesso file della revisione (`20291217120000`): tabella `studio_cliente_controlli_esclusi`, `studio_perimetro_clienti`, `studio_perimetro_cliente`, con REVOKE da PUBLIC/anon e GRANT ad authenticated. **Non applicato.**
+- Verificato: una prova unitaria della precedenza, due prove della pagina (il titolare toglie la banca col motivo e la revisione la mostra non applicabile; un collaboratore legge ma non cambia), anteprima con dati inventati.
+- Da verificare: le funzioni vere dopo l'applicazione, con un collaboratore che deve ricevere 42501.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
-- nella revisione: i controlli configurabili per cliente (oggi «Non applicabile» va ripetuto ogni mese), lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
+- nella revisione: lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
 - il report per il titolare;
 - l'onboarding;
 - il programma partner;

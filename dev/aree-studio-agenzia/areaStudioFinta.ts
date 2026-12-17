@@ -26,6 +26,8 @@ const numeriFinti = (i: number, dal: string, controllo: string): R => {
   return controllo === "documenti_ricevuti" ? doc : controllo === "prima_nota" ? { da_contabilizzare } : controllo === "banca" ? { movimenti: [14, 0, 3, 0, 0][i] }
     : controllo === "registri_iva" ? { lipe_confermate: i === 0 ? 1 : 0, lipe_inviate: 0 } : {};
 };
+// Bagni Modello è forfettario e senza dipendenti: F24 fuori dall'incarico.
+const perimetro: R[] = [{ company_id: "az-4", controllo: "f24", motivo: "Forfettario senza dipendenti: gli F24 li prepara il consulente del lavoro", deciso_da: "Giulia Conti", deciso_il: "2026-09-02T10:00:00Z" }];
 const revisione = new Map<string, R>([
   ["az-0|documenti_ricevuti", { stato: "attesa_impresa", assegnato_a: "c2", motivo: "Mancano due fatture del fornitore di ponteggi", sollecitato_il: `${dalScorso}T09:00:00Z` }],
   ["az-0|banca", { stato: "in_lavorazione", assegnato_a: "demo", motivo: null }],
@@ -33,6 +35,13 @@ const revisione = new Map<string, R>([
   ["az-2|documenti_ricevuti", { stato: "verificato", assegnato_a: "demo", motivo: "Scarto SdI già segnalato al cliente", verificato_da: "Giulia Conti", verificato_il: `${alScorso}T16:00:00Z`, fonti: { ...numeriFinti(2, dalScorso, "documenti_ricevuti"), emesse: 15 } }],
 ].map(([k, r]) => [`${(k as string).split("|")[0]}|${dalScorso}|${alScorso}|${(k as string).split("|")[1]}`, { verificato_da: null, verificato_il: null, fonti: null, sollecitato_il: null, revisione: 1, aggiornato_da: "Giulia Conti", aggiornato_il: null, ...(r as R) }]));
 export const areaStudioFinta: Record<string, (a: Record<string, string>) => unknown> = {
+  studio_perimetro_clienti: () => perimetro.map((r) => ({ ...r })),
+  studio_perimetro_cliente: (a) => {
+    const i = perimetro.findIndex((r) => r.company_id === a.p_azienda && r.controllo === a.p_controllo);
+    if (i >= 0) perimetro.splice(i, 1);
+    if (a.p_escluso as never as boolean) perimetro.push({ company_id: a.p_azienda, controllo: a.p_controllo, motivo: a.p_motivo.trim(), deciso_da: nomeDi("demo"), deciso_il: new Date().toISOString() });
+    return null;
+  },
   studio_revisione_controlli: (a) => [...revisione.entries()].flatMap(([k, r]) => {
     const [company_id, dal, al, controllo] = k.split("|");
     return dal === a.p_dal && al === a.p_al ? [{ company_id, controllo, ...r }] : [];

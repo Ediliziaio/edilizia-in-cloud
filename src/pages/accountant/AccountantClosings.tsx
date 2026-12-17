@@ -14,14 +14,14 @@ import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { Barra, CercaStudio, FiltroPersona, Gruppi, riquadro, Scelta, StatoLettura, rigaFiltri } from "@/components/accountant/area/comuni";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useSEO } from "@/hooks/useSEO";
-import { useAzioneStudio, useChiusure, useMovimentiDaRiconciliare, useRevisione, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useAzioneStudio, useChiusure, useMovimentiDaRiconciliare, usePerimetroClienti, useRevisione, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
 import { useFiltriIndirizzo } from "@/hooks/accountant/useFiltriIndirizzo";
 import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 import { cambiatoDopo, codiceUltimoMese, periodiChiusura, periodoDaCodice, type PeriodoChiusura, type RigaChiusura, type SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import { contieneParole, seguitoDa, type ClienteStudio, type CollegaStudio } from "@/lib/commercialista/clientiStudio";
 import {
   avanzamentoRevisione, CONTROLLI_REVISIONE, controlliRevisione, FILTRI_CONTROLLI, nelFiltro, puoVerificare, serveMotivo, situazioneRevisione,
-  STATI_CONTROLLO, statoControllo, testoSollecito, type AltriNumeri, type ControlloRevisione, type RigaRevisione, type StatoControllo,
+  STATI_CONTROLLO, statoControllo, testoSollecito, type AltriNumeri, type ControlloRevisione, type RigaPerimetro, type RigaRevisione, type StatoControllo,
 } from "@/lib/commercialista/revisioneMese";
 import { eAperta, giorniDa, GIORNI_INDIETRO } from "@/lib/commercialista/scadenzarioStudio";
 import { creaCsv, dataBreve, giornoIso } from "@/lib/periodoReport";
@@ -90,6 +90,11 @@ function Controllo({ c, r, periodo, cliente, chiusa, puoScrivere, verifica, coll
           Verificato da {c.riga.verificato_da ?? "un collega"} il {dataBreve(c.riga.verificato_il)}
           {c.riga.fonti && Object.keys(c.riga.fonti).length > 0 && <> · numeri di allora: {Object.entries(c.riga.fonti).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(", ")}</>}
         </p>}
+        {c.fuoriIncarico && <p className="text-xs text-muted-foreground">
+          {c.riga ? "Fuori incarico per questo cliente, ma in questo periodo vale lo stato scelto qui" : `Fuori incarico: ${c.fuoriIncarico.motivo}`}
+          {c.fuoriIncarico.deciso_il && ` · deciso${c.fuoriIncarico.deciso_da ? ` da ${c.fuoriIncarico.deciso_da}` : ""} il ${dataBreve(c.fuoriIncarico.deciso_il)}`}
+          {" · "}<Link className="underline" to={`/commercialista/clienti/${encodeURIComponent(r.company_id)}#incarico`}>cambia nella scheda</Link>
+        </p>}
         {c.spuntaVecchia && <p className="text-xs text-muted-foreground">Spuntato prima della revisione per controlli: non si sa chi l’ha verificato né su quali numeri.</p>}
         {c.riga?.motivo && <p className="break-words text-xs">{c.salvato === "non_applicabile" ? "Motivo" : "Nota"}: {c.riga.motivo}</p>}
         {c.salvato === "attesa_impresa" && c.riga?.sollecitato_il && <p className="text-xs text-muted-foreground">Sollecitato il {dataBreve(c.riga.sollecitato_il)}</p>}
@@ -118,15 +123,15 @@ function Controllo({ c, r, periodo, cliente, chiusa, puoScrivere, verifica, coll
   );
 }
 
-function Cliente({ r, righe, altri, cliente, responsabile, periodo, colleghi, io, puoScrivere, attiva, returnTo, apertoSubito }: {
-  r: RigaChiusura; righe: RigaRevisione[]; altri: AltriNumeri; cliente: ClienteStudio; responsabile?: string; periodo: PeriodoChiusura;
+function Cliente({ r, righe, esclusi, altri, cliente, responsabile, periodo, colleghi, io, puoScrivere, attiva, returnTo, apertoSubito }: {
+  r: RigaChiusura; righe: RigaRevisione[]; esclusi: RigaPerimetro[]; altri: AltriNumeri; cliente: ClienteStudio; responsabile?: string; periodo: PeriodoChiusura;
   colleghi: CollegaStudio[]; io?: CollegaStudio; puoScrivere: boolean; attiva: boolean; returnTo: string; apertoSubito: boolean;
 }) {
   const salva = useAzioneStudio("studio_salva_chiusura"), sollecita = useAzioneStudio("studio_revisione_sollecitata");
   const [nota, setNota] = useState(r.nota ?? "");
   const [aperto, setAperto] = useState(apertoSubito);
   const [vediSollecito, setVediSollecito] = useState(false);
-  const controlli = controlliRevisione(r, righe, altri, periodo), chi = situazioneRevisione(r, controlli), stato = SITUAZIONI.find((s) => s.value === chi)!;
+  const controlli = controlliRevisione(r, righe, altri, periodo, esclusi), chi = situazioneRevisione(r, controlli), stato = SITUAZIONI.find((s) => s.value === chi)!;
   const a = avanzamentoRevisione(controlli), chiusa = r.stato === "chiusa", cambi = cambiatoDopo(r), segnali = controlli.flatMap((c) => c.segnali.map((s) => ({ ...s, c })));
   const daChiarire = a.fatti < a.totale || segnali.length > 0, servaNota = !chiusa && daChiarire && nota.trim().length < 5;
   const nomi = new Map(colleghi.map((c) => [c.user_id, c.nome])), verifica = puoVerificare(io, cliente.responsabile);
@@ -231,7 +236,7 @@ export default function AccountantClosings() {
   const vicini = periodo.tipo === "mese" ? mesi : trimestri, posto = vicini.findIndex((p) => p.codice === periodo.codice);
   const prima = posto >= 0 ? vicini[posto + 1] : undefined, dopo = posto > 0 ? vicini[posto - 1] : undefined;
   const oggi = giornoIso(new Date());
-  const elenco = useStudioClienti(), chiusure = useChiusure(periodo.dal, periodo.al), colleghi = useStudioColleghi(), revisione = useRevisione(periodo.dal, periodo.al);
+  const elenco = useStudioClienti(), chiusure = useChiusure(periodo.dal, periodo.al), colleghi = useStudioColleghi(), revisione = useRevisione(periodo.dal, periodo.al), perimetro = usePerimetroClienti();
   const banca = useMovimentiDaRiconciliare(periodo.al), scadenze = useScadenzarioStudio(giorniDa(oggi, -GIORNI_INDIETRO), oggi);
   const returnTo = `/commercialista/chiusure${params.size ? `?${params}` : ""}`;
   const nomi = new Map(colleghi.colleghi.map((c) => [c.user_id, c.nome])), perId = new Map((chiusure.data ?? []).map((r) => [r.company_id, r]));
@@ -244,8 +249,9 @@ export default function AccountantClosings() {
     const r = perId.get(cliente.company_id);
     if (!r || (valore("cliente") && cliente.company_id !== valore("cliente")) || !seguitoDa(cliente.responsabile, valore("chi"), colleghi.io?.user_id) || !contieneParole(valore("q"), cliente.nome, cliente.piva, cliente.citta)) return [];
     const righe = righeRevisione.filter((x) => x.company_id === cliente.company_id), num = altri(cliente.company_id);
-    const controlli = controlliRevisione(r, righe, num, periodo);
-    return [{ r, righe, num, cliente, controlli, s: situazioneRevisione(r, controlli) }];
+    const esclusi = (perimetro.data ?? []).filter((x) => x.company_id === cliente.company_id);
+    const controlli = controlliRevisione(r, righe, num, periodo, esclusi);
+    return [{ r, righe, esclusi, num, cliente, controlli, s: situazioneRevisione(r, controlli) }];
   });
   const filtrati = base.filter((x) => nelFiltro(valore("controlli"), x.controlli, colleghi.io?.user_id));
   const righe = filtrati.filter((x) => !valore("stato") || x.s === valore("stato"));
@@ -254,7 +260,7 @@ export default function AccountantClosings() {
   const revisioneFallita = revisione.isError && !revisione.assente;
   const q = { isPending: elenco.isPending || chiusure.isPending || revisione.isPending, isError: elenco.isError || chiusure.isError || revisioneFallita,
     error: elenco.error ?? chiusure.error ?? revisione.error, refetch: () => { elenco.refetch(); void chiusure.refetch(); void revisione.refetch(); } };
-  const nonLetti = [banca.isError && !banca.assente && "movimenti bancari", scadenze.isError && "scadenze"].filter(Boolean);
+  const nonLetti = [banca.isError && !banca.assente && "movimenti bancari", scadenze.isError && "scadenze", perimetro.isError && !perimetro.assente && "controlli fuori incarico"].filter(Boolean);
   const esporta = () => scaricaCsv(`revisione-${periodo.codice}.csv`, creaCsv(
     ["Cliente", "Segue", "Situazione", "Controlli conclusi", ...CONTROLLI_REVISIONE.flatMap((c) => [c.label, `${c.label}: chi`, `${c.label}: verificato da`, `${c.label}: verificato il`, `${c.label}: nota`]),
       "Emesse", "Ricevute", "Scartate SdI", "Bozze", "Da contabilizzare", "Senza importi", "Possibili doppioni", "Nota della revisione", "Chiusa da", "Chiusa il"],
@@ -291,13 +297,13 @@ export default function AccountantClosings() {
           <Gruppi etichetta="Situazione" valore={valore("stato")} onChange={(v) => cambia({ stato: v })} gruppi={[{ value: "", label: "Tutti i clienti", n: filtrati.length }, ...SITUAZIONI.map((x) => ({ value: x.value, label: x.gruppo, n: filtrati.filter((b) => b.s === x.value).length, grave: x.value === "cambiata" }))]} />
           <span className="flex items-center gap-2 text-sm"><Barra etichetta="Revisioni chiuse" fatti={chiuse} totale={base.length} className="w-28" /><span className="tabular-nums">{chiuse} di {base.length} chiuse</span></span>
         </div>
-        {nonLetti.length > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">Non letti: {nonLetti.join(" e ")}. I controlli che ne dipendono non mostrano cosa manca. <button type="button" className="font-medium underline" onClick={() => { void banca.refetch(); scadenze.refetch(); }}>Riprova</button></p>}
+        {nonLetti.length > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">Non letti: {nonLetti.join(" e ")}. I controlli che ne dipendono non mostrano cosa manca. <button type="button" className="font-medium underline" onClick={() => { void banca.refetch(); scadenze.refetch(); void perimetro.refetch(); }}>Riprova</button></p>}
         {righe.length === 0 ? <p className="rounded-xl border bg-card p-5 text-sm">{attivi ? "Nessun cliente con questi filtri." : "Nessuna delega attiva."}</p> : (
           <div className={cn(riquadro, "overflow-hidden")}>
           <div aria-hidden="true" className={cn(colonne, "hidden border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground")}>
             <span>Cliente</span><span>Da sistemare</span>{CONTROLLI_REVISIONE.map((c) => <span key={c.value} className="text-center">{c.breve}</span>)}<span className="pr-10 text-right">Situazione</span>
           </div>
-          <ul aria-label="Clienti" className="divide-y">{righe.map(({ r, righe: rr, num, cliente }) => <Cliente key={`${r.company_id}|${periodo.codice}`} r={r} righe={rr} altri={num} cliente={cliente}
+          <ul aria-label="Clienti" className="divide-y">{righe.map(({ r, righe: rr, esclusi, num, cliente }) => <Cliente key={`${r.company_id}|${periodo.codice}`} r={r} righe={rr} esclusi={esclusi} altri={num} cliente={cliente}
             responsabile={nomi.get(cliente.responsabile ?? "")} periodo={periodo} colleghi={colleghi.colleghi} io={colleghi.io} puoScrivere={colleghi.puoScrivere} attiva={!revisione.assente}
             returnTo={returnTo} apertoSubito={valore("cliente") === r.company_id} />)}</ul>
           </div>

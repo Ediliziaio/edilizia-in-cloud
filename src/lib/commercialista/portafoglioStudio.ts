@@ -7,7 +7,7 @@
  *  - «Ultima sincronizzazione»: lo studio legge i dati dell'azienda direttamente, non una copia.
  */
 import type { PeriodoChiusura, RigaChiusura, SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
-import { avanzamentoRevisione, controlliRevisione, situazioneRevisione, type RigaRevisione } from "@/lib/commercialista/revisioneMese";
+import { avanzamentoRevisione, controlliRevisione, situazioneRevisione, type RigaPerimetro, type RigaRevisione } from "@/lib/commercialista/revisioneMese";
 import type { AziendaOggi } from "@/lib/commercialista/oggiStudio";
 import { eAperta, type VoceScadenzario } from "@/lib/commercialista/scadenzarioStudio";
 
@@ -41,6 +41,8 @@ export function righePortafoglio(d: {
   priorita: AziendaOggi[]; inAttesa: Array<{ company_id: string }>;
   /** I controlli della revisione del mese; senza, valgono le spunte della chiusura. */
   revisione?: RigaRevisione[];
+  /** I controlli fuori incarico di ogni cliente: contano come non applicabili. */
+  perimetro?: RigaPerimetro[];
 }): Map<string, RigaPortafoglio> {
   const out = new Map<string, RigaPortafoglio>();
   const riga = (id: string) => {
@@ -49,7 +51,8 @@ export function righePortafoglio(d: {
     return r;
   };
   for (const c of d.chiusure) {
-    const controlli = controlliRevisione(c, (d.revisione ?? []).filter((x) => x.company_id === c.company_id), {}, d.mese);
+    const controlli = controlliRevisione(c, (d.revisione ?? []).filter((x) => x.company_id === c.company_id), {}, d.mese,
+      (d.perimetro ?? []).filter((x) => x.company_id === c.company_id));
     const s = situazioneRevisione(c, controlli), a = avanzamentoRevisione(controlli);
     riga(c.company_id).mese = { situazione: s, testo: TESTO_MESE[s], fatti: a.fatti, totale: a.totale, daVerificare: controlli.filter((x) => x.stato === "da_verificare").length,
       attesaImpresa: controlli.filter((x) => x.stato === "attesa_impresa").length };

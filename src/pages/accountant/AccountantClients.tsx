@@ -21,7 +21,7 @@ import { CreateAziendaDialog } from "@/components/accountant/CreateAziendaDialog
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { ACCESS_MODE_OPTIONS } from "@/lib/commercialista/livelliAccesso";
-import { useAzioneStudio, useChiusure, useMovimentiDaRiconciliare, useRevisione, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useAzioneStudio, useChiusure, useMovimentiDaRiconciliare, usePerimetroClienti, useRevisione, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
 import { useQuadroStudio } from "@/hooks/accountant/useQuadroStudio";
 import { contieneParole, seguitoDa } from "@/lib/commercialista/clientiStudio";
 import { codiceUltimoMese, periodoDaCodice } from "@/lib/commercialista/chiusuraPeriodo";
@@ -83,7 +83,7 @@ export default function AccountantClients() {
   // Le colonne del portafoglio: ognuna dice «—» se la sua lettura non risponde, l'elenco resta.
   const scadenzario = useScadenzarioStudio(giorniDa(iso, -GIORNI_INDIETRO), giorniDa(iso, 90));
   const chiusure = useChiusure(mese.dal, mese.al);
-  const revisione = useRevisione(mese.dal, mese.al);
+  const revisione = useRevisione(mese.dal, mese.al), perimetro = usePerimetroClienti();
   const quadro = useQuadroStudio(firm?.id, `${oggi.getFullYear()}-01-01`, iso);
   const banca = useMovimentiDaRiconciliare();
 
@@ -127,8 +127,8 @@ export default function AccountantClients() {
   const portafoglio = useMemo(() => {
     const nomiAziende = new Map(companies.map((a) => [a.company_id, a.company?.name ?? "Azienda"]));
     const priorita = aziendeOggi({ oggi: iso, nomi: nomiAziende, scadenze: scadenzario.voci, quadro: quadro.data ?? [], chiusure: chiusure.data ?? [], inAttesa, banca: banca.data });
-    return righePortafoglio({ oggi: iso, mese: periodoDaCodice(codiceMese, new Date(iso))!, chiusure: chiusure.data ?? [], scadenze: scadenzario.voci, priorita, inAttesa, revisione: revisione.data });
-  }, [companies, iso, codiceMese, scadenzario.voci, quadro.data, chiusure.data, inAttesa, banca.data, revisione.data]);
+    return righePortafoglio({ oggi: iso, mese: periodoDaCodice(codiceMese, new Date(iso))!, chiusure: chiusure.data ?? [], scadenze: scadenzario.voci, priorita, inAttesa, revisione: revisione.data, perimetro: perimetro.data });
+  }, [companies, iso, codiceMese, scadenzario.voci, quadro.data, chiusure.data, inAttesa, banca.data, revisione.data, perimetro.data]);
   const quadroPer = useMemo(() => new Map((quadro.data ?? []).map((r) => [r.company_id, r])), [quadro.data]);
 
   // Tutti i filtri tranne la vista: i numeri delle viste dicono quante ne apre ciascuna.
