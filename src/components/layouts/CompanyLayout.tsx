@@ -82,6 +82,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
 import { ViewAsBanner } from "@/components/admin/ViewAsBanner";
+import { FasciaAgenzia } from "@/components/agenzia/FasciaAgenzia";
 import { ViewAsDropdown } from "@/components/admin/ViewAsDropdown";
 import { SuperAdminCompanySwitcher } from "@/components/admin/SuperAdminCompanySwitcher";
 import { AnnouncementBanner } from "@/components/company/AnnouncementBanner";
@@ -1777,6 +1778,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AvvisoAziendaServer commercialista={isCommercialistaMode} />
           <ImpersonationBanner />
           <ViewAsBanner />
+          <FasciaAgenzia />
           {isCommercialistaMode && (
             <CommercialistaModeBanner
               companyName={commercialistaCompanyName}

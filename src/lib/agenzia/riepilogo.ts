@@ -41,6 +41,20 @@ export function totali(clienti: ClienteAgenzia[]) {
   };
 }
 
+/** Il costo per lead di tutti insieme conta solo chi ha speso: i lead degli altri lo abbasserebbero per finta. */
+export function costoLeadTotale(clienti: ClienteAgenzia[]): number | null {
+  const conSpesa = clienti.filter((c) => c.livello === "completo" && indici(c).spesa > 0);
+  const lead = conSpesa.reduce((t, c) => t + c.lead, 0);
+  return lead > 0 ? conSpesa.reduce((t, c) => t + indici(c).spesa, 0) / lead : null;
+}
+/** I lead giorno per giorno di tutti i clienti visibili. */
+export function leadDiTutti(clienti: ClienteAgenzia[]): { giorno: string; lead: number }[] {
+  const giorni = new Map<string, number>();
+  for (const c of clienti) if (c.livello === "completo") for (const g of c.lead_giorni) giorni.set(g.giorno, (giorni.get(g.giorno) ?? 0) + g.lead);
+  return [...giorni].map(([giorno, lead]) => ({ giorno, lead })).sort((a, b) => a.giorno.localeCompare(b.giorno));
+}
+
+/** `pagina` comincia con /agenzia quando si resta nell'area agenzia, con /azienda quando si entra nel cliente. */
 export interface AvvisoAgenzia { testo: string; grave: boolean; pagina: string }
 
 /** Cosa guardare prima, con la pagina dell'azienda in cui si sistema. */
@@ -50,7 +64,7 @@ export function avvisiCliente(c: ClienteAgenzia): AvvisoAgenzia[] {
   const { spesa } = indici(c);
   if (c.meta_stato && c.meta_stato !== "connected") out.push({ testo: "Collegamento Meta da rifare", grave: true, pagina: "/azienda/marketing/pubblicita" });
   if (spesa > 0 && c.lead === 0) out.push({ testo: "Spesa attiva, nessun lead nel periodo", grave: true, pagina: "/azienda/marketing/pubblicita" });
-  if (c.ferme > 0) out.push({ testo: `${c.ferme} lead ${c.ferme === 1 ? "fermo" : "fermi"} da più di 48 ore`, grave: c.ferme >= 5, pagina: "/azienda/marketing/opportunita" });
+  if (c.ferme > 0) out.push({ testo: `${c.ferme} lead senza risposta`, grave: c.ferme >= 5, pagina: `/agenzia/lead?cliente=${c.company_id}&stato=senza_risposta` });
   if (c.giorni_senza_lead !== null && c.giorni_senza_lead >= 7) out.push({ testo: `Nessun lead da ${c.giorni_senza_lead} giorni`, grave: false, pagina: "/azienda/marketing" });
   if (c.lead_prec >= 10 && c.lead < c.lead_prec * 0.7) out.push({ testo: `Lead in calo: ${c.lead} contro ${c.lead_prec}`, grave: false, pagina: "/azienda/marketing/reportistica" });
   return out;

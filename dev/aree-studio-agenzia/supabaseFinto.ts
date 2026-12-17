@@ -1,4 +1,5 @@
 import { areaStudioFinta, tabelleStudioFinte } from "./areaStudioFinta";
+import { contaSenzaRisposta, risposteAgenzia } from "./agenziaFinta";
 
 /** Risposte inventate: nomi e numeri non sono di aziende vere. */
 const NOMI = ["Edil Nord Esempio Srl", "Serramenti Prova Snc", "Impianti Demo Srl", "Coperture Campione Srl", "Bagni Modello"];
@@ -28,13 +29,14 @@ function clienti(dal: string, al: string) {
 }
 
 const risposte: Record<string, (a: Record<string, string>) => unknown> = {
+  ...risposteAgenzia((dal, al) => clienti(dal, al)),
   ...areaStudioFinta,
   studio_quadro_clienti: () => QUADRO,
   studio_movimenti_da_riconciliare: () => [
     { company_id: "az-0", da_lavorare: 14, con_proposta: 5, importo: 18240.5, piu_vecchio: "2026-10-03" },
     { company_id: "az-2", da_lavorare: 3, con_proposta: 0, importo: 812, piu_vecchio: "2026-12-01" },
   ],
-  agenzia_riepilogo_clienti: (a) => clienti(a.p_dal, a.p_al),
+  agenzia_riepilogo_clienti: (a) => clienti(a.p_dal, a.p_al).map((c) => ({ ...c, ferme: contaSenzaRisposta(c.company_id, a.p_dal, a.p_al) })),
   agenzia_campagne_cliente: () => [
     { chiave: "1", campagna: "Ristrutturazione chiavi in mano — Romagna — modulo istantaneo", lead: 31, vendite: 3, valore: 42000, spesa: 1240.5 },
     { chiave: "2", campagna: "Cappotto termico", lead: 14, vendite: 1, valore: 18500, spesa: 600 },

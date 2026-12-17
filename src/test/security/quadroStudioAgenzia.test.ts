@@ -1,7 +1,7 @@
 /**
  * Quadro dello studio e riepilogo dell'agenzia: chi segue più aziende vede i
  * numeri solo di quelle che gli hanno aperto l'accesso, e solo finché è attivo.
- * SQL vero (docs/sql-proposte, non ancora applicato) su un database isolato.
+ * SQL vero (supabase/migrations) su un database isolato.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -20,11 +20,13 @@ beforeAll(async () => {
   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid', true), '')::uuid$$;
   create table profiles(id uuid primary key, company_id uuid, is_blocked boolean);
   create function utente_bloccato() returns boolean language sql stable security definer as $$select coalesce((select is_blocked from public.profiles where id=auth.uid()),false)$$;
+  create table staff_permissions(user_id uuid, company_id uuid, only_assigned boolean);
   create table companies(id uuid primary key, name text, logo_url text, legal_city text, is_platform_admin_company boolean);
   create table accountant_firms(id uuid, status text);
   create table accountant_firm_members(firm_id uuid, user_id uuid, role text, status text);
   create table accountant_company_access(firm_id uuid, company_id uuid, status text);
   create table multi_company_access(user_id uuid, company_id uuid, access_role text, status text, expires_at timestamptz);
+  create function e_amministratore_di(p uuid) returns boolean language sql stable security definer as $$select exists(select 1 from public.multi_company_access m where m.user_id=auth.uid() and m.company_id=p and m.access_role='company_admin' and m.status='active')$$;
   create table permessi_test(user_id uuid, company_id uuid, permesso text);
   create table ristrette_test(company_id uuid);
   create function has_permission_for_company(_user_id uuid,_permission text,_company_id uuid) returns boolean language sql stable as
@@ -39,18 +41,20 @@ beforeAll(async () => {
   create table fiscalita_impostazioni_iva(company_id uuid, anno int, periodicita text, regime text);
   create table marketing_contacts(id uuid primary key default gen_random_uuid(), company_id uuid, created_at timestamptz, deleted_at timestamptz, source text, source_channel text,
     meta_lead_id text, fbclid text, gclid text, meta_campaign_id text, google_campaign_id text, attr_campaign text);
-  create table marketing_opportunities(id uuid primary key default gen_random_uuid(), company_id uuid, contact_id uuid, created_at timestamptz, updated_at timestamptz, won_at timestamptz, deleted_at timestamptz, status text, value numeric);
+  create table marketing_opportunities(id uuid primary key default gen_random_uuid(), company_id uuid, contact_id uuid, created_at timestamptz, updated_at timestamptz, won_at timestamptz, deleted_at timestamptz, status text, value numeric, next_action_date date);
   create table marketing_opportunity_stage_history(opportunity_id uuid, company_id uuid, stage_id uuid, entered_at timestamptz);
-  create table marketing_contact_activities(contact_id uuid, company_id uuid, activity_type text, created_at timestamptz);
+  create table marketing_contact_activities(contact_id uuid, company_id uuid, activity_type text, created_at timestamptz, created_by uuid);
   create table marketing_pipeline_stages(id uuid, name text);
-  create table appointments(id uuid default gen_random_uuid(), company_id uuid, opportunity_id uuid, appointment_date date, status text, is_blocked_slot boolean);
+  create table appointments(id uuid default gen_random_uuid(), company_id uuid, opportunity_id uuid, appointment_date date, status text, is_blocked_slot boolean, contact_id uuid);
   create table mkt_spesa_giornaliera(company_id uuid, canale text, giorno date, spesa numeric);
-  create table mkt_spesa_inserzione(company_id uuid, campagna_id text, campagna_nome text, gruppo_id text, inserzione_id text, giorno date, spesa numeric);
-  create table google_ads_insights_cache(company_id uuid, ad_group_id uuid, ad_id uuid, date_start date, cost_micros int8);
+  create table mkt_spesa_inserzione(company_id uuid, campagna_id text, campagna_nome text, gruppo_id text, inserzione_id text, giorno date, spesa numeric, canale text default 'meta', obiettivo text, lead_dichiarati int);
+  create table google_ads_insights_cache(company_id uuid, ad_group_id uuid, ad_id uuid, date_start date, cost_micros int8, campaign_id uuid);
+  create table google_ads_campaigns(id uuid, company_id uuid, google_campaign_id text, name text);
+  create function mkt_obiettivo_awareness(p text) returns boolean language sql immutable as $$select coalesce(p,'')='OUTCOME_AWARENESS'$$;
   create table campaign_costs(company_id uuid, date date, spend_amount numeric);
   create table integrations(company_id uuid, provider text, status text, updated_at timestamptz);
   `);
-  await db.exec(readFileSync("docs/sql-proposte/20291216170000_quadro_studio_e_agenzia.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20291216170000_quadro_studio_e_agenzia.sql", "utf8"));
   await db.exec(`
   insert into companies values('${ALFA}','Alfa Infissi',null,'Forlì',false),('${BETA}','Beta Bagni',null,'Torino',false),('${GAMMA}','Gamma Tetti',null,null,false),('${DELTA}','Delta Solar',null,null,false);
   insert into profiles values('${CONTABILE}',null,false),('${ESTRANEO}',null,false),('${AGENTE}',null,false);

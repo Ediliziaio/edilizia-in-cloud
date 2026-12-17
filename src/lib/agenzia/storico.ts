@@ -1,0 +1,79 @@
+/**
+ * Il cliente rispetto al proprio solito (§8 del master prompt: «confronta ogni azienda con il proprio
+ * storico»): il periodo del report contro la media dei tre periodi uguali prima — tre mesi per un
+ * mese, tre settimane per una settimana. Altri periodi (trimestre, anno) non hanno un «solito» utile.
+ *
+ * Un periodo in corso si confronta sul ritmo: quanto ci si aspetterebbe a oggi, dal ritmo giornaliero
+ * dei tre periodi prima. Su poca base non si dà una percentuale: si dice che la base è poca.
+ */
+import { giornoIso } from "@/lib/periodoReport";
+import type { ClienteAgenzia } from "./riepilogo";
+
+export interface Intervallo { dal: string; al: string }
+
+const data = (iso: string) => new Date(`${iso}T12:00:00`);
+export const giorniFra = (dal: string, al: string) => Math.round((Date.parse(`${al}T12:00:00Z`) - Date.parse(`${dal}T12:00:00Z`)) / 86_400_000) + 1;
+
+/** I tre periodi prima, dal più vicino. Null se il periodo non è un mese o una settimana. */
+export function periodiPrecedenti(tipo: string, dal: string): Intervallo[] | null {
+  const d = data(dal);
+  if (tipo === "settimana" || tipo === "settimana-scorsa") {
+    return [1, 2, 3].map((k) => {
+      const inizio = new Date(d); inizio.setDate(d.getDate() - 7 * k);
+      const fine = new Date(inizio); fine.setDate(inizio.getDate() + 6);
+      return { dal: giornoIso(inizio), al: giornoIso(fine) };
+    });
+  }
+  if (tipo === "mese" || tipo === "mese-scorso") {
+    return [1, 2, 3].map((k) => ({ dal: giornoIso(new Date(d.getFullYear(), d.getMonth() - k, 1)), al: giornoIso(new Date(d.getFullYear(), d.getMonth() - k + 1, 0)) }));
+  }
+  return null;
+}
+
+type Chiave = "lead" | "appuntamenti" | "vendite" | "valore" | "spesa";
+export type Valori = Record<Chiave, number>;
+export const valoriDa = (c: Pick<ClienteAgenzia, "lead" | "appuntamenti" | "vendite" | "valore_vendite" | "spesa_meta" | "spesa_google" | "spesa_altro">): Valori =>
+  ({ lead: c.lead, appuntamenti: c.appuntamenti, vendite: c.vendite, valore: Number(c.valore_vendite), spesa: Number(c.spesa_meta) + Number(c.spesa_google) + Number(c.spesa_altro) });
+
+export interface RigaStorico {
+  chiave: Chiave | "cpl"; nome: string; euro: boolean;
+  adesso: number | null;
+  /** Il solito: media dei tre periodi, oppure quanto ci si aspetterebbe a oggi se il periodo è in corso. */
+  solito: number | null;
+  /** −0,3 = 30% sotto il solito. Null se la base è poca o manca. */
+  scarto: number | null;
+  /** Per il costo per lead, salire è peggio. */
+  menoEMeglio: boolean;
+  nota: string | null;
+}
+
+/** Sotto questa media (in unità: lead, appuntamenti…) una percentuale direbbe più di quanto sa. */
+export const BASE_MINIMA = 5;
+const NOMI: [Chiave, string, boolean][] = [["lead", "Lead", false], ["appuntamenti", "Appuntamenti", false], ["vendite", "Vendite", false], ["valore", "Venduto", true], ["spesa", "Spesa pubblicitaria", true]];
+
+/**
+ * `prima`: i tre periodi con i loro giorni. `giorniAdesso` < giorni di un periodo intero = periodo in corso:
+ * il solito si riporta agli stessi giorni (ritmo giornaliero × giorni passati).
+ */
+export function confrontoStorico(adesso: Valori, giorniAdesso: number, prima: { valori: Valori; giorni: number }[]): RigaStorico[] {
+  if (prima.length === 0) return [];
+  const giorniPrima = prima.reduce((t, p) => t + p.giorni, 0);
+  const perGiorni = (k: Chiave) => (prima.reduce((t, p) => t + p.valori[k], 0) / giorniPrima) * giorniAdesso;
+  const righe: RigaStorico[] = NOMI.map(([k, nome, euro]) => {
+    const solito = perGiorni(k), contabile = euro ? solito > 0 : solito >= BASE_MINIMA;
+    return { chiave: k, nome, euro, adesso: adesso[k], solito, menoEMeglio: false,
+      scarto: contabile ? adesso[k] / solito - 1 : null,
+      nota: contabile ? null : solito === 0 ? "Niente prima" : "Base piccola" };
+  });
+  // Il costo per lead si calcola sui totali (spesa ÷ lead), non come media dei costi dei tre periodi.
+  const spesaPrima = prima.reduce((t, p) => t + p.valori.spesa, 0), leadPrima = prima.reduce((t, p) => t + p.valori.lead, 0);
+  const cplPrima = spesaPrima > 0 && leadPrima > 0 ? spesaPrima / leadPrima : null, cpl = adesso.spesa > 0 && adesso.lead > 0 ? adesso.spesa / adesso.lead : null;
+  righe.push({ chiave: "cpl", nome: "Costo per lead", euro: true, adesso: cpl, solito: cplPrima, menoEMeglio: true,
+    scarto: cpl !== null && cplPrima !== null && leadPrima >= BASE_MINIMA * prima.length && adesso.lead >= BASE_MINIMA ? cpl / cplPrima - 1 : null,
+    nota: cpl === null || cplPrima === null ? "Manca la spesa" : leadPrima < BASE_MINIMA * prima.length || adesso.lead < BASE_MINIMA ? "Base piccola" : null });
+  return righe;
+}
+
+/** Il periodo è intero se copre tutti i suoi giorni (mese o settimana finiti). */
+export const periodoIntero = (dal: string, al: string, tipo: string) =>
+  tipo.startsWith("settimana") ? giorniFra(dal, al) === 7 : giorniFra(dal, al) === new Date(data(dal).getFullYear(), data(dal).getMonth() + 1, 0).getDate();

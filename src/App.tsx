@@ -261,6 +261,15 @@ const AccountantExports = lazy(() => import("@/pages/accountant/AccountantExport
 const AgenziaLayout = lazy(() => import("@/pages/agenzia/AgenziaLayout"));
 const AgenziaClienti = lazy(() => import("@/pages/agenzia/AgenziaClienti"));
 const AgenziaCliente = lazy(() => import("@/pages/agenzia/AgenziaCliente"));
+const AgenziaLead = lazy(() => import("@/pages/agenzia/AgenziaLead"));
+const AgenziaCampagne = lazy(() => import("@/pages/agenzia/AgenziaCampagne"));
+const AgenziaCommerciale = lazy(() => import("@/pages/agenzia/AgenziaCommerciale"));
+const AgenziaCollegamenti = lazy(() => import("@/pages/agenzia/AgenziaCollegamenti"));
+const AgenziaObiettivi = lazy(() => import("@/pages/agenzia/AgenziaObiettivi"));
+const AgenziaReport = lazy(() => import("@/pages/agenzia/AgenziaReport"));
+const AgenziaReportSalvato = lazy(() => import("@/pages/agenzia/AgenziaReportSalvato"));
+const AgenziaAttivita = lazy(() => import("@/pages/agenzia/AgenziaAttivita"));
+const AgenziaPercorso = lazy(() => import("@/pages/agenzia/AgenziaPercorso"));
 const AccountantInbox = lazy(() => import("@/pages/accountant/AccountantInbox"));
 const AccountantTeam = lazy(() => import("@/pages/accountant/AccountantTeam"));
 const AccountantTeamJoin = lazy(() => import("@/pages/accountant/AccountantTeamJoin"));
@@ -896,6 +905,15 @@ const Gestionale = () => (
               <Route path="/agenzia" element={<ProtectedRoute><AgenziaLayout /></ProtectedRoute>}>
                 <Route index element={<AgenziaClienti />} />
                 <Route path="clienti/:companyId" element={<AgenziaCliente />} />
+                <Route path="lead" element={<AgenziaLead />} />
+                <Route path="campagne" element={<AgenziaCampagne />} />
+                <Route path="commerciale" element={<AgenziaCommerciale />} />
+                <Route path="percorso" element={<AgenziaPercorso />} />
+                <Route path="collegamenti" element={<AgenziaCollegamenti />} />
+                <Route path="obiettivi" element={<AgenziaObiettivi />} />
+                <Route path="report" element={<AgenziaReport />} />
+                <Route path="report/:reportId" element={<AgenziaReportSalvato />} />
+                <Route path="attivita" element={<AgenziaAttivita />} />
               </Route>
               {/* Legacy redirect: vecchie URL /commercialista/azienda/:id */}
               <Route

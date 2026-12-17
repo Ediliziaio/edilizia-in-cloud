@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AgenziaCliente from "@/pages/agenzia/AgenziaCliente";
 import AgenziaClienti from "@/pages/agenzia/AgenziaClienti";
@@ -20,7 +20,7 @@ const base = { logo_url: null as string | null, citta: null as string | null, pr
   giorni_senza_lead: 0, meta_stato: "connected", lead_giorni: [{ giorno: "2026-12-01", lead: 4 }, { giorno: "2026-12-02", lead: 6 }] };
 const clienti = [{ ...base, company_id: "a", nome: "Impresa Alfa", livello: "completo" }, { ...base, company_id: "b", nome: "Impresa Beta", livello: "senza_permesso" }, { ...base, company_id: "c", nome: "Impresa Gamma", livello: "completo" }];
 
-function Dove() { return <output aria-label="dove">{useLocation().pathname}</output>; }
+function Dove() { return <><output aria-label="dove">{useLocation().pathname}</output><Link to="/agenzia/clienti/c">Passa a Gamma</Link></>; }
 function apri(percorso: string) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[percorso]}><Dove /><Routes>
     <Route path="/agenzia" element={<AgenziaClienti />} /><Route path="/agenzia/clienti/:companyId" element={<AgenziaCliente />} />
@@ -55,7 +55,7 @@ it("se il cambio azienda non riesce non si entra nel cliente sbagliato", async (
 it("il commento scritto per un cliente non passa nel report di un altro", async () => {
   apri("/agenzia/clienti/a");
   fireEvent.change(await screen.findByLabelText("Commento per il cliente"), { target: { value: "Solo per Alfa" } });
-  fireEvent.change(screen.getByLabelText("Cambia cliente"), { target: { value: "c" } });
+  fireEvent.click(screen.getByRole("link", { name: "Passa a Gamma" }));
   await screen.findByRole("heading", { name: "Impresa Gamma" });
   expect(screen.queryByText("Solo per Alfa")).toBeNull();
 });
