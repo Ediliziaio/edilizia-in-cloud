@@ -153,6 +153,17 @@ function CompanyBankConnections({
   };
 
   const { data: connections = [] } = useConnessioniBanca(canViewTesoreria);
+  const [ora,aggiornaOra]=useState(()=>Date.now());
+  useEffect(()=>{
+    const scadenze=connections.flatMap(c=>{
+      if(c.status!=="pending" || !c.created_at)return [];
+      const avvio=Date.parse(c.created_at);
+      return [avvio+60000,avvio+900000].filter(t=>t>ora);
+    });
+    if(!scadenze.length)return;
+    const timer=window.setTimeout(()=>aggiornaOra(Date.now()),Math.max(1,Math.min(...scadenze)-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[connections,ora]);
   const syncVersion = connections.map(c => `${c.id}:${c.status}:${c.last_sync_at}`).join("|");
   useEffect(() => {
     if (observedSync.current !== null && observedSync.current !== syncVersion) {
@@ -249,9 +260,11 @@ function CompanyBankConnections({
   }
 
   // Un unico canale attivo per tutti i pulsanti: Distyra.
+  const tentativi = connections.filter(c=>c.status==="pending");
+  const recente = tentativi.some(c=>c.created_at && ora-Date.parse(c.created_at)<60000);
   const pulsanteCollega = (
-    <Button size="sm" onClick={() => setStarting(true)} disabled={connecting || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
-      <Plus className="h-4 w-4 mr-1" /> {tr("Collega conto")}
+    <Button size="sm" onClick={() => setStarting(true)} disabled={connecting || recente || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
+      <Plus className="h-4 w-4 mr-1" /> {recente ? tr("Tentativo appena avviato") : tr("Collega conto")}
     </Button>
   );
 
@@ -262,7 +275,8 @@ function CompanyBankConnections({
         : tr("Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
     </p>
   ) : (
-    [...connections].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map((c) => {
+    <>{tentativi.length>1 && <p className="text-sm text-muted-foreground">{tentativi.length} {tr("tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.")}</p>}
+    {[...connections].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map((c) => {
       const attesa = c.status === "pending";
       const st = STATUS_LABEL[c.status==="linked" && giorniAllaScadenza(c)<=0 ? "expired" : c.status ?? ""] ?? { label: c.status ?? "—", cls: "bg-muted text-muted-foreground" };
       const accs = accounts.filter((a) => a.connection_id === c.id);
@@ -294,6 +308,15 @@ function CompanyBankConnections({
 
             </div>
           </div>
+          {attesa && /banco\s*bpm/i.test(c.institution_name??"") && <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 space-y-2">
+            <strong>{tr("Banco BPM · Controlla YouApp")}</strong>
+            <p>{tr("Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.")}</p>
+            {c.created_at && ora-Date.parse(c.created_at)>=900000 && <p>{tr("Verifica automatica terminata. Controlla il collegamento prima di riprovare.")}</p>}
+            <p className="text-xs">{tr("Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.")}</p>
+            {canEditSettingsIntegrations && canViewBankBalances && !recente && tentativi.find(t=>/banco\s*bpm/i.test(t.institution_name??""))?.id===c.id &&
+              <Button size="sm" variant="outline" disabled={connecting||!!syncingId} onClick={()=>setStarting(true)}>{tr("Riprova collegamento")}</Button>}
+          </div>}
+          {c.status==="linked" && canViewBankBalances && companyId && accs.length>0 && <StoricoBanca azienda={companyId} conti={accs.map(a=>a.id)} sync={c.last_sync_at}/>}
           {c.error_message && (
             <p className="flex items-start gap-1.5 text-[11px] text-rose-600">
               <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
@@ -328,7 +351,7 @@ function CompanyBankConnections({
           )}
         </div>
       );
-    })
+    })}</>
   );
 
   const dialoghi = (
@@ -404,4 +427,24 @@ function CompanyBankConnections({
       {dialoghi}
     </Card>
   );
+}
+
+function StoricoBanca({azienda,conti,sync}:{azienda:string;conti:string[];sync:string|null}){
+  const tr=useT();
+  const [aperto,mostra]=useState(false);
+  const storico=useQuery({
+    queryKey:["bank-coverage",azienda,conti,sync], enabled:aperto, retry:false,
+    queryFn:async()=>{
+      const estremi=await Promise.all([true,false].map(ascending=>supabase.from("bank_transactions")
+        .select("booking_date").eq("company_id",azienda).in("account_id",conti).not("booking_date","is",null)
+        .order("booking_date",{ascending}).limit(1)));
+      if(estremi.some(r=>r.error))throw Error("Storico non disponibile");
+      return estremi.map(r=>r.data?.[0]?.booking_date?.slice(0,10).split("-").reverse().join("/"));
+    }
+  });
+  return <details onToggle={e=>mostra(e.currentTarget.open)} className="text-xs text-muted-foreground">
+    <summary className="cursor-pointer">{tr("Periodo dei movimenti presenti")}</summary>
+    {aperto && (storico.isError?tr("Storico non disponibile"):!storico.data?tr("Caricamento…"):storico.data[0]?
+      tr("Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.",{dal:storico.data[0],al:storico.data[1]??""}):tr("Nessun movimento datato."))}
+  </details>;
 }

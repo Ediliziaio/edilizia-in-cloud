@@ -94,3 +94,17 @@ it("solo un rinnovo diretto può aprire il dominio aggiuntivo del provider",asyn
  expect(validDistyraUrl("https://enablebanking.com.invalid.test/consent",true)).toBe(false);
  expect(validDistyraUrl("http://connect.distyra.com/",true)).toBe(false);
 });
+it("Bonarrigo · BPM in attesa e sette tentativi generici, riprova solo dopo consenso",async()=>{
+  state.rows=Array.from({length:8},(_,i)=>({id:String(i),provider_slug:"distyra",status:"pending",institution_name:i?"Banca da scegliere":"Banco BPM",created_at:"2026-12-14T10:38:05Z"}));
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Riprova collegamento"}));
+  expect(await screen.findByText("Banco BPM · YouApp")).toBeVisible();
+  expect(state.invoke).not.toHaveBeenCalled();
+});
+it("un nuovo tentativo non si duplica nel primo minuto",async()=>{
+  state.rows=[{id:"bpm",institution_name:"Banco BPM",provider_slug:"distyra",status:"pending",created_at:new Date().toISOString()}];
+  mount();
+  expect(await screen.findByRole("button",{name:"Tentativo appena avviato"})).toBeDisabled();
+  expect(screen.queryByRole("button",{name:"Riprova collegamento"})).toBeNull();
+  expect(state.invoke).not.toHaveBeenCalled();
+});
