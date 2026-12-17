@@ -13,7 +13,9 @@ SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claims='{"role":"service_role"}';
 SET LOCAL ROLE service_role;
 DO $test$ DECLARE r jsonb;BEGIN
- IF NOT private.commercial_rpc_restricted(NULL,'{}') THEN RAISE EXCEPTION 'Missing restricted report fixture';END IF;
+ -- L'azienda con regole commerciali resta ristretta; il lavoro di piattaforma senza azienda no (20291217160200).
+ IF NOT private.commercial_rpc_restricted('ba990000-0000-4000-a000-000000000001','{}') THEN RAISE EXCEPTION 'Missing restricted report fixture';END IF;
+ IF private.commercial_rpc_restricted(NULL,'{}') THEN RAISE EXCEPTION 'Platform work without company still restricted';END IF;
  r:=public.mkt_rapporto_mattino('2040-01-17');
  IF r->>'giorno'<>'2040-01-17' OR jsonb_array_length(r->'clienti')<>1 OR r->'clienti'->0->>'cliente_nome'<>'Synthetic report' OR (r->'ieri'->>'lead')::int<>7 THEN RAISE EXCEPTION 'Server report changed or empty';END IF;
 END $test$;
