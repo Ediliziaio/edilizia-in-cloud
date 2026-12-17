@@ -37,8 +37,11 @@ function useLettura<T>(nome: string, argomenti: Record<string, unknown>, attiva 
 export function useStudioColleghi() {
   const q = useLettura<CollegaStudio>("studio_colleghi", {});
   const io = q.data?.find((c) => c.sono_io);
+  // «I miei»: i miei e quelli di chi sostituisco oggi. Stabile fra un render e l'altro (va nelle dipendenze dei memo).
+  const chiave = io ? [io.user_id, ...(io.sostituisce ?? [])].join(",") : "";
+  const miei = useMemo(() => (chiave ? chiave.split(",") : undefined), [chiave]);
   return {
-    ...q, io, colleghi: q.data ?? [],
+    ...q, io, miei, colleghi: q.data ?? [],
     /** A chi si può dare un lavoro: i lettori consultano e basta. */
     incaricabili: (q.data ?? []).filter((c) => c.ruolo !== "viewer"),
     puoScrivere: !!io && io.ruolo !== "viewer",
@@ -80,6 +83,18 @@ export function useMovimentiDaRiconciliare(al?: string) {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
+/** Team: sostituzioni e carico di lavoro di ognuno (proposta 20291217140000). */
+export interface Sostituzione { id: string; assente: string; sostituto: string; dal: string; al: string; motivo: string | null; creata_da: string | null; creata_il: string }
+export interface CaricoCollega { user_id: string; clienti: number; attivita_aperte: number; attivita_in_ritardo: number; controlli_aperti: number }
+export function useSostituzioni() {
+  const q = useLettura<Sostituzione>("studio_sostituzioni", {});
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+export function useCaricoColleghi(dal: string, al: string) {
+  const q = useLettura<CaricoCollega>("studio_carico_colleghi", { p_dal: dal, p_al: al });
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+
 /** Il report salvato per un cliente e periodo, e i crediti e debiti scaduti per fascia (proposta 20291217130000). */
 export function useReportCliente(azienda: string | undefined, dal: string, al: string) {
   const q = useLettura<ReportSalvato>("studio_report_cliente", { p_azienda: azienda, p_dal: dal, p_al: al }, !!azienda);
@@ -107,7 +122,8 @@ export const useAndamentoCliente = (azienda: string | undefined, anno: number) =
 export const useScadutiCliente = (azienda: string | undefined) => useLettura<RigaScaduto>("studio_cliente_scaduti", { p_azienda: azienda }, !!azienda);
 
 /** Una scrittura dello studio: rilegge le pagine dell'area e dice a parole cosa non è andato. */
-export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata" | "studio_perimetro_cliente" | "studio_report_salva" | "studio_report_consegnato") {
+export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata" | "studio_perimetro_cliente" | "studio_report_salva" | "studio_report_consegnato"
+  | "studio_crea_sostituzione" | "studio_annulla_sostituzione" | "studio_passa_lavoro" | "studio_disattiva_collega") {
   const qc = useQueryClient();
   const { data: firm } = useAccountantFirm();
   return useMutation({

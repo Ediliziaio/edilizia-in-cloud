@@ -90,7 +90,7 @@ export default function AccountantClients() {
   const search = params.get("q") ?? "";
   const statusFilter = STATUS_FILTERS.find((item) => item.value === params.get("stato"))?.value ?? "all";
   const modeFilter = ACCESS_MODE_OPTIONS.find((item) => item.value === params.get("delega"))?.value ?? "all";
-  const chi = conAssegnazioni ? params.get("chi") ?? "" : "", io = colleghi.io?.user_id;
+  const chi = conAssegnazioni ? params.get("chi") ?? "" : "", io = colleghi.miei;
   const vista = vistaValida(params.get("vista") ?? ""), importi = params.get("importi") === "1";
   const hasFilters = Boolean(search || chi || vista || statusFilter !== "all" || modeFilter !== "all");
   const returnTo = params.size ? `/commercialista/clienti?${params.toString()}` : "/commercialista/clienti";

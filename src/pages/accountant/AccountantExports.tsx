@@ -30,7 +30,7 @@ export default function AccountantExports() {
   // Chi lascia la pagina non resta con un'esportazione che gira.
   useEffect(() => { fermato.current = false; return () => { fermato.current = true; }; }, []);
 
-  const visti = elenco.clienti.filter((c) => seguitoDa(c.responsabile, valore("chi"), colleghi.io?.user_id));
+  const visti = elenco.clienti.filter((c) => seguitoDa(c.responsabile, valore("chi"), colleghi.miei));
   const da = visti.filter((c) => scelti.has(c.company_id));
 
   async function esporta() {

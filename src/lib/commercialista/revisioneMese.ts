@@ -10,7 +10,7 @@
  * LIPE confermata che sparisce. I miglioramenti non riaprono niente.
  */
 import { cambiatoDopo, controlliDocumenti, statoLipe, type PeriodoChiusura, type RigaChiusura, type SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
-import type { CollegaStudio } from "@/lib/commercialista/clientiStudio";
+import { eMio, type CollegaStudio, type Io } from "@/lib/commercialista/clientiStudio";
 
 export type ChiaveControllo = "documenti_ricevuti" | "prima_nota" | "banca" | "registri_iva" | "f24";
 export type StatoControllo = "da_iniziare" | "in_lavorazione" | "attesa_impresa" | "da_verificare" | "verificato" | "non_applicabile";
@@ -154,8 +154,9 @@ export function situazioneRevisione(r: RigaChiusura, c: ControlloRevisione[]): S
 }
 
 /** Verifica il titolare o un amministratore dello studio, oppure il collaboratore che segue il cliente. */
-export const puoVerificare = (io: Pick<CollegaStudio, "user_id" | "ruolo"> | undefined, responsabile: string | null) =>
-  !!io && (io.ruolo === "owner" || io.ruolo === "admin" || (io.ruolo === "collaborator" && io.user_id === responsabile));
+export const puoVerificare = (io: Pick<CollegaStudio, "user_id" | "ruolo" | "sostituisce"> | undefined, responsabile: string | null) =>
+  !!io && (io.ruolo === "owner" || io.ruolo === "admin"
+    || (io.ruolo === "collaborator" && !!responsabile && (io.user_id === responsabile || !!io.sostituisce?.includes(responsabile))));
 
 /** «Non applicabile» va sempre motivato; «Verificato» solo se resta qualcosa di aperto. */
 export const serveMotivo = (stato: StatoControllo, c: Pick<ControlloRevisione, "aperti">) => stato === "non_applicabile" || (stato === "verificato" && c.aperti > 0);
@@ -168,8 +169,8 @@ export const FILTRI_CONTROLLI: ReadonlyArray<{ value: FiltroControlli; label: st
   { value: "attesa", label: "In attesa dell’impresa" },
   { value: "riaperti", label: "Riaperti dopo la verifica" },
 ];
-export function nelFiltro(f: string, c: ControlloRevisione[], io?: string): boolean {
-  if (f === "miei") return !!io && c.some((x) => !concluso(x.stato) && x.riga?.assegnato_a === io);
+export function nelFiltro(f: string, c: ControlloRevisione[], io?: Io): boolean {
+  if (f === "miei") return c.some((x) => !concluso(x.stato) && eMio(x.riga?.assegnato_a, io));
   if (f === "da_verificare") return c.some((x) => x.stato === "da_verificare");
   if (f === "attesa") return c.some((x) => x.stato === "attesa_impresa");
   if (f === "riaperti") return c.some((x) => x.riaperto.length > 0);

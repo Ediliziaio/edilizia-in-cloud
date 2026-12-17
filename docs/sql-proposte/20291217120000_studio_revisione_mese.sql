@@ -156,6 +156,15 @@ BEGIN
 END;
 $function$;
 
+-- Chi segue il cliente: il responsabile. 20291217140000 la ridefinisce aggiungendo chi lo sostituisce.
+CREATE OR REPLACE FUNCTION private.studio_segue_cliente(p_studio uuid, p_azienda uuid, p_utente uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+  SELECT p_utente IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.studio_clienti c WHERE c.firm_id = p_studio AND c.company_id = p_azienda AND c.responsabile = p_utente);
+$function$;
+REVOKE ALL ON FUNCTION private.studio_segue_cliente(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.studio_salva_controllo(
   p_studio uuid, p_azienda uuid, p_dal date, p_al date, p_controllo text,
   p_stato text, p_assegnato uuid, p_motivo text, p_revisione integer
@@ -194,8 +203,7 @@ BEGIN
   END IF;
 
   IF p_stato = 'verificato' THEN
-    IF v_ruolo NOT IN ('owner', 'admin') AND NOT EXISTS (
-         SELECT 1 FROM public.studio_clienti c WHERE c.firm_id = p_studio AND c.company_id = p_azienda AND c.responsabile = auth.uid()) THEN
+    IF v_ruolo NOT IN ('owner', 'admin') AND NOT private.studio_segue_cliente(p_studio, p_azienda, auth.uid()) THEN
       RAISE EXCEPTION 'Questo controllo lo verifica chi segue il cliente o un amministratore dello studio: assegnalo a loro come «da verificare».'
         USING ERRCODE = '42501';
     END IF;

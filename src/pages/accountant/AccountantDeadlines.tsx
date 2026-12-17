@@ -27,7 +27,7 @@ export default function AccountantDeadlines() {
   const [nuova, setNuova] = useState(false);
   const [scelte, setScelte] = useState<ReadonlySet<string>>(new Set());
 
-  const filtri = { cerca: valore("q"), cliente: valore("cliente"), chi: valore("chi"), tipo: valore("tipo"), stato: valore("stato"), io: colleghi.io?.user_id, oggi };
+  const filtri = { cerca: valore("q"), cliente: valore("cliente"), chi: valore("chi"), tipo: valore("tipo"), stato: valore("stato"), io: colleghi.miei, oggi };
   const base = filtraScadenze(q.voci, { ...filtri, stato: "tutte" }), voci = filtraScadenze(q.voci, filtri);
   // Si agisce solo su ciò che si vede: una scelta nascosta da un filtro non conta.
   const agisci = voci.filter((v) => scelte.has(v.k)), bloccate = agisci.filter((v) => v.statoDaAzienda).length;

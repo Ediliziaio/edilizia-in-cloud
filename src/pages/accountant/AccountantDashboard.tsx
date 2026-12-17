@@ -47,7 +47,7 @@ export default function AccountantDashboard() {
   const banca = useMovimentiDaRiconciliare();
 
   // Senza i colleghi (o se non rispondono) si guarda tutto lo studio, non un elenco vuoto.
-  const io = colleghi.io?.user_id, chi = colleghi.data ? valore("chi") : "";
+  const io = colleghi.miei, chi = colleghi.data ? valore("chi") : "";
   const conChi = chi ? `?chi=${encodeURIComponent(chi)}` : "", returnTo = `/commercialista${params.size ? `?${params}` : ""}`;
   const seguiti = new Map(scadenzario.clienti.map((c) => [c.company_id, c.responsabile]));
   const mio = (id: string) => seguitoDa(seguiti.get(id) ?? null, chi, io);

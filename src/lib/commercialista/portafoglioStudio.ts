@@ -6,6 +6,7 @@
  *  - «Delega in scadenza»: le deleghe non hanno una data di fine;
  *  - «Ultima sincronizzazione»: lo studio legge i dati dell'azienda direttamente, non una copia.
  */
+import { eMio, type Io } from "@/lib/commercialista/clientiStudio";
 import type { PeriodoChiusura, RigaChiusura, SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import { avanzamentoRevisione, controlliRevisione, situazioneRevisione, type RigaPerimetro, type RigaRevisione } from "@/lib/commercialista/revisioneMese";
 import type { AziendaOggi } from "@/lib/commercialista/oggiStudio";
@@ -74,9 +75,9 @@ export function righePortafoglio(d: {
  * - controllo: nel mese c'è un controllo da verificare, o sono tutti conclusi e manca solo la chiusura.
  */
 export function nellaVista(vista: VistaPortafoglio, a: {
-  stato: string; responsabile: string | null; io: string | undefined; riga: RigaPortafoglio | undefined;
+  stato: string; responsabile: string | null; io: Io; riga: RigaPortafoglio | undefined;
 }): boolean {
-  if (vista === "mie") return a.stato === "active" && !!a.io && a.responsabile === a.io;
+  if (vista === "mie") return a.stato === "active" && eMio(a.responsabile, a.io);
   if (vista === "attendo") return a.stato === "invited" || (a.riga?.proposte ?? 0) > 0 || (a.stato === "active" && (a.riga?.mese?.attesaImpresa ?? 0) > 0);
   const mese = a.riga?.mese;
   if (vista === "controllo") return a.stato === "active" && !!mese && (mese.situazione === "pronta" || (mese.daVerificare > 0 && mese.situazione !== "chiusa"));

@@ -4,7 +4,14 @@ export interface ClienteStudio {
   responsabile: string | null; nota: string | null;
   iva_periodicita: string | null; iva_regime: string | null;
 }
-export interface CollegaStudio { user_id: string; nome: string; ruolo: string; sono_io: boolean }
+export interface CollegaStudio {
+  user_id: string; nome: string; ruolo: string; sono_io: boolean;
+  /** Chi sostituisce oggi (proposta 20291217140000): ne segue i clienti finché dura la sostituzione. */
+  sostituisce?: string[] | null; sostituito_da?: string | null; assente_al?: string | null;
+}
+/** «Io»: una persona, o la persona più chi sta sostituendo oggi. */
+export type Io = string | readonly string[] | undefined;
+export const eMio = (persona: string | null | undefined, io: Io) => !!persona && (typeof io === "string" ? persona === io : !!io?.includes(persona));
 
 const semplice = (v: string) => v.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -15,8 +22,8 @@ export function contieneParole(cerca: string, ...campi: (string | null | undefin
 }
 
 /** `chi`: "" tutti, "io" i miei, "nessuno" senza responsabile, oppure l'id del collega. */
-export function seguitoDa(persona: string | null, chi: string, io: string | undefined): boolean {
+export function seguitoDa(persona: string | null, chi: string, io: Io): boolean {
   if (!chi) return true;
   if (chi === "nessuno") return !persona;
-  return persona === (chi === "io" ? io : chi);
+  return chi === "io" ? eMio(persona, io) : persona === chi;
 }

@@ -45,9 +45,11 @@ function IconaStato({ c, className }: { c: Pick<ControlloRevisione, "stato" | "r
   return <Icona aria-hidden="true" className={cn("size-4 shrink-0", c.riaperto.length ? "text-red-700 dark:text-red-300" : statoControllo(c.stato).tono, className)} />;
 }
 
-/** Chi verifica quando chi lavora non può: chi segue il cliente, altrimenti il primo amministratore. */
+/** Chi verifica quando chi lavora non può: chi segue il cliente (o chi lo sostituisce oggi), altrimenti il primo amministratore. */
 function verificatoreIdoneo(colleghi: CollegaStudio[], responsabile: string | null) {
-  return colleghi.find((c) => c.user_id === responsabile && c.ruolo !== "viewer") ?? colleghi.find((c) => c.ruolo === "owner" || c.ruolo === "admin");
+  const segue = colleghi.find((c) => c.user_id === responsabile && c.ruolo !== "viewer");
+  const sostituto = segue?.sostituito_da ? colleghi.find((c) => c.user_id === segue.sostituito_da) : undefined;
+  return sostituto ?? segue ?? colleghi.find((c) => c.ruolo === "owner" || c.ruolo === "admin");
 }
 
 function Controllo({ c, r, periodo, cliente, chiusa, puoScrivere, verifica, colleghi, nomi, responsabile, apri }: {
@@ -247,13 +249,13 @@ export default function AccountantClosings() {
   });
   const base = elenco.clienti.flatMap((cliente) => {
     const r = perId.get(cliente.company_id);
-    if (!r || (valore("cliente") && cliente.company_id !== valore("cliente")) || !seguitoDa(cliente.responsabile, valore("chi"), colleghi.io?.user_id) || !contieneParole(valore("q"), cliente.nome, cliente.piva, cliente.citta)) return [];
+    if (!r || (valore("cliente") && cliente.company_id !== valore("cliente")) || !seguitoDa(cliente.responsabile, valore("chi"), colleghi.miei) || !contieneParole(valore("q"), cliente.nome, cliente.piva, cliente.citta)) return [];
     const righe = righeRevisione.filter((x) => x.company_id === cliente.company_id), num = altri(cliente.company_id);
     const esclusi = (perimetro.data ?? []).filter((x) => x.company_id === cliente.company_id);
     const controlli = controlliRevisione(r, righe, num, periodo, esclusi);
     return [{ r, righe, esclusi, num, cliente, controlli, s: situazioneRevisione(r, controlli) }];
   });
-  const filtrati = base.filter((x) => nelFiltro(valore("controlli"), x.controlli, colleghi.io?.user_id));
+  const filtrati = base.filter((x) => nelFiltro(valore("controlli"), x.controlli, colleghi.miei));
   const righe = filtrati.filter((x) => !valore("stato") || x.s === valore("stato"));
   const chiuse = base.filter((x) => x.r.stato === "chiusa").length;
   const attivi = ["q", "cliente", "chi", "stato", "controlli"].some((k) => valore(k));

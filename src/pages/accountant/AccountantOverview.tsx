@@ -46,7 +46,7 @@ export default function AccountantOverview() {
     return (quadro.data ?? []).map((r) => ({ ...r, nome: nomi.get(r.company_id)?.name ?? "Azienda", piva: nomi.get(r.company_id)?.vat_number, citta: nomi.get(r.company_id)?.legal_city, responsabile: seguiti.get(r.company_id) ?? null, segnali: segnaliStudio(r), scadenze: scadenzeFiscali(r.iva_periodicita, r.iva_regime) }))
       .sort((a, b) => Number(b.segnali.some((s) => s.grave)) - Number(a.segnali.some((s) => s.grave)) || a.nome.localeCompare(b.nome, "it"));
   }, [aziende.data, quadro.data, studio.clienti]);
-  const chi = conAssegnazioni ? valore("chi") : "", cerca = valore("q"), solo = valore("solo"), io = colleghi.io?.user_id;
+  const chi = conAssegnazioni ? valore("chi") : "", cerca = valore("q"), solo = valore("solo"), io = colleghi.miei;
   const ordine = COLONNE.find((c) => c.k === valore("ordina"))?.k, crescente = valore("verso") === "su";
   const righe = useMemo(() => {
     const visti = tutte.filter((r) => contieneParole(cerca, r.nome, r.piva, r.citta) && seguitoDa(r.responsabile, chi, io)

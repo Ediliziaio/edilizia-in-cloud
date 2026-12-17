@@ -180,12 +180,46 @@ Legenda delle fonti:
 - Da verificare: le funzioni vere dopo l'applicazione; la stampa vera su A4 (provata solo la pagina a schermo).
 - Non fatto: la condivisione dentro l'app con l'impresa. Servono una pagina nel gestionale del cliente che mostri il report consegnato e il controllo dei diritti di chi lo apre (titolare o chi ha i permessi su contabilità). Oggi lo studio lo stampa o lo salva in PDF e lo manda lui.
 
+### Team: carico, sostituzioni, passaggio del lavoro (17/12, seguito)
+
+Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/CaricoTeam.tsx`).
+
+- **Carico per persona:** clienti seguiti, attività aperte (quelle in ritardo in rosso) e controlli della revisione non conclusi del mese scorso. Se il carico non si legge compare «—», mai zero.
+- **Sostituzione temporanea:** chi, dal, al, motivo.
+  - Nei giorni scelti chi sostituisce trova i clienti dell'assente fra «i miei» in tutte le pagine dello studio: Oggi, Quadro, Clienti, Scadenze, Revisione, Esportazioni. Lo fa `seguitoDa`, che ora accetta un elenco.
+  - Può verificare i controlli di quei clienti (`puoVerificare`).
+  - Quando serve un verificatore, viene proposto il sostituto (`verificatoreIdoneo`).
+  - Non si sposta niente: alla fine torna tutto com'era.
+  - Lato server `private.studio_segue_cliente` vale per il responsabile e per il suo sostituto di oggi. Il file della revisione (`20291217120000`) ora la usa nella verifica.
+  - Le sostituzioni non possono sovrapporsi né fare catena (chi è assente non sostituisce; chi sostituisce non è assente), e durano al massimo 366 giorni. Si annullano dall'elenco.
+- **Passa il lavoro:** a chi (va scelto: anche «Nessuno» è una scelta esplicita), con caselle per clienti, attività aperte e controlli non conclusi. Il messaggio dice quanti elementi sono passati.
+- **Disattiva:**
+  - passa tutto a chi si sceglie, chiude le sostituzioni della persona e mette la sua appartenenza allo studio in `suspended`;
+  - nessuno disattiva sé stesso né il titolare, e un amministratore non disattiva un altro amministratore;
+  - per riattivare la persona serve un nuovo invito.
+- I comandi sono solo per titolare e amministratori; collaboratori e lettori vedono il carico senza comandi. Il server ricontrolla tutto (`studio_solo_responsabili`, `studio_verifica_collega`).
+- Finché le funzioni nuove non ci sono, la sezione lo dice e non mostra né comandi né numeri.
+- SQL: `docs/sql-proposte/20291217140000_studio_team_sostituzioni.sql`, **non applicato**. Contiene:
+  - la tabella `studio_sostituzioni`, chiusa a tutti;
+  - `studio_colleghi` ridefinita: in più `sostituisce`, `sostituito_da`, `assente_al`, quindi DROP e CREATE perché cambia il tipo restituito;
+  - `studio_sostituzioni`, `studio_crea_sostituzione`, `studio_annulla_sostituzione`;
+  - `studio_carico_colleghi`, `studio_passa_lavoro`, `studio_disattiva_collega`.
+  Tutte hanno REVOKE da PUBLIC/anon e GRANT ad authenticated; la prova è in testa al file.
+- Verificato:
+  - 4 prove della logica («i miei» con il sostituito, verifica del sostituto, filtro dei controlli, chi può disattivare chi);
+  - 4 prove della sezione (carico e sostituzione, passaggio con gli argomenti esatti e pulsante spento finché non si sceglie, disattivazione verso «nessuno», creazione della sostituzione, collaboratore senza comandi, funzioni assenti);
+  - le 122 prove dello studio esistenti, tutte verdi;
+  - anteprima con dati inventati su computer (passaggio da Marco a Luca: 2 clienti, 1 attività, 1 controllo) e telefono (375 px, nessuno scorrimento laterale).
+- Da verificare dopo l'applicazione:
+  - le funzioni vere;
+  - che un collaboratore sospeso non entri più. Dipende dal difetto noto di `user_can_read_accountant_company`, che non riguarda lo studio ma le deleghe: la sospensione del membro è controllata da `studio_ruolo`, che accetta solo i membri attivi.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
 - nella revisione: lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
 - nel report per il titolare: incassi, liquidità e margini (servono letture dello studio sulle definizioni canoniche) e la consegna dentro l'app all'impresa;
-- l'onboarding;
+- nel team: separare le note interne dai commenti condivisi con l'impresa, mostrare all'impresa chi la segue, i tre percorsi di onboarding (studio nuovo, impresa che invita lo studio, cambio di studio);
 - il programma partner;
 - il pilota.
 
@@ -221,4 +255,4 @@ Legenda delle fonti:
    - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
 3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
 4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
-5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).
+5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).

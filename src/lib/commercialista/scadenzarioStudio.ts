@@ -1,6 +1,6 @@
 /** Scadenzario dello studio: unisce date calcolate, dati dell'azienda e ciò che ha segnato lo studio. Modulo puro. */
 import { calendarioFiscale } from "./quadroStudio";
-import { contieneParole, seguitoDa, type ClienteStudio } from "./clientiStudio";
+import { contieneParole, seguitoDa, type ClienteStudio, type Io } from "./clientiStudio";
 import { giornoIso } from "@/lib/periodoReport";
 
 export type StatoScadenza = "da_fare" | "in_corso" | "fatto" | "non_dovuto";
@@ -76,7 +76,7 @@ export function unisciScadenze(clienti: ClienteStudio[], righe: RigaScadenza[], 
 
 export const eAperta = (v: Pick<VoceScadenzario, "stato">) => v.stato === "da_fare" || v.stato === "in_corso";
 
-export interface FiltriScadenze { cerca: string; cliente: string; chi: string; tipo: string; stato: string; io?: string; oggi?: string }
+export interface FiltriScadenze { cerca: string; cliente: string; chi: string; tipo: string; stato: string; io?: Io; oggi?: string }
 /** Le scadenze di un gruppo: "" da chiudere, "ritardo", "settimana" e "senza" (tra quelle da chiudere), "chiuse", "tutte" o uno stato preciso. */
 export function nelGruppo(v: VoceScadenzario, gruppo: string, oggi = giornoIso(new Date())): boolean {
   if (gruppo === "tutte") return true;

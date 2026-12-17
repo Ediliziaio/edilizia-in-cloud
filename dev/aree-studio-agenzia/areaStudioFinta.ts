@@ -2,7 +2,7 @@
 type R = Record<string, unknown>;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fra = (g: number) => { const d = new Date(); d.setDate(d.getDate() + g); return iso(d); };
-const COLLEGHI = [{ user_id: "demo", nome: "Giulia Conti", ruolo: "owner", sono_io: true }, { user_id: "c2", nome: "Marco Testa", ruolo: "collaborator", sono_io: false }, { user_id: "c3", nome: "Sara Lettrice", ruolo: "viewer", sono_io: false }];
+const COLLEGHI = [{ user_id: "demo", nome: "Giulia Conti", ruolo: "owner", sono_io: true }, { user_id: "c2", nome: "Marco Testa", ruolo: "collaborator", sono_io: false }, { user_id: "c3", nome: "Sara Lettrice", ruolo: "viewer", sono_io: false }, { user_id: "c4", nome: "Luca Ferri", ruolo: "collaborator", sono_io: false }];
 const nomeDi = (id: unknown) => COLLEGHI.find((c) => c.user_id === id)?.nome ?? null;
 const clienti: R[] = [["demo", "Chiamare la signora Anna dopo le 9", "mensile", "ordinario"], ["c2", null, "trimestrale", "ordinario"], ["demo", null, "mensile", "ordinario"], [null, null, null, null], ["c2", null, "trimestrale", "forfettario"]]
   .map(([responsabile, nota, iva_periodicita, iva_regime], i) => ({ company_id: `az-${i}`, responsabile, nota, iva_periodicita, iva_regime }));
@@ -28,6 +28,15 @@ const numeriFinti = (i: number, dal: string, controllo: string): R => {
 };
 // Bagni Modello è forfettario e senza dipendenti: F24 fuori dall'incarico.
 const report = new Map<string, R>();
+const disattivati = new Set<unknown>();
+const sostituzioni: R[] = [{ id: "so1", assente: "c2", sostituto: "c4", dal: fra(-2), al: fra(9), motivo: "Ferie", creata_da: "Giulia Conti", creata_il: new Date().toISOString() }];
+function passaLavoro(da: unknown, a: unknown, cl: boolean, at: boolean, co: boolean) {
+  let c = 0, t = 0, r = 0;
+  if (cl) for (const x of clienti) if (x.responsabile === da) { x.responsabile = a ?? null; c++; }
+  if (at) for (const x of attivita) if (x.assegnata_a === da && ["da_fare", "in_corso"].includes(x.stato as string)) { x.assegnata_a = a ?? null; t++; }
+  if (co) for (const x of revisione.values()) if (x.assegnato_a === da && !["verificato", "non_applicabile"].includes(x.stato as string)) { x.assegnato_a = a ?? null; x.revisione = Number(x.revisione) + 1; r++; }
+  return { clienti: c, attivita: t, controlli: r };
+}
 const perimetro: R[] = [{ company_id: "az-4", controllo: "f24", motivo: "Forfettario senza dipendenti: gli F24 li prepara il consulente del lavoro", deciso_da: "Giulia Conti", deciso_il: "2026-09-02T10:00:00Z" }];
 const revisione = new Map<string, R>([
   ["az-0|documenti_ricevuti", { stato: "attesa_impresa", assegnato_a: "c2", motivo: "Mancano due fatture del fornitore di ponteggi", sollecitato_il: `${dalScorso}T09:00:00Z` }],
@@ -60,7 +69,22 @@ export const areaStudioFinta: Record<string, (a: Record<string, string>) => unkn
     for (const [k, r] of revisione) if (k.startsWith(`${a.p_azienda}|${a.p_dal}|${a.p_al}|`) && r.stato === "attesa_impresa") { r.sollecitato_il = new Date().toISOString(); n++; }
     return n;
   },
-  studio_colleghi: () => COLLEGHI,
+  studio_colleghi: () => COLLEGHI.filter((c) => !disattivati.has(c.user_id)).map((c) => {
+    const oggi = iso(new Date()), attive = sostituzioni.filter((s) => s.dal as string <= oggi && s.al as string >= oggi);
+    const sua = attive.find((s) => s.assente === c.user_id);
+    return { ...c, sostituisce: attive.filter((s) => s.sostituto === c.user_id).map((s) => s.assente), sostituito_da: sua?.sostituto ?? null, assente_al: sua?.al ?? null };
+  }),
+  // Team: Marco Testa è in ferie, lo sostituisce Luca Ferri.
+  studio_sostituzioni: () => sostituzioni.map((s) => ({ ...s })),
+  studio_crea_sostituzione: (a) => { sostituzioni.unshift({ id: `so${prossimo++}`, assente: a.p_assente, sostituto: a.p_sostituto, dal: a.p_dal, al: a.p_al, motivo: a.p_motivo.trim() || null, creata_da: nomeDi("demo"), creata_il: new Date().toISOString() }); return "ok"; },
+  studio_annulla_sostituzione: (a) => { sostituzioni.splice(sostituzioni.findIndex((s) => s.id === a.p_id), 1); return null; },
+  studio_carico_colleghi: (a) => COLLEGHI.filter((c) => !disattivati.has(c.user_id)).map((c) => ({ user_id: c.user_id,
+    clienti: clienti.filter((x) => x.responsabile === c.user_id).length,
+    attivita_aperte: attivita.filter((x) => x.assegnata_a === c.user_id && ["da_fare", "in_corso"].includes(x.stato as string)).length,
+    attivita_in_ritardo: attivita.filter((x) => x.assegnata_a === c.user_id && ["da_fare", "in_corso"].includes(x.stato as string) && (x.scadenza as string) < iso(new Date())).length,
+    controlli_aperti: [...revisione.entries()].filter(([k, r]) => k.includes(`|${a.p_dal}|`) && r.assegnato_a === c.user_id && !["verificato", "non_applicabile"].includes(r.stato as string)).length })),
+  studio_passa_lavoro: (a) => passaLavoro(a.p_da, a.p_a, si(a).p_clienti as never, si(a).p_attivita as never, si(a).p_controlli as never),
+  studio_disattiva_collega: (a) => { const e = passaLavoro(a.p_utente, a.p_a, true, true, true); disattivati.add(a.p_utente); for (let i = sostituzioni.length - 1; i >= 0; i--) if ([sostituzioni[i].assente, sostituzioni[i].sostituto].includes(a.p_utente)) sostituzioni.splice(i, 1); return e; },
   studio_elenco_clienti: () => clienti.map((c) => ({ ...c })),
   studio_assegna_clienti: (a) => { for (const c of clienti) if ((a.p_aziende as never as string[]).includes(c.company_id as string)) c.responsabile = a.p_responsabile; return 1; },
   studio_nota_cliente: (a) => { clienti.find((c) => c.company_id === a.p_azienda)!.nota = a.p_nota.trim() || null; return null; },
