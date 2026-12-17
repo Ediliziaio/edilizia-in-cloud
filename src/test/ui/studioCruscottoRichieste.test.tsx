@@ -32,6 +32,7 @@ const demo = vi.hoisted(() => {
 vi.mock("@/hooks/useSEO", () => ({ useSEO: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "contabile-demo" } }) }));
 vi.mock("@/components/accountant/CreateAziendaDialog", () => ({ CreateAziendaDialog: (): null => null }));
+vi.mock("@/components/accountant/PropostaRipartoStudio", () => ({ PropostaRipartoStudio: () => <p>Proposta di riparto</p> }));
 vi.mock("@/components/accountant/NuovaRichiestaStudio", () => ({
   NuovaRichiestaStudio: ({ aziendaIniziale }: { aziendaIniziale: string }) => <input aria-label="Bozza proposta" name={aziendaIniziale} />,
 }));
@@ -110,6 +111,9 @@ it("apre le richieste in attesa della singola azienda e mantiene la bozza mentre
   expect(screen.getByRole("button", { name: "In attesa" }).getAttribute("aria-pressed")).toBe("true");
 
   fireEvent.click(screen.getByRole("button", { name: "Nuova richiesta" }));
+  // Si parte dal riparto di una fattura; la proposta libera è l'altra scelta, e resta scelta mentre si filtra.
+  expect(screen.getByText("Proposta di riparto")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Altra modifica" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Bozza proposta" }), { target: { value: "Testo ancora in preparazione" } });
   fireEvent.click(screen.getByRole("button", { name: "Approvate" }));
   expect(screen.getByText("Proposta già approvata")).toBeTruthy();

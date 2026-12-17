@@ -35570,6 +35570,8 @@ const dizionario: Dizionario = {
   "Approvare la richiesta?": "Aprobi cererea?",
   "Rifiutare la richiesta?": "Respingi cererea?",
   "Con la conferma viene salvata la descrizione proposta sulla commessa.": "Prin confirmare se salvează pe lucrare descrierea propusă.",
+  "Riparto fattura": "Repartizare factură",
+  "Con la conferma il costo della fattura viene ripartito sulle commesse come proposto. La fattura e il debito verso il fornitore non cambiano.": "Prin confirmare, costul facturii se repartizează pe lucrări așa cum s-a propus. Factura și datoria față de furnizor nu se schimbă.",
   "La decisione sarà visibile al commercialista. Registra poi la modifica nei dati dell’azienda.": "Decizia va fi vizibilă pentru contabil. Apoi înregistrează modificarea în datele firmei.",
   "Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.": "Scrie-i contabilului de ce o respingi: va vedea mesajul lângă cerere.",
   "Nota per il commercialista": "Notă pentru contabil",

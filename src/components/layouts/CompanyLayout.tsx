@@ -1,3 +1,4 @@
+import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
 import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
@@ -991,7 +992,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     commercialistaParams.get("commercialistaCompanyName") ??
     effectiveCompany?.name ??
     "azienda selezionata";
-  const commercialistaReturnTo = commercialistaParams.get("returnTo") || "/commercialista";
+  const commercialistaReturnTo = rientroAlloStudio(commercialistaParams.get("returnTo"));
   const commercialistaSearch = useMemo(() => {
     if (!isCommercialistaMode) return "";
     const params = new URLSearchParams({
@@ -1472,7 +1473,7 @@ function useCompanyLayoutTenantSetup(){
     commercialistaParams.get("commercialistaCompanyName") ??
     effectiveCompany?.name ??
     null;
-  const commercialistaReturnTo = commercialistaParams.get("returnTo") || "/commercialista";
+  const commercialistaReturnTo = rientroAlloStudio(commercialistaParams.get("returnTo"));
 
   const verificareDelega = isCommercialistaMode && (role === "accountant" || userRoles?.includes("accountant"));
 

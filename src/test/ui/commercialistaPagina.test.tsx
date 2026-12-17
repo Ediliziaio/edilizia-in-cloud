@@ -141,7 +141,9 @@ describe("Commercialista: invito", () => {
   it("«Con approvazione» dice che per ora il portale non manda richieste; «Operativo» dice cosa sblocca", () => {
     const descrizione = (valore: string) => ACCESS_MODE_OPTIONS.find((o) => o.value === valore)?.description;
     expect(descrizione("approval_required")).toMatch(/invia proposte di modifica/);
-    expect(descrizione("operational")).toMatch(/commesse, magazzino, clienti e ticket/);
+    // Dice quello che il codice concede davvero: contabilità e banca sì, commesse e magazzino no.
+    expect(descrizione("operational")).toMatch(/contabilità e IVA, riconcilia la banca, modifica clienti e ticket/);
+    expect(descrizione("operational")).toMatch(/Commesse e magazzino restano da consultare/);
     expect(descrizione("read_only")).toMatch(/non cambia niente/);
     expect(ACCESS_MODE_OPTIONS.map((o) => o.label)).toEqual(["Solo lettura", "Operativo", "Con approvazione"]);
   });

@@ -99,3 +99,24 @@ it("gli errori scritti per le persone passano, quelli tecnici no", () => {
   expect(erroreStudio({ code: "XX000", message: "boom" })).not.toContain("boom");
   expect(erroreStudio({ code: "PGRST202" })).toContain("non è ancora attiva");
 });
+
+describe("la delega che vale dentro l'azienda", () => {
+  it("è quella dello studio da cui si lavora, mai la più ampia fra più studi", async () => {
+    const { delegaDelloStudio } = await import("@/lib/commercialista/livelliAccesso");
+    const righe = [{ firm_id: "A", access_mode: "read_only" }, { firm_id: "B", access_mode: "operational" }];
+    expect(delegaDelloStudio(righe, "A")).toBe("read_only");
+    expect(delegaDelloStudio(righe, "B")).toBe("operational");
+    // Studio non noto, o senza delega su questa azienda: la più ristretta.
+    expect(delegaDelloStudio(righe, null)).toBe("read_only");
+    expect(delegaDelloStudio(righe, "C")).toBe("read_only");
+    expect(delegaDelloStudio([], "A")).toBeNull();
+    expect(delegaDelloStudio([{ firm_id: "A", access_mode: "boh" }], "A")).toBeNull();
+  });
+
+  it("«Torna allo studio» non porta fuori dall'app", async () => {
+    const { rientroAlloStudio } = await import("@/lib/commercialistaImpersonation");
+    expect(rientroAlloStudio("/commercialista/clienti?q=alfa")).toBe("/commercialista/clienti?q=alfa");
+    for (const fuori of ["https://altro.example", "//altro.example", "/\\altro.example", "javascript:alert(1)", "", null])
+      expect(rientroAlloStudio(fuori)).toBe("/commercialista");
+  });
+});

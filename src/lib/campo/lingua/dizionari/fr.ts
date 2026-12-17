@@ -35475,6 +35475,8 @@ const dizionario: Dizionario = {
   "Approvare la richiesta?": "Approuver la demande ?",
   "Rifiutare la richiesta?": "Refuser la demande ?",
   "Con la conferma viene salvata la descrizione proposta sulla commessa.": "Avec la confirmation, la description proposée est enregistrée sur l’affaire.",
+  "Riparto fattura": "Répartition de la facture",
+  "Con la conferma il costo della fattura viene ripartito sulle commesse come proposto. La fattura e il debito verso il fornitore non cambiano.": "Avec la confirmation, le coût de la facture est réparti sur les affaires comme proposé. La facture et la dette envers le fournisseur ne changent pas.",
   "La decisione sarà visibile al commercialista. Registra poi la modifica nei dati dell’azienda.": "La décision sera visible par l’expert-comptable. Enregistre ensuite la modification dans les données de l’entreprise.",
   "Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.": "Écris à l’expert-comptable pourquoi tu refuses : il le verra à côté de la demande.",
   "Nota per il commercialista": "Note pour l’expert-comptable",

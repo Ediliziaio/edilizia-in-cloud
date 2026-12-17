@@ -35475,6 +35475,8 @@ const dizionario: Dizionario = {
   "Approvare la richiesta?": "Approve the request?",
   "Rifiutare la richiesta?": "Reject the request?",
   "Con la conferma viene salvata la descrizione proposta sulla commessa.": "On confirmation the proposed description is saved on the job.",
+  "Riparto fattura": "Invoice allocation",
+  "Con la conferma il costo della fattura viene ripartito sulle commesse come proposto. La fattura e il debito verso il fornitore non cambiano.": "On confirmation the invoice cost is allocated to the jobs as proposed. The invoice and the amount owed to the supplier do not change.",
   "La decisione sarà visibile al commercialista. Registra poi la modifica nei dati dell’azienda.": "The decision will be visible to the accountant. Then record the change in the company data.",
   "Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.": "Tell the accountant why you are rejecting it: they will see it next to the request.",
   "Nota per il commercialista": "Note for the accountant",

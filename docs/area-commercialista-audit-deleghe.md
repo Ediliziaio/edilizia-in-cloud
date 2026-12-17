@@ -1,0 +1,128 @@
+# Area commercialista: audit delle deleghe e Lotto 1
+
+17/12/2026. Ramo `claude/area-commercialista-1ee429`. Niente applicato in produzione, nessun dato toccato.
+
+Legenda delle fonti:
+- **L** = letto nel codice o nel catalogo del database.
+- **E** = eseguito: query di sola lettura, oppure prova in transazione annullata.
+- **T** = provato da un test automatico.
+
+## 1. Sintesi per il fondatore
+
+1. **Una delega sospesa o solo invitata dà ancora la lettura di tutto** (fatture, banca, prima nota, dipendenti, costi).
+   - Causa: `user_can_read_accountant_company` accetta `active`, `invited` e `suspended`, e su questa funzione poggiano circa 40 regole di lettura. (L)
+   - Conseguenza: l'azienda «sospende» lo studio, ma lo studio continua a vedere tutto. Basta anche un invito mandato all'indirizzo sbagliato.
+   - Oggi c'è una sola delega in produzione, ed è attiva, quindi non è sfruttato. (E)
+   - Il difetto è già noto ed è gestito in un lavoro a parte: qui non è corretto.
+   - Correzione pronta, nel §6.
+2. **«Operativo» non diceva la verità.**
+   - La descrizione prometteva commesse e magazzino modificabili, ma le rotte di creazione e modifica rimandano indietro e il magazzino è in sola lettura in modalità studio.
+   - Taceva invece ciò che concede davvero: registrazioni in contabilità e IVA, riconciliazione bancaria, scritture su prima nota, scadenze e costi. (L)
+   - Corretta la descrizione. (T)
+3. **Chi lavora in più studi riceveva la delega più ampia fra tutti i suoi studi.** Il client sceglieva «operational» se un qualunque studio l'aveva. (L)
+   - Corretto nel client: vale la delega dello studio attivo, e senza uno studio noto la più ristretta. (T)
+   - Sul server le regole di riga fanno ancora l'unione delle deleghe di tutti gli studi.
+   - Oggi gli utenti in più di uno studio attivo sono 0. (E)
+
+## 2. Matrice delle deleghe: prima e dopo
+
+| Percorso / azione | Regola dichiarata | Osservato (interfaccia / server) | Fonte | Problema | Priorità | Dopo questo lavoro |
+|---|---|---|---|---|---|---|
+| Delega sospesa o invitata, lettura dati | Nessun accesso | Server: legge tutto | L | Accesso indebito | P0 | Invariato (gestito a parte). SQL nel §6 |
+| Sola lettura, scrittura | Niente modifiche | Interfaccia: nessun comando. Server: può scrivere su `bot_routine`, `operatori_presenza`, `opportunity_loss_reasons`, `passaggi_chiamata` | L | Scrittura non voluta su tabelle minori | P1 | Da correggere (§6) |
+| Con approvazione, proposta | Proposte, l'azienda decide | `studio_invia_richiesta`: libera, oppure descrizione commessa | L | Una sola proposta strutturata | P2 | **+ Riparto fattura sulle commesse** (§4) |
+| Operativo: contabilità e IVA | Non detto | Server e interfaccia: scrive | L | Descrizione falsa | P1 | Descrizione allineata (T) |
+| Operativo: banca | Non detto | Riconcilia, crea e cancella movimenti | L, E | Descrizione falsa | P1 | Descrizione allineata (T) |
+| Operativo: commesse, magazzino | «Può modificare» | Rotte di modifica bloccate. Server: `orders` non scrivibile | L | Promessa non mantenuta | P1 | Descrizione: «restano da consultare» (T) |
+| `permissions` (finance, documents, write_actions…) | L'azienda sceglie | Sempre il valore predefinito. Il server legge solo `requests`. `write_actions=false` non ferma niente | L, E | Interruttori finti | P1 | Invariato. Da decidere se usarli o toglierli |
+| Cambio livello dopo l'invito | — | Solo revoca e nuovo invito. La funzione `update_permissions` esiste ma nessuno la chiama | L | Manca nell'interfaccia | P2 | Invariato |
+| Persona in due studi, interfaccia | Una delega per studio | La più permissiva | L | Somma di diritti | P1 | **Delega dello studio attivo** (T) |
+| Persona in due studi, server | Una delega per studio | Unione di tutte le deleghe | L | Somma di diritti | P1 | Invariato: serve lo studio nel contesto della richiesta |
+| Stato dello studio | Lo decide la piattaforma | L'amministratore dello studio può aggiornare `status`, `contract_status`, `dpa_status` | L | Si riattiva da solo | P1 | SQL proposto (§6) |
+| Registro attività | Traccia degli interventi | Lo scrive il browser o le edge function. Le scritture contabili non sono registrate | L | Si può falsificare ed è incompleto | P1 | Proposta e decisione del riparto si registrano dal server. Il resto è invariato |
+| «Torna allo studio» | Torna al portale | `returnTo` preso dall'indirizzo così com'è | L | Può portare fuori dall'app | P3 | Accetta solo percorsi interni (T) |
+| Approvazione della propria proposta | Vietata | Server: vietata | L | — | — | Invariato, vale anche per il riparto |
+
+## 3. I quattro chiarimenti richiesti
+
+1. **`permissions`.**
+   - L'azienda non lo configura: l'invito manda sempre il valore predefinito, cioè tutto vero tranne `write_actions`.
+   - Il server ne legge una sola chiave, `requests`, e solo per `accountant_company_requests`.
+   - Quindi oggi decide tutto `access_mode`.
+2. **«Operativo».** Vedi la matrice: la descrizione ora dice
+   > «Registra in contabilità e IVA, riconcilia la banca, modifica clienti e ticket. Commesse e magazzino restano da consultare.»
+3. **Più studi.**
+   - Interfaccia: corretta.
+   - Server: rimane l'unione delle deleghe. Una correzione vera richiede che ogni richiesta porti lo studio attivo, per esempio con un claim nel JWT o un parametro delle RPC: è un lavoro a parte.
+   - Oggi riguarda 0 utenti.
+4. **Proposta accettata o modifica eseguita.**
+   - `commessa_descrizione` si applica nella stessa operazione dell'approvazione.
+   - `proposta` libera viene solo segnata come approvata.
+   - Ora lo storico lo dice: «Approvata e applicata» oppure «Approvata, da eseguire».
+   - Ricostruzione sulle richieste esistenti: in produzione **non ce ne sono** (0 righe, E).
+
+## 4. Lotto 1: il riparto 6.000/4.000 € (caso di collaudo)
+
+| Passo | Cosa c'è | Stato |
+|---|---|---|
+| Lo studio sceglie il cliente e la fattura ricevuta, vede il riparto di oggi e scrive le quote | `PropostaRipartoStudio`, RPC `studio_fatture_da_ripartire` | Interfaccia provata con dati inventati. SQL proposto |
+| Controlli prima di inviare: somma ≤ imponibile, nessun doppione, importi > 0, la proposta non può essere uguale al riparto di oggi | `controllaRiparto` | T |
+| Prima e dopo, commessa per commessa; fattura e debito verso il fornitore invariati | `RipartoProposto`, `confrontaRiparto` | T, provato a schermo su computer e telefono |
+| Invio: una sola proposta in attesa per fattura; la fattura collegata a un ordine d'acquisto o con quota a magazzino si rifiuta e il motivo si vede | `studio_proponi_riparto` | SQL proposto, non eseguito |
+| Approvazione: ricontrolla la delega e che la fattura sia ancora dell'azienda; vieta l'auto-approvazione; se il riparto è cambiato dopo la proposta si ferma | ramo `fattura_riparto` in `studio_decidi_richiesta` | SQL proposto, non eseguito |
+| Applicazione una volta sola, con la funzione dell'azienda (`fattura_collega_commesse`): il riparto si scrive, non si somma. Il doppio clic trova la richiesta già decisa | stesso ramo | SQL proposto, non eseguito |
+| Storico: «Approvata e applicata» con data; registro dello studio con chi ha proposto e chi ha deciso | `esitoRichiesta`, `accountant_audit_log` dal server | T, a parte il registro (SQL) |
+
+**Implementato e verificato:**
+- la logica dei controlli e del confronto;
+- l'interfaccia dello studio, nell'anteprima con dati inventati;
+- lo stato delle richieste nello storico;
+- la scelta della delega con più studi;
+- il «Torna allo studio» che resta dentro l'app;
+- la descrizione di «Operativo».
+
+**Implementato, da verificare:**
+- le tre funzioni SQL e il ramo della decisione, che non ho eseguito per non toccare la produzione: la prova in transazione annullata è scritta in fondo a `docs/sql-proposte/20291217100000_studio_proposta_riparto.sql`;
+- la coda dell'azienda con il riparto (componente provato, pagina aziendale non aperta nell'anteprima).
+
+**Solo proposto:**
+- la configurazione delle deleghe per area;
+- il cruscotto «Oggi» e «Portafoglio» con le viste salvate;
+- la revisione mensile;
+- il report per il titolare;
+- l'onboarding;
+- il programma partner;
+- il pilota.
+
+## 5. File di questo lotto
+
+- `src/lib/commercialista/ripartoProposta.ts`: logica pura del riparto ed esito delle richieste.
+- `src/components/accountant/PropostaRipartoStudio.tsx`, `RipartoProposto.tsx`: proposta e confronto.
+- `src/hooks/accountant/useAccountantChangeRequests.ts`: `useFattureDaRipartire`, `useProponiRiparto`.
+- `src/pages/accountant/AccountantRequests.tsx`: scelta «Riparto di una fattura» o «Altra modifica», ed esito vero nello storico.
+- `src/components/accountant/RichiestaStudioDettagli.tsx`, `src/components/settings/AccountantChangeRequestsQueue.tsx`: il riparto nella coda dell'azienda (due frasi nuove nelle otto lingue).
+- `src/hooks/accountant/useAccountantPortalData.ts`, `src/lib/commercialista/livelliAccesso.ts`: delega dello studio attivo, descrizione di «Operativo».
+- `src/lib/commercialistaImpersonation.ts`, `src/components/layouts/CompanyLayout.tsx`: `rientroAlloStudio`.
+- `docs/sql-proposte/20291217100000_studio_proposta_riparto.sql`.
+- Riusati senza modifiche: `fattura_collega_commesse` (corpo `private.commercial_raw_rpc_1093546`), `studio_decidi_richiesta`, `can_manage_company_people`, `accountant_change_requests`.
+
+## 6. SQL da applicare (in ordine, ognuno con la sua prova)
+
+1. `20291217100000_studio_proposta_riparto.sql`: riparto e decisione.
+   - In coda, commentata, la restrizione delle colonne di `accountant_firms`: la lista va confrontata con `AccountantSettings.tsx` prima di attivarla.
+2. Lettura solo con delega attiva e studio attivo. Il difetto è già gestito a parte; questa è la correzione suggerita dall'audit:
+
+   ```sql
+   CREATE OR REPLACE FUNCTION public.user_can_read_accountant_company(p_company_id uuid)
+   RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+     SELECT auth.uid() IS NOT NULL AND EXISTS (
+       SELECT 1 FROM public.accountant_company_access aca
+       JOIN public.accountant_firm_members fm ON fm.firm_id = aca.firm_id AND fm.user_id = auth.uid() AND fm.status = 'active'
+       JOIN public.accountant_firms f ON f.id = aca.firm_id AND f.status = 'active'
+       WHERE aca.company_id = p_company_id AND aca.status = 'active');
+   $$;
+   ```
+
+   - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
+3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
+4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.

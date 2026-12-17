@@ -63,10 +63,38 @@ export const areaStudioFinta: Record<string, (a: Record<string, string>) => unkn
   contabilita_puo_leggere: () => true,
   fattura_iva_documenti_protetti: (a) => a.p_company === "az-2" ? (() => { throw { code: "P0001", message: "Documenti potenzialmente sovrapposti" }; })() : [{ id: "v1", origine: "nativa", stato: "consegnata", tipo: "fattura", numero: "41", data_emissione: a.p_dal, cliente_snapshot: { ragione_sociale: "Condominio Prova" }, imponibile_totale: 1000, iva_totale: 100, totale_documento: 1100, riepilogo_iva: [{ aliquota: 10, imponibile: 1000, imposta: 100 }], esigibilita_iva: "I", sdi_stato: "consegnata" }],
   fattura_registro_vendite_snapshot: () => [],
+  // Il riparto di una fattura ricevuta (Lotto 1): l'elenco e la proposta, che finisce fra le richieste.
+  studio_fatture_da_ripartire: () => FATTURE_RIPARTO,
+  studio_proponi_riparto: (a) => {
+    const f = FATTURE_RIPARTO.find((x) => x.id === a.p_fattura)!;
+    const quote = (a.p_quote as unknown as { order_id: string; importo: number }[]).map((q) => ({ ...q, commessa: COMMESSE.find((c) => c.id === q.order_id)?.order_code }));
+    const id = `r${prossimo++}`;
+    tabelleStudioFinte.accountant_change_requests.unshift({ id, company_id: "az-0", requested_by: "demo", firm_id: "studio", resource_type: "fattura_riparto", resource_id: f.id, operation: "update",
+      payload: { fattura: f.numero, fornitore: f.fornitore, imponibile: f.imponibile, quote, totale: quote.reduce((t, q) => t + q.importo, 0), prima: { quote: f.quote }, motivo: a.p_motivo ?? undefined },
+      status: "pending", expires_at: "2099-01-01T00:00:00Z", created_at: new Date().toISOString(), decided_by: null, decided_at: null, decision_note: null });
+    f.in_attesa = true;
+    return id;
+  },
 };
+
+const COMMESSE = [
+  { id: "o1", order_code: "C-014 Via Roma", description: "Ristrutturazione palazzina Via Roma" },
+  { id: "o2", order_code: "C-017 Scuola Verdi", description: "Adeguamento sismico scuola Verdi" },
+  { id: "o3", order_code: "C-021 Capannone", description: "Copertura capannone zona industriale" },
+];
+const FATTURE_RIPARTO: R[] = [
+  { id: "fr1", numero: "118/2026", data: fra(-12), fornitore: "Calcestruzzi Esempio Srl", imponibile: 10000, quote: [], bloccata: null, in_attesa: false },
+  { id: "fr2", numero: "2290", data: fra(-20), fornitore: "Noleggi Prova Spa", imponibile: 2400, quote: [{ order_id: "o3", commessa: "C-021 Capannone", importo: 2400 }], bloccata: null, in_attesa: false },
+  { id: "fr3", numero: "77", data: fra(-25), fornitore: "Ferramenta Demo", imponibile: 860, quote: [], bloccata: "Collegata a un ordine d’acquisto", in_attesa: false },
+];
 
 export const tabelleStudioFinte: Record<string, R[]> = {
   fatture_ricevute_periodo_iva: [{ id: "a1", numero_fattura: "1120", data_fattura: fra(-40), data_detrazione: fra(-40), data_ricezione_sdi: fra(-39), ricezione_origine: "sdi", tipo_documento: "TD01", cedente_ragione_sociale: "Laterizi Esempio Spa", imponibile_totale: 500, iva_totale: 110, totale_documento: 610, riepilogo_iva: [{ aliquota: 22, imponibile: 500, imposta: 110 }] }],
   fatture_ricevute: [{ id: "a1", data_fattura: fra(-40), numero_fattura: "1120", cedente_ragione_sociale: "Laterizi Esempio Spa", cedente_piva: "00000000000", xml_raw: "<FatturaElettronica/>" }],
-  accountant_change_requests: [{ id: "r1", company_id: "az-0", requested_by: "demo", firm_id: "studio", resource_type: "proposta", resource_id: null, operation: "create", payload: { descrizione: "Correggere la data" }, status: "pending", expires_at: "2099-01-01T00:00:00Z", created_at: `${fra(-2)}T10:00:00Z`, decided_by: null, decided_at: null, decision_note: null }],
+  orders: COMMESSE,
+  accountant_change_requests: [{ id: "r2", company_id: "az-2", requested_by: "demo", firm_id: "studio", resource_type: "fattura_riparto", resource_id: "fx", operation: "update",
+    payload: { fattura: "93/2026", fornitore: "Laterizi Esempio Spa", imponibile: 5000, quote: [{ order_id: "o1", commessa: "C-014 Via Roma", importo: 3000 }, { order_id: "o2", commessa: "C-017 Scuola Verdi", importo: 2000 }], totale: 5000, prima: { quote: [{ order_id: "o1", commessa: "C-014 Via Roma", importo: 5000 }] }, motivo: "Metà dei laterizi è andata alla scuola (DDT 412).", applicata: { il: `${fra(-3)}T09:12:00Z` } },
+    status: "approved", expires_at: "2099-01-01T00:00:00Z", created_at: `${fra(-5)}T10:00:00Z`, decided_by: "titolare", decided_at: `${fra(-3)}T09:12:00Z`, decision_note: null },
+  { id: "r3", company_id: "az-1", requested_by: "demo", firm_id: "studio", resource_type: "proposta", resource_id: null, operation: "create", payload: { description: "Registrare il giroconto fra i due conti correnti", motivo: "Estratto conto di novembre" }, status: "approved", expires_at: "2099-01-01T00:00:00Z", created_at: `${fra(-8)}T10:00:00Z`, decided_by: "titolare", decided_at: `${fra(-6)}T10:00:00Z`, decision_note: null },
+  { id: "r1", company_id: "az-0", requested_by: "demo", firm_id: "studio", resource_type: "proposta", resource_id: null, operation: "create", payload: { descrizione: "Correggere la data" }, status: "pending", expires_at: "2099-01-01T00:00:00Z", created_at: `${fra(-2)}T10:00:00Z`, decided_by: null, decided_at: null, decision_note: null }],
 };

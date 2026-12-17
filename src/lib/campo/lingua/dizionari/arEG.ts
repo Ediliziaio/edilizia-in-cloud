@@ -35475,6 +35475,8 @@ const dizionario: Dizionario = {
   "Approvare la richiesta?": "توافق على الطلب؟",
   "Rifiutare la richiesta?": "ترفض الطلب؟",
   "Con la conferma viene salvata la descrizione proposta sulla commessa.": "بالتأكيد هيتحفظ الوصف المقترح على الشغلانة.",
+  "Riparto fattura": "توزيع الفاتورة",
+  "Con la conferma il costo della fattura viene ripartito sulle commesse come proposto. La fattura e il debito verso il fornitore non cambiano.": "بالتأكيد تكلفة الفاتورة هتتوزع على الشغلانات زي ما اتقترح. الفاتورة والمديونية للمورد مش هتتغير.",
   "La decisione sarà visibile al commercialista. Registra poi la modifica nei dati dell’azienda.": "القرار هيظهر للمحاسب. بعدين سجّل التعديل في بيانات الشركة.",
   "Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.": "اكتب للمحاسب ليه رفضته: هيشوفها جنب الطلب.",
   "Nota per il commercialista": "ملاحظة للمحاسب",

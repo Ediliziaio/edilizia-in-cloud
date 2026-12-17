@@ -35570,6 +35570,8 @@ const dizionario: Dizionario = {
   "Approvare la richiesta?": "Ta miratosh kërkesën?",
   "Rifiutare la richiesta?": "Ta refuzosh kërkesën?",
   "Con la conferma viene salvata la descrizione proposta sulla commessa.": "Me konfirmimin ruhet në porosi përshkrimi i propozuar.",
+  "Riparto fattura": "Ndarje fature",
+  "Con la conferma il costo della fattura viene ripartito sulle commesse come proposto. La fattura e il debito verso il fornitore non cambiano.": "Me konfirmimin, kostoja e faturës ndahet në porositë siç u propozua. Fatura dhe detyrimi ndaj furnitorit nuk ndryshojnë.",
   "La decisione sarà visibile al commercialista. Registra poi la modifica nei dati dell’azienda.": "Vendimi do të jetë i dukshëm për kontabilistin. Pastaj regjistro ndryshimin në të dhënat e kompanisë.",
   "Scrivi al commercialista perché la rifiuti: lo vedrà accanto alla richiesta.": "Shkruaji kontabilistit pse e refuzon: do ta shohë pranë kërkesës.",
   "Nota per il commercialista": "Shënim për kontabilistin",
