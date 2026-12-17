@@ -108,3 +108,12 @@ it("un nuovo tentativo non si duplica nel primo minuto",async()=>{
   expect(screen.queryByRole("button",{name:"Riprova collegamento"})).toBeNull();
   expect(state.invoke).not.toHaveBeenCalled();
 });
+
+it("spiega la conferma bancaria senza presupporre Banco BPM",()=>{
+  mount();
+  fireEvent.click(screen.getByRole("button",{name:"Collega conto"}));
+  expect(screen.getByText("Conferma con la tua banca")).toBeVisible();
+  expect(screen.getByText(/Pagina chiusa/)).toBeVisible();
+  expect(screen.queryByText(/YouApp/)).toBeNull();
+  expect(state.invoke).not.toHaveBeenCalled();
+});

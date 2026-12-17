@@ -136,6 +136,7 @@ function CompanyBankConnections({
   const [connecting, setConnecting] = useState(false);
   const [renewBank, setRenewBank] = useState<BankConnection | null>(null);
   const [starting,setStarting]=useState(false);
+  const [retryBank,setRetryBank]=useState<string>();
   const [external,setExternal]=useState<{url:string;id:string;renewal:boolean;company:string}|null>(null);
   const startingRef=useRef(false);
   const currentCompany=useRef(companyId);
@@ -268,7 +269,7 @@ function CompanyBankConnections({
   const tentativi = connections.filter(c=>c.status==="pending");
   const recente = tentativi.some(c=>c.created_at && ora-Date.parse(c.created_at)<60000);
   const pulsanteCollega = (
-    <Button size="sm" onClick={() => setStarting(true)} disabled={connecting || recente || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
+    <Button size="sm" onClick={() => {setRetryBank(undefined);setStarting(true);}} disabled={connecting || recente || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
       <Plus className="h-4 w-4 mr-1" /> {recente ? tr("Tentativo appena avviato") : tr("Collega conto")}
     </Button>
   );
@@ -312,7 +313,7 @@ function CompanyBankConnections({
             {c.created_at && ora-Date.parse(c.created_at)>=900000 && <p>{tr("Verifica automatica terminata. Controlla il collegamento prima di riprovare.")}</p>}
             <p className="text-xs">{tr("Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.")}</p>
             {canEditSettingsIntegrations && canViewBankBalances && !recente && tentativi.find(t=>/banco\s*bpm/i.test(t.institution_name??""))?.id===c.id &&
-              <Button size="sm" variant="outline" disabled={connecting||!!syncingId} onClick={()=>setStarting(true)}>{tr("Riprova collegamento")}</Button>}
+              <Button size="sm" variant="outline" disabled={connecting||!!syncingId} onClick={()=>{setRetryBank(c.institution_name ?? undefined);setStarting(true);}}>{tr("Riprova collegamento")}</Button>}
           </div>}
           {c.status==="linked" && canViewBankBalances && companyId && accs.length>0 && <StoricoBanca azienda={companyId} conti={accs.map(a=>a.id)} sync={c.last_sync_at}/>}
           {attesa && !/banco\s*bpm/i.test(c.institution_name??"") && <p className="text-sm">{tr(guidaBanca(c.institution_name))}</p>}
@@ -371,7 +372,7 @@ function CompanyBankConnections({
 
   const dialoghi = (
     <>
-      {(starting || renewBank) && <BankConsentScreen bank={renewBank?.institution_name ?? undefined}
+      {(starting || renewBank) && <BankConsentScreen retryBank={starting ? retryBank : undefined} bank={renewBank?.institution_name ?? undefined}
         busy={connecting} retry={starting && connections.some(c=>c.status==="pending")}
         onClose={()=>{setStarting(false);setRenewBank(null);}}
         onContinue={()=>void collegaConDistyra(renewBank ?? undefined)} />}
