@@ -53,6 +53,154 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261215-cambio-costo-orario",
+  "slug": "cambio-costo-orario-manodopera-gestionale-edile",
+  "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
+  "excerpt": "Prova un gestionale edile con due tariffe, un rapportino tardivo e due commesse. Controlla che ore, decorrenza e costi effettivi tornino.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "costo orario manodopera",
+    "costo cantiere",
+    "gestionale edile",
+    "rapportini"
+  ],
+  "readTime": 10,
+  "coverImage": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+  "publishedAt": "2026-12-17",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Se il costo orario di una persona cambia durante il mese, prova il gestionale con due giornate ai lati della data di decorrenza. Usa ore già approvate, su due commesse fittizie, e scrivi prima quale importo ti aspetti da ciascuna riga. Poi confronta il totale delle schede di commessa con le ore registrate. Il test è superato solo se spiega sia quanto costa la manodopera, sia perché lo stesso numero di ore può avere un valore diverso in giornate diverse."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+      "alt": "Un foglio ore senza dati, matite, guanti e un casco sul tavolo di un ufficio di cantiere.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un cantiere reale o una schermata del prodotto.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Questa non è una guida a come ricavare il costo orario dalla busta paga. La tariffa qui è un dato gestionale ipotetico già deciso dall’azienda. L’obiettivo è capire quale tariffa un software associa alle ore effettivamente svolte, che cosa vede chi controlla e che cosa accade quando si interviene dopo la prima approvazione. Non ci sono dati di dipendenti reali, aliquote consigliate o istruzioni per rielaborare cedolini."
+    },
+    {
+      "type": "section",
+      "heading": "Fissa quattro dati prima di aprire la demo",
+      "body": "Dai un nome neutro alla persona di prova, per esempio Operatore A. Crea due commesse di esempio, Azzurra e Verde, poi scegli due giornate lavorative consecutive, il 10 e l’11 del mese. Stabilisci che il costo aziendale da imputare è 24 euro l’ora fino al 10 e 27 euro dall’11. Per leggere bene il risultato, tieni il preventivo originale separato, con una tariffa programmata di 25 euro l’ora. Questi importi servono a far emergere uno scostamento, non rappresentano parametri di mercato."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una sola modalità di inserimento per le ore effettive di questo test. Se usi un rapportino approvato, non aggiungere una seconda registrazione manuale delle stesse ore per simulare anche la presenza. Se hai esigenze di riconciliazione tra due fonti, fai quel controllo solo dopo, come scenario distinto. Una doppia scrittura rende impossibile capire se un costo sbagliato dipenda dalla tariffa applicata o dal fatto che il software ha contato due volte le ore."
+    },
+    {
+      "type": "section",
+      "body": "Prima di iniziare conserva, senza dati personali, tre riscontri: versione o momento della demo, tariffa concordata con la relativa data e stato dei rapportini di test. Non basta una schermata del totale se nessuno sa quali documenti risultavano approvati quando l’hai letta. In una seconda sessione, il responsabile può riprodurre lo stesso caso partendo dai riscontri e verificare se i risultati coincidono o sono spiegabilmente cambiati."
+    },
+    {
+      "type": "section",
+      "heading": "Giorno uno: separa le ore previste da quelle realmente imputate",
+      "body": "Per il giorno 10 annota cinque ore effettive sulla commessa Azzurra e tre sulla Verde. La somma è otto ore. Se un calendario di lavoro riporta cinque ore su Azzurra e quattro su Verde, la nona ora è solo una previsione: non deve finire automaticamente nel costo effettivo. Il controllo non richiede che programma e consuntivo abbiano lo stesso valore; richiede che sia chiaro da dove nasce ciascun valore."
+    },
+    {
+      "type": "section",
+      "body": "Nell’ipotesi di una tariffa di 24 euro il calcolo manuale dà 120 euro per Azzurra e 72 per Verde, per un totale di 192 euro. Verifica prima le righe e solo dopo la somma. Un totale aziendale di 192 euro può nascondere un errore per commessa: quattro ore e quattro ore darebbero lo stesso totale ma sposterebbero 24 euro dal primo lavoro al secondo. Quando serve capire perché una commessa sta assorbendo più risorse, lo spostamento conta più della coincidenza del totale."
+    },
+    {
+      "type": "section",
+      "body": "Distingui anche presenza e imputazione. Se il registro presenze riporta otto ore e i movimenti delle commesse sette, non assegnare d’ufficio l’ora mancante alla commessa più grande. Potrebbe essere formazione, magazzino o un’attività da chiarire con il responsabile. L’esempio assegna esplicitamente tutte e otto le ore; un caso reale non deve essere forzato per somigliare alla simulazione."
+    },
+    {
+      "type": "section",
+      "heading": "Giorno due: controlla la decorrenza sulle ore lavorate",
+      "body": "Per l’11 usa quattro ore su Azzurra e quattro su Verde, sempre per un totale di otto. Alla tariffa nuova di 27 euro ottieni 108 euro su ciascuna commessa e 216 euro complessivi. Ora confronta i due giorni: sedici ore valgono 408 euro, di cui 228 su Azzurra e 180 su Verde. Il preventivo, se riferito alle stesse sedici ore a 25 euro, ne prevedeva 400. La differenza a perimetro pari è otto euro."
+    },
+    {
+      "type": "section",
+      "body": "Un conto sbagliato può però sembrare plausibile: applicare sempre 27 euro darebbe 432 euro; mantenere sempre 24 euro darebbe 384 euro. Usare un unico costo medio di 25,50 euro restituisce 408 euro, ma non riproduce la ripartizione effettiva: nove ore su Azzurra darebbero 229,50 euro anziché 228, e sette su Verde 178,50 anziché 180. Il costo medio può servire per stimare; non sostituisce la ricostruzione delle righe quando le tariffe hanno decorrenze diverse."
+    },
+    {
+      "type": "section",
+      "body": "Non presumere che ogni software applichi la tariffa con le stesse regole. Chiedi se conta la data lavorata, il momento dell’approvazione oppure l’istante in cui il valore viene consolidato. Nel modello che stai provando vuoi che conti il giorno del lavoro, ma rendi esplicito il comportamento su registrazioni già contabilizzate. Un sistema può conservare lo storico e richiedere un movimento di correzione, invece di cambiare retroattivamente importi consolidati. La differenza deve essere comprensibile e verificabile."
+    },
+    {
+      "type": "section",
+      "heading": "Prova il rapportino che arriva tardi",
+      "body": "Registra per ultimo il rapportino del 10, anche se il primo che hai inserito o approvato è quello dell’11. Rifletti le date lavorate nei campi appropriati e non retrodatare l’ora di acquisizione. Questo piccolo cambio di sequenza fa emergere un problema altrimenti invisibile: un sistema che guarda solo la tariffa corrente può dare il risultato giusto durante la compilazione ordinata e quello sbagliato sulla riga tardiva. Annota l’esito sia prima sia dopo la conferma."
+    },
+    {
+      "type": "section",
+      "body": "Verifica anche che il totale non appaia definitivo quando un rapportino non è ancora approvato. A seconda del software puoi vedere una stima separata, un numero provvisorio o nessuna valorizzazione. Conta che la distinzione sia leggibile. Una persona in amministrazione non dovrebbe dover indovinare se gli importi in un prospetto rappresentino ore confermate o una previsione. Chiedi di aprire dal totale la registrazione sottostante o di ritrovarla con una ricerca documentata."
+    },
+    {
+      "type": "section",
+      "heading": "Ripeti la modifica senza creare una seconda riga",
+      "body": "In una nuova fase del test correggi le otto ore dell’11: dopo accertamento, una delle quattro ore assegnate alla Verde va imputata ad Azzurra. Non stai aumentando il tempo lavorato: stai trasferendo un’ora fra due lavori. Azzurra passa a cinque ore, Verde a tre, e il totale giornaliero resta otto. Alla tariffa di 27 euro quel giorno vale ancora 216 euro, ma la ripartizione diventa 135 e 81 euro. Sul periodo di prova, limitato a questi due giorni, le commesse arrivano rispettivamente a 255 e 153 euro."
+    },
+    {
+      "type": "section",
+      "body": "Non cancellare i riscontri della prima rilevazione quando fai quella successiva. Chiedi come è documentata la correzione, chi poteva avviarla e quale movimento viene contato. Un buon esito non è solo vedere 255 euro nella seconda schermata: è riuscire a spiegare dove sono finiti i 27 euro trasferiti e perché il totale non è salito a 435 euro. Se c’è un movimento di storno, fai verificare che la rettifica sia leggibile per chi non ha assistito alla demo."
+    },
+    {
+      "type": "section",
+      "body": "Ripeti il controllo chiudendo e riaprendo la vista. Una schermata può essere aggiornata temporaneamente mentre un riepilogo, un filtro o un’estrazione continuano a usare dati precedenti. Confronta gli importi allo stesso istante e con gli stessi filtri, senza copiare un totale di oggi in un documento riferito a ieri. Se il dato richiede un’elaborazione, annota quando risulta completo e ripeti il controllo dopo quel momento."
+    },
+    {
+      "type": "section",
+      "heading": "Che cosa controllare nel costo orario, senza rifare le paghe",
+      "body": "Nel test, 24 e 27 euro sono valori aziendali già validati fuori dal gestionale. Non usare il netto pagato alla persona come sostituto del costo aziendale e non salvare un dato netto fittizio su un’anagrafica reale. Un report può esporre netto indicativo, lordo indicativo e costo aziendale per finalità diverse. Chi controlla la commessa deve sapere quale valore moltiplicare per le ore, non ricostruire stipendi o contributi da un totale."
+    },
+    {
+      "type": "section",
+      "body": "La data di decorrenza non è nemmeno la data in cui qualcuno ha digitato il nuovo importo. Un aggiornamento registrato quando è disponibile un documento può riguardare giornate già passate. Prima di accettare una correzione retroattiva, definisci quali consuntivi restano aperti, chi è responsabile di approvare la rettifica e come trattare le esportazioni già usate. Non riscrivere importi storici alla cieca per far quadrare un mese."
+    },
+    {
+      "type": "section",
+      "body": "Quando invece una tariffa manca, non trasformare automaticamente il valore sconosciuto in zero. Se vedi otto ore approvate e nessun costo in commessa, controlla prima il dato di configurazione e poi il flusso. Il costo può essere davvero assente, oppure escluso dal filtro, in attesa di aggiornamento o nascosto perché chi consulta non ha il diritto di vederlo. La correzione cambia a seconda della causa. Un avviso che distingue i casi fa risparmiare ricerca; un numero zero da solo può essere scambiato per un risultato valido."
+    },
+    {
+      "type": "section",
+      "heading": "Fai leggere lo stesso risultato a due persone",
+      "body": "Chiedi a chi raccoglie le ore di verificare la giornata e la commessa, e a chi controlla i costi di verificare la tariffa e gli importi. I due ruoli non devono necessariamente vedere tutti gli stessi dati. Per esempio, un caposquadra può confermare il trasferimento di un’ora fra Azzurra e Verde senza avere accesso al costo individuale, mentre l’amministrazione può ricostruire il movimento con il livello di dettaglio consentito. Nella demo non cambiare le autorizzazioni per comodità: usa due accessi di prova già preparati per fare il controllo previsto."
+    },
+    {
+      "type": "section",
+      "body": "Per consegnare l’esito usa una riga di riepilogo per giorno e commessa, con un riferimento al rapportino e un campo per le riserve ancora aperte. Se una vista espone solo valori aggregati, prova a verificare se l’estrazione consente di ripercorrere i passaggi senza aggiungere dati che non devono circolare. Conserva separatamente la tabella di collaudo, così il caso può essere ripetuto quando cambiano impostazioni o modalità di acquisizione. Il foglio che ti serve non è un duplicato permanente del gestionale: è un confronto temporaneo, con un esito atteso e un responsabile per ogni differenza."
+    },
+    {
+      "type": "section",
+      "heading": "Dalla scheda di commessa al confronto col preventivo",
+      "body": "Un confronto utile riparte dall’unità di misura. Per isolare la tariffa, tieni uguali le sedici ore previste ed effettive e confronta i 400 euro a preventivo con i 408 effettivi. Per isolare le quantità, immagina invece che il preventivo ne prevedesse quattordici sempre a 25 euro: sarebbero 350 euro. Lo scarto diventerebbe 58 euro, di cui 50 derivano dalle due ore aggiuntive valutate alla tariffa prevista e otto dalla variazione di tariffa sulle ore effettive del caso. Non attribuire 58 euro a un aumento di paga."
+    },
+    {
+      "type": "section",
+      "body": "Il [lessico del Dipartimento dell’Energia degli Stati Uniti](https://www.energy.gov/projectmanagement/project-management-lexicon-terms) tratta la varianza della tariffa del lavoro separatamente dalle ore effettive, mentre la [guida GAO sulla stima dei costi](https://www.gao.gov/products/gao-20-195g) invita a documentare le ipotesi e aggiornare le stime alla luce dei costi osservati. Sono riferimenti di metodo, non obblighi italiani né regole da applicare alla contabilità del personale. La convenzione del nostro esempio va dichiarata prima di confrontare due tabelle."
+    },
+    {
+      "type": "section",
+      "body": "Non allargare lo scostamento a materiali, struttura o subappalti mentre stai verificando solo la manodopera. Se compare un totale generale di 60 euro più alto, può esserci anche una spesa arrivata in ritardo di cui il test non dice nulla. Affianca una vista della sola categoria manodopera a quella completa, oppure salva in un foglio di prova le poche righe che riesci a riconoscere. Un gestionale utile non deve necessariamente mostrare lo stesso grafico in tutte le sezioni, ma le differenze devono avere un motivo tracciabile."
+    },
+    {
+      "type": "section",
+      "heading": "Come portare la prova in Edilizia in Cloud",
+      "body": "La pagina della [gestione commesse](/funzionalita/gestione-commesse/) descrive l’imputazione alla commessa delle ore rilevate tramite rapportini; la pagina [HR e personale](/funzionalita/hr-personale/) presenta la gestione delle presenze e del costo del personale. Nella demo chiedi di affiancare il riquadro di costo della persona al consuntivo del cantiere, così puoi vedere come i due dati si collegano nel vostro flusso. Controlla in un’azienda di prova, con la configurazione e i permessi adatti; questa guida non promette il risultato su qualunque piano o stato della singola registrazione."
+    },
+    {
+      "type": "section",
+      "body": "Se stai ancora impostando l’acquisizione delle ore, parti dalla [guida a presenze e rapportini](/blog/gestione-operai-cantiere-presenze-ore/). Se invece non disponi ancora di un costo orario consolidato, usa il [calcolatore del costo orario](/strumenti/calcolo-costo-orario-operaio/) per discutere le ipotesi con chi gestisce i costi, non per sostituire i valori aziendali senza revisione. Prova prima l’imputazione con un unico operatore fittizio: una volta spiegato il caso base, aggiungi altre categorie o più turni."
+    },
+    {
+      "type": "section",
+      "body": "Prima di chiudere la demo chiedi a una seconda persona di rifare il calcolo a partire da tre elementi: data lavorata, ore e tariffa di riferimento. Se arriva a 408 euro, controllate che sia ancora in grado di ricostruire i 228 e 180 prima della correzione oppure i 255 e 153 dopo. Il segnale che cerchi non è un numero rotondo in un cruscotto, ma una spiegazione che regge quando arriva un rapportino tardi o quando qualcuno riapre il consuntivo la settimana dopo."
+    }
+  ]
+},
+{
   "id": "eic-20261214-prova-permessi",
   "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
   "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
