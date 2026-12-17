@@ -8,6 +8,7 @@ import { avanzamento, confronti, costoLead, nomePeriodo, passiImbuto, type DatiR
 import { pct as pctCommerciale, somma, tassi } from "@/lib/agenzia/commerciale";
 import { indici } from "@/lib/agenzia/riepilogo";
 import { criticitaReport, STATI_META } from "@/lib/agenzia/segnalazioni";
+import type { RigaStorico } from "@/lib/agenzia/storico";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { dataBreve, giornoIso } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,36 @@ import { cn } from "@/lib/utils";
 const euro = (v: number | null) => (v === null || v === 0 ? "—" : formatCurrency(v));
 const pct = (q: number) => `${Math.round(q * 100)}%`;
 
-export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: DatiReport; dal: string; al: string; marchio: Marchio | null; commento: string }) {
+export interface StoricoReport { righe: RigaStorico[]; inCorso: boolean; unita: "mesi" | "settimane" }
+
+/** Il cliente rispetto al suo solito. La spesa non ha un verso buono: si dice e basta. */
+function RispettoAlSolito({ storico }: { storico: StoricoReport }) {
+  // Euro senza centesimi, tranne il costo per lead: la tabella deve stare in un telefono.
+  const valore = (r: RigaStorico, v: number | null) => (v === null ? "—" : !r.euro ? formatCount(Math.round(v)) : r.chiave === "cpl" ? formatCurrency(v) : `${Math.round(v).toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions)} €`);
+  const ultimi = storico.unita === "mesi" ? "degli ultimi 3 mesi" : "delle ultime 3 settimane";
+  const solito = storico.inCorso ? `Attesi a oggi, dal ritmo ${ultimi}` : `Media ${ultimi}`;
+  return (
+    <section aria-labelledby="report-solito" className="break-inside-avoid rounded-xl border bg-card">
+      <div className="border-b p-3 sm:p-4"><h2 id="report-solito" className="text-sm font-semibold">Rispetto al solito</h2><p className="text-xs text-muted-foreground">Solito: {solito.charAt(0).toLowerCase()}{solito.slice(1)}</p></div>
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="border-b text-left text-xs text-muted-foreground"><th scope="col" className="p-1.5 pl-3 sm:p-2 font-medium sm:pl-4">Voce</th><th scope="col" className="p-1.5 text-right sm:p-2 font-medium">Adesso</th><th scope="col" className="p-1.5 text-right sm:p-2 font-medium">Solito</th><th scope="col" className="p-1.5 pr-3 sm:p-2 text-right font-medium sm:pr-4">Scarto</th></tr></thead>
+        <tbody className="divide-y">{storico.righe.map((r) => {
+          const buono = r.scarto === null || r.chiave === "spesa" || Math.abs(r.scarto) < 0.1 ? null : (r.scarto > 0) !== r.menoEMeglio;
+          return <tr key={r.chiave}>
+            <th scope="row" className="p-1.5 pl-3 sm:p-2 text-left font-normal sm:pl-4">{r.nome}</th>
+            <td className="whitespace-nowrap p-1.5 text-right font-medium tabular-nums sm:p-2">{valore(r, r.adesso)}</td>
+            <td className="whitespace-nowrap p-1.5 text-right tabular-nums text-muted-foreground sm:p-2">{valore(r, r.solito)}</td>
+            <td className={cn("p-2 pr-3 text-right text-xs tabular-nums sm:pr-4", buono === true && BENE, buono === false && GRAVE, r.scarto === null && "text-muted-foreground")}>
+              {r.scarto === null ? r.nota : Math.abs(r.scarto) < 0.005 ? "In linea" : `${r.scarto > 0 ? "+" : "−"}${pct(Math.abs(r.scarto))}`}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <p className="p-3 pt-2 text-xs text-muted-foreground sm:px-4">{storico.inCorso ? "Periodo in corso: il solito è riportato ai giorni già passati, così si confronta alla pari." : "Il costo per lead è calcolato sui totali (spesa ÷ lead), non come media dei costi."} Sotto i 5 casi una percentuale direbbe più di quanto sa: si scrive che la base è poca.</p>
+    </section>
+  );
+}
+
+export function ReportCliente({ dati, dal, al, marchio, commento, storico }: { dati: DatiReport; dal: string; al: string; marchio: Marchio | null; commento: string; storico?: StoricoReport | null }) {
   const { cliente } = dati, ix = indici(cliente);
   const canali = [["Facebook e Instagram", cliente.lead_meta], ["Google", cliente.lead_google], ["Sito e moduli", cliente.lead_sito], ["Altro", cliente.lead_altri]] as const;
   const misure = dati.obiettivi ? avanzamento(cliente, dati.obiettivi, dal, al) : [];
@@ -46,6 +76,8 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
         <Numero titolo="Spesa pubblicitaria" valore={euro(ix.spesa)} nota={ix.cpl !== null ? `${formatCurrency(ix.cpl)} per lead` : ix.spesa > 0 ? undefined : "Nessuna spesa registrata"} />
         <Numero titolo="Ritorno sulla spesa" valore={ix.ritorno === null ? "—" : `${ix.ritorno.toFixed(1).replace(".", ",")}×`} nota="Tutto il venduto diviso spesa" />
       </div>
+
+      {storico && storico.righe.length > 0 && <RispettoAlSolito storico={storico} />}
 
       <section aria-labelledby="report-piano" className="break-inside-avoid rounded-xl border bg-card">
         <h2 id="report-piano" className="border-b p-3 text-sm font-semibold sm:p-4">Punti da seguire e piano d&apos;azione</h2>

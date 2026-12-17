@@ -1,5 +1,5 @@
 /** /agenzia/clienti/:companyId — il report di un cliente coi numeri di adesso: si commenta, si stampa, si salva nello storico. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Archive, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,8 @@ import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { INTESTAZIONI_REPORT, righeReportCsv } from "@/lib/agenzia/reportCsv";
 import { ReportCliente } from "@/components/agenzia/ReportCliente";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
+import { useClientiAgenzia, useStoricoCliente } from "@/hooks/agenzia/useAgenzia";
+import { confrontoStorico, giorniFra, periodiPrecedenti, periodoIntero, valoriDa } from "@/lib/agenzia/storico";
 import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
@@ -28,6 +29,14 @@ export default function AgenziaCliente() {
   const cliente = clienti.find((c) => c.company_id === companyId);
   const dati = useDatiReport(companyId, dal, al, !!cliente);
   const salvati = useReportSalvati(companyId, !!cliente);
+  const precedenti = useMemo(() => periodiPrecedenti(periodo, dal), [periodo, dal]);
+  const storicoLetto = useStoricoCliente(cliente ? companyId : "", precedenti);
+  // Senza i tre periodi completi non c'è un «solito»: meglio niente che una media su un pezzo.
+  const prima = storicoLetto.periodi.flatMap((p) => (p.cliente ? [{ valori: valoriDa(p.cliente), giorni: giorniFra(p.dal, p.al) }] : []));
+  const storico = cliente && storicoLetto.pronto && prima.length === 3 ? {
+    righe: confrontoStorico(valoriDa(cliente), giorniFra(dal, al), prima),
+    inCorso: !periodoIntero(dal, al, periodo), unita: periodo.startsWith("settimana") ? "settimane" as const : "mesi" as const,
+  } : null;
   const { marchio } = useMarchio();
   const { scrivi, inCorso } = useScriviAgenzia();
   // Un commento per cliente e periodo: cambiando cliente non deve finire nel report di un altro.
@@ -65,7 +74,7 @@ export default function AgenziaCliente() {
       </section>
 
       {dati.isError ? <Errore errore={dati.error} riprova={dati.refetch} /> : !dati.data?.cliente ? <Attesa>Caricamento dei numeri…</Attesa>
-        : <ReportCliente dati={dati.data} dal={dal} al={al} marchio={marchio} commento={commento} />}
+        : <ReportCliente dati={dati.data} dal={dal} al={al} marchio={marchio} commento={commento} storico={storico} />}
     </div>
   );
 }
