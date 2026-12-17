@@ -15,8 +15,7 @@ import { usePercorso } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import {
   FINESTRE, conversioneClienti, euroKpi, indiciPercorso, passi, percentuale, percorsoDaRiga, rapporto, sommaPercorsi, testoPercentuale, volte,
-  type ModoPercorso, type Rapporto, type RigaPercorso,
-} from "@/lib/agenzia/kpi";
+  type ModoPercorso, type Rapporto, type RigaPercorso, perCanale } from "@/lib/agenzia/kpi";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { creaCsv, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -51,6 +50,7 @@ export default function AgenziaPercorso() {
     return { ...t, clienti: righe.reduce((s, r) => s + r.clienti, 0) };
   }, [righe]);
   const ix = indiciPercorso(totale);
+  const canali: Riga[] = useMemo(() => perCanale(righe).map((r) => ({ ...r, id: `canale-${r.canale ?? "nd"}` })), [righe]);
   const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0);
   const vinte = righe.reduce((s, r) => s + r.vinte, 0), valoreVinte = righe.reduce((s, r) => s + Number(r.valore_vinte), 0);
 
@@ -133,6 +133,12 @@ export default function AgenziaPercorso() {
           </Riquadro>
         </div>
 
+        {canali.length > 1 && <Riquadro titolo="Per canale" conto={String(canali.length)} nota="Somme delle campagne di ogni canale: le percentuali sono ricalcolate sui totali, non mediate.">
+          <Elenco etichetta="Percorso per canale" righe={canali} chiave={(r) => r.id} colonne={[
+            { titolo: "Canale", posto: "testa", ordina: (r) => r.campagna, cella: (r) => <p className="font-semibold">{r.canale ? CANALE[r.canale] ?? r.canale : "Origine non nota"}</p> },
+            ...colonne.filter((c) => c.titolo !== "Campagna"),
+          ]} />
+        </Riquadro>}
         <Riquadro titolo="Per campagna" conto={String(righe.length)}>
           {righe.length === 0 ? <Vuoto>Nessun lead e nessuna spesa nel periodo.</Vuoto> : <Elenco etichetta="Percorso per campagna" righe={righe} colonne={colonne} chiave={(r) => r.id} />}
         </Riquadro>

@@ -193,3 +193,21 @@ export function passi(p: Percorso): { nome: string; n: number | null; sulPrima: 
   const fila: [string, number | null | undefined][] = [["Lead", p.lead], ["Contattati", p.contattati], ["Appuntamento fissato", p.fissati], ["Appuntamento svolto", p.svolti], ["Preventivo", p.preventivi]];
   return fila.map(([nome, n], i) => ({ nome, n: n ?? null, sulPrima: i === 0 ? null : rapporto(n ?? null, fila[i - 1][1] ?? null) }));
 }
+
+/**
+ * Le righe del percorso raggruppate per canale: somme, mai medie delle percentuali delle campagne.
+ * Il canale mancante resta un gruppo a sé («origine non nota»), non viene spalmato sugli altri.
+ */
+export function perCanale(righe: readonly RigaPercorso[]): RigaPercorso[] {
+  const gruppi = new Map<string, RigaPercorso>();
+  for (const r of righe) {
+    const k = r.canale ?? "";
+    const g = gruppi.get(k);
+    if (!g) { gruppi.set(k, { ...r, chiave: k || null, campagna: k, spesa: r.spesa === null ? null : Number(r.spesa) }); continue; }
+    g.spesa = g.spesa === null && r.spesa === null ? null : Number(g.spesa ?? 0) + Number(r.spesa ?? 0);
+    for (const c of ["lead", "contattati", "fissati", "svolti", "senza_esito", "preventivi", "ordini", "clienti", "vinte"] as const) g[c] += r[c];
+    g.valore_ordini = Number(g.valore_ordini) + Number(r.valore_ordini);
+    g.valore_vinte = Number(g.valore_vinte) + Number(r.valore_vinte);
+  }
+  return [...gruppi.values()].sort((a, b) => b.lead - a.lead || Number(b.spesa ?? 0) - Number(a.spesa ?? 0));
+}
