@@ -9,10 +9,40 @@ import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useCollegamenti } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { daSistemare, giorno, statoAccount, statoGoogle, statoMeta, type Stato } from "@/lib/agenzia/commerciale";
+import { NOMI_DISPONIBILITA, coperturaCliente, riassuntoCopertura, type Disponibilita } from "@/lib/agenzia/copertura";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 const COLORE: Record<Stato["esito"], string> = { bene: BENE, attenzione: AVVISO, fuori: GRAVE, assente: "text-muted-foreground" };
+const COLORE_COPERTURA: Record<Disponibilita, string> = { disponibile: BENE, parziale: AVVISO, autorizzazione: GRAVE, non_collegata: "text-muted-foreground", non_disponibile: "text-muted-foreground" };
+
+/** §5: ogni metrica con fonte, dettaglio, stato e chi la sistema. Chiusa di base: si apre quando serve. */
+function Copertura({ c }: { c: Parameters<typeof coperturaCliente>[0] }) {
+  const righe = coperturaCliente(c), r = riassuntoCopertura(righe);
+  return (
+    <details className="group border-t">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-xs font-medium hover:bg-muted/50 sm:px-4 lg:min-h-9 [&::-webkit-details-marker]:hidden">
+        <span>Copertura dei dati</span>
+        <span className="font-normal text-muted-foreground">· {r.disponibili} su {r.totale} disponibili{r.daSistemare > 0 ? `, ${r.daSistemare} da sistemare` : ""}</span>
+        <span aria-hidden="true" className="ml-auto text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <div className="overflow-x-auto px-3 pb-3 sm:px-4">
+        <table className="w-full text-xs sm:min-w-[40rem] max-sm:[&_thead]:hidden max-sm:[&_td]:block max-sm:[&_td]:py-0.5 max-sm:[&_th]:block max-sm:[&_tr]:block max-sm:[&_tr]:py-1.5">
+          <thead><tr className="border-b text-left text-muted-foreground">
+            <th scope="col" className="py-1.5 pr-3 font-medium">Metrica</th><th scope="col" className="py-1.5 pr-3 font-medium">Fonte e dettaglio</th>
+            <th scope="col" className="py-1.5 pr-3 font-medium">Stato</th><th scope="col" className="py-1.5 font-medium">Cosa fare</th></tr></thead>
+          <tbody className="divide-y">{righe.map((x) => (
+            <tr key={x.metrica} className="align-top">
+              <th scope="row" className="py-1.5 pr-3 text-left font-medium">{x.metrica}</th>
+              <td className="py-1.5 pr-3"><span className="block">{x.fonte}</span><span className="block text-muted-foreground">{x.dettaglio}</span></td>
+              <td className="py-1.5 pr-3"><span className={cn("block font-medium", COLORE_COPERTURA[x.stato])}>{NOMI_DISPONIBILITA[x.stato]}</span><span className="block text-muted-foreground">{x.nota}</span></td>
+              <td className="py-1.5">{x.intervento ? <><span className="block">{x.intervento}</span><span className="block text-muted-foreground">{x.chi}</span></> : <span className="text-muted-foreground">—</span>}</td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
 /** La spesa si mostra nella valuta dell'account: in euro sarebbe un altro numero. */
 const spesa = (v: number | null, valuta: string | null) => (!v ? "—" : !valuta || valuta === "EUR" ? formatCurrency(v) : `${v.toLocaleString("it-IT", { maximumFractionDigits: 2 })} ${valuta}`);
 
@@ -72,6 +102,7 @@ export default function AgenziaCollegamenti() {
                   {c.google && g.esito !== "assente" && <p className="mt-1 break-words text-xs text-muted-foreground">{[c.google.account, c.google.ultimo_ok ? `letto il ${giorno(c.google.ultimo_ok)}` : null].filter(Boolean).join(" · ")}</p>}
                 </section>
               </div>
+              <Copertura c={c} />
             </li>
           );
         })}</ul>
