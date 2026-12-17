@@ -54,10 +54,14 @@ async function prova(
       base +
         `
  create schema private;
+ alter table hr_cedolini add scadenza_id uuid;
+ alter table f24_versamenti add scadenza_id uuid;
+ create table scadenze(id uuid,company_id uuid,status text,paid_amount numeric,amount numeric,prima_nota_entry_id uuid);
+
  create table contabilita_scritture(id uuid default gen_random_uuid(),company_id uuid,origine text,origine_id uuid,storno_di uuid,a_mano boolean default false,data_registrazione date,numero serial,esercizio int default 2026);
  create table contabilita_righe(company_id uuid,scrittura_id uuid,conto_id uuid,dare numeric,avere numeric,descrizione text,riga serial);
  create table paghe_prospetti(company_id uuid,origine_id uuid);
- alter table contabilita_conti add natura text;
+ alter table contabilita_conti add natura text, add voce_cee text;
  create or replace function public.contabilita_riga(${fn}
  create function private.stipendio_scadenza_allinea() returns trigger language plpgsql as $$begin if tg_op = 'UPDATE' then return null; end if;return null;end$$;
  create function public.paghe_conferma_stprim(p_company uuid,f uuid,h text,j jsonb,b boolean) returns jsonb language plpgsql as $$declare v_origine text; mese date;begin v_origine:=md5('');return j;end$$;
@@ -82,6 +86,9 @@ async function prova(
     }
     await db.exec(migration);
     await db.exec(migration);
+    await db.exec(
+      txt("supabase/migrations/20291217220000_paghe_controlli_mese.sql"),
+    );
     const rpc = async (azione = "leggi", input: object = {}, company = c) =>
       (
         await db.query<{
@@ -118,11 +125,36 @@ async function prova(
       hash: createHash("sha256").update(bytes).digest("hex"),
       pdf: bytes.toString("base64"),
       verificato: true,
+      decisioni: {
+        tfr: "periodica",
+        inail: "periodica",
+        compenso: nota === sample ? "assente" : "collaboratore",
+      },
+      riferimento: "Prova locale",
+      controlli: {
+        compenso: true,
+        tfr: true,
+        inail: true,
+        cassa: true,
+        pagamenti: true,
+        commesse: true,
+      },
       motivo: "Collaudo isolato",
       sostituisci: versione.id,
       f24: c,
     };
     const { voci } = await rpc("anteprima", input);
+    if (nota === sample) {
+      await rpc("fonte", { versione, fonte: "cedolini" });
+      const automatico = { ...input, versione: (await rpc()).versione };
+      expect((await rpc("anteprima", automatico)).voci).toEqual(voci);
+      await expect(rpc("conferma", automatico)).rejects.toThrow("fonte");
+      await rpc("fonte", {
+        versione: automatico.versione,
+        fonte: "consulente",
+      });
+      input.versione = (await rpc()).versione;
+    }
     expect(voci.map((r) => Number(r.cent))).toEqual(attesi);
     const mappa: Record<string, string> = {};
     for (const v of voci)
@@ -142,6 +174,27 @@ async function prova(
       );
     }
     await db.query("update f24_versamenti set saldo=$1", [saldo / 100]);
+    if (nota !== sample) {
+      await db.exec(`insert into scadenze values(auth.uid(),auth.uid(),'pagata',5713.23,5713.23,auth.uid());
+    insert into contabilita_conti(codice) values('13.12');update f24_versamenti set scadenza_id=auth.uid();
+    insert into contabilita_scritture(company_id,origine,origine_id) values(auth.uid(),'prima_nota',auth.uid());
+    insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select auth.uid(),s.id,c.id,0,459.32 from contabilita_scritture s cross join contabilita_conti c where c.codice='13.12' and s.origine='prima_nota'`);
+      const report = await rpc("anteprima", input);
+      expect(report).toMatchObject({
+        scarto: 120000,
+        residuoCxx: 219,
+        creditiErario: 45932,
+        coerente: true,
+      });
+      await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow(
+        "Netti",
+      );
+      expect((await rpc()).versione.id).toBe(versione.id);
+      return;
+    }
+    await expect(
+      rpc("conferma", { ...input, mappa, controlli: {} }),
+    ).rejects.toThrow("verifiche");
     await expect(rpc("conferma", input)).rejects.toThrow("Conto");
     await rpc("bozza", { ...input, mappa });
     await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow(

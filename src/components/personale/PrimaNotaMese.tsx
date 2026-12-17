@@ -20,13 +20,35 @@ type Riga = {
   natura: string;
 };
 type Importi = Record<string, number>;
+const verifiche = {
+  compenso: "Qualifica del collaboratore o amministratore e conto di costo",
+  tfr: "TFR e ratei, periodo di rilevazione e fondo",
+  inail: "INAIL e quota collaboratori",
+  cassa: "Cassa Edile, anticipi e PREVEDI senza duplicazioni",
+  pagamenti: "Scadenze, movimenti bancari e compensazioni F24",
+  commesse: "Costi di commessa distinti dalle registrazioni generali",
+};
 type Preview = {
+  blocchi: string[];
+  creditiErario: number;
+  residuoCxx: number;
+  scarto: number;
+  pagamento: null | { stato: string; pagato: number; collegato: boolean };
   voci: Riga[];
   coerente: boolean;
   tributi: Importi | null;
   attesi: Importi;
 };
 type Stato = {
+  diagnosi: {
+    totale: number;
+    aperte: number;
+    difformi: number;
+    mancanti: number;
+    pagato: number;
+    irpef: number | null;
+  };
+  accessi?: { autore: string; azione: string; istante: string }[];
   storico?: {
     hash: string;
     data: string;
@@ -71,6 +93,9 @@ export function PrimaNotaMese({
   const [f24, A] = useState<string>();
   const [map, S] = useState<Record<string, string>>({});
   const [motivo, R] = useState<string>();
+  const [decisioni, decidi] = useState<Record<string, string>>({});
+  const [controlli, setControlli] = useState<Record<string, boolean>>({});
+  const [riferimento, setRif] = useState("");
   const [ok, O] = useState(false);
   const [replace, X] = useState(false);
   const [newRow, N] = useState<Riga>();
@@ -107,7 +132,7 @@ export function PrimaNotaMese({
   const conti = useQuery({
     ...opts,
     queryKey: ["paghe-conti", company],
-    enabled: attivo,
+    enabled: !!s,
     queryFn: async () => {
       const rows: ContoContabile[] = [];
       for (let i = 0; ; i += 500) {
@@ -135,7 +160,7 @@ export function PrimaNotaMese({
   const pre = useQuery({
     ...opts,
     queryKey: [...key, file?.hash, id, s?.versione],
-    enabled: attivo && !!file,
+    enabled: !!s && !!file,
     queryFn: () => rpc<Preview>("anteprima", input),
   });
   function reset() {
@@ -175,6 +200,9 @@ export function PrimaNotaMese({
       reader.onerror = () => reject(new Error("PDF non leggibile"));
       reader.readAsDataURL(pdf);
     });
+    decidi({});
+    setControlli({});
+    setRif("");
     D({
       pdf: pdf64,
       hash,
@@ -274,6 +302,9 @@ export function PrimaNotaMese({
         motivo: reason,
         fonte,
         verificato: ok,
+        controlli,
+        decisioni,
+        riferimento,
         sostituisci: replace ? s?.versione.id : null,
       });
       M(
@@ -283,6 +314,9 @@ export function PrimaNotaMese({
             ? "Bozza salvata"
             : "Prima nota registrata",
       );
+      decidi({});
+      setControlli({});
+      setRif("");
       F("");
       D(undefined);
       S({});
@@ -375,7 +409,48 @@ export function PrimaNotaMese({
           ))}
         </details>
       )}
-      {attivo && s.invertite && (
+      {s.diagnosi && (
+        <section className="grid gap-2 sm:grid-cols-3">
+          {[
+            ["Cedolini", s.diagnosi.totale + " · " + euro(s.netti)],
+            [
+              "Scadenze aperte o assenti",
+              s.diagnosi.aperte +
+                " · pagato " +
+                formatCurrency(s.diagnosi.pagato),
+            ],
+            [
+              "Ritenute dai cedolini",
+              s.diagnosi.irpef == null
+                ? "Da verificare"
+                : formatCurrency(s.diagnosi.irpef),
+            ],
+          ].map(([label, val]) => (
+            <div key={label} className="rounded-lg border p-3">
+              <p className="text-muted-foreground">{label}</p>
+              <strong>{val}</strong>
+            </div>
+          ))}
+          {!!s.diagnosi.difformi && (
+            <p className="sm:col-span-3 text-orange-800">
+              Scadenze assenti o di importo diverso dal netto ·{" "}
+              {s.diagnosi.difformi}
+            </p>
+          )}
+        </section>
+      )}
+      {s.accessi && (
+        <details>
+          <summary>Ultimi accessi alla prima nota del mese</summary>
+          {s.accessi.map((a, i) => (
+            <div key={i}>
+              {new Date(a.istante).toLocaleString("it-IT")} · {a.azione} ·{" "}
+              {a.autore.slice(0, 8)}
+            </div>
+          ))}
+        </details>
+      )}
+      {s.invertite && (
         <details>
           <summary>Scrittura attiva · dettaglio Dare / Avere</summary>
           {s.invertite.map((v, i) => (
@@ -387,8 +462,14 @@ export function PrimaNotaMese({
           ))}
         </details>
       )}
-      {attivo && !changed && (
+      {!changed && (
         <>
+          {!attivo && (
+            <p className="rounded-lg bg-blue-50 text-blue-900 p-3">
+              Simulazione · Puoi confrontare il PDF con i cedolini e l’F24 senza
+              cambiare la fonte né registrare movimenti.
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             <label>
               Prima nota PDF (STPRIM){" "}
@@ -426,9 +507,37 @@ export function PrimaNotaMese({
                 {doc ? "Nuovo PDF" : s.registrata ? "Ultima versione" : "Bozza"}{" "}
                 · {file.hash.slice(0, 10)} ·{" "}
                 {p.coerente
-                  ? "F24 in quadratura"
+                  ? "Importi F24 coerenti per codice"
                   : "F24 mancante o diverso. Puoi salvare una bozza."}
               </p>
+              <div className="space-y-2 rounded-lg border p-3">
+                <strong>
+                  {p.blocchi?.length
+                    ? "Registrazione sospesa · verifica con il consulente"
+                    : "Controlli del mese"}
+                </strong>
+                {p.blocchi?.map((b) => (
+                  <p key={b} className="text-red-700">
+                    {b}
+                  </p>
+                ))}
+                <p>
+                  Scarto netti {euro(p.scarto)} · Avere su 13.12 collegato
+                  all’F24 {euro(p.creditiErario)} · Differenza collaboratori /
+                  CXX {euro(p.residuoCxx)}
+                </p>
+                <p>
+                  {p.pagamento
+                    ? "F24 · " +
+                      p.pagamento.stato +
+                      " · " +
+                      formatCurrency(p.pagamento.pagato ?? 0) +
+                      (p.pagamento.collegato
+                        ? " · prima nota collegata"
+                        : " · collegamento da verificare")
+                    : "Scadenza F24 non collegata"}
+                </p>
+              </div>
               <details>
                 <summary>Confronto per codice · prospetto / F24</summary>
                 {Array.from(
@@ -490,6 +599,7 @@ export function PrimaNotaMese({
                           <button
                             type="button"
                             className="p-2 text-primary"
+                            disabled={!attivo}
                             aria-label={"Crea conto per " + r.nome}
                             onClick={() => {
                               reset();
@@ -536,60 +646,158 @@ export function PrimaNotaMese({
               <button type="button" className={field} onClick={exportRows}>
                 Esporta per verifica (CSV)
               </button>
-              <textarea
-                className={field + " w-full"}
-                placeholder="Documenta le differenze e le verifiche concordate con il consulente"
-                value={reason}
-                onChange={(e) => {
-                  reset();
-                  R(e.target.value);
-                }}
-              />
-              <label className="block">
-                <input
-                  type="checkbox"
-                  checked={ok}
-                  onChange={(e) => O(e.target.checked)}
-                />{" "}
-                Ho verificato conti, scostamenti, ratei e contributi con il
-                consulente
-              </label>
-              {s.versione.id && (
-                <label className="block">
-                  <input
-                    type="checkbox"
-                    checked={replace}
-                    onChange={(e) => X(e.target.checked)}
-                  />{" "}
-                  Autorizzo lo storno della scrittura n. {s.numero} e la
-                  sostituzione con questa prima nota
-                </label>
+              {attivo && (
+                <>
+                  <details open>
+                    <summary>Verifiche prima della registrazione</summary>
+                    <div className="grid gap-3 md:grid-cols-3 my-3">
+                      {["tfr", "inail", "compenso"].map((k) => (
+                        <label key={k}>
+                          {k === "compenso"
+                            ? "Qualifica del compenso"
+                            : k.toUpperCase() + " · rilevazione separata"}
+                          <select
+                            value={decisioni[k] ?? ""}
+                            className={field + " w-full"}
+                            onChange={(e) => {
+                              reset();
+                              setControlli({});
+                              decidi({ ...decisioni, [k]: e.target.value });
+                            }}
+                          >
+                            <option value="">Da verificare</option>
+                            {k === "compenso" ? (
+                              <>
+                                <option value="amministratore">
+                                  Amministratore · B7
+                                </option>
+                                <option value="collaboratore">
+                                  Collaboratore
+                                </option>
+                                <option value="altro">Altro documentato</option>
+                              </>
+                            ) : (
+                              <>
+                                <option value="periodica">Periodica</option>
+                                <option value="chiusura">In chiusura</option>
+                              </>
+                            )}
+                            <option
+                              disabled={
+                                Number(
+                                  k === "compenso"
+                                    ? file.nota.contabilita.compensi
+                                    : k === "tfr"
+                                      ? file.nota.ratei
+                                      : file.nota.inail,
+                                ) > 0
+                              }
+                              value="assente"
+                            >
+                              Voce assente
+                            </option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                    <p>
+                      Queste scelte documentano la verifica. Le rilevazioni
+                      separate restano a carico dell’amministrazione.
+                    </p>
+                    {Object.entries(verifiche).map(([k, label]) => (
+                      <label key={k} className="block my-2">
+                        <input
+                          type="checkbox"
+                          checked={!!controlli[k]}
+                          onChange={(e) => {
+                            reset();
+                            setControlli({
+                              ...controlli,
+                              [k]: e.target.checked,
+                            });
+                          }}
+                        />{" "}
+                        {label}
+                      </label>
+                    ))}
+                    <input
+                      className={field + " w-full"}
+                      placeholder="Data e riferimento della verifica del consulente"
+                      value={riferimento}
+                      onChange={(e) => {
+                        reset();
+                        setRif(e.target.value);
+                      }}
+                    />
+                  </details>
+                  <textarea
+                    className={field + " w-full"}
+                    placeholder="Documenta le differenze e le verifiche concordate con il consulente"
+                    value={reason}
+                    onChange={(e) => {
+                      reset();
+                      R(e.target.value);
+                    }}
+                  />
+                  <label className="block">
+                    <input
+                      type="checkbox"
+                      checked={ok}
+                      onChange={(e) => O(e.target.checked)}
+                    />{" "}
+                    Ho verificato conti, scostamenti, ratei e contributi con il
+                    consulente
+                  </label>
+                  {s.versione.id && (
+                    <label className="block">
+                      <input
+                        type="checkbox"
+                        checked={replace}
+                        onChange={(e) => X(e.target.checked)}
+                      />{" "}
+                      Autorizzo lo storno della scrittura n. {s.numero} e la
+                      sostituzione con questa prima nota
+                    </label>
+                  )}
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      className={field}
+                      onClick={() => save("bozza")}
+                    >
+                      Salva bozza
+                    </button>
+                    <button
+                      type="button"
+                      className={primary}
+                      disabled={
+                        !ok ||
+                        !decisioni.tfr ||
+                        !decisioni.inail ||
+                        !decisioni.compenso ||
+                        (decisioni.compenso === "amministratore" &&
+                          accounts
+                            .find((c) => c.id === mappa.compensi)
+                            ?.voce_cee?.replaceAll(".", "")
+                            .toUpperCase() !== "B7") ||
+                        !p.blocchi ||
+                        !!p.blocchi.length ||
+                        riferimento.trim().length < 5 ||
+                        Object.keys(verifiche).some((k) => !controlli[k]) ||
+                        !!missing ||
+                        !p.coerente ||
+                        !dare ||
+                        dare !== avere ||
+                        reason.trim().length < 5 ||
+                        (!!s.versione.id && !replace)
+                      }
+                      onClick={() => save("conferma")}
+                    >
+                      Registra prima nota
+                    </button>
+                  </div>
+                </>
               )}
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  className={field}
-                  onClick={() => save("bozza")}
-                >
-                  Salva bozza
-                </button>
-                <button
-                  type="button"
-                  className={primary}
-                  disabled={
-                    !ok ||
-                    !!missing ||
-                    !p.coerente ||
-                    !dare ||
-                    dare !== avere ||
-                    reason.trim().length < 5 ||
-                    (!!s.versione.id && !replace)
-                  }
-                  onClick={() => save("conferma")}
-                >
-                  Registra prima nota
-                </button>
-              </div>
             </>
           )}
         </>
