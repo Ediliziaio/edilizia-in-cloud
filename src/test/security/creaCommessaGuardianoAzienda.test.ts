@@ -65,8 +65,10 @@ describe("commercial_rpc_restricted: i lavori di piattaforma senza azienda", () 
   // Senza utente e senza un'azienda riconoscibile, il ramo «basta una azienda configurata»
   // fermava ogni giorno salute aziende, brief di Silvio e rapporti admin (dal 03/12/2026).
   // Resta per l'anonimo; il sistema (service role) passa.
-  it("la condizione senza utente esclude il sistema", () => {
-    const { file, sql } = ultimaCon((s) => /IF actor IS NULL AND (NOT private\.commercial_system_writer\(\) AND )?EXISTS\(SELECT 1 FROM public\.companies c WHERE/.test(s));
-    expect(sql, file).toMatch(/IF actor IS NULL AND NOT private\.commercial_system_writer\(\) AND EXISTS/);
+  it("la condizione senza utente esclude il sistema, solo se anche il JWT lo dice", () => {
+    // 20291217160300: ruolo service_role con un JWT «authenticated» resta ristretto
+    // (scripts/fixtures/rapporto-mattino-servizio.sql).
+    const { file, sql } = ultimaCon((s) => /IF actor IS NULL AND (NOT \(?private\.commercial_system_writer\(\)[^)]*\)? AND )?EXISTS\(SELECT 1 FROM public\.companies c WHERE/.test(s));
+    expect(sql, file).toContain("IF actor IS NULL AND NOT (private.commercial_system_writer() AND coalesce(auth.jwt()->>''role'',''service_role'')=''service_role'') AND EXISTS");
   });
 });
