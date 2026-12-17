@@ -102,7 +102,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
     }
   }
 
-  return { movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare };
+  return { causale, movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare };
 }
 export type SuggerimentiMovimento = ReturnType<typeof useSuggerimentiMovimento>;
 
@@ -149,18 +149,21 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
   const [review,setReview]=useState<string|null>(null);
   if (!s.puoAbbinare || candidati.isError) return null;
   if (candidati.isPending) return <p role="status" className="basis-full text-xs text-muted-foreground">{t("Cerco i documenti aperti…")}</p>;
+  if (/\b(?:storn[oi]|nota (?:di )?credito|rimborso|riaccredito)\b/i.test(s.causale??""))
+    return <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-950">{t("Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.")}</p>;
   if (!migliori.length) return null;
   const linkCandidato = (c: CandidatoRipartizione) =>
     c.tipo === "documento" ? linkFattura(c.id, true) : c.tipo === "invoice" ? linkFattura(c.id, false) : null;
   return (
     <div className="w-full min-w-0 basis-full space-y-1">
       <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><Sparkles className="h-3 w-3 text-primary" />{t("Suggeriti")}</p>
+      {/\b(?:ri[. ]?ba|distinta|effetti)\b/i.test(s.causale??"") && <p className="text-xs">{t("Possibile Ri.Ba. cumulativa. Confronta la distinta con le singole scadenze e verifica il totale prima di abbinare.")}</p>}
       <ul className="divide-y rounded-lg border bg-card">
         {migliori.map(({ c, punteggio, motivi }) => {
           const link = linkCandidato(c);
           const importo = Math.min(Number(c.residuo), resto);
           const token = JSON.stringify([s.movementId,c.key,importo,resto,c.residuo,punteggio]);
-          const uncertain = punteggio < 70 || importo < resto || importo < Number(c.residuo) ||
+          const uncertain = candidati.hasNextPage || !motivi.includes("Stessa controparte") || punteggio < 70 || importo < resto || importo < Number(c.residuo) ||
             migliori.some(other => other.c.key!==c.key && other.punteggio>=punteggio-5);
           const reviewing = review===token;
           return (
