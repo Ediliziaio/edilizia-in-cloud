@@ -860,11 +860,14 @@ const giornoValido = (v: unknown): string | null => (typeof v === "string" && /^
 async function commessaDa(admin: SupabaseClient, companyId: string, raw: unknown) {
   const testo = str(raw);
   if (!testo) throw new ToolError('Parametro "commessa" obbligatorio (codice, es. GE-0012, o UUID)');
-  const q = admin.from("orders").select("id, order_code, title").eq("company_id", companyId);
-  const { data } = UUID_RE.test(testo) ? await q.eq("id", testo).limit(1) : await q.ilike("order_code", testo).limit(2);
+  // `orders` non ha `title`: chiederla faceva fallire la query, l'errore restava muto e
+  // ogni commessa risultava «non trovata», anche per UUID (09/12/2026).
+  const q = admin.from("orders").select("id, order_code, description").eq("company_id", companyId);
+  const { data, error } = UUID_RE.test(testo) ? await q.eq("id", testo).limit(1) : await q.ilike("order_code", testo).limit(2);
+  if (error) throw new ToolError(`Ricerca della commessa non riuscita: ${error.message}`);
   if (!data || data.length === 0) throw new ToolError(`Commessa «${testo}» non trovata`);
   if (data.length > 1) throw new ToolError(`Più commesse corrispondono a «${testo}»: usa il codice esatto.`);
-  return data[0] as { id: string; order_code: string | null; title: string | null };
+  return data[0] as { id: string; order_code: string | null; description: string | null };
 }
 
 const VOCE_MODIFICA = {
