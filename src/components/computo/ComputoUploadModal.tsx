@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -575,13 +576,10 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
                     <Label htmlFor="computo-margine-target" className="text-sm">
                       {tr("Margine target %")}
                     </Label>
-                    <Input
+                    <CampoDecimale
                       id="computo-margine-target"
-                      type="number"
                       value={margineTarget}
-                      onChange={(e) => setMargineTarget(Math.max(0, Math.min(80, Number(e.target.value))))}
-                      min={0}
-                      max={80}
+                      onCommit={(n) => setMargineTarget(Math.max(0, Math.min(80, n ?? 0)))}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -614,12 +612,9 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
               {applyRicarico && (
                 <div className="flex items-center gap-2">
                   <Label className="text-sm min-w-fit">{tr("Ricarico %")}</Label>
-                  <Input
-                    type="number"
+                  <CampoDecimale
                     value={ricarico}
-                    onChange={(e) => setRicarico(Number(e.target.value))}
-                    min={0}
-                    max={100}
+                    onCommit={(n) => setRicarico(Math.max(0, Math.min(100, n ?? 0)))}
                     className="w-24"
                   />
                 </div>

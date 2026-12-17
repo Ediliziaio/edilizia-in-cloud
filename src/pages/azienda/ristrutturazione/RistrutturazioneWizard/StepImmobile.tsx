@@ -13,6 +13,7 @@ import { isSport } from "@/lib/moduli-vendita/sportCatalog";
  */
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -139,12 +140,9 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           </div>}
           <div className="col-span-5 sm:col-span-6">
             <Label className="text-xs">{tr("Superficie (mq)")}</Label>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={form.immobile_superficie_mq ?? ""}
-              onChange={(e) => onChange("immobile_superficie_mq", toNum(e.target.value))}
+            <CampoDecimale
+              value={form.immobile_superficie_mq}
+              onCommit={(v) => onChange("immobile_superficie_mq", v == null ? null : Math.max(0, v))}
               placeholder="85"
               className="h-9 tabular-nums"
             />
@@ -196,11 +194,11 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </div>
             <div className="col-span-6 sm:col-span-3">
               <Label className="text-xs">{tr("Altezza media (m)")}</Label>
-              <Input
-                type="number" inputMode="decimal" min={0}
-                value={form.altezza_media_m ?? ""}
-                onChange={(e) => onChange("altezza_media_m", toNum(e.target.value))}
-                placeholder="2,7" className="h-9 tabular-nums"
+              <CampoDecimale
+                value={form.altezza_media_m}
+                onCommit={(v) => onChange("altezza_media_m", v == null ? null : Math.max(0, v))}
+                placeholder="2,7"
+                className="h-9 tabular-nums"
               />
             </div>
             <div className="col-span-12 sm:col-span-6">

@@ -14,17 +14,19 @@
  * (la key è l'id stabile del progetto), così le modifiche locali non si perdono.
  */
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 const NativeComputoAiDialog = lazy(() => import("@/components/quotes/NativeComputoAiDialog"));
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, FileUp, Mic } from "lucide-react";
+import { Loader2, CheckCircle2, Settings2, Info, FileUp, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
 import { versoVoceLocale } from "@/lib/computo/importaVoci";
 import { VoiceComputoDialog } from "@/components/computo/VoiceComputoDialog";
 import { useSaveComputo, useEffectiveCompanyId } from "@/hooks/useBagniProgetto";
+import { useListinoVociSearch } from "@/hooks/useBagniListino";
 import type { BgnComputoVoce, BgnProgettoMedia, BgnUnitaMisura } from "@/types/bagni";
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/bagni/ComputoEditor/ComputoEditor";
@@ -50,6 +52,8 @@ interface Props {
   media?: BgnProgettoMedia[];
 }
 
+const LISTINO_SETTINGS_HREF = "/azienda/bagni/listino";
+
 export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
@@ -62,6 +66,10 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   const [importOpen, setImportOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const nativeAi = !!aiContext && consentiPreventivoConversazionale(companyId);
+
+  // Hint listino vuoto: una ricerca "" restituisce fino a 40 voci → se 0, vuoto.
+  const listino = useListinoVociSearch("");
+  const listinoVuoto = !listino.isLoading && (listino.data?.length ?? 0) === 0;
 
   const handleChange = (next: BgnComputoVoce[]) => {
     setComputo(next);
@@ -225,6 +233,25 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
       </div>
 
       {model && <LavorazioniDelModello intervento={model} />}
+      {/* Hint listino vuoto */}
+      {/* Telefono no: il listino si imposta da computer, e le voci libere ci sono comunque. */}
+      {listinoVuoto && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 max-sm:hidden">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
+          <div className="flex-1 text-[11px] text-blue-900">
+            <p className="font-medium">{t("Il tuo listino lavorazioni è ancora vuoto.")}</p>
+            <p className="text-blue-800/80">
+              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino bagni nelle impostazioni.")}
+            </p>
+            <Link
+              to={LISTINO_SETTINGS_HREF}
+              className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline"
+            >
+              <Settings2 className="h-3 w-3" /> {t("Vai al listino bagni")}
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (

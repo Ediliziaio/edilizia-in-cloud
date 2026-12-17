@@ -161,7 +161,8 @@ describe.each(MODULI)("computo di $slug: costi e margine per riga", ({ slug }) =
 
 describe("Ristrutturazione: l'ambiente della voce non è un costo e resta per tutti", () => {
   // Dal 26/10/2026 (789cda2de) l'ambiente si scrive nel pannello «Dettagli» comune agli otto preventivatori
-  // (VoceDettagli), separato dal pannello dei costi della vista Ristrutturazione.
+  // (VoceDettagli), separato dal pannello dei costi. Dal 17/12/2026 Ristrutturazione usa la tabella a
+  // capitoli degli altri sette moduli: i dettagli si aprono col pulsante «Apri dettagli» della riga.
 
   it("senza permesso il riquadro «Dettagli voce» c'è, con l'ambiente e senza costi", async () => {
     await monta("ristrutturazione");
@@ -169,7 +170,7 @@ describe("Ristrutturazione: l'ambiente della voce non è un costo e resta per tu
     expect(apri.textContent).toContain("Cucina");
     expect(apri.textContent).not.toMatch(/Costo|margine/i);
     fireEvent.click(apri);
-    fireEvent.click(screen.getByText("Dettagli", { exact: true }));
+    fireEvent.click(screen.getByTitle("Apri dettagli"));
     expect(screen.getByLabelText("Ambiente")).toHaveValue("Cucina");
     expect(screen.queryByText("Materiali")).toBeNull();
     expect(screen.queryByText("Manodopera")).toBeNull();
@@ -183,7 +184,7 @@ describe("Ristrutturazione: l'ambiente della voce non è un costo e resta per tu
     fireEvent.click(apri);
     expect(screen.getByText("Materiali")).toBeInTheDocument();
     expect(screen.getByText("Manodopera")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Dettagli", { exact: true }));
+    fireEvent.click(screen.getByTitle("Apri dettagli"));
     expect(screen.getByLabelText("Ambiente")).toHaveValue("Cucina");
   });
 });

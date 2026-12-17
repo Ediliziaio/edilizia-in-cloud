@@ -1608,6 +1608,30 @@ export function CompanyLayout(){
   return <CommercialAccessBoundary><CompanyLayoutFrame tenant={tenant}/></CommercialAccessBoundary>;
 }
 
+/**
+ * Nei preventivatori col guscio comune (Computo e dintorni) la tabella delle
+ * lavorazioni e l'anteprima a destra si contendono lo spazio: il menu laterale
+ * dell'app, qui, non serve. Si richiude da solo entrando in quella vista e
+ * torna come prima uscendone; un riapertura manuale mentre si è dentro resta
+ * valida (l'effetto reagisce solo al cambio di `attivo`, non a ogni toggle).
+ */
+function RichiudiBarraLateraleNelGuscio({ attivo }: { attivo: boolean }): null {
+  const { open, setOpen, isMobile } = useSidebar();
+  const statoPrecedente = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (isMobile) return;
+    if (attivo) {
+      statoPrecedente.current = open;
+      setOpen(false);
+    } else if (statoPrecedente.current !== null) {
+      setOpen(statoPrecedente.current);
+      statoPrecedente.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambio di `attivo`, non a ogni apertura manuale
+  }, [attivo]);
+  return null;
+}
+
 function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutTenantSetup>}) {
   const {
     user,
@@ -1736,6 +1760,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     <>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     <SidebarProvider pannelloSotto={1280}>
+      <RichiudiBarraLateraleNelGuscio attivo={isGuscioPreventivatore} />
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
           `overflow: hidden/auto` qui e su <main> il browser prendeva loro come
           riferimento per gli elementi «sticky», e quelli non si incollavano mai

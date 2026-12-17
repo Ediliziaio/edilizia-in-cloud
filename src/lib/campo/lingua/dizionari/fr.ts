@@ -74600,5 +74600,11 @@ const dizionario: Dizionario = {
   "Periodo dei movimenti presenti": "Période des opérations disponibles",
   "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "Du {dal} au {al}. L’historique peut présenter des lacunes.",
   "Nessun movimento datato.": "Aucune opération datée.",
+  "Aggiungi foto dello stato attuale, render del progetto o lavori simili: renderanno il preventivo molto più convincente. Puoi anche trascinarle qui.": "Ajoute des photos de l’état actuel, des rendus du projet ou des travaux similaires : ils rendront le devis beaucoup plus convaincant. Tu peux aussi les glisser ici.",
+  "Carica come…": "Ajouter comme…",
+  "Massimo 20 MB per file.": "20 Mo maximum par fichier.",
+  "Usa PNG, JPG, WEBP, HEIC o PDF.": "Utilise PNG, JPG, WEBP, HEIC ou PDF.",
+  "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fichiers · PNG, JPG, WEBP, HEIC ou PDF · max 20 Mo",
+  "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ou PDF · max 20 Mo",
 };
 export default dizionario;

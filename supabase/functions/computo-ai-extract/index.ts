@@ -24,6 +24,7 @@ import { addebitaEmbedding } from "../_shared/addebitoEmbedding.ts";
 import { extractPdfWithCoverage, splitPdfTextAtRows } from "../_shared/pdfExtraction.ts";
 // 18/10/2026: il lettore PDF condiviso ora carica le librerie in modo che il deploy le includa.
 import { arrayBufferToBase64 } from "../_shared/base64.ts";
+import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
 import { checkComputoExtraction, commitComputoExtraction, computoNumber } from "../_shared/computoExtractionQuality.ts";
 import { fogliDelComputo, vociDelFoglio, vociDelFoglioCondiviso, type IntestazioneComputo } from "../_shared/computoExcel.ts";
 import { eComputoPrimus, leggiComputoPrimus } from "../_shared/computoPrimusPdf.ts";
@@ -318,13 +319,6 @@ async function callPdfVisionAI(
   ]);
 }
 
-function guessImageMimeType(filename: string): string {
-  const ext = filename.split(".").pop()?.toLowerCase();
-  if (ext === "png") return "image/png";
-  if (ext === "webp") return "image/webp";
-  return "image/jpeg";
-}
-
 async function extractFromImageVision(
   buffer: ArrayBuffer,
   filename: string,
@@ -338,8 +332,24 @@ async function extractFromImageVision(
     raw_extracted_json: { progress: "Foto, preventivo informale o schizzo — lettura AI vision…" },
   });
 
-  const mimeType = guessImageMimeType(filename);
-  const base64Image = arrayBufferToBase64(buffer);
+  // Il tipo si legge dai byte, non dal nome: un file rinominato non inganna, e
+  // HEIC/BMP (foto iPhone, screenshot) si convertono prima di mandarli all'AI
+  // vision, che non li capisce nel formato originale. Stesso giro di ddt-ai-extract.
+  let bytes = new Uint8Array(buffer);
+  let mimeType = tipoFileDdt(bytes) ?? "image/jpeg";
+  if (mimeType === "image/heic") {
+    const { heicInJpeg } = await import("../_shared/conversioneHeic.ts");
+    bytes = await heicInJpeg(bytes);
+    mimeType = "image/jpeg";
+  } else if (mimeType === "image/bmp") {
+    const { bmpInPng } = await import("../_shared/conversioneBmp.ts");
+    bytes = await bmpInPng(bytes);
+    mimeType = "image/png";
+  } else if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+    mimeType = "image/jpeg";
+  }
+  // slice(): una vista convertita può poggiare su un buffer più grande dei suoi byte.
+  const base64Image = arrayBufferToBase64(bytes.slice().buffer as ArrayBuffer);
   const result = (await callOpenAI([
     { role: "system", content: FOTO_PREVENTIVO_PROMPT },
     {
@@ -352,7 +362,7 @@ async function extractFromImageVision(
         {
           type: "image_url",
           image_url: {
-            url: `data:image/${mimeType.split("/")[1]};base64,${base64Image}`,
+            url: `data:${mimeType};base64,${base64Image}`,
           },
         },
       ],

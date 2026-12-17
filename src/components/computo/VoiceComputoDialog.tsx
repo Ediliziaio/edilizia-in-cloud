@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Sparkles,
@@ -452,27 +452,19 @@ export function VoiceComputoDialog({
                     <div className="flex items-center gap-2 flex-wrap">
                       <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
                         {tr("Q.tà")}
-                        <Input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          className="h-7 w-20 text-xs text-right"
+                        <CampoDecimale
                           value={v.voce.quantita}
-                          onChange={(e) => updateVoce(i, { quantita: parseFloat(e.target.value) || 0 })}
+                          onCommit={(n) => updateVoce(i, { quantita: Math.max(0, n ?? 0) })}
+                          className="h-7 w-20 text-xs text-right"
                         />
                         {v.voce.unita_misura}
                       </label>
                       <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
                         {tr("Prezzo €")}
-                        <Input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          className="h-7 w-24 text-xs text-right"
+                        <CampoDecimale
                           value={v.voce.prezzo_unitario_computo}
-                          onChange={(e) =>
-                            updateVoce(i, { prezzo_unitario_computo: parseFloat(e.target.value) || 0 })
-                          }
+                          onCommit={(n) => updateVoce(i, { prezzo_unitario_computo: Math.max(0, n ?? 0) })}
+                          className="h-7 w-24 text-xs text-right"
                         />
                       </label>
                       <span className="ml-auto text-xs font-medium tabular-nums">

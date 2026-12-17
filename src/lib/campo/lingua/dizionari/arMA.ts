@@ -74600,5 +74600,11 @@ const dizionario: Dizionario = {
   "Periodo dei movimenti presenti": "فترة الحركات المتاحة",
   "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "من {dal} إلى {al}. قد توجد فجوات في السجل.",
   "Nessun movimento datato.": "لا حركات بتاريخ.",
+  "Aggiungi foto dello stato attuale, render del progetto o lavori simili: renderanno il preventivo molto più convincente. Puoi anche trascinarle qui.": "زيد تصاور ديال الحالة دابا، ريندر البروجي ولا خدمات مشابهة: غادي يخليو الدوفي أقوى بزاف. تقدر حتى تجرهم لهنا.",
+  "Carica come…": "طلّع بحال…",
+  "Massimo 20 MB per file.": "ماكسيموم 20 MB لكل فيشي.",
+  "Usa PNG, JPG, WEBP, HEIC o PDF.": "استعمل PNG، JPG، WEBP، HEIC ولا PDF.",
+  "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} فيشي · PNG، JPG، WEBP، HEIC ولا PDF · ماكسيموم 20 MB",
+  "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG، JPG، WEBP، HEIC ولا PDF · ماكس 20 MB",
 };
 export default dizionario;

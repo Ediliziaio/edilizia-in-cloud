@@ -43,7 +43,7 @@ export function instrada(file: Pick<File, "name" | "type" | "size">): Instradame
   if (ext === "doc") return { formato: "Word 97-2003", via: "no", motivo: "Il formato .doc è quello vecchio di Word: aprilo in Word e salvalo come .docx o come PDF." };
   if (ext === "ods") return { formato: "Foglio OpenOffice", via: "no", motivo: "Il foglio .ods non si legge: aprilo e salvalo come .xlsx." };
   if (ext === "pdf" || tipo === "application/pdf") return { formato: "PDF", via: "browser" };
-  if (["heic", "heif"].includes(ext) || /heic|heif/.test(tipo)) return { formato: "Foto iPhone", via: "no", motivo: "Le foto HEIC dell'iPhone non si leggono: condividila come JPG (o fai uno screenshot) e ricaricala." };
+  if (["heic", "heif"].includes(ext) || /heic|heif/.test(tipo)) return { formato: "Foto iPhone", via: "server" };
   if (["jpg", "jpeg", "png", "webp"].includes(ext) || /^image\/(jpeg|png|webp)$/.test(tipo)) return { formato: "Foto", via: "server" };
   return { formato: ext ? ext.toUpperCase() : "File", via: "no", motivo: "Questo formato non si legge. Vanno bene PriMus (XPWE), PDF, Excel, CSV, Word (.docx) e foto JPG o PNG." };
 }

@@ -74882,5 +74882,11 @@ const dizionario: Dizionario = {
   "Periodo dei movimenti presenti": "Periudha e lëvizjeve të disponueshme",
   "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "Nga {dal} deri {al}. Historiku mund të ketë boshllëqe.",
   "Nessun movimento datato.": "Asnjë lëvizje me datë.",
+  "Aggiungi foto dello stato attuale, render del progetto o lavori simili: renderanno il preventivo molto più convincente. Puoi anche trascinarle qui.": "Shto foto të gjendjes aktuale, render të projektit ose punime të ngjashme: do t'e bëjnë preventivin shumë më bindës. Mund t'i tërheqësh edhe këtu.",
+  "Carica come…": "Ngarko si…",
+  "Massimo 20 MB per file.": "Maksimumi 20 MB për skedar.",
+  "Usa PNG, JPG, WEBP, HEIC o PDF.": "Përdor PNG, JPG, WEBP, HEIC ose PDF.",
+  "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} skedarë · PNG, JPG, WEBP, HEIC ose PDF · maks. 20 MB",
+  "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ose PDF · max 20 MB",
 };
 export default dizionario;

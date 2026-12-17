@@ -74902,5 +74902,11 @@ const dizionario: Dizionario = {
   "Periodo dei movimenti presenti": "Perioada tranzacțiilor disponibile",
   "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "De la {dal} la {al}. Pot exista goluri în istoric.",
   "Nessun movimento datato.": "Nicio tranzacție datată.",
+  "Aggiungi foto dello stato attuale, render del progetto o lavori simili: renderanno il preventivo molto più convincente. Puoi anche trascinarle qui.": "Adaugă fotografii ale stării actuale, render al proiectului sau lucrări similare: vor face oferta mult mai convingătoare. Le poți și trage aici.",
+  "Carica come…": "Încarcă ca…",
+  "Massimo 20 MB per file.": "Maximum 20 MB pe fișier.",
+  "Usa PNG, JPG, WEBP, HEIC o PDF.": "Folosește PNG, JPG, WEBP, HEIC sau PDF.",
+  "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fișiere · PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
+  "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
 };
 export default dizionario;

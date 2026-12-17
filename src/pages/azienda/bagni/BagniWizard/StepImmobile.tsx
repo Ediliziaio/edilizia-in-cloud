@@ -11,6 +11,7 @@
  */
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -144,12 +145,9 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           </div>
           <div className="col-span-6 sm:col-span-3">
             <Label className="text-xs">{tr("Superficie bagno (m²)")}</Label>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={form.immobile_superficie_mq ?? ""}
-              onChange={(e) => onChange("immobile_superficie_mq", toNum(e.target.value))}
+            <CampoDecimale
+              value={form.immobile_superficie_mq}
+              onCommit={(v) => onChange("immobile_superficie_mq", v == null ? null : Math.max(0, v))}
               placeholder="6"
               className="h-9 tabular-nums"
             />
@@ -191,19 +189,17 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           <div className="grid grid-cols-12 gap-3 items-end">
             <div className="col-span-6 sm:col-span-3">
               <Label className="text-xs">{tr("Perimetro bagno (m)")}</Label>
-              <Input
-                type="number" inputMode="decimal" min={0}
-                value={form.perimetro_ml ?? ""}
-                onChange={(e) => onChange("perimetro_ml", toNum(e.target.value))}
+              <CampoDecimale
+                value={form.perimetro_ml}
+                onCommit={(v) => onChange("perimetro_ml", v == null ? null : Math.max(0, v))}
                 placeholder="10" className="h-9 tabular-nums"
               />
             </div>
             <div className="col-span-6 sm:col-span-3">
               <Label className="text-xs">{tr("Altezza")}<span className="max-sm:hidden"> {tr("rivestimento")}</span> (m)</Label>
-              <Input
-                type="number" inputMode="decimal" min={0}
-                value={form.altezza_rivestimento_m ?? ""}
-                onChange={(e) => onChange("altezza_rivestimento_m", toNum(e.target.value))}
+              <CampoDecimale
+                value={form.altezza_rivestimento_m}
+                onCommit={(v) => onChange("altezza_rivestimento_m", v == null ? null : Math.max(0, v))}
                 placeholder="2,1" className="h-9 tabular-nums"
               />
             </div>
