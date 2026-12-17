@@ -1,4 +1,5 @@
 import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
+import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
 import { useState } from "react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -99,7 +100,7 @@ type PeriodoIniziale = { annoIniziale?: string | null; meseIniziale?: string | n
 
 export function TabCedolini(periodo: PeriodoIniziale = {}) {
   const t = useT();
-  const [view,setView]=useState<'cedolini'|'versamenti'|'benefit'|'registers'>('cedolini');
+  const [view,setView]=useState<'primaNota'|'cedolini'|'versamenti'|'benefit'|'registers'>('cedolini');
   const permissions=usePermissions();
   const { effectiveCompany } = useAuth();
   const [per, setPer] = useState<PeriodoPaghe>(() => ({
@@ -112,8 +113,8 @@ export function TabCedolini(periodo: PeriodoIniziale = {}) {
     if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: String(new Date().getMonth() + 1) });
   };
   return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
-    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
-  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
+    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['primaNota','Prima nota paghe'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
+  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='primaNota' ? (effectiveCompany?.id && permissions.isAdmin && !permissions.isLoading && <PrimaNotaMese key={[effectiveCompany.id,per.anno,per.mese].join("-")} company={effectiveCompany.id} anno={Number(per.anno)} mese={Number(per.mese)} />) : view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
 }
 
 /** F24 del consulente e Cassa Edile: i versamenti che nascono dalle paghe, in una scheda a parte. */

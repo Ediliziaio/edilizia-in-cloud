@@ -68,7 +68,18 @@ export function leggiPrimaNota(pagine: string[][], cf: string, anno: number, mes
     competenze>=anticipi && (voce("Erogazioni c/Inps",true)??0)===erogazioni
     ? {stipendi,competenze,anticipi,compensi,inps,trattenute,erogazioni,quotaInail,quotaCxx:quote[1]??0}
     : null;
-  return {anno,mese,attesi,contabilita,cassa,cassaAzienda,cassaDipendenti,accantonamento,netto:voce("Netto in busta")!,
+  const arrotondamento = voce("Arrotondamento",true) ?? 0;
+  const segno = righe.find(r=>r.startsWith("Arrotondamento | "))?.split(" | ");
+  const rettifica = segno?.[3]?.startsWith("-") ? -arrotondamento : arrotondamento;
+  const dettaglio = {
+    azienda: voce("Contributi c/ditta",true),
+    solidarieta: voce("Solidarieta' 10% Inps",true) ?? 0,
+    incentivi: voce("Altre somme debito/credito",true) ?? 0,
+    cxx: quote[0] ?? 0,
+    collaboratori: voce("Totale trattenute Co.Co.Co.",true) ?? 0,
+    ritenute: debiti, rettifica,
+  };
+  return {anno,mese,attesi,contabilita,dettaglio,cassa,cassaAzienda,cassaDipendenti,accantonamento,netto:voce("Netto in busta")!,
     ratei:voce("Totale Ratei del mese")!,inail:voce("Totale Inail del mese")!};
 }
 

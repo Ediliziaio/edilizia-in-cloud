@@ -1,0 +1,215 @@
+// @vitest-environment node
+import { it, expect } from "vitest";
+import { createHash } from "node:crypto";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
+const txt = (file: string) => readFileSync(file, "utf8");
+const c = "00000000-0000-0000-0000-000000000001";
+const base = txt("src/test/logic/stprimRegistrazione.test.ts")
+  .split("await db.exec(`")[1]
+  .split("insert into contabilita_conti")[0]
+  .replace("${c}", c);
+const fn = txt(
+  "supabase/migrations/20290210130000_contabilita_genera_corretta.sql",
+)
+  .split("CREATE OR REPLACE FUNCTION public.contabilita_riga(")[1]
+  .split("REVOKE")[0];
+const migration = txt(
+  "supabase/migrations/20291217210000_paghe_fonte_mensile.sql",
+);
+const sample = {
+  anno: 2026,
+  mese: 9,
+  netto: 10000,
+  attesi: { DM10: 3000, "1001": 1000 },
+  contabilita: {
+    stipendi: 12000,
+    competenze: 0,
+    compensi: 0,
+    inps: 1000,
+    trattenute: 0,
+    erogazioni: 0,
+    quotaCxx: 0,
+    quotaInail: 0,
+  },
+  dettaglio: {
+    azienda: 2000,
+    solidarieta: 0,
+    incentivi: 0,
+    rettifica: 0,
+    collaboratori: 0,
+    cxx: 0,
+    ritenute: 1000,
+  },
+};
+type Voce = { key: string; natura: string; cent: number };
+async function prova(
+  nota: typeof sample | ReturnType<typeof leggiPrimaNota>,
+  attesi: number[],
+) {
+  const db = new PGlite();
+  try {
+    await db.exec(
+      base +
+        `
+ create schema private;
+ create table contabilita_scritture(id uuid default gen_random_uuid(),company_id uuid,origine text,origine_id uuid,storno_di uuid,a_mano boolean default false,data_registrazione date,numero serial,esercizio int default 2026);
+ create table contabilita_righe(company_id uuid,scrittura_id uuid,conto_id uuid,dare numeric,avere numeric,descrizione text,riga serial);
+ create table paghe_prospetti(company_id uuid,origine_id uuid);
+ alter table contabilita_conti add natura text;
+ create or replace function public.contabilita_riga(${fn}
+ create function private.stipendio_scadenza_allinea() returns trigger language plpgsql as $$begin if tg_op = 'UPDATE' then return null; end if;return null;end$$;
+ create function public.paghe_conferma_stprim(p_company uuid,f uuid,h text,j jsonb,b boolean) returns jsonb language plpgsql as $$declare v_origine text; mese date;begin v_origine:=md5('');return j;end$$;
+ create function public.generatore_test(p_company uuid,p_anno int) returns int language plpgsql as $$
+ declare e record; v_cedolini bool; begin
+ v_cedolini := EXISTS (SELECT 1 FROM public.hr_cedolini h WHERE h.company_id = p_company AND h.anno = p_anno AND h.stato IN ('emesso', 'pagato'));
+ for e in select 'cedolini' tipo,make_date(p_anno,9,30) data loop
+ if false then return -1; ELSIF e.tipo = 'cedolini' THEN
+ -- public.paghe_righe_confermate(
+ return 1;end if;end loop;return 0;end $$;
+ create function public.contabilita_inserisci_scrittura(c uuid,d date,ca text,de text,n text,dt date,rr jsonb,orig text,o uuid,st uuid) returns uuid language plpgsql set search_path=public as $$
+ declare i uuid;begin insert into contabilita_scritture(company_id,data_registrazione,origine,origine_id,storno_di) values(c,d,orig,o,st) returning id into i;
+ insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select c,i,(j->>'conto_id')::uuid,(j->>'dare')::numeric,(j->>'avere')::numeric from jsonb_array_elements(rr) j;return i;end$$;
+ insert into contabilita_scritture(company_id,origine,origine_id,data_registrazione) values(auth.uid(),'cedolini',md5('cedolini:'||auth.uid()||':2026:9')::uuid,'2026-09-30');
+ insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select auth.uid(),id,gen_random_uuid(),v.d,v.a from contabilita_scritture cross join (values(10,0),(0,10)) v(d,a);
+ `,
+    );
+    if (nota !== sample) {
+      await db.exec(
+        "update contabilita_righe set dare=dare*1806.975,avere=avere*1806.975;insert into hr_cedolini(company_id,anno,mese,stato,netto) values(auth.uid(),2026,9,'emesso',10459)",
+      );
+    }
+    await db.exec(migration);
+    await db.exec(migration);
+    const rpc = async (azione = "leggi", input: object = {}, company = c) =>
+      (
+        await db.query<{
+          res: { versione: { id: string }; voci: Voce[]; id: string };
+        }>("select paghe_mese($1,2026,9,$2,$3) res", [company, azione, input])
+      ).rows[0].res;
+    await expect(
+      rpc("leggi", {}, "00000000-0000-0000-0000-000000000002"),
+    ).rejects.toThrow("Accesso negato");
+    const genera = async () =>
+      (await db.query("select generatore_test(auth.uid(),2026) n")).rows[0];
+    expect(await genera()).toEqual({ n: 1 });
+    for (const fonte of ["archivio", "consulente"]) {
+      await rpc("fonte", { versione: (await rpc()).versione, fonte });
+      expect(await genera()).toEqual({ n: 0 });
+    }
+    await db.exec(
+      "create or replace function contabilita_data_utile(uuid,date) returns date language sql as $$select $2+1$$",
+    );
+    await expect(
+      rpc("fonte", { versione: (await rpc()).versione, fonte: "archivio" }),
+    ).rejects.toThrow("Periodo chiuso");
+    await db.exec(
+      "create or replace function contabilita_data_utile(uuid,date) returns date language sql as $$select $2$$",
+    );
+    const versione = (await rpc()).versione;
+    const bytes =
+      process.env.STPRIM_PDF && nota !== sample
+        ? readFileSync(process.env.STPRIM_PDF)
+        : Buffer.from("%PDF-test");
+    const input = {
+      nota,
+      versione,
+      hash: createHash("sha256").update(bytes).digest("hex"),
+      pdf: bytes.toString("base64"),
+      verificato: true,
+      motivo: "Collaudo isolato",
+      sostituisci: versione.id,
+      f24: c,
+    };
+    const { voci } = await rpc("anteprima", input);
+    expect(voci.map((r) => Number(r.cent))).toEqual(attesi);
+    const mappa: Record<string, string> = {};
+    for (const v of voci)
+      mappa[v.key] = (
+        await db.query<{ id: string }>(
+          "insert into contabilita_conti(natura) values($1) returning id",
+          [v.natura],
+        )
+      ).rows[0].id;
+    await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow("F24");
+    let saldo = 0;
+    for (const [k, n] of Object.entries(nota.attesi)) {
+      saldo += n;
+      await db.query(
+        "insert into f24_versamenti_righe values(auth.uid(),auth.uid(),2026,9,'erario',$1,null,$2,$3)",
+        [k, Math.max(n, 0) / 100, Math.max(-n, 0) / 100],
+      );
+    }
+    await db.query("update f24_versamenti set saldo=$1", [saldo / 100]);
+    await expect(rpc("conferma", input)).rejects.toThrow("Conto");
+    await rpc("bozza", { ...input, mappa });
+    await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow(
+      "cambiato",
+    );
+    expect(await rpc("originale", { hash: input.hash })).toBeTruthy();
+    const next = { ...input, mappa, versione: (await rpc()).versione };
+    await db.exec(
+      "alter table contabilita_scritture add constraint prova_errore check (numero=1 or origine='storno')",
+    );
+    await expect(rpc("conferma", next)).rejects.toThrow("prova_errore");
+    expect((await rpc()).versione.id).toBe(versione.id);
+    expect(
+      (await db.query("select count(*)::int n from contabilita_scritture"))
+        .rows[0],
+    ).toEqual({ n: 1 });
+    await db.exec(
+      "alter table contabilita_scritture drop constraint prova_errore",
+    );
+    const result = await rpc("conferma", next);
+    expect(await genera()).toEqual({ n: 0 });
+    await expect(rpc("conferma", next)).rejects.toThrow("cambiato");
+    expect(
+      (await rpc("conferma", { ...next, versione: (await rpc()).versione })).id,
+    ).toBe(result.id);
+    expect(
+      (await db.query("select count(*)::int n from contabilita_scritture"))
+        .rows[0],
+    ).toEqual({ n: 3 });
+    expect(
+      (await db.query("select sum(dare-avere)::int n from contabilita_righe"))
+        .rows[0],
+    ).toEqual({ n: 0 });
+  } finally {
+    await db.close();
+  }
+}
+it(
+  "isola le aziende, esclude gli automatismi e sostituisce una sola volta",
+  () => prova(sample, [12000, 2000, -1000, -3000, -10000]),
+  30000,
+);
+if (process.env.STPRIM_PROVA)
+  it("confronta il PDF elaborato con la distinta del consulente", async () => {
+    const pagine = JSON.parse(txt(process.env.STPRIM_PROVA + "0.json"));
+    const modello = JSON.parse(
+      txt(process.env.STPRIM_PROVA + "1.json"),
+    )[0] as string[];
+    const cifre = modello.flatMap((l) =>
+      Array.from(l.matchAll(/€\s*([\d.,]+)/g), (m) =>
+        Number(m[1].replace(/[.,]/g, "")),
+      ),
+    );
+    expect(cifre.length).toBe(19);
+    expect(cifre.at(-1)).toBe(cifre.at(-2));
+    const amounts = cifre
+      .slice(0, -2)
+      .map((n, i) => ([7, 10, 11, 12, 13, 14, 15].includes(i) ? -n : n));
+    expect(amounts.filter((n) => n > 0).reduce((a, b) => a + b, 0)).toBe(
+      cifre[17],
+    );
+    const parsed = leggiPrimaNota(
+      pagine,
+      pagine[0][1].split("CF ")[1].split(" ")[0],
+      2026,
+      9,
+    );
+    if (process.env.STPRIM_F24)
+      expect(parsed.attesi).toEqual(JSON.parse(process.env.STPRIM_F24));
+    await prova(parsed, amounts);
+  }, 30000);

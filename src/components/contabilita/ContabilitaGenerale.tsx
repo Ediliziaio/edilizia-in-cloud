@@ -1003,7 +1003,7 @@ function VersamentoCollegato({ companyId, id }: { companyId: string; id: string 
  * delle addizionali, «non so come crearli». Basta il nome e il mastro: codice, natura e voce CEE
  * vengono dal mastro, come gli altri conti sotto di lui.
  */
-function NuovoContoVeloce({ companyId, tutti, nome, onCreato, onAnnulla }: {
+export function NuovoContoVeloce({ companyId, tutti, nome, onCreato, onAnnulla }: {
   companyId: string; tutti: ContoContabile[]; nome: string; onCreato: (id: string) => void; onAnnulla: () => void;
 }) {
   const t = useT();
