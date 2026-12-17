@@ -16,7 +16,7 @@ export const AREE_STUDIO: AreaStudio[] = [
   ] },
   { id: "adempimenti", label: "Adempimenti", icon: ClipboardCheck, voci: [
     { to: "/commercialista/scadenzario", label: "Scadenzario", icon: CalendarClock },
-    { to: "/commercialista/chiusure", label: "Chiusure", icon: ClipboardCheck },
+    { to: "/commercialista/chiusure", label: "Revisione", icon: ClipboardCheck },
     { to: "/commercialista/esportazioni", label: "Scarica documenti", icon: FolderDown },
   ] },
   { id: "studio", label: "Studio", icon: Briefcase, voci: [

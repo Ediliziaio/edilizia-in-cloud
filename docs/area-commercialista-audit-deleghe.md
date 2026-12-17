@@ -115,10 +115,33 @@ Legenda delle fonti:
 - Sul telefono i cinque riquadri di «Oggi» sono diventati righe compatte (222 px invece di circa 330).
 - Verificato: una prova unitaria, una prova della pagina (compresa la funzione assente), anteprima con dati inventati su computer e telefono. Da verificare: la funzione vera, dopo che sarà applicata, confrontando il numero con la Tesoreria di un'azienda.
 
+**Revisione del periodo (17/12, seguito):**
+- `/commercialista/chiusure` è diventata la revisione del mese (o del trimestre): per ogni cliente cinque controlli, gli stessi delle spunte di prima. Sono «Documenti del periodo», «Registrazioni», «Banca», «IVA e LIPE» e «Scadenze e F24».
+- Ogni controllo ha uno stato: Da iniziare, In lavorazione, In attesa dell'impresa, Da verificare, Verificato, Non applicabile. Ha anche chi lo segue, una nota e i segnali con il link alla pagina dove si sistemano (bozze, scarti SdI, ricevute da contabilizzare, movimenti da riconciliare fino a fine periodo, LIPE, scadenze arretrate).
+- «Non applicabile» va sempre motivato; «Verificato» chiede il motivo se resta qualcosa di aperto, e si fa solo a periodo finito.
+- Verificano il titolare, gli amministratori o il collaboratore che segue il cliente. Gli altri vedono «Verificato» spento. Scegliendo «Da verificare», il controllo va da solo a chi segue il cliente, oppure al primo amministratore, e la pagina dice a chi.
+- Alla verifica il server fotografa i numeri del controllo e registra chi e quando. Se dopo un problema cresce, una fattura entra o esce o una LIPE confermata sparisce, il controllo si mostra riaperto con la causa («fatture emesse 15 → 16») e torna «da verificare». I miglioramenti non riaprono niente. Le scadenze arretrate si mostrano ma non si fotografano: vengono dallo scadenzario, che si compone nel browser.
+- Un solo sollecito per impresa: un testo con tutto ciò che lo studio aspetta da lei in quel periodo, prima la nota a parole e poi i numeri. Si copia, oppure si seleziona a mano se il browser non concede gli appunti, e si segna «inviato». La pagina mostra la data dell'ultimo.
+- La verifica dello studio resta distinta dalla chiusura contabile. La pagina mostra a parte se l'azienda ha chiuso il mese IVA nel gestionale, e chiudere la revisione non blocca niente. Chiudere con controlli non conclusi o cose aperte chiede il motivo, anche sul server.
+- Una spunta di prima vale «verificato», con la scritta che non si sa chi l'ha fatto né su quali numeri.
+- Filtro «Controlli»: assegnati a me, da verificare, in attesa dell'impresa, riaperti.
+- Il Portafoglio e il riquadro del cruscotto contano ormai i controlli conclusi su cinque. «Pronte per il controllo» prende anche chi ha un controllo da verificare; «Attendo il cliente» prende anche chi ha un controllo in attesa dell'impresa. Il riquadro del cruscotto conta i controlli da verificare e quelli in attesa, con il link già filtrato.
+- SQL: `docs/sql-proposte/20291217120000_studio_revisione_mese.sql`, **non applicato**. Contiene:
+  - la tabella `studio_revisione_controlli`, chiusa a tutti;
+  - `studio_revisione_controlli`, `studio_salva_controllo` (versione ottimistica, ruolo, periodo finito, motivo, fotografia, spunte della chiusura riallineate) e `studio_revisione_sollecitata`;
+  - `studio_salva_chiusura`, ridefinita con il controllo sui controlli non conclusi.
+  Tutte hanno REVOKE da PUBLIC/anon e GRANT ad authenticated; la prova è in fondo al file. `studio_movimenti_da_riconciliare` accetta ora una data di fine facoltativa.
+- Finché le funzioni non ci sono, la pagina mostra le spunte di prima come verificati, con i cambi di stato spenti e una riga che lo dice.
+- Verificato:
+  - 6 prove unitarie e 5 della pagina: chiusura col motivo, verifica di chi segue il cliente, collaboratore che passa la verifica, riapertura col filtro, sollecito;
+  - la prova del Portafoglio aggiornata;
+  - anteprima con dati inventati su computer (1440) e telefono (375, nessuno scorrimento laterale).
+- Da verificare: le funzioni vere, una volta applicate, con un insert vero in transazione annullata, impersonando un collaboratore che non segue il cliente (deve ricevere 42501 su «verificato»).
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
-- l'applicazione di `studio_movimenti_da_riconciliare` e la scadenza delle deleghe;
-- la revisione mensile;
+- l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
+- nella revisione: i controlli configurabili per cliente (oggi «Non applicabile» va ripetuto ogni mese), lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
 - il report per il titolare;
 - l'onboarding;
 - il programma partner;
@@ -156,3 +179,4 @@ Legenda delle fonti:
    - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
 3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
 4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
+5. `20291217110000_studio_movimenti_da_riconciliare.sql` e poi `20291217120000_studio_revisione_mese.sql` (entrambi dopo `20291216180000_area_studio_commercialista.sql`).

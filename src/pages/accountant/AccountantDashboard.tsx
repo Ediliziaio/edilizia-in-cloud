@@ -5,13 +5,14 @@ import { ArrowRight, Bell, LayoutDashboard, ListChecks } from "lucide-react";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { OggiStudio } from "@/components/accountant/OggiStudio";
 import { Barra, collegamento, FiltroPersona, riquadro, StatoLettura } from "@/components/accountant/area/comuni";
-import { useChiusure, useMovimentiDaRiconciliare, useScadenzarioStudio, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useChiusure, useMovimentiDaRiconciliare, useRevisione, useScadenzarioStudio, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { useAccountantCompanies, useAccountantFirm, useAccountantNotifications } from "@/hooks/accountant/useAccountantPortalData";
 import { useFiltriIndirizzo } from "@/hooks/accountant/useFiltriIndirizzo";
 import { useQuadroStudio } from "@/hooks/accountant/useQuadroStudio";
 import { useSEO } from "@/hooks/useSEO";
-import { codiceUltimoMese, periodoDaCodice, situazione } from "@/lib/commercialista/chiusuraPeriodo";
+import { codiceUltimoMese, periodoDaCodice } from "@/lib/commercialista/chiusuraPeriodo";
+import { controlliRevisione, situazioneRevisione } from "@/lib/commercialista/revisioneMese";
 import { seguitoDa } from "@/lib/commercialista/clientiStudio";
 import { aziendeOggi } from "@/lib/commercialista/oggiStudio";
 import { eAperta, filtraScadenze, GIORNI_INDIETRO, giorniDa, raggruppaScadenze } from "@/lib/commercialista/scadenzarioStudio";
@@ -42,7 +43,7 @@ export default function AccountantDashboard() {
   const colleghi = useStudioColleghi();
   const scadenzario = useScadenzarioStudio(giorniDa(iso, -GIORNI_INDIETRO), giorniDa(iso, 30));
   const quadro = useQuadroStudio(firm?.id, `${oggi.getFullYear()}-01-01`, iso);
-  const chiusure = useChiusure(mese.dal, mese.al);
+  const chiusure = useChiusure(mese.dal, mese.al), revisione = useRevisione(mese.dal, mese.al);
   const banca = useMovimentiDaRiconciliare();
 
   // Senza i colleghi (o se non rispondono) si guarda tutto lo studio, non un elenco vuoto.
@@ -56,8 +57,13 @@ export default function AccountantDashboard() {
   const righeOggi = aziendeOggi({ oggi: iso, nomi, scadenze: voci, quadro: quadro.data ?? [], chiusure: chiusure.data ?? [],
     inAttesa: (richieste.data ?? []).filter((r) => r.status === "pending"), banca: banca.data, seguita: mio });
   const lettureOggi = { scadute: scadenzario, documenti: quadro, banca, riaperta: chiusure, attesa: { ...richieste, isPending: richieste.isPending && !!firm?.id } };
-  const periodi = (chiusure.data ?? []).filter((r) => mio(r.company_id)), stati = periodi.map((r) => situazione(r, mese));
+  // Senza la revisione per controlli (funzione non ancora sul server) valgono le spunte della chiusura.
+  const periodi = (chiusure.data ?? []).filter((r) => mio(r.company_id)).map((r) => controlliRevisione(r, (revisione.data ?? []).filter((x) => x.company_id === r.company_id), {}, mese));
+  const stati = (chiusure.data ?? []).filter((r) => mio(r.company_id)).map((r, i) => situazioneRevisione(r, periodi[i]!));
   const quante = (s: string) => stati.filter((x) => x === s).length;
+  const controlliIn = (s: string) => periodi.reduce((t, c) => t + c.filter((x) => x.stato === s).length, 0);
+  const letturaRevisione = { isPending: chiusure.isPending || revisione.isPending, isError: chiusure.isError || (revisione.isError && !revisione.assente),
+    error: chiusure.error ?? revisione.error, refetch: () => { void chiusure.refetch(); void revisione.refetch(); } };
 
   const inviti = (aziende.data ?? []).filter((a) => a.status === "invited").length, nuove = (posta.data ?? []).filter((n) => !n.is_read).length;
   const attesa = (richieste.data ?? []).filter((r) => r.status === "pending").length;
@@ -86,11 +92,12 @@ export default function AccountantDashboard() {
 
 
         <div className="grid min-w-0 items-start gap-4">
-          <Riquadro id="oggi-chiusure" titolo={`Chiusura di ${mese.label.toLowerCase()}`} vai={`/commercialista/chiusure${conChi}`} testoVai="Chiusure">
-            <StatoLettura q={chiusure}>
-              {stati.length === 0 ? <p className={niente}>Nessun cliente da chiudere.</p> : <div className="space-y-2.5 p-3 text-sm sm:px-4">
-                <p className="flex items-center gap-2"><Barra etichetta="Periodi chiusi" fatti={quante("chiusa")} totale={stati.length} className="flex-1" /><span className="shrink-0 text-xs tabular-nums">{quante("chiusa")} di {stati.length} chiusi</span></p>
-                <dl className="grid grid-cols-[1fr_auto] gap-y-1">{([["da_lavorare", "Da lavorare"], ["pronta", "Pronti da chiudere"], ["cambiata", "Cambiati dopo la chiusura"]] as const).map(([k, t]) => <div key={k} className="contents"><dt className="text-muted-foreground">{t}</dt><dd className="tabular-nums">{quante(k)}</dd></div>)}</dl>
+          <Riquadro id="oggi-chiusure" titolo={`Revisione di ${mese.label.toLowerCase()}`} vai={`/commercialista/chiusure${conChi}`} testoVai="Revisione">
+            <StatoLettura q={letturaRevisione}>
+              {stati.length === 0 ? <p className={niente}>Nessun cliente da rivedere.</p> : <div className="space-y-2.5 p-3 text-sm sm:px-4">
+                <p className="flex items-center gap-2"><Barra etichetta="Revisioni chiuse" fatti={quante("chiusa")} totale={stati.length} className="flex-1" /><span className="shrink-0 text-xs tabular-nums">{quante("chiusa")} di {stati.length} chiuse</span></p>
+                <dl className="grid grid-cols-[1fr_auto] gap-y-1">{([["da_lavorare", "Da lavorare"], ["pronta", "Pronti da chiudere"], ["cambiata", "Cambiati dopo la chiusura"]] as const).map(([k, t]) => <div key={k} className="contents"><dt className="text-muted-foreground">{t}</dt><dd className="tabular-nums">{quante(k)}</dd></div>)}
+                  {([["da_verificare", "Controlli da verificare", "da_verificare"], ["attesa_impresa", "Controlli in attesa dell’impresa", "attesa"]] as const).map(([k, t, f]) => <div key={k} className="contents"><dt><Link className="text-muted-foreground hover:underline" to={`/commercialista/chiusure?controlli=${f}${chi ? `&chi=${encodeURIComponent(chi)}` : ""}`}>{t}</Link></dt><dd className="tabular-nums">{controlliIn(k)}</dd></div>)}</dl>
               </div>}
             </StatoLettura>
           </Riquadro>

@@ -101,7 +101,7 @@ export function aziendeOggi(d: DatiOggi): AziendaOggi[] {
     const diff = cambiatoDopo(r);
     if (!diff.length) continue;
     metti(r.company_id, { categoria: "riaperta", testo: `Periodo chiuso cambiato dopo: ${diff.join(", ")}`, operazioni: 1, grave: true,
-      vai: { studio: `/commercialista/chiusure?cliente=${encodeURIComponent(r.company_id)}` }, azione: "Rivedi la chiusura" });
+      vai: { studio: `/commercialista/chiusure?cliente=${encodeURIComponent(r.company_id)}` }, azione: "Apri la revisione" });
   }
 
   for (const r of d.banca ?? []) {

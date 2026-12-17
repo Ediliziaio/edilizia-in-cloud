@@ -12,10 +12,13 @@
 -- i permessi della Tesoreria. Solo deleghe attive (private.studio_aziende); un'azienda senza movimenti da
 -- lavorare non compare.
 --
+-- `p_al` (facoltativo) conta solo i movimenti fino a quel giorno: la revisione di novembre non si riapre per
+-- un movimento di dicembre. Senza, li conta tutti (il cruscotto «Oggi»).
+--
 -- Costo: un passaggio su bank_transactions per le aziende dello studio, con l'indice (company_id, booking_date)
 -- di 20290325120000. Nessuna scrittura.
 
-CREATE OR REPLACE FUNCTION public.studio_movimenti_da_riconciliare(p_studio uuid)
+CREATE OR REPLACE FUNCTION public.studio_movimenti_da_riconciliare(p_studio uuid, p_al date DEFAULT NULL)
 RETURNS TABLE (company_id uuid, da_lavorare bigint, con_proposta bigint, importo numeric, piu_vecchio date)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
@@ -34,12 +37,13 @@ BEGIN
      AND t.status = 'booked'
      AND t.reconciliation_status IN ('pending', 'parziale', 'suggestion')
      AND t.chiuso_senza_documento IS NULL
+     AND (p_al IS NULL OR coalesce(t.booking_date, t.value_date) <= p_al)
    GROUP BY t.company_id;
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.studio_movimenti_da_riconciliare(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.studio_movimenti_da_riconciliare(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.studio_movimenti_da_riconciliare(uuid, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.studio_movimenti_da_riconciliare(uuid, date) TO authenticated;
 
 -- Prova, in transazione annullata, con un membro attivo dello studio:
 --

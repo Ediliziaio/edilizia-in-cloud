@@ -41,6 +41,7 @@ beforeEach(() => {
     studio_scadenze: ["a", "b"].map((company_id): Record<string, unknown> => ({ origine: "studio", id: `s-${company_id}`, company_id, chiave: null, titolo: "Estratti conto", scadenza: oggi, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null })),
     studio_chiusura_periodo: [chiusura("a", { bozze: 2 }), chiusura("b")], studio_cliente_scaduti: [{ id: "x", verso: "entrata", descrizione: "Fattura 41", scadenza: "2026-01-10", residuo: 50, quante: 80, totale: 4000 }], studio_cliente_andamento: [],
     studio_movimenti_da_riconciliare: [{ company_id: "b", da_lavorare: 4, con_proposta: 1, importo: 900, piu_vecchio: "2026-11-02" }],
+    studio_revisione_controlli: [],
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? 1, error: null }; });
 });
@@ -76,18 +77,65 @@ it("un'attività nuova si crea per più clienti e ripetuta", async () => {
   await waitFor(() => expect(chiamate("studio_crea_attivita")[0]).toMatchObject({ p_aziende: ["a", "b"], p_titolo: "Inventario", p_volte: 3, p_ogni_mesi: 1, p_assegnata_a: null }));
 });
 
-it("con cose aperte il periodo si chiude solo scrivendo il motivo", async () => {
+it("con cose aperte la revisione si chiude solo scrivendo il motivo", async () => {
   apri("/commercialista/chiusure?periodo=2026-11");
   const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
-  await waitFor(() => expect(alfa.queryByRole("checkbox", { name: "Banca riconciliata", hidden: true })).toHaveProperty("disabled", false));
   fireEvent.click(alfa.getByRole("button", { name: "Dettaglio di Impresa Alfa" }));
-  const chiudi = (await alfa.findByRole("button", { name: "Chiudi periodo" })) as HTMLButtonElement;
+  const chiudi = (await alfa.findByRole("button", { name: "Chiudi la revisione" })) as HTMLButtonElement;
   expect(chiudi.disabled).toBe(true);
-  expect(alfa.getByRole("link", { name: "2 fatture in bozza" }).getAttribute("href")).toContain("/azienda/documenti?stato=bozza&");
-  fireEvent.change(alfa.getByLabelText(/Nota della chiusura/), { target: { value: "Bozze di prova" } });
+  expect(alfa.getAllByRole("link", { name: "2 fatture in bozza" })[0].getAttribute("href")).toContain("/azienda/documenti?stato=bozza&");
+  fireEvent.change(alfa.getByLabelText(/Nota della revisione/), { target: { value: "Bozze di prova" } });
   expect(chiudi.disabled).toBe(false);
   fireEvent.click(chiudi);
   await waitFor(() => expect(chiamate("studio_salva_chiusura")[0]).toMatchObject({ p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30", p_stato: "chiusa", p_revisione: 3, p_nota: "Bozze di prova" }));
+});
+
+it("revisione: chi segue il cliente verifica un controllo; lo stato, la persona e la versione vanno al server", async () => {
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  fireEvent.change(await alfa.findByLabelText("Stato di Banca per Impresa Alfa"), { target: { value: "verificato" } });
+  fireEvent.change(alfa.getByLabelText("Chi segue Banca per Impresa Alfa"), { target: { value: "io" } });
+  fireEvent.click(alfa.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(chiamate("studio_salva_controllo")[0]).toEqual({ p_studio: "studio", p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30", p_controllo: "banca", p_stato: "verificato", p_assegnato: "io", p_motivo: "", p_revisione: 0 }));
+});
+
+it("revisione: un collaboratore che non segue il cliente non verifica, e «da verificare» va a chi lo segue", async () => {
+  finto.risposte.studio_colleghi = colleghi("collaborator");
+  (finto.risposte.studio_elenco_clienti as Record<string, unknown>[])[0].responsabile = "luca";
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  const stato = await alfa.findByLabelText("Stato di Documenti del periodo per Impresa Alfa");
+  expect((within(stato).getByRole("option", { name: /^Verificato/ }) as HTMLOptionElement).disabled).toBe(true);
+  fireEvent.change(stato, { target: { value: "da_verificare" } });
+  expect(alfa.getByText("Lo verifica Luca.")).toBeTruthy();
+  fireEvent.click(alfa.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(chiamate("studio_salva_controllo")[0]).toMatchObject({ p_controllo: "documenti_ricevuti", p_stato: "da_verificare", p_assegnato: "luca" }));
+});
+
+it("revisione: un controllo verificato che cambia dopo si riapre con la causa e si ritrova col filtro", async () => {
+  finto.risposte.studio_revisione_controlli = [{ company_id: "a", controllo: "documenti_ricevuti", stato: "verificato", assegnato_a: null, motivo: null, verificato_da: "Anna", verificato_il: "2026-12-03T10:00:00Z",
+    fonti: { emesse: 0, ricevute: 1, scartate: 0, bozze: 2, senza_importi: 0, possibili_doppioni: 0 }, sollecitato_il: null, revisione: 2, aggiornato_da: "Anna", aggiornato_il: "2026-12-03T10:00:00Z" }];
+  apri("/commercialista/chiusure?periodo=2026-11");
+  await screen.findByRole("heading", { name: "Impresa Alfa" });
+  fireEvent.change(screen.getByLabelText("Controlli"), { target: { value: "riaperti" } });
+  expect(screen.queryByRole("heading", { name: "Impresa Beta" })).toBeNull();
+  const alfa = within(screen.getByRole("heading", { name: "Impresa Alfa" }).closest("li")!);
+  expect(alfa.getByRole("button", { name: "Documenti del periodo: riaperto" })).toBeTruthy();
+  fireEvent.click(alfa.getByRole("button", { name: "Dettaglio di Impresa Alfa" }));
+  expect(alfa.getByText("Cambiato dopo la verifica del 03/12/2026: fatture emesse 0 → 1")).toBeTruthy();
+});
+
+it("revisione: un solo sollecito per impresa con ciò che si aspetta, segnato quando lo studio lo manda", async () => {
+  const attesa = (controllo: string, motivo: string | null): Record<string, unknown> => ({ company_id: "a", controllo, stato: "attesa_impresa", assegnato_a: null, motivo, verificato_da: null, verificato_il: null, fonti: null, sollecitato_il: null, revisione: 1, aggiornato_da: null, aggiornato_il: null });
+  finto.risposte.studio_revisione_controlli = [attesa("documenti_ricevuti", null), attesa("f24", "Manca la delega F24 firmata")];
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  fireEvent.click(await alfa.findByRole("button", { name: "Sollecito all’impresa" }));
+  expect((alfa.getByLabelText("Sollecito per Impresa Alfa") as HTMLTextAreaElement).value).toBe([
+    "Buongiorno, per completare la revisione di novembre 2026 di Impresa Alfa ci servono ancora:",
+    "- Documenti del periodo: 2 fatture in bozza", "- Scadenze e F24: Manca la delega F24 firmata", "", "Grazie."].join("\n"));
+  fireEvent.click(alfa.getByRole("button", { name: "Segna come inviato" }));
+  await waitFor(() => expect(chiamate("studio_revisione_sollecitata")).toEqual([{ p_studio: "studio", p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30" }]));
 });
 
 it("chiusure: chi è pronto si chiude dalla riga, i gruppi filtrano e le frecce cambiano periodo", async () => {

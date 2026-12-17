@@ -11,7 +11,7 @@ const chiusura = (company_id: string, c: Partial<RigaChiusura> = {}): RigaChiusu
 const voce = (company_id: string, scadenza: string, titolo: string, stato: VoceScadenzario["stato"] = "da_fare") => ({ company_id, scadenza, titolo, stato, chiave: titolo, tipo: "attivita" } as unknown as VoceScadenzario);
 
 describe("Portafoglio dello studio", () => {
-  const tuttiFatti = chiusura("pronta", { controlli: ["banca", "cassa", "corrispettivi", "f24", "ratei"] });
+  const tuttiFatti = chiusura("pronta", { controlli: ["banca", "documenti_ricevuti", "f24", "prima_nota", "registri_iva"] });
   const scadenze = [voce("a", "2026-12-10", "Vecchia"), voce("a", "2026-12-30", "Dopo"), voce("a", "2026-12-20", "Prima"), voce("a", "2026-12-18", "Fatta", "fatto")];
   const inAttesa = [{ company_id: "b" }, { company_id: "b" }];
   const priorita = aziendeOggi({ oggi, nomi: new Map(), scadenze, quadro: [], chiusure: [], inAttesa });
@@ -25,9 +25,9 @@ describe("Portafoglio dello studio", () => {
 
   it("le viste: mie, attendo il cliente, pronte per il controllo", () => {
     const pronta = righe.get("pronta");
-    // I controlli a mano sono quelli veri del modulo: se cambiano, la prova lo dice.
-    expect(pronta?.mese ? `${pronta.mese.fatti}/${pronta.mese.totale}` : "").toMatch(/^\d+\/\d+$/);
-    expect(nellaVista("controllo", { stato: "active", responsabile: null, io: "io", riga: { ...righe.get("a")!, mese: { situazione: "pronta", testo: "", fatti: 10, totale: 10 } } })).toBe(true);
+    // Le spunte di prima valgono come controlli verificati: cinque su cinque, pronta da chiudere.
+    expect(pronta?.mese).toMatchObject({ situazione: "pronta", fatti: 5, totale: 5, testo: "Pronto da chiudere" });
+    expect(nellaVista("controllo", { stato: "active", responsabile: null, io: "io", riga: pronta })).toBe(true);
     expect(nellaVista("controllo", { stato: "active", responsabile: null, io: "io", riga: righe.get("a") })).toBe(false);
     expect(nellaVista("attendo", { stato: "active", responsabile: null, io: "io", riga: righe.get("b") })).toBe(true);
     expect(nellaVista("attendo", { stato: "invited", responsabile: null, io: "io", riga: undefined })).toBe(true);
@@ -36,5 +36,14 @@ describe("Portafoglio dello studio", () => {
     // Senza sapere chi guarda, «mie» non prende niente invece che tutto.
     expect(nellaVista("mie", { stato: "active", responsabile: null, io: undefined, riga: undefined })).toBe(false);
     expect(vistaValida("inventata")).toBe("");
+  });
+
+  it("la revisione per controlli decide le viste: da verificare → controllo, in attesa dell'impresa → attendo", () => {
+    const riga = (controllo: string, stato: string) => ({ company_id: "a", controllo, stato, assegnato_a: null, motivo: null, verificato_da: null, verificato_il: null, fonti: null, sollecitato_il: null, revisione: 1, aggiornato_da: null, aggiornato_il: null }) as never;
+    const conRevisione = righePortafoglio({ oggi, mese, chiusure: [chiusura("a")], scadenze: [], priorita: [], inAttesa: [], revisione: [riga("banca", "da_verificare"), riga("f24", "attesa_impresa"), riga("prima_nota", "non_applicabile")] });
+    const a = conRevisione.get("a");
+    expect(a?.mese).toMatchObject({ situazione: "da_lavorare", fatti: 1, totale: 5, daVerificare: 1, attesaImpresa: 1 });
+    expect(nellaVista("controllo", { stato: "active", responsabile: null, io: "io", riga: a })).toBe(true);
+    expect(nellaVista("attendo", { stato: "active", responsabile: null, io: "io", riga: a })).toBe(true);
   });
 });

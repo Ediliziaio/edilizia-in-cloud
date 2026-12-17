@@ -147,7 +147,7 @@ export default function AccountantClient() {
                 <h2 id="vai-a" className="text-sm font-semibold">Vai nell’azienda</h2>
                 <ul className="mt-2 grid grid-cols-2 gap-x-3 text-sm lg:grid-cols-1">{PAGINE_CLIENTE.map((p) => <li key={p.pagina}><Link className={cn(collegamento, "block py-1")} to={apri(p.pagina)}>{p.label}</Link></li>)}</ul>
                 <ul className="mt-2 grid grid-cols-2 gap-x-3 border-t pt-2 text-sm lg:grid-cols-1">
-                  <li><Link className={cn(collegamento, "block py-1")} to={`/commercialista/chiusure?cliente=${companyId}`}>Chiusura del periodo</Link></li>
+                  <li><Link className={cn(collegamento, "block py-1")} to={`/commercialista/chiusure?cliente=${companyId}`}>Revisione del periodo</Link></li>
                   <li><Link className={cn(collegamento, "block py-1")} to={`/commercialista/esportazioni?cliente=${companyId}`}>Esporta documenti</Link></li>
                 </ul>
               </nav>

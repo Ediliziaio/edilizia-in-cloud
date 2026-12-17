@@ -6,7 +6,8 @@
  *  - «Delega in scadenza»: le deleghe non hanno una data di fine;
  *  - «Ultima sincronizzazione»: lo studio legge i dati dell'azienda direttamente, non una copia.
  */
-import { avanzamento, situazione, type PeriodoChiusura, type RigaChiusura, type SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
+import type { PeriodoChiusura, RigaChiusura, SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
+import { avanzamentoRevisione, controlliRevisione, situazioneRevisione, type RigaRevisione } from "@/lib/commercialista/revisioneMese";
 import type { AziendaOggi } from "@/lib/commercialista/oggiStudio";
 import { eAperta, type VoceScadenzario } from "@/lib/commercialista/scadenzarioStudio";
 
@@ -19,7 +20,8 @@ export const VISTE_PORTAFOGLIO: ReadonlyArray<{ value: VistaPortafoglio; label: 
 ];
 export const vistaValida = (v: string): VistaPortafoglio => (VISTE_PORTAFOGLIO.some((x) => x.value === v) ? (v as VistaPortafoglio) : "");
 
-export interface MesePortafoglio { situazione: SituazioneChiusura; testo: string; fatti: number; totale: number }
+/** fatti/totale: controlli della revisione conclusi su cinque; daVerificare e attesaImpresa: quanti sono in quello stato. */
+export interface MesePortafoglio { situazione: SituazioneChiusura; testo: string; fatti: number; totale: number; daVerificare: number; attesaImpresa: number }
 export interface RigaPortafoglio {
   company_id: string;
   /** null = la chiusura del mese non è stata letta o l'azienda non c'è. */
@@ -31,12 +33,14 @@ export interface RigaPortafoglio {
 }
 
 const TESTO_MESE: Record<SituazioneChiusura, string> = {
-  chiusa: "Chiuso", cambiata: "Cambiato dopo la chiusura", pronta: "Pronto per il controllo", da_lavorare: "Da lavorare",
+  chiusa: "Chiuso", cambiata: "Cambiato dopo la chiusura", pronta: "Pronto da chiudere", da_lavorare: "Da lavorare",
 };
 
 export function righePortafoglio(d: {
   oggi: string; mese: PeriodoChiusura; chiusure: RigaChiusura[]; scadenze: VoceScadenzario[];
   priorita: AziendaOggi[]; inAttesa: Array<{ company_id: string }>;
+  /** I controlli della revisione del mese; senza, valgono le spunte della chiusura. */
+  revisione?: RigaRevisione[];
 }): Map<string, RigaPortafoglio> {
   const out = new Map<string, RigaPortafoglio>();
   const riga = (id: string) => {
@@ -45,8 +49,10 @@ export function righePortafoglio(d: {
     return r;
   };
   for (const c of d.chiusure) {
-    const s = situazione(c, d.mese), a = avanzamento(c, d.mese);
-    riga(c.company_id).mese = { situazione: s, testo: TESTO_MESE[s], fatti: a.fatti, totale: a.totale };
+    const controlli = controlliRevisione(c, (d.revisione ?? []).filter((x) => x.company_id === c.company_id), {}, d.mese);
+    const s = situazioneRevisione(c, controlli), a = avanzamentoRevisione(controlli);
+    riga(c.company_id).mese = { situazione: s, testo: TESTO_MESE[s], fatti: a.fatti, totale: a.totale, daVerificare: controlli.filter((x) => x.stato === "da_verificare").length,
+      attesaImpresa: controlli.filter((x) => x.stato === "attesa_impresa").length };
   }
   // Le scadute stanno già nella priorità: qui la prima che deve ancora arrivare.
   for (const v of d.scadenze) {
@@ -61,14 +67,15 @@ export function righePortafoglio(d: {
 
 /**
  * - mie: le aziende di cui chi guarda è il responsabile;
- * - attendo: la palla è all'impresa (proposte senza risposta, o invito non ancora accettato);
- * - controllo: il mese ha tutti i passi fatti ma non è ancora chiuso.
+ * - attendo: la palla è all'impresa (proposte senza risposta, invito non accettato, controlli del mese che la aspettano);
+ * - controllo: nel mese c'è un controllo da verificare, o sono tutti conclusi e manca solo la chiusura.
  */
 export function nellaVista(vista: VistaPortafoglio, a: {
   stato: string; responsabile: string | null; io: string | undefined; riga: RigaPortafoglio | undefined;
 }): boolean {
   if (vista === "mie") return a.stato === "active" && !!a.io && a.responsabile === a.io;
-  if (vista === "attendo") return a.stato === "invited" || (a.riga?.proposte ?? 0) > 0;
-  if (vista === "controllo") return a.stato === "active" && a.riga?.mese?.situazione === "pronta";
+  if (vista === "attendo") return a.stato === "invited" || (a.riga?.proposte ?? 0) > 0 || (a.stato === "active" && (a.riga?.mese?.attesaImpresa ?? 0) > 0);
+  const mese = a.riga?.mese;
+  if (vista === "controllo") return a.stato === "active" && !!mese && (mese.situazione === "pronta" || (mese.daVerificare > 0 && mese.situazione !== "chiusa"));
   return true;
 }

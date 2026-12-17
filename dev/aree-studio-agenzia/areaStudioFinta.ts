@@ -19,7 +19,37 @@ const chiusure = new Map<string, R>();
 const controlli = (i: number, dal: string) => ({ emesse: 24 - i * 4, ricevute: i === 4 ? 0 : 41 - i * 6, bozze: i === 1 ? 3 : 0, scartate: i === 2 ? 1 : 0, da_contabilizzare: [12, 0, 7, 1, 0][i], senza_importi: i === 2 ? 2 : 0, possibili_doppioni: i === 0 && dal ? 2 : 0 });
 const si = (x: unknown) => x as never as R;
 
+// Revisione per controlli del mese scorso: un'attesa, un lavoro in corso, un verificato poi riaperto.
+const oggiFinto = new Date(), dalScorso = iso(new Date(oggiFinto.getFullYear(), oggiFinto.getMonth() - 1, 1)), alScorso = iso(new Date(oggiFinto.getFullYear(), oggiFinto.getMonth(), 0));
+const numeriFinti = (i: number, dal: string, controllo: string): R => {
+  const { da_contabilizzare, ...doc } = controlli(i, dal);
+  return controllo === "documenti_ricevuti" ? doc : controllo === "prima_nota" ? { da_contabilizzare } : controllo === "banca" ? { movimenti: [14, 0, 3, 0, 0][i] }
+    : controllo === "registri_iva" ? { lipe_confermate: i === 0 ? 1 : 0, lipe_inviate: 0 } : {};
+};
+const revisione = new Map<string, R>([
+  ["az-0|documenti_ricevuti", { stato: "attesa_impresa", assegnato_a: "c2", motivo: "Mancano due fatture del fornitore di ponteggi", sollecitato_il: `${dalScorso}T09:00:00Z` }],
+  ["az-0|banca", { stato: "in_lavorazione", assegnato_a: "demo", motivo: null }],
+  ["az-1|prima_nota", { stato: "da_verificare", assegnato_a: "demo", motivo: null }],
+  ["az-2|documenti_ricevuti", { stato: "verificato", assegnato_a: "demo", motivo: "Scarto SdI già segnalato al cliente", verificato_da: "Giulia Conti", verificato_il: `${alScorso}T16:00:00Z`, fonti: { ...numeriFinti(2, dalScorso, "documenti_ricevuti"), emesse: 15 } }],
+].map(([k, r]) => [`${(k as string).split("|")[0]}|${dalScorso}|${alScorso}|${(k as string).split("|")[1]}`, { verificato_da: null, verificato_il: null, fonti: null, sollecitato_il: null, revisione: 1, aggiornato_da: "Giulia Conti", aggiornato_il: null, ...(r as R) }]));
 export const areaStudioFinta: Record<string, (a: Record<string, string>) => unknown> = {
+  studio_revisione_controlli: (a) => [...revisione.entries()].flatMap(([k, r]) => {
+    const [company_id, dal, al, controllo] = k.split("|");
+    return dal === a.p_dal && al === a.p_al ? [{ company_id, controllo, ...r }] : [];
+  }),
+  studio_salva_controllo: (a) => {
+    const k = `${a.p_azienda}|${a.p_dal}|${a.p_al}|${a.p_controllo}`, prima = revisione.get(k), verificato = a.p_stato === "verificato";
+    if (Number(prima?.revisione ?? 0) !== Number(a.p_revisione)) throw { code: "40001", message: "Un collega ha appena aggiornato questo controllo: ricarica e riprova." };
+    revisione.set(k, { stato: a.p_stato, assegnato_a: a.p_assegnato, motivo: a.p_motivo?.trim() || null, verificato_da: verificato ? nomeDi("demo") : null, verificato_il: verificato ? new Date().toISOString() : null,
+      fonti: verificato ? numeriFinti(Number(a.p_azienda.slice(3)), a.p_dal, a.p_controllo) : null, sollecitato_il: a.p_stato === "attesa_impresa" ? prima?.sollecitato_il ?? null : null,
+      revisione: Number(prima?.revisione ?? 0) + 1, aggiornato_da: nomeDi("demo"), aggiornato_il: new Date().toISOString() });
+    return Number(prima?.revisione ?? 0) + 1;
+  },
+  studio_revisione_sollecitata: (a) => {
+    let n = 0;
+    for (const [k, r] of revisione) if (k.startsWith(`${a.p_azienda}|${a.p_dal}|${a.p_al}|`) && r.stato === "attesa_impresa") { r.sollecitato_il = new Date().toISOString(); n++; }
+    return n;
+  },
   studio_colleghi: () => COLLEGHI,
   studio_elenco_clienti: () => clienti.map((c) => ({ ...c })),
   studio_assegna_clienti: (a) => { for (const c of clienti) if ((a.p_aziende as never as string[]).includes(c.company_id as string)) c.responsabile = a.p_responsabile; return 1; },

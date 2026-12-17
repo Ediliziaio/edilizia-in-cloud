@@ -11,6 +11,7 @@ import type { ClienteStudio, CollegaStudio } from "@/lib/commercialista/clientiS
 import { unisciScadenze, type RigaScadenza } from "@/lib/commercialista/scadenzarioStudio";
 import type { RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import type { RigaBancaStudio } from "@/lib/commercialista/oggiStudio";
+import type { RigaRevisione } from "@/lib/commercialista/revisioneMese";
 import type { MeseCliente, RigaScaduto } from "@/lib/commercialista/schedaCliente";
 
 async function chiama<T>(nome: string, argomenti: Record<string, unknown>): Promise<T> {
@@ -66,14 +67,22 @@ export function useScadenzarioStudio(dal: string, al: string) {
     refetch: () => { elenco.refetch(); void righe.refetch(); } };
 }
 
+/** La funzione non è ancora sul database: chi legge nasconde la parte invece di segnalare un errore fisso. */
+const funzioneAssente = (e: unknown) => { const codice = (e as { code?: string } | null)?.code; return codice === "PGRST202" || codice === "42883"; };
+
 /**
  * Movimenti bancari da lavorare per cliente. `assente`: la funzione non è ancora sul database (proposta in
  * docs/sql-proposte/20291217110000): chi legge nasconde la categoria invece di segnalare un errore fisso.
  */
-export function useMovimentiDaRiconciliare() {
-  const q = useLettura<RigaBancaStudio>("studio_movimenti_da_riconciliare", {});
-  const codice = (q.error as { code?: string } | null)?.code;
-  return { ...q, assente: codice === "PGRST202" || codice === "42883" };
+export function useMovimentiDaRiconciliare(al?: string) {
+  const q = useLettura<RigaBancaStudio>("studio_movimenti_da_riconciliare", al ? { p_al: al } : {});
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+
+/** I controlli della revisione del periodo (proposta in docs/sql-proposte/20291217120000). */
+export function useRevisione(dal: string, al: string) {
+  const q = useLettura<RigaRevisione>("studio_revisione_controlli", { p_dal: dal, p_al: al });
+  return { ...q, assente: funzioneAssente(q.error) };
 }
 
 export const useChiusure = (dal: string, al: string) => useLettura<RigaChiusura>("studio_chiusura_periodo", { p_dal: dal, p_al: al });
@@ -81,7 +90,7 @@ export const useAndamentoCliente = (azienda: string | undefined, anno: number) =
 export const useScadutiCliente = (azienda: string | undefined) => useLettura<RigaScaduto>("studio_cliente_scaduti", { p_azienda: azienda }, !!azienda);
 
 /** Una scrittura dello studio: rilegge le pagine dell'area e dice a parole cosa non è andato. */
-export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura") {
+export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata") {
   const qc = useQueryClient();
   const { data: firm } = useAccountantFirm();
   return useMutation({
