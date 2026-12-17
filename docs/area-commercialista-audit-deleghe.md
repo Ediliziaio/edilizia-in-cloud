@@ -85,8 +85,15 @@ Legenda delle fonti:
 - le tre funzioni SQL e il ramo della decisione, che non ho eseguito per non toccare la produzione: la prova in transazione annullata è scritta in fondo a `docs/sql-proposte/20291217100000_studio_proposta_riparto.sql`;
 - la coda dell'azienda con il riparto (componente provato, pagina aziendale non aperta nell'anteprima).
 
+**Configurazione della delega, lato azienda (17/12, seguito):**
+- «Cambia livello» nel menu dello studio (Persone & Accessi → Commercialista): prima non si poteva, si doveva revocare e invitare di nuovo. Usa l'azione `update_permissions` che `update-accountant-company-access` aveva già e nessuna pagina chiamava.
+- Prima di salvare si vede solo ciò che cambia rispetto a oggi, con quello che si toglie in rosso; all'invito si vede tutto ciò che lo studio potrà fare col livello scelto (`FACOLTA_STUDIO`, `CosaPuoFareLoStudio`). La tabella dice quello che il codice concede davvero, non quello che `permissions` promette.
+- Nella funzione: una delega revocata non si riattiva né si modifica (serve un nuovo invito); si riattiva solo una sospesa; il livello si controlla; lo studio riceve un avviso col livello prima → dopo.
+- **Difetto trovato e corretto:** la funzione scriveva il registro in `actor_user_id`, `entity_type`, `entity_id`, colonne che `accountant_audit_log` non ha (ha `user_id`, `resource_type`, `resource_id`). L'insert falliva in un `try` muto: nessuna revoca, sospensione o riattivazione è mai stata registrata. Ora scrive le colonne giuste con stato e livello prima/dopo, e un errore del registro finisce nei log.
+- Verificato: test della scheda (16), facoltà per livello (2 prove), anteprima con dati inventati su computer e telefono. Da verificare: la funzione vera, che parte col primo push su main.
+
 **Solo proposto:**
-- la configurazione delle deleghe per area;
+- la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - il cruscotto «Oggi» e «Portafoglio» con le viste salvate;
 - la revisione mensile;
 - il report per il titolare;

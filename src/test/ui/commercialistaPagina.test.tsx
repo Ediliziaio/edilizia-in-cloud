@@ -280,3 +280,36 @@ describe("Coda delle richieste del commercialista", () => {
     expect(screen.getByRole("button", { name: "Rifiuta: Modifica prima nota" })).toBeVisible();
   });
 });
+
+describe("Commercialista: cambiare il livello senza revocare", () => {
+  it("prima di salvare mostra solo ciò che cambia, e salva il nuovo livello con la funzione dell'azienda", async () => {
+    pagina();
+    await apriMenuDelloStudio();
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Cambia livello/ }));
+    const finestra = await screen.findByRole("dialog", { name: "Cambiare il livello di «Studio Bianchi»?" });
+    // Stesso livello di oggi: niente da salvare.
+    expect(within(finestra).getByText("Nessuna differenza: è il livello di oggi.")).toBeVisible();
+    expect(within(finestra).getByRole("button", { name: "Salva il nuovo livello" })).toBeDisabled();
+
+    fireEvent.click(within(finestra).getByRole("combobox", { name: "Livello di accesso" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Solo lettura" }));
+    const cambia = await within(finestra).findByRole("region", { name: "Cosa cambia rispetto a oggi" });
+    expect(cambia).toHaveTextContent("Registrare in contabilità generale e IVA");
+    expect(cambia).toHaveTextContent("Riconciliare i movimenti bancari");
+    expect(cambia).not.toHaveTextContent("Vedere fatture");
+
+    fireEvent.click(within(finestra).getByRole("button", { name: "Salva il nuovo livello" }));
+    await waitFor(() => expect(stato.chiamate).toHaveLength(1));
+    expect(stato.chiamate[0]).toEqual({ nome: "update-accountant-company-access", body: { access_id: "a1", action: "update_permissions", access_mode: "read_only" } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("all'invito si vede cosa potrà fare lo studio col livello scelto, gestione utenti e pagamenti esclusa", async () => {
+    pagina();
+    fireEvent.click(await screen.findByRole("button", { name: "Invita il commercialista" }));
+    const dialogo = await screen.findByRole("dialog");
+    const riepilogo = within(dialogo).getByRole("region", { name: "Cosa potrà fare lo studio" });
+    expect(riepilogo).toHaveTextContent("Vedere fatture, prima nota, banca, costi, commesse e documenti");
+    expect(riepilogo).toHaveTextContent("Gestire utenti, abbonamento, pagamenti, firme e invii");
+  });
+});

@@ -21,6 +21,7 @@ import { BillingModeProvider } from "@/contexts/BillingModeContext";
 import AgenziaLayout from "@/pages/agenzia/AgenziaLayout";
 import AgenziaClienti from "@/pages/agenzia/AgenziaClienti";
 import AgenziaCliente from "@/pages/agenzia/AgenziaCliente";
+import { AccountantAccessTab } from "@/components/settings/AccountantAccessTab";
 
 // A parte, perché si porta dietro tutto il gestionale.
 const CompanyLayout = lazy(() => import("@/components/layouts/CompanyLayout").then((m) => ({ default: m.CompanyLayout })));
@@ -51,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/azienda" element={<BillingModeProvider><Suspense fallback={<p className="p-6">Caricamento…</p>}><CompanyLayout /></Suspense></BillingModeProvider>}>
           <Route path="*" element={<p className="p-6">Qui si aprirebbe la pagina del gestionale per l’azienda scelta.</p>} />
         </Route>
+        <Route path="/delega" element={<div className="mx-auto max-w-4xl p-4"><AccountantAccessTab /></div>} />
         <Route path="*" element={<Navigate to="/commercialista" replace />} />
       </Routes>
     </HashRouter><Toaster /></ConfirmProvider>

@@ -62,7 +62,18 @@ function tabella(nome: string) {
   return q;
 }
 const canale = { on: () => canale, subscribe: () => canale, unsubscribe: () => {} };
+// Scheda «Commercialista» dell'azienda: una delega Operativo, e la funzione che la cambia.
+const DELEGHE = [{ access_id: "a1", firm_id: "studio", firm_name: "Studio Esempio", firm_vat: "01234567890", owner_email: "studio@esempio.it", invited_email: null, status: "active", access_mode: "operational", permissions: {}, invited_at: "2026-09-01T10:00:00Z", accepted_at: "2026-09-02T10:00:00Z", notes: null }];
+risposte.list_company_accountant_invites = () => DELEGHE;
+const functions = {
+  invoke: async (_nome: string, { body }: { body: Record<string, unknown> }) => {
+    const d = DELEGHE.find((x) => x.access_id === body.access_id);
+    if (d && body.action === "update_permissions" && body.access_mode) d.access_mode = String(body.access_mode);
+    return { data: { success: true }, error: null };
+  },
+};
 export const supabase = {
+  functions,
   from: tabella, channel: () => canale, removeChannel: () => {}, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   rpc: (nome: string, argomenti: Record<string, string> = {}) => {
     const risposta = (async () => { try { return { data: risposte[nome]?.(argomenti) ?? null, error: null }; } catch (error) { return { data: null, error }; } })();

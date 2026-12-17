@@ -33,6 +33,12 @@ type Body = {
   notes?: string | null;
 };
 
+const ETICHETTE_LIVELLO: Record<AccessMode, string> = {
+  read_only: "Solo lettura",
+  approval_required: "Con approvazione",
+  operational: "Operativo",
+};
+
 function json(req: Request, payload: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -83,7 +89,7 @@ Deno.serve(async (req) => {
     // Carica access + verifica caller admin/owner della company
     const { data: accessRow, error: accessErr } = await admin
       .from("accountant_company_access")
-      .select("id, firm_id, company_id, status")
+      .select("id, firm_id, company_id, status, access_mode")
       .eq("id", accessId)
       .maybeSingle();
     if (accessErr || !accessRow) return json(req, { error: "Delega non trovata" }, 404);
@@ -107,6 +113,22 @@ Deno.serve(async (req) => {
       isAuthorized = !!superRole;
     }
     if (!isAuthorized) return json(req, { error: "Forbidden" }, 403);
+
+    // Una delega revocata non si riattiva né si modifica: ne serve una nuova, con un nuovo invito.
+    if (accessRow.status === "revoked") {
+      return json(req, { error: "La delega è revocata: per ridare l'accesso manda un nuovo invito." }, 409);
+    }
+    if (action === "reactivate" && accessRow.status !== "suspended") {
+      return json(req, { error: "Si riattiva solo una delega sospesa." }, 409);
+    }
+    if (action === "update_permissions") {
+      if (body.access_mode && !["read_only", "operational", "approval_required"].includes(body.access_mode)) {
+        return json(req, { error: "Livello di accesso non valido" }, 400);
+      }
+      if (!body.access_mode && !body.permissions && typeof body.notes === "undefined") {
+        return json(req, { error: "Niente da cambiare" }, 400);
+      }
+    }
 
     const updates: Record<string, unknown> = {};
     const nowIso = new Date().toISOString();
@@ -140,6 +162,11 @@ Deno.serve(async (req) => {
         if (body.access_mode) updates.access_mode = body.access_mode;
         if (body.permissions) updates.permissions = body.permissions;
         if (typeof body.notes !== "undefined") updates.notes = body.notes;
+        if (body.access_mode && body.access_mode !== accessRow.access_mode) {
+          notificationType = "company_access_mode_changed";
+          notificationTitle = "Livello di accesso cambiato";
+          notificationBody = `L'azienda ha cambiato il livello della delega: ${ETICHETTE_LIVELLO[accessRow.access_mode as AccessMode] ?? accessRow.access_mode} → ${ETICHETTE_LIVELLO[body.access_mode]}.`;
+        }
         break;
     }
 
@@ -149,19 +176,25 @@ Deno.serve(async (req) => {
       .eq("id", accessId);
     if (updErr) return json(req, { error: "Errore aggiornamento delega" }, 500);
 
-    // Audit log
-    try {
-      await admin.from("accountant_audit_log").insert({
-        firm_id: accessRow.firm_id,
-        company_id: accessRow.company_id,
-        actor_user_id: callerId,
-        action: `company.${action}_accountant`,
-        entity_type: "accountant_company_access",
-        entity_id: accessId,
-      });
-    } catch {
-      // non-blocking
-    }
+    // Registro: le colonne vere di accountant_audit_log sono user_id / resource_type / resource_id
+    // (fino al 17/12/2026 qui si scriveva in actor_user_id / entity_*, che non esistono: l'insert
+    // falliva in silenzio e nessuna revoca o sospensione è mai stata registrata).
+    const { error: auditErr } = await admin.from("accountant_audit_log").insert({
+      firm_id: accessRow.firm_id,
+      company_id: accessRow.company_id,
+      user_id: callerId,
+      action: `company.${action}_accountant`,
+      resource_type: "accountant_company_access",
+      resource_id: accessId,
+      metadata: {
+        stato_prima: accessRow.status,
+        stato_dopo: updates.status ?? accessRow.status,
+        livello_prima: accessRow.access_mode,
+        livello_dopo: updates.access_mode ?? accessRow.access_mode,
+        permessi_cambiati: Boolean(body.permissions),
+      },
+    });
+    if (auditErr) console.error("[update-accountant-company-access] registro non scritto", auditErr.message);
 
     // Notifica al firm owner se action lo richiede
     if (notificationType && notificationTitle) {
