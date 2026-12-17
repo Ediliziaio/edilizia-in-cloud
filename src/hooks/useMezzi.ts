@@ -300,12 +300,17 @@ export function useSalvaDocumentoMezzo(mezzoId: string) {
   return useMutation({
     mutationFn: async (input: DocumentoInput) => {
       if (!companyId) throw new Error("Azienda non trovata");
-      const { id, ...resto } = pulisci(input as Record<string, unknown>, [
-        "titolo", "ente", "data_inizio", "data_scadenza", "note", "file_path", "file_name",
-      ]) as DocumentoInput;
+      // La vista arricchisce i documenti con stato e altri dati di sola lettura.
+      const { id } = input;
+      const campi = ["categoria", "titolo", "ente", "importo", "data_inizio", "data_scadenza",
+        "alert_giorni_prima", "note", "file_path", "file_name"] as const;
+      const valori = Object.fromEntries(campi.filter(k => input[k] !== undefined).map(k => [k,input[k]]));
+      const resto = pulisci(valori, [...campi]) as DocumentoInput;
       if (id) {
-        const { error } = await supabase.from("mezzi_documenti").update(resto).eq("id", id).eq("company_id", companyId);
-        if (error) throw error;
+        const { data, error } = await supabase.from("mezzi_documenti").update(resto)
+          .eq("id", id).eq("company_id", companyId).eq("mezzo_id", mezzoId).select("id").maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data) throw new Error("Documento non disponibile o permessi modificati. Riapri la scheda.");
         return;
       }
       const { error } = await supabase.from("mezzi_documenti").insert({
