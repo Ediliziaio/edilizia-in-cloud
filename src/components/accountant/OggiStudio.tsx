@@ -3,16 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { riquadro } from "@/components/accountant/area/comuni";
-import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
-import { CATEGORIE_OGGI, contaOggi, type AziendaOggi, type CategoriaOggi, type MotivoOggi } from "@/lib/commercialista/oggiStudio";
+import { CATEGORIE_OGGI, contaOggi, indirizzoMotivo, tonoOggi, type AziendaOggi, type CategoriaOggi, type MotivoOggi } from "@/lib/commercialista/oggiStudio";
 import { cn } from "@/lib/utils";
 
 const PRIMA = 12;
-const tono: Record<AziendaOggi["stato"], string> = {
-  Urgente: "bg-red-50 text-red-800 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900",
-  "Da verificare": "bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900",
-  "Attesa impresa": "bg-muted text-muted-foreground ring-border",
-};
 const tanti = (n: number, uno: string, piu: string) => `${n} ${n === 1 ? uno : piu}`;
 
 /** Una lettura per categoria: se non risponde, il suo numero è «—» e l'elenco lo dice. */
@@ -34,8 +28,7 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, returnTo }:
   const scelta = conti.find((c) => c.value === categoria);
   const elenco = scelta ? righe.filter((r) => r.motivi.some((m) => m.categoria === scelta.value)) : righe;
   const visibili = tutte ? elenco : elenco.slice(0, PRIMA);
-  const href = (r: AziendaOggi, m: MotivoOggi) => "studio" in m.vai ? m.vai.studio
-    : buildCommercialistaCompanyUrl({ companyId: r.company_id, companyName: r.nome, returnTo, targetUrl: m.vai.azienda });
+  const href = (r: AziendaOggi, m: MotivoOggi) => indirizzoMotivo(r, m, returnTo);
   // Con una categoria scelta, il suo motivo viene prima: è quello che si sta lavorando.
   const motivi = (r: AziendaOggi) => scelta ? [...r.motivi].sort((a, b) => Number(b.categoria === scelta.value) - Number(a.categoria === scelta.value)) : r.motivi;
 
@@ -77,7 +70,7 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, returnTo }:
                 {visibili.map((r) => { const m = motivi(r); return (
                   <tr key={r.company_id} className="align-top">
                     <th scope="row" className="px-4 py-2 text-left font-medium"><Link className="hover:underline" to={`/commercialista/clienti/${r.company_id}`}>{r.nome}</Link></th>
-                    <td className="px-2 py-2"><span className={cn("inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs ring-1", tono[r.stato])}>{r.stato}</span></td>
+                    <td className="px-2 py-2"><span className={cn("inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs ring-1", tonoOggi[r.stato])}>{r.stato}</span></td>
                     <td className="px-2 py-2"><ul className="space-y-0.5">{m.map((x) => <li key={x.categoria} className={cn(x.grave && "text-red-800 dark:text-red-300")}>{x.testo}</li>)}</ul></td>
                     <td className="px-4 py-2"><Link className="font-medium text-blue-700 hover:underline dark:text-blue-300" to={href(r, m[0])}>{m[0].azione}</Link></td>
                   </tr>
@@ -87,7 +80,7 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, returnTo }:
             <ul aria-label={scelta ? `Aziende: ${scelta.label}` : "Aziende che chiedono attenzione oggi"} className="divide-y md:hidden">
               {visibili.map((r) => { const m = motivi(r); return (
                 <li key={r.company_id} className="space-y-1 px-3 py-2.5 text-sm">
-                  <p className="flex items-start justify-between gap-2"><Link className="min-w-0 font-medium hover:underline" to={`/commercialista/clienti/${r.company_id}`}>{r.nome}</Link><span className={cn("shrink-0 rounded px-1.5 py-0.5 text-xs ring-1", tono[r.stato])}>{r.stato}</span></p>
+                  <p className="flex items-start justify-between gap-2"><Link className="min-w-0 font-medium hover:underline" to={`/commercialista/clienti/${r.company_id}`}>{r.nome}</Link><span className={cn("shrink-0 rounded px-1.5 py-0.5 text-xs ring-1", tonoOggi[r.stato])}>{r.stato}</span></p>
                   <ul className="space-y-0.5 text-xs">{m.map((x) => <li key={x.categoria} className={cn(x.grave ? "text-red-800 dark:text-red-300" : "text-muted-foreground")}>{x.testo}</li>)}</ul>
                   <Link className="inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300" to={href(r, m[0])}>{m[0].azione}</Link>
                 </li>

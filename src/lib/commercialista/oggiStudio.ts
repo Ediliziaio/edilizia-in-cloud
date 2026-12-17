@@ -15,6 +15,7 @@ import { eAperta, type VoceScadenzario } from "@/lib/commercialista/scadenzarioS
 import type { RigaQuadroStudio } from "@/lib/commercialista/quadroStudio";
 import { segnaliStudio } from "@/lib/commercialista/quadroStudio";
 import { cambiatoDopo, type RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
+import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 
 export type CategoriaOggi = "scadute" | "documenti" | "riaperta" | "attesa";
 export const CATEGORIE_OGGI: ReadonlyArray<{ value: CategoriaOggi; label: string; grave: boolean }> = [
@@ -118,3 +119,14 @@ export function contaOggi(righe: AziendaOggi[]) {
     return { ...c, aziende: dentro.length, operazioni: dentro.reduce((s, m) => s + m.operazioni, 0) };
   });
 }
+
+/** Il colore dello stato, uguale in «Oggi» e nel portafoglio. */
+export const tonoOggi: Record<AziendaOggi["stato"], string> = {
+  Urgente: "bg-red-50 text-red-800 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900",
+  "Da verificare": "bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900",
+  "Attesa impresa": "bg-muted text-muted-foreground ring-border",
+};
+
+/** Dove porta un motivo: una pagina dello studio, oppure la pagina giusta dentro l'azienda (con il ritorno). */
+export const indirizzoMotivo = (r: AziendaOggi, m: MotivoOggi, returnTo: string) => "studio" in m.vai ? m.vai.studio
+  : buildCommercialistaCompanyUrl({ companyId: r.company_id, companyName: r.nome, returnTo, targetUrl: m.vai.azienda });

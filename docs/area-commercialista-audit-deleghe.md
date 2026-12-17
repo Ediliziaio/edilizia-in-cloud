@@ -99,9 +99,17 @@ Legenda delle fonti:
 - Non c'è: i movimenti bancari da riconciliare, che il portale dello studio oggi non legge (servirebbe una funzione nuova sul server).
 - Il riquadro «Da sistemare dai clienti» e i quattro contatori di prima sono confluiti in «Oggi».
 
+**Portafoglio dello studio (17/12, seguito):**
+- `/commercialista/clienti` ha ora, per ogni azienda: chi la segue, lo stato del mese appena finito (Da lavorare con i passi fatti, Pronto per il controllo, Chiuso, Cambiato dopo la chiusura), la priorità con il suo motivo e il link (la stessa di «Oggi»), la prossima scadenza entro 90 giorni, e le azioni «Scheda» e «Apri azienda».
+- Viste pronte con quante aziende apre ciascuna: «In carico a me», «Attendo il cliente» (proposte senza risposta o invito non accettato), «Pronte per il controllo» (tutti i passi fatti, mese non ancora chiuso). Una vista che dipende da una lettura non arrivata dice «—», non zero (`portafoglioStudio.ts`, 2 prove; una prova della pagina).
+- Importi a richiesta («Mostra importi»): vendite e acquisti dell'anno, imponibile delle fatture, con la nota che non sono il risultato.
+- Ricerca, filtri, vista e pagina (50 per pagina) stanno nell'indirizzo; tornando dall'azienda o dalla scheda si riprende dallo stesso punto dell'elenco (provato nell'anteprima: si esce a 500 px e si rientra a 500 px).
+- Non ci sono, e non si inventano: «Delega in scadenza» (le deleghe non hanno una data di fine) e «Ultima sincronizzazione» (lo studio legge i dati dell'azienda direttamente, non una copia). Se servisse la scadenza della delega, va aggiunta una colonna `expires_at` e decisa con il titolare.
+- Lo stato della delega (Tutte/Attive/Inviti/Sospese) è passato da una riga di pulsanti a una tendina, per lasciare la riga alle viste.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
-- il «Portafoglio» con le viste salvate e i movimenti bancari in «Oggi»;
+- i movimenti bancari in «Oggi» e la scadenza delle deleghe;
 - la revisione mensile;
 - il report per il titolare;
 - l'onboarding;

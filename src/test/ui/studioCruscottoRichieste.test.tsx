@@ -87,7 +87,7 @@ it("dà accesso allo storico dello studio selezionato e filtra le proposte per s
 
 it("combina ricerca, stato e livello della delega e conserva i filtri al ritorno", () => {
   renderStudio("/commercialista/clienti");
-  fireEvent.click(screen.getByRole("button", { name: /attive/i }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Stato della delega" }), { target: { value: "active" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Livello di accesso" }), { target: { value: "approval_required" } });
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "forli 12345000001" } });
 
@@ -105,7 +105,7 @@ it("combina ricerca, stato e livello della delega e conserva i filtri al ritorno
 
 it("apre le richieste in attesa della singola azienda e mantiene la bozza mentre si filtra lo storico", async () => {
   renderStudio("/commercialista/clienti");
-  fireEvent.click(await screen.findByRole("link", { name: "1 richiesta in attesa" }));
+  fireEvent.click(await screen.findByRole("link", { name: "1 proposta in attesa dell’impresa" }));
   expect(await screen.findByText("Aggiorna la descrizione Alfa")).toBeTruthy();
   expect((screen.getByRole("combobox", { name: "Filtra richieste per azienda" }) as HTMLSelectElement).value).toBe("impresa-alfa");
   expect(screen.getByRole("button", { name: "In attesa" }).getAttribute("aria-pressed")).toBe("true");

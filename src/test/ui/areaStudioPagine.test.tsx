@@ -164,3 +164,23 @@ it("lo scadenzario separa il ritardo da ciò che arriva e i gruppi filtrano", as
   expect(screen.queryByRole("heading", { level: 2, name: "Oggi" })).toBeNull();
   expect(screen.getAllByRole("link", { name: "Impresa Alfa" })).toHaveLength(1);
 });
+
+it("portafoglio: le viste filtrano, gli importi sono a richiesta, una lettura mancata dice «—»", async () => {
+  apri("/commercialista/clienti?vista=mie");
+  expect(await screen.findByRole("button", { name: "In carico a me 1", pressed: true })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Impresa Alfa" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Impresa Beta" })).toBeNull();
+  // Alfa: bozze nel mese, una scadenza oggi, una scartata nei documenti.
+  expect(await screen.findByRole("link", { name: /^Da lavorare/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /fattura scartata dallo SdI/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /Estratti conto/ }).getAttribute("href")).toBe("/commercialista/scadenzario?cliente=a");
+  expect(screen.queryByText("Vendite anno")).toBeNull();
+  cleanup();
+
+  finto.risposte.studio_chiusura_periodo = Object.assign(new Error("x"), { code: "42501" });
+  apri("/commercialista/clienti?importi=1");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a leggere «chiusura del mese»");
+  expect(screen.getByRole("button", { name: "Pronte per il controllo —" })).toBeTruthy();
+  expect(screen.getAllByText("Vendite anno").length).toBeGreaterThan(0);
+  expect(await screen.findAllByText(/^100\s€$/)).toHaveLength(2);
+});
