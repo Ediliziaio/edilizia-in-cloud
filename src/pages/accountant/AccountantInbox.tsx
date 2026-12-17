@@ -11,7 +11,6 @@ import {
   Clock,
   ExternalLink,
   Loader2,
-  Mail,
   X,
   XCircle,
 } from "lucide-react";
@@ -118,9 +117,7 @@ export default function AccountantInbox() {
             <Button variant="outline" size="sm" onClick={() => void refetchCompanies()}>Riprova</Button>
           </div>}
           {!companiesError && !companiesLoading && pendingInvites.length === 0 && (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              Nessun invito in attesa.
-            </div>
+            <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-5">Nessun invito in attesa.</p>
           )}
           {pendingInvites.length > 0 && (
             <div className="divide-y">
@@ -216,10 +213,7 @@ export default function AccountantInbox() {
             </div>
           )}
           {!notificationsError && !notificationsLoading && visibleNotifications.length === 0 && (
-            <div className="flex flex-col items-center gap-2 p-8 text-center">
-              <Mail className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm font-medium">{unreadOnly ? "Nessuna notifica da leggere" : "Nessuna notifica"}</p>
-            </div>
+            <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-5">{unreadOnly ? "Nessuna notifica da leggere." : "Nessuna notifica."}</p>
           )}
           {visibleNotifications.length > 0 && (
             <div className="divide-y border-t">

@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PrimaNotaEntry } from "@/hooks/usePrimaNota";
 
-const state = vi.hoisted(() => ({ admin: true, mobile: false, righe: null as PrimaNotaEntry[] | null, singola: vi.fn(), elimina: vi.fn(), conferma: vi.fn(), entry: null as unknown }));
+const state = vi.hoisted(() => ({ admin: true, studio: false, mobile: false, righe: null as PrimaNotaEntry[] | null, singola: vi.fn(), elimina: vi.fn(), conferma: vi.fn(), entry: null as unknown }));
 const base = { company_id: "demo", direction: "entrata", amount: 100, entry_date: "2026-11-19", created_at: "2026-11-19", category: "altro", is_auto: false, notes: null, attachment_url: null, attachment_name: null, cost_id: null, documento_fiscale_id: null, bank_transaction_id: null } as PrimaNotaEntry;
 const righe = [
   { ...base, id: "manuale", description: "Incasso manuale" },
@@ -17,7 +17,7 @@ vi.mock("@/hooks/usePrimaNota", async (importa) => ({
     create: { isPending: false }, remove: { isPending: false, mutate: state.singola }, removeMany: { isPending: false, mutateAsync: state.elimina }, update: { isPending: false }, updateNotes: vi.fn(), fetchAllForExport: vi.fn() }),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin, studioDelegato: state.studio }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
@@ -28,7 +28,7 @@ vi.mock("@/components/prima-nota/NewEntryDialog", () => ({ default: (p: { entry?
 
 import PrimaNota from "@/pages/azienda/PrimaNota";
 beforeEach(() => {
-  state.admin = true; state.mobile = false; state.entry = null; state.righe = null; state.singola.mockReset();
+  state.admin = true; state.studio = false; state.mobile = false; state.entry = null; state.righe = null; state.singola.mockReset();
   state.conferma.mockReset().mockResolvedValue(true);
   state.elimina.mockReset().mockImplementation(async (rows: PrimaNotaEntry[]) => ({ completate: rows, errori: [], fic: false }));
 });
@@ -87,4 +87,11 @@ it("la selezione include i pagamenti dei costi e conserva l'esclusione dei colle
   expect(screen.getByText("2 selezionate · 1 elaborabili")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Elimina selezionate" }));
   await waitFor(() => expect(state.elimina).toHaveBeenCalledWith([costo]));
+});
+it("lo studio delegato consulta il registro senza comandi di registrazione", () => {
+  state.admin = false; state.studio = true; apri();
+  expect(screen.getByRole("button", { name: "Apri origine di Bonifico abbinato" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Altre azioni" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Nuova registrazione" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Modifica Incasso manuale" })).toBeNull();
 });

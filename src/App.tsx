@@ -249,9 +249,15 @@ const DisegnoPersianeAnteprima = lazy(() => import("@/pages/dev/DisegnoPersianeA
 const DisegnoFamigliaAnteprima = lazy(() => import("@/pages/dev/DisegnoFamigliaAnteprima"));
 const AccountantLayout = lazy(() => import("@/pages/accountant/AccountantLayout"));
 const AccountantDashboard = lazy(() => import("@/pages/accountant/AccountantDashboard"));
+const AccountantClients = lazy(() => import("@/pages/accountant/AccountantClients"));
 const AccountantCompaniesList = lazy(() => import("@/pages/accountant/AccountantCompaniesList"));
 const AccountantCompanyDetail = lazy(() => import("@/pages/accountant/AccountantCompanyDetail"));
 const AccountantOverview = lazy(() => import("@/pages/accountant/AccountantOverview"));
+const AccountantClient = lazy(() => import("@/pages/accountant/AccountantClient"));
+const AccountantDeadlines = lazy(() => import("@/pages/accountant/AccountantDeadlines"));
+const AccountantClosings = lazy(() => import("@/pages/accountant/AccountantClosings"));
+const AccountantReport = lazy(() => import("@/pages/accountant/AccountantReport"));
+const AccountantExports = lazy(() => import("@/pages/accountant/AccountantExports"));
 const AgenziaLayout = lazy(() => import("@/pages/agenzia/AgenziaLayout"));
 const AgenziaClienti = lazy(() => import("@/pages/agenzia/AgenziaClienti"));
 const AgenziaCliente = lazy(() => import("@/pages/agenzia/AgenziaCliente"));
@@ -874,6 +880,12 @@ const Gestionale = () => (
                 <Route path="aziende" element={<AccountantCompaniesList />} />
                 <Route path="aziende/:companyId" element={<AccountantCompanyDetail />} />
                 <Route path="quadro" element={<AccountantOverview />} />
+                <Route path="clienti" element={<AccountantClients />} />
+                <Route path="clienti/:companyId" element={<AccountantClient />} />
+                <Route path="scadenzario" element={<AccountantDeadlines />} />
+                <Route path="chiusure" element={<AccountantClosings />} />
+                <Route path="report" element={<AccountantReport />} />
+                <Route path="esportazioni" element={<AccountantExports />} />
                 <Route path="inbox" element={<AccountantInbox />} />
                 <Route path="richieste" element={<AccountantRequests />} />
                 <Route path="team" element={<AccountantTeam />} />

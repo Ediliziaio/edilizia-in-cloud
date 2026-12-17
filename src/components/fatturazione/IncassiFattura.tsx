@@ -93,8 +93,11 @@ export function IncassiFattura({ doc, pagabile }: Props) {
 export function IncassiFatturaImportata({
   invoiceId,
   stato,
+  soloLettura = false,
 }: {
   invoiceId: string;
+  /** Chi guarda soltanto vede lo storico senza «Annulla». */
+  soloLettura?: boolean;
   /** Dal pagato della fattura: 'pagata', 'parziale' o 'altro'. */
   stato: PannelloIncassiProps["stato"];
 }) {
@@ -111,6 +114,7 @@ export function IncassiFatturaImportata({
       onSegnaPagata={() => undefined}
       onAbbina={() => undefined}
       onAnnulla={(i) => annulla.mutate(i.id)}
+      puoAnnullare={soloLettura ? () => false : undefined}
       annullaInCorso={annulla.isPending}
     />
   );

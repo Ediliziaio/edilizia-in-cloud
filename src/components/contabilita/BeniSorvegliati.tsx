@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
 import { usePermissions } from "@/hooks/usePermissions";
+import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
 import {
   useBeniSorvegliati,
   useCandidatiBeniSorvegliati,
@@ -71,7 +72,7 @@ function verso(variazione: number | null): string {
 export function BeniSorvegliati({ anno }: { anno: number }) {
   const r = useBeniSorvegliati(anno);
   const permessi = usePermissions();
-  const puoScrivere = permessi.canViewPrimaNota && !permessi.solaLettura;
+  const puoScrivere = puoScrivereContabilita(permessi);
   const [modulo, setModulo] = useState<DatiBene | null>(null);
   const [mostraCandidati, setMostraCandidati] = useState(false);
 

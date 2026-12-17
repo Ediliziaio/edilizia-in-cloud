@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
+import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
 
 /** Una riga di `fiscalita_impostazioni_iva`: le scelte IVA dell'azienda per un anno. */
 export interface ImpostazioniIVA {
@@ -47,7 +48,7 @@ export function useImpostazioniIVA(anno: number) {
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
   const permessi = usePermissions();
-  const puoModificare = permessi.isAdmin && !permessi.solaLettura && !permessi.isLoading;
+  const puoModificare = puoScrivereContabilita(permessi);
   const key = ["fiscal-impostazioni-iva", company, anno];
 
   const query = useQuery({

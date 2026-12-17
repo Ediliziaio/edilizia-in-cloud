@@ -128,6 +128,8 @@ function PrimaNotaInner() {
   const contoFiltro = filtriUrl.valori.conto;
   const setContoFiltro = (v: string) => filtriUrl.imposta("conto", v);
   const permessi = usePermissions();
+  // Lo studio delegato legge il registro: le registrazioni le fa l'azienda.
+  const soloConsultazione = permessi.studioDelegato === true;
   const confirm = useConfirm();
   const apriOrigine = (e: PrimaNotaEntry) => navigate(e.bank_transaction_id ? linkTesoreriaMovimento(e.bank_transaction_id) : e.documento_fiscale_id ? linkFattura(e.documento_fiscale_id, true) : e.cost_id ? `/azienda/costi?costo=${encodeURIComponent(e.cost_id)}` : e.scadenza_id ? "/azienda/scadenzario" : e.invoice_id ? linkFattura(e.invoice_id, false) : "/azienda/documenti");
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -420,14 +422,14 @@ function PrimaNotaInner() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem
+              {!soloConsultazione && <DropdownMenuItem
                 className="gap-2"
                 onSelect={() => setAllineaAperto(true)}
                 title={t("Importa automaticamente da movimenti bancari riconciliati e fatture pagate")}
               >
                 <RefreshCw className="h-4 w-4" />
                 {t("Allinea banca e fatture")}
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/contabilita-generale?vista=scritture")}>
                 <BookOpen className="h-4 w-4" />
                 {t("Scritture Dare/Avere")}
@@ -453,12 +455,12 @@ function PrimaNotaInner() {
           </DropdownMenu>
           {/* Solo da computer: la tabella con le colonne c'è da lg in su. */}
           <span className="hidden lg:inline-flex"><SceltaColonne colonne={colonnePrimaNota} /></span>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
+          {!soloConsultazione && <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuItem onSelect={() => setNewOpen(true)}>{t("Movimento di cassa o banca")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate(`/azienda/contabilita-generale?vista=scritture&nuova=scrittura&anno=${fromDate.slice(0, 4)}`)}>{t("Scrittura Dare/Avere · stipendi e altri costi")}</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </div>
         </div>
       </div>
@@ -783,9 +785,10 @@ function PrimaNotaInner() {
                     <NotaRiga
                       nota={e.notes}
                       titolo={`${format(new Date(e.entry_date), "dd/MM/yyyy", { locale: dateFnsCampo() })} · ${e.description}`}
+                      solaLettura={soloConsultazione}
                       onSalva={(nota) => updateNotes(e.id, nota)}
                     />
-                    {!perchePrimaNotaNonModificabile(e) && (
+                    {!soloConsultazione && !perchePrimaNotaNonModificabile(e) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -936,13 +939,13 @@ function PrimaNotaInner() {
             {perchePrimaNotaNonModificabile(dettaglio) && <p className="text-xs text-muted-foreground">{t("Per correggere importo e data, apri la registrazione di origine.")}</p>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 max-lg:[&>button]:min-h-11">
-            {vistaCompatta && !tabella && <NotaRiga nota={dettaglio.notes} titolo={dettaglio.description}
+            {vistaCompatta && !tabella && <NotaRiga nota={dettaglio.notes} titolo={dettaglio.description} solaLettura={soloConsultazione}
               onSalva={(nota) => updateNotes(dettaglio.id, nota)} />}
             {permessi.isAdmin && !perchePrimaNotaNonEliminabile(dettaglio) && <Button variant="destructive" disabled={remove.isPending || removeMany.isPending} onClick={() => void eliminaSingola(dettaglio)}>{t("Elimina registrazione")}</Button>}
             {permessi.isAdmin && <StornaPagamentiCosto righe={[dettaglio]} onFatto={() => setDettaglioId(null)} />}
             {perchePrimaNotaNonModificabile(dettaglio) && <Button variant="outline" onClick={() => apriOrigine(dettaglio)}>{t("Apri origine")}</Button>}
             {dettaglio.documenti_fiscali?.id && <Button variant="outline" onClick={() => navigate(linkFattura(dettaglio.documenti_fiscali!.id, true))}>{t("Apri documento")}</Button>}
-            {perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>}
+            {soloConsultazione ? null : perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>}
           </div>
         </DialogContent>}
       </Dialog>

@@ -84,6 +84,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+const permessi = vi.hoisted(() => ({ isAdmin: true, solaLettura: false, studioOperativo: false }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
 vi.mock("@/lib/csv", () => ({ scaricaCsv: state.csv }));
@@ -262,4 +264,22 @@ it("un errore nella seconda pagina non pubblica un totale parziale e il retry ri
   fireEvent.click(screen.getByRole("button", { name: "Riprova caricamento" }));
   expect((await screen.findAllByText(/60.200,00/)).length).toBeGreaterThan(0);
   expect(state.pagine).toEqual([[0, 999], [1000, 1999], [0, 999], [1000, 1999]]);
+});
+
+it("delega in sola lettura: le scritture si leggono e si esportano, senza comandi che il server rifiuterebbe", async () => {
+  Object.assign(permessi, { isAdmin: false });
+  try {
+    apri("scritture");
+    expect(await screen.findByText("Fattura emessa F1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Stampa libro giornale/ })).toBeTruthy();
+    for (const nome of ["Nuova scrittura", "Aggiorna adesso"]) expect(screen.queryByRole("button", { name: nome })).toBeNull();
+    cleanup();
+    // Lo studio con delega operativa lavora come l'amministrazione.
+    Object.assign(permessi, { studioOperativo: true });
+    apri("scritture");
+    expect(await screen.findByRole("button", { name: "Nuova scrittura" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Aggiorna adesso" })).toBeTruthy();
+  } finally {
+    Object.assign(permessi, { isAdmin: true, studioOperativo: false });
+  }
 });

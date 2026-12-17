@@ -64,6 +64,7 @@ const RUOLI_UTILE: RuoloConto = { ruolo: "10.05", etichetta: "Utile (perdita) de
 import { RimanenzeFineAnno } from "@/components/contabilita/RimanenzeFineAnno";
 import { FiscalPeriodFilters } from "@/components/fatturazione/FiscalPeriodFilters";
 import { usePermissions } from "@/hooks/usePermissions";
+import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { FattureSenzaImporti } from "./FattureSenzaImporti";
@@ -254,6 +255,7 @@ function RiepilogoContiCaricato({ companyId, anno, conti }: { companyId: string;
 
 function PianoVuoto({ companyId }: { companyId: string }) {
   const t = useT();
+  const puoScrivere = puoScrivereContabilita(usePermissions());
   const qc = useQueryClient();
   const carica = useMutation({
     mutationFn: async () => {
@@ -273,15 +275,16 @@ function PianoVuoto({ companyId }: { companyId: string }) {
       <p className="text-muted-foreground">
         {t("Carica il piano standard per l'edilizia: mastri e conti già collegati alle voci del bilancio CEE (artt. 2424 e 2425 del codice civile). Dopo puoi aggiungere i conti che ti servono.")}
       </p>
-      <Button size="sm" onClick={() => carica.mutate()} disabled={carica.isPending}>
+      {puoScrivere && <Button size="sm" onClick={() => carica.mutate()} disabled={carica.isPending}>
         {carica.isPending ? t("Caricamento…") : t("Carica il piano standard")}
-      </Button>
+      </Button>}
     </div>
   );
 }
 
 function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoContabile[] }) {
   const t = useT();
+  const puoScrivere = puoScrivereContabilita(usePermissions());
   const qc = useQueryClient();
   const [apri, setApri] = useState(false);
   const [codice, setCodice] = useState("");
@@ -334,7 +337,7 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
         <div className="ml-auto flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{t("{n} conti", { n: visibili.length })}</span>
           <Button size="sm" variant="outline" onClick={() => scaricaCsv("piano-dei-conti", csvPianoDeiConti(conti))}><Download className="mr-1 h-4 w-4" />{t("Esporta")}</Button>
-          <Button size="sm" onClick={() => setApri(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo conto")}</Button>
+          {puoScrivere && <Button size="sm" onClick={() => setApri(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo conto")}</Button>}
         </div>
       </div>
       <TabellaContabile>
@@ -354,7 +357,7 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
                 </td>
                 <td className="p-2 text-muted-foreground">{c.natura}</td>
                 <td className="p-2 text-muted-foreground">{c.sezione_cee ? `${c.sezione_cee === "SPA" ? t("Attivo") : c.sezione_cee === "SPP" ? t("Passivo") : "C.E."} ${c.voce_cee ?? ""}` : ""}</td>
-                <td className="p-2 text-right"><Button size="sm" variant="ghost" onClick={() => setModifica(c)}>{t("Modifica")}</Button></td>
+                <td className="p-2 text-right">{puoScrivere && <Button size="sm" variant="ghost" onClick={() => setModifica(c)}>{t("Modifica")}</Button>}</td>
               </tr>
             ))}
           </tbody>
@@ -428,6 +431,7 @@ interface DocumentoEscluso {
 
 function Scritture({ companyId, anno, conti, giornale }: { companyId: string; anno: number; conti: ContoContabile[]; giornale: boolean }) {
   const tTesto = useT();
+  const puoScrivere = puoScrivereContabilita(usePermissions());
   const periodo = useFiscalPeriod();
   const qc = useQueryClient();
   const scritture = useScritture(companyId, anno);
@@ -676,17 +680,17 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
                 <Button size="sm" variant="outline" onClick={() => apriStampa(true)}>{tTesto("Stampa vista filtrata")}</Button>
                 <Button size="sm" variant="outline" onClick={() => scaricaCsv(`libro-giornale-${anno}-filtrato`, csvGiornale(elenco, conti, filtroGiornale))}>{tTesto("Esporta vista filtrata")}</Button>
               </>}
-              <Button size="sm" variant="outline" onClick={() => setDefinitiva(true)}><Lock className="mr-1 h-4 w-4" />{tTesto("Stampa definitiva")}</Button>
+              {puoScrivere && <Button size="sm" variant="outline" onClick={() => setDefinitiva(true)}><Lock className="mr-1 h-4 w-4" />{tTesto("Stampa definitiva")}</Button>}
               <Button size="sm" variant="outline" onClick={() => scaricaCsv(`libro-giornale-${anno}`, csvGiornale(elenco, conti))}
                 title={tTesto("Una riga per movimento, col codice del conto: per il programma dello studio")}>
                 <Download className="mr-1 h-4 w-4" />{tTesto("Esporta esercizio")}
               </Button>
             </>
           ) : null}
-          <Button size="sm" variant="outline" onClick={() => genera.mutate()} disabled={genera.isPending}>
+          {puoScrivere && <Button size="sm" variant="outline" onClick={() => genera.mutate()} disabled={genera.isPending}>
             <FileInput className="mr-1 h-4 w-4" />{genera.isPending ? tTesto("Aggiornamento…") : tTesto("Aggiorna adesso")}
-          </Button>
-          <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1 h-4 w-4" />{tTesto("Nuova scrittura")}</Button>
+          </Button>}
+          {puoScrivere && <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1 h-4 w-4" />{tTesto("Nuova scrittura")}</Button>}
         </div>
       </div>
 
@@ -702,7 +706,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
                   {d.descrizione ? ` · ${d.descrizione}` : ""}
                   <span className="text-muted-foreground">{` · ${d.motivo}`}</span>
                 </span>
-                <Button size="sm" variant="outline" disabled={riprendi.isPending} onClick={() => riprendi.mutate(d)}>{tTesto("Riprendi")}</Button>
+                {puoScrivere && <Button size="sm" variant="outline" disabled={riprendi.isPending} onClick={() => riprendi.mutate(d)}>{tTesto("Riprendi")}</Button>}
               </li>
             ))}
           </ul>
@@ -710,7 +714,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       )}
       {!giornale && <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={mostraStorico} onCheckedChange={v => setMostraStorico(v === true)} />{tTesto("Mostra anche storni e scritture stornate")}</label>}
       {(giornale || mostraStorico) && elenco.some(s => s.storno_di) && <p className="rounded-lg border p-3 text-sm text-muted-foreground">{tTesto("Uno storno inverte una registrazione precedente. Se segue una nuova scrittura della stessa fattura, resta il saldo della versione aggiornata. Il libro giornale conserva la sequenza; nell’elenco delle scritture puoi consultare solo quelle attive.")}</p>}
-      {!giornale && visibili.length > 0 && <BarraSelezioneRighe nome={tTesto("le scritture")} selezionate={selezione.selezionate.length} consentite={stornabili.length}
+      {puoScrivere && !giornale && visibili.length > 0 && <BarraSelezioneRighe nome={tTesto("le scritture")} selezionate={selezione.selezionate.length} consentite={stornabili.length}
         tutte={selezione.tutte} parziale={selezione.parziale}
         entrate={stornabili.reduce((n, s) => n + s.contabilita_righe.reduce((t, r) => t + Number(r.dare || 0), 0), 0)}
         uscite={stornabili.reduce((n, s) => n + s.contabilita_righe.reduce((t, r) => t + Number(r.avere || 0), 0), 0)}
@@ -781,7 +785,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
                   e.currentTarget.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
                   setDettaglioId(s.id);
                 }}>
-                  <td className="px-2" onClick={e => e.stopPropagation()}><Checkbox aria-label={tTesto("Seleziona scrittura {numero}/{esercizio}", { numero: String(s.numero ?? ""), esercizio: String(s.esercizio ?? "") })} checked={selezione.ids.has(s.id)} disabled={stornaSelezionate.isPending} onCheckedChange={() => selezione.alterna(s.id)} /></td>
+                  <td className="px-2" onClick={e => e.stopPropagation()}><Checkbox aria-label={tTesto("Seleziona scrittura {numero}/{esercizio}", { numero: String(s.numero ?? ""), esercizio: String(s.esercizio ?? "") })} checked={selezione.ids.has(s.id)} disabled={!puoScrivere || stornaSelezionate.isPending} onCheckedChange={() => selezione.alterna(s.id)} /></td>
                   {(() => {
                     const celle: Record<string, { nodo: React.ReactNode; classe?: string }> = {
                       numero: { nodo: <><button type="button" aria-haspopup="dialog" aria-label={tTesto("Apri scrittura {numero}/{esercizio}", { numero: String(s.numero ?? ""), esercizio: String(s.esercizio ?? "") })} className="py-2 font-mono text-xs text-primary hover:underline">{nGiornale.get(s.id) ?? s.numero}/{s.esercizio}</button>{(nGiornale.get(s.id) ?? s.numero) !== s.numero ? <span className="block text-[10px] text-muted-foreground" title={tTesto("Numero d'inserimento: l'ordine in cui è stata registrata")}>{tTesto("ins. n. {numero}", { numero: String(s.numero) })}</span> : null}</> },
@@ -814,14 +818,14 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       <DettaglioScrittura dettaglio={dettaglio} nota={notaStorico} companyId={companyId} nomi={nomi} numeroGiornale={dettaglio ? nGiornale.get(dettaglio.id) : undefined}
         onClose={() => setDettaglioId(null)}
         onConto={conto => periodo.set({ vista: "mastrini", conto, anno: String(anno) })}
-        onStorno={dettaglio && !dettaglio.storno_di && !stornate.has(dettaglio.id) ? setStorno : undefined}
+        onStorno={puoScrivere && dettaglio && !dettaglio.storno_di && !stornate.has(dettaglio.id) ? setStorno : undefined}
         modificabile={!!dettaglio && scritturaProvvisoria(dettaglio, esercizio)}
-        onElimina={dettaglio && dettaglio.origine !== "storno" && scritturaProvvisoria(dettaglio, esercizio) ? setDaEliminare : undefined}
-        onRiallinea={dettaglio?.a_mano ? () => riallinea.mutate(dettaglio.id) : undefined}
-        onRettifica={dettaglio && !percheScritturaNonCorreggibile(dettaglio, stornate, esercizio) ? setRettifica : undefined} />
+        onElimina={puoScrivere && dettaglio && dettaglio.origine !== "storno" && scritturaProvvisoria(dettaglio, esercizio) ? setDaEliminare : undefined}
+        onRiallinea={puoScrivere && dettaglio?.a_mano ? () => riallinea.mutate(dettaglio.id) : undefined}
+        onRettifica={puoScrivere && dettaglio && !percheScritturaNonCorreggibile(dettaglio, stornate, esercizio) ? setRettifica : undefined} />
       <StampaDefinitiva open={definitiva} onOpenChange={setDefinitiva} companyId={companyId} anno={anno}
         onStampa={(dal, al) => setStampa(htmlLibroGiornale({ azienda: intestazioneDa(anagrafica.data), scritture: elenco, conti, dal, al, definitiva: true }))} />
-      <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
+      <NuovaScrittura key={rettifica?.id ?? "nuova"} open={puoScrivere && (nuova || !!rettifica)} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
       <StornaScrittura scrittura={storno} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
@@ -1897,6 +1901,7 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
   onApriLipe?: () => void;
 }) {
   const t = useT();
+  const puoScrivere = puoScrivereContabilita(usePermissions());
   const qc = useQueryClient();
   const isMobile = useIsMobile();
   const anagrafica = useAnagraficaAzienda();
@@ -2023,6 +2028,8 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
                       ) : vuoto ? null : !dallaLipe ? (
                         onApriLipe ? <Button size="sm" variant="outline" onClick={onApriLipe} title={t("La contabilità registra la liquidazione periodica confermata")}>{t("Conferma la LIPE")}</Button>
                           : <span className="text-xs text-muted-foreground">{t("da confermare nella LIPE")}</span>
+                      ) : !puoScrivere ? (
+                        <span className="text-xs text-muted-foreground">{t("da registrare")}</span>
                       ) : (
                         <Button size="sm" variant="outline" disabled={registra.isPending || primaInSospeso}
                           title={primaInSospeso ? t("Prima registra i periodi precedenti") : undefined}
@@ -2223,9 +2230,12 @@ interface EsitoChiusura {
  */
 function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
   const t = useT();
+  const puoScrivere = puoScrivereContabilita(usePermissions());
   const qc = useQueryClient();
   const esercizio = useEsercizio(companyId, anno);
   const chiuso = !!esercizio.data?.chiuso_il;
+  // Chi legge soltanto vede i conti di fine anno con i comandi spenti, come a esercizio chiuso.
+  const bloccato = chiuso || !puoScrivere;
   const [conferma, setConferma] = useState(false);
   const [riapri, setRiapri] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -2322,14 +2332,14 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
       <section id="fine-1" className="scroll-mt-20 space-y-2 border-t pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t("1. Ammortamenti e TFR al 31/12/{anno}", { anno })}</h3>
-          <Button size="sm" variant="outline" disabled={chiuso || !daRegistrare || registraFine.isPending} onClick={() => registraFine.mutate()}>
+          <Button size="sm" variant="outline" disabled={bloccato || !daRegistrare || registraFine.isPending} onClick={() => registraFine.mutate()}>
             {registraFine.isPending ? t("Registrazione…") : t("Registra")}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
           {t("I cespiti sono quelli del registro in Controllo di gestione: quote costanti, metà nel primo anno, fino a esaurire il costo; il fondo è la somma delle quote registrate. «Registra» scrive ammortamenti e TFR al 31/12, e li rifà se il registro cambia.")}
         </p>
-        <RegistroCespiti companyId={companyId} anno={anno} chiuso={chiuso} />
+        <RegistroCespiti companyId={companyId} anno={anno} chiuso={bloccato} />
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm font-medium">
           <span>{t("Accantonamento TFR")} {f.tfr_da_aggiornare ? <span className="text-amber-700">· {t("da aggiornare: i cedolini sono cambiati")}</span> : f.tfr_registrato ? `· ${t("registrato")}` : ""}</span>
           <span className="tabular-nums">{euro(f.tfr)}</span>
@@ -2342,7 +2352,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{t("I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.", { anno, n, attesi })}</p>
           ) : null;
         })()}
-        <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={chiuso} />
+        <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={bloccato} />
         <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) - Number(f.retribuzioni) / 13.5) > 0.02
           ? t("Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
           : t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
@@ -2350,17 +2360,17 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
 
       <section id="fine-2" className="scroll-mt-20 space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{t("2. Rimanenze finali al 31/12/{anno}", { anno })}</h3>
-        <RimanenzeFineAnno companyId={companyId} anno={anno} chiuso={chiuso} />
+        <RimanenzeFineAnno companyId={companyId} anno={anno} chiuso={bloccato} />
       </section>
 
       <section id="fine-3" className="scroll-mt-20 space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{t("3. Ratei e risconti al 31/12/{anno}", { anno })}</h3>
-        <RateiRiscontiFineAnno companyId={companyId} anno={anno} chiuso={chiuso} />
+        <RateiRiscontiFineAnno companyId={companyId} anno={anno} chiuso={bloccato} />
       </section>
 
       <section id="fine-4" className="scroll-mt-20 space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{t("4. Imposte dell'esercizio (IRES e IRAP)")}</h3>
-        <ImposteFineAnno companyId={companyId} anno={anno} chiuso={chiuso} />
+        <ImposteFineAnno companyId={companyId} anno={anno} chiuso={bloccato} />
       </section>
 
       <section id="fine-5" className="scroll-mt-20 space-y-2 rounded-xl border p-4">
@@ -2368,7 +2378,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
         {chiuso ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{t("Chiuso il {data}. Costi e ricavi sono girati sull'utile, i conti sono riaperti al 01/01/{anno}.", { data: dataIt(esercizio.data!.chiuso_il!.slice(0, 10)), anno: anno + 1 })}</span>
-            <Button size="sm" variant="outline" onClick={() => setRiapri(true)}>{t("Riapri l'esercizio")}</Button>
+            {puoScrivere && <Button size="sm" variant="outline" onClick={() => setRiapri(true)}>{t("Riapri l'esercizio")}</Button>}
           </div>
         ) : chiusura.isLoading || chiusura.isError ? (
           <FiscalQueryState loading={chiusura.isLoading} error={chiusura.isError} onRetry={() => void chiusura.refetch()} />
@@ -2380,7 +2390,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
               {chiusura.data!.apertura_gia_presente ? ` · ${t("il {anno} ha già la sua apertura (non se ne farà un'altra)", { anno: anno + 1 })}` : ""}.
             </p>
             {/* Senza «utili portati a nuovo» il risultato riaperto si somma a quello dell'anno dopo, nella stessa voce A.IX. */}
-            <ContiPerRuolo companyId={companyId} chiuso={chiuso}
+            <ContiPerRuolo companyId={companyId} chiuso={bloccato}
               ruoli={[...(chiusura.data!.conto_utile_da_scegliere ? [RUOLI_UTILE] : []), ...(chiusura.data!.conto_utili_a_nuovo === false ? [RUOLI_UTILI_A_NUOVO] : [])]} />
             {(chiusura.data!.iva_non_liquidata ?? 0) !== 0 || chiusura.data!.ammortamenti_da_registrare || chiusura.data!.tfr_da_registrare || chiusura.data!.esercizio_precedente_aperto || chiusura.data!.imposte_da_stanziare ? (
               <ul className="list-disc rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 py-2 pl-6 pr-3 text-amber-900">
@@ -2394,7 +2404,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
             <p className="text-xs text-muted-foreground">
               {t("Prima di chiudere: tutto generato dai documenti, liquidazioni IVA registrate, ammortamenti, TFR e rimanenze registrati, ratei e risconti scritti. Dopo, l'anno è bloccato: per correggere si riapre.")}
             </p>
-            <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>
+            {puoScrivere && <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>}
           </div>
         )}
       </section>
