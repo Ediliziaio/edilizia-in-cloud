@@ -17,10 +17,13 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // Select e Dialog devono condividere lo stack del focus anche in jsdom.
+    server: { deps: { inline: [/@radix-ui\/react-(select|dialog|focus-scope|dismissable-layer)\//] } },
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
+    dedupe: ["@radix-ui/react-focus-scope", "@radix-ui/react-dismissable-layer"],
     alias: { "https://esm.sh/@supabase/supabase-js@2": "@supabase/supabase-js", "https://esm.sh/pdf-lib@1.17.1": "pdf-lib",
       "https://esm.sh/fontkit@2.0.4": "fontkit", "@": path.resolve(__dirname, "./src") },
   },
