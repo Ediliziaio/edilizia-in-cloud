@@ -60,3 +60,13 @@ describe("commercial_rpc_restricted riconosce utenti e fatture", () => {
     expect(sql, file).toMatch(/public\.invoices WHERE id=ANY\(p_entities\)/);
   });
 });
+
+describe("commercial_rpc_restricted: i lavori di piattaforma senza azienda", () => {
+  // Senza utente e senza un'azienda riconoscibile, il ramo «basta una azienda configurata»
+  // fermava ogni giorno salute aziende, brief di Silvio e rapporti admin (dal 03/12/2026).
+  // Resta per l'anonimo; il sistema (service role) passa.
+  it("la condizione senza utente esclude il sistema", () => {
+    const { file, sql } = ultimaCon((s) => /IF actor IS NULL AND (NOT private\.commercial_system_writer\(\) AND )?EXISTS\(SELECT 1 FROM public\.companies c WHERE/.test(s));
+    expect(sql, file).toMatch(/IF actor IS NULL AND NOT private\.commercial_system_writer\(\) AND EXISTS/);
+  });
+});
