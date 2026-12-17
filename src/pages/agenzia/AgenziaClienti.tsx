@@ -4,7 +4,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LayoutDashboard, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AVVISO, Attesa, ConVariazione, Errore, Fascia, Esporta, FILTRO, GRAVE, Periodo, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { Attesa, ConVariazione, Errore, Fascia, Esporta, FILTRO, GRAVE, Periodo, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { DaVerificare } from "@/components/agenzia/DaVerificare";
 import { ElencoClienti, type RigaCliente } from "@/components/agenzia/ElencoClienti";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { LeadAlGiorno } from "@/components/piu-aziende/LeadAlGiorno";
@@ -16,6 +17,7 @@ import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks
 import { useSEO } from "@/hooks/useSEO";
 import { avanzamento, passoMese } from "@/lib/agenzia/lavoro";
 import { avvisiCliente, costoLeadTotale, indici, leadDiTutti, totali, type AvvisoAgenzia } from "@/lib/agenzia/riepilogo";
+import { datiInsufficienti, segnalazioniCliente, type Segnalazione } from "@/lib/agenzia/segnalazioni";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { creaCsv, giornoIso, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -59,7 +61,12 @@ export default function AgenziaClienti() {
       const misure = scheda && passoMese(dal, al) && c.livello === "completo" ? avanzamento(c, scheda, dal, al) : [];
       const fuori = misure.filter((m) => m.esito === "fuori" || m.esito === "attenzione");
       const avvisi = [...avvisiCliente(c), ...fuori.map((m) => ({ testo: `${m.titolo}: ${m.testo.charAt(0).toLowerCase()}${m.testo.slice(1)}`, grave: m.esito === "fuori", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}` }))];
-      return { ...c, scheda, avvisi, ix: indici(c), obiettivoLead: misure.find((m) => m.chiave === "lead") };
+      const daVerificare: Segnalazione[] = [...segnalazioniCliente(c), ...fuori.map((m) => ({
+        id: `${c.company_id}:obiettivo:${m.chiave}`, company_id: c.company_id, cliente: c.nome, tipo: "rendimento" as const, grave: m.esito === "fuori",
+        priorita: m.esito === "fuori" ? 300 : 120, titolo: `Obiettivo ${m.titolo.toLowerCase()}`, osservato: m.testo, confronto: null as string | null,
+        spiegazione: "Il mese non sta andando come concordato", escludere: "Mese ancora all'inizio: il dato può recuperare",
+        responsabile: "Agenzia" as const, azione: "Rivedere l'obiettivo col referente del cliente", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}`, casi: null as number | null }))];
+      return { ...c, scheda, avvisi, daVerificare, ix: indici(c), obiettivoLead: misure.find((m) => m.chiave === "lead") };
     })
       .filter((c) => (!miei || c.scheda?.referente_id === io) && `${c.nome} ${c.citta ?? ""}`.toLowerCase().includes(cerca.trim().toLowerCase()))
       .sort((a, b) => peso(b) - peso(a) || a.nome.localeCompare(b.nome, "it"));
@@ -74,7 +81,9 @@ export default function AgenziaClienti() {
   }
 
   const visibili = clienti.filter((c) => c.livello === "completo"), chiusi = clienti.filter((c) => c.livello !== "completo");
-  const daFare = clienti.flatMap((c) => c.avvisi.map((a) => ({ c, a }))).sort((x, y) => Number(y.a.grave) - Number(x.a.grave));
+  const daFare = clienti.flatMap((c) => c.daVerificare).sort((a, b) => Number(b.grave) - Number(a.grave) || b.priorita - a.priorita || a.cliente.localeCompare(b.cliente, "it"));
+  const pochiDati = datiInsufficienti(visibili);
+  const conSpesa = visibili.filter((c) => c.ix.spesa > 0).length;
   const serie = useMemo(() => leadDiTutti(data ?? []), [data]);
   const avviso = (c: RigaCliente, a: AvvisoAgenzia, testo: string, stile: string) => a.pagina.startsWith("/agenzia")
     ? <Link key={a.testo} className={stile} to={a.pagina.startsWith("/agenzia/lead") ? `${a.pagina}&periodo=${periodo}` : a.pagina}>{testo}</Link>
@@ -94,25 +103,23 @@ export default function AgenziaClienti() {
           <p className="mt-1 text-muted-foreground">Il cliente ti collega da Impostazioni → Persone → Da altre aziende, con la tua email, e ti dà i permessi di Marketing.</p>
         </div>
       ) : <>
-        <Fascia label="Numeri di tutti i clienti" title={tot.clienti === 1 ? "1 cliente" : `${formatCount(tot.clienti)} clienti`} icon={LayoutDashboard}>
+        <Fascia label="Numeri di tutti i clienti" title={`${tot.clienti === 1 ? "1 cliente" : `${formatCount(tot.clienti)} clienti`}${chiusi.length > 0 ? ` su ${formatCount(data.length)}` : ""}`} icon={LayoutDashboard}>
           <OperationalSummaryMetric label="Lead" value={<ConVariazione suScuro valore={formatCount(tot.lead)} adesso={tot.lead} prima={tot.lead_prec} />} />
           <OperationalSummaryMetric label="Appuntamenti" value={formatCount(tot.appuntamenti)} />
           <OperationalSummaryMetric label="Vendite" value={<ConVariazione suScuro valore={formatCount(tot.vendite)} adesso={tot.vendite} prima={tot.vendite_prec} />} />
           <OperationalSummaryMetric label="Venduto" value={<ConVariazione suScuro valore={tot.valore_vendite > 0 ? formatCurrency(tot.valore_vendite) : "—"} adesso={tot.valore_vendite} prima={tot.valore_vendite_prec} />} />
           <OperationalSummaryMetric label="Spesa pubblicitaria" value={ix.spesa > 0 ? formatCurrency(ix.spesa) : "—"} />
-          <OperationalSummaryMetric label="Costo per lead" value={euro(costoLeadTotale(data))} hint="Solo i clienti con spesa registrata" />
-          <OperationalSummaryMetric label="Ritorno sulla spesa" value={tot.ritorno === null ? "—" : `${tot.ritorno.toFixed(1).replace(".", ",")}×`} hint="Tutto il venduto diviso spesa" />
+          <OperationalSummaryMetric label="Costo per lead" value={euro(costoLeadTotale(data))} hint={`Su ${formatCount(conSpesa)} clienti con spesa registrata`} />
+          <OperationalSummaryMetric label="Ritorno sulla spesa" value={tot.ritorno === null ? "—" : `${tot.ritorno.toFixed(1).replace(".", ",")}×`} hint={`Venduto / spesa, su ${formatCount(conSpesa)} clienti con spesa`} />
           <OperationalSummaryMetric label="Lead senza risposta" value={formatCount(tot.ferme)} tone={tot.ferme > 0 ? "amber" : undefined} />
         </Fascia>
 
         <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4">
           <LeadAlGiorno serie={serie} />
-          <Riquadro titolo="Da guardare" conto={daFare.length ? String(daFare.length) : undefined} destra={scadute.length > 0 && <Link to="/agenzia/attivita" className={cn("py-1 text-xs font-medium underline-offset-2 hover:underline", GRAVE)}>{scadute.length === 1 ? "1 attività da fare oggi o in ritardo" : `${formatCount(scadute.length)} attività da fare oggi o in ritardo`}</Link>}>
-            {daFare.length === 0 ? <Vuoto>Niente da sistemare adesso.</Vuoto> : <ul className="max-h-48 divide-y overflow-y-auto">{daFare.map(({ c, a }) => (
-              <li key={`${c.company_id}-${a.testo}`} className="flex items-start gap-2.5 px-3 py-2 sm:px-4"><span aria-hidden="true" className={cn("mt-1.5 size-2 shrink-0 rounded-full", a.grave ? "bg-red-600" : "bg-amber-500")} />
-                <div className="min-w-0 text-left text-[13px]">{avviso(c, a, `${a.grave ? "Urgente: " : ""}${a.testo}`, cn("text-left font-medium underline-offset-2 hover:underline", a.grave ? GRAVE : AVVISO))}<p className="truncate text-xs text-muted-foreground">{c.nome}</p></div></li>
-            ))}</ul>}
-          </Riquadro>
+          <DaVerificare voci={daFare}
+            apri={(seg, testo, stile) => avviso({ company_id: seg.company_id } as RigaCliente, { testo: seg.titolo, grave: seg.grave, pagina: seg.pagina }, testo, stile)}
+            destra={scadute.length > 0 && <Link to="/agenzia/attivita" className={cn("py-1 text-xs font-medium underline-offset-2 hover:underline", GRAVE)}>{scadute.length === 1 ? "1 attività da fare oggi o in ritardo" : `${formatCount(scadute.length)} attività da fare oggi o in ritardo`}</Link>}
+            nota={pochiDati.length > 0 ? `Pochi dati per giudicare: ${pochiDati.map((c) => c.nome).join(", ")} (meno di 10 lead e nessuna spesa).` : undefined} />
         </div>
 
         <Riquadro titolo="Clienti" conto={`${visibili.length} di ${data.length}`} destra={<div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
