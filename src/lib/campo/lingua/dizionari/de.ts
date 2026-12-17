@@ -74577,5 +74577,16 @@ const dizionario: Dizionario = {
   "Inserisci una quantità positiva fino a {n}, con al massimo due decimali.": "Positive Menge bis {n}, höchstens zwei Dezimalstellen.",
   "Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.": "Offene Rechnungserfassung {importo}. Vor Zahlung Abschläge prüfen und Belege verknüpfen.",
   "Collegamento al fornitore non verificabile.": "Lieferantenverknüpfung ungeprüft.",
+  "Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.": "ITALA-Abruf nicht verbunden. Auch bei aktiviertem Download im AdE-Portal muss ein Administrator hier die USt-IdNr. verknüpfen. Ältere Rechnungen danach aus dem AdE-Verlauf abrufen.",
+  "ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.": "ITALA verbunden. Synchronisierung prüfen und fehlende Zeiträume abrufen.",
+  "Tentativo appena avviato": "Versuch gestartet",
+  "tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.": "offene Versuche. Vor Neustart letzten Versuch Ihrer Bank prüfen. Nur eindeutig überholte Versuche löschen.",
+  "Banco BPM · Controlla YouApp": "Banco BPM · YouApp prüfen",
+  "Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.": "YouApp manuell öffnen. Für Umsätze über 90 Tage kann eine zweite Freigabe nötig sein. Zum Banktab zurückkehren und Bestätigung abwarten.",
+  "Verifica automatica terminata. Controlla il collegamento prima di riprovare.": "Automatische Prüfung beendet. Vor erneutem Versuch Verbindung prüfen.",
+  "Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.": "Für den Support Uhrzeit und letzten Bildschirm angeben. Bankdaten und Codes ausblenden.",
+  "Periodo dei movimenti presenti": "Zeitraum vorhandener Umsätze",
+  "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "Von {dal} bis {al}. Der Verlauf kann Lücken enthalten.",
+  "Nessun movimento datato.": "Keine datierten Umsätze.",
 };
 export default dizionario;

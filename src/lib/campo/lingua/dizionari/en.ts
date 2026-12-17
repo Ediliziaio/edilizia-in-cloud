@@ -74577,5 +74577,16 @@ const dizionario: Dizionario = {
   "Inserisci una quantità positiva fino a {n}, con al massimo due decimali.": "Enter a positive quantity up to {n}, max two decimals.",
   "Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.": "Invoices to record {importo}. Check existing progress payments and link documents before paying.",
   "Collegamento al fornitore non verificabile.": "Cannot verify supplier link.",
+  "Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.": "ITALA retrieval is disconnected. Even if invoice downloads are enabled on the AdE portal, an administrator must link the VAT number here. Then retrieve earlier invoices from AdE history.",
+  "ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.": "ITALA connected. Check sync results and retrieve missing periods.",
+  "Tentativo appena avviato": "Attempt just started",
+  "tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.": "pending attempts. Check your bank’s latest attempt before starting another. Remove only known obsolete attempts.",
+  "Banco BPM · Controlla YouApp": "Banco BPM · Check YouApp",
+  "Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.": "Open YouApp manually. Transactions older than 90 days may require a second authorization. Return to the bank tab and wait for confirmation.",
+  "Verifica automatica terminata. Controlla il collegamento prima di riprovare.": "Automatic check finished. Check connection before retrying.",
+  "Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.": "For support, provide attempt time and last screen, hiding bank details and codes.",
+  "Periodo dei movimenti presenti": "Available transaction period",
+  "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "From {dal} to {al}. History may contain gaps.",
+  "Nessun movimento datato.": "No dated transactions.",
 };
 export default dizionario;

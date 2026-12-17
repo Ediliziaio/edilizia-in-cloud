@@ -74859,5 +74859,16 @@ const dizionario: Dizionario = {
   "Inserisci una quantità positiva fino a {n}, con al massimo due decimali.": "Sasi pozitive deri {n}, maksimumi dy shifra dhjetore.",
   "Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.": "Fatura për regjistrim {importo}. Kontrollo pagesat e situacioneve dhe lidh dokumentet para pagesës.",
   "Collegamento al fornitore non verificabile.": "Lidhja me furnitorin nuk verifikohet.",
+  "Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.": "Marrja nga ITALA nuk është lidhur. Edhe nëse shkarkimi është aktiv në AdE, administratori duhet të lidhë këtu numrin e TVSH-së. Pastaj merr faturat e vjetra nga historiku AdE.",
+  "ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.": "ITALA u lidh. Kontrollo sinkronizimin dhe merr periudhat që mungojnë.",
+  "Tentativo appena avviato": "Përpjekja sapo nisi",
+  "tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.": "përpjekje në pritje. Kontrollo të fundit të bankës para një tjetre. Hiq vetëm ato që i njeh si të tejkaluara.",
+  "Banco BPM · Controlla YouApp": "Banco BPM · Kontrollo YouApp",
+  "Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.": "Hap YouApp manualisht. Për lëvizje mbi 90 ditë mund të duhet autorizim i dytë. Kthehu te skeda bankare dhe prit konfirmimin.",
+  "Verifica automatica terminata. Controlla il collegamento prima di riprovare.": "Kontrolli automatik mbaroi. Kontrollo lidhjen para se të riprovosh.",
+  "Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.": "Për ndihmë jep orën dhe ekranin e fundit duke fshehur të dhënat dhe kodet bankare.",
+  "Periodo dei movimenti presenti": "Periudha e lëvizjeve të disponueshme",
+  "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "Nga {dal} deri {al}. Historiku mund të ketë boshllëqe.",
+  "Nessun movimento datato.": "Asnjë lëvizje me datë.",
 };
 export default dizionario;

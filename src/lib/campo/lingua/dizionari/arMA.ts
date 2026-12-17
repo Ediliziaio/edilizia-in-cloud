@@ -74577,5 +74577,16 @@ const dizionario: Dizionario = {
   "Inserisci una quantità positiva fino a {n}, con al massimo due decimali.": "كمية موجبة حتى {n} بمنزلتين عشريتين كحد أقصى.",
   "Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.": "فواتير للتسجيل بقيمة {importo}. راجع دفعات المستخلصات واربط المستندات قبل الدفع.",
   "Collegamento al fornitore non verificabile.": "تعذر التحقق من ارتباط المورد.",
+  "Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.": "استرجاع ITALA غير متصل. حتى مع تفعيل تنزيل الفواتير في بوابة AdE يجب أن يربط المسؤول رقم الضريبة هنا. استرجع بعدها الفواتير السابقة من سجل AdE.",
+  "ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.": "تم ربط ITALA. تحقق من المزامنة واسترجع الفترات الناقصة.",
+  "Tentativo appena avviato": "بدأت المحاولة للتو",
+  "tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.": "محاولات معلقة. راجع آخر محاولة للبنك قبل بدء أخرى. احذف فقط ما تأكدت من انتهاء الحاجة إليه.",
+  "Banco BPM · Controlla YouApp": "Banco BPM · تحقق من YouApp",
+  "Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.": "افتح YouApp يدويا. قد تتطلب الحركات الأقدم من 90 يوما تفويضا ثانيا. ارجع إلى تبويب البنك وانتظر التأكيد.",
+  "Verifica automatica terminata. Controlla il collegamento prima di riprovare.": "انتهى التحقق التلقائي. راجع الاتصال قبل المحاولة مجددا.",
+  "Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.": "للدعم أرسل وقت المحاولة وآخر شاشة مع إخفاء بيانات البنك والرموز.",
+  "Periodo dei movimenti presenti": "فترة الحركات المتاحة",
+  "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "من {dal} إلى {al}. قد توجد فجوات في السجل.",
+  "Nessun movimento datato.": "لا حركات بتاريخ.",
 };
 export default dizionario;

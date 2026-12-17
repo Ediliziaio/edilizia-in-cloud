@@ -74879,5 +74879,16 @@ const dizionario: Dizionario = {
   "Inserisci una quantità positiva fino a {n}, con al massimo due decimali.": "Cantitate pozitivă până la {n}, maxim două zecimale.",
   "Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.": "Facturi de înregistrat {importo}. Verifică plățile situațiilor și asociază documentele înainte de plată.",
   "Collegamento al fornitore non verificabile.": "Legătură cu furnizorul neverificabilă.",
+  "Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.": "Recuperarea ITALA nu este conectată. Chiar dacă descărcarea e activă pe portalul AdE, un administrator trebuie să asocieze aici codul TVA. Apoi recuperează facturile vechi din istoricul AdE.",
+  "ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.": "ITALA conectată. Verifică sincronizarea și recuperează perioadele lipsă.",
+  "Tentativo appena avviato": "Încercare inițiată",
+  "tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.": "încercări în așteptare. Verifică ultima încercare a băncii înainte de alta. Șterge doar încercările clar depășite.",
+  "Banco BPM · Controlla YouApp": "Banco BPM · Verifică YouApp",
+  "Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.": "Deschide manual YouApp. Pentru tranzacții mai vechi de 90 de zile poate fi necesară încă o autorizare. Revino în fila băncii și așteaptă confirmarea.",
+  "Verifica automatica terminata. Controlla il collegamento prima di riprovare.": "Verificare automată terminată. Verifică legătura înainte de a reîncerca.",
+  "Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.": "Pentru asistență indică ora și ultimul ecran, ascunzând datele și codurile bancare.",
+  "Periodo dei movimenti presenti": "Perioada tranzacțiilor disponibile",
+  "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "De la {dal} la {al}. Pot exista goluri în istoric.",
+  "Nessun movimento datato.": "Nicio tranzacție datată.",
 };
 export default dizionario;

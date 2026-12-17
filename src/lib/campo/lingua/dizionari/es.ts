@@ -74577,5 +74577,16 @@ const dizionario: Dizionario = {
   "Inserisci una quantità positiva fino a {n}, con al massimo due decimali.": "Cantidad positiva hasta {n}, máximo dos decimales.",
   "Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.": "Facturas por registrar {importo}. Revisa pagos de certificaciones y vincula documentos antes de pagar.",
   "Collegamento al fornitore non verificabile.": "Vínculo con proveedor sin verificar.",
+  "Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.": "Recuperación ITALA sin conectar. Aunque la descarga esté habilitada en AdE, un administrador debe vincular aquí el número de IVA. Luego recupera las facturas anteriores del historial de AdE.",
+  "ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.": "ITALA conectada. Comprueba la sincronización y recupera los periodos pendientes.",
+  "Tentativo appena avviato": "Intento recién iniciado",
+  "tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.": "intentos pendientes. Revisa el último de tu banco antes de iniciar otro. Elimina solo los que identifiques como obsoletos.",
+  "Banco BPM · Controlla YouApp": "Banco BPM · Revisa YouApp",
+  "Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.": "Abre YouApp manualmente. Los movimientos de más de 90 días pueden requerir otra autorización. Vuelve a la pestaña del banco y espera la confirmación.",
+  "Verifica automatica terminata. Controlla il collegamento prima di riprovare.": "Comprobación automática finalizada. Revisa la conexión antes de reintentar.",
+  "Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.": "Para soporte, indica la hora y la última pantalla ocultando datos y códigos bancarios.",
+  "Periodo dei movimenti presenti": "Periodo de movimientos disponibles",
+  "Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.": "Del {dal} al {al}. Puede haber lagunas en el historial.",
+  "Nessun movimento datato.": "Sin movimientos fechados.",
 };
 export default dizionario;
