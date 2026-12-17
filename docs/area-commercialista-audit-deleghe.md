@@ -147,11 +147,44 @@ Legenda delle fonti:
 - Verificato: una prova unitaria della precedenza, due prove della pagina (il titolare toglie la banca col motivo e la revisione la mostra non applicabile; un collaboratore legge ma non cambia), anteprima con dati inventati.
 - Da verificare: le funzioni vere dopo l'applicazione, con un collaboratore che deve ricevere 42501.
 
+**Report per il titolare (17/12, seguito):**
+- `/commercialista/report?cliente=…&periodo=…` (menu Clienti → «Report al titolare», e dalla scheda del cliente). È una pagina da stampare o salvare in PDF, per un cliente e un mese o trimestre.
+- In testa ci sono:
+  - lo studio, con il logo solo se configurato (`brand_logo_url`);
+  - il cliente e il periodo;
+  - «Dati letti il …» e la copertura dei dati: controlli conclusi su cinque, controlli riaperti, fatture ricevute da contabilizzare, revisione chiusa o no. Il riepilogo è «Completi» o «Da completare».
+- Numeri:
+  - Fatturato e acquisti: imponibile con le note di credito sottratte, confrontato con lo stesso periodo dell'anno prima. L'IVA e il totale dei documenti stanno a parte. Si usano le stesse regole di `studio_cliente_andamento` (data del documento; bozze, scarti e annullate esclusi), senza formule nuove.
+  - Una variazione su base zero è «non calcolabile».
+  - Crediti e debiti scaduti per fascia di ritardo (fino a 30, 31-60, 61-90, oltre 90 giorni), sul residuo aperto alla data di oggi.
+  - Ogni numero ha il suo link «Fonte» alla pagina dell'azienda, e c'è un «Dettaglio per mese».
+- Non ci sono, e la pagina lo dice: incassi e pagamenti del periodo, liquidità con la previsione a 30/60/90 giorni, margini delle commesse e scostamenti dal budget. Lo studio non li legge da qui; i link portano a Tesoreria e Controllo di gestione. Per aggiungerli servono funzioni dello studio che riusino le definizioni canoniche del gestionale (`bank_*`, `cg_*`), non formule locali. La «prova numerica» del §8 (margine di commessa) va fatta lì.
+- Le tre criticità:
+  - La pagina le propone dai numeri, dalla più grave: crediti scaduti (pesano di più quelli oltre 90 giorni), documenti attesi dall'impresa, fatturato in calo del 20% o più, acquisti oltre il fatturato, fatture da contabilizzare, movimenti bancari da abbinare.
+  - Ognuna ha il motivo in cifre, un'azione, chi se ne occupa (l'impresa, lo studio o un collega) ed entro quando.
+  - Lo studio le riscrive, le toglie o ne aggiunge una scritta a mano; al massimo tre.
+  - Ciò che non è stato letto non diventa una criticità né uno zero.
+- Il commento dello studio, «Salva bozza» (con controllo della revisione, 40001 se un collega ha salvato nel frattempo) e «Segna come consegnato». Una modifica dopo la consegna riporta il report in bozza.
+- I numeri non si salvano: si rileggono ogni volta, così il report non diventa una copia vecchia.
+- Il lettore vede il report senza comandi.
+- Finché le funzioni nuove non ci sono, il report si prepara e si stampa senza salvarlo, e gli scaduti mostrano solo il totale («senza fasce di ritardo»).
+- SQL: `docs/sql-proposte/20291217130000_studio_report_titolare.sql`, **non applicato**. Contiene:
+  - la tabella `studio_report`, chiusa a tutti;
+  - `studio_report_cliente`, `studio_report_salva` (al massimo tre criticità, titolo e motivo obbligatori, responsabile valido nello studio) e `studio_report_consegnato`;
+  - `studio_cliente_scaduti_fasce`.
+  Tutte hanno REVOKE da PUBLIC/anon e GRANT ad authenticated; la prova è in testa al file.
+- Verificato:
+  - 7 prove della logica (trimestre e anno prima, non calcolabile, fasce, copertura, ordine delle criticità, niente criticità da dati non letti);
+  - 3 prove della pagina (proposte e salvataggio con gli argomenti esatti, consegna alla revisione e motivo obbligatorio, lettore e funzioni assenti);
+  - anteprima con dati inventati su computer (salvataggio e consegna) e telefono (375 px, nessuno scorrimento laterale).
+- Da verificare: le funzioni vere dopo l'applicazione; la stampa vera su A4 (provata solo la pagina a schermo).
+- Non fatto: la condivisione dentro l'app con l'impresa. Servono una pagina nel gestionale del cliente che mostri il report consegnato e il controllo dei diritti di chi lo apre (titolare o chi ha i permessi su contabilità). Oggi lo studio lo stampa o lo salva in PDF e lo manda lui.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
 - nella revisione: lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
-- il report per il titolare;
+- nel report per il titolare: incassi, liquidità e margini (servono letture dello studio sulle definizioni canoniche) e la consegna dentro l'app all'impresa;
 - l'onboarding;
 - il programma partner;
 - il pilota.
@@ -188,4 +221,4 @@ Legenda delle fonti:
    - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
 3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
 4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
-5. `20291217110000_studio_movimenti_da_riconciliare.sql` e poi `20291217120000_studio_revisione_mese.sql` (entrambi dopo `20291216180000_area_studio_commercialista.sql`).
+5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).

@@ -27,6 +27,7 @@ const numeriFinti = (i: number, dal: string, controllo: string): R => {
     : controllo === "registri_iva" ? { lipe_confermate: i === 0 ? 1 : 0, lipe_inviate: 0 } : {};
 };
 // Bagni Modello è forfettario e senza dipendenti: F24 fuori dall'incarico.
+const report = new Map<string, R>();
 const perimetro: R[] = [{ company_id: "az-4", controllo: "f24", motivo: "Forfettario senza dipendenti: gli F24 li prepara il consulente del lavoro", deciso_da: "Giulia Conti", deciso_il: "2026-09-02T10:00:00Z" }];
 const revisione = new Map<string, R>([
   ["az-0|documenti_ricevuti", { stato: "attesa_impresa", assegnato_a: "c2", motivo: "Mancano due fatture del fornitore di ponteggi", sollecitato_il: `${dalScorso}T09:00:00Z` }],
@@ -90,6 +91,19 @@ export const areaStudioFinta: Record<string, (a: Record<string, string>) => unkn
     chiusure.set(`${a.p_azienda}|${a.p_dal}|${a.p_al}`, { stato: a.p_stato, controlli: a.p_controlli, nota: a.p_nota.trim() || null, revisione, fotografia: chiusa ? { ...controlli(i, a.p_dal), emesse: controlli(i, a.p_dal).emesse - (i === 2 ? 1 : 0) } : null, chiusa_da: chiusa ? nomeDi("demo") : null, chiusa_il: chiusa ? new Date().toISOString() : null });
     return revisione;
   },
+  // Report al titolare: nessuno salvato all'inizio.
+  studio_report_cliente: (a) => { const r = report.get(`${a.p_azienda}|${a.p_dal}|${a.p_al}`); return r ? [{ ...r }] : []; },
+  studio_report_salva: (a) => {
+    const k = `${a.p_azienda}|${a.p_dal}|${a.p_al}`, ora = report.get(k);
+    if ((ora?.revisione ?? 0) !== Number(a.p_revisione)) throw { code: "40001", message: "Un collega ha appena salvato questo report: ricarica e riprova." };
+    report.set(k, { stato: "bozza", commento: a.p_commento.trim() || null, criticita: a.p_criticita, revisione: Number(ora?.revisione ?? 0) + 1, aggiornato_da: nomeDi("demo"), aggiornato_il: new Date().toISOString(), consegnato_da: null, consegnato_il: null });
+    return Number(ora?.revisione ?? 0) + 1;
+  },
+  studio_report_consegnato: (a) => { const r = report.get(`${a.p_azienda}|${a.p_dal}|${a.p_al}`)!; Object.assign(r, { stato: "consegnato", consegnato_da: nomeDi("demo"), consegnato_il: new Date().toISOString() }); return null; },
+  studio_cliente_scaduti_fasce: (a) => a.p_azienda !== "az-0" ? [] : [
+    // Gli stessi scaduti di studio_cliente_scaduti, divisi per ritardo.
+    { verso: "entrata", fascia: "31_60", quante: 3, residuo: 22400 }, { verso: "uscita", fascia: "1_30", quante: 1, residuo: 4100 },
+  ],
   studio_cliente_andamento: (a) => Array.from({ length: 24 }, (_, i) => {
     const k = Number(a.p_azienda.slice(3)) + 1, anno = Number(a.p_anno) - (i < 12 ? 1 : 0), m = i % 12, mese = `${anno}-${String(m + 1).padStart(2, "0")}-01`;
     const v = mese > iso(new Date()) || k === 5 ? 0 : Math.round((14000 + 9000 * Math.sin(i * 1.3 + k) + i * 400) / k * 100) / 100, r = Math.round(v * (0.45 + 0.2 * Math.cos(i)) * 100) / 100;

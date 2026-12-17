@@ -256,6 +256,7 @@ const AccountantOverview = lazy(() => import("@/pages/accountant/AccountantOverv
 const AccountantClient = lazy(() => import("@/pages/accountant/AccountantClient"));
 const AccountantDeadlines = lazy(() => import("@/pages/accountant/AccountantDeadlines"));
 const AccountantClosings = lazy(() => import("@/pages/accountant/AccountantClosings"));
+const AccountantReport = lazy(() => import("@/pages/accountant/AccountantReport"));
 const AccountantExports = lazy(() => import("@/pages/accountant/AccountantExports"));
 const AgenziaLayout = lazy(() => import("@/pages/agenzia/AgenziaLayout"));
 const AgenziaClienti = lazy(() => import("@/pages/agenzia/AgenziaClienti"));
@@ -883,6 +884,7 @@ const Gestionale = () => (
                 <Route path="clienti/:companyId" element={<AccountantClient />} />
                 <Route path="scadenzario" element={<AccountantDeadlines />} />
                 <Route path="chiusure" element={<AccountantClosings />} />
+                <Route path="report" element={<AccountantReport />} />
                 <Route path="esportazioni" element={<AccountantExports />} />
                 <Route path="inbox" element={<AccountantInbox />} />
                 <Route path="richieste" element={<AccountantRequests />} />

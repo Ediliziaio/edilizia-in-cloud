@@ -14,6 +14,7 @@ import AccountantSettings from "@/pages/accountant/AccountantSettings";
 import AccountantClient from "@/pages/accountant/AccountantClient";
 import AccountantDeadlines from "@/pages/accountant/AccountantDeadlines";
 import AccountantClosings from "@/pages/accountant/AccountantClosings";
+import AccountantReport from "@/pages/accountant/AccountantReport";
 import AccountantExports from "@/pages/accountant/AccountantExports";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { Toaster } from "sonner";
@@ -42,6 +43,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="profilo" element={<AccountantSettings />} />
           <Route path="scadenzario" element={<AccountantDeadlines />} />
           <Route path="chiusure" element={<AccountantClosings />} />
+          <Route path="report" element={<AccountantReport />} />
           <Route path="esportazioni" element={<AccountantExports />} />
           <Route path="*" element={<p>Pagina fuori dall’anteprima.</p>} />
         </Route>

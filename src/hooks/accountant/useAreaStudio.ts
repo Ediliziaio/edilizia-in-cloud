@@ -13,6 +13,7 @@ import type { RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import type { RigaBancaStudio } from "@/lib/commercialista/oggiStudio";
 import type { RigaPerimetro, RigaRevisione } from "@/lib/commercialista/revisioneMese";
 import type { MeseCliente, RigaScaduto } from "@/lib/commercialista/schedaCliente";
+import type { ReportSalvato, RigaFascia } from "@/lib/commercialista/reportTitolare";
 
 async function chiama<T>(nome: string, argomenti: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(nome as never, argomenti as never);
@@ -79,6 +80,16 @@ export function useMovimentiDaRiconciliare(al?: string) {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
+/** Il report salvato per un cliente e periodo, e i crediti e debiti scaduti per fascia (proposta 20291217130000). */
+export function useReportCliente(azienda: string | undefined, dal: string, al: string) {
+  const q = useLettura<ReportSalvato>("studio_report_cliente", { p_azienda: azienda, p_dal: dal, p_al: al }, !!azienda);
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+export function useScadutiFasce(azienda: string | undefined) {
+  const q = useLettura<RigaFascia>("studio_cliente_scaduti_fasce", { p_azienda: azienda }, !!azienda);
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+
 /** I controlli fuori incarico di ogni cliente (proposta in docs/sql-proposte/20291217120000). */
 export function usePerimetroClienti() {
   const q = useLettura<RigaPerimetro>("studio_perimetro_clienti", {});
@@ -96,7 +107,7 @@ export const useAndamentoCliente = (azienda: string | undefined, anno: number) =
 export const useScadutiCliente = (azienda: string | undefined) => useLettura<RigaScaduto>("studio_cliente_scaduti", { p_azienda: azienda }, !!azienda);
 
 /** Una scrittura dello studio: rilegge le pagine dell'area e dice a parole cosa non è andato. */
-export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata" | "studio_perimetro_cliente") {
+export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata" | "studio_perimetro_cliente" | "studio_report_salva" | "studio_report_consegnato") {
   const qc = useQueryClient();
   const { data: firm } = useAccountantFirm();
   return useMutation({
