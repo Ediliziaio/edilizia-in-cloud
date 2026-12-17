@@ -26,7 +26,7 @@ describe("percorso per canale", () => {
 });
 
 describe("panoramica con 100 clienti (§10)", () => {
-  const clienti: ClienteAgenzia[] = Array.from({ length: 100 }, (_, i) => ({
+  const clienti: ClienteAgenzia[] = Array.from({ length: 100 }, (_, i): ClienteAgenzia => ({
     company_id: `c${i}`, nome: `Cliente ${i}`, logo_url: null, citta: null, propria: false, livello: "completo",
     lead: i % 7 === 0 ? 0 : 20 + (i % 40), lead_prec: 30, lead_meta: 20, lead_google: 5, lead_sito: 3, lead_altri: 2, opportunita: 10, lavorate: 8, ferme: i % 9, ore_primo_contatto: i % 50,
     appuntamenti: i % 12, vendite: i % 4, vendite_prec: 2, valore_vendite: 1000 * (i % 4), valore_vendite_prec: 2000, trattative_aperte: i % 5,
