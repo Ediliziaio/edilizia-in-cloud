@@ -140,8 +140,10 @@ it("numeri ed elenco reggono se le assegnazioni non ci sono", async () => {
 it("il cruscotto mostra un trattino, non zero, quando una lettura non risponde", async () => {
   finto.risposte.studio_quadro_clienti = Object.assign(new Error("x"), { code: "42501" });
   apri("/commercialista");
-  expect(await screen.findByRole("link", { name: /^1?2 ?Scadenze entro 7 giorni$/ })).toBeTruthy();
-  expect(await screen.findByRole("link", { name: /^— ?Clienti con urgenze$/ })).toBeTruthy();
+  // «Oggi»: le scadenze si leggono, i documenti no. Il loro numero è un trattino e l'elenco lo dice.
+  expect(await screen.findByRole("button", { name: /^— ?aziende ?Documenti da verificare · non letto$/ })).toBeTruthy();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a leggere «Documenti da verificare»: l’elenco qui sotto è senza.");
+  expect(screen.getByRole("button", { name: /^\d+ ?aziend[ae] ?Attività scadute/ })).toBeTruthy();
 });
 
 it("dall'elenco si cambia chi segue un solo cliente, senza toccare gli altri", async () => {

@@ -92,9 +92,16 @@ Legenda delle fonti:
 - **Difetto trovato e corretto:** la funzione scriveva il registro in `actor_user_id`, `entity_type`, `entity_id`, colonne che `accountant_audit_log` non ha (ha `user_id`, `resource_type`, `resource_id`). L'insert falliva in un `try` muto: nessuna revoca, sospensione o riattivazione è mai stata registrata. Ora scrive le colonne giuste con stato e livello prima/dopo, e un errore del registro finisce nei log.
 - Verificato: test della scheda (16), facoltà per livello (2 prove), anteprima con dati inventati su computer e telefono. Da verificare: la funzione vera, che parte col primo push su main.
 
+**Cruscotto «Oggi» (17/12, seguito):**
+- In cima a `/commercialista`, una riga per ogni azienda che chiede attenzione: stato (Urgente, Da verificare, Attesa impresa), perché è qui, prossima azione con il link che apre le righe giuste (scadenzario filtrato sul cliente e sul ritardo, documenti dentro l'azienda, chiusura del cliente, proposte in attesa).
+- Quattro riquadri: attività scadute, documenti da verificare, periodi cambiati dopo la chiusura, proposte in attesa dell'impresa. Ognuno dice quante aziende e quante operazioni, e un clic filtra l'elenco. Ogni operazione sta in una sola categoria: nessun doppio conteggio (`aziendeOggi`, `contaOggi`, 4 prove).
+- Se una lettura non risponde, il suo riquadro mostra «—» e un avviso dice cosa manca, con «Riprova»: mai uno zero falso.
+- Non c'è: i movimenti bancari da riconciliare, che il portale dello studio oggi non legge (servirebbe una funzione nuova sul server).
+- Il riquadro «Da sistemare dai clienti» e i quattro contatori di prima sono confluiti in «Oggi».
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
-- il cruscotto «Oggi» e «Portafoglio» con le viste salvate;
+- il «Portafoglio» con le viste salvate e i movimenti bancari in «Oggi»;
 - la revisione mensile;
 - il report per il titolare;
 - l'onboarding;
