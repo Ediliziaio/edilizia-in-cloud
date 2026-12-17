@@ -45,6 +45,8 @@ export function righeDelPeriodo(
     return CATEGORIE.flatMap((c) =>
       d.righe.filter((r) => r.categoria === c.valore).map((r) => ({
         descrizione: descrizioneRiga(r),
+        categoriaRendiconto: r.categoria,
+        ...(perGiorno && (d.testata.descrizione_lavori?.trim() || d.testata.note?.trim()) ? { lavorazione: [d.testata.descrizione_lavori?.trim(), d.testata.note?.trim()].filter(Boolean).join("\n") } : {}),
         unita: r.unita,
         quantita: r.quantita,
         prezzo: r.prezzo_unitario,
@@ -81,35 +83,54 @@ export async function preparaRendicontoPeriodo(
   companyId: string,
   orderId: string,
   rendiconti: RendicontoGiornaliero[],
+  mensile = false,
+  cliente?: string,
 ): Promise<DocumentoOperativo> {
   const utili = rendiconti.filter((r) => r.stato !== "annullato" && r.righe > 0)
     .sort((a, b) => a.data.localeCompare(b.data) || a.numero - b.numero);
   if (!utili.length) throw new Error("Nessun rendiconto con righe da stampare.");
 
-  const dettagli = await Promise.all(utili.map((r) => leggiRendiconto(r.id)));
+  const ordini = [...new Set(utili.map(r=>r.order_id))];
+  if (!ordini.includes(orderId) || (ordini.length > 1 && (!cliente || !mensile))) throw new Error("Selezione non valida");
+  const dettagli: DettaglioRendiconto[] = [];
+  for (let i=0; i<utili.length; i+=6) {
+    dettagli.push(...await Promise.all(utili.slice(i,i+6).map(r => leggiRendiconto(r.id))));
+  }
+  if (dettagli.some(({testata: t, righe},i) => t.order_id !== utili[i].order_id || t.numero !== utili[i].numero || t.stato !== utili[i].stato || t.data !== utili[i].data || !righe.length))
+    throw new Error("Rendiconti modificati. Aggiorna la pagina.");
 
   const [destinatario, ordine, iva, raggruppamento] = await Promise.all([
     leggiDestinatarioRapporto(companyId, orderId),
-    supabase.from("orders").select("order_code").eq("id", orderId).maybeSingle(),
-    ivaDellaCommessa(orderId),
-    raggruppamentoDelModello(companyId),
+    supabase.from("orders").select("id,order_code,description,customer_id").in("id", ordini).eq("company_id", companyId).is("deleted_at",null),
+    ivaDellaCommessa(orderId, ordini.length > 1),
+    mensile ? "giorno" as const : raggruppamentoDelModello(companyId),
   ]);
-  const righe = righeDelPeriodo(dettagli, raggruppamento);
+  if (ordine.error || ordine.data.length !== ordini.length || (cliente && ordine.data.some(o=>o.customer_id !== cliente)))
+    throw new Error("Commessa o committente non disponibile");
+  for (const id of ordini) {
+    if (id !== orderId && JSON.stringify(await ivaDellaCommessa(id, true)) !== JSON.stringify(iva))
+      throw new Error("Regimi IVA diversi. Stampa per commessa.");
+  }
+  const titoli = new Map(ordine.data.map(o=>[o.id,[o.order_code,o.description?.slice(0,70)].filter(Boolean).join(" · ")]));
+  const righe = ordini.length === 1 ? righeDelPeriodo(dettagli, raggruppamento) :
+    dettagli.flatMap(d => righeDelPeriodo([d]).map(r=>({...r,
+      gruppo:r.gruppo+" · C"+(ordini.indexOf(d.testata.order_id)+1)+" · "+(titoli.get(d.testata.order_id)||"Commessa")
+    })));
   const bozza = utili.some((r) => r.stato === "bozza");
   const tutteLeRighe = dettagli.flatMap((d) => d.righe);
   const lavori = dettagli.map((d) => d.testata.descrizione_lavori?.trim()).filter(Boolean);
   const comune = {
-    numero: `${utili[0].numero}-${utili[utili.length - 1].numero}`,
+    numero: ordini.length > 1 || utili.length > 6 ? String(utili.length)+" interventi" : utili.map(r=>r.numero).join(", "),
     data: utili[utili.length - 1].data,
     destinatario,
-    commessa: (ordine.data as { order_code: string | null } | null)?.order_code ?? null,
+    commessa: ordini.length > 1 ? ordini.length+" commesse" : titoli.get(orderId) || null,
     periodo: periodoInParole(utili.map((r) => r.data)),
     ...iva,
     note: lavori.join("\n") || null,
     ...(bozza ? { bozza: true } : {}),
   };
   // Tutti trasporti: il modello PDF dei trasporti, con carico, scarico, km, mezzo e DDT in colonna.
-  if (soloTrasporti(tutteLeRighe)) {
+  if (ordini.length === 1 && soloTrasporti(tutteLeRighe)) {
     return {
       ...comune,
       tipo: "trasporti",
@@ -121,6 +142,7 @@ export async function preparaRendicontoPeriodo(
   return {
     ...comune,
     tipo: "economia",
+    note: mensile || raggruppamento === "giorno" ? null : comune.note,
     // Personalizzabile sotto «Rendiconto di periodo», non sotto «Lavori in economia» (M3/M7).
     modelloPdf: "rendiconto_periodo",
     rendicontoGiornaliero: true,

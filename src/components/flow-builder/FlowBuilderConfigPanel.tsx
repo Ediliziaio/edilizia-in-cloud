@@ -357,6 +357,7 @@ export function FlowBuilderConfigPanel({
               è finito in produzione senza testo: qui si parte da un modello. */}
           {!isSpecialized && schema.some((f) => f.id === "messaggio") && (
             <TemplateMessaggioPicker
+              interna={itemId === "notifica_interna"}
               config={nodeData}
               onPatch={handlePatch}
               triggerItemId={triggerItemId}
@@ -491,6 +492,7 @@ function CustomChangedPicker({companyId,objectType,value,onChange}:{companyId?:s
 // una variabile che il motore non sa risolvere — quella non dà errore, lascia
 // un buco nel messaggio e nessuno se ne accorge.
 function TemplateMessaggioPicker({
+  interna,
   config,
   onPatch,
   triggerItemId,
@@ -499,6 +501,7 @@ function TemplateMessaggioPicker({
   config: Record<string, any>;
   onPatch: (patch: Record<string, any>) => void;
   triggerItemId?: string;
+  interna: boolean;
   haOggetto: boolean;
 }) {
   const tr = useT();
@@ -520,6 +523,11 @@ function TemplateMessaggioPicker({
 
   return (
     <div className="space-y-2 rounded-lg border border-dashed bg-muted/40 p-3">
+      {interna && triggerItemId === "fattura_scaduta" && <div className="grid gap-1">
+        <p className="text-xs">Per ricevere solo avvisi nel gestionale, scegli la campanella e verifica gli utenti del team.</p>
+        <button type="button" className="text-left text-sm text-primary underline" aria-pressed={config.tipo==="app"}
+          onClick={()=>onPatch({tipo:"app"})}>{config.tipo==="app" ? "Campanella attiva" : "Usa solo la campanella"}</button>
+      </div>}
       <Label className="text-xs font-medium">{tr("Parti da un modello")}</Label>
       <Select value="" onValueChange={applica}>
         <SelectTrigger className="h-9">

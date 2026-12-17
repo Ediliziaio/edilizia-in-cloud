@@ -8,7 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { unisciDocumenti } from "@/lib/orders/pdfMultiplo";
 
-type Riga = { id: string; label: string; pdf_url?: string | null };
+import type { RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
+type Riga = { rendiconto?: RendicontoGiornaliero & {committente_id?:string|null}; id: string; label: string; pdf_url?: string | null };
 
 export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"; righe: Riga[] }) {
   const t = useT();
@@ -17,6 +18,10 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
   const [ids, scegli] = useState<string[]>([]);
   const [passo, avanzamento] = useState(0);
   const [errore, segnala] = useState("");
+  const [formato, setFormato] = useState("commessa");
+  const compatto = formato !== "singoli";
+  const gruppo = (doc: NonNullable<Riga["rendiconto"]>) =>
+    (formato === "cliente" && doc.committente_id ? "cliente:"+doc.committente_id : doc.order_id) + "/" + doc.data.slice(0,7);
   const [persona, filtra] = useState("");
   const azienda = effectiveCompany?.id;
   const persone = useQuery({
@@ -51,6 +56,8 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
   const insieme = new Set(ids);
   const visibili = persona ? righe.filter(r => persone.data?.get(persona)?.documenti.has(r.id)) : righe;
   const scelte = visibili.filter(r => insieme.has(r.id));
+  const totGruppi = tipo === "rendiconti" && compatto && scelte.every(r => r.rendiconto)
+    ? new Set(scelte.map(r => gruppo(r.rendiconto!))).size : scelte.length;
   const tutti = visibili.length > 0 && scelte.length === visibili.length;
   const nome = tipo === "rapportini" ? t("Rapportini") : t("Rendiconti");
   const genera = async (stampa: boolean) => {
@@ -63,7 +70,25 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
     const mappa = new Map(scelte.map(r => [r.id, r]));
     let corrente = "";
     try {
-      const file = await unisciDocumenti([...mappa.keys()], async id => {
+      const gruppi = new Map<string, NonNullable<Riga["rendiconto"]>[]>();
+      if (tipo === "rendiconti" && compatto && scelte.every(r => r.rendiconto)) {
+        for (const { rendiconto: doc } of mappa.values()) {
+          if (!doc) throw new Error();
+          const key = gruppo(doc);
+          const lista = gruppi.get(key) ?? [];
+          lista.push(doc);
+          gruppi.set(key, lista);
+        }
+      }
+      const file = await unisciDocumenti(gruppi.size ? [...gruppi.keys()] : [...mappa.keys()], async id => {
+        const lista = gruppi.get(id);
+        if (lista) {
+          if (!attivo.current) throw new Error();
+          corrente = mappa.get(lista[0].id)!.label;
+          const { preparaRendicontoPeriodo } = await import("@/lib/documentiOperativi/preparaRendicontoPeriodo");
+          const { generaPdfOperativo } = await import("@/lib/documentiOperativi/pdf");
+          return generaPdfOperativo(await preparaRendicontoPeriodo(effectiveCompany.id, lista[0].order_id, lista, true, formato === "cliente" ? lista[0].committente_id ?? undefined : undefined), effectiveCompany);
+        }
         if (!attivo.current) throw new Error();
         const r = mappa.get(id)!;
         corrente = r.label;
@@ -92,8 +117,9 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
         a.download = tipo + ".pdf";
         a.click();
       }
-    } catch {
+    } catch (error) {
       tab?.close();
+      if (error instanceof Error && error.message.startsWith("Regimi IVA diversi")) return segnala(error.message);
       segnala(corrente + " · " + t("PDF non disponibile, riprova."));
     } finally { avanzamento(0); }
   };
@@ -102,6 +128,19 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
     <DialogContent className="max-w-xl">
       <DialogTitle>{nome} · PDF</DialogTitle>
       <DialogDescription>{scelte.length}/{visibili.length}</DialogDescription>
+      {tipo === "rendiconti" && righe.every(r => r.rendiconto) && <label className="flex items-center gap-2 text-sm">
+        Formato
+        <select className="min-w-0 flex-1 rounded border p-2" disabled={!!passo} value={formato} onChange={e=>setFormato(e.target.value)}>
+          <option value="commessa">Riepilogo mensile per commessa</option>
+          <option value="cliente">Riepilogo mensile per committente</option>
+          <option value="singoli">Rendiconti singoli</option>
+        </select>
+      </label>}
+      {tipo === "rendiconti" && scelte.length > 0 && scelte.every(r => r.rendiconto) && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {totGruppi} {totGruppi === 1 ? "sezione" : "sezioni"} · {scelte.filter(r => r.rendiconto?.stato === "bozza").length} bozze · {scelte.reduce((sum,r) => sum + r.rendiconto!.senza_prezzo,0)} voci senza prezzo
+        </p>
+      )}
       <fieldset disabled={!!passo}>
         {tipo === "rendiconti" && persone.isError && <p role="alert">{t("Persona")} · {t("non disponibile, riprova")}</p>}
         {tipo === "rendiconti" && !!persone.data?.size && <select aria-label={t("Persona")} className="mb-1 w-full rounded-md border p-2 text-sm"
@@ -120,7 +159,7 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
       </fieldset>
       {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        {passo > 0 && <span role="status">{passo}/{scelte.length}</span>}
+        {passo > 0 && <span role="status">{passo}/{totGruppi}</span>}
         <Button type="button" disabled={!!passo || !scelte.length} variant="outline" onClick={() => void genera(true)}>{t("Apri PDF per la stampa")}</Button>
         <Button type="button" disabled={!!passo || !scelte.length} onClick={() => void genera(false)}>{t("Scarica PDF")}</Button>
       </div>

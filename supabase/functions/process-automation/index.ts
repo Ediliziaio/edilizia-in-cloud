@@ -1,3 +1,4 @@
+import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../_shared/operationsApprovals.ts";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../_shared/operationsAutomationPolicy.ts";
 import {executeCommercialPlatformEmail} from "../_shared/commercialPlatformEmail.ts";
@@ -2578,7 +2579,30 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       // email / notifica in-app / SMS, con messaggio personalizzabile con le
       // variabili del contatto che ha attivato il flusso.
       const tipo = String(ncfg.tipo || "email");
-      const { data: notifContact } = await supabase
+      const scaduta = sourceType === "invoice" && pPayload.giorni_scaduta != null && !isPlatformCtx;
+      let dettaglio = "";
+      if (scaduta) {
+        const {data: fattura,error} = await supabase.from("invoices")
+          .select("id,invoice_number,status,document_type,due_date,total,paid_amount,client_company_name,client_email")
+          .eq("company_id",companyId).eq("id",entityId).is("deleted_at",null).maybeSingle();
+        if (error) return {success:false,error:"Verifica fattura non disponibile"};
+        const oggi = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Rome"}).format(new Date());
+        const [rate, note] = await Promise.all([
+          supabase.from("scadenze_saldi_operativi").select("amount,paid_amount,status,due_date,piano_nc_da_verificare")
+            .eq("company_id",companyId).eq("invoice_id",entityId).eq("direction","entrata").eq("is_previsionale",false),
+          supabase.from("invoices").select("total").eq("company_id",companyId).eq("credited_invoice_id",entityId)
+            .in("document_type",["credit_note","nota_credito","TD04","TD08"]).is("deleted_at",null)
+            .not("status","in","(draft,bozza,cancelled,canceled,annullata,rejected)")
+        ]);
+        if (rate.error || note.error) return {success:false,error:"Impossibile verificare rate e note di credito"};
+        const avviso = fattura && avvisoScadenza(fattura,oggi,rate.data??[],(note.data??[]).map((n:{total:number})=>n.total));
+        if (!avviso) return {success:true,output:{skipped:"fattura non più scaduta o non disponibile"}};
+        pPayload["contatto.full_name"] = avviso.cliente;
+        pPayload["contatto.email"] = avviso.email;
+        pPayload["contatto.phone"] = "";
+        dettaglio = avviso.riepilogo;
+      }
+      const { data: notifContact } = scaduta ? {data:null} : await supabase
         .from("marketing_contacts")
         .select("*")
         .eq("id", entityId)
@@ -2590,7 +2614,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         // «Ciao {{contatto.first_name}},» col nome vuoto: niente «Ciao ,».
         return senzaSpazioPrimaDellaVirgola(rv(withContact));
       };
-      const messaggio = (await resolveNotifText(ncfg.messaggio || ncfg.testo)).trim();
+      const testoNotifica = (await resolveNotifText(ncfg.messaggio || ncfg.testo)).trim();
+      const messaggio = dettaglio ? [dettaglio, testoNotifica.split("\n").filter(r=>!/^\s*(Telefono|Email):\s*$/i.test(r)).join("\n").trim()].filter(Boolean).join("\n\n") : testoNotifica;
       if (!messaggio) return { success: false, error: "Nessun messaggio configurato" };
       // Oggetto di ripiego: "Notifica automazione" non dice ne' cosa e' successo
       // ne' a chi, e in casella e' indistinguibile da qualsiasi altra. Col nome

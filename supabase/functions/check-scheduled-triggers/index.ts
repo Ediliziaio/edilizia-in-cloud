@@ -1,3 +1,4 @@
+import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, secureHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess, requireInternalSecret } from "../_shared/auth.ts";
@@ -540,13 +541,15 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
             const { data: overdue, error: overdueError } = await supabase
               .from("invoices")
-              .select("id, invoice_number, total, client_company_name, client_email, due_date, status")
+              .select("id, invoice_number, total, paid_amount, document_type, client_company_name, client_email, due_date, status")
+              .is("deleted_at", null)
               .eq("company_id", flow.company_id)
               .not("due_date", "is", null)
               .lte("due_date", cutoffStr);
             if (overdueError) throw overdueError;
 
             for (const inv of overdue || []) {
+              if (!avvisoScadenza(inv, scheduledRomeDate())) continue;
               const st = String(inv.status || "").toLowerCase();
               if (["paid", "pagata", "cancelled", "canceled", "annullata", "draft", "bozza", "credited"].includes(st)) continue;
               const giorniScaduta = Math.max(0, Math.floor((Date.now() - new Date(inv.due_date).getTime()) / 86400000));

@@ -11,6 +11,7 @@ import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
+import { SpostaRendiconto } from "./SpostaRendiconto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,6 +81,7 @@ export default function RendicontiAzienda() {
   /** «Cosa è fatturato e cosa no» si guarda su tutto: il periodo filtra solo l'Elenco, e non si tocca
    *  `rap_periodo`, che è dei Rapportini. */
   const intervallo = vista === "elenco" ? intervalloScelto : { da: null, a: null };
+  const [sposta, setSposta] = useState<RendicontoAzienda | null>(null);
   const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
 
   const lettura = useQuery({
@@ -94,9 +96,14 @@ export default function RendicontiAzienda() {
 
   const opzioniCantieri = useMemo(() => {
     const m = new Map<string, string>();
-    for (const r of righe) m.set(r.order_id, r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome);
-    return [{ value: "", label: tr("Cantieri") }, ...[...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "it"))];
-  }, [righe, tr]);
+    const n = new Map<string, number>();
+    for (const r of righe) {
+      if (filtri.committente && chiaveCommittente(r) !== filtri.committente) continue;
+      n.set(r.order_id, (n.get(r.order_id) ?? 0) + 1);
+      m.set(r.order_id, r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome);
+    }
+    return [{ value: "", label: tr("Cantieri") }, ...[...m].map(([value, label]) => ({ value, label: label + " (" + n.get(value) + ")" })).sort((a, b) => a.label.localeCompare(b.label, "it"))];
+  }, [righe, tr, filtri.committente]);
   const opzioniCommittenti = useMemo(() => {
     const m = new Map<string, string>();
     for (const r of righe) m.set(chiaveCommittente(r), r.committente_nome);
@@ -125,7 +132,7 @@ export default function RendicontiAzienda() {
     { chiave: "fatturazione", titolo: tr("Fatturazione"), classe: "w-40 max-lg:hidden" },
     { chiave: "totale", titolo: tr("Totale"), valore: (r) => r.totale, destra: true, classe: "w-24" },
     { chiave: "stato", titolo: tr("Stato"), valore: (r) => r.stato, classe: "w-20" },
-    { chiave: "pdf", titolo: tr("PDF"), ultima: true, destra: true, classe: "w-16" },
+    { chiave: "pdf", titolo: tr("Azioni"), ultima: true, destra: true, classe: "w-32" },
   ]);
 
   if (!canViewOrderAmounts) {
@@ -168,6 +175,7 @@ export default function RendicontiAzienda() {
 
   return (
     <div className="space-y-3">
+      {companyId && sposta && canEditOrders && <SpostaRendiconto key={companyId + sposta.id} companyId={companyId} documento={sposta} chiudi={() => setSposta(null)} />}
       {/* Stessa testata dei rapportini: titolo, periodo e mese, «Scrivi rendiconto» e nel «⋯» «Crea dai rapportini». */}
       <TestataScheda
         titolo={tr("Rendiconti")}
@@ -225,7 +233,7 @@ export default function RendicontiAzienda() {
                 <Input value={filtri.cerca} onChange={(e) => setFiltri((f) => ({ ...f, cerca: e.target.value }))} placeholder={tr("Cerca nei rendiconti")} aria-label={tr("Cerca nei rendiconti")} className="h-8 w-full pl-8 text-xs" />
               </div>
               <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri((f) => ({ ...f, cantiere: v }))} options={opzioniCantieri} className="h-8 w-36 text-xs max-sm:flex-1" />
-              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri((f) => ({ ...f, committente: v }))} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
+              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri((f) => ({ ...f, committente: v, cantiere: !v || righe.some(r => r.order_id === f.cantiere && chiaveCommittente(r) === v) ? f.cantiere : "" }))} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
               <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri((f) => ({ ...f, stato: v as FiltriRendicontiAzienda["stato"] }))} className={cn(TENDINA_STATO_BARRA, "w-32 max-sm:flex-1")}
                 options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Bozza") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
               <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri((f) => ({ ...f, tipo: v as FiltriRendicontiAzienda["tipo"] }))} className="h-8 w-32 text-xs max-sm:flex-1"
@@ -236,7 +244,7 @@ export default function RendicontiAzienda() {
               <SceltaColonne colonne={tab.scelta} compatto />
               </div>}
               {vista === "elenco" && <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" righe={tab.ordina(filtrati).filter(r => r.stato !== "annullato" && r.righe > 0).map(r => ({
-                id: r.id, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
+                id: r.id, rendiconto: r, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
               }))} />}
               <div role="group" aria-label={tr("Dividi i rendiconti")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
                 {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")]] as const).map(([id, etichetta]) => (
@@ -305,7 +313,9 @@ export default function RendicontiAzienda() {
                           <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("rounded border px-1.5 text-[10px]", COLORE[r.stato])}>{nomeStato[r.stato]}</span></td>
                             ),
                             pdf: (
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right">{r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-7 px-2 text-xs" />}</td>
+                          <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                            {canEditOrders && r.stato !== "annullato" && <button type="button" className="mr-2 text-xs text-primary underline" onClick={e => { e.stopPropagation(); setSposta(r); }}>Sposta</button>}
+                            {r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-7 px-2 text-xs" />}</td>
                             ),
                           })}
                         </tr>
