@@ -15,6 +15,7 @@ import AgenziaObiettivi from "@/pages/agenzia/AgenziaObiettivi";
 import AgenziaReport from "@/pages/agenzia/AgenziaReport";
 import AgenziaReportSalvato from "@/pages/agenzia/AgenziaReportSalvato";
 import AgenziaAttivita from "@/pages/agenzia/AgenziaAttivita";
+import AgenziaPercorso from "@/pages/agenzia/AgenziaPercorso";
 import { Toaster } from "sonner";
 
 createRoot(document.getElementById("root")!).render(
@@ -32,6 +33,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="lead" element={<AgenziaLead />} />
           <Route path="campagne" element={<AgenziaCampagne />} />
           <Route path="commerciale" element={<AgenziaCommerciale />} />
+          <Route path="percorso" element={<AgenziaPercorso />} />
           <Route path="collegamenti" element={<AgenziaCollegamenti />} />
           <Route path="obiettivi" element={<AgenziaObiettivi />} />
           <Route path="report" element={<AgenziaReport />} />

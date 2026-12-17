@@ -61,7 +61,10 @@ export function percentuale(r: Rapporto, cifre = 0): string {
 
 export function euroKpi(r: Rapporto): string {
   if (r.valore === null) return r.motivo ? TESTO_ND[r.motivo] : "n.d.";
-  return r.valore.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: r.valore >= 100 ? 0 : 2 });
+  // it-IT non separa le migliaia sotto 10.000 («1000 €»): il punto si mette a mano.
+  const cifre = r.valore >= 100 ? 0 : 2;
+  const [intera, decimali] = r.valore.toFixed(cifre).split(".");
+  return `${intera.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${decimali ? `,${decimali}` : ""} €`;
 }
 
 export function volte(r: Rapporto): string {
@@ -156,3 +159,35 @@ export const DIZIONARIO_KPI: Record<string, VoceKpi> = {
   conversione: { nome: "Conversione lead → cliente", formula: "Lead unici con almeno una vendita / lead unici acquisiti nel periodo (coorte)", origine: "CRM", periodo: "Data di arrivo del lead; la vendita può arrivare dopo", esclusioni: "Coorti non ancora mature: il numero può solo salire" },
   primoContatto: { nome: "Tempo al primo contatto", formula: "Ore dall'arrivo del lead alla prima azione umana registrata (chiamata, messaggio, cambio fase)", origine: "Attività del CRM", periodo: "Lead arrivati nel periodo", esclusioni: "Messaggi automatici. I lead senza ancora un tentativo si contano a parte" },
 };
+
+// ─── Percorso di un cliente (RPC agenzia_percorso) ────────────────────────
+export type ModoPercorso = "coorte" | "periodo";
+export const FINESTRE = [30, 60, 90, 180] as const;
+
+export interface RigaPercorso {
+  chiave: string | null; campagna: string; canale: string | null; spesa: number | null;
+  lead: number; contattati: number; fissati: number; svolti: number; senza_esito: number;
+  preventivi: number; ordini: number; clienti: number; valore_ordini: number; vinte: number; valore_vinte: number;
+}
+export interface DatiPercorso {
+  modo: ModoPercorso; finestra: number; osservato_il: string; lead: number; maturi: number | null; ordini_scollegati: number; righe: RigaPercorso[];
+}
+
+/**
+ * Una riga del database come percorso. Spesa assente = nessuna spesa (0): i costi unitari
+ * diventano «n.d. · nessuna spesa registrata», non zero. Validi e qualificati non sono
+ * registrati in modo uniforme e restano non noti.
+ */
+export function percorsoDaRiga(r: RigaPercorso): Percorso & { clienti: number } {
+  return { spesa: Number(r.spesa ?? 0), lead: r.lead, validi: null, contattati: r.contattati, qualificati: null, fissati: r.fissati, svolti: r.svolti,
+    preventivi: r.preventivi, ordini: r.ordini, valore: Number(r.valore_ordini), clienti: r.clienti };
+}
+
+/** Conversione lead → cliente sulle persone (lead con almeno un ordine), non sugli ordini. */
+export const conversioneClienti = (p: { clienti: number; lead: number | null }) => rapporto(p.clienti, p.lead);
+
+/** I passi in fila, ognuno sul precedente, per vedere dove si perde. */
+export function passi(p: Percorso): { nome: string; n: number | null; sulPrima: Rapporto | null }[] {
+  const fila: [string, number | null | undefined][] = [["Lead", p.lead], ["Contattati", p.contattati], ["Appuntamento fissato", p.fissati], ["Appuntamento svolto", p.svolti], ["Preventivo", p.preventivi]];
+  return fila.map(([nome, n], i) => ({ nome, n: n ?? null, sulPrima: i === 0 ? null : rapporto(n ?? null, fila[i - 1][1] ?? null) }));
+}

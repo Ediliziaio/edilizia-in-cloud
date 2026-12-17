@@ -12,6 +12,7 @@ Stato del ramo `claude/area-agenzia-9b4768`. Distingue ciò che è **implementat
 | **Da verificare oggi** (3 priorità per esteso + tutte, con osservato, confronto, causa possibile, cosa escludere, responsabile, azione) | `lib/agenzia/segnalazioni.ts`, `components/agenzia/DaVerificare.tsx` | implementato oggi, 7 test |
 | **Dizionario KPI** con base «12 su 40 · 30%», n.d. motivato, somme e non medie di tassi | `lib/agenzia/kpi.ts` | implementato oggi, 14 test compreso il collaudo §11 |
 | Copertura dei totali («su N clienti con spesa», «X clienti su Y») | `AgenziaClienti.tsx` | implementato oggi |
+| **Dal lead all'ordine** per campagna: «Esito dei lead acquisiti» (coorte, finestra 30/60/90/180 giorni, maturità dichiarata) e «Attività del periodo»; dove si perde passo per passo; ordini non collegati dichiarati | `pages/agenzia/AgenziaPercorso.tsx`, RPC `agenzia_percorso` | pagina pronta; **SQL `docs/sql-proposte/20291216172000_agenzia_percorso.sql` non applicato**. Corpo provato in sola lettura su un'azienda vera (settembre: 66 lead, 61 contattati) |
 | Lead di tutti i clienti, campagne, commerciale (venditori, fasi, motivi di perdita), collegamenti, obiettivi, report salvati, attività ripetute, marchio dell'agenzia | pagine `Agenzia*.tsx`, RPC `agenzia_*` | codice pronto; **SQL `20291216171000` non ancora applicato** (manca la conferma in produzione) |
 | Ingresso nel cliente | `hooks/agenzia/useApriCliente.ts` (switch multi-azienda verificato) | implementato |
 | Portale partner (link, referenze, commissioni, payout) | `routes/portalRoutes.tsx`, `pages/partner/*` | esistente, non toccato |
@@ -54,10 +55,11 @@ con la spesa contata una volta per campagna e giorno (`mkt_spesa_inserzione`, li
    (Marketing, Contatti). Serve una tabella `agenzia_deleghe` (azienda, agenzia, ambiti, account,
    pipeline, scadenza) gestita dall'azienda in Impostazioni → «Agenzie marketing», con revoca.
    Va prima documentato con il titolare: tocca permessi di tutte le aziende.
-2. **Esito dei lead acquisiti** (coorte con finestra 30/60/90/180 giorni) accanto all'attività del
-   periodo: richiede una RPC nuova sopra `agenzia_lead_stato` e `orders` via preventivo/opportunità.
-3. **Percorso a otto passi** per campagna (validi, contattati, qualificati, fissati, svolti,
-   preventivi, ordini, valore): il calcolo lato client è pronto (`kpi.ts`), manca la RPC che lo dà.
+2. ~~Esito dei lead acquisiti e percorso per campagna~~: fatto (`agenzia_percorso`), da applicare.
+   Restano fuori «validi» e «qualificati», che il CRM non registra in modo uniforme: servirà una
+   mappatura delle fasi per pipeline (§6 del master prompt) prima di stimarli.
+3. **Ordini non collegati**: in produzione 850 ordini su 1.020 dell'ultimo anno non hanno né
+   opportunità né preventivo. Finché restano così, il costo per ordine vale solo per chi collega.
 4. **Banner «Stai lavorando per X come Y»** con «Torna al portafoglio» quando si entra nel cliente.
 5. Report pianificati e PDF con anteprima coi diritti del destinatario (oggi: report salvati a mano).
 6. Prove di carico con 5/25/100 aziende simulate.

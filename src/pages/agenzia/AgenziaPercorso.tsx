@@ -1,0 +1,141 @@
+/**
+ * /agenzia/percorso — dal lead all'ordine per un cliente, campagna per campagna.
+ * Due letture sempre dichiarate: «Esito dei lead acquisiti» (coorte con finestra) e «Attività del periodo».
+ */
+import { useMemo } from "react";
+import { Route as IconaPercorso } from "lucide-react";
+import { Attesa, Errore, Esporta, FILTRO, Fascia, NessunCliente, Periodo, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
+import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
+import { useClienteScelto } from "@/hooks/agenzia/useClienteScelto";
+import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
+import { usePercorso } from "@/hooks/agenzia/useLavoroAgenzia";
+import { useSEO } from "@/hooks/useSEO";
+import {
+  FINESTRE, conversioneClienti, euroKpi, indiciPercorso, passi, percentuale, percorsoDaRiga, rapporto, sommaPercorsi, testoPercentuale, volte,
+  type ModoPercorso, type Rapporto, type RigaPercorso,
+} from "@/lib/agenzia/kpi";
+import { formatCount, formatCurrency } from "@/lib/formatters";
+import { creaCsv, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
+import { cn } from "@/lib/utils";
+
+const CANALE: Record<string, string> = { meta: "Meta", google: "Google", sito: "Sito", altro: "Altro" };
+const euro = (v: number) => (v > 0 ? formatCurrency(v) : "—");
+
+/** Una percentuale con la sua base sotto: «30%» e «12 su 40». */
+function Quota({ r }: { r: Rapporto }) {
+  return <span title={testoPercentuale(r)} className="inline-flex flex-col items-start leading-tight lg:items-end">
+    <span>{percentuale(r)}</span>
+    <span className="text-[11px] font-normal text-muted-foreground">{r.valore === null ? testoPercentuale(r).replace("n.d. · ", "") : `${formatCount(r.numeratore ?? 0)} su ${formatCount(r.denominatore ?? 0)}`}</span>
+  </span>;
+}
+
+type Riga = RigaPercorso & { id: string };
+
+export default function AgenziaPercorso() {
+  useSEO({ title: "Percorso dal lead all'ordine", noindex: true });
+  const { leggi, cambia } = useFiltriUrl();
+  const { aziende } = useClienteScelto();
+  const periodo = leggiPeriodo(leggi("periodo"));
+  const { dal, al } = intervalloPeriodo(periodo);
+  const modo: ModoPercorso = leggi("lettura") === "periodo" ? "periodo" : "coorte";
+  const finestra = FINESTRE.find((f) => String(f) === leggi("finestra")) ?? 90;
+  const azienda = leggi("cliente") || aziende[0]?.id || "";
+  const { data, error, isPending, refetch } = usePercorso(azienda, dal, al, modo, finestra);
+
+  const righe: Riga[] = useMemo(() => (data?.righe ?? []).map((r, i) => ({ ...r, id: r.chiave ?? `senza-${i}` })), [data]);
+  const totale = useMemo(() => {
+    const { totale: t } = sommaPercorsi(righe.map(percorsoDaRiga));
+    return { ...t, clienti: righe.reduce((s, r) => s + r.clienti, 0) };
+  }, [righe]);
+  const ix = indiciPercorso(totale);
+  const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0);
+  const vinte = righe.reduce((s, r) => s + r.vinte, 0), valoreVinte = righe.reduce((s, r) => s + Number(r.valore_vinte), 0);
+
+  const colonne: Colonna<Riga>[] = [
+    { titolo: "Campagna", posto: "testa", classe: "min-w-56", ordina: (r) => r.campagna, cella: (r) => <div className="min-w-0"><p className="break-words font-semibold">{r.campagna}</p>
+      <p className="text-xs text-muted-foreground">{r.canale ? CANALE[r.canale] ?? r.canale : "Origine non nota"}{r.senza_esito > 0 && <> · {formatCount(r.senza_esito)} appuntamenti senza esito</>}</p></div> },
+    { titolo: "Spesa", numero: true, ordina: (r) => Number(r.spesa ?? 0) || null, cella: (r) => euro(Number(r.spesa ?? 0)) },
+    { titolo: "Lead", numero: true, ordina: (r) => r.lead, cella: (r) => formatCount(r.lead) },
+    { titolo: "Contattati", numero: true, ordina: (r) => r.contattati, cella: (r) => <Quota r={rapporto(r.contattati, r.lead)} /> },
+    { titolo: "Svolti", numero: true, ordina: (r) => r.svolti, cella: (r) => <Quota r={rapporto(r.svolti, r.fissati)} /> },
+    { titolo: "Preventivi", numero: true, ordina: (r) => r.preventivi, cella: (r) => <Quota r={indiciPercorso(percorsoDaRiga(r)).preventivoDopoSvolto} /> },
+    { titolo: "Ordini", numero: true, ordina: (r) => r.ordini, cella: (r) => formatCount(r.ordini) },
+    { titolo: "Valore ordini", numero: true, ordina: (r) => Number(r.valore_ordini) || null, cella: (r) => euro(Number(r.valore_ordini)) },
+    { titolo: "Costo per lead", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).cpl.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).cpl).replace("n.d. · nessuna spesa registrata", "—") },
+    { titolo: "Costo per svolto", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).costoSvolto.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).costoSvolto).replace(/^n\.d\..*$/, "—") },
+    { titolo: "Costo per ordine", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).costoOrdine.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).costoOrdine).replace(/^n\.d\..*$/, "—") },
+    { titolo: "Lead → cliente", numero: true, ordina: (r) => conversioneClienti(r).valore, cella: (r) => <Quota r={conversioneClienti(r)} /> },
+    { titolo: "Ritorno", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).ritorno.valore, cella: (r) => volte(indiciPercorso(percorsoDaRiga(r)).ritorno).replace(/^n\.d\..*$/, "—") },
+  ];
+
+  function esporta() {
+    scaricaCsv(`percorso-${modo}-${dal}-${al}.csv`, creaCsv(
+      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte"],
+      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte]),
+    ));
+  }
+
+  const nomeCliente = aziende.find((a) => a.id === azienda)?.nome;
+  return (
+    <div className="space-y-3 lg:space-y-4">
+      <Testata titolo="Dal lead all'ordine" azioni={<Esporta disabled={righe.length === 0} onClick={esporta} />} />
+      <div className="flex flex-wrap items-center gap-2">
+        {aziende.length > 0 && <select aria-label="Cliente" className={cn(FILTRO, "max-sm:w-full")} value={azienda} onChange={(e) => cambia({ cliente: e.target.value })}>{aziende.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select>}
+        <Periodo periodo={periodo} dal={dal} al={al} onChange={(p) => cambia({ periodo: p })} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Pillole etichetta="Lettura" scelta={modo === "periodo" ? "periodo" : ""} onChange={(v) => cambia({ lettura: v })}
+          voci={[{ value: "", label: "Esito dei lead acquisiti" }, { value: "periodo", label: "Attività del periodo" }]} />
+        {modo === "coorte" && <select aria-label="Finestra di osservazione" className={FILTRO} value={finestra} onChange={(e) => cambia({ finestra: e.target.value === "90" ? "" : e.target.value })}>
+          {FINESTRE.map((f) => <option key={f} value={f}>Seguiti per {f} giorni</option>)}</select>}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {modo === "coorte"
+          ? `I lead arrivati nel periodo, seguiti ognuno per ${finestra} giorni dal suo arrivo, anche oltre la fine del periodo. È la lettura giusta per confrontare le campagne.`
+          : "Ogni passo contato nel giorno in cui è successo, anche per lead arrivati prima: dice cosa è successo nel periodo, non cosa hanno prodotto le campagne."}
+      </p>
+
+      {aziende.length === 0 ? <NessunCliente /> : error ? <Errore errore={error} riprova={refetch} /> : isPending ? <Attesa>Calcolo del percorso…</Attesa> : !data ? null : <>
+        <Fascia label={nomeCliente ?? "Cliente"} title={modo === "coorte" ? `${formatCount(data.lead)} lead acquisiti` : "Attività del periodo"} icon={IconaPercorso}>
+          <OperationalSummaryMetric label="Spesa" value={totale.spesa ? formatCurrency(totale.spesa) : "—"} />
+          <OperationalSummaryMetric label="Costo per lead" value={euroKpi(ix.cpl)} hint="Spesa / lead del CRM, non il dato di Meta o Google" />
+          <OperationalSummaryMetric label="Appuntamenti svolti" value={formatCount(totale.svolti ?? 0)} hint={`Costo per svolto ${euroKpi(ix.costoSvolto)}`} />
+          <OperationalSummaryMetric label="Ordini" value={formatCount(totale.ordini ?? 0)} hint={`Costo per ordine ${euroKpi(ix.costoOrdine)}`} />
+          <OperationalSummaryMetric label="Valore ordini" value={totale.valore ? formatCurrency(totale.valore) : "—"} hint={`Ritorno ${volte(ix.ritorno)}`} />
+          <OperationalSummaryMetric label="Lead → cliente" value={percentuale(conversioneClienti(totale))} hint={testoPercentuale(conversioneClienti(totale))} />
+          <OperationalSummaryMetric label="Opportunità vinte" value={formatCount(vinte)} hint={valoreVinte ? formatCurrency(valoreVinte) : "Valore delle opportunità, non ordini"} />
+        </Fascia>
+
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
+          <Riquadro titolo="Dove si perde" nota="Ogni passo è sui lead del passo prima: una persona conta una volta, anche con più appuntamenti o revisioni dello stesso preventivo.">
+            <ol className="divide-y">{passi(totale).map((p) => {
+              const q = p.sulPrima?.valore ?? null;
+              return <li key={p.nome} className="flex items-center gap-3 px-3 py-2 text-[13px] sm:px-4">
+                <span className="min-w-0 flex-1">{p.nome}</span>
+                <span className="w-16 text-right font-semibold tabular-nums">{p.n === null ? "n.d." : formatCount(p.n)}</span>
+                <span className={cn("w-32 text-right text-xs tabular-nums", q !== null && q < 0.3 ? "font-medium text-red-700 dark:text-red-300" : "text-muted-foreground")}>{p.sulPrima ? testoPercentuale(p.sulPrima) : ""}</span>
+              </li>;
+            })}</ol>
+          </Riquadro>
+          <Riquadro titolo="Affidabilità dei numeri">
+            <ul className="space-y-1.5 p-3 text-xs sm:px-4">
+              <li>Osservato il {new Date(data.osservato_il).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}, fuso Europe/Rome.</li>
+              {modo === "coorte" && data.maturi !== null && <li className={data.maturi < data.lead ? "font-medium text-amber-800 dark:text-amber-300" : undefined}>
+                {data.maturi === data.lead ? `Coorte matura: tutti i ${formatCount(data.lead)} lead hanno finito i ${finestra} giorni.` : `Coorte non ancora matura: ${formatCount(data.maturi)} lead su ${formatCount(data.lead)} hanno finito i ${finestra} giorni. Ordini e preventivi possono ancora salire: non spostare budget su questi numeri.`}</li>}
+              {senzaEsito > 0 && <li>{formatCount(senzaEsito)} appuntamenti passati senza esito registrato: non sono assenze, ma abbassano gli «svolti».</li>}
+              {data.ordini_scollegati > 0 && <li className="font-medium text-amber-800 dark:text-amber-300">{formatCount(data.ordini_scollegati)} ordini del periodo non sono collegati né a un'opportunità né a un preventivo: non si possono attribuire a nessuna campagna e qui non compaiono.</li>}
+              <li>Validi e qualificati non sono registrati in modo uniforme nel CRM: non vengono stimati.</li>
+              <li>Il valore è quello degli ordini confermati (non bozze), non fatturato né incassato. Le opportunità vinte sono contate a parte.</li>
+            </ul>
+          </Riquadro>
+        </div>
+
+        <Riquadro titolo="Per campagna" conto={String(righe.length)}>
+          {righe.length === 0 ? <Vuoto>Nessun lead e nessuna spesa nel periodo.</Vuoto> : <Elenco etichetta="Percorso per campagna" righe={righe} colonne={colonne} chiave={(r) => r.id} />}
+        </Riquadro>
+      </>}
+    </div>
+  );
+}

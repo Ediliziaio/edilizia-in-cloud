@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import type { Collegamento, DatiCommerciale } from "@/lib/agenzia/commerciale";
+import type { DatiPercorso, ModoPercorso } from "@/lib/agenzia/kpi";
 import type { AttivitaAgenzia, CampagnaClienti, DatiReport, Marchio, PaginaLead, PersonaAgenzia, ReportSalvato, SchedaCliente } from "@/lib/agenzia/lavoro";
 
 // Le funzioni agenzia_* non sono ancora nei tipi generati dal database.
@@ -59,3 +60,5 @@ export function useScriviAgenzia() {
   }
   return { scrivi, inCorso: m.isPending };
 }
+export const usePercorso = (azienda: string, dal: string, al: string, modo: ModoPercorso, finestra: number) =>
+  useLettura<DatiPercorso>([azienda, dal, al, modo, finestra], "agenzia_percorso", { p_azienda: azienda, p_dal: dal, p_al: al, p_modo: modo, p_finestra: finestra }, { attivo: !!azienda, tieni: true });
