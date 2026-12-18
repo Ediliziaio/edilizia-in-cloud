@@ -1,0 +1,276 @@
+import { useState, lazy, Suspense } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAllHrProfili } from "@/hooks/useOrganigramma";
+import { supabase } from "@/integrations/supabase/client";
+import { readAllPages } from "@/lib/personale/readAllPages";
+import { formatCurrency } from "@/lib/formatters";
+import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
+import { toast } from "sonner";
+const Sheet = lazy(() =>
+  import("@/components/hr/HrProfiloSheet").then((m) => ({
+    default: m.HrProfiloSheet,
+  })),
+);
+type Doc = {
+  id: string;
+  nome_letto: string | null;
+  mese: number;
+  anno: number;
+  hr_profilo_id: string | null;
+  employee_id: string | null;
+  cedolino_id: string | null;
+  dati: unknown;
+};
+const eur = (n: number) => formatCurrency(n / 100);
+function netto(d: Doc) {
+  const v = (d.dati as { netto?: unknown } | null)?.netto;
+  return typeof v === "number" && Number.isFinite(v)
+    ? Math.round(v * 100)
+    : null;
+}
+export function ScartoPaghe({
+  company,
+  anno,
+  mese,
+  netti,
+  diagnosi,
+  pdf,
+}: {
+  company: string;
+  anno: number;
+  mese: number;
+  netti: number;
+  diagnosi?: { totale: number; mancanti: number };
+  pdf?: number;
+}) {
+  const q = useQuery({
+    queryKey: ["paghe-scarto", company, anno, mese],
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      readAllPages<Doc>((from, to) =>
+        supabase
+          .from("hr_paghe_documenti")
+          .select(
+            "id,nome_letto,mese,anno,hr_profilo_id,employee_id,cedolino_id,dati",
+          )
+          .eq("company_id", company)
+          .eq("anno", anno)
+          .eq("mese", mese)
+          .eq("tipo", "cedolino")
+          .is("sostituito_da", null)
+          .order("id")
+          .range(from, to)
+          .abortSignal(signal)
+          .overrideTypes<Doc[], { merge: false }>(),
+      ),
+  });
+  if (q.isError)
+    return <p role="alert">Confronto con i documenti non disponibile.</p>;
+  if (!q.data) return <p>Verifico i documenti del mese…</p>;
+  const extra = q.data.filter((d) => !d.cedolino_id);
+  if (!extra.length) return null;
+  const sum = extra.reduce((n, d) => n + (netto(d) ?? 0), 0);
+  const ok = extra.every((d) => netto(d) !== null);
+  const diff = pdf === undefined ? undefined : pdf - netti - sum;
+  return (
+    <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+      <strong>
+        {q.data.length} buste in archivio · {extra.length} senza cedolino
+        collegato
+      </strong>
+      {diagnosi && (
+        <p>
+          {diagnosi.totale} cedolini emessi o pagati ·{" "}
+          {diagnosi.totale - diagnosi.mancanti} con scadenza ·{" "}
+          {diagnosi.mancanti} senza scadenza
+        </p>
+      )}
+      {extra.map((d) => (
+        <p key={d.id}>
+          {d.nome_letto ||
+            (d.hr_profilo_id
+              ? "Profilo associato"
+              : "Persona da identificare")}{" "}
+          · {netto(d) == null ? "Netto da leggere" : eur(netto(d)!)}
+        </p>
+      ))}
+      {ok && (
+        <p>
+          Simulazione dei netti · {eur(netti)} + {eur(sum)} ={" "}
+          <b>{eur(netti + sum)}</b>
+          {diff === undefined
+            ? null
+            : diff === 0
+              ? " · Lo scarto con il PDF è interamente spiegato."
+              : " · Differenza residua " + eur(diff)}
+        </p>
+      )}
+      <p className="text-xs">
+        Verifica originali e possibili duplicati in Cedolini. La simulazione non
+        aggiunge scadenze né scritture.
+      </p>
+    </section>
+  );
+}
+export function BusteSospese({
+  docs,
+  company,
+  edit,
+}: {
+  docs: Doc[];
+  company: string;
+  edit: boolean;
+}) {
+  return (
+    <section className="space-y-2 border rounded-lg p-3 bg-amber-50 text-amber-950 text-sm">
+      <strong>Buste senza cedolino collegato · {docs.length}</strong>
+      <p>
+        Verifica il PDF prima di associare il profilo. L’associazione resta
+        interna e non pubblica il documento, non registra paghe e non genera
+        scadenze.
+      </p>
+      {docs.map((d) => (
+        <div
+          key={d.id}
+          className="border-t py-2 flex flex-wrap gap-3 items-center"
+        >
+          <span>
+            {d.mese}/{d.anno} · {d.nome_letto || "Busta paga"} ·{" "}
+            {netto(d) == null ? "Netto da leggere" : eur(netto(d)!)}
+          </span>
+          <button
+            type="button"
+            className="underline"
+            onClick={() =>
+              void apriDocumentoPaghe(d.id).catch(() =>
+                toast.error("PDF non disponibile"),
+              )
+            }
+          >
+            Apri PDF
+          </button>
+          {d.employee_id || d.hr_profilo_id ? (
+            "Profilo associato · verifica la registrazione"
+          ) : edit ? (
+            <Associa company={company} d={d} />
+          ) : (
+            "Da associare"
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+function Associa({ company, d }: { company: string; d: Doc }) {
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <Scelta company={company} d={d} />
+  ) : (
+    <button
+      type="button"
+      className="text-primary underline"
+      onClick={() => setOpen(true)}
+    >
+      Associa profilo
+    </button>
+  );
+}
+function Scelta({ company, d }: { company: string; d: Doc }) {
+  const [id, set] = useState(""),
+    [busy, B] = useState(false),
+    [newP, N] = useState(false);
+  const { data: profili = [], refetch, isError } = useAllHrProfili();
+  const scelto = profili.find((p) => p.id === id);
+  const client = useQueryClient();
+  async function save() {
+    if (
+      busy ||
+      !id ||
+      !window.confirm(
+        "Associa solo in archivio alla persona selezionata? Controlla prima il codice fiscale sul PDF.",
+      )
+    )
+      return;
+    B(true);
+    try {
+      const { error } = await supabase.rpc(
+        "paghe_associa_archivio" as never,
+        { p_company: company, p_documento: d.id, p_profilo: id } as never,
+      );
+      if (error) throw error;
+      toast.success(
+        "Profilo associato in archivio. Verifica gli importi prima di registrare.",
+      );
+    } catch (e) {
+      toast.error((e as Error).message || "Associazione non riuscita");
+    } finally {
+      await Promise.all(
+        ["paghe-documenti", "paghe-scarto", "paghe-profili-nomi"].map((k) =>
+          client.invalidateQueries({ queryKey: [k, company] }),
+        ),
+      );
+      B(false);
+    }
+  }
+  return (
+    <>
+      <select
+        aria-label="Profilo della busta"
+        disabled={busy}
+        className="max-w-full border rounded p-2"
+        value={id}
+        onChange={(e) => set(e.target.value)}
+      >
+        <option value="">
+          {isError ? "Profili non disponibili" : "Scegli il profilo"}
+        </option>
+        {profili.map((p) => (
+          <option disabled={!p.employee_id} key={p.id} value={p.id}>
+            {p.cognome} {p.nome}
+            {!p.employee_id ? " · manca anagrafica" : ""}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={
+          busy ||
+          !scelto?.codice_fiscale?.trim() ||
+          !scelto.employee_id ||
+          isError
+        }
+        className="text-primary disabled:opacity-50"
+        onClick={save}
+      >
+        Conferma associazione
+      </button>
+      <button
+        type="button"
+        disabled={busy || isError}
+        className="underline"
+        onClick={() => N(true)}
+      >
+        {scelto ? "Modifica profilo" : "Nuovo profilo"}
+      </button>
+      {scelto && !scelto.codice_fiscale?.trim() && (
+        <span>
+          Codice fiscale assente. Verificalo sul PDF e completa il profilo
+          esistente.
+        </span>
+      )}
+      {newP && (
+        <Suspense fallback="Caricamento…">
+          <Sheet
+            open
+            profilo={scelto ?? null}
+            allProfili={profili}
+            onOpenChange={(v) => {
+              N(v);
+              if (!v) void refetch();
+            }}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}

@@ -1,4 +1,5 @@
 import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
+import { BusteSospese } from "@/components/personale/BusteSospese";
 import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
 import { useState } from "react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
@@ -34,6 +35,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Un documento ricavato dal PDF del consulente (hr_paghe_documenti). */
 interface DocumentoPaghe {
+  dati?:unknown;
   id: string;
   tipo: TipoDocumentoPaghe;
   per_dipendente: boolean;
@@ -130,7 +132,7 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany,userRoles } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const permissions = usePermissions();
@@ -158,7 +160,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_paghe_documenti" as never)
-        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto")
+        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati")
         .eq("company_id", companyId!)
         .eq("anno", parseInt(filterYear))
         .is("sostituito_da", null)
@@ -498,6 +500,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const selezione = pagina.flatMap(r => r.docs)
     .filter(d => d.per_dipendente && d.hr_profilo_id && !d.pubblicato_at && d.caricamento_id);
   const daPubblicare = selezione.length;
+  const sospese=documenti.filter(d=>d.tipo==="cedolino"&&!d.cedolino_id&&(filterMese==="tutti"||d.mese===Number(filterMese))).map(d=>({...d,anno:d.anno??Number(filterYear),mese:d.mese??0,employee_id:d.employee_id??null,hr_profilo_id:d.hr_profilo_id??null,cedolino_id:d.cedolino_id,dati:d.dati,nome_letto:d.nome_letto??null}));
   const documentiAziendaVisibili = documentiAzienda.filter((d) => filterMese === "tutti" || d.mese === Number(filterMese));
 
   // Render gated DOPO tutti gli hook → Rules of Hooks rispettate (i ristretti
@@ -512,6 +515,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
   return (
     <div className="space-y-4 mt-4">
+      {companyId&&!documentsError&&sospese.length>0&&<BusteSospese docs={sospese} company={companyId} edit={canEdit&&permissions.isAdmin&&!userRoles?.includes("super_admin")}/>}
       {documentsError && <HrQueryError label={t("Documenti e stato di consegna non disponibili")} onRetry={retryDocuments} />}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">

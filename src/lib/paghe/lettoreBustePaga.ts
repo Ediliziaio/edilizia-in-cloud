@@ -208,6 +208,12 @@ function nomeEtichettato(righe: string[], da: number): string | null {
  * all'indietro saltando le etichette e raccogliendo le parole del nome.
  */
 function nomeVicinoAlCf(righe: string[], cf: string): string | null {
+  // Nei prospetti collaboratori Ranocchi il nome precede la riga del CF.
+  const indice = righe.findIndex(r=>r.includes(cf));
+  if (indice>0 && righe.slice(Math.max(0,indice-5),indice).some(r=>compatta(r)==="PERCIPIENTEPERIODOCOMPENSO")) {
+    const m=righe[indice-1].match(/^COGNOME\s*\|\s*E\s*\|\s*NOME\s*\|\s*([A-ZÀ-Ü' -]+)\s*\|\s*\d{2}\/\d{2}\/\d{4}$/i);
+    if(m?.[1]?.trim()) return m[1].trim().toUpperCase();
+  }
   for (const riga of righe) {
     if (!riga.includes(cf)) continue;
     const celle = riga.split("|").map((c) => c.trim());

@@ -1,3 +1,4 @@
+import { ScartoPaghe } from "./BusteSospese";
 import { ControlloStipendi } from "./ControlloStipendi";
 import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -593,6 +594,18 @@ export function PrimaNotaMese({
               : "Nessuna scrittura registrata per il mese."}
           </p>
         ))}
+      {(vista === "Confronto PDF" ||
+        vista === "Scadenze e banca" ||
+        vista === "Scrittura") && (
+        <ScartoPaghe
+          company={company}
+          anno={anno}
+          mese={mese}
+          netti={s.netti}
+          diagnosi={s.diagnosi}
+          pdf={file?.nota.netto}
+        />
+      )}
       {vista === "Confronto PDF" && !changed && (
         <>
           <div className="rounded-lg bg-blue-50 text-blue-950 p-3 space-y-1">
