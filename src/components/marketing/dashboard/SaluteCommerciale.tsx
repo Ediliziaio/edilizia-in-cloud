@@ -10,8 +10,10 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   leadsNew: number;
   staleLeads: number;
-  showRate: number;
-  closeRate: number;
+  /** null = nessun appuntamento con l'esito: voce neutra, non 0% */
+  showRate: number | null;
+  /** null = nessuna opportunità chiusa: voce neutra, non 0% */
+  closeRate: number | null;
   pipelineValue: number;
   pipelineDeclining: boolean;
   revenue: number;
@@ -21,7 +23,7 @@ interface Props {
   isLoading?: boolean;
 }
 
-function calcScore(p: Props): number {
+export function calcScore(p: Omit<Props, "isLoading">): number {
   let score = 0;
 
   // 1. Lead response (25 pts) — meno stale lead = meglio
@@ -35,15 +37,15 @@ function calcScore(p: Props): number {
   }
 
   // 2. Show rate (25 pts) — target 70%+
-  if (p.appointmentsSet === 0) {
-    score += 12; // Neutro
+  if (p.showRate === null) {
+    score += 12; // Neutro: nessun appuntamento con l'esito (prima bastava averne fissato uno per prendere 0)
   } else {
     score += Math.min(25, Math.round(25 * (p.showRate / 80)));
   }
 
   // 3. Close rate (25 pts) — target 20%+
-  if (p.leadsNew === 0) {
-    score += 12;
+  if (p.closeRate === null) {
+    score += 12; // Neutro: nessuna opportunità chiusa nel periodo
   } else {
     score += Math.min(25, Math.round(25 * (p.closeRate / 25)));
   }
@@ -138,8 +140,8 @@ export function SaluteCommerciale(props: Props) {
 
           <div className="flex flex-wrap gap-1.5 pt-1">
             <ScorePill label="Lead" value={props.staleLeads === 0 ? "ok" : `${props.staleLeads} fermi`} />
-            <ScorePill label={t("Show")} value={props.showRate >= 70 ? "ok" : `${props.showRate.toFixed(0)}%`} />
-            <ScorePill label={t("Close")} value={props.closeRate >= 15 ? "ok" : `${props.closeRate.toFixed(0)}%`} />
+            <ScorePill label={t("Show")} value={props.showRate === null ? "—" : props.showRate >= 70 ? "ok" : `${props.showRate.toFixed(0)}%`} />
+            <ScorePill label={t("Close")} value={props.closeRate === null ? "—" : props.closeRate >= 15 ? "ok" : `${props.closeRate.toFixed(0)}%`} />
             <ScorePill label={t("Pipeline")} value={!props.pipelineDeclining ? "ok" : "in calo"} />
           </div>
         </div>

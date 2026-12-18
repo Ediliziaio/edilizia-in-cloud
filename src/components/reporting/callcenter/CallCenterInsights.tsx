@@ -21,41 +21,49 @@ const INSIGHT_STYLES = {
 function generateInsights(kpi: CallCenterKPI | null, t: ReturnType<typeof useT>): Insight[] {
   if (!kpi) return [];
   const insights: Insight[] = [];
+  // Un tasso senza divisore è «nessun dato»: non genera né un elogio né un allarme.
+  const speed = kpi.avg_speed_to_lead_min;
+  const contatto = kpi.tasso_contatto;
+  const lavorati = kpi.pct_lead_lavorati;
+  const showUp = kpi.tasso_show_up;
+  const appSuContattati = kpi.tasso_app_su_contattati;
+  const oltre24 = kpi.pct_oltre_24ore;
+  const entro5 = kpi.pct_entro_5min ?? 0;
 
   // Speed to Lead
-  if (kpi.avg_speed_to_lead_min > 0 && kpi.avg_speed_to_lead_min <= 5) {
-    insights.push({ type: "success", priority: 5, title: t("⚡ Speed to Lead eccellente"), message: t("Media di {avg_speed_to_lead_min} min — i lead vengono contattati rapidamente. Il {pct_entro_5min}% entro 5 minuti.", { avg_speed_to_lead_min: kpi.avg_speed_to_lead_min, pct_entro_5min: kpi.pct_entro_5min }) });
-  } else if (kpi.avg_speed_to_lead_min > 60) {
-    insights.push({ type: "danger", priority: 1, title: t("🐌 Speed to Lead critico"), message: t("Media di {avg_speed_to_lead_min} min per la prima chiamata. Dopo 60 min le probabilità di contatto calano drasticamente. Solo il {pct_entro_5min}% entro 5 min.", { avg_speed_to_lead_min: kpi.avg_speed_to_lead_min, pct_entro_5min: kpi.pct_entro_5min }) });
-  } else if (kpi.avg_speed_to_lead_min > 30) {
+  if (speed != null && speed > 0 && speed <= 5) {
+    insights.push({ type: "success", priority: 5, title: t("⚡ Speed to Lead eccellente"), message: t("Media di {avg_speed_to_lead_min} min — i lead vengono contattati rapidamente. Il {pct_entro_5min}% entro 5 minuti.", { avg_speed_to_lead_min: kpi.avg_speed_to_lead_min, pct_entro_5min: entro5 }) });
+  } else if (speed != null && speed > 60) {
+    insights.push({ type: "danger", priority: 1, title: t("🐌 Speed to Lead critico"), message: t("Media di {avg_speed_to_lead_min} min per la prima chiamata. Dopo 60 min le probabilità di contatto calano drasticamente. Solo il {pct_entro_5min}% entro 5 min.", { avg_speed_to_lead_min: kpi.avg_speed_to_lead_min, pct_entro_5min: entro5 }) });
+  } else if (speed != null && speed > 30) {
     insights.push({ type: "warning", priority: 2, title: t("Speed to Lead da migliorare"), message: t("Media di {avg_speed_to_lead_min} min — puntare a <5 min per massimizzare il tasso di contatto.", { avg_speed_to_lead_min: kpi.avg_speed_to_lead_min }) });
   }
 
   // Tasso contatto
-  if (kpi.tasso_contatto >= 60) {
+  if (contatto != null && contatto >= 60) {
     insights.push({ type: "success", priority: 5, title: t("📞 Tasso di contatto eccellente"), message: t("{tasso_contatto}% dei lead lavorati viene contattato con successo — ottima performance.", { tasso_contatto: kpi.tasso_contatto }) });
-  } else if (kpi.tasso_contatto < 40 && kpi.lead_lavorati > 5) {
-    insights.push({ type: "danger", priority: 1, title: t("Tasso di contatto basso"), message: t("Solo il {tasso_contatto}% dei lead viene contattato. Cause possibili: orari di chiamata errati, dati di contatto imprecisi, pochi tentativi (media: {tentativi_per_contatto}).", { tasso_contatto: kpi.tasso_contatto, tentativi_per_contatto: kpi.tentativi_per_contatto }) });
+  } else if (contatto != null && contatto < 40 && kpi.lead_lavorati > 5) {
+    insights.push({ type: "danger", priority: 1, title: t("Tasso di contatto basso"), message: t("Solo il {tasso_contatto}% dei lead lavorati viene contattato. Cause possibili: orari di chiamata errati, dati di contatto imprecisi, pochi tentativi (media: {tentativi_per_contatto}).", { tasso_contatto: kpi.tasso_contatto, tentativi_per_contatto: kpi.tentativi_per_contatto ?? "—" }) });
   }
 
   // Lead non lavorati
-  if (kpi.pct_lead_lavorati < 70 && kpi.lead_assegnati > 5) {
-    insights.push({ type: "warning", priority: 2, title: t("Lead non lavorati"), message: t("Il {percentuale}% dei lead assegnati ({mancanti} su {lead_assegnati}) non è stato ancora lavorato.", { percentuale: Math.round(100 - kpi.pct_lead_lavorati), mancanti: kpi.lead_assegnati - kpi.lead_lavorati, lead_assegnati: kpi.lead_assegnati }) });
-  } else if (kpi.pct_lead_lavorati >= 95) {
+  if (lavorati != null && lavorati < 70 && kpi.lead_assegnati > 5) {
+    insights.push({ type: "warning", priority: 2, title: t("Lead non lavorati"), message: t("Il {percentuale}% dei lead assegnati ({mancanti} su {lead_assegnati}) non è stato ancora lavorato.", { percentuale: Math.round(100 - lavorati), mancanti: kpi.lead_assegnati - kpi.lead_lavorati, lead_assegnati: kpi.lead_assegnati }) });
+  } else if (lavorati != null && lavorati >= 95) {
     insights.push({ type: "success", priority: 5, title: t("✅ Copertura lead completa"), message: t("Il {pct_lead_lavorati}% dei lead assegnati è stato lavorato — nessun lead trascurato.", { pct_lead_lavorati: kpi.pct_lead_lavorati }) });
   }
 
   // Show-up rate
-  if (kpi.tasso_show_up < 50 && kpi.appuntamenti_fissati > 3) {
+  if (showUp != null && showUp < 50 && kpi.appuntamenti_fissati > 3) {
     insights.push({ type: "danger", priority: 1, title: t("Show-Up Rate preoccupante"), message: t("Solo il {tasso_show_up}% degli appuntamenti fissati viene effettuato. Azioni: reminder automatici, conferma il giorno prima, qualificazione migliore.", { tasso_show_up: kpi.tasso_show_up }) });
-  } else if (kpi.tasso_show_up >= 80) {
+  } else if (showUp != null && showUp >= 80) {
     insights.push({ type: "success", priority: 5, title: t("Ottimo Show-Up Rate"), message: t("{tasso_show_up}% degli appuntamenti fissati viene effettuato — buona qualificazione.", { tasso_show_up: kpi.tasso_show_up }) });
   }
 
   // Tasso appuntamento su contattati
-  if (kpi.tasso_app_su_contattati >= 20) {
+  if (appSuContattati != null && appSuContattati >= 20) {
     insights.push({ type: "success", priority: 4, title: t("🎯 Conversione contatto → appuntamento alta"), message: t("{tasso_app_su_contattati}% dei contatti diventa appuntamento — script di vendita efficace.", { tasso_app_su_contattati: kpi.tasso_app_su_contattati }) });
-  } else if (kpi.tasso_app_su_contattati < 10 && kpi.lead_contattati > 5) {
+  } else if (appSuContattati != null && appSuContattati < 10 && kpi.lead_contattati > 5) {
     insights.push({ type: "warning", priority: 2, title: t("Pochi appuntamenti dai contatti"), message: t("Solo il {tasso_app_su_contattati}% dei contattati fissa un appuntamento. Rivedere lo script di qualificazione e proposta di valore.", { tasso_app_su_contattati: kpi.tasso_app_su_contattati }) });
   }
 
@@ -67,12 +75,12 @@ function generateInsights(kpi: CallCenterKPI | null, t: ReturnType<typeof useT>)
   }
 
   // Anomalia: contatto alto ma pochi appuntamenti
-  if (kpi.tasso_contatto >= 50 && kpi.tasso_app_su_contattati < 10 && kpi.lead_contattati > 10) {
-    insights.push({ type: "tip", priority: 3, title: t("💡 Contatti ok, appuntamenti scarsi"), message: t("Il tasso di contatto è buono ({tasso_contatto}%) ma solo il {tasso_app_su_contattati}% dei contatti fissa un appuntamento. Il problema è nello script o nella proposta di valore telefonica.", { tasso_contatto: kpi.tasso_contatto, tasso_app_su_contattati: kpi.tasso_app_su_contattati }) });
+  if (contatto != null && contatto >= 50 && appSuContattati != null && appSuContattati < 10 && kpi.lead_contattati > 10) {
+    insights.push({ type: "tip", priority: 3, title: t("💡 Contatti ok, appuntamenti scarsi"), message: t("Il contatto sui lead lavorati è buono ({tasso_contatto}%) ma solo il {tasso_app_su_contattati}% dei contatti fissa un appuntamento. Il problema è nello script o nella proposta di valore telefonica.", { tasso_contatto: kpi.tasso_contatto, tasso_app_su_contattati: kpi.tasso_app_su_contattati }) });
   }
 
   // Oltre 24 ore
-  if (kpi.pct_oltre_24ore > 30) {
+  if (oltre24 != null && oltre24 > 30) {
     insights.push({ type: "danger", priority: 1, title: t("Troppi lead contattati dopo 24h"), message: t("Il {pct_oltre_24ore}% dei lead viene contattato dopo 24 ore — a quel punto la probabilità di conversione scende dell'80%.", { pct_oltre_24ore: kpi.pct_oltre_24ore }) });
   }
 

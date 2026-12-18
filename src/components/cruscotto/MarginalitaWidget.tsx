@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { TrendingUp, TrendingDown, ArrowUpRight, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { percentuale } from "@/lib/kpi/definizioniComuni";
+import { tonoDellaFascia, tonoMargine } from "@/lib/cruscottoMargine";
 
 /**
  * Quota di portafoglio analizzata dal widget. La pagina completa
@@ -28,17 +30,10 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  */
 const WIDGET_FETCH_LIMIT = 200;
 
-function margineColor(perc: number) {
-  if (perc >= 25) return "text-green-600";
-  if (perc >= 10) return "text-amber-600";
-  return "text-red-600";
-}
-
-function margineBarClass(perc: number) {
-  if (perc >= 25) return "bg-green-500";
-  if (perc >= 10) return "bg-amber-500";
-  return "bg-red-500";
-}
+// 18/12/2026: colori, bollini, icona e ciambella dalle fasce uniche del margine
+// (`tonoMargine` → `fasciaMargine`: 0, 10, 25). Prima l'icona usava 15, il
+// dettaglio del cruscotto 20 e il rosso arrivava fino al 10%: la stessa commessa
+// al 7% era rossa qui e «Sotto il 10%» arancio nella ciambella accanto.
 
 export function MarginalitaWidget() {
   const t = useT();
@@ -77,12 +72,20 @@ export function MarginalitaWidget() {
   // 14/11/2026: quante commesse per fascia di margine, in una ciambella accanto
   // alle cinque più a rischio. Stesse soglie dei bollini (10% e 25%).
   const fasce = [
-    { nome: t("In perdita"), valore: conCosti.filter((r) => r.marginePerc < 0).length, colore: "hsl(0 72% 50%)" },
-    { nome: t("Sotto il 10%"), valore: conCosti.filter((r) => r.marginePerc >= 0 && r.marginePerc < 10).length, colore: "hsl(25 95% 53%)" },
-    { nome: "10–25%", valore: conCosti.filter((r) => r.marginePerc >= 10 && r.marginePerc < 25).length, colore: "hsl(43 96% 50%)" },
-    { nome: t("Oltre il 25%"), valore: conCosti.filter((r) => r.marginePerc >= 25).length, colore: "hsl(142 64% 40%)" },
-  ];
-  const avgPerc = summary.margineMedioPerc;
+    { fascia: "perdita" as const, nome: t("In perdita") },
+    { fascia: "basso" as const, nome: t("Sotto il 10%") },
+    { fascia: "medio" as const, nome: "10–25%" },
+    { fascia: "buono" as const, nome: t("Dal 25% in su") },
+  ].map((f) => ({
+    nome: f.nome,
+    valore: conCosti.filter((r) => tonoMargine(r.marginePerc).fascia === f.fascia).length,
+    colore: tonoDellaFascia(f.fascia).colore,
+  }));
+  // Margine sui totali: somma dei margini diviso somma dei preventivi delle commesse con
+  // costi (non la media delle percentuali). `null` se non c'è niente da dividere.
+  const avgPerc = percentuale(summary.margineTotale, summary.preventivoValutabile);
+  const tonoMedio = tonoMargine(avgPerc);
+  const inSalute = tonoMedio.fascia === "medio" || tonoMedio.fascia === "buono";
 
   if (isLoading) {
     return (
@@ -109,7 +112,7 @@ export function MarginalitaWidget() {
         </CardHeader>
         <CardContent className="p-3 pt-0">
           <p className="text-sm text-muted-foreground">
-            {t("Nessuna commessa con dati economici nel periodo: la marginalità comparirà qui con la prima commessa.")}
+            {t("Nessuna commessa con dati economici: la marginalità comparirà qui con la prima commessa.")}
           </p>
         </CardContent>
       </Card>
@@ -145,15 +148,15 @@ export function MarginalitaWidget() {
       <CardHeader className="p-3 pb-2 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
-            {avgPerc >= 15 ? (
-              <TrendingUp className="h-4 w-4 text-green-600" />
+            {inSalute ? (
+              <TrendingUp className={cn("h-4 w-4", tonoMedio.testo)} />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
+              <TrendingDown className={cn("h-4 w-4", tonoMedio.testo)} />
             )}
             {t("Marginalità Cantieri")}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-            <span className={cn("text-sm font-semibold", margineColor(avgPerc))}>{t("Media: {avgPerc}%", { avgPerc: avgPerc.toFixed(1) })}</span>
+            <span className={cn("text-sm font-semibold", tonoMedio.testo)}>{t("Margine sul totale: {avgPerc}%", { avgPerc: avgPerc === null ? "—" : avgPerc.toFixed(1) })}</span>
             {summary.nInPerdita > 0 && (
               <span className="flex items-center gap-1 text-xs text-red-600">
                 <AlertTriangle className="h-3 w-3" />
@@ -171,6 +174,10 @@ export function MarginalitaWidget() {
               <span className="text-xs font-medium text-amber-700">{t("{nDaCompletare} da completare", { nDaCompletare: String(summary.nDaCompletare ?? "") })}</span>
             )}
           </div>
+          {/* L'universo, scritto: non è il periodo del filtro in alto. */}
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {t("Fino alle ultime {n} commesse create, archiviate escluse · {valutabili} con costi registrati · IVA esclusa", { n: WIDGET_FETCH_LIMIT, valutabili: summary.nConCosti })}
+          </p>
         </div>
         <Button variant="ghost" size="sm" asChild className="shrink-0">
           <Link to="/azienda/marginalita">
@@ -219,9 +226,7 @@ export function MarginalitaWidget() {
                 <Badge
                   className={cn(
                     "text-xs font-bold min-w-[48px] justify-center",
-                    row.marginePerc >= 25 && "bg-green-100 text-green-800 border-green-200 border",
-                    row.marginePerc >= 10 && row.marginePerc < 25 && "bg-amber-100 text-amber-800 border-amber-200 border",
-                    row.marginePerc < 10 && "bg-red-100 text-red-800 border-red-200 border",
+                    tonoMargine(row.marginePerc).bollino,
                   )}
                 >
                   {row.marginePerc >= 0 ? "+" : ""}{row.marginePerc.toFixed(1)}%
@@ -231,7 +236,7 @@ export function MarginalitaWidget() {
             <Progress
               value={Math.min(Math.max(row.marginePerc, 0), 100)}
               className="h-1.5"
-              indicatorClassName={margineBarClass(row.marginePerc)}
+              indicatorClassName={tonoMargine(row.marginePerc).barra}
             />
           </Link>
           );
@@ -244,7 +249,7 @@ export function MarginalitaWidget() {
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t("Margine diretto")}</span>
-          <span className={cn("font-semibold", margineColor(avgPerc))}>
+          <span className={cn("font-semibold", tonoMedio.testo)}>
             {formatCurrency(summary.margineTotale)}
           </span>
         </div>

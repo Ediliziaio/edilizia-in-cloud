@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   buildAdsCallCenterReportRows,
+  contattoDaAnnuncio,
   summarizeAdsCallCenterReportRows,
   type AdsCallCenterAppointmentRow,
   type AdsCallCenterCallRow,
@@ -44,7 +45,8 @@ export function useAdsCallCenterReport({
       }
 
       const contacts = await fetchContacts(companyId, fromDate, toDate);
-      const contactIds = contacts.map((contact) => contact.id).filter(Boolean);
+      // Solo i contatti arrivati dagli annunci: il report scarta gli altri, inutile leggerne le chiamate.
+      const contactIds = contacts.filter(contattoDaAnnuncio).map((contact) => contact.id).filter(Boolean);
       const [calls, appointments] = await Promise.all([
         fetchCalls(companyId, contactIds, fromDate, toDate),
         fetchAppointments(companyId, contactIds, fromDate, toDate),

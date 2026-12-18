@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { WidgetConfig, WidgetType } from "@/lib/dashboardBuilder/types";
-import { ALL_RECIPES, RECIPE_CATEGORIES } from "@/lib/dashboardBuilder/widgetRecipes";
+import { categorieRicette } from "@/lib/dashboardBuilder/widgetRecipes";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface PaletteItem {
@@ -163,6 +163,8 @@ const ALL_GENERIC: PaletteItem[] = GENERIC_CATEGORIES.flatMap((c) => c.items);
 
 interface Props {
   onAdd: (item: PaletteItem) => void;
+  /** Le metriche attive nel catalogo: una ricetta su una metrica spenta non si propone. */
+  metricheAttive?: Set<string>;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -203,8 +205,13 @@ function ItemRow({
 // Component
 // ─────────────────────────────────────────────────────────────────
 
-export function WidgetPalette({ onAdd }: Props) {
+export function WidgetPalette({ onAdd, metricheAttive }: Props) {
   const t = useT();
+  // Una ricetta su una metrica spenta darebbe un widget in errore e una dashboard che non si salva:
+  // si propongono solo quelle con TUTTE le metriche attive (anche gli operandi delle formule),
+  // più i KPI commerciali quando il catalogo li serve.
+  const RECIPE_CATEGORIES = categorieRicette(metricheAttive);
+  const ALL_RECIPES = RECIPE_CATEGORIES.flatMap((c) => c.items);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<"templates" | "generic">("templates");
 

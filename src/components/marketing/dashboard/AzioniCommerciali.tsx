@@ -72,7 +72,7 @@ function buildActions(p: Props, base: string): UrgentAction[] {
     actions.push({
       id: "show-rate",
       icon: PhoneOff,
-      label: `Show rate al ${p.showRate.toFixed(0)}%`,
+      label: `Show rate (esitati) al ${p.showRate.toFixed(0)}%`,
       detail: "Troppi appuntamenti saltati — migliora la conferma",
       severity: "warning",
       route: `${base}/calendario`,
@@ -120,7 +120,7 @@ function buildActions(p: Props, base: string): UrgentAction[] {
     actions.push({
       id: "close-rate",
       icon: TrendingDown,
-      label: `Close rate solo ${p.closeRate.toFixed(0)}%`,
+      label: `Vinte su chiuse: solo ${p.closeRate.toFixed(0)}%`,
       detail: `${p.contractsLost} contratt${p.contractsLost === 1 ? "o perso" : "i persi"} — analizza le cause`,
       severity: "info",
       route: `${base}/opportunita`,

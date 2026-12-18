@@ -6,13 +6,14 @@
  * Colonne: label (sinistra) + valore (destra). Intestazioni personalizzabili
  * via `cfg.columns`.
  */
-import { AlertTriangle, Inbox, Trophy } from "lucide-react";
+import { AlertTriangle, Download, Inbox, Trophy } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { DashboardWidget, ResolvedWidget } from "@/lib/dashboardBuilder/types";
 import { formatValue } from "../formatValue";
 import { widgetLabel } from "@/lib/dashboardBuilder/widgetLabels";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { costruisciCsvItaliano, nomeFileCsv, scaricaFileCsv } from "@/lib/dashboardBuilder/dettaglioMetrica";
 
 interface Props {
   widget: DashboardWidget;
@@ -57,6 +58,16 @@ export function TableWidget({ widget, resolved }: Props) {
   const isLeaderboard =
     cfg.breakdown != null && leaderboardDims.has(cfg.breakdown);
 
+  // Il CSV porta le righe che si vedono, col numero grezzo (non quello formattato).
+  const scaricaCsv = () =>
+    scaricaFileCsv(
+      nomeFileCsv(title),
+      costruisciCsvItaliano(
+        [labelCol.label, valueCol.label],
+        rows.map((r) => [r.label, Number(r.value)]),
+      ),
+    );
+
   return (
     <Card className="h-full flex flex-col overflow-hidden shadow-sm">
       <CardHeader className="pb-2 pt-3 px-4">
@@ -65,6 +76,18 @@ export function TableWidget({ widget, resolved }: Props) {
             <Trophy className="h-4 w-4 text-amber-500 shrink-0" />
           )}
           <span className="truncate">{title}</span>
+          {rows.length > 0 && (
+            <button
+              type="button"
+              aria-label={t("Scarica CSV")}
+              title={t("Scarica CSV")}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); scaricaCsv(); }}
+              className="no-drag print:hidden ml-auto shrink-0 h-6 w-6 inline-flex items-center justify-center rounded-md text-muted-foreground/70 hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </button>
+          )}
         </CardTitle>
         {cfg.subtitle && (
           <p className="text-[11px] text-muted-foreground truncate">

@@ -35,6 +35,8 @@ import type {
 import { formatShort, formatValue } from "../formatValue";
 import { widgetLabel } from "@/lib/dashboardBuilder/widgetLabels";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeMetrica } from "@/lib/dashboardBuilder/metricRegistry";
+import { ComeSiCalcola } from "./SpiegazioneMetrica";
 
 interface Props {
   widget: DashboardWidget;
@@ -44,7 +46,7 @@ interface Props {
 function displayTitle(widget: DashboardWidget): string {
   const cfg = widget.config ?? {};
   if (cfg.title && cfg.title.trim()) return cfg.title.trim();
-  if (cfg.metric) return cfg.metric;
+  if (cfg.metric) return nomeMetrica(cfg.metric);
   return widgetLabel(widget.type);
 }
 
@@ -98,8 +100,9 @@ export function ChartWidget({ widget, resolved }: Props) {
   return (
     <Card className="h-full flex flex-col shadow-sm">
       <CardHeader className="pb-1 pt-3 px-4">
-        <CardTitle className="text-sm font-semibold text-foreground/90">
-          {title}
+        <CardTitle className="text-sm font-semibold text-foreground/90 flex items-center gap-2">
+          <span className="truncate">{title}</span>
+          <ComeSiCalcola widget={widget} resolved={resolved} className="ml-auto shrink-0" />
         </CardTitle>
         {cfg.subtitle && (
           <p className="text-[11px] text-muted-foreground">{cfg.subtitle}</p>

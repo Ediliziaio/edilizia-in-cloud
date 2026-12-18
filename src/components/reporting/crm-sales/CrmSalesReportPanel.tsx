@@ -142,7 +142,8 @@ export function CrmSalesReportPanel({
   const loading = commercial.isLoading || ads.isLoading;
   const { canViewMarketingContacts, canViewMarketingOpportunities, canViewPreventivi, canViewMargins, canViewOrders, canViewOrderAmounts } = usePermissions();
   const priorities = buildPriorityActions(report, ads.totals).filter(action=>canViewMargins || !action.title.includes("margini"));
-  const errors = [commercial.error, comparison.error, ads.error].filter(Boolean);
+  // anche il periodo di confronto può essere letto solo in parte: le variazioni ne risentono
+  const errors = [commercial.error, comparison.error ? `periodo di confronto — ${comparison.error}` : null, ads.error].filter(Boolean);
 
   const trend = useMemo(
     () =>
@@ -201,7 +202,7 @@ export function CrmSalesReportPanel({
       ["KPI", "Valore opportunità vinte (Ads)", formatMoneyCsv(ads.totals.revenueCents)],
       ["KPI", "Pipeline aperta", formatMoneyCsv(report.forecast.openValueCents)],
       ["KPI", "Preventivi emessi", String(report.quotes.issued)],
-      ["KPI", "Tasso accettazione %", String(report.quotes.acceptanceRate)],
+      ["KPI", "Tasso accettazione % (accettati su emessi)", report.quotes.acceptanceRate === null ? "" : String(report.quotes.acceptanceRate)],
       ["KPI", "Salute CRM /100", String(report.sync.healthScore)],
       ["Percorso lead", "Nuovi contatti", String(percorso.lead)],
       ["Percorso lead", "Con appuntamento", String(percorso.appuntamenti)],
@@ -298,7 +299,9 @@ export function CrmSalesReportPanel({
               icon={FileSignature}
               label={tr("Preventivi emessi")}
               value={String(report.quotes.issued)}
-              detail={tr("{percentuale}% accettazione · {importo} medio", { percentuale: report.quotes.acceptanceRate, importo: formatMoney(report.quotes.averageValueCents) })}
+              detail={report.quotes.acceptanceRate === null
+                ? tr("nessun preventivo emesso nel periodo")
+                : tr("{percentuale}% accettazione · {importo} medio", { percentuale: report.quotes.acceptanceRate, importo: formatMoney(report.quotes.averageValueCents) })}
               loading={commercial.isLoading}
             />
             <ExecutiveKpi

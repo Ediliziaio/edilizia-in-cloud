@@ -18,10 +18,37 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // Più vecchio, più rosso: ambra, arancio, rosso, rosso scuro.
 const COLORI_ETA = ["hsl(43 96% 56%)", "hsl(25 95% 53%)", "hsl(0 84% 60%)", "hsl(0 72% 42%)"];
 
-export function ScadutoPerEtaWidget({ scaduto, isLoading }: { scaduto: ScadutoPerEta; isLoading: boolean }) {
+export function ScadutoPerEtaWidget({ scaduto, isLoading, nonDisponibile = false, onRiprova }: {
+  scaduto: ScadutoPerEta;
+  isLoading: boolean;
+  /** La lettura del Previsionale è fallita: lo scaduto non è zero, non si sa. */
+  nonDisponibile?: boolean;
+  onRiprova?: () => void;
+}) {
   const t = useT();
   const navigate = useNavigate();
   if (isLoading) return <Skeleton className="h-40 w-full rounded-xl" />;
+  // 18/12/2026: prima, con la lettura fallita, arrivava uno scaduto vuoto e il riquadro
+  // spariva come quando non c'è niente di scaduto. Un errore non è uno zero.
+  if (nonDisponibile) {
+    return (
+      <Card role="alert" className="border-amber-300">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+            <Hourglass className="h-4 w-4 text-muted-foreground" />
+            {t("Scaduto per età")}
+            <span className="text-[11px] font-medium text-amber-700">{t("dato non disponibile")}</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 pt-0 text-sm text-muted-foreground">
+          <p>{t("Il Previsionale non risponde: lo scaduto per età non è stato letto. Non vuol dire che non ci sia niente di scaduto.")}</p>
+          {onRiprova && (
+            <button type="button" onClick={onRiprova} className="text-xs font-medium text-primary hover:underline">{t("Riprova")}</button>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
   if (scaduto.rate === 0) return null;
 
   return (
@@ -42,7 +69,7 @@ export function ScadutoPerEtaWidget({ scaduto, isLoading }: { scaduto: ScadutoPe
             si vede a colpo d'occhio quanta parte dello scaduto è vecchia. */}
         <Ciambella
           titolo={t("Scaduto per età")}
-          etichettaCentro="Scaduto"
+          etichettaCentro={t("Scaduto")}
           dimensione={140}
           fette={scaduto.fasce.map((f, i) => ({
             nome: f.etichetta,

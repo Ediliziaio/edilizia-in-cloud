@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
 import { DashboardSalesTable } from "@/components/marketing/dashboard/DashboardSalesTable";
 import { fmt, fmtCur } from "@/components/marketing/dashboard/utils";
+import { tassiDashboard, tassoTestoDashboard } from "@/components/marketing/dashboard/tassiDashboard";
 import { usePercorsoLead, tempo } from "@/components/marketing/dashboard/PercorsoLead";
 import type { DashboardStats, DashboardFiltersState } from "@/hooks/useMarketingDashboard";
 import { RefreshCw } from "lucide-react";
@@ -42,6 +43,7 @@ export const TabTeam = memo(function TabTeam({ data, isLoading, filters, assigne
   }, [percorso?.commerciali]);
 
   const kpi = data?.kpi;
+  const tassi = useMemo(() => tassiDashboard(kpi), [kpi]);
   const nonAssegnati = percorso?.commerciali.find((c) => !c.user_id);
 
   const handleRecalculate = () => {
@@ -53,8 +55,9 @@ export const TabTeam = memo(function TabTeam({ data, isLoading, filters, assigne
 
   const sintesi = [
     { label: t("Vendite"), valore: fmt(kpi?.contracts_won ?? 0), nota: kpi ? fmtCur(kpi.revenue) : undefined },
-    { label: t("Ticket medio"), valore: fmtCur(kpi?.avg_ticket ?? 0) },
-    { label: t("Chiusura"), valore: `${Math.round(kpi?.close_rate ?? 0)}%`, nota: t("vinte ÷ (vinte + perse)") },
+    // senza vendite o senza opportunità chiuse il numero non c'è: «—», non 0
+    { label: t("Ticket medio"), valore: tassi.ticketMedio === null ? "—" : fmtCur(tassi.ticketMedio) },
+    { label: t("Vinte su chiuse"), valore: tassoTestoDashboard(tassi.vinteSuChiuse), nota: t("vinte ÷ (vinte + perse)") },
     { label: t("1° contatto"), valore: tempo(percorso?.totale.ore_presa_mediana ?? null), nota: t("tempo mediano") },
   ];
 
@@ -79,6 +82,7 @@ export const TabTeam = memo(function TabTeam({ data, isLoading, filters, assigne
         isLoading={isLoading}
         percorso={perUtente}
         mostraObiettivo={filters.datePreset === "month"}
+        team={tassi}
       />
 
       <div className="flex justify-end max-sm:hidden">

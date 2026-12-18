@@ -1,0 +1,19 @@
+[
+  "Commerciale = chi ha in carico il lead, altrimenti chi ha l'opportunità, altrimenti chi l'ha lavorato per primo. Vinte su chiuse = vinti ÷ (vinti + persi), gli scartati non contano. Clic su una riga per le sue fasi.",
+  "Nessuna spesa registrata nel periodo: aggiungi i costi delle campagne per vedere costo per lead, per vendita e ROAS.",
+  "Opportunità vinte su chiuse: {closeRate}. Rivedi script vendita e qualifica del lead in ingresso.",
+  "Opportunità vinte ÷ (vinte + perse)",
+  "Risposta chiamate",
+  "Show (esitati) {showRate} · Vinte su chiuse {closeRate}",
+  "Show rate (esitati)",
+  "Solo il {showRate} degli appuntamenti con un esito è stato svolto. Rivedi reminder e qualifica.",
+  "Spesa dai costi campagna del periodo. ROAS = valore venduto ÷ spesa (euro venduti per ogni euro speso); non è un ROI, che vorrebbe il margine.",
+  "Svolti ÷ (svolti + no-show): gli appuntamenti da esitare non contano",
+  "Team: fatturato medio {avgRevenue} | Vinte su chiuse {valore} | Show rate (esitati) {valore2}",
+  "Valore venduto ÷ spesa: euro venduti per ogni euro speso",
+  "Vinte su chiuse",
+  "Vinte/chiuse",
+  "nessun appuntamento con un esito",
+  "nessun preventivo emesso nel periodo",
+  "vinte su chiuse {closeRate} · prec. {revenuePrev}"
+]

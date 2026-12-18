@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { BarChart3, Zap, Clock, ArrowRightLeft, Gauge, TrendingUp, Scale } from "lucide-react";
 import type { KpiData } from "@/hooks/useMarketingDashboard";
 import { fmtCur } from "./utils";
+import { tassiDashboard } from "./tassiDashboard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -34,13 +35,18 @@ export const DashboardForecast = memo(function DashboardForecast({ kpi, isLoadin
   const avgTimeInPipeline = Number(kpi?.avg_time_to_close ?? 0);
   const salesVelocity = Number(kpi?.sales_velocity ?? 0);
   const rpl = Number(kpi?.rpl ?? 0);
-  const leadToAppt = Number(kpi?.lead_to_appointment_rate ?? 0);
-  const apptToContract = Number(kpi?.appointment_to_contract_rate ?? 0);
-  const leadToContract = Number(kpi?.lead_to_contract_rate ?? 0);
+  // Le tre conversioni con le definizioni comuni (fissati ÷ lead, contratti ÷
+  // svolti, contratti ÷ lead), dagli stessi conteggi della RPC: senza lead o
+  // senza appuntamenti svolti il tasso non c'è («—»), prima era «0%».
+  const comuni = tassiDashboard(kpi).comuni;
+  const unDecimale = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+  const leadToAppt = unDecimale(comuni.tassoFissaggio);
+  const apptToContract = unDecimale(comuni.tassoChiusura);
+  const leadToContract = unDecimale(comuni.conversioneLeadContratto);
   // Oltre il 100% non è una conversione: i contratti non passano tutti da un
   // appuntamento (41 contratti su 1 appuntamento diceva «4100%»).
-  const tasso = (v: number) => (v > 100 ? "—" : `${v}%`);
-  const oltre = (v: number) => (v > 100 ? "Più arrivi che partenze: non tutti passano da questa fase" : undefined);
+  const tasso = (v: number | null) => (v === null || v > 100 ? "—" : `${v}%`);
+  const oltre = (v: number | null) => (v !== null && v > 100 ? "Più arrivi che partenze: non tutti passano da questa fase" : undefined);
 
   return (
     <TooltipProvider delayDuration={200}>

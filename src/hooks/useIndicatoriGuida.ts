@@ -94,7 +94,10 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
   const companyId = effectiveCompany?.id;
 
   // Fonti condivise (già usate altrove nella stessa pagina → nessun costo extra)
-  const margin = useMarginData();
+  // Qui servono costi fissi mensili, pareggio annuo e se è calcolabile: non il venduto medio
+  // mensile, che costa due letture su tutte le commesse e le rate (lo chiede il riquadro del
+  // punto di pareggio quando lo si apre).
+  const margin = useMarginData({ conVendutoMensile: false });
   const workQuery = useCruscottoWorkOrders(companyId);
   const personale = useCostiPersonale(companyId, new Date());
 
@@ -166,7 +169,7 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
     const oreSuCommessa = dipendenti.reduce((s, d) => s + d.oreLavorate + d.oreStraordinario, 0);
     const saturazione = valutaSaturazione(oreSuCommessa, oreContrattuali);
 
-    const margineSicurezza = valutaMargineSicurezza(g?.venduto_12m ?? 0, margin.breakEvenAnnual);
+    const margineSicurezza = valutaMargineSicurezza(g?.venduto_12m ?? 0, margin.breakEvenAnnual, margin.statoPareggio);
     const portafoglio = valutaPortafoglio(Number(g?.portafoglio ?? 0), g?.portafoglio_commesse ?? 0, g?.venduto_12m ?? 0);
     const firmaOrdine = valutaFirmaOrdine((g?.giorni_firma_ordine ?? []).map(Number));
 
@@ -193,7 +196,7 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
     saldoQuery.data, saldoQuery.isLoading, saldoQuery.isError,
     primaNotaRecente.data, primaNotaRecente.isLoading,
     workQuery.data, workQuery.isLoading,
-    margin.isLoading, margin.totalFixedCostsMonthly, margin.breakEvenAnnual,
+    margin.isLoading, margin.totalFixedCostsMonthly, margin.breakEvenAnnual, margin.statoPareggio,
     personale.dipendenti, personale.isLoading,
   ]);
 }
