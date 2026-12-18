@@ -13,7 +13,7 @@ const bagno = (extra: Record<string, unknown> = {}) => ({
   sistema: "metri", leggibile: true, altezza_m: 2.7,
   locali: [{ nome: "Bagno", destinazione: "bagno", contorno: [[0, 0], [1.7, 0], [1.7, 2.4], [0, 2.4]], misure_lette: true }],
   aperture: [{ tipo: "porta", da: [0.72, 2.4], a: [1.55, 2.4] }, { tipo: "finestra", da: [0.5, 0], a: [1.1, 0], davanzale_m: 1.47, sistema: "a ribalta" }],
-  quote: [], elementi: [], avvisi: [], ...extra,
+  quote: [] as never[], elementi: [] as never[], avvisi: [] as never[], ...extra,
 });
 const costruita = (grezzo: unknown) => costruisciPiani(leggiRispostaAI(grezzo, "metri"), { ingresso: "schizzo" });
 const pngDi = (larghezza: number, altezza: number) => {

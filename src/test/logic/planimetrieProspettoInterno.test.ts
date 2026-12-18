@@ -140,7 +140,7 @@ describe("casi di confine", () => {
 
   it("gli elementi di un'altra stanza non entrano nei prospetti", () => {
     const e = bagnoRettangolare();
-    e.stato.elementi!.push({ id: "wc-altrove", tipo: "wc", posizione: { x: 400, y: 100 }, rotazione: 0, larghezza: 38, profondita: 55, stato: "esistente" });
+    e.stato.elementi!.push({ id: "wc-altrove", tipo: "wc", posizione: { x: 400, y: 100 }, rotazione: 0, larghezza: 38, profondita: 55, stato: "esistente" } as never);
     expect(prospettiDelLocale(e.locale, e.stato).flatMap(p => [...p.elementi, ...p.punti]).some(x => x.id.startsWith("wc-altrove"))).toBe(false);
   });
 });
@@ -279,7 +279,7 @@ describe("disegni quotati", () => {
     // Pieno il punto misurato, vuoto e tratteggiato quello stimato: tutti nel colore dell'idraulico.
     const blu = d.segni.filter(x => (x.t === "cerchio" || x.t === "rett") && x.bordo?.colore === "#0284c7" && x.rif && voci.some(v => v.rif.id === x.rif));
     expect(new Set(blu.map(x => x.rif)).size).toBe(voci.length);
-    expect(blu.filter(x => x.riempi === "#0284c7").map(x => x.rif)).toEqual(["fredda-lavabo"]);
+    expect(blu.filter(x => (x.t === "cerchio" || x.t === "rett") && x.riempi === "#0284c7").map(x => x.rif)).toEqual(["fredda-lavabo"]);
     expect(d.segni.some(x => (x.t === "cerchio" || x.t === "rett") && (x.riempi === "#15803d" || x.bordo?.colore === "#15803d"))).toBe(false);
     expect(d.segni.filter(x => x.rif === "fredda-lavabo").length).toBeGreaterThan(0);
   });

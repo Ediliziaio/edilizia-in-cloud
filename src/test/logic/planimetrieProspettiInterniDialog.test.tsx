@@ -6,8 +6,8 @@ import { bagnoRettangolare } from "@/lib/planimetrie/esempiBagno";
 import { paretiDelLocale, rispettoAllaParete } from "@/lib/planimetrie/prospettoInterno";
 import type { Elemento, Punto } from "../../../shared/planimetrie/modello";
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null }) }));
-vi.mock("@/hooks/useBranding", () => ({ useBranding: () => ({ branding: null }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as never }) }));
+vi.mock("@/hooks/useBranding", () => ({ useBranding: () => ({ branding: null as never }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 function apri(extra: Partial<Parameters<typeof ProspettiInterniDialog>[0]> = {}) {

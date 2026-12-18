@@ -22,7 +22,7 @@ const grezzo = {
   punti: [
     { tipo: "scarico", serve: "lavabo", da_spigolo: "sinistra", distanza_cm: 80, quota_cm: 50, misure_lette: { distanza: true, quota: true }, nota: "sc. H 50" },
     { tipo: "acqua", serve: "lavabo", da_spigolo: "sinistra", distanza_cm: 80, quota_cm: 60, interasse_cm: 15, misure_lette: { distanza: true, quota: true } },
-    { tipo: "LVC", da_spigolo: "destra", distanza_cm: 31, quota_cm: null, misure_lette: { distanza: true, quota: true } },
+    { tipo: "LVC", da_spigolo: "destra", distanza_cm: 31, quota_cm: null as never, misure_lette: { distanza: true, quota: true } },
     { tipo: "unicorno", distanza_cm: 10, quota_cm: 10 },
     { tipo: "presa" },
   ],
@@ -100,8 +100,8 @@ describe("pezzi del rilievo", () => {
 describe("stato di fatto dalle foto del rilievo", () => {
   const stato = { locali: [{ locale_nome: "Bagno", sanitari: [{ tipo: "W.C.", descrizione: "a terra, cassetta alta", foto: [1, 2, 99] }, { tipo: "vasca", foto: [3] }, { tipo: "idromassaggio" }],
     riscaldamento: { tipo: "Termosifone in ghisa", descrizione: "sotto la finestra" }, rivestimento: { altezza_stimata_cm: 200, criterio: "10 file da 20 cm", descrizione: "ceramica bianca" },
-    pavimento: "gres beige", lavatrice: { presente: true, descrizione: "accanto al lavabo" }, umidita: ["alone sotto la finestra"], note: [] }], dubbi: ["bidet coperto"] };
-  const rilievo = { sistema: "metri", leggibile: true, altezza_m: 2.7, locali: [{ nome: "Bagno", destinazione: "bagno", contorno: [[0, 0], [1.7, 0], [1.7, 2.4], [0, 2.4]], misure_lette: true }], aperture: [{ tipo: "porta", da: [0.7, 2.4], a: [1.5, 2.4] }], quote: [], elementi: [], stato_di_fatto: stato };
+    pavimento: "gres beige", lavatrice: { presente: true, descrizione: "accanto al lavabo" }, umidita: ["alone sotto la finestra"], note: [] as never[] }], dubbi: ["bidet coperto"] };
+  const rilievo = { sistema: "metri", leggibile: true, altezza_m: 2.7, locali: [{ nome: "Bagno", destinazione: "bagno", contorno: [[0, 0], [1.7, 0], [1.7, 2.4], [0, 2.4]], misure_lette: true }], aperture: [{ tipo: "porta", da: [0.7, 2.4], a: [1.5, 2.4] }], quote: [] as never[], elementi: [] as never[], stato_di_fatto: stato };
 
   it("è un campo a parte, sempre stimato, e non tocca la pianta", async () => {
     expect(leggiStatoDiFatto(stato)).toMatchObject({ dubbi: ["bidet coperto"], locali: [{ locale_nome: "Bagno", stimato: true, sanitari: [{ tipo: "wc", foto: [1, 2] }, { tipo: "vasca" }], riscaldamento: { tipo: "termosifone" }, rivestimento: { altezza_stimata_cm: 200 }, lavatrice: { presente: true } }] });
