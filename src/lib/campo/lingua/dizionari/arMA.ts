@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "هاد القالب ماشي ديال هاد القسم.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "الأتمتة خدامة: غادي تبدا مع الحدث الجاي. تقدر تبدلها وقت ما بغيتي.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "الأتمتة \"{nome}\" تصاوبات: كنحلها للتعديل…",
+  "Nessun modello trovato": "ما كاين حتى قالب",
+  "La persona che ha fatto partire l'automazione": "الشخص اللي بدا الأتمتة",
+  "Nome del passo": "سمية الخطوة",
+  "Scegli da cosa parte": "ختار شنو كيبداها",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "زيد شروط باش تحدد إمتى كتبدا الأتمتة.",
+  "I dati di prova non sono scritti nel modo giusto.": "معطيات التجربة ماشي مكتوبة مزيان.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "جهة الاتصال مطابقة للفلاتر: الأتمتة غادي تبدا.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "جهة الاتصال ماشي مطابقة للفلاتر: الأتمتة ما غاديش تبدا.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "هنا خاصنا معطيات الحدث الحقيقي: هاد المعاينة كتراجع غير حقول جهة الاتصال.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "خدم بهاد اللوحة كتذكير وانت كتبني الأتمتة: نقطة البداية، الشروط، الإجراءات والمراجعات اللخرة.",
+  "Scegli un solo punto di partenza, chiaro.": "ختار نقطة بداية وحدة وواضحة.",
+  "Configura mittenti, modelli e dati da inserire.": "ضبط المرسلين والقوالب والمعطيات اللي غادي تزاد.",
+  "Da ciò che l'ha fatta partire: {nome}": "من اللي بداها: {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "تحقق من الموافقة الحالية قبل إنشاء اتصال جديد.",
   "Cronologia tentativi in attesa": "سجل المحاولات المعلقة",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "محاولات سابقة أو بدون بنك لأكثر من 24 ساعة. لم يُحذف أي اتصال.",

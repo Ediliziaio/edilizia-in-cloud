@@ -632,3 +632,28 @@ Tutto in locale, niente pubblicato, database non toccato. Le modifiche al databa
 - **La catena attraverso le modifiche ai dati** (un'automazione cambia un campo → nasce un evento → riparte): vedi `bozze-sql/04_…md`; oggi la ferma solo il tetto delle 20 partenze.
 - **Importazioni che aggiornano** contatti esistenti (`contact_updated`): il registro segna solo i creati.
 - Traduzioni nelle altre lingue delle etichette nuove di catalogo, conteggi e situazioni.
+
+### 18/12/2026 — terzo giro: la pagina Automazioni (elenco, modelli, editor)
+
+Richiesta di Florin: migliorare anche la pagina, con le regole fisse (niente spazi inutili, campi compatti,
+nessun termine tecnico, ogni scelta spiegata).
+
+- **Parole tecniche tolte**: una quarantina di testi dei passi riscritti («Stage» → «Fase», «deal» → «opportunità»,
+  «Chiama webhook esterno» → «Avvisa un programma esterno», «URL endpoint», «Metodo HTTP», «Headers (JSON)»,
+  «Attendi (delay)», «flow», «trigger», «step», «nodo», «record», «slug», nomi interni degli eventi).
+  Nell'editor: la scheda «Builder» ora è «Disegno», «Aggiungi trigger» è «Scegli da cosa parte», il tipo del
+  passo non compare più in inglese («trigger», «action») ma come Partenza / Azione / Condizione / Attesa.
+- **Errori**: 17 punti mostravano il messaggio grezzo del database; ora passano da `messaggioErrore`.
+- **Variabili**: dal menu dei dati da inserire spariscono i codici interni (i campi di tipo uuid).
+- **Pannello del passo**: la spiegazione sta in cima sotto il nome (prima era un riquadro in fondo), margini e
+  spazi fra i campi più stretti, niente più codice `{{contact.id}}` a vista.
+- **Galleria modelli**: spazi ridotti, «template» → «modello», messaggi di creazione senza «builder».
+- 16 frasi nuove tradotte nelle 8 lingue.
+
+**Provato**: 24 file di test su pagina, editor, catalogo e lingue (520 prove verdi, 3 aggiornate alle frasi
+nuove); controllo dei tipi sui file toccati senza errori.
+**Non visto dal vivo**: la pagina in locale parte (porta 56881, configurazione `eic-automazioni`), ma chiede
+l'accesso e la password non la inserisce l'assistente. L'impaginazione è stata corretta leggendo il codice,
+non guardando lo schermo: va guardata una volta da Florin.
+**Non fatto**: affiancare i campi corti su due colonne e ripensare il telefono — senza vedere la pagina sarebbe
+alla cieca. Il titolo resta «Flussi di lavoro» mentre la scheda dice «Le mie automazioni».

@@ -67,7 +67,7 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
     const parsed = JSON.parse(scenarioJson);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
     scenarioPayload = parsed;
-  } catch { scenarioError = t("I dati dell’evento devono essere un oggetto JSON valido."); }
+  } catch { scenarioError = t("I dati di prova non sono scritti nel modo giusto."); }
   const selectedRecord = platform ? company : contact;
   const selectedTrigger = triggers.find(n => n.id === scenarioTriggerId);
   const eventId = String(selectedTrigger?.data.itemId ?? selectedTrigger?.data.item_id ?? selectedTrigger?.data.trigger_type ?? "");
@@ -84,12 +84,12 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
     const errors = filterErrors(cfg.trigger_filters ?? cfg.filters);
     const needsCustomFields = JSON.stringify(cfg.trigger_filters ?? cfg.filters ?? {}).includes("custom_field.");
     return {
-      id: n.id, label: cfg.label || id || t("Trigger"),
+      id: n.id, label: cfg.label || id || t("Partenza"),
       detail: errors[0] || (!contactEvent || needsCustomFields
-        ? t("Serve il record e il contesto dell’evento: questa anteprima verifica solo i campi standard del contatto.")
+        ? t("Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.")
         : matchesAutomationTriggerConfig(cfg, contact, timeZone)
-          ? t("Il contatto soddisfa i filtri di questo trigger.")
-          : t("Il contatto non soddisfa i filtri: non entrerebbe da questo trigger.")),
+          ? t("Il contatto rispetta i filtri: l'automazione partirebbe.")
+          : t("Il contatto non rispetta i filtri: l'automazione non partirebbe.")),
       matched: errors.length === 0 && contactEvent && !needsCustomFields && matchesAutomationTriggerConfig(cfg, contact, timeZone),
     };
   }) : [];
@@ -145,7 +145,7 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
           <label className="text-sm font-medium" htmlFor="platform-preview-trigger">{t("Evento da simulare")}</label>
           <UniformSelect id="platform-preview-trigger" className="w-full rounded border bg-background p-2 text-sm" value={scenarioTriggerId} onChange={e => { setScenarioTriggerId(e.target.value); setChecked(false); }}>
             <option value="">{t("Scegli un ingresso del flusso")}</option>
-            {triggers.map(n => <option key={n.id} value={n.id}>{n.data.label || n.data.itemId || n.data.item_id || n.data.trigger_type || t("Trigger")}</option>)}
+            {triggers.map(n => <option key={n.id} value={n.id}>{n.data.label || n.data.itemId || n.data.item_id || n.data.trigger_type || t("Partenza")}</option>)}
           </UniformSelect>
           <p className="text-xs text-muted-foreground">{t("Nome e stato vengono dall’azienda scelta. Completa i valori null per la prova: crediti, ritardi e cambio piano non sono letti dai servizi esterni e non attestano un evento reale.")}</p>
           {[["trial_in_scadenza", "trial.giorni_rimasti", "Giorni rimasti nel trial"], ["crediti_ai_bassi", "crediti.saldo", "Crediti disponibili (€)"], ["fattura_piattaforma_scaduta", "fattura.giorni_ritardo", "Giorni di ritardo"]].filter(([trigger]) => trigger === eventId).map(([, key, label]) => (

@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "Diese Vorlage gehört nicht zu diesem Bereich.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "Die Automatisierung ist aktiv: Sie startet beim nächsten Ereignis. Du kannst sie jederzeit ändern.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "Automatisierung \"{nome}\" erstellt: Ich öffne sie zum Bearbeiten…",
+  "Nessun modello trovato": "Keine Vorlage gefunden",
+  "La persona che ha fatto partire l'automazione": "Die Person, die die Automatisierung ausgelöst hat",
+  "Nome del passo": "Name des Schritts",
+  "Scegli da cosa parte": "Auslöser wählen",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "Bedingungen hinzufügen, um festzulegen, wann die Automatisierung startet.",
+  "I dati di prova non sono scritti nel modo giusto.": "Die Testdaten sind nicht richtig geschrieben.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "Der Kontakt erfüllt die Filter: Die Automatisierung würde starten.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "Der Kontakt erfüllt die Filter nicht: Die Automatisierung würde nicht starten.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "Hier werden die echten Ereignisdaten benötigt: Diese Vorschau prüft nur die Felder des Kontakts.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "Nutze dieses Feld als Merkhilfe beim Aufbau der Automatisierung: Startpunkt, Bedingungen, Aktionen und Endkontrollen.",
+  "Scegli un solo punto di partenza, chiaro.": "Wähle einen einzigen, klaren Startpunkt.",
+  "Configura mittenti, modelli e dati da inserire.": "Absender, Vorlagen und einzufügende Daten einrichten.",
+  "Da ciò che l'ha fatta partire: {nome}": "Vom Auslöser: {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Vor einer neuen Verbindung die bestehende Zustimmung prüfen.",
   "Cronologia tentativi in attesa": "Verlauf ausstehender Versuche",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Frühere Versuche oder seit über 24 Stunden ohne Bank. Keine Verbindung gelöscht.",

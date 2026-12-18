@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "Ky model nuk i përket kësaj zone.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "Automatizimi është aktiv: do të nisë në ngjarjen e radhës. Mund ta ndryshosh kur të duash.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "Automatizimi \"{nome}\" u krijua: po e hap për ta ndryshuar…",
+  "Nessun modello trovato": "Nuk u gjet asnjë model",
+  "La persona che ha fatto partire l'automazione": "Personi që e nisi automatizimin",
+  "Nome del passo": "Emri i hapit",
+  "Scegli da cosa parte": "Zgjidh nga çfarë nis",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "Shto kushte për të vendosur kur nis automatizimi.",
+  "I dati di prova non sono scritti nel modo giusto.": "Të dhënat e provës nuk janë shkruar saktë.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "Kontakti i plotëson filtrat: automatizimi do të niste.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "Kontakti nuk i plotëson filtrat: automatizimi nuk do të niste.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "Këtu duhen të dhënat e ngjarjes së vërtetë: kjo pamje paraprake kontrollon vetëm fushat e kontaktit.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "Përdore këtë panel si kujtesë ndërsa ndërton automatizimin: pika e nisjes, kushtet, veprimet dhe kontrollet përfundimtare.",
+  "Scegli un solo punto di partenza, chiaro.": "Zgjidh vetëm një pikë nisjeje, të qartë.",
+  "Configura mittenti, modelli e dati da inserire.": "Konfiguro dërguesit, modelet dhe të dhënat për t'u futur.",
+  "Da ciò che l'ha fatta partire: {nome}": "Nga ajo që e nisi: {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Kontrollo pëlqimin ekzistues para një lidhjeje të re.",
   "Cronologia tentativi in attesa": "Historiku i përpjekjeve në pritje",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Përpjekje të mëparshme ose pa bankë prej mbi 24 orësh. Asnjë lidhje nuk u fshi.",

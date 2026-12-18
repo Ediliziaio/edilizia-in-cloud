@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { useAuth } from "@/contexts/AuthContext";
@@ -223,7 +224,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       return data;
     },
     onError: (error: any) => {
-      toast.error("Errore", { description: error.message || "Operazione non riuscita. Riprova." });
+      toast.error("Errore", { description: messaggioErrore(error, "Operazione non riuscita. Riprova.") });
     },
   });
 
@@ -330,7 +331,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ["automation-flows", persistCompanyId] });
       return !changedDuringSave;
     } catch (err: any) {
-      toast.error("Errore salvataggio", { description: err.message });
+      toast.error("Salvataggio non riuscito", { description: messaggioErrore(err) });
       return false;
     } finally {
       saveInFlightRef.current = false;
@@ -457,7 +458,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ["automation-flows", effectiveCompany?.id] });
     },
     onError: (error: any) => {
-      toast.error("Errore", { description: error.message || "Operazione non riuscita. Riprova." });
+      toast.error("Errore", { description: messaggioErrore(error, "Operazione non riuscita. Riprova.") });
     },
   });
 
@@ -506,7 +507,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       await updateFlowMutation.mutateAsync({ status: newStatus, version: newVersion, ...accensione });
       toast.success(newStatus === "published" ? "Automazione pubblicata" : "Automazione in bozza");
     } catch (err: any) {
-      toast.error("Errore aggiornamento stato", { description: err.message });
+      toast.error("Non sono riuscito a cambiare lo stato", { description: messaggioErrore(err) });
     }
   }, [flow, updateFlowMutation, validateForPublish, hasUnsavedChanges, saveAll]);
 

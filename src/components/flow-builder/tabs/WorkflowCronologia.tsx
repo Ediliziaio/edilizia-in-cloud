@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -231,7 +232,7 @@ export function EnrollContactDialog({
       queryClient.invalidateQueries({ queryKey: ["flow-enrollment-count", flowId] });
       handleClose();
     } catch (e: any) {
-      toast.error("Errore iscrizione: " + e.message);
+      toast.error("Iscrizione non riuscita", { description: messaggioErrore(e) });
     } finally {
       enrollLock.current = false;
       setEnrolling(false);
@@ -445,7 +446,7 @@ export function WorkflowCronologia({ flowId }: Props) {
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments-stats", flowId] });
       queryClient.invalidateQueries({ queryKey: ["flow-enrollment-count", flowId] });
     },
-    onError: (e: any) => toast.error("Errore: " + e.message),
+    onError: (e: any) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 
   // Bulk pause mutation
@@ -463,7 +464,7 @@ export function WorkflowCronologia({ flowId }: Props) {
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments", flowId] });
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments-stats", flowId] });
     },
-    onError: (e: any) => toast.error("Errore: " + e.message),
+    onError: (e: any) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 
   const rows = data?.rows ?? [];

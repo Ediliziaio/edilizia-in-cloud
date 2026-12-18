@@ -4,6 +4,7 @@
 // e le iscrizioni sono in pausa); ripristinata, riparte com'era. Lo stato lo
 // rimette il database (trigger automazione_cestino_stato), non questa schermata.
 
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -104,7 +105,7 @@ export function AutomazioniCestinoDialog({
       aggiorna();
       toast({ title: t("Automazione ripristinata"), description: t("«{nome}» è di nuovo {statoPrima}.", { nome: String(riga.nome ?? ""), statoPrima: String(statoPrimaLeggibile(riga.statoPrima) ?? "") }) });
     },
-    onError: (err: Error) => toast({ title: t("Ripristino non riuscito"), description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: t("Ripristino non riuscito"), description: messaggioErrore(err), variant: "destructive" }),
     onSettled: () => setInCorso(null),
   });
 
@@ -119,7 +120,7 @@ export function AutomazioniCestinoDialog({
       aggiorna();
       toast({ title: t("Eliminata definitivamente"), description: t("«{nome}» non si può più recuperare.", { nome: String(riga.nome ?? "") }) });
     },
-    onError: (err: Error) => toast({ title: t("Eliminazione non riuscita"), description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: t("Eliminazione non riuscita"), description: messaggioErrore(err), variant: "destructive" }),
     onSettled: () => { setInCorso(null); setDaEliminare(null); },
   });
 

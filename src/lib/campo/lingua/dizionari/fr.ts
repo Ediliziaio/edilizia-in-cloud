@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "Ce modèle n'appartient pas à cette zone.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "L'automatisation est active : elle démarrera au prochain événement. Vous pouvez la modifier quand vous voulez.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "Automatisation \"{nome}\" créée : je l'ouvre pour la modifier…",
+  "Nessun modello trovato": "Aucun modèle trouvé",
+  "La persona che ha fatto partire l'automazione": "La personne qui a déclenché l'automatisation",
+  "Nome del passo": "Nom de l'étape",
+  "Scegli da cosa parte": "Choisir ce qui la déclenche",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "Ajoutez des conditions pour décider quand l'automatisation démarre.",
+  "I dati di prova non sono scritti nel modo giusto.": "Les données de test ne sont pas écrites correctement.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "Le contact respecte les filtres : l'automatisation démarrerait.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "Le contact ne respecte pas les filtres : l'automatisation ne démarrerait pas.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "Les données de l'événement réel sont nécessaires ici : cet aperçu ne vérifie que les champs du contact.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "Utilisez ce panneau comme aide-mémoire pendant la création de l'automatisation : point de départ, conditions, actions et contrôles finaux.",
+  "Scegli un solo punto di partenza, chiaro.": "Choisissez un seul point de départ, clair.",
+  "Configura mittenti, modelli e dati da inserire.": "Configurez les expéditeurs, les modèles et les données à insérer.",
+  "Da ciò che l'ha fatta partire: {nome}": "De ce qui l'a déclenchée : {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Vérifiez le consentement avant toute nouvelle connexion.",
   "Cronologia tentativi in attesa": "Historique des tentatives en attente",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Tentatives précédentes ou sans banque depuis plus de 24 h. Aucune connexion supprimée.",

@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -479,7 +480,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       toast({ title: t("Spostata nel cestino"), description: t("La ritrovi in Cestino: da lì si ripristina con un clic.") });
       setDeleteId(null);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   const deleteFolderMutation = useMutation({
@@ -503,7 +504,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       toast({ title: t("Cartella eliminata") });
       setDeleteFolderId(null);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   const duplicateMutation = useMutation({
@@ -565,7 +566,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       invalidateAutomationData();
       toast({ title: t("Automazione duplicata") });
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   useEffect(() => {
@@ -616,7 +617,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       }
     },
     onSuccess: () => invalidateAutomationData(),
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   const bulkDeleteMutation = useMutation({
@@ -640,7 +641,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       setSelectedIds(new Set());
       setBulkDeleteOpen(false);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   // Folder lookup map

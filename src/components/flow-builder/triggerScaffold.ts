@@ -25,7 +25,7 @@ export function withTriggerScaffold(nodes: Node[], edges: Edge[], onOpenCatalog:
   if (placeholders.size === 1 && current?.id === "placeholder-trigger" && currentEdges.length === expectedTargets.size && currentEdges.every(e => expectedTargets.has(e.target))) return { nodes, edges };
   return {
     nodes: [{ id: "placeholder-trigger", type: "trigger", position,
-      data: { label: "Aggiungi trigger", nodeType: "trigger", isEmpty: true, onOpenCatalog } }, ...realNodes] as Node[],
+      data: { label: "Scegli da cosa parte", nodeType: "trigger", isEmpty: true, onOpenCatalog } }, ...realNodes] as Node[],
     edges: [...realEdges, ...targets.map(target => ({ id: `visual-trigger-${target.id}`, source: "placeholder-trigger", target: target.id,
       type: "addStep", style: { strokeWidth: 1.5, strokeDasharray: "6 3" }, data: { onAddStep } }))] as Edge[],
   };

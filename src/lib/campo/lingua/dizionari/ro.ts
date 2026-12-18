@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "Acest șablon nu aparține acestei zone.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "Automatizarea este activă: va porni la următorul eveniment. O poți modifica oricând.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "Automatizarea \"{nome}\" a fost creată: o deschid pentru modificare…",
+  "Nessun modello trovato": "Niciun șablon găsit",
+  "La persona che ha fatto partire l'automazione": "Persoana care a pornit automatizarea",
+  "Nome del passo": "Numele pasului",
+  "Scegli da cosa parte": "Alege de la ce pornește",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "Adaugă condiții pentru a decide când pornește automatizarea.",
+  "I dati di prova non sono scritti nel modo giusto.": "Datele de test nu sunt scrise corect.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "Contactul respectă filtrele: automatizarea ar porni.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "Contactul nu respectă filtrele: automatizarea nu ar porni.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "Aici sunt necesare datele evenimentului real: această previzualizare verifică doar câmpurile contactului.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "Folosește acest panou ca memento în timp ce construiești automatizarea: punct de pornire, condiții, acțiuni și verificări finale.",
+  "Scegli un solo punto di partenza, chiaro.": "Alege un singur punct de pornire, clar.",
+  "Configura mittenti, modelli e dati da inserire.": "Configurează expeditorii, șabloanele și datele de inserat.",
+  "Da ciò che l'ha fatta partire: {nome}": "De la ce a pornit-o: {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Verifică acordul existent înainte de o nouă conectare.",
   "Cronologia tentativi in attesa": "Istoricul încercărilor în așteptare",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Încercări anterioare sau fără bancă de peste 24 de ore. Nu s-a șters nicio conexiune.",

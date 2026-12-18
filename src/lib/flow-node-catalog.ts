@@ -156,7 +156,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
           { value: 'whatsapp', label: 'WhatsApp' },
           { value: 'referral', label: 'Referral' },
         ],
-        helpText: 'Se impostato, il trigger scatta solo per contatti da questa fonte',
+        helpText: 'Se la scegli, l\'automazione parte solo per i contatti arrivati da questa fonte',
       },
       { id: 'da_importazione', label: 'Parte anche per gli elementi importati', type: 'select', required: false, defaultValue: 'no', options: [{ value: 'no', label: 'No: solo quelli inseriti uno a uno' }, { value: 'si', label: 'Sì: anche quelli importati da file' }], helpText: 'Un\'importazione crea centinaia di elementi insieme: con «No» non parte un\'automazione per ogni riga. Se il campo è vuoto (automazioni fatte prima di questa scelta) gli importati entrano, come prima.' },
     ],
@@ -218,7 +218,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'tag_aggiunto',
     label: 'Tag aggiunto al contatto',
-    description: 'Scatta quando viene aggiunto un tag a un contatto (evento tag_added, già emesso dal CRM)',
+    description: 'Scatta quando viene aggiunto un tag a un contatto',
     icon: 'Tag',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -233,7 +233,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'tag_rimosso',
     label: 'Tag rimosso dal contatto',
-    description: 'Scatta quando viene rimosso un tag da un contatto (evento tag_removed)',
+    description: 'Scatta quando viene tolto un tag a un contatto',
     icon: 'Tag',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -275,7 +275,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'contatto.full_name', label: 'Nome completo', type: 'string' },
     ],
     configSchema: [
-      { id: 'date_field', label: 'Campo data', type: 'select', required: true, options: [{ value: 'created_at', label: 'Data creazione contatto' }, { value: 'date_of_birth', label: 'Data di nascita' }], helpText: 'Per il compleanno ogni anno usa il trigger Compleanno contatto.' },
+      { id: 'date_field', label: 'Campo data', type: 'select', required: true, options: [{ value: 'created_at', label: 'Data creazione contatto' }, { value: 'date_of_birth', label: 'Data di nascita' }], helpText: 'Per il compleanno ogni anno usa «Compleanno contatto».' },
       { id: 'days_offset', label: 'Offset giorni', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = N giorni dopo la data; negativo = prima' },
     ],
   },
@@ -284,7 +284,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'opportunita_creata',
     label: 'Nuova opportunità creata',
-    description: 'Scatta alla creazione di una nuova opportunità/deal',
+    description: 'Scatta quando viene creata una nuova opportunità',
     icon: 'Briefcase',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -293,7 +293,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.id', label: 'ID Opportunità', type: 'uuid' },
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number', example: '5000' },
-      { id: 'opportunita.stage_id', label: 'Stage attuale (ID)', type: 'uuid' },
+      { id: 'opportunita.stage_id', label: 'Fase attuale (codice interno)', type: 'uuid' },
       { id: 'opportunita.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
       { id: 'opportunita.contact_id', label: 'ID Contatto', type: 'uuid' },
       { id: 'opportunita.expected_close_date', label: 'Data chiusura prevista', type: 'date' },
@@ -307,8 +307,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'opportunita_stage_cambiato',
-    label: 'Stage opportunità cambiato',
-    description: 'Scatta quando un deal cambia stage nella pipeline',
+    label: 'Opportunità cambia fase',
+    description: 'Scatta quando un\'opportunità passa a un\'altra fase',
     icon: 'BarChart3',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -317,22 +317,22 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.id', label: 'ID Opportunità', type: 'uuid' },
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number' },
-      { id: 'opportunita.stage_id', label: 'Nuovo stage (ID)', type: 'uuid' },
-      { id: 'opportunita.stage_precedente', label: 'Stage precedente (ID)', type: 'uuid' },
+      { id: 'opportunita.stage_id', label: 'Nuova fase (codice interno)', type: 'uuid' },
+      { id: 'opportunita.stage_precedente', label: 'Fase precedente (codice interno)', type: 'uuid' },
     ],
     // Pipeline e fasi REALI dell'azienda. Prima erano sette slug inventati
     // ("nuovo_lead", "contattato"…) confrontati dal motore con l'UUID della
     // fase: il trigger non poteva scattare mai, qualunque cosa si scegliesse.
     configSchema: [
       { id: 'pipeline_id', label: 'Pipeline', type: 'pipeline_select', required: true },
-      { id: 'stage_a', label: 'Quando arriva in questa fase', type: 'pipeline_stage_select', required: true, helpText: 'Il trigger scatta solo entrando in questa fase.' },
+      { id: 'stage_a', label: 'Quando arriva in questa fase', type: 'pipeline_stage_select', required: true, helpText: 'Parte solo quando l\'opportunità entra in questa fase.' },
       { id: 'stage_da', label: 'Solo se veniva da questa fase (opzionale)', type: 'pipeline_stage_select', required: false },
     ],
   },
   {
     id: 'opportunita_vinta',
     label: 'Opportunità vinta',
-    description: 'Scatta quando un deal viene marcato come "Vinto"',
+    description: 'Scatta quando un\'opportunità viene segnata come vinta',
     icon: 'Trophy',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -349,7 +349,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'opportunita_persa',
     label: 'Opportunità persa',
-    description: 'Scatta quando un deal viene marcato come "Perso"',
+    description: 'Scatta quando un\'opportunità viene segnata come persa',
     icon: 'XCircle',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -1510,7 +1510,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'cron_giornaliero',
     label: 'Ogni giorno (di mattina)',
-    description: "Il flow si esegue automaticamente ogni mattina",
+    description: "L'automazione parte da sola ogni mattina",
     icon: 'Clock',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1525,7 +1525,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'cron_settimanale',
     label: 'Ogni settimana (giorno fisso)',
-    description: 'Il flow si esegue una volta alla settimana, di mattina nel giorno scelto',
+    description: 'L\'automazione parte una volta alla settimana, di mattina nel giorno scelto',
     icon: 'Calendar',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1544,7 +1544,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'cron_mensile',
     label: 'Ogni mese (giorno fisso)',
-    description: 'Il flow si esegue una volta al mese, di mattina nel giorno scelto',
+    description: 'L\'automazione parte una volta al mese, di mattina nel giorno scelto',
     icon: 'Calendar',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1559,7 +1559,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'manuale',
     label: 'Avvio manuale',
-    description: 'Il flow viene avviato manualmente da un utente (pulsante "Esegui")',
+    description: 'L\'automazione parte quando qualcuno preme «Esegui»',
     icon: 'Play',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1699,8 +1699,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'cliente_contrattualizzato',
-    label: 'Cliente contrattualizzato (deal vinto)',
-    description: 'Si attiva quando un\'opportunità CRM viene marcata come vinta. L\'account azienda esiste solo dopo l\'azione di creazione: il deal non lo crea da solo.',
+    label: 'Cliente contrattualizzato (opportunità vinta)',
+    description: 'Si attiva quando un\'opportunità CRM viene marcata come vinta. L\'account azienda esiste solo dopo l\'azione di creazione: l\'opportunità vinta non lo crea da sola.',
     icon: 'FileCheck',
     categoria: 'piattaforma',
     dbEvent: 'opportunity_won',
@@ -1770,7 +1770,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
         { value: 'urgente', label: 'Urgente 🔴' }, { value: 'alta', label: 'Alta 🟠' },
         { value: 'media', label: 'Media 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
       ]},
-      { id: 'assegnato_a', label: 'Assegna a', type: 'user_select', required: false, helpText: 'Lascia vuoto per assegnare al responsabile del trigger' },
+      { id: 'assegnato_a', label: 'Assegna a', type: 'user_select', required: false, helpText: 'Lascia vuoto per assegnarla a chi segue l\'elemento che ha fatto partire l\'automazione' },
       { id: 'scadenza_giorni', label: 'Scadenza (giorni dalla creazione)', type: 'number', required: false, min: 0, max: 365, placeholder: 'Es: 3' },
     ],
   },
@@ -1781,7 +1781,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     icon: 'Edit',
     categoria: 'task',
     configSchema: [
-      { id: 'task_id', label: 'ID Task (usa variabile)', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito si usa la variabile {{task.id}} dal trigger' },
+      { id: 'task_id', label: 'ID Task (usa variabile)', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito è l\'attività che ha fatto partire l\'automazione: sceglila dal menu delle variabili' },
       { id: 'stato', label: 'Nuovo stato', type: 'select', required: false, options: [
         { value: 'da_fare', label: 'Da fare' }, { value: 'in_corso', label: 'In corso' },
         { value: 'in_attesa', label: 'In attesa' }, { value: 'completato', label: 'Completato' }, { value: 'annullato', label: 'Annullato' },
@@ -2021,7 +2021,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'aggiorna_campo',
     label: 'Aggiorna campo entità',
-    description: 'Aggiorna un campo consentito o personalizzato del record collegato; stati e importi protetti usano le azioni dedicate.',
+    description: 'Cambia un campo dell\'elemento collegato. Per stati e importi usa i passi dedicati.',
     icon: 'Edit',
     categoria: 'crm',
     configSchema: [
@@ -2161,23 +2161,23 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   },
   {
     id: 'chiama_webhook',
-    label: 'Chiama webhook esterno',
-    description: 'Invia una chiamata HTTP a un URL esterno (Zapier, Make, API custom)',
+    label: 'Avvisa un programma esterno',
+    description: 'Manda i dati a un altro programma (Zapier, Make o un tuo sistema) tramite il suo indirizzo web',
     icon: 'Webhook',
     categoria: 'generale',
     configSchema: [
-      { id: 'url', label: 'URL endpoint', type: 'text', required: true, placeholder: 'https://hooks.zapier.com/...' },
-      { id: 'metodo', label: 'Metodo HTTP', type: 'select', required: true, defaultValue: 'POST', options: [
+      { id: 'url', label: 'Indirizzo web del programma', type: 'text', required: true, placeholder: 'https://hooks.zapier.com/...' },
+      { id: 'metodo', label: 'Tipo di chiamata', type: 'select', required: true, defaultValue: 'POST', options: [
         { value: 'POST', label: 'POST' }, { value: 'PUT', label: 'PUT' },
         { value: 'PATCH', label: 'PATCH' }, { value: 'GET', label: 'GET' },
       ]},
-      { id: 'headers', label: 'Headers aggiuntivi (JSON)', type: 'json_editor', required: false, placeholder: '{"Authorization": "Bearer token123"}' },
+      { id: 'headers', label: 'Intestazioni aggiuntive (solo se te le chiede il programma)', type: 'json_editor', required: false, placeholder: '{"Authorization": "Bearer token123"}' },
     ],
   },
   {
     id: 'attendi',
-    label: 'Attendi (delay)',
-    description: 'Mette in pausa il flow per un tempo definito prima del passo successivo',
+    label: 'Attendi',
+    description: 'Mette in pausa l\'automazione per il tempo che scegli, poi va al passo successivo',
     icon: 'Clock',
     categoria: 'generale',
     configSchema: [
@@ -2209,7 +2209,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'wait_for_event',
     label: 'Aspetta evento / risposta',
-    description: 'Mette in pausa il flusso finché il contatto non compie un\'azione (es. apre l\'email, risponde su WhatsApp) o scade il tempo massimo. Poi il flusso prosegue dal nodo successivo. Es: email → aspetta apertura 3 giorni → WhatsApp di follow-up.',
+    description: 'Mette in pausa il flusso finché il contatto non compie un\'azione (es. apre l\'email, risponde su WhatsApp) o scade il tempo massimo. Poi l\'automazione prosegue dal passo successivo. Es: email → aspetta apertura 3 giorni → WhatsApp di follow-up.',
     icon: 'Hourglass',
     categoria: 'logica',
     configSchema: [
@@ -2253,7 +2253,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'invia_email_admin_azienda',
     label: 'Invia email all\'admin azienda',
-    description: 'Invia un\'email all\'amministratore dell\'azienda coinvolta nel trigger',
+    description: 'Invia un\'email all\'amministratore dell\'azienda coinvolta',
     icon: 'Mail',
     categoria: 'piattaforma',
     configSchema: [
@@ -2329,7 +2329,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'email', label: 'Email amministratore', type: 'text', required: false, supportsVariables: true, helpText: 'Se vuota, usa l’email del contatto nell’evento.' },
       { id: 'nome', label: 'Nome nuova azienda', type: 'text', required: false, supportsVariables: true },
-      { id: 'piano', label: 'Piano da attivare', type: 'text', required: true, supportsVariables: true, placeholder: 'Nome o slug esatto di un piano esistente' },
+      { id: 'piano', label: 'Piano da attivare', type: 'text', required: true, supportsVariables: true, placeholder: 'Nome esatto di un piano esistente' },
       { id: 'trial_giorni', label: 'Giorni di trial iniziale (0 = nessuno)', type: 'number', required: false, defaultValue: 0, min: 0, max: 90 },
       { id: 'invia_credenziali', label: 'Invia link per impostare la password', type: 'select', required: true, defaultValue: 'si', options: [
         { value: 'si', label: 'Sì — invia email automatica' },
@@ -2371,7 +2371,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'iscrivi_in_automazione',
     label: 'Passa a un\'altra automazione',
-    description: 'Iscrive il contatto/entità corrente in un\'altra automazione pubblicata (anche senza trigger: parte dal primo step)',
+    description: 'Iscrive il contatto/entità corrente in un\'altra automazione pubblicata (anche se non ha un punto di partenza: comincia dal primo passo)',
     icon: 'Workflow',
     categoria: 'generale',
     configSchema: [
@@ -2382,7 +2382,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'rimuovi_da_automazione',
     label: 'Togli da automazione',
-    description: 'Rimuove il contatto/entità da un\'automazione in corso (o da tutte): gli step non ancora eseguiti si fermano',
+    description: 'Rimuove il contatto/entità da un\'automazione in corso (o da tutte): i passi non ancora eseguiti si fermano',
     icon: 'CircleOff',
     categoria: 'generale',
     configSchema: [
@@ -2398,12 +2398,12 @@ export const CONDITION_CATALOG: ConditionDefinition[] = [
   {
     id: 'condition_se',
     label: 'SE condizione',
-    description: 'Biforca il flow: esegue ramo "Sì" o "No" in base a una condizione',
+    description: 'Divide l\'automazione in due strade, «Sì» e «No», in base a una condizione',
     icon: 'GitBranch',
     configSchema: [
       // Formato legacy (condition_field): il pannello e il motore usano `condizioni[]`.
       // required tolto: bloccava la pubblicazione di OGNI nodo condizione del builder.
-      { id: 'variabile', label: 'Variabile da controllare', type: 'text', required: false, supportsVariables: true, placeholder: '{{opportunita.value}}', helpText: 'Seleziona una variabile disponibile dagli step precedenti' },
+      { id: 'variabile', label: 'Variabile da controllare', type: 'text', required: false, supportsVariables: true, placeholder: '{{opportunita.value}}', helpText: 'Scegli un dato dai passi precedenti' },
       { id: 'operatore', label: 'Operatore', type: 'select', required: false, options: [
         { value: 'uguale', label: '= uguale a' }, { value: 'diverso', label: '≠ diverso da' },
         { value: 'contiene', label: 'contiene' }, { value: 'non_contiene', label: 'non contiene' },
@@ -2415,7 +2415,7 @@ export const CONDITION_CATALOG: ConditionDefinition[] = [
         { value: 'oggi', label: 'è oggi (date)' }, { value: 'domani', label: 'è domani (date)' },
       ]},
       { id: 'valore', label: 'Valore di confronto', type: 'text', required: false, supportsVariables: true, placeholder: 'Es: 5000', helpText: 'Non necessario per "è vuoto" / "non è vuoto"' },
-      { id: 'label', label: 'Etichetta condizione (per il canvas)', type: 'text', required: false, placeholder: 'Es: Valore > 5000€', helpText: 'Testo mostrato sul nodo nel canvas' },
+      { id: 'label', label: 'Etichetta condizione (per il canvas)', type: 'text', required: false, placeholder: 'Es: Valore > 5000€', helpText: 'Il testo che vedi sul riquadro nel disegno' },
     ],
   },
   {
@@ -2428,7 +2428,7 @@ export const CONDITION_CATALOG: ConditionDefinition[] = [
         { value: 'AND', label: 'AND — tutte le condizioni devono essere vere' },
         { value: 'OR', label: 'OR — almeno una condizione deve essere vera' },
       ]},
-      { id: 'condizioni', label: 'Condizioni (JSON array)', type: 'json_editor', required: true, placeholder: '[{"variabile":"{{opportunita.value}}","operatore":"maggiore","valore":"5000"}]', helpText: 'Ogni condizione: { variabile, operatore, valore }' },
+      { id: 'condizioni', label: 'Condizioni', type: 'json_editor', required: true, placeholder: '[{"variabile":"{{opportunita.value}}","operatore":"maggiore","valore":"5000"}]', helpText: 'Ogni condizione: { variabile, operatore, valore }' },
     ],
   },
   {
@@ -2670,12 +2670,12 @@ function vuotoCampo(v: unknown): boolean {
 // ── Node kind colors (semantic) ──
 
 export const NODE_KIND_STYLES: Record<FlowNodeKind, { bg: string; border: string; accent: string; label: string }> = {
-  trigger: { bg: "bg-emerald-50 dark:bg-emerald-950/40", border: "border-emerald-400", accent: "text-emerald-600", label: "Trigger" },
+  trigger: { bg: "bg-emerald-50 dark:bg-emerald-950/40", border: "border-emerald-400", accent: "text-emerald-600", label: "Partenza" },
   action: { bg: "bg-indigo-50 dark:bg-indigo-950/40", border: "border-indigo-400", accent: "text-indigo-600", label: "Azione" },
   condition: { bg: "bg-amber-50 dark:bg-amber-950/40", border: "border-amber-400", accent: "text-amber-600", label: "Condizione" },
   delay: { bg: "bg-sky-50 dark:bg-sky-950/40", border: "border-sky-400", accent: "text-sky-600", label: "Attesa" },
   goal: { bg: "bg-green-50 dark:bg-green-950/40", border: "border-green-500", accent: "text-green-600", label: "Obiettivo" },
-  split: { bg: "bg-teal-50 dark:bg-teal-950/40", border: "border-teal-400", accent: "text-teal-600", label: "Split" },
+  split: { bg: "bg-teal-50 dark:bg-teal-950/40", border: "border-teal-400", accent: "text-teal-600", label: "Divisione" },
   note: { bg: "bg-yellow-50 dark:bg-yellow-950/40", border: "border-yellow-300", accent: "text-yellow-700", label: "Nota" },
   end: { bg: "bg-muted", border: "border-border", accent: "text-muted-foreground", label: "Fine" },
 };

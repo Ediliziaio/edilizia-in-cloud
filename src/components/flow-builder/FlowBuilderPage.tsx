@@ -272,7 +272,7 @@ export function FlowBuilderPage() {
           id: triggerId,
           type: "trigger",
           position: { x: 300, y: 80 },
-          data: { label: "Aggiungi trigger", isEmpty: true, nodeType: "trigger", onOpenCatalog: () => openCatalog("trigger") },
+          data: { label: "Scegli da cosa parte", isEmpty: true, nodeType: "trigger", onOpenCatalog: () => openCatalog("trigger") },
         },
         {
           id: endId,

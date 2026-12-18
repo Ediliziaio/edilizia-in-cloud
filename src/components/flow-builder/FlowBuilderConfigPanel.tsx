@@ -5,7 +5,7 @@ import {InboundWebhookPicker} from './config-panels/InboundWebhookPicker';
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { seedConfigDefaults, getCatalogItem, campiObbligatoriMancanti, type ConfigFieldSchema } from "@/lib/flow-node-catalog";
+import { seedConfigDefaults, getCatalogItem, campiObbligatoriMancanti, NODE_KIND_STYLES, type ConfigFieldSchema } from "@/lib/flow-node-catalog";
 import {
   NOTIFICATION_TEMPLATES,
   templatePerTrigger,
@@ -296,12 +296,13 @@ export function FlowBuilderConfigPanel({
   return (
     <div className="flex h-full w-[380px] flex-col border-l bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between border-b px-5 py-3.5">
+      <div className="flex items-start justify-between gap-2 border-b px-4 py-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {catalog?.kind ?? t("Nodo")}
+            {catalog ? t(NODE_KIND_STYLES[catalog.kind]?.label ?? "Passo") : t("Passo")}
           </p>
           <p className="text-sm font-medium mt-0.5">{catalog?.label ?? nodeData.label}</p>
+          {catalog?.description && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{catalog.description}</p>}
         </div>
         <Button variant="ghost" size="icon" onClick={handleCloseAttempt} className="h-7 w-7">
           <X className="h-4 w-4" />
@@ -309,10 +310,10 @@ export function FlowBuilderConfigPanel({
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-5 p-5">
+        <div className="space-y-3.5 p-4">
           {/* Label field always */}
-          <div className="space-y-2">
-            <Label className="text-xs font-medium">{t("Etichetta nodo")}</Label>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">{t("Nome del passo")}</Label>
             <Input
               value={(nodeData.label as string) || ""}
               onChange={(e) => handleChange("label", e.target.value)}
@@ -419,7 +420,7 @@ export function FlowBuilderConfigPanel({
                 </Label>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {t("Aggiungi condizioni per filtrare quando questo trigger si attiva.")}
+                {t("Aggiungi condizioni per decidere quando l'automazione parte.")}
               </p>
               <TriggerConditionBuilder
                 triggerCategory={triggerCategory}
@@ -427,13 +428,6 @@ export function FlowBuilderConfigPanel({
                 onChange={handleFiltersChange}
                 companyId={companyId}
               />
-            </div>
-          )}
-
-          {/* Description */}
-          {catalog?.description && (
-            <div className="rounded-lg border bg-muted/50 p-3.5">
-              <p className="text-[11px] leading-relaxed text-muted-foreground">{catalog.description}</p>
             </div>
           )}
 
@@ -937,8 +931,7 @@ function ConfigField({
         <div className="flex items-center gap-2 rounded-lg border border-green-200 dark:border-green-900 bg-green-500/10 px-3 py-2.5">
           <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-green-700 dark:text-green-400">{tr("Contatto dal trigger")}</p>
-            <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{AUTO_CONTACT_VAR}</p>
+            <p className="text-xs font-medium text-green-700 dark:text-green-400">{tr("La persona che ha fatto partire l'automazione")}</p>
           </div>
           <Button
             variant="ghost"
@@ -955,7 +948,7 @@ function ConfigField({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <Label className="text-xs font-medium">
         {field.label}
         {field.required && <span className="ml-0.5 text-destructive">*</span>}

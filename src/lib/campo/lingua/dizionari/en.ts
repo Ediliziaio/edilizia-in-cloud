@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "This template does not belong to this area.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "The automation is active: it will start at the next event. You can edit it whenever you want.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "Automation \"{nome}\" created: opening it for editing…",
+  "Nessun modello trovato": "No template found",
+  "La persona che ha fatto partire l'automazione": "The person who started the automation",
+  "Nome del passo": "Step name",
+  "Scegli da cosa parte": "Choose what starts it",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "Add conditions to decide when the automation starts.",
+  "I dati di prova non sono scritti nel modo giusto.": "The test data is not written correctly.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "The contact matches the filters: the automation would start.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "The contact does not match the filters: the automation would not start.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "The real event data is needed here: this preview only checks the contact's fields.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "Use this panel as a reminder while you build the automation: starting point, conditions, actions and final checks.",
+  "Scegli un solo punto di partenza, chiaro.": "Choose a single, clear starting point.",
+  "Configura mittenti, modelli e dati da inserire.": "Set up senders, templates and the data to insert.",
+  "Da ciò che l'ha fatta partire: {nome}": "From what started it: {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Check existing consent before connecting again.",
   "Cronologia tentativi in attesa": "Pending attempt history",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Earlier attempts or bank unknown for over 24 hours. No connections removed.",

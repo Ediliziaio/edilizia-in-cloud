@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo modello non appartiene a quest’area.": "Esta plantilla no pertenece a esta área.",
+  "L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi.": "La automatización está activa: empezará en el próximo evento. Puedes modificarla cuando quieras.",
+  "Automazione \"{nome}\" creata: la apro per modificarla…": "Automatización \"{nome}\" creada: la abro para editarla…",
+  "Nessun modello trovato": "No se encontró ninguna plantilla",
+  "La persona che ha fatto partire l'automazione": "La persona que inició la automatización",
+  "Nome del passo": "Nombre del paso",
+  "Scegli da cosa parte": "Elige qué la inicia",
+  "Aggiungi condizioni per decidere quando l'automazione parte.": "Añade condiciones para decidir cuándo empieza la automatización.",
+  "I dati di prova non sono scritti nel modo giusto.": "Los datos de prueba no están bien escritos.",
+  "Il contatto rispetta i filtri: l'automazione partirebbe.": "El contacto cumple los filtros: la automatización empezaría.",
+  "Il contatto non rispetta i filtri: l'automazione non partirebbe.": "El contacto no cumple los filtros: la automatización no empezaría.",
+  "Qui servono i dati dell'evento vero: questa anteprima controlla solo i campi del contatto.": "Aquí hacen falta los datos del evento real: esta vista previa solo comprueba los campos del contacto.",
+  "Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.": "Usa este panel como recordatorio mientras construyes la automatización: punto de partida, condiciones, acciones y controles finales.",
+  "Scegli un solo punto di partenza, chiaro.": "Elige un solo punto de partida, claro.",
+  "Configura mittenti, modelli e dati da inserire.": "Configura remitentes, plantillas y datos a insertar.",
+  "Da ciò che l'ha fatta partire: {nome}": "De lo que la inició: {nome}",
   "Verifica il consenso esistente prima di creare un nuovo collegamento.": "Comprueba el consentimiento antes de volver a conectar.",
   "Cronologia tentativi in attesa": "Historial de intentos pendientes",
   "Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.": "Intentos anteriores o sin banco desde hace más de 24 horas. No se eliminó ninguna conexión.",
