@@ -41,6 +41,7 @@ type Preview = {
   attesi: Importi;
 };
 type Stato = {
+  solaLettura?: boolean;
   diagnosi: {
     totale: number;
     aperte: number;
@@ -129,7 +130,7 @@ export function PrimaNotaMese({
     enabled: mese >= 1 && mese <= 12,
   });
   const s = state.data;
-  const attivo = s?.fonte === "consulente";
+  const attivo = s?.fonte === "consulente" && !s.solaLettura;
   const conti = useQuery({
     ...opts,
     queryKey: ["paghe-conti", company],
@@ -248,7 +249,7 @@ export function PrimaNotaMese({
   const dare = rows.reduce((v, r) => v + Math.max(0, r.cent), 0);
   const avere = rows.reduce((v, r) => v - Math.min(0, r.cent), 0);
   const missing = rows.filter((r) => !mappa[r.key]).length;
-  const changed = !!fonte && fonte !== s.fonte;
+  const changed = !s.solaLettura && !!fonte && fonte !== s.fonte;
   function download(blob: Blob, name: string) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -336,7 +337,14 @@ export function PrimaNotaMese({
         Prima nota paghe · {mese}/{anno}
       </h2>
       <div className="flex flex-wrap items-center gap-3">
+        {s.solaLettura && (
+          <p className="rounded-md bg-blue-50 p-2 text-blue-900">
+            Assistenza · sola lettura. Puoi simulare il mese. Le modifiche e gli
+            originali sono riservati all’amministratore aziendale.
+          </p>
+        )}
         <select
+          disabled={s.solaLettura}
           className={field}
           aria-label="Fonte contabile"
           value={fonte || s.fonte}
