@@ -6,6 +6,7 @@ import {
   dimenticaPiani, eventoImportato, inviiAllaPersona, leggiPiano, moduloDellEvento, ORIGINE_IMPORTAZIONE, pianoConsente,
   ripetizioneEccessiva, saltaPerImportazione, TETTO_PERSONA_GIORNO, tettoPersona, valutaTetto, vieneDaImportazione,
 } from "../../../supabase/functions/_shared/automationGuards";
+import { giorniSituazione, inizioComeData, OPZIONI_SITUAZIONE, righeDellaSituazione, SITUAZIONI } from "../../../supabase/functions/_shared/automationSituazioni";
 import { TRIGGER_MAP, ACTION_MAP, seedConfigDefaults } from "@/lib/flow-node-catalog";
 
 /**
@@ -302,7 +303,92 @@ describe("le protezioni sono agganciate nel motore", () => {
   });
 
   it("i sette controlli a tempo saltano l'arretrato, e la pubblicazione timbra la data di accensione", () => {
-    expect(aTempo.match(/arretratoDaSaltare\(cfg, flow\.config_json/g)).toHaveLength(7);
+    expect(aTempo.match(/arretratoDaSaltare\(cfg, flow\.config_json/g)).toHaveLength(8);
     expect(editor).toContain("attivo_dal: new Date().toISOString()");
+  });
+});
+
+// ── «Una situazione che dura da troppo»: trigger a tempo generico ──
+
+describe("una situazione che dura da troppo", () => {
+  const adesso = new Date("2026-12-18T10:00:00Z");
+  // Database finto che applica davvero i due filtri che contano: la data limite e lo stato.
+  function dbSituazioni(tabelle: Record<string, Array<Record<string, unknown>>>) {
+    const letture: Array<{ tabella: string; filtri: Record<string, unknown> }> = [];
+    return {
+      letture,
+      from(tabella: string) {
+        let dati = [...(tabelle[tabella] ?? [])];
+        const filtri: Record<string, unknown> = {};
+        const q: Record<string, unknown> = {
+          select: () => q, order: () => q, limit: () => q, is: () => q, not: () => q,
+          eq: (k: string, v: unknown) => { filtri[k] = v; if (k === "status") dati = dati.filter((r) => r.status === v); return q; },
+          lte: (k: string, v: string) => { filtri[k] = v; dati = dati.filter((r) => String(r[k]) <= v); return q; },
+          then: (ok: (v: unknown) => unknown) => { letture.push({ tabella, filtri }); return Promise.resolve({ data: dati, error: null }).then(ok); },
+        };
+        return q;
+      },
+    };
+  }
+  const giorniFa = (g: number) => new Date(adesso.getTime() - g * 86_400_000).toISOString();
+
+  it("simulazione: preventivi preparati e mai inviati → escono solo quelli fermi da almeno 3 giorni", async () => {
+    const db = dbSituazioni({ quotes: [
+      { id: "vecchio", quote_number: "PRV-1", total: 900, client_name: "Rossi", created_at: giorniFa(5) },
+      { id: "fresco", quote_number: "PRV-2", total: 100, client_name: "Bianchi", created_at: giorniFa(1) },
+    ] });
+    const righe = await righeDellaSituazione(db, "az", { situazione: "preventivo_non_inviato", giorni: 3 }, adesso);
+    expect(righe.map((r) => r.entityId)).toEqual(["vecchio"]);
+    expect(righe[0]).toMatchObject({ entityType: "quote", payload: { quote_number: "PRV-1", giorni_fermo: 5 } });
+    expect(db.letture[0].filtri.company_id).toBe("az");
+  });
+
+  it("simulazione: commessa ferma → le concluse non contano, e si può restringere a uno stato", async () => {
+    const ordini = [
+      { id: "ferma", status: "in_attesa_materiale", updated_at: giorniFa(12) },
+      { id: "altra", status: "in_lavorazione", updated_at: giorniFa(12) },
+      { id: "chiusa", status: "completato", updated_at: giorniFa(40) },
+      { id: "mossa", status: "in_attesa_materiale", updated_at: giorniFa(2) },
+    ];
+    const tutte = await righeDellaSituazione(dbSituazioni({ orders: ordini }), "az", { situazione: "commessa_ferma", giorni: 10 }, adesso);
+    expect(tutte.map((r) => r.entityId).sort()).toEqual(["altra", "ferma"]);
+    const una = await righeDellaSituazione(dbSituazioni({ orders: ordini }), "az", { situazione: "commessa_ferma", giorni: 10, stato: "in_attesa_materiale" }, adesso);
+    expect(una.map((r) => r.entityId)).toEqual(["ferma"]);
+  });
+
+  it("simulazione: appuntamento passato senza esito → iscrive il contatto, e chi non ha contatto resta fuori", async () => {
+    const db = dbSituazioni({ appointments: [
+      { id: "a1", title: "Sopralluogo", appointment_date: "2026-12-10", contact_id: "c1", status: "confermato" },
+      { id: "a2", title: "Blocco", appointment_date: "2026-12-10", contact_id: null, status: "confermato" },
+      { id: "a3", title: "Domani", appointment_date: "2026-12-19", contact_id: "c3", status: "confermato" },
+    ] });
+    const righe = await righeDellaSituazione(db, "az", { situazione: "appuntamento_senza_esito", giorni: 2 }, adesso);
+    expect(righe.map((r) => [r.entityId, r.entityType])).toEqual([["c1", "contact"]]);
+    expect(inizioComeData(righe[0].inizio)).toBe("2026-12-10T12:00:00Z");
+  });
+
+  it("riarmo: la stessa commessa che si sblocca e si riferma ha un altro «inizio», quindi un altro avviso", async () => {
+    const prima = await righeDellaSituazione(dbSituazioni({ orders: [{ id: "o", status: "sospesa", updated_at: giorniFa(30) }] }), "az", { situazione: "commessa_ferma", giorni: 10 }, adesso);
+    const dopo = await righeDellaSituazione(dbSituazioni({ orders: [{ id: "o", status: "sospesa", updated_at: giorniFa(11) }] }), "az", { situazione: "commessa_ferma", giorni: 10 }, adesso);
+    expect(prima[0].inizio).not.toBe(dopo[0].inizio);
+  });
+
+  it("configurazione sbagliata: errore chiaro, nessuna lettura", async () => {
+    await expect(righeDellaSituazione(dbSituazioni({}), "az", { giorni: 3 }, adesso)).rejects.toThrow("Scegli quale situazione");
+    await expect(righeDellaSituazione(dbSituazioni({}), "az", { situazione: "tutto", giorni: 3 }, adesso)).rejects.toThrow("Scegli quale situazione");
+    expect(() => giorniSituazione({ giorni: 0 })).toThrow();
+    expect(giorniSituazione({})).toBe(3);
+  });
+
+  it("l'editor offre le stesse situazioni che il controllo sa cercare, e il controllo è agganciato", () => {
+    const campo = TRIGGER_MAP.situazione_che_dura.configSchema.find((f) => f.id === "situazione");
+    expect(campo?.options).toEqual(OPZIONI_SITUAZIONE);
+    expect(SITUAZIONI.map((s) => s.id)).toEqual(["preventivo_non_inviato", "appuntamento_senza_esito", "commessa_ferma"]);
+    const aTempo = readFileSync(resolve(__dirname, "../../../supabase/functions/check-scheduled-triggers/index.ts"), "utf8");
+    const motore = readFileSync(resolve(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
+    expect(aTempo).toContain('situazione_che_dura: "situation_lasting"');
+    expect(aTempo).toContain('case "situation_lasting": {');
+    expect(aTempo).toContain("_automation_occurrence: `${cfg.situazione}:${riga.entityId}:${riga.inizio}`");
+    expect(motore).toContain('situazione_che_dura: "situation_lasting"');
   });
 });

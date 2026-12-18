@@ -23,6 +23,7 @@ import {
   MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
   saltaPerImportazione, tettoPersona, valutaTetto, vieneDaImportazione,
 } from "../_shared/automationGuards.ts";
+import { calcolaConteggi } from "../_shared/automationConteggi.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
 import { romeMinuti, sendOpenWaMessage, OPENWA_PLATFORM_COMPANY_ID } from "../_shared/openwaSend.ts";
@@ -388,6 +389,7 @@ async function handleTrigger(supabase: any, body: any) {
     task_creato: "task_created",
     task_completato: "task_completed",
     task_riaperto: "task_reopened",
+    situazione_che_dura: "situation_lasting", // SCHEDULED
     // Eventi già emessi (registro chiamate, agente vocale) rimasti senza voce di catalogo.
     chiamata_registrata: "call_registered",
     conversazione_ai_terminata: "ai_conversation_ended",
@@ -1606,6 +1608,11 @@ async function executeCondition(supabase: any, cfg: Record<string, any>, entityI
   // È quell'oggetto (trigger operativi); calendario.* → oggi, ora italiana
   // (anno, mese, giorno, giorno_settimana 0=Dom, settimana_iso).
   const cache: Record<string, any> = {};
+  // conteggio.* → conteggi e somme sul contatto (elenco chiuso, _shared/automationConteggi.ts).
+  // Si calcolano prima: se uno non si riesce a contare il passo fallisce, non sceglie un ramo.
+  const conteggi = await calcolaConteggi(supabase, rows.map((r) => r.campo ?? r.variabile), companyId, entityId, queueItem);
+  if ("errore" in conteggi) return { success: false, error: conteggi.errore };
+  cache.conteggio = conteggi.valori;
   const load = async (prefix: string) => {
     if (prefix in cache) return cache[prefix];
     const row = prefix === "calendario" ? calendarioDelGiorno(romeGiorno(new Date()))

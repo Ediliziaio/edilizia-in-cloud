@@ -156,6 +156,7 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   ferie_richiesta: "leave_request",
   // Schedulati
   cron_giornaliero: "system",
+  situazione_che_dura: "system",
   cron_settimanale: "system",
   cron_mensile: "system",
   manuale: "system",

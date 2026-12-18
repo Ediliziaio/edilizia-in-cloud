@@ -2,6 +2,7 @@
 // Catalogo completo di tutti i trigger, azioni e condizioni disponibili nel flow builder.
 // Self-contained — no dependency on automationBuilder.ts
 // OUTPUT VARIABLES ALIGNED TO REAL DB COLUMN NAMES
+import { OPZIONI_SITUAZIONE } from "../../supabase/functions/_shared/automationSituazioni";
 import { emailContentEmpty, normalizeAutomationEmailConfig } from "../../supabase/functions/_shared/automationEmail";
 
 // ─── Tipi base ──────────────────────────────────────────────────────────────
@@ -1486,6 +1487,26 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
 
   // ═══ SCHEDULATI / MANUALI ═══
+  {
+    id: 'situazione_che_dura',
+    label: 'Una situazione che dura da troppo',
+    description: 'Scatta quando qualcosa resta fermo oltre i giorni che scegli: un preventivo mai inviato, un appuntamento senza esito, una commessa ferma nello stesso stato',
+    icon: 'Hourglass',
+    categoria: 'generale',
+    dbEvent: 'SCHEDULED',
+    outputVariables: [
+      { id: 'giorni_fermo', label: 'Da quanti giorni dura', type: 'number', example: '5' },
+    ],
+    // Elenco chiuso: le situazioni stanno in supabase/functions/_shared/automationSituazioni.ts.
+    // Il controllo gira una volta al giorno; l'avviso parte una volta per ogni volta che la
+    // situazione si presenta (se si sblocca e torna, riparte).
+    configSchema: [
+      { id: 'situazione', label: 'Quale situazione', type: 'select', required: true, options: OPZIONI_SITUAZIONE },
+      { id: 'giorni', label: 'Da almeno quanti giorni', type: 'number', required: true, defaultValue: 3, min: 1, max: 365 },
+      { id: 'stato', label: 'Solo le commesse in questo stato (opzionale)', type: 'text', required: false, placeholder: 'Es: in_attesa_materiale', helpText: 'Vale solo per «Commessa ferma nello stesso stato». Vuoto: qualsiasi stato non concluso.' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già fermo.' },
+    ],
+  },
   {
     id: 'cron_giornaliero',
     label: 'Ogni giorno (di mattina)',

@@ -10,6 +10,7 @@ import { CUSTOM_TRIGGER_OBJECTS,customFieldId,customFilterType } from "../../../
 import { ConditionValueInput } from "@/components/marketing/automations/ConditionValueInput";
 import { conditionOperatorAliases } from "../../../../supabase/functions/_shared/automationValidation";
 import { OPERATORI_DATA } from "../../../../supabase/functions/_shared/condizioniData";
+import { CAMPI_CONTEGGIO } from "../../../../supabase/functions/_shared/automationConteggi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const CAMPI = [
@@ -34,6 +35,8 @@ const CAMPI = [
   { value: "appuntamento.appointment_type", label: "Tipo appuntamento" },
   { value: "ordine.total_amount", label: "Importo ordine" },
   { value: "ticket.priority", label: "Priorità ticket" },
+  // Conteggi e somme sul contatto: si confrontano con gli operatori numerici.
+  ...CAMPI_CONTEGGIO,
 ];
 
 const OPERATORI = [

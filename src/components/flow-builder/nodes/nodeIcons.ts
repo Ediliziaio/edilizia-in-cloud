@@ -40,6 +40,7 @@ const TRIGGER_ICON_MAP: Record<string, LucideIcon> = {
   cantiere_fase_cambiata: Building2,
   task_completato: ClipboardCheck,
   task_riaperto: RotateCcw,
+  situazione_che_dura: Hourglass,
   chiamata_registrata: Phone,
   conversazione_ai_terminata: Mic,
   appuntamento_prenotato_da_ai: CalendarCheck,

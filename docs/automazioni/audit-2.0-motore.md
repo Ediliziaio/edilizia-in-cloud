@@ -598,3 +598,37 @@ Una vista in sola lettura alimentata da un registro (nome, cosa fa, frequenza, i
 **Lasciati fuori di proposito** fra gli eventi senza voce: promemoria 24h/1h (doppione di «appuntamento imminente»), `appointment_status_changed` (coperto dai trigger specifici), `*_message_sent`, `internal_call_completed`, `ai_contact_created` (coperto da «contatto creato»).
 
 **Prossimo giro (richiede database, quindi il via di Florin):** busta comune dell'evento con origine e catena (A), limite per destinatario e idempotenza uniforme (F).
+
+### 18/12/2026 — secondo giro: messa in sicurezza del motore (proposta F) e componenti generici (B, C)
+
+Tutto in locale, niente pubblicato, database non toccato. Le modifiche al database sono solo bozze in
+`docs/automazioni/bozze-sql/` (fuori da `supabase/migrations/` di proposito).
+
+| Punto | Fatto | Dove | Vale per le automazioni già esistenti? |
+|---|---|---|---|
+| P0-1 Importazioni | Il motore riconosce l'elemento importato (fonte «importazione» o registro delle importazioni) e lo marca; il trigger «Contatto creato» / «Opportunità creata» ha la scelta «Parte anche per gli elementi importati», che nasce su **No** | `_shared/automationGuards.ts`, `process-automation` (`handleTrigger`), catalogo | **No**: senza il campo restano come prima (gli importati entrano). Vanno aperte e messe su «No» una per una |
+| P0-2 Tetto per persona | Massimo 6 WhatsApp, 6 email, 4 SMS al giorno alla stessa persona, sommando tutte le automazioni. Oltre, il passo aspetta (non fallisce, non si perde). Modificabile per automazione con `tetto_persona_giorno` (0 = nessun tetto) | `automationGuards.ts`, `process-automation` (`processQueue`) | **Sì**, da subito per tutte |
+| P0-3 Consenso | Su ogni invio alla persona: «Solo a chi ha dato il consenso marketing». Senza consenso il passo si ferma, senza errore rosso | catalogo, `processQueue` | No: è una scelta da accendere |
+| P0-4 Catene | La catena delle automazioni attraversate viaggia con l'iscrizione; A→B→A si ferma. Più un tetto: 20 partenze in un'ora della stessa automazione sullo stesso elemento (esclusi i messaggi ricevuti) | `handleTrigger`, `iscrivi_in_automazione` | **Sì** |
+| P1 Arretrato | I 7 controlli a tempo che guardano all'indietro saltano ciò che era già in ritardo prima dell'accensione; scelta «Considera anche le situazioni già aperte» | `check-scheduled-triggers`, `useAutomationBuilder` (timbra `attivo_dal`) | No: solo quelle pubblicate dall'editor da adesso in poi |
+| P0-5 Piano | Azienda sospesa/cessata: nessuna automazione parte. Eventi di commesse, magazzino, assistenza, personale: partono solo se il piano comprende il modulo | `handleTrigger` | **Sì** — è l'unico punto che può spegnere qualcosa che oggi gira: va controllato sui piani veri prima di pubblicare |
+| C Conteggi | Nelle condizioni: 7 conteggi e somme sul contatto (`conteggio.*`): opportunità aperte e loro valore, preventivi in attesa e loro valore, preventivi totali, attività aperte, messaggi automatici negli ultimi 7 giorni | `_shared/automationConteggi.ts`, `executeCondition`, `ConditionConfigPanel` | Nuovo |
+| B Situazione che dura | Nuovo trigger a tempo generico con tre situazioni: preventivo preparato e mai inviato, appuntamento passato senza esito, commessa ferma nello stesso stato. Riparte da solo se la situazione si ripresenta | `_shared/automationSituazioni.ts`, `check-scheduled-triggers`, catalogo (84 trigger) | Nuovo |
+
+**Provato davvero** (vitest, un file alla volta):
+- `automazioniProtezioni.test.ts` — 36 simulazioni sulle regole (500 contatti importati → 0 partenze; 9 messaggi → 6 partono e 3 aspettano; giro A↔B; 200 fatture vecchie + 2 nuove → partono le 2; piano senza Assistenza; tre situazioni che durano).
+- `automationRuntime.test.ts` — 19 simulazioni nuove **sul codice vero di `process-automation`** (caricato dal file, database finto): importato sì/no, catena, 19/20 partenze, piano e sospensione, consenso, tetto (sesto parte, settimo aspetta 24 ore senza occupare il posto al minuto), conteggi e somme, errori di conteggio.
+- In tutto 34 file di test su motore, catalogo, editor, lingue: 895 prove verdi. Controllo dei tipi sui tre file nuovi, da soli: pulito.
+
+**Non provato:**
+- Niente è stato eseguito contro il database vero, né su Demo Azienda 2: le simulazioni usano un database finto. Le letture nuove (`importazioni_registro_creati`, `companies` + `subscription_plans`, `marketing_contacts.marketing_consent`, i conteggi, le tre situazioni) sono scritte guardando lo schema in `types.ts`, non lanciate.
+- Con le regole di accesso commerciali attive (`createCommercialScopedDatabase`), i conteggi nelle condizioni passano dall'adattatore: non provato; se una tabella non è ammessa il passo fallisce con un messaggio, non sceglie un ramo.
+- La pagina dell'editor nel browser (campi nuovi, conteggi nel menu delle condizioni, nuovo trigger): non aperta.
+- Controllo dei tipi completo e build: non lanciati (Mac da 8 GB).
+- `frenoInvii.test.ts` era già rosso prima di queste modifiche (cerca una riga del motore che non esiste più): non toccato.
+
+**Non fatto, e perché:**
+- **Soglia con riarmo vero** (scatta sopra X, si riarma solo quando torna sotto Y): serve ricordare lo stato fra un controllo e l'altro, cioè una tabella nuova. Senza database non si può fare onestamente.
+- **La catena attraverso le modifiche ai dati** (un'automazione cambia un campo → nasce un evento → riparte): vedi `bozze-sql/04_…md`; oggi la ferma solo il tetto delle 20 partenze.
+- **Importazioni che aggiornano** contatti esistenti (`contact_updated`): il registro segna solo i creati.
+- Traduzioni nelle altre lingue delle etichette nuove di catalogo, conteggi e situazioni.

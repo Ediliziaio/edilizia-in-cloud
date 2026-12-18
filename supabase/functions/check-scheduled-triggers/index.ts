@@ -5,6 +5,7 @@ import { requireAuth, requireCompanyAccess, requireInternalSecret } from "../_sh
 import { romaVersoUtc } from "../_shared/appuntamentiPubblici.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 import { arretratoDaSaltare } from "../_shared/automationGuards.ts";
+import { giorniSituazione, inizioComeData, righeDellaSituazione } from "../_shared/automationSituazioni.ts";
 
 /**
  * 2026-05-27 SECURITY FIX: prima accettava QUALSIASI Bearer senza validare.
@@ -71,6 +72,8 @@ const SCHEDULED_EVENT_MAP: Record<string, string> = {
   compleanno_contatto: "birthday_reminder",
   costo_in_scadenza: "cost_due",
   data_personalizzata: "custom_date",
+  // 18/12/2026: un controllo solo per le situazioni che durano troppo (_shared/automationSituazioni.ts).
+  situazione_che_dura: "situation_lasting",
 };
 
 // Emette un evento UNA SOLA VOLTA per (company, evento, entity): evita spam giornaliero
@@ -464,6 +467,19 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
                 customer_id: order.customer_id, expected_date: order.expected_date, giorni_ritardo: giorni,
               });
               if (emitted) results.order_overdue++;
+            }
+            break;
+          }
+
+          case "situation_lasting": {
+            // Una situazione che dura da troppo: elenco chiuso, un avviso per ogni «inizio»
+            // (se si sblocca e si ripresenta, riparte). L'arretrato si salta come per gli altri.
+            const giorni = giorniSituazione(cfg);
+            for (const riga of await righeDellaSituazione(supabase, flow.company_id, cfg)) {
+              if (arretratoDaSaltare(cfg, flow.config_json, inizioComeData(riga.inizio), giorni)) continue;
+              if (await emitForTrigger(supabase, flow.company_id, "situation_lasting", riga.entityId, riga.entityType, {
+                ...riga.payload, situazione: cfg.situazione, _automation_occurrence: `${cfg.situazione}:${riga.entityId}:${riga.inizio}`,
+              })) results.situation_lasting = (results.situation_lasting ?? 0) + 1;
             }
             break;
           }

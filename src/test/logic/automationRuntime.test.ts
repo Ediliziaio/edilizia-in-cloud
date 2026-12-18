@@ -20,6 +20,7 @@ import { automationEmailDelayMs } from "../../../supabase/functions/_shared/auto
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../../../supabase/functions/_shared/frenoInvii";
 // Le protezioni vere (piano, importazioni, catene, tetto per persona, consenso): mai sostituite da finte.
 import * as protezioniMotore from "../../../supabase/functions/_shared/automationGuards";
+import * as conteggiMotore from "../../../supabase/functions/_shared/automationConteggi";
 import { actionConfigErrors, conditionConfigErrors, delayConfigErrors } from "../../../supabase/functions/_shared/automationValidation";
 import { automationWebhookUrl } from "../../../supabase/functions/_shared/automationWebhook";
 import { automationNextContext } from "../../../supabase/functions/_shared/automationNextContext";
@@ -75,7 +76,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     markQueueItem: (...args: any[]) => load("markQueueItem")(...args),
     pauseCommercialEmailReview:(...args:any[])=>load("pauseCommercialEmailReview")(...args),
     failWaitingTransition: (...args: any[]) => load("failWaitingTransition")(...args),
-    canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno, confrontoConOggi, eOperatoreData, ...protezioniMotore, ...globals,
+    canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno, confrontoConOggi, eOperatoreData, ...protezioniMotore, ...conteggiMotore, ...globals,
   });
   if(name==="executeAction") return (...args:any[])=>{args[4]??={};args[4].id??="authorized-legacy-queue";return loaded(...args)};
   return loaded;
@@ -1499,5 +1500,49 @@ describe("protezioni del motore: simulazioni sul motore vero", () => {
   });
   it("una notifica al team non è un messaggio alla persona: nessun tetto", async () => {
     expect((await eseguiInvio({ item_id: "invia_notifica_inapp" }, null, 50)).eseguiti).toBe(1);
+  });
+});
+
+// ── Conteggi e somme nelle condizioni (18/12/2026): simulazioni sul motore vero ──
+describe("condizioni con conteggi e somme: simulazioni sul motore vero", () => {
+  const contatto = "11111111-1111-4111-8111-111111111111";
+  const dati = (preventivi: number, opportunita: number[]) => db(q => {
+    if (q.table === "quotes") return { data: Array.from({ length: preventivi }, () => ({ total: 1000 })), error: null };
+    if (q.table === "marketing_opportunities") return { data: opportunita.map(value => ({ value })), error: null };
+    return { data: [], error: null };
+  });
+  const condizione = (campo: string, operatore: string, valore: unknown) => ({ item_id: "condition_multi", operatore_logico: "AND", condizioni: [{ campo, operatore, valore }] });
+  it.each([[1, "no"], [2, "yes"], [5, "yes"]])("«ha almeno 2 preventivi che aspettano risposta»: con %i → ramo %s", async (quanti, ramo) => {
+    const esito = await load("executeCondition")(dati(quanti, []), condizione("conteggio.preventivi_in_attesa", "maggiore_uguale", 2), contatto, "company", { entity_type: "contact", context_json: {} });
+    expect(esito).toMatchObject({ success: true, branch: ramo });
+  });
+  it("la somma: «opportunità aperte per più di 10.000 €»", async () => {
+    const cond = condizione("conteggio.valore_opportunita_aperte", "maggiore", 10000);
+    expect((await load("executeCondition")(dati(0, [4000, 5000]), cond, contatto, "company", { entity_type: "contact", context_json: {} })).branch).toBe("no");
+    expect((await load("executeCondition")(dati(0, [4000, 7000]), cond, contatto, "company", { entity_type: "contact", context_json: {} })).branch).toBe("yes");
+  });
+  it("si conta sempre dentro l'azienda e sul contatto giusto, anche quando l'automazione è partita da un preventivo", async () => {
+    const mock = dati(3, []);
+    const esito = await load("executeCondition")(mock, condizione("conteggio.preventivi_in_attesa", "maggiore", 2), "22222222-2222-4222-8222-222222222222", "company",
+      { entity_type: "quote", context_json: { payload: { contact_id: contatto } } });
+    expect(esito.branch).toBe("yes");
+    const lettura = mock.calls.find(q => q.table === "quotes")!;
+    expect(eq(lettura, "company_id")).toBe("company");
+    expect(eq(lettura, "contact_id")).toBe(contatto);
+  });
+  it("se non riesce a contare il passo fallisce: non sceglie un ramo a caso", async () => {
+    const rotto = db(q => q.table === "quotes" ? { data: null as null, error: { message: "giù" } } : { data: [], error: null });
+    const esito = await load("executeCondition")(rotto, condizione("conteggio.preventivi_in_attesa", "maggiore", 0), contatto, "company", { entity_type: "contact", context_json: {} });
+    expect(esito.success).toBe(false);
+    expect(esito.error).toContain("Non sono riuscito a calcolare");
+    const senzaContatto = await load("executeCondition")(dati(1, []), condizione("conteggio.preventivi_in_attesa", "maggiore", 0), "33333333-3333-4333-8333-333333333333", "company", { entity_type: "order", context_json: { payload: {} } });
+    expect(senzaContatto).toMatchObject({ success: false, error: expect.stringContaining("non ha un contatto collegato") });
+    const inventato = await load("executeCondition")(dati(1, []), condizione("conteggio.tutto_il_database", "maggiore", 0), contatto, "company", { entity_type: "contact", context_json: {} });
+    expect(inventato).toMatchObject({ success: false, error: expect.stringContaining("Conteggio sconosciuto") });
+  });
+  it("una condizione senza conteggi non legge niente in più", async () => {
+    const mock = db(() => ({ data: { id: contatto, city: "Torino" }, error: null }));
+    await load("executeCondition")(mock, condizione("contatto.city", "uguale", "Torino"), contatto, "company", { entity_type: "contact", context_json: {} });
+    expect(mock.calls.some(q => ["quotes", "marketing_opportunities", "tasks", "automation_execution_log"].includes(q.table))).toBe(false);
   });
 });
