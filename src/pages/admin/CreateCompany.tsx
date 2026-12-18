@@ -1089,7 +1089,7 @@ export default function CreateCompany() {
                     if (selectedPlanId === "none") return "Senza piano: prova di 14 giorni";
                     const p = (plans as Array<{ id: string; name: string; slug: string; trial_days: number | null; price_monthly: number | null }>).find((x) => x.id === selectedPlanId);
                     if (!p) return "Piano selezionato";
-                    if (p.slug === "prova-mese") return "Un mese gratis dalla creazione, senza carta né rinnovo automatico";
+                    if (p.slug === "prova-mese") return "Prova gratuita · Scade automaticamente un mese dopo la creazione, senza carta né rinnovo";
                     if (p.slug === "scopri" || Number(p.price_monthly ?? 0) === 0) return `${p.name}: gratis, senza scadenza`;
                     return p.trial_days ? `${p.name}: prova di ${p.trial_days} giorni` : `${p.name}: senza prova, il pagamento si attiva al primo accesso`;
                   })()}
