@@ -75365,8 +75365,6 @@ const dizionario: Dizionario = {
   "IVA ?": "TVA ?",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "Taux non indiqué : ici le brut est égal au net.",
   "Aliquota IVA di {voce}": "Taux de TVA de {voce}",
-  "Usa IVA {aliquota} per {voce}": "Utiliser TVA {aliquota} pour {voce}",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "Le taux habituel pour cette catégorie. Vérifie que c'est le bon.",
   "Usa {aliquota}": "Utiliser {aliquota}",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "dont TVA : sur les ventes {vendite}, sur les achats {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "Coûts et factures déjà enregistrés sur l'affaire générale et ses affaires, avec la TVA des documents. Touche le nombre pour voir les lignes.",

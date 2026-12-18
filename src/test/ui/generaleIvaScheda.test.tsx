@@ -145,13 +145,18 @@ describe("l'interruttore dell'IVA sul computer", () => {
     expect(m.salva).toHaveBeenCalledWith({ id: "c", modifica: { aFinire: 1_000_000 } }, expect.anything());
   });
 
-  it("aliquota mancante: la riga lo dice, propone quella della categoria, un clic la salva", () => {
+  it("aliquota mancante: la riga lo dice, il menu segna quella della categoria, un clic la salva", () => {
     disegna();
     accendi();
     apri(/Progettazione e direzione lavori/);
     const progetto = rigaDi("Progetto architettonico");
     expect(within(progetto).getByText("IVA ?")).toBeVisible();
-    fireEvent.click(within(progetto).getByRole("button", { name: "Usa IVA 22% per Progetto architettonico" }));
+    // Sulla riga niente pulsante «Usa …»: schiacciava il nome. La proposta sta nel menu.
+    expect(within(progetto).queryByRole("button", { name: /^Usa / })).toBeNull();
+    fireEvent.keyDown(within(progetto).getByRole("button", { name: "Aliquota IVA di Progetto architettonico" }), { key: "Enter" });
+    const ventidue = screen.getByRole("menuitemradio", { name: /^22%/ });
+    expect(ventidue).toHaveTextContent("proposta");
+    fireEvent.click(ventidue);
     expect(m.salva).toHaveBeenCalledWith({ id: "p", modifica: { aliquotaIva: 22 } }, expect.anything());
   });
 

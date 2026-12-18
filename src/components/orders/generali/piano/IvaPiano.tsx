@@ -64,7 +64,8 @@ export function ScelteAliquota({ valore, categoria, onScegli }: {
 
 /**
  * Accanto al nome della voce, solo con l'interruttore acceso: l'aliquota usata per previsto e a
- * finire. Se manca lo dice (lordo = netto) e, se si può modificare, propone quella della categoria.
+ * finire. Se manca lo dice (lordo = netto); quella della categoria è segnata «proposta» nel menu.
+ * Niente pulsante «Usa …» sulla riga: con lo stato accanto schiacciava il nome su tre righe.
  */
 export function AliquotaVoceRiga({ r, nome, modificabile, onSalva }: {
   r: RigaConfronto;
@@ -75,7 +76,6 @@ export function AliquotaVoceRiga({ r, nome, modificabile, onSalva }: {
   const tr = useT();
   if (!r.voce) return null;
   const aliquota = r.aliquota ?? null;
-  const proposta = aliquotaProposta(r.voce.categoria);
   const etichetta = aliquota !== null
     ? <span className="generale-iva-pill">{tr("IVA {aliquota}", { aliquota: nomeAliquota(aliquota) })}</span>
     : <span className="generale-iva-pill" data-mancante={r.ivaMancante ? "" : undefined}
@@ -96,13 +96,6 @@ export function AliquotaVoceRiga({ r, nome, modificabile, onSalva }: {
           <ScelteAliquota valore={aliquota} categoria={r.voce.categoria} onScegli={onSalva} />
         </DropdownMenuContent>
       </DropdownMenu>
-      {aliquota === null && proposta !== null && r.ivaMancante && (
-        <button type="button" className="generale-colore-proposta" aria-label={tr("Usa IVA {aliquota} per {voce}", { aliquota: nomeAliquota(proposta), voce: nome })}
-          title={tr("L'aliquota usuale per questa categoria. Controlla che sia quella giusta.")}
-          onClick={() => onSalva(proposta)}>
-          {tr("Usa {aliquota}", { aliquota: nomeAliquota(proposta) })}
-        </button>
-      )}
     </span>
   );
 }

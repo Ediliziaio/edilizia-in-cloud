@@ -75365,8 +75365,6 @@ const dizionario: Dizionario = {
   "IVA ?": "IVA ?",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "Tipo sin indicar: aquí el bruto es igual al neto.",
   "Aliquota IVA di {voce}": "Tipo de IVA de {voce}",
-  "Usa IVA {aliquota} per {voce}": "Usar IVA {aliquota} para {voce}",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "El tipo habitual para esta categoría. Comprueba que sea el correcto.",
   "Usa {aliquota}": "Usar {aliquota}",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "de los cuales IVA: en ventas {vendite}, en compras {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "Costes y facturas ya registrados en el general y sus encargos, con el IVA de los documentos. Toca el número para ver las filas.",

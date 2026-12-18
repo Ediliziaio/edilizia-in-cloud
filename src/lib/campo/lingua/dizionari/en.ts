@@ -75365,8 +75365,6 @@ const dizionario: Dizionario = {
   "IVA ?": "VAT ?",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "Rate not set: here the gross equals the net.",
   "Aliquota IVA di {voce}": "VAT rate of {voce}",
-  "Usa IVA {aliquota} per {voce}": "Use VAT {aliquota} for {voce}",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "The usual rate for this category. Check that it is the right one.",
   "Usa {aliquota}": "Use {aliquota}",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "of which VAT: on sales {vendite}, on purchases {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "Costs and invoices already recorded on the master job and its jobs, with the VAT of the documents. Tap the number to see the rows.",

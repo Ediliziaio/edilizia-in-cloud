@@ -75365,8 +75365,6 @@ const dizionario: Dizionario = {
   "IVA ?": "MwSt. ?",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "Satz nicht angegeben: hier ist brutto gleich netto.",
   "Aliquota IVA di {voce}": "MwSt.-Satz von {voce}",
-  "Usa IVA {aliquota} per {voce}": "MwSt. {aliquota} für {voce} verwenden",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "Der übliche Satz für diese Kategorie. Prüfe, ob er stimmt.",
   "Usa {aliquota}": "{aliquota} verwenden",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "davon MwSt.: auf Verkäufe {vendite}, auf Einkäufe {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "Bereits auf dem Gesamtauftrag und seinen Aufträgen erfasste Kosten und Rechnungen, mit der MwSt. der Belege. Tippe auf die Zahl, um die Zeilen zu sehen.",

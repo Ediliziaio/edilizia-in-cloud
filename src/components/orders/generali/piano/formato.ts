@@ -55,7 +55,8 @@ export const TONI = {
 export function tonoScostamento(n: number, tipo: TipoVoce | "margine"): string {
   if (Math.abs(n) < 0.5) return "text-muted-foreground";
   const bene = tipo === "costo" ? n < 0 : n > 0;
-  return bene ? "text-emerald-700 dark:text-emerald-400" : "text-destructive";
+  // Nel tema scuro `text-destructive` è un rosso scuro che sul fondo della tabella non si legge.
+  return bene ? "text-emerald-700 dark:text-emerald-400" : "text-destructive dark:text-red-400";
 }
 
 /** Come si chiama il piano nel modello: per l'appalto è il budget, per lo sviluppo il business plan. */

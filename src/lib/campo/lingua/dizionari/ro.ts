@@ -75662,8 +75662,6 @@ const dizionario: Dizionario = {
   "IVA ?": "TVA ?",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "Cotă neindicată: aici brutul este egal cu netul.",
   "Aliquota IVA di {voce}": "Cota TVA pentru {voce}",
-  "Usa IVA {aliquota} per {voce}": "Folosește TVA {aliquota} pentru {voce}",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "Cota obișnuită pentru această categorie. Verifică dacă e cea corectă.",
   "Usa {aliquota}": "Folosește {aliquota}",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "din care TVA: la vânzări {vendite}, la achiziții {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "Costuri și facturi deja înregistrate pe lucrarea generală și pe lucrările ei, cu TVA-ul documentelor. Atinge numărul pentru a vedea rândurile.",

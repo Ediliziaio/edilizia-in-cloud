@@ -75642,8 +75642,6 @@ const dizionario: Dizionario = {
   "IVA ?": "TVSH ?",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "Norma e pacaktuar: këtu bruto është e barabartë me neto.",
   "Aliquota IVA di {voce}": "Norma e TVSH e {voce}",
-  "Usa IVA {aliquota} per {voce}": "Përdor TVSH {aliquota} për {voce}",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "Norma e zakonshme për këtë kategori. Kontrollo që të jetë e sakta.",
   "Usa {aliquota}": "Përdor {aliquota}",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "nga të cilat TVSH: në shitje {vendite}, në blerje {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "Kosto dhe fatura të regjistruara tashmë në porosinë e përgjithshme dhe porositë e saj, me TVSH-në e dokumenteve. Prek numrin për të parë rreshtat.",

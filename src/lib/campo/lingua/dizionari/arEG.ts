@@ -75365,8 +75365,6 @@ const dizionario: Dizionario = {
   "IVA ?": "IVA ؟",
   "Aliquota non indicata: qui il lordo è uguale al netto.": "النسبة مش محددة: هنا الإجمالي زي الصافي.",
   "Aliquota IVA di {voce}": "نسبة IVA لـ{voce}",
-  "Usa IVA {aliquota} per {voce}": "استخدم IVA {aliquota} لـ{voce}",
-  "L'aliquota usuale per questa categoria. Controlla che sia quella giusta.": "النسبة المعتادة للفئة دي. اتأكد إنها الصح.",
   "Usa {aliquota}": "استخدم {aliquota}",
   "di cui IVA: sulle vendite {vendite}, sugli acquisti {acquisti}": "منها IVA: على المبيعات {vendite}، على المشتريات {acquisti}",
   "Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.": "التكاليف والفواتير المسجلة على العامة وشغلاناتها، مع IVA بتاعة المستندات. اضغط على الرقم عشان تشوف السطور.",
