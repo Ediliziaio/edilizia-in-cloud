@@ -18,12 +18,13 @@ import { segnaliStudio } from "@/lib/commercialista/quadroStudio";
 import { cambiatoDopo, type RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 
-export type CategoriaOggi = "scadute" | "documenti" | "banca" | "riaperta" | "attesa";
+export type CategoriaOggi = "scadute" | "messaggi" | "documenti" | "banca" | "riaperta" | "attesa";
 export const CATEGORIE_OGGI: ReadonlyArray<{ value: CategoriaOggi; label: string; grave: boolean }> = [
   { value: "scadute", label: "Attività scadute", grave: true },
   { value: "documenti", label: "Documenti da verificare", grave: false },
   { value: "banca", label: "Movimenti da riconciliare", grave: false },
   { value: "riaperta", label: "Cambiati dopo la chiusura", grave: true },
+  { value: "messaggi", label: "Messaggi dell’impresa", grave: false },
   { value: "attesa", label: "Proposte in attesa dell’impresa", grave: false },
 ];
 
@@ -57,6 +58,8 @@ export interface DatiOggi {
   inAttesa: Array<{ company_id: string }>;
   /** Movimenti bancari da lavorare, una riga per azienda; assente = non letti. */
   banca?: RigaBancaStudio[];
+  /** Messaggi dell'impresa non ancora letti dallo studio, una riga per azienda; assente = non letti. */
+  messaggi?: RigaMessaggiStudio[];
   /**
    * Solo le aziende di chi si guarda (filtro «Chi»); assente = tutte. Non vale per le scadenze, che
    * arrivano già filtrate per incaricato come nello scadenzario, così i numeri coincidono.
@@ -64,10 +67,11 @@ export interface DatiOggi {
   seguita?: (companyId: string) => boolean;
 }
 
+export interface RigaMessaggiStudio { company_id: string; da_leggere: number; ultimo_il: string | null; ultimo_testo: string | null }
 export interface RigaBancaStudio { company_id: string; da_lavorare: number; con_proposta: number; importo: number; piu_vecchio: string | null }
 
 const tanti = (n: number, uno: string, piu: string) => `${n} ${n === 1 ? uno : piu}`;
-const ORDINE: Record<CategoriaOggi, number> = { scadute: 0, riaperta: 1, documenti: 2, banca: 3, attesa: 4 };
+const ORDINE: Record<CategoriaOggi, number> = { scadute: 0, riaperta: 1, messaggi: 2, documenti: 3, banca: 4, attesa: 5 };
 
 export function aziendeOggi(d: DatiOggi): AziendaOggi[] {
   const per = new Map<string, MotivoOggi[]>();
@@ -111,6 +115,14 @@ export function aziendeOggi(d: DatiOggi): AziendaOggi[] {
     const dal = r.piu_vecchio ? ` · il più vecchio del ${r.piu_vecchio.slice(8, 10)}/${r.piu_vecchio.slice(5, 7)}/${r.piu_vecchio.slice(0, 4)}` : "";
     metti(r.company_id, { categoria: "banca", testo: `${tanti(n, "movimento da riconciliare", "movimenti da riconciliare")}${proposte ? ` (${proposte} con una proposta pronta)` : ""}${dal}`,
       operazioni: n, grave: false, vai: { azienda: "/azienda/tesoreria?tab=riconciliazione" }, azione: proposte ? "Controlla le proposte" : "Apri la riconciliazione" });
+  }
+
+  for (const r of d.messaggi ?? []) {
+    const n = Number(r.da_leggere);
+    if (!(n > 0)) continue;
+    const ultimo = r.ultimo_testo ? `: «${r.ultimo_testo.length > 80 ? `${r.ultimo_testo.slice(0, 79)}…` : r.ultimo_testo}»` : "";
+    metti(r.company_id, { categoria: "messaggi", testo: `${tanti(n, "messaggio da leggere", "messaggi da leggere")}${ultimo}`, operazioni: n, grave: false,
+      vai: { studio: `/commercialista/clienti/${encodeURIComponent(r.company_id)}#messaggi` }, azione: "Leggi e rispondi" });
   }
 
   const attesa = new Map<string, number>();

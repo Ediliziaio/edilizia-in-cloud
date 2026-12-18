@@ -219,12 +219,39 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
 - Stampa del team: comandi e modulo d'invito non escono sul foglio; resta l'elenco con carico e sostituzioni.
 - Da verificare dopo l'applicazione: le funzioni vere.
 
+### Note interne e messaggi con l'impresa (18/12)
+
+Prima la scheda cliente aveva una sola «Nota dello studio». Non diceva chi la legge, e niente permetteva di scrivere all'impresa. Adesso le due cose sono separate:
+- **Nota interna** (scheda cliente): resta `studio_clienti.nota` e dichiara «Solo per lo studio: l'impresa non la vede». Lo stesso vale per le note delle attività e per i motivi della revisione. Nessuna funzione del lato impresa le legge, e una prova lo controlla.
+- **Messaggi con l'impresa** (scheda cliente, sezione `#messaggi`):
+  - conversazione con autore, ora e «letto / non ancora letto»;
+  - aprire la scheda segna letti i messaggi dell'impresa;
+  - scrive solo chi nello studio può operare; il lettore consulta e basta.
+- **«Oggi»**: categoria nuova «Messaggi dell'impresa», con l'inizio dell'ultimo messaggio e il collegamento «Leggi e rispondi», che porta alla sezione dopo che la scheda ha finito di caricarsi.
+- **Lato impresa** (Impostazioni → Persone → Commercialista, solo per l'amministratore, in otto lingue), per ogni studio con delega attiva:
+  - il nome dello studio e il livello;
+  - le persone dello studio, con «Ti segue» (il responsabile, o il sostituto di oggi) e «Può operare» oppure «Consulta e basta»;
+  - la conversazione, con i messaggi da leggere.
+  Il database ricontrolla con `e_amministratore_di`: un dipendente, un utente bloccato o un commercialista ricevono un rifiuto.
+- Finché le funzioni non ci sono: la sezione dello studio lo dice; dal lato impresa non compare niente; «Oggi» non mostra la categoria.
+- SQL: `docs/sql-proposte/20291218100000_studio_messaggi_impresa.sql`, **non applicato**. Contiene:
+  - la tabella `studio_messaggi`, chiusa a tutti;
+  - quattro funzioni dello studio: `studio_messaggi_cliente`, `studio_scrivi_messaggio`, `studio_messaggi_letti`, `studio_messaggi_da_leggere`;
+  - quattro dell'impresa: `azienda_studi`, `azienda_messaggi_studio`, `azienda_scrivi_allo_studio`, `azienda_messaggi_letti`.
+  Tutte hanno REVOKE da PUBLIC/anon e GRANT ad authenticated, e accettano solo deleghe e studi attivi.
+- Verificato:
+  - 8 prove sull'SQL vero in un database isolato (`src/test/security/studioMessaggiImpresa.test.ts`): conversazione e letture; il lettore; messaggi vuoti o troppo lunghi; chi può leggere dal lato impresa; delega non attiva; tabella illeggibile; anon; «chi opera», che non riporta mai la nota interna;
+  - 5 prove dell'interfaccia (`src/test/ui/studioMessaggiImpresa.test.tsx`);
+  - le 187 prove dello studio, tutte verdi, compresa quella della lingua;
+  - anteprima su computer e telefono (375 px, nessuno scorrimento laterale).
+- Da verificare dopo l'applicazione: le funzioni vere, e il pannello dell'impresa nel gestionale (l'anteprima non ha le impostazioni dell'azienda).
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
 - nella revisione: lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
 - nel report per il titolare: incassi, liquidità e margini (servono letture dello studio sulle definizioni canoniche) e la consegna dentro l'app all'impresa;
-- nel team: separare le note interne dai commenti condivisi con l'impresa, mostrare all'impresa chi la segue, i tre percorsi di onboarding (studio nuovo, impresa che invita lo studio, cambio di studio);
+- nel team: i tre percorsi di onboarding (studio nuovo, impresa che invita lo studio, cambio di studio);
 - il programma partner;
 - il pilota.
 
@@ -260,4 +287,4 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
    - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
 3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
 4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
-5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).
+5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql`, poi `20291218100000_studio_messaggi_impresa.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).

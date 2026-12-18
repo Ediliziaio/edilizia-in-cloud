@@ -41,7 +41,7 @@ beforeEach(() => {
     studio_scadenze: ["a", "b"].map((company_id): Record<string, unknown> => ({ origine: "studio", id: `s-${company_id}`, company_id, chiave: null, titolo: "Estratti conto", scadenza: oggi, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null })),
     studio_chiusura_periodo: [chiusura("a", { bozze: 2 }), chiusura("b")], studio_cliente_scaduti: [{ id: "x", verso: "entrata", descrizione: "Fattura 41", scadenza: "2026-01-10", residuo: 50, quante: 80, totale: 4000 }], studio_cliente_andamento: [],
     studio_movimenti_da_riconciliare: [{ company_id: "b", da_lavorare: 4, con_proposta: 1, importo: 900, piu_vecchio: "2026-11-02" }],
-    studio_revisione_controlli: [], studio_perimetro_clienti: [],
+    studio_revisione_controlli: [], studio_perimetro_clienti: [], studio_messaggi_cliente: [], studio_messaggi_da_leggere: [],
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? 1, error: null }; });
 });
@@ -183,7 +183,7 @@ it("la scheda mostra solo le cose di quel cliente e dice quando l'elenco è tagl
   expect(await screen.findByText(/^1 in attesa/)).toBeTruthy();
   expect(await screen.findByText(/più vecchi. su 80/)).toBeTruthy();
   expect(await screen.findByRole("link", { name: /fattura scartata dallo SdI/ })).toBeTruthy();
-  expect(((await screen.findByRole("textbox", { name: "Nota dello studio" })) as HTMLTextAreaElement).value).toBe("Nota interna");
+  expect(((await screen.findByRole("textbox", { name: "Nota interna dello studio" })) as HTMLTextAreaElement).value).toBe("Nota interna");
 });
 
 it("senza delega attiva la scheda non chiede i dati dell'azienda", async () => {

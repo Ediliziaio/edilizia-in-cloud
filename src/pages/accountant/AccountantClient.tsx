@@ -1,6 +1,7 @@
 /** /commercialista/clienti/:companyId — tutto quello che serve allo studio su un cliente, in una pagina. */
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { MessaggiImpresa } from "@/components/accountant/area/MessaggiImpresa";
 import { Building2, LogIn, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +32,7 @@ function NotaCliente({ cliente, puoScrivere }: { cliente: ClienteStudio; puoScri
   if (!puoScrivere) return <p className="whitespace-pre-wrap break-words text-sm">{cliente.nota || "Nessuna nota."}</p>;
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); salva.mutate({ p_azienda: cliente.company_id, p_nota: testo }); }}>
-      <Textarea aria-label="Nota dello studio" rows={3} maxLength={2000} value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Referente, orari, accordi: la vede solo lo studio" />
+      <Textarea aria-label="Nota interna dello studio" rows={3} maxLength={2000} value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Referente, orari, accordi: la vede solo lo studio" />
       {testo.trim() !== (cliente.nota ?? "") && <Button size="sm" disabled={salva.isPending}>Salva nota</Button>}
     </form>
   );
@@ -61,6 +62,20 @@ export default function AccountantClient() {
   const riga = quadro.data?.find((r) => r.company_id === companyId), segnali = riga ? segnaliStudio(riga) : [];
   const inAttesa = (richieste.data ?? []).filter((r) => r.company_id === companyId && r.status === "pending");
   const responsabile = colleghi.colleghi.find((c) => c.user_id === cliente?.responsabile);
+  // Da «Oggi» si arriva qui con #messaggi. Le tabelle sopra crescono mentre si disegnano: per un secondo e mezzo
+  // il salto si ripete a ogni crescita della pagina, e si ferma appena chi legge scorre da sé.
+  const { hash } = useLocation(), pronta = !!cliente && !andamento.isPending && !quadro.isPending && !scaduti.isPending;
+  useEffect(() => {
+    if (!pronta || hash !== "#messaggi") return;
+    const vai = () => document.getElementById("messaggi")?.scrollIntoView({ block: "start" });
+    const osserva = new ResizeObserver(vai), basta = () => { osserva.disconnect(); clearTimeout(fine); };
+    const fine = setTimeout(basta, 1500);
+    osserva.observe(document.body);
+    window.addEventListener("wheel", basta, { once: true, passive: true });
+    window.addEventListener("touchstart", basta, { once: true, passive: true });
+    vai();
+    return () => { basta(); window.removeEventListener("wheel", basta); window.removeEventListener("touchstart", basta); };
+  }, [pronta, hash]);
 
   return (
     <div className="space-y-4">
@@ -160,8 +175,14 @@ export default function AccountantClient() {
                   : <p className="mt-2"><Link className={collegamento} to={`/commercialista/richieste?stato=pending&filtroAzienda=${companyId}`}>{inAttesa.length} in attesa, la prima del {dataBreve(inAttesa[inAttesa.length - 1].created_at)}</Link></p>}
                 <p className="mt-2 print:hidden"><Link className={collegamento} to={`/commercialista/richieste?azienda=${companyId}`}>Nuova richiesta</Link></p>
               </section>
+              <section id="messaggi" aria-labelledby="messaggi-titolo" className={cn(riquadro, "scroll-mt-20 p-3 sm:p-4")}>
+                <h2 id="messaggi-titolo" className="text-sm font-semibold">Messaggi con l’impresa</h2>
+                <p className="mb-2 text-xs text-muted-foreground">Li leggono il titolare e gli amministratori dell’azienda.</p>
+                <MessaggiImpresa azienda={companyId} nomeAzienda={cliente.nome} puoScrivere={colleghi.puoScrivere} />
+              </section>
               <section aria-labelledby="nota-cliente" className={cn(riquadro, "p-3 sm:p-4")}>
-                <h2 id="nota-cliente" className="mb-2 text-sm font-semibold">Nota dello studio</h2>
+                <h2 id="nota-cliente" className="text-sm font-semibold">Nota interna</h2>
+                <p className="mb-2 text-xs text-muted-foreground">Solo per lo studio: l’impresa non la vede.</p>
                 <NotaCliente key={companyId} cliente={cliente} puoScrivere={colleghi.puoScrivere} />
               </section>
               <section id="incarico" aria-labelledby="incarico-titolo" className={cn(riquadro, "scroll-mt-20 p-3 sm:p-4")}>

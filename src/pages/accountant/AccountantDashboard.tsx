@@ -5,7 +5,7 @@ import { ArrowRight, Bell, LayoutDashboard, ListChecks } from "lucide-react";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { OggiStudio } from "@/components/accountant/OggiStudio";
 import { Barra, collegamento, FiltroPersona, riquadro, StatoLettura } from "@/components/accountant/area/comuni";
-import { useChiusure, useMovimentiDaRiconciliare, usePerimetroClienti, useRevisione, useScadenzarioStudio, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useChiusure, useMessaggiDaLeggere, useMovimentiDaRiconciliare, usePerimetroClienti, useRevisione, useScadenzarioStudio, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { useAccountantCompanies, useAccountantFirm, useAccountantNotifications } from "@/hooks/accountant/useAccountantPortalData";
 import { useFiltriIndirizzo } from "@/hooks/accountant/useFiltriIndirizzo";
@@ -44,7 +44,7 @@ export default function AccountantDashboard() {
   const scadenzario = useScadenzarioStudio(giorniDa(iso, -GIORNI_INDIETRO), giorniDa(iso, 30));
   const quadro = useQuadroStudio(firm?.id, `${oggi.getFullYear()}-01-01`, iso);
   const chiusure = useChiusure(mese.dal, mese.al), revisione = useRevisione(mese.dal, mese.al), perimetro = usePerimetroClienti();
-  const banca = useMovimentiDaRiconciliare();
+  const banca = useMovimentiDaRiconciliare(), messaggi = useMessaggiDaLeggere();
 
   // Senza i colleghi (o se non rispondono) si guarda tutto lo studio, non un elenco vuoto.
   const io = colleghi.miei, chi = colleghi.data ? valore("chi") : "";
@@ -55,8 +55,8 @@ export default function AccountantDashboard() {
 
   const voci = filtraScadenze(scadenzario.voci, { cerca: "", cliente: "", chi, tipo: "", stato: "", io }).filter(eAperta), gruppi = raggruppaScadenze(voci);
   const righeOggi = aziendeOggi({ oggi: iso, nomi, scadenze: voci, quadro: quadro.data ?? [], chiusure: chiusure.data ?? [],
-    inAttesa: (richieste.data ?? []).filter((r) => r.status === "pending"), banca: banca.data, seguita: mio });
-  const lettureOggi = { scadute: scadenzario, documenti: quadro, banca, riaperta: chiusure, attesa: { ...richieste, isPending: richieste.isPending && !!firm?.id } };
+    inAttesa: (richieste.data ?? []).filter((r) => r.status === "pending"), banca: banca.data, messaggi: messaggi.data, seguita: mio });
+  const lettureOggi = { scadute: scadenzario, documenti: quadro, banca, messaggi, riaperta: chiusure, attesa: { ...richieste, isPending: richieste.isPending && !!firm?.id } };
   // Senza la revisione per controlli (funzione non ancora sul server) valgono le spunte della chiusura.
   const periodi = (chiusure.data ?? []).filter((r) => mio(r.company_id)).map((r) => controlliRevisione(r, (revisione.data ?? []).filter((x) => x.company_id === r.company_id), {}, mese,
     (perimetro.data ?? []).filter((x) => x.company_id === r.company_id)));

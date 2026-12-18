@@ -34,6 +34,7 @@ import { SubappaltatoriTab } from "@/components/settings/SubappaltatoriTab";
 import { AccessGovernancePanel } from "@/components/settings/AccessGovernancePanel";
 import { PermissionTemplatesManager } from "@/components/settings/PermissionTemplatesManager";
 import { AccountantAccessTab } from "@/components/settings/AccountantAccessTab";
+import { StudioCheTiSegue } from "@/components/settings/StudioCheTiSegue";
 import { AccountantChangeRequestsQueue } from "@/components/settings/AccountantChangeRequestsQueue";
 import Employees from "@/pages/azienda/Employees";
 import SettingsTeams from "@/pages/azienda/settings/SettingsTeams";
@@ -275,6 +276,7 @@ export default function SettingsPeople() {
       {canViewUsers && (
         <TabsContent value="commercialista" className="space-y-4">
           {!puoGestirePersone && <AvvisoSolaLettura />}
+          {puoGestirePersone && <StudioCheTiSegue />}
           <AccountantChangeRequestsQueue />
           <AccountantAccessTab soloLettura={!puoGestirePersone} />
         </TabsContent>
