@@ -519,7 +519,11 @@ function TariffaPickerDialog({
   const { data: tariffe = [], isLoading } = useTariffeManodopera(debounced);
   // Quante ce n'erano all'apertura: la differenza è ciò che si è aggiunto in questa visita.
   const [allApertura, setAllApertura] = useState(0);
-  useEffect(() => { if (open) setAllApertura(giaNelPreventivo.length); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [eraAperto, setEraAperto] = useState(false);
+  if (open !== eraAperto) {
+    setEraAperto(open);
+    if (open) setAllApertura(giaNelPreventivo.length);
+  }
   const aggiunte = Math.max(0, giaNelPreventivo.length - allApertura);
   const quante = (id: string) => giaNelPreventivo.filter((x) => x === id).length;
 

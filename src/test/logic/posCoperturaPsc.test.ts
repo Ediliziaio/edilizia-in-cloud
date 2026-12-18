@@ -111,7 +111,7 @@ describe("archivio della lettura", () => {
       return q;
     },
     rpc: async (nome: string) => ({ data: nome === "pos_ocr_estratti" ? righe.filter(r => r.metodo === "native")
-      : { id: "l", stato: "pronta", totale: righe.length, esaminate: righe.length, letto: 2, bianche: 1, illeggibili: [], errore: null } }),
+      : { id: "l", stato: "pronta", totale: righe.length, esaminate: righe.length, letto: 2, bianche: 1, illeggibili: [] as number[], errore: null as string | null } }),
   });
   it("conta a parte le tavole, pulisce il testo e passa pagine totali e bianche", async () => {
     const db = archivio([{ pagina: 1, metodo: "native", testo: conSegnoPagina("Prescrizioni", false) },
