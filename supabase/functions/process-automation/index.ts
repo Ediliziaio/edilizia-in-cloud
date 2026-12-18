@@ -378,6 +378,8 @@ async function handleTrigger(supabase: any, body: any) {
     colloquio_fissato: "interview_scheduled",
     contratto_in_scadenza: "contract_expiring",     // SCHEDULED
     documento_hr_in_scadenza: "hr_document_expiring", // SCHEDULED (emesso da hr-check-scadenze)
+    documento_azienda_in_scadenza: "company_document_expiring", // SCHEDULED (emesso da hr-check-scadenze)
+    scadenza_sicurezza: "safety_deadline_expiring", // SCHEDULED (emesso da hr-check-scadenze)
     ferie_richiesta: "leave_requested",
     // Task
     task_creato: "task_created",

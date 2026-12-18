@@ -325,20 +325,65 @@ Tutti gli eventi finiscono in `automation_trigger_events`; l'esecutore li traduc
 
 Da confermare con una prova prima di correggere.
 
-1. **`ferie_richiesta`** non parte sulle richieste vere e porta nel flusso il tipo di assenza (malattia, infortunio).
+1. **`ferie_richiesta`** non parte sulle richieste vere e porta nel flusso il tipo di assenza (malattia, infortunio). **Correzione pronta in bozza** (vedi sotto).
 2. ~~Filtro priorità di `ticket_creato`~~ — **falso allarme**: verificato che il filtro tratta «media» e «normale» come la stessa cosa (`_shared/automationFilters.ts`). Cambiata solo l'etichetta in «Normale».
 3. **`ticket_senza_risposta`** scattava anche su ticket annullati o con preventivo rifiutato. **Corretto in locale.**
 4. **`aggiorna_campo` sulla descrizione del ticket** falliva: il campo ammesso era `description`, la colonna è `descrizione`. **Corretto in locale** (i flussi già salvati continuano a funzionare).
 5. **`opportunita_stale`** misura su `updated_at`: basta un tag per azzerare i giorni di fermo. **Aggiunta in locale la scelta «I giorni si contano da»**: ultima modifica (come oggi, predefinito) oppure ultimo contatto col cliente o cambio di fase.
 6. **`marketing_consent` non è controllato** prima degli invii; nessun tetto di messaggi per contatto.
 7. **`alert-manutenzione`**: senza controllo di accesso e senza protezione dai doppioni. Oggi nessun orario la chiama; da ritirare o far passare da `pianifica_visita`.
-8. **Appuntamenti senza contatto**: nessun trigger parte.
+8. **Appuntamenti senza contatto**: nessun trigger parte. **Correzione pronta in bozza** (vedi sotto).
 9. **Da verificare sul database vero**: l'ultimo file che ridefinisce i tipi di entità ammessi per le iscrizioni (`20280902140000`) non contiene `manutenzione`, `contratto_manutenzione`, `stock_movement`; un commento in `20290824120000` dice che in produzione sono accettati. Se non lo fossero, i due trigger di manutenzione non iscriverebbero nessuno.
 10. **`cantiere_fase_completata`**: il dato porta `phase_name`, il catalogo promette `fase.nome` (variabile forse vuota).
 11. **`site_overdue` / `order_work_completed`** leggono il testo `orders.status` invece dello stato vero della commessa.
 12. **Cron `meta-ads-automation-runner-hourly`** punta a una funzione assente dal repository.
 
 **Correzioni fatte in locale dopo l'analisi (18/12/2026, non pubblicate, non provate su flussi veri):** punti 3, 4, 5 qui sopra; il filtro di `ticket_stato_cambiato` ora offre tutti i 15 stati e un nuovo «Solo se prima era» per riconoscere il ticket riaperto. Controllate la sintassi dei file e, con una prova a mano, il filtro «da stato»; la suite di test non è stata lanciata (in questa copia mancano le dipendenze).
+
+### Seconda tornata di correzioni (18/12/2026, solo in locale)
+
+Niente è stato applicato al database, pubblicato o spedito. Prove e limiti: `docs/automazioni/simulazioni/README.md`.
+
+**Già nel codice del ramo** (funzionano appena il ramo viene pubblicato, senza migrazione):
+
+| Cosa | Dove | Provato |
+|---|---|---|
+| Scadenze dei **documenti dell'azienda** → trigger nuovo `documento_azienda_in_scadenza` | `hr-check-scadenze` + catalogo + motore | test, non su dati veri |
+| Scadenze della **sicurezza di cantiere** → trigger nuovo `scadenza_sicurezza` (parte sulla commessa; senza cantiere, sull'azienda) | come sopra | test, non su dati veri |
+| Scadenze dei **mezzi**: l'evento `vehicle_deadline_expiring` viene già scritto, ma la voce di catalogo aspetta la migrazione (serve il tipo «mezzo») | `hr-check-scadenze` | test, non su dati veri |
+| Filtro ferie: tolta «Malattia» dall'editor | catalogo | test |
+| Corretto un mio errore del primo giro: la correzione sul campo «descrizione» del ticket faceva fallire 5 test esistenti (`automationRuntime`) | test | 424 test verdi |
+
+**In bozza, da applicare al database** (`docs/automazioni/bozze-migrazioni/20291219100000_automazioni_eventi_operativi.sql`, fuori da `supabase/migrations` di proposito):
+
+| Punto | Evento | Scatta quando |
+|---|---|---|
+| Ferie (difetto 1) | `leave_requested` da `hr_richieste` | nasce una richiesta di ferie/permesso; il tipo esce solo come ferie / permesso / altro |
+| | `leave_request_decided` | l'ufficio approva o rifiuta |
+| | `absence_registered` | l'ufficio registra un'assenza (prima usciva come «ferie richieste» col tipo in chiaro) |
+| Appuntamenti senza contatto (difetto 8) | `appointment_*` con record = appuntamento | solo se manca il contatto: con il contatto resta il trigger di oggi |
+| Rapportini | `report_submitted` / `report_approved` / `report_rejected` / `report_corrected` | cambio di stato; correzione dopo l'approvazione. Senza costi nel dato |
+| Varianti | `variation_status_changed` | nasce o cambia stato. Senza importo nel dato |
+| Misure | `measures_changed_after_confirmation` | una misura già confermata viene modificata |
+| Collaudo | `acceptance_report_finalized` / `acceptance_report_signed` | verbale chiuso; firmato dal cliente |
+| Mezzi | `vehicle_fault_reported` | segnalazione di guasto o danno |
+| Lavorazioni | `site_subphase_overdue` | parte l'avviso di ritardo di una lavorazione, una volta per ritardo |
+| Iscrizioni | tipo `mezzo` ammesso | la regola esistente viene conservata e allargata |
+
+Le voci di catalogo corrispondenti (13) sono pronte in `docs/automazioni/bozze-migrazioni/voci-catalogo-dopo-migrazione.ts`: si accendono insieme alla migrazione, non prima, perché il test `automationCatalog` vieta le voci il cui evento non è emesso da nessuno.
+
+**Ordine per andare online:** 1) provare la bozza sul database vero in transazione annullata; 2) `apply_migration` e riallineo della versione; 3) copiare il file in `supabase/migrations`; 4) copiare voci e mappa nel catalogo e nel motore; 5) push.
+
+**Manutenzioni in scadenza (difetto 9):** non risolto, resta da verificare sul database vero quali tipi ammette oggi la regola delle iscrizioni. La bozza non la riscrive: la legge e ci aggiunge solo «mezzo», quindi non può togliere nulla. Se dalla verifica mancano `manutenzione`, `contratto_manutenzione`, `stock_movement`, vanno aggiunti allo stesso modo.
+
+**Pezzi generici del motore che servono (non scritti qui, da decidere con chi cura il motore):**
+
+1. **Rientro per evento, non per record.** Rapportini, varianti e scadenze partono sulla commessa o sull'azienda: il secondo rapportino della stessa commessa non rientra in un flusso già concluso se il flusso non ha «consenti rientro». Serve una regola «una iscrizione per evento» per questi trigger. Non ho verificato come si comporta `commercial_automation_trigger_enroll`.
+2. **Record operativi nel contesto.** Mezzo, rapportino, richiesta di ferie e verbale di collaudo non sono tra i record che il motore sa caricare (`_shared/automationContext.ts`): nei messaggi funzionano le variabili dell'evento, non le condizioni sui campi del record.
+3. **Filtro generico sul dato dell'evento** (es. esito del collaudo, guasto o danno): oggi ogni filtro ha una chiave scritta a mano.
+4. **Passi verso il cliente senza destinatario** (appuntamento senza contatto): va verificato che il motore li salti in modo pulito invece di fallire.
+
+**Non provato:** nessuna esecuzione vera di un flusso; nessuna prova sul database vero; nessun controllo a schermo dell'editor (le due voci nuove sono state verificate solo dai test); nessuna build e nessun typecheck completo.
 
 ## 11. Elenco finale per priorità
 

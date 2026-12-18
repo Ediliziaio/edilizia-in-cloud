@@ -25,7 +25,7 @@ import { nomeOpportunitaPulito } from "../../../supabase/functions/_shared/creaA
 import { PLATFORM_ADMIN_COMPANY_ID, PLATFORM_ACTION_IDS, COMPANY_ONLY_ACTION_IDS, PLATFORM_EVENTS, isPlatformCompany } from "../../../supabase/functions/_shared/platformAutomation";
 import { escapeEmailValue, emailContentEmpty } from "../../../supabase/functions/_shared/automationEmail";
 import { readAutomationCustomField, resolveAutomationCustomConfig, writeAutomationCustomField } from "../../../supabase/functions/_shared/automationCustomFields";
-import { AUTOMATION_NATIVE_FIELDS,customFieldId } from "../../../supabase/functions/_shared/automationFieldContract";
+import { AUTOMATION_NATIVE_FIELDS,automationNativeField,customFieldId } from "../../../supabase/functions/_shared/automationFieldContract";
 import { platformSubscriptionPlan } from "../../../supabase/functions/_shared/platformSubscriptionPlan";
 import { confrontoConOggi, eOperatoreData } from "../../../supabase/functions/_shared/condizioniData";
 import { matchesCompanyWhatsappWait } from "../../../supabase/functions/_shared/automationWhatsappWait";
@@ -63,7 +63,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     jsonResponse: (body: any, status = 200) => ({ body, status }), completeExecutionRun: async () => {},
     fusoDelFlusso: (s: string) => s || "Europe/Rome", matchesAutomationTriggerConfig, evaluateAutomationFilters,
     resolveAutomationRecord, automationEntityType, loadAutomationCustomFields, automationEventEntity, automationEventPayload,
-    readAutomationCustomField,resolveAutomationCustomConfig,writeAutomationCustomField,AUTOMATION_NATIVE_FIELDS,customFieldId,
+    readAutomationCustomField,resolveAutomationCustomConfig,writeAutomationCustomField,AUTOMATION_NATIVE_FIELDS,automationNativeField,customFieldId,
     actionConfigErrors, conditionConfigErrors, delayConfigErrors,
     automationWebhookUrl,
     automationNextContext,senzaSpazioPrimaDellaVirgola,

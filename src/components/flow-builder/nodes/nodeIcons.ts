@@ -40,6 +40,8 @@ const TRIGGER_ICON_MAP: Record<string, LucideIcon> = {
   cantiere_fase_cambiata: Building2,
   task_completato: ClipboardCheck,
   task_scaduto: AlertTriangle,
+  documento_azienda_in_scadenza: FileWarning,
+  scadenza_sicurezza: AlertTriangle,
   cron: Clock,
   webhook_in: Webhook,
   compleanno_cliente: Star,
