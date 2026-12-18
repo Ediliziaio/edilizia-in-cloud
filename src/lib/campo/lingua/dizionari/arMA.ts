@@ -74610,5 +74610,12 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "استعمل PNG، JPG، WEBP، HEIC ولا PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} فيشي · PNG، JPG، WEBP، HEIC ولا PDF · ماكسيموم 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG، JPG، WEBP، HEIC ولا PDF · ماكس 20 MB",
+  "{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.": "{nome} أكد نهار {data} بلي PSC ما كيطلبش إجراءات تفصيلية. السمية والتاريخ كيبانو فالوثيقة.",
+  "Togli la conferma": "حيد التأكيد",
+  "La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.": "التأكيد كان على مراجعة أخرى ديال PSC: عاود قرا اللي خدامة وأكد من جديد.",
+  "Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.": "فالأشغال كاينين {n} نقط مأخوذين من PSC. إلا كيطلبو شي حاجة من الشركة ديالك، شعل الزر اللي الفوق وكتب كيفاش كتجاوب. إلا ما كيطلبوش إجراءات، أكد هادشي بسميتك.",
+  "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "باش تقول بلي PSC ما كيطلبش إجراءات هادي تصريح: خاصها تتأكد بسميتك، وفالوثيقة كيبان شكون دارها وإمتى.",
+  "Confermo: il PSC non chiede procedure di dettaglio": "كنأكد: PSC ما كيطلبش إجراءات تفصيلية",
+  "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "جواب عام: كتب شنو كديرو فهاد الورش (شكون، إمتى، فين، وباش).",
 };
 export default dizionario;

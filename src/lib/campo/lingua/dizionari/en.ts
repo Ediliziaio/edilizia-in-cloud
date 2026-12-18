@@ -74610,5 +74610,12 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Use PNG, JPG, WEBP, HEIC or PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} files · PNG, JPG, WEBP, HEIC or PDF · max 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC or PDF · max 20 MB",
+  "{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.": "{nome} confirmed on {data} that the PSC (safety and coordination plan) requires no detailed procedures. The name and date appear in the document.",
+  "Togli la conferma": "Remove the confirmation",
+  "La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.": "The confirmation was given on a different revision of the PSC: read the one in use and confirm again.",
+  "Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.": "The work sheets contain {n} points taken from the PSC. If they ask something of your company, turn on the switch above and write how you respond. If they require no procedures, confirm it with your name.",
+  "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Saying that the PSC requires no procedures is a declaration: it must be confirmed with your name, and the document shows who made it and when.",
+  "Confermo: il PSC non chiede procedure di dettaglio": "I confirm: the PSC requires no detailed procedures",
+  "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Generic answer: write what you do on this site (who, when, where, with what).",
 };
 export default dizionario;

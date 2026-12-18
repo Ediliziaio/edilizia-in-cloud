@@ -74610,5 +74610,12 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Usa PNG, JPG, WEBP, HEIC o PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} archivos · PNG, JPG, WEBP, HEIC o PDF · máx. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC o PDF · máx. 20 MB",
+  "{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.": "{nome} confirmó el {data} que el PSC no pide procedimientos de detalle. El nombre y la fecha aparecen en el documento.",
+  "Togli la conferma": "Quitar la confirmación",
+  "La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.": "La confirmación se dio sobre otra revisión del PSC: vuelve a leer la que está en uso y confirma de nuevo.",
+  "Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.": "En los trabajos hay {n} puntos tomados del PSC. Si piden algo a tu empresa, activa el interruptor de arriba y escribe cómo respondes. Si no piden procedimientos, confírmalo con tu nombre.",
+  "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Decir que el PSC no pide procedimientos es una declaración: hay que confirmarla con tu nombre, y en el documento aparece quién la hizo y cuándo.",
+  "Confermo: il PSC non chiede procedure di dettaglio": "Confirmo: el PSC no pide procedimientos de detalle",
+  "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Respuesta genérica: escribe qué hacéis en esta obra (quién, cuándo, dónde, con qué).",
 };
 export default dizionario;

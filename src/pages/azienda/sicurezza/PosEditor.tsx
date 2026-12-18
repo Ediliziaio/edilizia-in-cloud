@@ -111,7 +111,7 @@ function piu15(iso: string | null | undefined) {
 
 /** Una bozza modificabile parte sempre dai controlli aggiornati; con la CSE nominata anche dal riferimento PSC. */
 const conControlliAggiornati = (base: PosContenuto): PosContenuto =>
-  ({ ...base, versione_controlli: 2, versione_prodotti: 1, ...(base.procedure_psc.psc_presente ? { versione_psc: 1 as const } : {}) });
+  ({ ...base, versione_controlli: 2, versione_prodotti: 1, ...(base.procedure_psc.psc_presente ? { versione_psc: 1 as const } : {}), versione_risposta_psc: 1 });
 
 export default function PosEditor() {
   const t = useT();
@@ -202,7 +202,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   const approvato = pos.status === "approvato";
   const ro = !puoScrivere || approvato || approva.isPending;
   const precompilato = pos.daCompilare && !ro && !senzaPrecompilazione ? datiApp?.contenuto : undefined;
-  const aggiornaControlli = !ro && (pos.contenuto.versione_controlli !== 2 || pos.contenuto.versione_prodotti !== 1 || (pos.contenuto.procedure_psc.psc_presente && pos.contenuto.versione_psc !== 1));
+  const aggiornaControlli = !ro && (pos.contenuto.versione_controlli !== 2 || pos.contenuto.versione_prodotti !== 1 || (pos.contenuto.procedure_psc.psc_presente && (pos.contenuto.versione_psc !== 1 || pos.contenuto.versione_risposta_psc !== 1)));
 
   // This identifies the content the editor actually loaded, not a later cache
   // refresh. Only a successful local save or an explicit discard advances it.

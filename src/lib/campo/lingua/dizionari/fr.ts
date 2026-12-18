@@ -74610,5 +74610,12 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Utilise PNG, JPG, WEBP, HEIC ou PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fichiers · PNG, JPG, WEBP, HEIC ou PDF · max 20 Mo",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ou PDF · max 20 Mo",
+  "{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.": "{nome} a confirmé le {data} que le PSC ne demande pas de procédures de détail. Le nom et la date figurent dans le document.",
+  "Togli la conferma": "Retirer la confirmation",
+  "La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.": "La confirmation portait sur une autre révision du PSC : relis celle en vigueur et confirme à nouveau.",
+  "Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.": "Les travaux contiennent {n} points tirés du PSC. S'ils demandent quelque chose à ton entreprise, active l'interrupteur ci-dessus et écris ta réponse. S'ils ne demandent pas de procédures, confirme-le avec ton nom.",
+  "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Dire que le PSC ne demande pas de procédures est une déclaration : elle doit être confirmée avec ton nom, et le document indique qui l'a faite et quand.",
+  "Confermo: il PSC non chiede procedure di dettaglio": "Je confirme : le PSC ne demande pas de procédures de détail",
+  "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Réponse générique : écris ce que vous faites sur ce chantier (qui, quand, où, avec quoi).",
 };
 export default dizionario;

@@ -74912,5 +74912,12 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Folosește PNG, JPG, WEBP, HEIC sau PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fișiere · PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
+  "{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.": "{nome} a confirmat pe {data} că PSC-ul nu cere proceduri de detaliu. Numele și data apar în document.",
+  "Togli la conferma": "Elimină confirmarea",
+  "La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.": "Confirmarea a fost dată pe o altă revizie a PSC-ului: recitește-o pe cea în uz și confirmă din nou.",
+  "Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.": "În lucrări sunt {n} puncte luate din PSC. Dacă cer ceva firmei tale, activează comutatorul de mai sus și scrie cum răspunzi. Dacă nu cer proceduri, confirmă cu numele tău.",
+  "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "A spune că PSC-ul nu cere proceduri este o declarație: trebuie confirmată cu numele tău, iar în document apare cine a făcut-o și când.",
+  "Confermo: il PSC non chiede procedure di dettaglio": "Confirm: PSC-ul nu cere proceduri de detaliu",
+  "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Răspuns generic: scrie ce faceți pe acest șantier (cine, când, unde, cu ce).",
 };
 export default dizionario;

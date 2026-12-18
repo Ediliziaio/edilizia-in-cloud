@@ -74892,5 +74892,12 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Përdor PNG, JPG, WEBP, HEIC ose PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} skedarë · PNG, JPG, WEBP, HEIC ose PDF · maks. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ose PDF · max 20 MB",
+  "{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.": "{nome} konfirmoi më {data} se PSC-ja nuk kërkon procedura të hollësishme. Emri dhe data shfaqen në dokument.",
+  "Togli la conferma": "Hiq konfirmimin",
+  "La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.": "Konfirmimi ishte dhënë për një rishikim tjetër të PSC-së: lexo atë në përdorim dhe konfirmo sërish.",
+  "Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.": "Në punime ka {n} pika të marra nga PSC-ja. Nëse i kërkojnë diçka firmës sate, ndiz çelësin më sipër dhe shkruaj si përgjigjesh. Nëse nuk kërkojnë procedura, konfirmoje me emrin tënd.",
+  "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Të thuash se PSC-ja nuk kërkon procedura është një deklaratë: duhet konfirmuar me emrin tënd, dhe në dokument shfaqet kush e bëri dhe kur.",
+  "Confermo: il PSC non chiede procedure di dettaglio": "Konfirmoj: PSC-ja nuk kërkon procedura të hollësishme",
+  "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Përgjigje e përgjithshme: shkruaj çfarë bëni në këtë kantier (kush, kur, ku, me çfarë).",
 };
 export default dizionario;
