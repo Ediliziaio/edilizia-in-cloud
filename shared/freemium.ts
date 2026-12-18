@@ -7,9 +7,13 @@ export function isNativeFree(
 }
 export const MONTH_TRIAL_ID = "6fb6e4aa-f985-4e0d-9810-c3728c847b0a";
 export function blocksBankConnection(company?: { subscription_plan_id?: unknown } | null) {
-  return isNativeFree(company) || company?.subscription_plan_id === MONTH_TRIAL_ID;
+  return isNativeFree(company) || isMonthTrial(company);
+}
+export function isMonthTrial(company?: { subscription_plan_id?: unknown } | null) {
+  return company?.subscription_plan_id === MONTH_TRIAL_ID;
 }
 export const upgradeMessages = {
+  billing_external: "Puoi importare le fatture e i file XML. Il collegamento a un programma di fatturazione esterno non è incluso nel piano.",
   bank_psd2:
     "Puoi importare gli estratti conto. Per sincronizzare la banca scegli un piano con collegamento bancario.",
   sdi_live:

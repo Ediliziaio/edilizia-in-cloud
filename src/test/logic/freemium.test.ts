@@ -109,8 +109,10 @@ it("l'upgrade richiede pagamento e corrispondenza di prezzo, cliente, abbonament
   expect(verifiedFreeUpgrade(session, sub, "other")).toBe(false);
 });
 
-it("la prova mensile esclude la banca e permette lo SdI", async () => {
+it("la prova mensile esclude banca e gestionali esterni ma permette lo SdI interno", async () => {
   const db = mockDb({ subscription_plan_id: MONTH_TRIAL_ID });
   expect(await planBlock(db, "azienda", "bank_psd2")).toMatchObject({ feature: "bank_psd2" });
+  expect(await planBlock(db, "azienda", "billing_external")).toMatchObject({ feature: "billing_external" });
   expect(await planBlock(db, "azienda", "sdi_live")).toBeNull();
+  expect(await planBlock(mockDb({ subscription_plan_id: "pro" }), "azienda", "billing_external")).toBeNull();
 });
