@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261218-chiusura-commessa",
+    "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
+    "title": "Come chiudere una commessa edile quando mancano ancora dei costi",
+    "excerpt": "Lavori finiti, ma manca una fattura? Distingui costi confermati, stime e scadenze. Prova la chiusura di commessa con un caso da 48.000 euro.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "chiusura commessa edile",
+      "consuntivo di commessa",
+      "costi di cantiere",
+      "gestionale edile"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+    "publishedAt": "2026-12-18",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261215-cambio-costo-orario",
     "slug": "cambio-costo-orario-manodopera-gestionale-edile",
     "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
