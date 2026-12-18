@@ -3,6 +3,7 @@ import es from "./es";
 
 /** Spagnolo argentino (voseo): lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  ...es,
   "{n} previsti": "{n} previstos",
   "Dichiara quanto hai fatto di: {fasi}": "Indicá cuánto hiciste de: {fasi}",
   "usati {n}": "usados {n}",
@@ -28,7 +29,6 @@ const dizionario: Dizionario = {
   "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
   "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
-  ...es,
   "Trasferisci proposte nella bozza da completare": "Pasá las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",
