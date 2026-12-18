@@ -58,10 +58,14 @@ import {
 } from "@/hooks/useBagniProgetto";
 import type { BgnProgettoMedia } from "@/types/bagni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import type { RilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
+import MediaDalRilievo from "./MediaDalRilievo";
 
 interface Props {
   progettoId: string;
   media: BgnProgettoMedia[];
+  /** Sopralluogo e pianta da cui nasce il preventivo: foto e render si aggiungono con un tocco. */
+  rilievo?: RilievoDelBagno;
 }
 
 const BUCKET = BUCKET_MEDIA_PROGETTI;
@@ -92,7 +96,7 @@ const tipoMeta = (tipo: string) =>
 
 const isPdf = (url: string) => /\.pdf($|\?)/i.test(url);
 
-export default function StepMedia({ progettoId, media }: Props) {
+export default function StepMedia({ progettoId, media, rilievo }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const confirm = useConfirm();
@@ -275,6 +279,7 @@ export default function StepMedia({ progettoId, media }: Props) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
+      {rilievo && companyId && <MediaDalRilievo progettoId={progettoId} companyId={companyId} media={media} rilievo={rilievo} />}
       {/* Header + azione upload */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Telefono: il titolo lo dice già il passo in alto. */}

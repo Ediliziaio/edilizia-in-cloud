@@ -8,7 +8,9 @@
 
 import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
 import { lunghezzaInMetri, superficieInMq } from "../../../shared/planimetrie/misureTavola.ts";
-import { DESTINAZIONI, TIPI_AREA, type Destinazione, type TipoApertura, type TipoArea } from "../../../shared/planimetrie/modello.ts";
+import { DESTINAZIONI, TIPI_AREA, type Destinazione, type SistemaApertura, type TipoApertura, type TipoArea } from "../../../shared/planimetrie/modello.ts";
+import { tipoPuntoRilievoDa, type TipoPuntoRilievo } from "../../../shared/planimetrie/puntiRilievo.ts";
+import { leggiStatoDiFatto, type StatoDiFatto } from "../../../shared/planimetrie/statoDiFatto.ts";
 
 export type Coppia = [number, number];
 
@@ -24,6 +26,34 @@ export interface LocaleAI {
   piano?: string | null;
   /** Più appartamenti sullo stesso foglio (condominio, bifamiliare): «A», «B»… */
   unita?: string | null;
+  /** «H piastrelle 220», «H rivestimento»: l'altezza del rivestimento che c'è oggi, se scritta. */
+  altezza_rivestimento_m?: number | null;
+}
+
+/** Calorifero, colonna, scarichi, attacchi: un punto su una parete, con le quote scritte accanto. */
+export interface PuntoImpiantoAI {
+  tipo: TipoPuntoRilievo;
+  /** Dove sta sulla parete (centro dell'oggetto), nello stesso sistema delle altre coordinate. */
+  posizione: Coppia;
+  /** La distanza scritta fra lo spigolo più vicino e l'oggetto, in cm. */
+  distanza_angolo_cm?: number;
+  /** A cosa arriva la distanza scritta: all'asse del punto o al suo bordo più vicino allo spigolo. */
+  riferimento?: "asse" | "bordo";
+  larghezza_cm?: number;
+  quota_pavimento_cm?: number;
+  /** La scritta com'è sul foglio: «A/R», «LVC», «colonna con attacco WC». */
+  nota?: string;
+  piano?: string | null;
+}
+
+/** Una fila di quote scritte lungo una parete, trascritta nell'ordine senza interpretarla. */
+export interface CatenaQuoteAI {
+  locale_nome: string | null;
+  parete: "alto" | "basso" | "sinistra" | "destra";
+  /** Da sinistra a destra (pareti in alto e in basso) o dall'alto al basso (pareti laterali). */
+  valori_cm: number[];
+  /** Indice (da 1) della porta o finestra che la catena attraversa. */
+  apertura_indice: number | null;
 }
 
 /** Arredi, sanitari e pilastri disegnati: un riquadro e il lato appoggiato al muro. */
@@ -52,6 +82,12 @@ export interface AperturaAI {
   altezza_m?: number | null;
   davanzale_m?: number | null;
   ante?: number;
+  /** «a ribalta», «vasistas», «scorrevole», «fissa», quando è scritto accanto al serramento. */
+  sistema?: SistemaApertura;
+  /** Luce netta di passaggio di una porta, distinta dal vano nel muro (da–a). */
+  luce_netta_cm?: number;
+  /** Vero quando la larghezza viene da una quota riscontrata dal codice sulla catena della parete. */
+  larghezza_da_catena?: boolean;
   cardine?: "da" | "a";
   apertura_verso?: "alto" | "basso" | "sinistra" | "destra";
 }
@@ -90,6 +126,12 @@ export interface RispostaAI {
   /** Dubbi della lettura, da mostrare insieme agli avvisi geometrici. */
   avvisi?: string[];
   verifiche_documento?: VerificaDocumentoAI[];
+  /** «H piastrelle 220» scritta una volta per tutto il foglio. */
+  altezza_rivestimento_m?: number | null;
+  punti_impianto?: PuntoImpiantoAI[];
+  catene_quote?: CatenaQuoteAI[];
+  /** Solo dal rilievo con le foto: ciò che si vede oggi nel locale. Sempre stimato. */
+  stato_di_fatto?: StatoDiFatto | null;
 }
 
 export interface AreaAI {
@@ -128,7 +170,7 @@ const SINONIMI_ELEMENTO: Array<[RegExp, string]> = [
   [/pianta.*vaso|haworthia/i, "pianta_vaso"],
   [/specchi/i, "specchio_parete"],
   [/barbecue|grill/i, "barbecue"],
-  [/pilastr|colonn/i, "pilastro"],
+  [/pilastr|colonn(?!.*(scaric|wc|w\.c|attacc|braga))/i, "pilastro"],
   [/padel/i, "campo_padel"],
   [/tennis/i, "campo_tennis"],
   [/calcio.*11|calcio a undici|stadio/i, "campo_calcio11"],
@@ -157,7 +199,7 @@ const SINONIMI_ELEMENTO: Array<[RegExp, string]> = [
   [/lavab|lavandin/i, "lavabo"],
   [/docc/i, "doccia"],
   [/vasca/i, "vasca"],
-  [/lavatric/i, "lavatrice"],
+  [/lavatric|^lv[ct]\.?$/i, "lavatrice"],
   [/frigo/i, "frigorifero"],
   [/cucin|piano.?cottura|fornell/i, "cucina"],
   [/tavol/i, "tavolo"],
@@ -250,6 +292,20 @@ export function destinazioneDa(testo: unknown, nome: string): Destinazione {
   return "altro";
 }
 
+function sistemaApertura(v: unknown): SistemaApertura | null {
+  const t = String(v ?? "").toLowerCase();
+  if (!t.trim()) return null;
+  if (/anta.{0,3}ribalta|oscillo|dreh/.test(t)) return "anta_ribalta";
+  if (/ribalta|vasistas|wasistas/.test(t)) return "vasistas";
+  if (/scrigno|scomparsa/.test(t)) return "scorrevole_scomparsa";
+  if (/scorrevol/.test(t)) return "scorrevole";
+  if (/fiss[ao]/.test(t)) return "fisso";
+  if (/libro|soffietto/.test(t)) return "libro";
+  return null;
+}
+
+const LATI = ["alto", "basso", "sinistra", "destra"] as const;
+
 function tipoApertura(v: unknown): TipoApertura | null {
   const t = String(v ?? "").toLowerCase();
   if (/porta.?finestra|portafinestra|french/.test(t)) return "portafinestra";
@@ -299,6 +355,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
       superficie_scritta_mq: r.superficie_originale != null
         ? superficieInMq(r.superficie_originale, true) : superficieInMq(r.superficie_scritta_mq),
       altezza_scritta_m: lunghezzaInMetri(r.altezza_scritta_m),
+      altezza_rivestimento_m: lunghezzaInMetri(r.altezza_rivestimento_m),
       misure_lette: r.misure_lette === true,
       piano: testoOpzionale(r.piano),
       unita: testoOpzionale(r.unita),
@@ -312,6 +369,8 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const da = coppia(r.da);
     const a = coppia(r.a);
     const ante = numero(r.ante);
+    const sistema = sistemaApertura(r.sistema ?? r.manovra);
+    const luce = numero(r.luce_netta_cm);
     const coppiaScritta = typeof r.quota_scritta_cm === "string"
       ? /^(\d{2,4}(?:[.,]\d+)?)\s*[/×x]\s*(\d{2,4}(?:[.,]\d+)?)$/.exec(r.quota_scritta_cm.trim())
       : null;
@@ -320,6 +379,8 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
       ? { larghezza, altezza } : undefined;
     if (tipo && da && a) aperture.push({ tipo, da, a, piano: testoOpzionale(r.piano), ...(quotaScritta ? { quotaScritta } : {}), altezza_m: quotaScritta ? quotaScritta.altezza / 100 : lunghezzaInMetri(r.altezza_m), davanzale_m: lunghezzaInMetri(r.davanzale_m),
       ...(ante !== null && Number.isInteger(ante) && ante >= 1 && ante <= 6 ? { ante } : {}),
+      ...(sistema ? { sistema } : {}),
+      ...(luce !== null && luce >= 30 && luce <= 400 ? { luce_netta_cm: luce } : {}),
       ...(r.cardine === "da" || r.cardine === "a" ? { cardine: r.cardine } : {}),
       ...(["alto", "basso", "sinistra", "destra"].includes(r.apertura_verso as string) ? { apertura_verso: r.apertura_verso as AperturaAI["apertura_verso"] } : {}),
     });
@@ -368,6 +429,35 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const apertura = numero(r.apertura_indice);
     verifiche.push({ descrizione: r.descrizione.trim().slice(0, 1000), locale_nome: testoOpzionale(r.locale_nome), piano: testoOpzionale(r.piano), apertura_indice: apertura !== null && Number.isInteger(apertura) && apertura > 0 && apertura <= aperture.length ? apertura : null, campo: r.campo as VerificaDocumentoAI["campo"], ambito_misura: ["totale_locale", "vano_apertura", "segmento", "dettaglio"].includes(r.ambito_misura as string) ? r.ambito_misura as VerificaDocumentoAI["ambito_misura"] : "dettaglio", valori_cm: [...new Set((Array.isArray(r.valori_cm) ? r.valori_cm : []).map(numero).filter((n): n is number => n !== null && n > 0 && n <= 100000))].slice(0, 20) });
   }
+  const punti: PuntoImpiantoAI[] = [];
+  for (const raw of (Array.isArray(o.punti_impianto) ? o.punti_impianto : []).slice(0, 60)) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const tipo = tipoPuntoRilievoDa(r.tipo) ?? tipoPuntoRilievoDa(r.nota);
+    const posizione = coppia(r.posizione);
+    if (!tipo || !posizione) continue;
+    const distanza = numero(r.distanza_angolo_cm);
+    const larghezza = numero(r.larghezza_cm);
+    const quota = numero(r.quota_pavimento_cm);
+    punti.push({ tipo, posizione,
+      ...(distanza !== null && distanza >= 0 && distanza <= 2000 ? { distanza_angolo_cm: distanza } : {}),
+      ...(r.riferimento === "asse" || r.riferimento === "bordo" ? { riferimento: r.riferimento } : {}),
+      ...(larghezza !== null && larghezza >= 3 && larghezza <= 400 ? { larghezza_cm: larghezza } : {}),
+      ...(quota !== null && quota >= 0 && quota <= 500 ? { quota_pavimento_cm: quota } : {}),
+      ...(typeof r.nota === "string" && r.nota.trim() ? { nota: r.nota.trim().slice(0, 60) } : {}),
+      piano: testoOpzionale(r.piano),
+    });
+  }
+  const catene: CatenaQuoteAI[] = [];
+  for (const raw of (Array.isArray(o.catene_quote) ? o.catene_quote : []).slice(0, 24)) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const valori = (Array.isArray(r.valori_cm) ? r.valori_cm : []).map(numero).filter((n): n is number => n !== null && n > 0 && n <= 5000).slice(0, 16);
+    if (valori.length < 2 || !(LATI as readonly unknown[]).includes(r.parete)) continue;
+    const indice = numero(r.apertura_indice);
+    catene.push({ locale_nome: testoOpzionale(r.locale_nome), parete: r.parete as CatenaQuoteAI["parete"], valori_cm: valori,
+      apertura_indice: indice !== null && Number.isInteger(indice) && indice > 0 && indice <= aperture.length ? indice : null });
+  }
   return {
     sistema,
     leggibile: o.leggibile !== false,
@@ -380,5 +470,9 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     aree,
     avvisi: Array.isArray(o.avvisi) ? [...new Set(o.avvisi.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim().slice(0, 400)))].slice(0, 20) : [],
     verifiche_documento: verifiche,
+    altezza_rivestimento_m: lunghezzaInMetri(o.altezza_rivestimento_m),
+    punti_impianto: punti,
+    catene_quote: catene,
+    stato_di_fatto: leggiStatoDiFatto(o.stato_di_fatto),
   };
 }

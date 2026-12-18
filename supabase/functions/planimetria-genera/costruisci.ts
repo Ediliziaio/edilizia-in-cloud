@@ -15,10 +15,11 @@
 
 import {
   VERSIONE_SCHEMA,
-  type Apertura, type AreaEsterna, type CampoMisura, type Destinazione, type Elemento, type Locale, type Muro, type Origine, type OrigineMisure, type Planimetria, type Punto, type Verso,
+  type Apertura, type AreaEsterna, type CampoMisura, type Destinazione, type Elemento, type Locale, type Muro, type Origine, type OrigineMisure, type Planimetria, type Punto, type Quota, type Verso,
 } from "../../../shared/planimetrie/modello.ts";
 import { ricalibraIngombro } from "../../../shared/planimetrie/ricalibraIngombro.ts";
 import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
+import { PUNTI_RILIEVO } from "../../../shared/planimetrie/puntiRilievo.ts";
 import type { Coppia, LocaleAI, RispostaAI } from "./rispostaAI.ts";
 import type { IngressoGenerazione, InfoGenerazione, PiantaGenerata, ScalaPianta } from "./generazione.ts";
 import { area, distanza, mediana, proiezione, puntoDentro } from "./geometria.ts";
@@ -49,6 +50,11 @@ const ALTEZZE_APERTURA: Record<Apertura["tipo"], { h: number; davanzale: number 
   portafinestra: { h: 230, davanzale: 0 },
   varco: { h: 210, davanzale: 0 },
 };
+
+/** Sopra una finestra restano almeno architrave e cassonetto. */
+const SPAZIO_SOPRA_FINESTRA = 20;
+/** Un punto impianto più lontano di così da ogni parete non si sa dove metterlo (cm). */
+const DISTANZA_MASSIMA_PUNTO = 60;
 
 const arr = (v: number) => Math.round(v * 10) / 10;
 
@@ -415,6 +421,17 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     avvisi.push("Altezza dei locali non riconosciuta nel documento: ho messo 2,70 m da verificare.");
   }
 
+  // «H piastrelle 220»: il rivestimento che c'è oggi. Scritta per il locale, oppure una volta
+  // sola sul foglio: allora vale per i locali umidi (o per l'unico locale disegnato).
+  const origineLetta: Origine = opz.ingresso === "rilievo" ? "rilevata" : "da_documento";
+  const inCm = (m: number | null | undefined) => (typeof m === "number" && m > 0 ? (m > 15 ? m : m * 100) : null);
+  const rivestimentoGenerale = inCm(r.altezza_rivestimento_m);
+  const rivestimenti = locali3.map((l, i) => {
+    const umido = locali3.length === 1 || ["bagno", "cucina", "lavanderia"].includes(l.destinazione);
+    const h = inCm(l.altezza_rivestimento_m) ?? (umido ? rivestimentoGenerale : null);
+    return h !== null && h >= 20 && h <= altezze[i].valore ? arr(h) : null;
+  });
+
   // Muri
   const facce: Faccia[] = [];
   const oblique: Array<[Punto, Punto]> = [];
@@ -515,6 +532,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     destinazione: l.destinazione as Destinazione,
     contorno: contorni[i].map(su),
     altezza: altezze[i].valore,
+    ...(rivestimenti[i] ? { finiture: { rivestimento: { altezza: rivestimenti[i]!, origine: origineLetta } } } : {}),
     ...origini(formaLocali[i], { altezza: altezze[i].origine }),
   }));
   const chiaveNome = (nome: string) => nome.trim().toLocaleLowerCase("it");
@@ -536,8 +554,18 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     const std = ALTEZZE_APERTURA[v.tipo];
     const letta = v.sorgente.altezza_m;
     const davanzaleLetto = v.sorgente.davanzale_m;
-    const haAltezza = typeof letta === "number" && letta >= 0.3 && letta <= altezzaMuri / 100;
-    const haDavanzale = typeof davanzaleLetto === "number" && davanzaleLetto >= 0 && davanzaleLetto <= altezzaMuri / 100 - (haAltezza ? letta : std.h / 100);
+    const haAltezzaLetta = typeof letta === "number" && letta >= 0.3 && letta <= altezzaMuri / 100;
+    // Il davanzale scritto si tiene anche quando è alto («H sotto fin. 147» di una finestra a
+    // ribalta): è l'altezza della finestra, se non è scritta o non ci sta, che si adatta al soffitto.
+    const haDavanzale = typeof davanzaleLetto === "number" && davanzaleLetto >= 0 && davanzaleLetto * 100 <= altezzaMuri - 30;
+    const davanzale = haDavanzale ? arr(davanzaleLetto * 100) : std.davanzale;
+    const spazio = altezzaMuri - davanzale - (davanzale > 0 ? SPAZIO_SOPRA_FINESTRA : 0);
+    const haAltezza = haAltezzaLetta && (!haDavanzale || letta * 100 <= altezzaMuri - davanzale);
+    const altezzaVano = haAltezza ? arr(letta * 100) : arr(Math.max(30, Math.min(std.h, haDavanzale ? spazio : std.h)));
+    if (haDavanzale && haAltezzaLetta && !haAltezza) {
+      avvisi.push(`${v.tipo === "finestra" ? "Finestra" : "Apertura"}: davanzale a ${arr(davanzaleLetto * 100)} cm e altezza di ${arr(letta * 100)} cm insieme superano l'altezza del locale. Ho tenuto il davanzale e stimato l'altezza: verifica.`);
+    }
+    const luce = v.sorgente.luce_netta_cm;
     let verso: Verso | null = null;
     if (v.tipo !== "varco" && v.sorgente.cardine && v.sorgente.apertura_verso) {
       const direzioni = { alto: [0, -1], basso: [0, 1], sinistra: [-1, 0], destra: [1, 0] };
@@ -556,13 +584,19 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       tipo: v.tipo,
       offset: v.inizio,
       larghezza: v.larghezza,
-      altezza: haAltezza ? arr(letta * 100) : std.h,
-      davanzale: haDavanzale ? arr(davanzaleLetto * 100) : std.davanzale,
-      manovra: v.tipo === "varco" ? "nessuna" : "battente",
+      altezza: altezzaVano,
+      davanzale,
+      ...(v.tipo === "porta" && typeof luce === "number" && luce > 0 && luce <= v.larghezza ? { luceNettaCm: arr(luce) } : {}),
+      manovra: v.tipo === "varco" ? "nessuna" : v.sorgente.sistema?.startsWith("scorrevole") ? "scorrevole" : "battente",
+      ...(v.tipo !== "varco" && v.sorgente.sistema ? { sistema: v.sorgente.sistema } : {}),
       ...(v.tipo !== "varco" && v.sorgente.ante ? { ante: v.sorgente.ante } : {}),
       verso,
       stato: "esistente",
-      ...origini(origineVani, { ...(v.sorgente.quotaScritta ? { larghezza: "da_documento" as const } : {}), altezza: haAltezza ? "da_documento" : "stimata", davanzale: haDavanzale ? "da_documento" : "stimata" }),
+      ...origini(origineVani, {
+        ...(v.sorgente.quotaScritta ? { larghezza: "da_documento" as const } : {}),
+        ...(v.sorgente.larghezza_da_catena && opz.ingresso === "schizzo" ? { larghezza: "da_documento" as const, offset: "da_documento" as const } : {}),
+        altezza: haAltezza ? "da_documento" : "stimata", davanzale: haDavanzale ? "da_documento" : "stimata",
+      }),
     };
   });
 
@@ -654,6 +688,76 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     });
   }
 
+  // Punti impianto del rilievo (calorifero, colonna, scarichi, attacchi): sulla parete più vicina,
+  // alla distanza scritta dallo spigolo; la quota da pavimento resta sul simbolo.
+  const quote: Quota[] = [];
+  let puntiFuori = 0;
+  for (const q of r.punti_impianto ?? []) {
+    if (r.sistema !== "metri") break;
+    const letto = conv(q.posizione);
+    const sp = traslazionePer(letto, true);
+    const p = { x: letto.x + sp.x, y: letto.y + sp.y };
+    let vicino: { locale: number; a: Punto; b: Punto; t: number; d: number } | null = null;
+    contorni.forEach((c, i) => c.forEach((a, j) => {
+      const b = c[(j + 1) % c.length];
+      if (distanza(a, b) < 5) return;
+      const pr = proiezione(p, a, b);
+      const t = Math.max(0, Math.min(1, pr.t));
+      const d = distanza(p, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      if (!vicino || d < vicino.d) vicino = { locale: i, a, b, t, d };
+    }));
+    if (!vicino || (vicino as { d: number }).d > DISTANZA_MASSIMA_PUNTO) { puntiFuori++; continue; }
+    const { locale, a, b, t } = vicino as { locale: number; a: Punto; b: Punto; t: number };
+    const lunga = distanza(a, b);
+    const u = { x: (b.x - a.x) / lunga, y: (b.y - a.y) / lunga };
+    const voce = PUNTI_RILIEVO[q.tipo];
+    const larghezza = Math.min(q.larghezza_cm ?? voce.larghezza, lunga);
+    const aBordo = (q.riferimento ?? (q.larghezza_cm ? "bordo" : "asse")) === "bordo";
+    let lungo = Math.min(Math.max(t * lunga, larghezza / 2), lunga - larghezza / 2);
+    let spigolo: Punto | null = null;
+    let quotata = false;
+    if (q.distanza_angolo_cm !== undefined) {
+      const centro = q.distanza_angolo_cm + (aBordo ? larghezza / 2 : 0);
+      // Lo spigolo è quello che lascia il punto più vicino a dove il modello l'ha visto.
+      const daA = centro, daB = lunga - centro;
+      const scelto = Math.abs(daA - t * lunga) <= Math.abs(daB - t * lunga) ? daA : daB;
+      if (scelto >= 0 && scelto <= lunga) {
+        lungo = scelto;
+        spigolo = scelto === daA ? a : b;
+        quotata = true;
+      } else {
+        avvisi.push(`${voce.nome}: la distanza scritta (${arr(q.distanza_angolo_cm)} cm) non sta sulla parete di ${arr(lunga)} cm. Posizione da verificare.`);
+      }
+    }
+    const sulMuro = { x: a.x + u.x * lungo, y: a.y + u.y * lungo };
+    // normale verso l'interno del locale
+    let n = { x: -u.y, y: u.x };
+    if (!puntoDentro({ x: sulMuro.x + n.x * 3, y: sulMuro.y + n.y * 3 }, contorni[locale])) n = { x: -n.x, y: -n.y };
+    const profondita = voce.profondita;
+    const centro = { x: sulMuro.x + (n.x * profondita) / 2, y: sulMuro.y + (n.y * profondita) / 2 };
+    // Il retro guarda la parete; nel modello y cresce verso l'alto e gli angoli sono antiorari.
+    const rotazione = arr((Math.atan2(n.x, n.y) * 180) / Math.PI) || 0;
+    const id = `e${elementi.length + 1}`;
+    elementi.push({
+      id, tipo: q.tipo, posizione: su(centro), rotazione, larghezza: arr(larghezza), profondita,
+      ...(q.quota_pavimento_cm !== undefined ? { quotaDaPavimento: q.quota_pavimento_cm } : {}),
+      localeId: `l${locale + 1}`,
+      etichetta: (q.nota && q.nota.toLowerCase() !== voce.nome.toLowerCase() ? `${voce.nome} · ${q.nota}` : voce.nome).slice(0, 80),
+      stato: "esistente",
+      ...origini("stimata", { ...(quotata ? { posizione: origineLetta } : {}), ...(q.larghezza_cm ? { larghezza: origineLetta } : {}) }),
+    });
+    if (quotata && spigolo && q.distanza_angolo_cm! >= 1) {
+      // La quota scritta resta sul disegno: dallo spigolo all'asse (o al bordo) dell'oggetto, dentro il locale.
+      const verso = spigolo === a ? 1 : -1;
+      const arrivo = { x: spigolo.x + u.x * verso * q.distanza_angolo_cm!, y: spigolo.y + u.y * verso * q.distanza_angolo_cm! };
+      const p1 = su(spigolo), p2 = su(arrivo);
+      const interno = { x: n.x, y: -n.y };
+      const sinistra = { x: -(p2.y - p1.y), y: p2.x - p1.x };
+      quote.push({ id: `q${quote.length + 1}`, p1, p2, scostamento: sinistra.x * interno.x + sinistra.y * interno.y >= 0 ? 25 : -25, origine: origineLetta, testoOriginale: `${arr(q.distanza_angolo_cm!)}`.replace(".", ",") });
+    }
+  }
+  if (puntiFuori) avvisi.push(`${puntiFuori === 1 ? "Un punto impianto non era" : `${puntiFuori} punti impianto non erano`} vicino a nessuna parete: non ${puntiFuori === 1 ? "l'ho messo" : "li ho messi"} nel disegno.`);
+
   // Lotto e aree esterne (planimetrie generali, descrizioni col giardino)
   const aree: AreaEsterna[] = (r.aree ?? []).map((a, i) => ({
     id: `r${i + 1}`,
@@ -670,7 +774,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     unita: "cm",
     ...(opz.titolo ? { titolo: opz.titolo } : {}),
     scala: 100,
-    livelli: [{ id: "pt", nome: "Piano", quota: 0, fatto: { muri, aperture, locali, elementi, quote: [], testi: [], ...(aree.length ? { aree } : {}) }, proposte: [] }],
+    livelli: [{ id: "pt", nome: "Piano", quota: 0, fatto: { muri, aperture, locali, elementi, quote, testi: [], ...(aree.length ? { aree } : {}) }, proposte: [] }],
   };
   const generazione: InfoGenerazione = {
     ...(["documento", "schizzo"].includes(opz.ingresso) ? { aperture_sorgente: vani.map((v, i) => ({ id: `a${i + 1}`, tipo: v.tipo, da: v.sorgente.da, a: v.sorgente.a, sistema: r.sistema, ...(v.sorgente.quotaScritta ? { larghezzaScrittaCm: v.sorgente.quotaScritta.larghezza } : {}) })) } : {}),
@@ -681,6 +785,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     sorgente_path: opz.sorgentePath ?? null,
     sfondo_dxf: null,
     superfici_scritte: superfici,
+    ...(r.stato_di_fatto ? { stato_di_fatto: r.stato_di_fatto } : {}),
   };
   return { planimetria, generazione };
 }
@@ -736,6 +841,7 @@ export function costruisciPiani(r: RispostaAI, opz: OpzioniCostruzione): PiantaG
     locali: r.locali.filter((l) => (l.piano ?? "") === pn),
     aperture: r.aperture.filter((a) => pianoDi(a.piano, [a.da, a.a]) === pn),
     elementi: (r.elementi ?? []).filter((e) => pianoDi(e.piano, [[e.riquadro[0], e.riquadro[1]], [e.riquadro[2], e.riquadro[3]]]) === pn),
+    punti_impianto: (r.punti_impianto ?? []).filter((q) => pianoDi(q.piano, [q.posizione]) === pn),
     // il giardino e il lotto stanno al piano terra (o al primo piano del foglio)
     aree: pn === pianoTerra ? r.aree : [],
   }, { ...opz, scalaForzata }));
@@ -754,7 +860,8 @@ export function costruisciPiani(r: RispostaAI, opz: OpzioniCostruzione): PiantaG
         muri: l.fatto.muri.map((m) => ({ ...m, id: pre + m.id })),
         aperture: l.fatto.aperture.map((a) => ({ ...a, id: pre + a.id, muroId: pre + a.muroId })),
         locali: l.fatto.locali.map((x) => ({ ...x, id: pre + x.id })),
-        elementi: l.fatto.elementi.map((x) => ({ ...x, id: pre + x.id })),
+        elementi: l.fatto.elementi.map((x) => ({ ...x, id: pre + x.id, ...(x.localeId ? { localeId: pre + x.localeId } : {}) })),
+        quote: l.fatto.quote.map((x) => ({ ...x, id: pre + x.id })),
         ...(l.fatto.aree ? { aree: l.fatto.aree.map((x) => ({ ...x, id: pre + x.id })) } : {}),
       },
     };

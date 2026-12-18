@@ -87,7 +87,7 @@ export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: stri
   {
     id: "proponi",
     titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "Approva le azioni in coda. Per rispondere dalla tua casella serve la modalità Operativo.",
+    descrizione: "L'assistente prepara le azioni e le mette in coda: partono solo quando le approvi tu.",
     esempi: [
       "Propone un contatto per Mario Rossi: resta in attesa finché non approvi",
       "Prepara un'opportunità da 12.000 € da aprire con un clic",
@@ -160,21 +160,39 @@ export function assistenteDelClient(clientName: string | null | undefined): Assi
 export function statoCollegamentoAi(
   assistente: AssistenteAi,
   grants: { client_name: string | null; last_used_at: string | null }[],
-  keys: { name: string; is_active: boolean; expires_at: string | null }[],
+  keys: { name: string; is_active: boolean; expires_at: string | null; last_used_at?: string | null }[],
   now = Date.now(),
 ): { status: "connected" | "warning" | "disconnected"; detail: string | null } {
   const propri = grants.filter(g => assistenteDelClient(g.client_name) === assistente);
-  const usati = propri.map(g => Date.parse(g.last_used_at ?? "")).filter(t => Number.isFinite(t) && t <= now);
+  // Le chiavi (Claude Code e Desktop) valgono solo per la card Claude. Anche il
+  // loro ultimo utilizzo prova che il collegamento funziona: prima contava solo
+  // quello dei consensi OAuth, e una chiave usata ogni giorno restava «da sistemare».
+  const chiaviClaude = assistente === "claude"
+    ? keys.filter(k => chiaveAssistenteAttiva(k, now))
+    : [];
+  const usati = [...propri, ...chiaviClaude]
+    .map(g => Date.parse(g.last_used_at ?? ""))
+    .filter(t => Number.isFinite(t) && t <= now);
   const ultimo = usati.length ? Math.max(...usati) : null;
   if (ultimo !== null) return {
     status: now - ultimo < 30 * 86400000 ? "connected" : "warning",
     detail: `Ultimo utilizzo ${new Date(ultimo).toLocaleDateString("it-IT")}`,
   };
-  const chiaviClaude = assistente === "claude" && keys.some(k => k.is_active
-    && (!k.expires_at || Date.parse(k.expires_at) > now) && /claude|assistente ai/i.test(k.name));
-  return propri.length || chiaviClaude
-    ? { status: "warning", detail: "Configurato · utilizzo da verificare" }
-    : { status: "disconnected", detail: null };
+  if (propri.length || chiaviClaude.length) return {
+    status: "warning",
+    detail: chiaviClaude.length && !propri.length
+      ? "Chiave mai usata · revocala se non serve"
+      : "Configurato · mai usato",
+  };
+  return { status: "disconnected", detail: null };
+}
+
+/** Una chiave API dell'assistente Claude ancora valida (attiva, non scaduta). */
+export function chiaveAssistenteAttiva(
+  k: { name: string; is_active: boolean; expires_at: string | null },
+  now = Date.now(),
+): boolean {
+  return k.is_active && (!k.expires_at || Date.parse(k.expires_at) > now) && /claude|assistente ai/i.test(k.name);
 }
 
 /** Claude sito, app e telefono: connettore personalizzato con accesso, nessuna chiave. */

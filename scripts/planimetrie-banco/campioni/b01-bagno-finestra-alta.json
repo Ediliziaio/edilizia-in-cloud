@@ -1,0 +1,122 @@
+{
+ "id": "b01-bagno-finestra-alta",
+ "ingresso": "schizzo",
+ "stile": "bagno",
+ "file": "b01-bagno-finestra-alta.png",
+ "mime": "image/png",
+ "larghezza_px": 1068,
+ "altezza_px": 1374,
+ "foto_piccola": false,
+ "altezza_cm": 270,
+ "locali": [
+  {
+   "nome": "Bagno",
+   "destinazione": "bagno",
+   "area_mq": 4.08,
+   "contorno_cm": [
+    [
+     0,
+     0
+    ],
+    [
+     170,
+     0
+    ],
+    [
+     170,
+     240
+    ],
+    [
+     0,
+     240
+    ]
+   ],
+   "lati_cm": [
+    170,
+    240,
+    170,
+    240
+   ],
+   "misure_scritte": true,
+   "rivestimento_cm": 220
+  }
+ ],
+ "aperture": [
+  {
+   "tipo": "porta",
+   "da_cm": [
+    64,
+    240
+   ],
+   "a_cm": [
+    147,
+    240
+   ],
+   "parete": "basso",
+   "larghezza_cm": 83,
+   "luce_netta_cm": 67
+  },
+  {
+   "tipo": "finestra",
+   "da_cm": [
+    55,
+    0
+   ],
+   "a_cm": [
+    115,
+    0
+   ],
+   "parete": "alto",
+   "larghezza_cm": 60,
+   "davanzale_cm": 147,
+   "sistema": "vasistas"
+  }
+ ],
+ "catene": [
+  {
+   "parete": "basso",
+   "valori_cm": [
+    64,
+    8,
+    83,
+    8,
+    23
+   ],
+   "apertura_indice": 1
+  }
+ ],
+ "punti": [],
+ "sanitari": [
+  {
+   "tipo": "wc",
+   "riquadro_cm": [
+    115,
+    95,
+    170,
+    133
+   ],
+   "lato_muro": "destra"
+  },
+  {
+   "tipo": "lavabo",
+   "riquadro_cm": [
+    0,
+    60,
+    45,
+    120
+   ],
+   "lato_muro": "sinistra"
+  },
+  {
+   "tipo": "doccia",
+   "riquadro_cm": [
+    90,
+    0,
+    170,
+    80
+   ],
+   "lato_muro": "alto"
+  }
+ ],
+ "misura_utente": null
+}

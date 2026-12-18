@@ -2,11 +2,20 @@
 // esce una pianta a riquadri. Le superfici sono quelle rilevate; la forma e la
 // disposizione sono inventate per avere qualcosa da correggere, e quindi
 // «stimate». Il modulo Sopralluoghi non cambia: si leggono survey_areas
-// (name, area_data.superficie in mq, area_data.altezza in m).
+// (name, area_data con superficie in mq e altezza in m o cm: vedi CHIAVI_SUPERFICIE).
 
 import type { PiantaGenerata } from "./generazione.ts";
 import { costruisciPlanimetria } from "./costruisci.ts";
 import { destinazioneDa, numero, type RispostaAI } from "./rispostaAI.ts";
+
+/**
+ * Le chiavi con cui i modelli di sopralluogo di serie salvano superficie e altezza di una stanza
+ * (migrazioni 20260510131000 e 20260511120000): il bagno e la ristrutturazione usano «mq» e
+ * «altezza_soffitto» in cm; tetto e facciata «superficie_mq». Con le sole «superficie»/«altezza»
+ * da un sopralluogo bagno non usciva nessuna stanza.
+ */
+const CHIAVI_SUPERFICIE = ["superficie", "superficie_mq", "mq", "area_mq", "mq_calpestabili", "mq_utili", "pavimento_mq"] as const;
+const CHIAVI_ALTEZZA = ["altezza", "altezza_m", "altezza_soffitto", "altezza_cm", "altezza_media_soffitti"] as const;
 
 export interface StanzaSopralluogo {
   nome: string;
@@ -16,11 +25,23 @@ export interface StanzaSopralluogo {
 
 /** survey_areas → stanze; le aree senza superficie restano fuori (e lo si dice). */
 export function stanzeDaAreeSopralluogo(aree: Array<{ name: string; area_data: Record<string, unknown> | null }>): StanzaSopralluogo[] {
-  return aree.map((a) => ({
-    nome: a.name,
-    superficie_mq: numero(a.area_data?.superficie ?? a.area_data?.superficie_mq ?? null),
-    altezza_m: numero(a.area_data?.altezza ?? a.area_data?.altezza_m ?? null),
-  }));
+  return aree.map((a) => {
+    const dati = a.area_data ?? {};
+    const primo = (chiavi: readonly string[]) => {
+      for (const k of chiavi) {
+        const n = numero(dati[k] ?? null);
+        if (n !== null && n > 0) return { chiave: k, valore: n };
+      }
+      return null;
+    };
+    const altezza = primo(CHIAVI_ALTEZZA);
+    return {
+      nome: a.name,
+      superficie_mq: primo(CHIAVI_SUPERFICIE)?.valore ?? null,
+      // «altezza_soffitto» dei modelli bagno e ristrutturazione è in centimetri (281), le altre in metri.
+      altezza_m: altezza ? Math.round((altezza.chiave.endsWith("_cm") || altezza.valore > 15 ? altezza.valore / 100 : altezza.valore) * 1000) / 1000 : null,
+    };
+  });
 }
 
 export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: string | null = null): PiantaGenerata {

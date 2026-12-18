@@ -1,0 +1,148 @@
+/**
+ * Flusso 1 della catena bagno: nel sopralluogo lo schizzo diventa una pianta legata
+ * all'area, i campi si compilano da soli e un valore scritto a mano non si sovrascrive.
+ */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeSurveyDetail } from "../fixtures/surveyDetail";
+import { ambientiDaAppunti, bozzaDaAmbienti } from "@/lib/planimetrie/avvioGuidato";
+import { collegamentoArea, misureDelLocale } from "@/lib/bagni/catenaSopralluogo";
+import type { SurveyAreaRow } from "@/types/surveys";
+
+const finti = vi.hoisted(() => ({
+  pianta: { data: undefined as unknown, isLoading: false, isError: false },
+  creaPlanimetria: vi.fn(), salvaNuovaVersione: vi.fn(), updateArea: vi.fn(), uploadMedia: vi.fn(),
+  chiediLetturaPianta: vi.fn(), richiestaDaSchizzo: vi.fn(), misureImmagine: vi.fn(),
+}));
+
+vi.mock("@/hooks/useFeatureAccess", () => ({ useFeatureAccess: () => ({ accessLevel: "enabled" }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPreventivi: true }) }));
+vi.mock("@/lib/planimetrie/archivio", () => ({
+  chiaviPlanimetrie: { dettaglio: (id: string) => ["planimetrie", "dettaglio", id] },
+  creaPlanimetria: finti.creaPlanimetria, salvaNuovaVersione: finti.salvaNuovaVersione,
+  useElencoPlanimetrie: () => ({ data: [] as never[] }), usePlanimetria: () => finti.pianta,
+}));
+vi.mock("@/lib/planimetrie/anteprime", () => ({ creaAnteprimaPianta: () => ({ src: "data:image/svg+xml,pianta" }) }));
+vi.mock("@/lib/planimetrie/ricalco", () => ({ archivioRicalco: () => ({ carica: async () => "az/schizzo.png" }) }));
+vi.mock("@/lib/planimetrie/letturaPianta", () => ({
+  MASSIMO_FOTO_PARETI: 6, chiediLetturaPianta: finti.chiediLetturaPianta, richiestaDaSchizzo: finti.richiestaDaSchizzo,
+  messaggioErroreLettura: (e: { messaggio: string }) => `${e.messaggio} Il credito è stato rimborsato.`,
+}));
+vi.mock("@/components/planimetrie/editor/generazione", () => ({ misureImmagine: finti.misureImmagine, leggiRispostaAI: vi.fn() }));
+vi.mock("@/lib/api/surveys", () => ({ updateArea: finti.updateArea, uploadMedia: finti.uploadMedia }));
+vi.mock("@/lib/commesse/riduciFoto", () => ({ riduciFile: async (file: File) => ({ file }) }));
+
+import PiantaDelSopralluogo from "@/components/sopralluoghi/PiantaDelSopralluogo";
+
+const PIANTA = "11111111-1111-4111-8111-111111111111";
+const documento = bozzaDaAmbienti(ambientiDaAppunti("Bagno 2,10 × 2,40 m, altezza 270 cm"), "sopralluogo", "");
+const misure = misureDelLocale(documento, { nome: "Bagno" })!;
+
+const area = (area_data: Record<string, unknown>): SurveyAreaRow => ({
+  id: "area1", survey_id: "survey1", name: "Bagno", position: 0, area_data, notes: null, audio_url: null,
+  audio_transcription: null, is_complete: false, created_at: "", updated_at: "",
+});
+
+function monta(a: SurveyAreaRow, opzioni: { canEdit?: boolean; ufficio?: boolean } = {}) {
+  const base = makeSurveyDetail();
+  const detail = { ...base, template: { ...base.template, category: "bagno" as const }, areas: [a], media: [] as never[] };
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <PiantaDelSopralluogo detail={detail as never} area={a} canEdit={opzioni.canEdit ?? true} ufficio={opzioni.ufficio ?? true} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const foto = () => new File([new Uint8Array(8)], "schizzo.jpg", { type: "image/jpeg" });
+
+beforeEach(() => {
+  finti.pianta = { data: undefined, isLoading: false, isError: false };
+  for (const f of [finti.creaPlanimetria, finti.salvaNuovaVersione, finti.updateArea, finti.uploadMedia, finti.chiediLetturaPianta, finti.richiestaDaSchizzo, finti.misureImmagine]) f.mockReset();
+  finti.uploadMedia.mockResolvedValue({ id: "media1" });
+  finti.updateArea.mockResolvedValue(undefined);
+  finti.creaPlanimetria.mockResolvedValue(PIANTA);
+  finti.richiestaDaSchizzo.mockResolvedValue({ richiesta: { ingresso: "schizzo" }, sorgente: { file: foto(), nome: "schizzo.jpg" } });
+  URL.createObjectURL = vi.fn(() => "blob:schizzo");
+  URL.revokeObjectURL = vi.fn();
+});
+afterEach(cleanup);
+
+describe("Sopralluogo: schizzo → pianta", () => {
+  it("una foto troppo piccola si ferma prima della lettura: nessun credito", async () => {
+    finti.misureImmagine.mockResolvedValue({ larghezza: 320, altezza: 240 });
+    monta(area({}));
+    fireEvent.change(screen.getByLabelText("Fotografa lo schizzo"), { target: { files: [foto()] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("troppo piccola");
+    expect(screen.getByRole("alert")).toHaveTextContent("nessun credito è stato usato");
+    expect(finti.chiediLetturaPianta).not.toHaveBeenCalled();
+    expect(finti.creaPlanimetria).not.toHaveBeenCalled();
+  });
+
+  it("legge lo schizzo, crea la pianta legata al sopralluogo e compila i campi vuoti dell'area", async () => {
+    finti.misureImmagine.mockResolvedValue({ larghezza: 1600, altezza: 1200 });
+    finti.chiediLetturaPianta.mockResolvedValue({ ok: true, planimetria: documento, generazione: {}, origine: "ai" });
+    monta(area({}));
+    fireEvent.change(screen.getByLabelText("Fotografa lo schizzo"), { target: { files: [foto()] } });
+    await waitFor(() => expect(finti.updateArea).toHaveBeenCalled());
+    expect(finti.uploadMedia).toHaveBeenCalledWith("survey1", expect.any(File), expect.objectContaining({ type: "sketch", areaId: "area1" }));
+    expect(finti.chiediLetturaPianta).toHaveBeenCalledTimes(1);
+    expect(finti.creaPlanimetria).toHaveBeenCalledWith(expect.objectContaining({
+      companyId: "company1", origine: "sopralluogo", collegamenti: expect.objectContaining({ surveyId: "survey1" }),
+    }));
+    const [id, patch] = finti.updateArea.mock.calls[0];
+    expect(id).toBe("area1");
+    expect(patch.area_data.superficie).toBe(5.04);
+    expect(patch.area_data._pianta).toMatchObject({ id: PIANTA, localeId: misure.localeId, compilati: { superficie: 5.04 } });
+  });
+
+  it("se la lettura non riesce lo dice, col credito, e non crea niente", async () => {
+    finti.misureImmagine.mockResolvedValue({ larghezza: 1600, altezza: 1200 });
+    finti.chiediLetturaPianta.mockResolvedValue({ ok: false, motivo: "non_riuscita", credito: "rimborsato", messaggio: "Lo schizzo non si legge." });
+    monta(area({}));
+    fireEvent.change(screen.getByLabelText("Fotografa lo schizzo"), { target: { files: [foto()] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lo schizzo non si legge. Il credito è stato rimborsato.");
+    expect(finti.creaPlanimetria).not.toHaveBeenCalled();
+    expect(finti.updateArea).not.toHaveBeenCalled();
+  });
+
+  it("con la pianta collegata mostra misure e collegamenti, e chiede prima di toccare un valore scritto a mano", async () => {
+    finti.pianta = { data: { riga: { id: PIANTA, titolo: "Bagno" }, versione: { numero: 1, documento } }, isLoading: false, isError: false };
+    const a = area({ superficie: 4.8, _pianta: collegamentoArea(PIANTA, misure, {}) });
+    monta(a);
+    expect(screen.getByRole("img", { name: "Pianta letta dallo schizzo" })).toBeInTheDocument();
+    const bagno = screen.getByRole("link", { name: "Crea preventivo bagno" }).getAttribute("href")!;
+    expect(bagno).toContain("/azienda/bagni/nuovo?");
+    expect(bagno).toContain("sopralluogo=");
+    expect(bagno).toContain(`pianta=${PIANTA}`);
+    expect(screen.getByRole("link", { name: "Render dal progetto" }).getAttribute("href")).toContain(`/${PIANTA}/stanza/`);
+    expect(screen.getByRole("link", { name: "Apri nell’editor" })).toBeInTheDocument();
+
+    const conflitti = screen.getByRole("list", { name: "Campi scritti a mano diversi dalla pianta" });
+    expect(conflitti).toHaveTextContent("Superficie");
+    expect(finti.updateArea).not.toHaveBeenCalled();
+
+    fireEvent.click(within(conflitti).getByRole("button", { name: "Tieni il mio" }));
+    await waitFor(() => expect(finti.updateArea).toHaveBeenCalledTimes(1));
+    let dati = finti.updateArea.mock.calls[0][1].area_data;
+    expect(dati.superficie).toBe(4.8);
+    expect(dati._pianta.tenuti).toEqual({ superficie: 5.04 });
+
+    fireEvent.click(within(conflitti).getByRole("button", { name: "Usa la pianta" }));
+    await waitFor(() => expect(finti.updateArea).toHaveBeenCalledTimes(2));
+    dati = finti.updateArea.mock.calls[1][1].area_data;
+    expect(dati.superficie).toBe(5.04);
+  });
+
+  it("dal telefono del tecnico niente editor né preventivo; senza permesso di modifica niente lettura", () => {
+    finti.pianta = { data: { riga: { id: PIANTA, titolo: "Bagno" }, versione: { numero: 1, documento } }, isLoading: false, isError: false };
+    monta(area({ _pianta: collegamentoArea(PIANTA, misure, {}) }), { ufficio: false, canEdit: false });
+    expect(screen.queryByRole("link", { name: "Crea preventivo bagno" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Apri nell’editor" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Fotografa lo schizzo")).not.toBeInTheDocument();
+  });
+});

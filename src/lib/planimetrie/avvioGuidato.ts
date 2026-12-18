@@ -1,6 +1,7 @@
 import type { FieldDefinition, SurveyAreaRow } from "@/types/surveys";
 import { costruisciPiani, quotaDalNome } from "../../../supabase/functions/planimetria-genera/costruisci.ts";
 import { destinazioneDa, type LocaleAI } from "../../../supabase/functions/planimetria-genera/rispostaAI.ts";
+import { piantaDellArea } from "@/lib/bagni/catenaSopralluogo";
 
 export type AmbienteGuida = { nome: string; superficieMq: number; larghezzaM?: number; profonditaM?: number; altezzaM?: number; piano?: string };
 const PIANO_TERRA = "Piano terra";
@@ -115,6 +116,10 @@ export function ambientiDaAreeSalvate(aree: SurveyAreaRow[], campi: FieldDefinit
   return aree.flatMap((area) => {
     const dati = area.area_data ?? {};
     const piano = typeof dati.piano === "string" ? intestazionePiano(dati.piano) : undefined;
+    // L'area ha già una pianta letta dallo schizzo: si parte dalle sue misure, non dal riquadro dei m².
+    const letta = piantaDellArea(dati);
+    const dallaPianta = letta?.superficieMq ? ambiente(area.name, letta.superficieMq, letta.larghezzaM, letta.profonditaM, letta.altezzaM) : null;
+    if (dallaPianta) return [{ ...dallaPianta, superficieMq: letta!.superficieMq!, ...(piano ? { piano } : {}) }];
     const dallaScheda = ambiente(area.name,
       leggi(dati, ["mq", "superficie_mq", "superficie", "area_mq"], false),
       leggi(dati, ["larghezza_m", "larghezza_stanza", "larghezza", "larghezza_cm", "larghezza_mm"], true),
@@ -123,6 +128,14 @@ export function ambientiDaAreeSalvate(aree: SurveyAreaRow[], campi: FieldDefinit
     if (dallaScheda) return [{ ...dallaScheda, ...(piano ? { piano } : {}) }];
     const appunti = [area.notes, area.audio_transcription].filter(Boolean).join("\n");
     return ambientiDaAppunti(appunti).filter((a) => a.nome.toLocaleLowerCase("it-IT") === area.name.trim().toLocaleLowerCase("it-IT"));
+  });
+}
+
+/** Le aree che hanno già una pianta letta dallo schizzo: quella si riapre, non si ridisegna. */
+export function pianteLetteDelleAree(aree: SurveyAreaRow[]): Array<{ areaId: string; nome: string; planimetriaId: string }> {
+  return aree.flatMap((area) => {
+    const letta = piantaDellArea(area.area_data);
+    return letta ? [{ areaId: area.id, nome: area.name, planimetriaId: letta.id }] : [];
   });
 }
 
