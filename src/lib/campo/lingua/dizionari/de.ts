@@ -18651,6 +18651,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "Position nach unten",
   "Duplica voce": "Position duplizieren",
   "Elimina voce": "Position löschen",
+  "Senza costi: prezzo scritto a mano": "Ohne Kosten: Preis von Hand eingegeben",
   "Vedi la misura sulla pianta": "Maß im Grundriss ansehen",
   "Vedi il piano di origine": "Ursprungsgeschoss ansehen",
   "Costo unitario stimato": "Geschätzte Stückkosten",

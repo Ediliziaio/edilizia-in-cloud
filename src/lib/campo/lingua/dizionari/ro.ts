@@ -18729,6 +18729,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "Mută articolul în jos",
   "Duplica voce": "Duplică articolul",
   "Elimina voce": "Șterge articolul",
+  "Senza costi: prezzo scritto a mano": "Fără costuri: preț scris manual",
   "Vedi la misura sulla pianta": "Vezi măsurătoarea pe plan",
   "Vedi il piano di origine": "Vezi planul de origine",
   "Costo unitario stimato": "Cost unitar estimat",

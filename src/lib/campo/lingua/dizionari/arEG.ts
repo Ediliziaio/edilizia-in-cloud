@@ -18651,6 +18651,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "نزّل البند لتحت",
   "Duplica voce": "كرّر البند",
   "Elimina voce": "امسح البند",
+  "Senza costi: prezzo scritto a mano": "من غير تكاليف: السعر مكتوب بإيدك",
   "Vedi la misura sulla pianta": "شوف المقاس على المسقط",
   "Vedi il piano di origine": "شوف المسقط الأصلي",
   "Costo unitario stimato": "تكلفة الوحدة التقديرية",

@@ -30,7 +30,15 @@ export function calcRigaImporto(r: { quantita: number; prezzo_unitario: number; 
   if(r.progressione_dati) return importoProgressivo({quantita:r.quantita,prezzo:r.prezzo_unitario,scontoPct:r.sconto_pct,progressione:r.progressione_dati});
   return euroDaCentesimi(centesimi(importoGrezzo(r)));
 }
-export function calcPrezzoVoce(v: { costo_materiali: number; costo_manodopera: number; ricarico_pct: number; prezzo_unitario?: number | null }): number {
+/**
+ * Una voce di listino «ha i costi» se materiali + manodopera superano zero: solo allora il prezzo si calcola
+ * dai costi. Un costo null (mai indicato) vale come zero (18/12/2026).
+ */
+export function voceHaCosti(v: { costo_materiali?: number | null; costo_manodopera?: number | null }): boolean {
+  return Math.max(0, n(v.costo_materiali)) + Math.max(0, n(v.costo_manodopera)) > 0;
+}
+
+export function calcPrezzoVoce(v: { costo_materiali: number | null; costo_manodopera: number | null; ricarico_pct: number; prezzo_unitario?: number | null }): number {
   const costo = Math.max(0, n(v.costo_materiali)) + Math.max(0, n(v.costo_manodopera));
   // Un prezzo importato/manuale è distinto dal costo aziendale ancora da completare.
   // Il salvataggio della descrizione non deve azzerarlo; appena arrivano i costi,

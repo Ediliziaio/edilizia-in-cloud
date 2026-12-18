@@ -18651,6 +18651,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "Descendre le poste",
   "Duplica voce": "Dupliquer le poste",
   "Elimina voce": "Supprimer le poste",
+  "Senza costi: prezzo scritto a mano": "Sans coûts : prix saisi à la main",
   "Vedi la misura sulla pianta": "Voir la mesure sur le plan",
   "Vedi il piano di origine": "Voir le niveau d’origine",
   "Costo unitario stimato": "Coût unitaire estimé",

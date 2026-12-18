@@ -18651,6 +18651,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "Move item down",
   "Duplica voce": "Duplicate item",
   "Elimina voce": "Delete item",
+  "Senza costi: prezzo scritto a mano": "No costs: price entered by hand",
   "Vedi la misura sulla pianta": "See the measurement on the plan",
   "Vedi il piano di origine": "See the source plan",
   "Costo unitario stimato": "Estimated unit cost",

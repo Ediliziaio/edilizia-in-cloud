@@ -18651,6 +18651,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "Bajar partida",
   "Duplica voce": "Duplicar partida",
   "Elimina voce": "Eliminar partida",
+  "Senza costi: prezzo scritto a mano": "Sin costes: precio escrito a mano",
   "Vedi la misura sulla pianta": "Ver la medida en el plano",
   "Vedi il piano di origine": "Ver el plano de origen",
   "Costo unitario stimato": "Coste unitario estimado",

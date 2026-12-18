@@ -18729,6 +18729,7 @@ const dizionario: Dizionario = {
   "Sposta voce giù": "Lëviz zërin poshtë",
   "Duplica voce": "Dupliko zërin",
   "Elimina voce": "Fshi zërin",
+  "Senza costi: prezzo scritto a mano": "Pa kosto: çmim i shkruar me dorë",
   "Vedi la misura sulla pianta": "Shiko matjen në planimetri",
   "Vedi il piano di origine": "Shiko planin e origjinës",
   "Costo unitario stimato": "Kosto njësie e vlerësuar",
