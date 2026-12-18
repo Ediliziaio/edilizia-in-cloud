@@ -77,3 +77,37 @@ export function confrontoStorico(adesso: Valori, giorniAdesso: number, prima: { 
 /** Il periodo è intero se copre tutti i suoi giorni (mese o settimana finiti). */
 export const periodoIntero = (dal: string, al: string, tipo: string) =>
   tipo.startsWith("settimana") ? giorniFra(dal, al) === 7 : giorniFra(dal, al) === new Date(data(dal).getFullYear(), data(dal).getMonth() + 1, 0).getDate();
+
+export interface SolitoCliente { lead: RigaStorico; vendite: RigaStorico; cpl: RigaStorico }
+
+/**
+ * Per la panoramica: lead, vendite e costo per lead di ogni cliente contro il suo solito.
+ * Un cliente che manca in uno dei tre periodi prima (nuovo, o permessi cambiati) non ha un solito.
+ */
+export function solitoPortafoglio(adesso: readonly ClienteAgenzia[], giorniAdesso: number, prima: { clienti: readonly ClienteAgenzia[]; giorni: number }[]): Map<string, SolitoCliente> {
+  const out = new Map<string, SolitoCliente>();
+  if (prima.length === 0) return out;
+  const indici = prima.map((p) => new Map(p.clienti.map((c) => [c.company_id, c])));
+  for (const c of adesso) {
+    if (c.livello !== "completo") continue;
+    const storia = indici.map((m, i) => ({ c: m.get(c.company_id), giorni: prima[i].giorni }));
+    if (storia.some((s) => !s.c || s.c.livello !== "completo")) continue;
+    const righe = confrontoStorico(valoriDa(c), giorniAdesso, storia.map((s) => ({ valori: valoriDa(s.c as ClienteAgenzia), giorni: s.giorni })));
+    const per = (k: RigaStorico["chiave"]) => righe.find((r) => r.chiave === k) as RigaStorico;
+    out.set(c.company_id, { lead: per("lead"), vendite: per("vendite"), cpl: per("cpl") });
+  }
+  return out;
+}
+
+/** «+9%», «−25%», «in linea»; null se non c'è una percentuale da dare. */
+export function testoScarto(r: RigaStorico): string | null {
+  if (r.scarto === null) return null;
+  if (Math.abs(r.scarto) < 0.005) return "in linea";
+  return `${r.scarto > 0 ? "+" : "−"}${Math.round(Math.abs(r.scarto) * 100)}%`;
+}
+
+/** Verde, rosso o niente: oltre il 10%, nel verso buono della voce. */
+export function versoScarto(r: RigaStorico): "bene" | "male" | null {
+  if (r.scarto === null || Math.abs(r.scarto) < 0.1) return null;
+  return (r.scarto > 0) !== r.menoEMeglio ? "bene" : "male";
+}

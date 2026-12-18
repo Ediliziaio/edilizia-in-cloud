@@ -12,7 +12,8 @@ import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { LeadAlGiorno } from "@/components/piu-aziende/LeadAlGiorno";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
-import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
+import { useClientiAgenzia, useStoricoPortafoglio } from "@/hooks/agenzia/useAgenzia";
+import { giorniFra, periodiPrecedenti, periodoIntero, solitoPortafoglio } from "@/lib/agenzia/storico";
 import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
@@ -29,7 +30,7 @@ const euro = (v: number | null) => (v === null ? "—" : formatCurrency(v));
 const ORDINI = [
   { value: "attenzione", label: "Prima chi ha bisogno" }, { value: "lead", label: "Più lead" },
   { value: "valore", label: "Più venduto" }, { value: "vendite", label: "Più vendite" },
-  { value: "appuntamenti", label: "Più appuntamenti" }, { value: "spesa", label: "Più spesa" }, { value: "costo", label: "Lead più cari" }, { value: "lenti", label: "Più lenti a rispondere" }, { value: "nome", label: "Nome" },
+  { value: "appuntamenti", label: "Più appuntamenti" }, { value: "solito", label: "Più sotto il solito" }, { value: "spesa", label: "Più spesa" }, { value: "costo", label: "Lead più cari" }, { value: "lenti", label: "Più lenti a rispondere" }, { value: "nome", label: "Nome" },
 ] as const;
 
 export default function AgenziaClienti() {
@@ -48,6 +49,12 @@ export default function AgenziaClienti() {
   }, { replace: true });
 
   const schede = useSchedeClienti(al), persone = usePersoneAgenzia(), attivita = useAttivitaAgenzia();
+  // Il solito: i tre mesi prima, letti dopo i numeri principali. Trimestre e anno non ne hanno uno utile.
+  const precedenti = useMemo(() => periodiPrecedenti(periodo, dal), [periodo, dal]);
+  const storico = useStoricoPortafoglio(precedenti, !!data);
+  const solito = useMemo(() => storico.pronto ? solitoPortafoglio(data ?? [], giorniFra(dal, al), storico.periodi.map((p) => ({ clienti: p.clienti, giorni: giorniFra(p.dal, p.al) }))) : null,
+    [storico.pronto, storico.periodi, data, dal, al]);
+  const quale = periodoIntero(dal, al, periodo) ? "la media dei 3 mesi prima" : "il ritmo dei 3 mesi prima, riportato ai giorni passati";
   const io = persone.data?.find((p) => p.io)?.id ?? "";
   const miei = params.get("seguiti") === "io" && io !== "";
   const oggi = giornoIso(new Date());
@@ -56,7 +63,7 @@ export default function AgenziaClienti() {
   const ix = indici(tot);
   const clienti = useMemo(() => {
     const peso = { attenzione: (c: RigaCliente) => c.avvisi.reduce((t, a) => t + (a.grave ? 10 : 1), 0), lead: (c: RigaCliente) => c.lead, spesa: (c: RigaCliente) => c.ix.spesa, valore: (c: RigaCliente) => c.valore_vendite,
-      vendite: (c: RigaCliente) => c.vendite, appuntamenti: (c: RigaCliente) => c.appuntamenti, costo: (c: RigaCliente) => c.ix.cpl ?? -1, lenti: (c: RigaCliente) => c.ore_primo_contatto ?? -1, nome: () => 0 }[ordine];
+      vendite: (c: RigaCliente) => c.vendite, appuntamenti: (c: RigaCliente) => c.appuntamenti, solito: (c: RigaCliente) => (c.solito?.lead.scarto === null || !c.solito ? -1e9 : -c.solito.lead.scarto), costo: (c: RigaCliente) => c.ix.cpl ?? -1, lenti: (c: RigaCliente) => c.ore_primo_contatto ?? -1, nome: () => 0 }[ordine];
     const perCliente = new Map((schede.data ?? []).map((s) => [s.company_id, s]));
     return (data ?? []).map((c) => {
       const scheda = perCliente.get(c.company_id);
@@ -69,17 +76,17 @@ export default function AgenziaClienti() {
         priorita: m.esito === "fuori" ? 300 : 120, titolo: `Obiettivo ${m.titolo.toLowerCase()}`, osservato: m.testo, confronto: null as string | null,
         spiegazione: "Il mese non sta andando come concordato", escludere: "Mese ancora all'inizio: il dato può recuperare",
         responsabile: "Agenzia" as const, azione: "Rivedere l'obiettivo col referente del cliente", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}`, casi: null as number | null }))];
-      return { ...c, scheda, avvisi, daVerificare, ix: indici(c), obiettivoLead: misure.find((m) => m.chiave === "lead") };
+      return { ...c, scheda, avvisi, daVerificare, ix: indici(c), obiettivoLead: misure.find((m) => m.chiave === "lead"), solito: solito?.get(c.company_id) };
     })
       .filter((c) => (!miei || c.scheda?.referente_id === io) && `${c.nome} ${c.citta ?? ""}`.toLowerCase().includes(cerca.trim().toLowerCase()))
       .sort((a, b) => peso(b) - peso(a) || a.nome.localeCompare(b.nome, "it"));
-  }, [data, schede.data, cerca, ordine, miei, io, dal, al, periodo]);
+  }, [data, schede.data, cerca, ordine, miei, io, dal, al, periodo, solito]);
 
   function esporta() {
     scaricaCsv(`clienti-agenzia-${dal}-${al}.csv`, creaCsv(
-      ["Cliente", "Lead", "Lead periodo prima", "Appuntamenti", "Vendite", "Valore vendite", "Spesa Meta", "Spesa Google", "Altri costi", "Costo per lead", "Costo per vendita", "Lead senza risposta", "Ore al primo contatto"],
+      ["Cliente", "Lead", "Lead periodo prima", "Appuntamenti", "Vendite", "Valore vendite", "Spesa Meta", "Spesa Google", "Altri costi", "Costo per lead", "Costo per vendita", "Lead senza risposta", "Ore al primo contatto", "Lead rispetto al solito (%)"],
       clienti.filter((c) => c.livello === "completo").map((c) => [c.nome, c.lead, c.lead_prec, c.appuntamenti, c.vendite, c.valore_vendite, c.spesa_meta, c.spesa_google, c.spesa_altro,
-        c.ix.cpl === null ? null : Math.round(c.ix.cpl * 100) / 100, c.ix.costoVendita === null ? null : Math.round(c.ix.costoVendita * 100) / 100, c.ferme, c.ore_primo_contatto]),
+        c.ix.cpl === null ? null : Math.round(c.ix.cpl * 100) / 100, c.ix.costoVendita === null ? null : Math.round(c.ix.costoVendita * 100) / 100, c.ferme, c.ore_primo_contatto, c.solito?.lead.scarto == null ? null : Math.round(c.solito.lead.scarto * 100)]),
     ));
   }
 
@@ -141,7 +148,7 @@ export default function AgenziaClienti() {
           <select aria-label="Ordina per" value={ordine} onChange={(e) => cambia("ordine", e.target.value)} className={cn(FILTRO, "max-sm:w-full")}>{ORDINI.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
           <div className="relative w-full sm:w-56"><Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" aria-label="Cerca cliente" placeholder="Cerca cliente" className="h-8 pl-8 text-xs max-lg:h-10 max-lg:text-sm" value={cerca} onChange={(e) => cambia("q", e.target.value)} /></div></div>}>
-          {inLista.length === 0 ? <Vuoto>{miei && !cerca && !vista ? "Nessun cliente è affidato a te." : "Nessun cliente con questi filtri."}</Vuoto> : <ElencoClienti righe={inLista} periodo={periodo} inApertura={inApertura} entra={(c) => void apri(c.company_id, "/azienda/marketing")} avviso={avviso} />}
+          {inLista.length === 0 ? <Vuoto>{miei && !cerca && !vista ? "Nessun cliente è affidato a te." : "Nessun cliente con questi filtri."}</Vuoto> : <ElencoClienti righe={inLista} periodo={periodo} quale={quale} inApertura={inApertura} entra={(c) => void apri(c.company_id, "/azienda/marketing")} avviso={avviso} />}
         </Riquadro>
         {chiusi.length > 0 && <Riquadro titolo="Clienti senza numeri" conto={String(chiusi.length)}><ul className="divide-y">{chiusi.map((c) => (
           <li key={c.company_id} className="flex flex-wrap items-center gap-2.5 p-3 sm:px-4"><LogoCliente nome={c.nome} logo={c.logo_url} /><div className="min-w-0 flex-1 basis-56"><p className="break-words text-[13px] font-semibold">{c.nome}</p>

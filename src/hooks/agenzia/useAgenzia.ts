@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,4 +60,27 @@ export function useStoricoCliente(companyId: string, intervalli: { dal: string; 
     errore: letture.find((l) => l.error)?.error ?? null,
     periodi: intervalli.map((i, k) => ({ ...i, cliente: letture[k]?.data ?? null })),
   };
+}
+
+/** Lo storico di tutto il portafoglio per la colonna «rispetto al solito»: una lettura per periodo, dopo i numeri principali. */
+export function useStoricoPortafoglio(intervalli: { dal: string; al: string }[] | null, attivo: boolean) {
+  const { user } = useAuth();
+  const letture = useQueries({
+    queries: (intervalli ?? []).map((i) => ({
+      queryKey: ["agenzia", "clienti", user?.id, i.dal, i.al],
+      enabled: !!user?.id && attivo,
+      staleTime: 10 * 60_000,
+      retry: retryAuthorizedRead,
+      queryFn: async (): Promise<ClienteAgenzia[]> => {
+        const { data, error } = await supabase.rpc("agenzia_riepilogo_clienti" as never, { p_dal: i.dal, p_al: i.al } as never);
+        if (error) throw error;
+        return (data ?? []) as ClienteAgenzia[];
+      },
+    })),
+  });
+  // Le letture sono un array nuovo a ogni render: i periodi cambiano solo quando cambia un dato.
+  const firma = letture.map((l) => l.dataUpdatedAt).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `firma` riassume le letture
+  const periodi = useMemo(() => (intervalli ?? []).map((i, k) => ({ ...i, clienti: letture[k]?.data ?? [] })), [intervalli, firma]);
+  return { pronto: !!intervalli && letture.length > 0 && letture.every((l) => l.isSuccess), periodi };
 }

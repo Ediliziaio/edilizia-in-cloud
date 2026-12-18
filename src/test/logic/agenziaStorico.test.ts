@@ -52,3 +52,36 @@ describe("il cliente rispetto al proprio solito", () => {
     expect(periodoIntero("2026-12-14", "2026-12-17", "settimana")).toBe(false);
   });
 });
+
+import type { ClienteAgenzia } from "@/lib/agenzia/riepilogo";
+import { solitoPortafoglio, testoScarto, versoScarto } from "@/lib/agenzia/storico";
+
+const cli = (id: string, p: Partial<ClienteAgenzia> = {}): ClienteAgenzia => ({
+  company_id: id, nome: id, logo_url: null, citta: null, propria: false, livello: "completo",
+  lead: 100, lead_prec: 0, lead_meta: 100, lead_google: 0, lead_sito: 0, lead_altri: 0, opportunita: 0, lavorate: 0, ferme: 0, ore_primo_contatto: null,
+  appuntamenti: 20, vendite: 10, vendite_prec: 0, valore_vendite: 1000, valore_vendite_prec: 0, trattative_aperte: 0,
+  spesa_meta: 2000, spesa_google: 0, spesa_altro: 0, giorni_senza_lead: null, meta_stato: "connected", lead_giorni: [], ...p,
+});
+
+describe("rispetto al solito nella panoramica", () => {
+  const prima = [0, 1, 2].map(() => ({ clienti: [cli("a"), cli("b"), cli("c", { livello: "senza_permesso" })], giorni: 30 }));
+
+  it("lead, vendite e costo per lead per cliente; chi manca in un periodo non ha un solito", () => {
+    const m = solitoPortafoglio([cli("a", { lead: 70, spesa_meta: 2100 }), cli("b"), cli("c"), cli("nuovo")], 30, prima);
+    expect([...m.keys()].sort()).toEqual(["a", "b"]);
+    expect(testoScarto(m.get("a")!.lead)).toBe("−30%");
+    expect(versoScarto(m.get("a")!.lead)).toBe("male");
+    expect(testoScarto(m.get("a")!.cpl)).toBe("+50%");
+    expect(versoScarto(m.get("a")!.cpl)).toBe("male");
+    expect(testoScarto(m.get("b")!.lead)).toBe("in linea");
+    expect(versoScarto(m.get("b")!.lead)).toBeNull();
+  });
+
+  it("sotto il 10% niente colore; senza percentuale niente testo", () => {
+    const m = solitoPortafoglio([cli("a", { lead: 108 })], 30, prima);
+    expect(testoScarto(m.get("a")!.lead)).toBe("+8%");
+    expect(versoScarto(m.get("a")!.lead)).toBeNull();
+    const poco = solitoPortafoglio([cli("a", { vendite: 3 })], 30, prima.map((p) => ({ ...p, clienti: [cli("a", { vendite: 1 })] })));
+    expect(testoScarto(poco.get("a")!.vendite)).toBeNull();
+  });
+});
