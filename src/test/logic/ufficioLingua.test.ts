@@ -410,6 +410,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/PrevisioneLavori.tsx",
     "src/components/planimetrie/PrimaEDopo.tsx",
     "src/components/planimetrie/ProspettiDialog.tsx",
+    "src/components/planimetrie/ProspettiInterniDialog.tsx",
     "src/components/planimetrie/RenderEsterniDialog.tsx",
     "src/components/planimetrie/RenderInSerieDialog.tsx",
     "src/components/planimetrie/RicercaSchedaFiltro.tsx",
