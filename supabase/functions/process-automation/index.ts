@@ -20,7 +20,7 @@ import { solariaWaitTimeoutDays, isSolariaCompat, solariaTimeoutValid, solariaRe
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../_shared/frenoInvii.ts";
 import {
   allungaCatena, canaleVersoPersona, catenaBloccata, catenaDi, consensoMancante, inviiAllaPersona, leggiPiano,
-  chiaviDebito, debitoGiaSegnalato, incassoDaFermare, MOTIVO_INCASSO_SALDATO, saltaSeSenzaContatto, MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
+  chiaviDebito, debitoGiaSegnalato, incassoDaFermare, MOTIVO_INCASSO_SALDATO, saltaSeSenzaContatto, sollecitoDaFermare, MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
   saltaPerImportazione, tettoPersona, valutaTetto, vieneDaImportazione,
 } from "../_shared/automationGuards.ts";
 import { calcolaConteggi } from "../_shared/automationConteggi.ts";
@@ -1078,6 +1078,14 @@ async function processQueue(supabase: any) {
           if (esitoIncasso === "saldato") protezioneEsito = { success: false, error: MOTIVO_INCASSO_SALDATO, fermaIscrizione: MOTIVO_INCASSO_SALDATO, output: { saltato: "incasso_saldato" } };
           // Se non si riesce a leggere non si sollecita alla cieca: si riprova fra un quarto d'ora.
           else if (esitoIncasso === "illeggibile") protezioneEsito = { success: false, defer: true, deferMinutes: 15, output: { rinviato: "incasso_non_verificabile" } };
+        }
+
+        // Solleciti su fattura e preventivo (18/12/2026): stessa regola. Chi ha pagato o ha già
+        // risposto non riceve il messaggio successivo.
+        if (!protezioneEsito && node.node_type === "action") {
+          const sollecito = await sollecitoDaFermare(supabase, item, new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date()));
+          if (sollecito.esito === "fermo") protezioneEsito = { success: false, error: sollecito.motivo, fermaIscrizione: sollecito.motivo, output: { saltato: "sollecito_non_piu_dovuto" } };
+          else if (sollecito.esito === "illeggibile") protezioneEsito = { success: false, defer: true, deferMinutes: 15, output: { rinviato: "sollecito_non_verificabile" } };
         }
 
         // Consenso e tetto per persona (18/12/2026). Valgono per i messaggi alla persona iscritta
@@ -2770,8 +2778,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         .trim();
       const oggetto = (await resolveNotifText(ncfg.oggetto)).trim()
         || (nomeContattoNotifica
-          ? `Nuovo contatto da ricontattare: ${nomeContattoNotifica}`
-          : "Notifica automazione");
+          ? `Avviso su ${nomeContattoNotifica}`
+          : "Avviso da un'automazione");
 
       let teamUserIds: string[] = (Array.isArray(ncfg.destinatari_utenti) ? ncfg.destinatari_utenti : [])
         .filter((x: unknown): x is string => typeof x === "string" && x.trim() !== "");

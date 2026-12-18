@@ -130,7 +130,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'contatto_creato',
     label: 'Nuovo contatto creato',
-    description: 'Scatta quando viene aggiunto un nuovo contatto/lead al CRM',
+    description: 'Scatta quando viene aggiunto un nuovo contatto',
     icon: 'UserPlus',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -216,7 +216,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'contatto.first_name', label: 'Nome', type: 'string' },
       { id: 'contatto.last_name', label: 'Cognome', type: 'string' },
       { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
-      { id: 'contatto.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'contatto.assigned_to', label: 'Assegnato a', type: 'uuid' },
     ],
     configSchema: [],
   },
@@ -270,7 +270,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'data_personalizzata',
     label: 'Ricorrenza su campo data',
-    description: 'Scatta quando un campo data del contatto cade oggi (± offset). Es. anniversario contratto.',
+    description: 'Scatta quando un campo data del contatto cade oggi, oppure qualche giorno prima o dopo. Es. anniversario del contratto.',
     icon: 'CalendarClock',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -281,7 +281,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'date_field', label: 'Campo data', type: 'select', required: true, options: [{ value: 'created_at', label: 'Data creazione contatto' }, { value: 'date_of_birth', label: 'Data di nascita' }], helpText: 'Per il compleanno ogni anno usa «Compleanno contatto».' },
-      { id: 'days_offset', label: 'Offset giorni', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = N giorni dopo la data; negativo = prima' },
+      { id: 'days_offset', label: 'Giorni prima o dopo', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = N giorni dopo la data; negativo = prima' },
     ],
   },
 
@@ -299,7 +299,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number', example: '5000' },
       { id: 'opportunita.stage_id', label: 'Fase attuale (codice interno)', type: 'uuid' },
-      { id: 'opportunita.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'opportunita.assigned_to', label: 'Responsabile', type: 'uuid' },
       { id: 'opportunita.contact_id', label: 'ID Contatto', type: 'uuid' },
       { id: 'opportunita.expected_close_date', label: 'Data chiusura prevista', type: 'date' },
     ],
@@ -347,7 +347,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number' },
       { id: 'opportunita.contact_id', label: 'ID Contatto', type: 'uuid' },
-      { id: 'opportunita.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'opportunita.assigned_to', label: 'Responsabile', type: 'uuid' },
     ],
     configSchema: [],
   },
@@ -369,7 +369,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'opportunita_stale',
-    label: 'Opportunità ferma (stale)',
+    label: 'Opportunità ferma',
     description: 'Scatta quando un\'opportunità aperta non viene toccata da N giorni. Controllo giornaliero.',
     icon: 'Hourglass',
     categoria: 'crm',
@@ -405,7 +405,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'appuntamento.appointment_date', label: 'Data', type: 'date' },
       { id: 'appuntamento.appointment_time', label: 'Ora', type: 'string' },
       { id: 'appuntamento.contact_id', label: 'ID Contatto', type: 'uuid' },
-      { id: 'appuntamento.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'appuntamento.assigned_to', label: 'Responsabile', type: 'uuid' },
       { id: 'appuntamento.formatted_address', label: 'Luogo', type: 'string' },
     ],
     configSchema: [
@@ -439,7 +439,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'appuntamento_completato',
-    label: 'Appuntamento completato (show-up)',
+    label: 'Appuntamento completato',
     description: "Il cliente si è presentato all'appuntamento",
     icon: 'Target',
     categoria: 'crm',
@@ -458,7 +458,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'appuntamento_no_show',
-    label: 'Appuntamento no-show',
+    label: 'Cliente non presentato all\'appuntamento',
     description: "Il cliente non si è presentato all'appuntamento",
     icon: 'XCircle',
     categoria: 'crm',
@@ -716,7 +716,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'costo.categoria', label: 'Categoria spesa', type: 'string' },
       { id: 'costo.descrizione', label: 'Descrizione', type: 'string' },
       { id: 'costo.fornitore', label: 'Fornitore', type: 'string' },
-      { id: 'costo.creato_da', label: 'Inserito da (user ID)', type: 'uuid' },
+      { id: 'costo.creato_da', label: 'Inserito da', type: 'uuid' },
     ],
     configSchema: [
       { id: 'importo_soglia', label: 'Solo spese superiori a (€) — per approvazione', type: 'number', required: false, placeholder: 'Es: 500' },
@@ -933,7 +933,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ticket.subject', label: 'Oggetto', type: 'string' },
       { id: 'ticket.status', label: 'Nuovo stato', type: 'string' },
       { id: 'ticket.customer_id', label: 'ID Cliente', type: 'uuid' },
-      { id: 'ticket.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'ticket.assigned_to', label: 'Assegnato a', type: 'uuid' },
     ],
     configSchema: [
       // Gli stessi stati dell'assistenza (TICKET_STATI in src/types/tickets.ts), nello stesso ordine.
@@ -957,7 +957,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ticket.subject', label: 'Oggetto', type: 'string' },
       { id: 'ticket.ore_apertura', label: "Ore dall'apertura", type: 'number' },
       { id: 'ticket.customer_id', label: 'ID Cliente', type: 'uuid' },
-      { id: 'ticket.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'ticket.assigned_to', label: 'Assegnato a', type: 'uuid' },
     ],
     configSchema: [
       { id: 'ore_sla', label: 'SLA: ore massime senza risposta', type: 'number', required: true, defaultValue: 24, min: 1, max: 168, helpText: 'Es: 24 = scatta se il ticket è ancora aperto dopo 24h' },
@@ -1058,7 +1058,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'form_compilato',
     label: 'Form compilato',
-    description: 'Un visitatore ha compilato un form di lead generation',
+    description: 'Un visitatore ha compilato un modulo del sito',
     icon: 'ListTodo',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1162,8 +1162,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'campagna_facebook_lead',
-    label: 'Lead da campagna Facebook',
-    description: 'Scatta quando un lead arriva da una campagna Facebook/Meta',
+    label: 'Contatto da campagna Facebook',
+    description: 'Scatta quando un contatto arriva da una campagna Facebook/Meta',
     icon: 'Users',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1449,7 +1449,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ordine.total_amount', label: 'Importo commessa (€)', type: 'number' },
       { id: 'ordine.work_start_date', label: 'Data inizio prevista', type: 'date' },
       { id: 'ordine.work_end_date', label: 'Data fine prevista', type: 'date' },
-      { id: 'ordine.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'ordine.assigned_to', label: 'Responsabile', type: 'uuid' },
       { id: 'ordine.customer_id', label: 'ID Cliente', type: 'uuid' },
     ],
     configSchema: [],
@@ -1480,7 +1480,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'cantiere.id', label: 'ID Cantiere', type: 'uuid' },
       { id: 'cantiere.nome', label: 'Nome cantiere', type: 'string' },
       { id: 'cantiere.giorni_ritardo', label: 'Giorni di ritardo', type: 'number' },
-      { id: 'cantiere.responsabile_id', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'cantiere.responsabile_id', label: 'Responsabile', type: 'uuid' },
     ],
     configSchema: [
       { id: 'giorni_tolleranza', label: 'Giorni di tolleranza', type: 'number', required: true, defaultValue: 0, min: 0, max: 30 },
@@ -1492,19 +1492,19 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'task_creato',
     label: 'Nuova attività creata',
-    description: 'Scatta alla creazione di un nuovo task/attività',
+    description: 'Scatta quando viene creata una nuova attività',
     icon: 'CheckSquare',
     categoria: 'task',
     dbEvent: 'INSERT',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
       { id: 'task.priority', label: 'Priorità', type: 'string' },
-      { id: 'task.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'task.assigned_to', label: 'Assegnato a', type: 'uuid' },
       { id: 'task.due_date', label: 'Data scadenza', type: 'date' },
     ],
     configSchema: [
-      { id: 'priorita_filtro', label: 'Solo task con priorità', type: 'select', required: false, options: [
+      { id: 'priorita_filtro', label: 'Solo attività con priorità', type: 'select', required: false, options: [
         { value: '', label: 'Qualsiasi' }, { value: 'urgente', label: 'Urgente' },
         { value: 'alta', label: 'Alta' }, { value: 'media', label: 'Media' }, { value: 'bassa', label: 'Bassa' },
       ]},
@@ -1513,14 +1513,14 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'task_completato',
     label: 'Attività completata',
-    description: 'Scatta quando un task viene marcato come completato',
+    description: 'Scatta quando un\'attività viene completata',
     icon: 'ClipboardCheck',
     categoria: 'task',
     dbEvent: 'UPDATE',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
-      { id: 'task.completato_da', label: 'Completato da (user ID)', type: 'uuid' },
+      { id: 'task.completato_da', label: 'Completato da', type: 'uuid' },
     ],
     configSchema: [],
   },
@@ -1532,7 +1532,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     categoria: 'task',
     dbEvent: 'UPDATE',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
     ],
     configSchema: [],
@@ -1545,9 +1545,9 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     categoria: 'task',
     dbEvent: 'SCHEDULED',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
-      { id: 'task.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'task.assigned_to', label: 'Assegnato a', type: 'uuid' },
       { id: 'task.giorni_ritardo', label: 'Giorni di ritardo', type: 'number' },
     ],
     configSchema: [
@@ -1631,12 +1631,12 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'manuale',
     label: 'Avvio manuale',
-    description: 'L\'automazione parte quando qualcuno preme «Esegui»',
+    description: 'L\'automazione parte quando qualcuno aggiunge un contatto dalla Cronologia',
     icon: 'Play',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
     outputVariables: [
-      { id: 'manuale.avviato_da', label: 'Avviato da (user ID)', type: 'uuid' },
+      { id: 'manuale.avviato_da', label: 'Avviato da', type: 'uuid' },
       { id: 'manuale.timestamp', label: 'Timestamp avvio', type: 'date' },
     ],
     configSchema: [],
@@ -1831,10 +1831,10 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'crea_task',
     label: 'Crea attività',
-    description: 'Crea un nuovo task nella sezione Attività',
+    description: 'Crea una nuova attività da fare',
     icon: 'CheckSquare',
     categoria: 'task',
-    outputVariables: [{ id: 'task.id', label: 'ID Task creato', type: 'uuid' }],
+    outputVariables: [{ id: 'task.id', label: 'Codice attività creata', type: 'uuid' }],
     configSchema: [
       { id: 'titolo', label: 'Titolo attività', type: 'text', required: true, placeholder: 'Es: Chiamare {{contatto.first_name}} per follow-up', supportsVariables: true },
       { id: 'descrizione', label: 'Descrizione', type: 'textarea', required: false, supportsVariables: true },
@@ -1849,11 +1849,11 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'aggiorna_task',
     label: 'Aggiorna stato attività',
-    description: 'Cambia stato, priorità o assegnatario di un task esistente',
+    description: 'Cambia stato, priorità o assegnatario di un\'attività esistente',
     icon: 'Edit',
     categoria: 'task',
     configSchema: [
-      { id: 'task_id', label: 'ID Task (usa variabile)', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito è l\'attività che ha fatto partire l\'automazione: sceglila dal menu delle variabili' },
+      { id: 'task_id', label: 'Quale attività', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito è l\'attività che ha fatto partire l\'automazione: sceglila dal menu delle variabili' },
       { id: 'stato', label: 'Nuovo stato', type: 'select', required: false, options: [
         { value: 'da_fare', label: 'Da fare' }, { value: 'in_corso', label: 'In corso' },
         { value: 'in_attesa', label: 'In attesa' }, { value: 'completato', label: 'Completato' }, { value: 'annullato', label: 'Annullato' },
@@ -1869,30 +1869,30 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'notifica_interna',
     label: 'Notifica interna',
-    description: 'Avvisa il team via email, notifica in-app o SMS quando scatta il flusso (es. "nuovo lead da chiamare")',
+    description: 'Avvisa le persone della squadra con la campanella, un\'email o un SMS (es. «nuovo contatto da chiamare»)',
     icon: 'BellRing',
     categoria: 'comunicazione',
     configSchema: [
       { id: 'tipo', label: 'Tipo di notifica', type: 'select', required: true, defaultValue: 'email', options: [
         { value: 'email', label: 'Email' },
-        { value: 'app', label: 'Notifica in-app (campanella)' },
+        { value: 'app', label: 'Campanella nel gestionale' },
         { value: 'sms', label: 'SMS' },
       ]},
-      { id: 'destinatari_utenti', label: 'Utenti del team', type: 'user_multi_select', required: false, helpText: 'Per email/SMS si usano i recapiti del profilo utente; per la notifica in-app la campanella.' },
+      { id: 'destinatari_utenti', label: 'Utenti del team', type: 'user_multi_select', required: false, helpText: 'Per email/SMS si usano i recapiti del profilo utente; la campanella arriva dentro il gestionale.' },
       { id: 'destinatari_extra', label: 'Destinatari extra (separati da virgola)', type: 'text', required: false, placeholder: 'notifiche@azienda.it, +39333…', helpText: 'Indirizzi email per tipo Email, numeri per SMS. Si sommano agli utenti del team.' },
-      { id: 'oggetto', label: 'Oggetto (email)', type: 'text', required: false, supportsVariables: true, placeholder: 'Nuovo lead {{contatto.source}}: {{contatto.full_name}} — {{contatto.city}}' },
-      { id: 'messaggio', label: 'Messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: 'Nuovo lead da chiamare: {{contatto.full_name}} — {{contact.phone}} ({{contact.city}})' },
+      { id: 'oggetto', label: 'Titolo dell\'avviso (oggetto dell\'email)', type: 'text', required: false, supportsVariables: true, placeholder: 'Nuovo contatto da {{contatto.source}}: {{contatto.full_name}} — {{contatto.city}}' },
+      { id: 'messaggio', label: 'Messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: 'Nuovo contatto da chiamare: {{contatto.full_name}} — {{contact.phone}} ({{contact.city}})' },
     ],
   },
   {
     id: 'invia_notifica_inapp',
-    label: 'Invia notifica in-app',
-    description: "Invia una notifica push all'utente nella piattaforma",
+    label: 'Avviso con la campanella',
+    description: "Fa comparire un avviso nella campanella di una persona",
     icon: 'Bell',
     categoria: 'comunicazione',
     configSchema: [
-      { id: 'user_id', label: 'Destinatario (user_id)', type: 'user_select', required: true, helpText: 'Puoi usare {{opportunita.assigned_to}} per notificare il responsabile' },
-      { id: 'titolo', label: 'Titolo notifica', type: 'text', required: true, supportsVariables: true, placeholder: 'Es: Nuovo lead: {{contatto.first_name}} {{contatto.last_name}}' },
+      { id: 'user_id', label: 'A chi', type: 'user_select', required: true, helpText: 'Puoi usare {{opportunita.assigned_to}} per notificare il responsabile' },
+      { id: 'titolo', label: 'Titolo notifica', type: 'text', required: true, supportsVariables: true, placeholder: 'Es: Nuovo contatto: {{contatto.first_name}} {{contatto.last_name}}' },
       { id: 'testo', label: 'Testo notifica', type: 'textarea', required: false, supportsVariables: true },
       { id: 'link', label: 'URL di destinazione (opzionale)', type: 'text', required: false, supportsVariables: true },
     ],
@@ -2042,7 +2042,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'aggiorna_punteggio',
     label: 'Aggiorna punteggio contatto',
-    description: 'Aumenta, diminuisce o imposta il lead score del contatto (per prioritizzare i lead caldi)',
+    description: 'Aumenta, diminuisce o imposta il punteggio del contatto, per capire chi sentire prima',
     icon: 'TrendingUp',
     categoria: 'crm',
     configSchema: [
@@ -2077,7 +2077,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'entity_type', label: 'Tipo entità', type: 'select', required: true, options: [
         { value: 'contacts', label: 'Contatto' }, { value: 'opportunities', label: 'Opportunità' },
-        { value: 'tickets', label: 'Ticket' }, { value: 'tasks', label: 'Task' },
+        { value: 'tickets', label: 'Ticket' }, { value: 'tasks', label: 'Attività' },
       ]},
       // Niente «ID entità»: il motore lavora SEMPRE sull'entità con cui il
       // flusso è partito e ignorava questo campo — scriverci un altro id dava
@@ -2087,7 +2087,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
         { value: 'meno_carico', label: 'Meno carico di lavoro' },
       ]},
       { id: 'agente_id', label: 'Agente (se strategia = specifico)', type: 'user_select', required: false },
-      { id: 'agenti_ids', label: 'Agenti tra cui distribuire (round-robin / meno carico)', type: 'user_multi_select', required: false, helpText: 'Seleziona 2+ venditori: i nuovi lead verranno distribuiti tra loro a rotazione (round-robin) o assegnati a chi ha meno opportunità aperte (meno carico).' },
+      { id: 'agenti_ids', label: 'Agenti tra cui distribuire (round-robin / meno carico)', type: 'user_multi_select', required: false, helpText: 'Seleziona 2+ venditori: i nuovi contatti verranno distribuiti tra loro a rotazione o assegnati a chi ha meno opportunità aperte (meno carico).' },
     ],
   },
   {
@@ -2099,7 +2099,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'tabella', label: 'Entità da aggiornare', type: 'select', required: true, defaultValue:'contacts', options: [
         { value: 'contacts', label: 'Contatto' }, { value: 'opportunities', label: 'Opportunità' },
-        { value: 'tickets', label: 'Ticket assistenza' }, { value: 'tasks', label: 'Task' },
+        { value: 'tickets', label: 'Ticket assistenza' }, { value: 'tasks', label: 'Attività' },
         { value: 'orders', label: 'Ordine' }, { value: 'invoices', label: 'Fattura' },
       ]},
       // Niente «ID entità»: il motore lavora SEMPRE sull'entità con cui il

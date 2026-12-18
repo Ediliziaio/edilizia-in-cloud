@@ -631,6 +631,9 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
               .from("quotes")
               .select("id, quote_number, total, client_name, client_email, expires_at, signed_at, refused_at")
               .eq("company_id", flow.company_id)
+              // Solo preventivi davvero mandati: bozze e cestinati non hanno un cliente che aspetta.
+              .eq("status", "inviata")
+              .is("deleted_at", null)
               .not("expires_at", "is", null)
               .is("signed_at", null)
               .is("refused_at", null)

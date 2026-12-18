@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 import { statoRegistro } from "@/lib/automazioniRegistro";
+import { ACTION_MAP } from "@/lib/flow-node-catalog";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -45,10 +46,22 @@ const NODE_ICON: Record<string, React.ReactNode> = {
   end:       <XCircle className="h-3 w-3 text-muted-foreground" />,
 };
 
-function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
+const NOME_PASSO: Record<string, string> = {
+  trigger: "Partenza", action: "Azione", condition: "Condizione", delay: "Attesa", goal: "Obiettivo", end: "Fine",
+};
+
+/** Il nome dell'azione eseguita («Crea attività»), non il tipo tecnico del passo. */
+function nomePasso(step: { node_type?: string; input_json?: { config?: Record<string, unknown> } }): string {
+  const config = step.input_json?.config;
+  const azione = step.node_type === "action" ? ACTION_MAP[String(config?.item_id ?? config?.action_type ?? "")] : undefined;
+  return azione?.label ?? NOME_PASSO[step.node_type ?? ""] ?? "Passo";
+}
+
+/** `aggiornato`: quando l'iscrizione avanza, il percorso già aperto si rilegge. */
+function ContactJourney({ enrollmentId, aggiornato }: { enrollmentId: string; aggiornato?: string | null }) {
   const t = useT();
   const { data: steps = [], isLoading } = useQuery({
-    queryKey: ["enrollment-journey", enrollmentId],
+    queryKey: ["enrollment-journey", enrollmentId, aggiornato ?? ""],
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from("automation_execution_log")
@@ -94,7 +107,7 @@ function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
               </div>
               <div className="flex-1 min-w-0 pb-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-medium capitalize">{step.node_type}</span>
+                  <span className="text-xs font-medium">{t(nomePasso(step))}</span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
                     step.status === "success"
                       ? "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400"
@@ -113,9 +126,6 @@ function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
                   <p className={`text-[10px] mt-0.5 truncate ${statoRegistro(step.status).tono === "errore" ? "text-destructive" : "text-muted-foreground"}`}>
                     {step.error_message}
                   </p>
-                )}
-                {step.output_json?.action && (
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{t("Azione: {action}", { action: String(step.output_json.action ?? "") })}</p>
                 )}
               </div>
             </div>
@@ -711,7 +721,7 @@ export function WorkflowCronologia({ flowId }: Props) {
                     {isExpanded && (
                       <TableRow key={`${row.id}-journey`} className="bg-muted/10 hover:bg-muted/10">
                         <TableCell colSpan={7} className="p-0">
-                          <ContactJourney enrollmentId={row.id} />
+                          <ContactJourney enrollmentId={row.id} aggiornato={row.updated_at} />
                         </TableCell>
                       </TableRow>
                     )}

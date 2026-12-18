@@ -706,3 +706,21 @@ finestra del flusso, arretrato alla prima accensione) convivono senza doppioni.
 **Vista a schermo (18/12/2026, Demo Azienda 2, sola lettura)**: elenco, modelli pronti, editor, pannello del passo,
 scelta della partenza, elenco da telefono. I 27 segnali spenti non compaiono. Corretti: la parola trigger in una
 trentina di scritte (ora partenza) e i nomi interni sotto i modelli (cron settimanale, ora Ogni settimana).
+
+## Sesto giro (18/12/2026): prova vera e controllo dei modelli
+
+**Prova vera in Demo Azienda 2** (motore online, non quello di questo ramo): «Avvio manuale» → «Notifica interna» alla campanella. Salvata, pubblicata, eseguita in circa un minuto, avviso arrivato. Il flusso si chiama «Nuova PROVA — campanella a Florin».
+
+**Motore**
+- Solleciti su fattura scaduta e preventivo senza risposta / in scadenza: `sollecitoDaFermare` rilegge il documento prima di ogni passo. Chi ha pagato o ha già risposto non riceve il messaggio successivo. Prima il ricontrollo c'era solo per gli incassi (`scadenza`).
+- `quote_expiring` considera solo i preventivi inviati e non cestinati: prima prendeva anche le bozze.
+- Titolo di ripiego della notifica interna: «Avviso su …», non più «Nuovo contatto da ricontattare».
+
+**Modelli** (59)
+- Tre «report» (T33–T35) usavano numeri `report.*` che nessuno calcola: ora sono promemoria onesti. Un report con numeri veri resta da costruire.
+- T32 creava un'attività che a sua volta scadeva: ora avvisa e basta.
+- Tolte le frasi inventate verso il cliente («valido ancora 48 ore», «entro 1 ora») e il segno «non rinnovato» messo senza controllare.
+- Nomi e descrizioni in italiano semplice; sei modelli nuovi (T52–T57) su partenze già funzionanti.
+- `automazioniModelliOnesti.test.ts` blocca variabili inesistenti e termini tecnici.
+
+**Resta**: provare i modelli uno per uno sul database vero; campo nell'editor per `filtri_evento`.

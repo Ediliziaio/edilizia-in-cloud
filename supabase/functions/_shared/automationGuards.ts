@@ -8,11 +8,12 @@
 //   5. un controllo a tempo appena acceso non recupera tutto l'arretrato;
 //   6. gli eventi di un modulo che il piano non comprende non fanno partire niente.
 //
-// Qui stanno solo le decisioni, senza dipendenze: le importano il motore e i test.
+// Qui stanno solo le decisioni, senza librerie esterne: le importano il motore e i test.
 // Regola comune: nel dubbio (dato che non si riesce a leggere) il comportamento resta
 // quello di prima. Una guardia che si rompe non deve fermare le automazioni di tutti.
 
 import { canaleDelFreno, type CanaleFreno } from "./frenoInvii.ts";
+import { avvisoScadenza } from "./avvisoScadenza.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -215,6 +216,45 @@ export function incassoDaFermare(scadenza: Any, errore?: unknown): "aperto" | "s
   const importo = Number(scadenza.amount), incassato = Number(scadenza.paid_amount ?? 0);
   if (!Number.isFinite(importo)) return "illeggibile";
   return Math.round((importo - (Number.isFinite(incassato) ? incassato : 0)) * 100) / 100 <= 0 ? "saldato" : "aperto";
+}
+
+// ── Solleciti su fattura e preventivo: la stessa domanda prima di ogni passo ──
+export const MOTIVO_FATTURA_CHIUSA = "La fattura non risulta più scaduta (pagata, stornata o annullata): l'automazione si ferma qui.";
+export const MOTIVO_PREVENTIVO_CHIUSO = "Il preventivo ha già avuto una risposta o non è più valido: l'automazione si ferma qui.";
+
+/** Il preventivo aspetta ancora una risposta del cliente? */
+export function preventivoInAttesa(q: Any): boolean {
+  return !!q && String(q.status ?? "").toLowerCase() === "inviata" && !q.signed_at && !q.refused_at && !q.deleted_at;
+}
+
+/**
+ * Un'automazione nata da «fattura scaduta» o da «preventivo senza risposta / in scadenza» può durare
+ * settimane. Prima di ogni passo si rilegge il documento: chi ha pagato o ha già risposto non riceve
+ * il messaggio successivo. Le automazioni nate da altri eventi non sono toccate.
+ */
+export async function sollecitoDaFermare(db: Any, item: Any, oggi: string): Promise<{ esito: "prosegui" | "illeggibile" } | { esito: "fermo"; motivo: string }> {
+  const p = item?.context_json?.payload ?? {};
+  if (item?.entity_type === "invoice" && p.giorni_scaduta != null) {
+    const [fattura, rate, note] = await Promise.all([
+      db.from("invoices").select("id,invoice_number,status,document_type,due_date,total,paid_amount,client_company_name,client_email")
+        .eq("company_id", item.company_id).eq("id", item.entity_id).is("deleted_at", null).maybeSingle(),
+      db.from("scadenze_saldi_operativi").select("amount,paid_amount,status,due_date,piano_nc_da_verificare")
+        .eq("company_id", item.company_id).eq("invoice_id", item.entity_id).eq("direction", "entrata").eq("is_previsionale", false),
+      db.from("invoices").select("total").eq("company_id", item.company_id).eq("credited_invoice_id", item.entity_id)
+        .in("document_type", ["credit_note", "nota_credito", "TD04", "TD08"]).is("deleted_at", null)
+        .not("status", "in", "(draft,bozza,cancelled,canceled,annullata,rejected)"),
+    ]);
+    if (fattura.error || rate.error || note.error) return { esito: "illeggibile" };
+    const aperta = fattura.data && avvisoScadenza(fattura.data, oggi, rate.data ?? [], (note.data ?? []).map((n: Any) => n.total));
+    return aperta ? { esito: "prosegui" } : { esito: "fermo", motivo: MOTIVO_FATTURA_CHIUSA };
+  }
+  if (item?.entity_type === "quote" && (p.giorni_da_invio != null || p.giorni_alla_scadenza != null)) {
+    const { data, error } = await db.from("quotes").select("status,signed_at,refused_at,deleted_at")
+      .eq("company_id", item.company_id).eq("id", item.entity_id).maybeSingle();
+    if (error) return { esito: "illeggibile" };
+    return preventivoInAttesa(data) ? { esito: "prosegui" } : { esito: "fermo", motivo: MOTIVO_PREVENTIVO_CHIUSO };
+  }
+  return { esito: "prosegui" };
 }
 
 export const MOTIVO_SENZA_CONSENSO = "il contatto non ha dato il consenso a ricevere comunicazioni commerciali";
