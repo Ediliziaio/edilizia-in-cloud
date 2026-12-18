@@ -53,6 +53,136 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261218-rapportino-offline-qa",
+  "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
+  "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
+  "excerpt": "Un rapportino compilato senza rete è davvero arrivato? Prova salvataggio, sincronizzazione e controllo delle ore con due utenti e una commessa fittizia.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "rapportino di cantiere offline",
+    "gestionale edile",
+    "sincronizzazione ore cantiere",
+    "test software edile"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+  "publishedAt": "2026-12-18",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Apri un ambiente di prova del gestionale edile con due utenti e una commessa fittizia. Dal telefono senza rete, compila un rapportino con ore, attività e un allegato innocuo. Chiudi e riapri l'app, poi ripristina la connessione. Dal computer dell'ufficio controlla che arrivi un solo rapporto, sulla commessa corretta e con gli allegati previsti. Infine verifica se le ore sono solo ricevute, se attendono approvazione e quando entrano nel consuntivo. Se il telefono mostra una conferma mentre l'ufficio non vede ancora il rapporto, la prova non è conclusa: prima va chiarito che cosa è stato confermato."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+      "alt": "Operaio con casco e gilet che usa uno smartphone accanto a uno scrittoio di cantiere.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un cantiere reale o una schermata del prodotto.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Compilabile senza rete non vuol dire consegnato",
+      "body": "Per chi compra un gestionale, «funziona offline» è un punto di partenza, non un esito. Può voler dire che la squadra consulta le schede già aperte, oppure che può registrare nuovi dati che verranno inviati dopo. Un'app può offrire la prima possibilità senza la seconda. Può anche salvare il testo ma tenere gli allegati in un percorso separato. Prima della prova elenca che cosa deve poter fare la squadra quando perde il segnale. La scelta dipende dal vostro lavoro: per esempio, segnare le ore a fine turno non richiede necessariamente le stesse funzioni di una nota corredata da foto."
+    },
+    {
+      "type": "section",
+      "body": "Distingui quattro momenti. Il primo è il salvataggio sul dispositivo: la persona può recuperare ciò che ha digitato, ma non è detto che altri lo vedano. Il secondo è l'arrivo al server, dimostrabile da un'altra postazione. Il terzo è la verifica, se il vostro processo prevede una persona che approva le ore. Il quarto è l'uso del dato nel prospetto che interessa all'impresa. Non tutti i gestionali adottano questi nomi e non tutti separano i quattro passaggi. Quello che conta, prima dell'acquisto, è poter riconoscere nello strumento gli stati che corrispondono al vostro processo."
+    },
+    {
+      "type": "section",
+      "body": "La [guida Android ai sistemi offline-first](https://developer.android.com/topic/architecture/data-layer/offline-first) distingue le scritture che richiedono rete da quelle accodate o salvate localmente prima della sincronizzazione. Spiega anche perché un dato locale e uno remoto possono divergere e richiedere una regola di risoluzione. Non è una specifica di un gestionale edile e non dice quali piattaforme o app offrano tali funzioni. Aiuta però a preparare una domanda precisa per la demo: se invio un rapportino senza rete, resta come bozza recuperabile o entra in una coda che il gestionale riproverà? Quale schermata lo rende evidente?"
+    },
+    {
+      "type": "section",
+      "heading": "Imposta una prova con dati che puoi riconoscere",
+      "body": "Predisponi due commesse fittizie dai nomi distinti ma abbastanza simili da rendere utile il controllo del collegamento: per esempio, C-120 Nord e C-121 Nord. Nella prima inserisci un lavoro con due fasi di prova. Usa un utente di squadra sul telefono e un utente d'ufficio su computer, ciascuno con i normali permessi della demo. Annota modello del telefono, versione dell'app o del browser e piano dimostrato. Sono informazioni utili se una prova riesce sull'app installata ma lo stesso comportamento non è stato verificato dal browser."
+    },
+    {
+      "type": "section",
+      "body": "Scegli dati facili da distinguere: una riga di tre ore e mezza e una riga di due ore, una nota che contenga la parola «demo» e una delle vostre foto di prova priva di persone, targhe o documenti. Se in produzione dovrete usare l'app anche da altri dispositivi, chiedi che la prova si faccia con lo stesso tipo di accesso e lo stesso flusso di lavoro. Non usare dati di clienti, dipendenti o commesse vere; e non chiedere credenziali di altri ruoli. Lo scopo è riprodurre le condizioni operative, non prendere in prestito un ambiente reale."
+    },
+    {
+      "type": "section",
+      "body": "Prima di togliere la rete, chiedi al dimostratore quali informazioni devono essere già disponibili sul telefono. Se la commessa va aperta mentre si è ancora online, fa parte del test. Se l'app consente di scrivere offline solo con una sessione già attiva, verifica quella condizione e annotala. Non sarebbe corretto confondere l'assenza di una scheda mai preparata con la perdita di una scheda già scritta. È altrettanto importante che la squadra sappia che cosa fare prima di partire. Se il requisito è entrare nella commessa per la prima volta da una zona senza rete, dichiaralo prima della prova."
+    },
+    {
+      "type": "section",
+      "heading": "Togli il segnale e controlla che cosa resta sul telefono",
+      "body": "Disattiva sia rete mobile sia Wi-Fi sul dispositivo di prova, lasciando connessa la postazione d'ufficio. Compila la prima riga, salva ed esci dalla schermata. Riaprila senza riattivare la rete e verifica ore, data, fase, commessa e testo della nota. Prova poi a chiudere normalmente l'app e ad aprirla di nuovo. Il dato che vedi ancora dopo un riavvio è una prova diversa dalla riga rimasta sullo schermo davanti a te. Se l'app funziona come pagina web, usa il comportamento di chiusura e riapertura previsto in quel contesto: non svuotare archivi o dati locali per improvvisare un test distruttivo."
+    },
+    {
+      "type": "section",
+      "body": "Aggiungi l'allegato fittizio prima di riattivare la rete e registra lo stato mostrato. Un'anteprima locale può esserci anche se il file non è stato caricato. Se la squadra lavora senza foto, questa differenza non pesa allo stesso modo. Se la foto serve invece per ricostruire l'avanzamento, chiedi che il sistema distingua gli allegati ancora in attesa. Annota anche se l'app permette di continuare con un secondo rapportino: attendere davanti a una rotellina senza sapere che cosa sia recuperabile è un vincolo concreto, al di là del modo in cui l'app implementa la coda."
+    },
+    {
+      "type": "section",
+      "body": "Mentre il telefono è ancora offline, cerca il rapporto dalla postazione connessa, con il filtro impostato sulla stessa commessa e giornata. Se la riga non compare, l'esito è coerente con una bozza locale in attesa, non di per sé un difetto. Se una riga somigliante compare, verifica che non sia una prova precedente con lo stesso nominativo, ordinando per riferimento o usando una nota univoca. Un confronto tra due schermate ha senso soltanto se puoi riconoscere lo stesso record in entrambe, oppure mostrare in modo verificabile perché il record non è ancora arrivato."
+    },
+    {
+      "type": "section",
+      "heading": "Torna online e osserva che succede dopo un tentativo incerto",
+      "body": "Riattiva la rete. Non comprimere in un solo sì o no tutto ciò che succede dopo. Segna il primo momento in cui il telefono mostra un cambiamento di stato, la comparsa sul computer e l'effettiva disponibilità del file. Apri l'allegato dalla postazione d'ufficio, non dall'anteprima già presente sul telefono. Controlla la data del lavoro, che può essere diversa dalla data di trasmissione. Se una sincronizzazione successiva cambia la collocazione temporale della giornata nel report, chiedi come il prodotto distingue le due date e come si recuperano le righe originali."
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore dispone di una demo che simula l'interruzione durante l'invio, chiedi di ripetere sullo stesso rapporto, non di ricompilarne un altro. Vuoi sapere se il programma riconosce un tentativo di cui non ha ancora ricevuto conferma. L'[RFC 9110, §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) distingue le richieste che si possono ripetere senza cambiare l'effetto previsto da quelle per cui il retry non si può dare per scontato. Non è una ricetta di implementazione per il gestionale: come acquirente il criterio osservabile è avere un rapporto solo, non due registrazioni della stessa attività."
+    },
+    {
+      "type": "section",
+      "body": "Il tentativo successivo può essere automatico oppure richiedere un comando esplicito. Entrambi possono adattarsi al vostro modo di lavorare se l’utente capisce cosa accade e la verifica indipendente torna. Chiedi come si vede una sincronizzazione fallita e se esiste un modo previsto per accertare lo stato senza cancellare la copia locale. Evita di premere più volte il pulsante d'invio se non fa parte di una prova controllata: una demo che insegna solo a premere di nuovo non chiarisce se c'è già un record in ufficio. Un esito incerto va distinto dal mancato invio."
+    },
+    {
+      "type": "section",
+      "heading": "Esempio: un secondo tentativo non deve far crescere le ore",
+      "body": "Nel nostro esempio ipotetico la commessa C-120 riceve due rapporti diversi, A da tre ore e mezza e B da due ore. A è stato compilato offline. B era già visibile dal computer. Prima di riconnettere il telefono, il totale dei rapporti ricevuti sulla commessa era quindi di due ore; dopo l'arrivo di A deve essere cinque ore e mezza. Se il retry di A crea una seconda registrazione con gli stessi dati, l'ufficio potrebbe vedere nove ore. Il test non si chiude confrontando soltanto i totali: chiedi anche che vengano mostrate le due righe e i loro riferimenti."
+    },
+    {
+      "type": "section",
+      "body": "Ora supponi che l'ufficio debba approvare A e B prima che le ore vengano considerate definitive. Se B è già approvato e A è appena arrivato, puoi aspettarti due ore approvate e tre ore e mezza in attesa, se quello è il flusso concordato per la demo. Non si può pretendere che ogni prodotto abbia un prospetto identico. Si può però pretendere che si capisca da quale stato proviene il numero visualizzato. Verifica lo stato effettivo prima di confrontare un report operativo con il dato che finisce in un consuntivo o viene consegnato a chi elabora le ore."
+    },
+    {
+      "type": "section",
+      "body": "Ripeti il confronto facendo correggere A da tre ore e mezza a quattro, nel modo previsto per il suo stato. Il totale aggiornato, dopo il passaggio richiesto dal flusso, è sei ore. Se la correzione è registrata come evento separato, l'app deve rendere chiaro quale valore è valido per il conteggio. Non basta che il totale sia giusto per caso: controlla che B sia rimasto a due e che nessuna riga sia stata attribuita a C-121. Se lo stesso utente non è autorizzato a correggere un dato approvato, non chiedere di aggirare il permesso. Usa il percorso ordinario di revisione."
+    },
+    {
+      "type": "section",
+      "body": "Questi numeri non descrivono una prova effettuata presso un cliente e non misurano il risparmio di uno specifico software. Sono una sequenza che un acquirente può rifare in demo, con un risultato atteso semplice da verificare. Puoi sostituire le ore con un altro campo, ma non cambiare tutte le condizioni tra un tentativo e l'altro. Se l'obiettivo è capire se uno stesso invio viene contato due volte, mantieni fissi commessa, nota e quantità. Cambia soltanto la circostanza che vuoi osservare, come la ripresa della connessione o un invio che non ha restituito conferma."
+    },
+    {
+      "type": "section",
+      "heading": "Metti alla prova anche il disaccordo tra ufficio e squadra",
+      "body": "Il retry non è l'unico caso. Potrebbe capitare che la stessa informazione venga modificata localmente mentre qualcun altro è già intervenuto sulla scheda in ufficio. Puoi verificare questo scenario se il prodotto e i ruoli abilitano entrambe le modifiche, usando un altro rapporto fittizio. Annota i due valori iniziali e fai un solo cambiamento per lato; prima di ricongiungere le prove scrivi quale esito sarebbe utile nel vostro processo. Per alcune informazioni serve una scelta esplicita, per altre può bastare una regola predefinita che conserva la traccia dell'aggiornamento. L'esito dipende dalle regole dichiarate, non dal semplice ordine con cui le schermate si aggiornano."
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore non può simulare un disaccordo senza intervenire direttamente sulla base dati, non importare la prova in un ambiente reale. Chiedi invece una spiegazione del percorso standard e registra il caso come non dimostrato. Le parole «non dimostrato» sono più utili di una casella verde messa dopo una schermata simile: separano il limite della demo da un limite del prodotto. Se proprio quel conflitto è frequente nei vostri cantieri, chiedi una sessione mirata con un ambiente temporaneo prima di impegnarti nella migrazione o nel rilascio alla squadra."
+    },
+    {
+      "type": "section",
+      "body": "Il rischio principale non è necessariamente perdere tutte le ore. Anche una correzione che sparisce, una foto accodata senza avviso o una riga attribuita al cantiere sbagliato può generare lavoro d'ufficio e discussioni sulla giornata. Da qui l'importanza di verificare il flusso nel momento in cui gli utenti lo usano: prima chi compila, poi chi riceve e infine chi consolida. La [prova dei permessi su ruoli e commesse](/blog/permessi-gestionale-edile-prova-ruoli-commesse/) affronta una questione collegata ma distinta: quali dati ogni persona può vedere o modificare, indipendentemente dallo stato della connessione."
+    },
+    {
+      "type": "section",
+      "heading": "Decidi quali evidenze bastano per scegliere",
+      "body": "A fine demo compila una breve scheda di esito per ogni passaggio: creazione senza rete, riapertura, arrivo, allegato, eventuale approvazione e comparsa nel prospetto. Per ogni riga registra il riferimento del rapporto, lo stato osservato sul telefono e sul computer e che cosa non hai verificato. Se il caso è riuscito dopo una procedura preventiva, per esempio aprire la commessa prima del turno, iscrivila tra le condizioni di utilizzo. Se invece un allegato arriva solo separatamente, valuta se quel vincolo è accettabile per il tipo di rapporto che usate. Non convertire una condizione specifica in una promessa generica."
+    },
+    {
+      "type": "section",
+      "body": "Usa la stessa scheda per tutti i fornitori, con la stessa commessa di prova e con lo stesso tipo di telefono quando possibile. Un bel flusso mostrato da chi lo conosce bene può essere reale ma poco rappresentativo: lascia che sia la squadra a fare almeno una compilazione, senza un dimostratore che si sostituisca all'utente. Chiedi poi all'ufficio di trovare e interpretare il risultato senza informazioni aggiunte a voce. Se entrambi sanno dire cosa è rimasto da inviare e cosa è già entrato nel lavoro d'ufficio, avete un'evidenza più concreta di una dichiarazione «offline» nella tabella delle funzionalità."
+    },
+    {
+      "type": "section",
+      "body": "Se vuoi prima definire che cosa compilare, parti dalla [guida al rapportino di cantiere](/blog/rapportino-di-cantiere-app-e-modello/). Per verificare l'effetto sul processo successivo, puoi distinguere la registrazione sul cantiere dal [controllo delle ore prima delle paghe](/blog/controllo-ore-cantiere-prima-paghe/). È utile avere confini chiari anche quando conosci già il prodotto: un salvataggio sul telefono, la ricezione del rapporto e l'uso delle ore sono verifiche diverse. Scegli il gestionale su ciò che riesci a dimostrare nella configurazione che userete, specificando i casi non provati invece di attribuire al risultato della demo condizioni, dispositivi o funzionalità che non erano presenti."
+    }
+  ]
+},
+{
   "id": "eic-20261218-chiusura-commessa",
   "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
   "title": "Come chiudere una commessa edile quando mancano ancora dei costi",
