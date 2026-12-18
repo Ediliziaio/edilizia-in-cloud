@@ -23,6 +23,7 @@ beforeEach(() => {
   finto.risposte = {
     studio_colleghi: colleghi("owner"),
     studio_carico_colleghi: [{ user_id: "marco", clienti: 3, attivita_aperte: 2, attivita_in_ritardo: 1, controlli_aperti: 4 }],
+    studio_colleghi_disattivati: [],
     studio_sostituzioni: [{ id: "s1", assente: "marco", sostituto: "luca", dal: "2026-12-01", al: "2099-12-30", motivo: "Ferie", creata_da: "Anna", creata_il: "2026-11-30T10:00:00Z" }],
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? { clienti: 3, attivita: 2, controlli: 4 }, error: null }; });
@@ -82,4 +83,14 @@ it("senza le funzioni nuove lo dice e non mostra comandi né zeri", async () => 
   expect(await screen.findByText(/non sono ancora attivi su questo server/, undefined, { timeout: 4000 })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Passa il lavoro" })).toBeNull();
   expect(screen.queryByText("Clienti")).toBeNull();
+});
+
+it("chi è stato disattivato si riattiva da qui; un amministratore non riattiva un amministratore", async () => {
+  finto.risposte.studio_colleghi = colleghi("admin");
+  finto.risposte.studio_colleghi_disattivati = [{ user_id: "ugo", nome: "Ugo", ruolo: "collaborator" }, { user_id: "ivo", nome: "Ivo", ruolo: "admin" }];
+  apri();
+  fireEvent.click(await screen.findByRole("button", { name: "Riattiva Ugo" }));
+  await waitFor(() => expect(chiamate("studio_riattiva_collega")).toEqual([{ p_studio: "studio", p_utente: "ugo" }]));
+  expect(screen.queryByRole("button", { name: "Riattiva Ivo" })).toBeNull();
+  expect(screen.getByText(/lo riattiva il titolare/)).toBeTruthy();
 });

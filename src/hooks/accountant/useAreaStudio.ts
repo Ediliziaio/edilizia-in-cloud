@@ -8,7 +8,7 @@ import { useAccountantCompanies, useAccountantFirm } from "./useAccountantPortal
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import { erroreStudio } from "@/lib/commercialista/erroreStudio";
 import type { ClienteStudio, CollegaStudio } from "@/lib/commercialista/clientiStudio";
-import { unisciScadenze, type RigaScadenza } from "@/lib/commercialista/scadenzarioStudio";
+import { GIORNI_INDIETRO, GIORNI_STORICO, giorniDa, unisciScadenze, type RigaScadenza } from "@/lib/commercialista/scadenzarioStudio";
 import type { RigaChiusura } from "@/lib/commercialista/chiusuraPeriodo";
 import type { RigaBancaStudio, RigaMessaggiStudio } from "@/lib/commercialista/oggiStudio";
 import type { RigaPerimetro, RigaRevisione } from "@/lib/commercialista/revisioneMese";
@@ -34,6 +34,35 @@ export async function registraEsportazione(studio: string, aziende: string[], da
   }
 }
 
+/** Righe per pagina: PostgREST ne restituisce al massimo 1000 per chiamata, il resto lo taceva. */
+export const PAGINA_STUDIO = 1000;
+const PAGINE_MASSIME = 20;
+
+/**
+ * Legge un elenco intero, una pagina alla volta. Le funzioni dello studio restituiscono le righe sempre nello stesso
+ * ordine a dati fermi; una pagina più corta delle altre chiude la lettura. Il client finto delle prove non ha
+ * `range`: lì si legge in un colpo solo.
+ */
+export async function leggiTutte<T>(nome: string, argomenti: Record<string, unknown>): Promise<T[]> {
+  const prima = supabase.rpc(nome as never, argomenti as never) as unknown as { range?: (da: number, a: number) => PromiseLike<{ data: unknown; error: unknown }> } & PromiseLike<{ data: unknown; error: unknown }>;
+  if (typeof prima.range !== "function") {
+    const { data, error } = await prima;
+    if (error) throw error;
+    return (data as T[] | null) ?? [];
+  }
+  const tutte: T[] = [];
+  for (let pagina = 0; pagina < PAGINE_MASSIME; pagina++) {
+    const q = pagina === 0 ? prima : (supabase.rpc(nome as never, argomenti as never) as unknown as typeof prima);
+    const { data, error } = await q.range!(pagina * PAGINA_STUDIO, (pagina + 1) * PAGINA_STUDIO - 1);
+    if (error) throw error;
+    const righe = (data as T[] | null) ?? [];
+    tutte.push(...righe);
+    if (righe.length < PAGINA_STUDIO) return tutte;
+  }
+  console.warn(`${nome}: oltre ${PAGINE_MASSIME * PAGINA_STUDIO} righe, l'elenco è troncato`);
+  return tutte;
+}
+
 function useLettura<T>(nome: string, argomenti: Record<string, unknown>, attiva = true) {
   const { user } = useAuth();
   const { data: firm } = useAccountantFirm();
@@ -42,7 +71,7 @@ function useLettura<T>(nome: string, argomenti: Record<string, unknown>, attiva 
     enabled: attiva && !!user?.id && !!firm?.id,
     staleTime: 30_000,
     retry: retryAuthorizedRead,
-    queryFn: async () => (await chiama<T[] | null>(nome, { p_studio: firm!.id, ...argomenti })) ?? [],
+    queryFn: () => leggiTutte<T>(nome, { p_studio: firm!.id, ...argomenti }),
   });
 }
 
@@ -78,8 +107,11 @@ export function useStudioClienti() {
 
 export function useScadenzarioStudio(dal: string, al: string) {
   const elenco = useStudioClienti();
-  const righe = useLettura<RigaScadenza>("studio_scadenze", { p_dal: dal, p_al: al });
-  const voci = useMemo(() => (righe.data ? unisciScadenze(elenco.clienti, righe.data, dal, al) : []), [elenco.clienti, righe.data, dal, al]);
+  // Le voci scritte e ancora aperte si leggono fino a un anno indietro (il server accetta al massimo 800 giorni).
+  const storico = giorniDa(dal, -(GIORNI_STORICO - GIORNI_INDIETRO)), limite = giorniDa(al, -800);
+  const vistaDal = storico < dal ? (storico > limite ? storico : limite) : dal;
+  const righe = useLettura<RigaScadenza>("studio_scadenze", { p_dal: vistaDal, p_al: al });
+  const voci = useMemo(() => (righe.data ? unisciScadenze(elenco.clienti, righe.data, dal, al, vistaDal) : []), [elenco.clienti, righe.data, dal, al, vistaDal]);
   return { voci, clienti: elenco.clienti, isPending: elenco.isPending || righe.isPending, isError: elenco.isError || righe.isError, error: elenco.error ?? righe.error,
     refetch: () => { elenco.refetch(); void righe.refetch(); } };
 }
@@ -100,6 +132,12 @@ export function useMovimentiDaRiconciliare(al?: string) {
 export interface MessaggioStudio { id: string; da_studio: boolean; autore: string; mio: boolean; testo: string; creato_il: string; letto_il: string | null }
 export function useMessaggiCliente(azienda: string | undefined) {
   const q = useLettura<MessaggioStudio>("studio_messaggi_cliente", { p_azienda: azienda }, !!azienda);
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+/** Colleghi disattivati, per riattivarli (proposta 20291218150000). Li legge solo chi può assegnare il lavoro. */
+export interface CollegaDisattivato { user_id: string; nome: string; ruolo: string }
+export function useColleghiDisattivati(attiva: boolean) {
+  const q = useLettura<CollegaDisattivato>("studio_colleghi_disattivati", {}, attiva);
   return { ...q, assente: funzioneAssente(q.error) };
 }
 export function useMessaggiDaLeggere() {
@@ -162,7 +200,7 @@ export const useScadutiCliente = (azienda: string | undefined) => useLettura<Rig
 
 /** Una scrittura dello studio: rilegge le pagine dell'area e dice a parole cosa non è andato. */
 export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata" | "studio_perimetro_cliente" | "studio_report_salva" | "studio_report_consegnato"
-  | "studio_crea_sostituzione" | "studio_annulla_sostituzione" | "studio_passa_lavoro" | "studio_disattiva_collega"
+  | "studio_crea_sostituzione" | "studio_annulla_sostituzione" | "studio_passa_lavoro" | "studio_disattiva_collega" | "studio_riattiva_collega"
   | "studio_scrivi_messaggio" | "studio_messaggi_letti" | "studio_chiedi_collegamento" | "studio_annulla_collegamento") {
   const qc = useQueryClient();
   const { data: firm } = useAccountantFirm();

@@ -45,7 +45,7 @@ describe("scadenzario", () => {
     expect(filtraScadenze(v, { ...f, stato: "tutte", chi: "nessuno" }).map((x) => x.company_id)).toEqual(["b"]);
     expect(filtraScadenze(v, { ...f, stato: "tutte", chi: "io" }).map((x) => x.company_id)).toEqual(["a"]);
     expect(filtraScadenze(v, { ...f, cerca: "novembre impresa" })).toHaveLength(1);
-    expect(perServer(v[0])).toEqual({ azienda: "a", chiave: "iva:2026-12-16", titolo: "IVA di novembre", scadenza: "2026-12-16" });
+    expect(perServer(v[0])).toEqual({ azienda: "a", chiave: "iva:2026-11", titolo: "IVA di novembre", scadenza: "2026-12-16" });
     expect(perServer(v[1])).toEqual({ id: "s1" });
   });
   it("finché non si sa chi guarda, «solo i miei» non mostra i clienti senza responsabile", () => {

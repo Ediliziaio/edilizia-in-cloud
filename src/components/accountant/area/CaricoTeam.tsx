@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { riquadro, Scelta, StatoLettura } from "@/components/accountant/area/comuni";
 import { useAccountantFirm } from "@/hooks/accountant/useAccountantPortalData";
-import { useAzioneStudio, useCaricoColleghi, useSostituzioni, useStudioColleghi, type CaricoCollega } from "@/hooks/accountant/useAreaStudio";
+import { useAzioneStudio, useCaricoColleghi, useColleghiDisattivati, useSostituzioni, useStudioColleghi, type CaricoCollega } from "@/hooks/accountant/useAreaStudio";
 import { codiceUltimoMese, periodoDaCodice } from "@/lib/commercialista/chiusuraPeriodo";
 import type { CollegaStudio } from "@/lib/commercialista/clientiStudio";
 import { dataBreve, giornoIso } from "@/lib/periodoReport";
@@ -82,12 +82,39 @@ function FormPassa({ c, colleghi, carico, disattiva, chiudi }: { c: CollegaStudi
         </Button>
       </div>
       {disattiva ? (
-        <p className="text-xs text-muted-foreground">{c.nome} non potrà più entrare nello studio né leggere i clienti. Clienti, attività aperte e controlli non conclusi passano a {nomeA ?? "nessuno"}; le sue sostituzioni si chiudono. Le note restano dello studio. Per riattivarlo serve un nuovo invito.</p>
+        <p className="text-xs text-muted-foreground">{c.nome} non potrà più entrare nello studio né leggere i clienti. Clienti, attività aperte e controlli non conclusi passano a {nomeA ?? "nessuno"}; le sue sostituzioni si chiudono. Le note restano dello studio. Si può riattivare da «Colleghi disattivati», in fondo a questa sezione; il lavoro passato non torna da solo.</p>
       ) : (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <legend className="sr-only">Cosa passare</legend>
           {voci.map((v) => <label key={v.k} className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-blue-600" checked={cosa[v.k]} onChange={(e) => setCosa((x) => ({ ...x, [v.k]: e.target.checked }))} />{v.label}</label>)}
         </fieldset>
+      )}
+    </div>
+  );
+}
+
+/** Chi è stato disattivato, con «Riattiva»: torna col ruolo che aveva, senza un invito nuovo. Il lavoro si ripassa a mano. */
+function ColleghiDisattivati({ io }: { io: CollegaStudio | undefined }) {
+  const elenco = useColleghiDisattivati(true), riattiva = useAzioneStudio("studio_riattiva_collega");
+  const righe = elenco.data ?? [];
+  if (elenco.assente || (elenco.isSuccess && righe.length === 0)) return null;
+  return (
+    <div className="border-t p-3 sm:px-4">
+      <h3 className="text-sm font-semibold">Colleghi disattivati</h3>
+      {elenco.isError ? <p role="alert" className="mt-1 text-sm text-amber-800 dark:text-amber-300">Elenco non letto. <button type="button" className="font-medium underline" onClick={() => void elenco.refetch()}>Riprova</button></p> : (
+        <ul className="mt-1 space-y-1 text-sm">
+          {righe.map((c) => {
+            const puo = io?.ruolo === "owner" || (io?.ruolo === "admin" && c.ruolo !== "admin" && c.ruolo !== "owner");
+            return (
+              <li key={c.user_id} className="flex flex-wrap items-baseline gap-x-2">
+                <b className="font-medium">{c.nome}</b>
+                <span className="text-xs text-muted-foreground">{RUOLI[c.ruolo] ?? c.ruolo}{!puo ? " · lo riattiva il titolare" : ""}</span>
+                {puo && <Button size="sm" variant="ghost" className="h-7 px-2 print:hidden" aria-label={`Riattiva ${c.nome}`} disabled={riattiva.isPending}
+                  onClick={() => riattiva.mutate({ p_utente: c.user_id }, { onSuccess: () => toast.success(`${c.nome} è di nuovo attivo nello studio. Il lavoro gli si ripassa da «Passa il lavoro».`) })}>Riattiva</Button>}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
@@ -173,6 +200,7 @@ export function CaricoTeam() {
             </ul>
           </div>
         )}
+        {comanda && <ColleghiDisattivati io={io} />}
       </StatoLettura>
     </section>
   );
