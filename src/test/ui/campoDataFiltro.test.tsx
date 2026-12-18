@@ -20,3 +20,22 @@ describe("campo data dei filtri", () => {
     expect((screen.getByLabelText("Dal") as HTMLInputElement).value).toBe("");
   });
 });
+
+import { RiepilogoFatture, TESTI_RICEVUTE } from "@/components/fatturazione/RiepilogoFatture";
+import { sommaRicevute } from "@/lib/fatturazione/mesiRicevute";
+
+describe("numeri in alto con i filtri", () => {
+  const fatture = [{ id: "a", data_fattura: "2026-12-01", stato: "ricevuta", tipo_documento: "TD01", totale_documento: 122, imponibile_totale: 100, iva_totale: 22 }];
+  it("mostrano la somma dell'elenco filtrato, con la sua etichetta", () => {
+    const { container } = render(<RiepilogoFatture mesi={[sommaRicevute(fatture, new Map([["a", { pagato: 0, residuo: 122 }]]), "2026-12-18")]}
+      meseScelto={null} testi={TESTI_RICEVUTE} etichettaDocumenti="fatture ricevute" etichettaPeriodo="con i filtri" />);
+    expect(container.textContent).toContain("Ricevuto con i filtri");
+    expect(container.textContent).toContain("1 fatture ricevute");
+    expect(container.textContent).toMatch(/Da pagare\s*122/);
+  });
+  it("con un filtro che non trova niente restano gli zeri, non sparisce la riga", () => {
+    const { container } = render(<RiepilogoFatture mesi={[sommaRicevute([], new Map(), "2026-12-18")]}
+      meseScelto={null} testi={TESTI_RICEVUTE} etichettaDocumenti="fatture ricevute" etichettaPeriodo="con i filtri" />);
+    expect(container.textContent).toContain("0 fatture ricevute");
+  });
+});
