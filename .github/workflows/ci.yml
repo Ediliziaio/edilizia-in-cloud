@@ -1227,6 +1227,7 @@ jobs:
           src/test/logic/errorBoundaryTelemetria.test.ts
           src/test/ui/errorBoundaryChunkRecovery.test.tsx
           src/test/ui/chunkRecoveryBudget.test.tsx
+          src/test/ui/riparaCacheAssets.test.ts
           src/test/ui/supabaseRichiesteAutorizzate.test.tsx
           src/test/ui/fotoQualitaSchema.test.tsx
 

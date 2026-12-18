@@ -1,5 +1,6 @@
 import React from "react";
 import { chunkRecoveryState, MAX_CHUNK_RELOADS, reserveChunkRecovery, navigateChunkRecovery, isChunkRecoveryCurrent, releaseChunkRecovery, resetChunkRecovery, type ChunkRecoveryAttempt } from "@/lib/chunkRecovery";
+import { annotaAssetFallito } from "@/lib/riparaCacheAssets";
 import { AlertTriangle, RefreshCw, Home, LifeBuoy, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -219,6 +220,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     const reservation = reserveChunkRecovery();
     if (!reservation) return;
     this.chunkReservation = reservation;
+    annotaAssetFallito(this.state.error);
     const generation = this.chunkRecoveryGeneration;
     const current = () => generation === this.chunkRecoveryGeneration && this.chunkReservation === reservation && isChunkRecoveryCurrent(reservation);
     let reloadStarted = false;

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// La riparazione della cache ha i suoi test: qui si provano budget e pulizia.
+vi.mock("@/lib/riparaCacheAssets", () => ({ annotaAssetFallito: vi.fn(), assetDaControllare: (): string[] => [], riparaCacheAssets: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/velocity/sentry", () => ({ captureVelocityError: vi.fn() }));
 let ErrorBoundary: typeof import("@/components/error/ErrorBoundary").ErrorBoundary;
