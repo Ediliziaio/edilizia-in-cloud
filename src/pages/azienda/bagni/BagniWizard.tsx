@@ -69,7 +69,7 @@ import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esige
 import { ESIGENZE_DI_SERIE } from "@/lib/preventivatore/esigenzeDiSerie";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { leggiCollegamentoBagno, riempiBagnoVuoto } from "@/lib/bagni/catenaSopralluogo";
+import { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, leggiCollegamentoBagno, mqRivestimento, riempiBagnoVuoto } from "@/lib/bagni/catenaSopralluogo";
 import { collegamentoDelProgetto, salvaCollegamentoBagno, useRilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
 
 const STEP_ICONS: Record<BgnWizardStepKey, React.FC<React.SVGProps<SVGSVGElement>>> = {
@@ -241,6 +241,17 @@ export default function BagniWizard() {
     didRisalvaCollegamentoRef.current = true;
     if (!leggiCollegamentoBagno(progetto)) void salvaCollegamentoBagno(progetto.id, progetto.company_id, collegamento);
   }, [isNew, detail?.progetto, collegamento]);
+  // Pavimento e rivestimento come sono scritti nel passo «Dati del bagno» (quindi già corretti a mano, se serve);
+  // con la pianta il rivestimento è al netto di porte e finestre.
+  const localePerComputo = useMemo(() => {
+    const perimetro = form.perimetro_ml ?? 0, h = form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M;
+    const aperture = rilievo.data?.misure?.aperture;
+    return {
+      pavimentoMq: form.immobile_superficie_mq && form.immobile_superficie_mq > 0 ? form.immobile_superficie_mq : null,
+      rivestimentoMq: perimetro > 0 ? mqRivestimento(perimetro, h, aperture ?? []).nettoMq : null,
+      netto: !!aperture?.length,
+    };
+  }, [form.immobile_superficie_mq, form.perimetro_ml, form.altezza_rivestimento_m, rilievo.data]);
   /** Dopo la creazione: il preventivo ricorda da quale sopralluogo e da quale pianta arriva. */
   const collegaAlRilievo = async (creato: { id: string; company_id: string }) => {
     const c = rilievo.data?.collegamento ?? collegamentoUrl;
@@ -640,6 +651,7 @@ export default function BagniWizard() {
             aiContext={{ module: "bagni", title: model?.title ?? "Bagni", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
             media={detail.media}
+            locale={localePerComputo}
           />
         )}
         {currentStep === "media" && id && detail && (

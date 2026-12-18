@@ -343,6 +343,36 @@ export function indicazioniRenderDalPreventivo(voci: ReadonlyArray<{ capitolo_no
   return out;
 }
 
+// ─── Locale → quantità del computo ───────────────────────────────────────────
+
+export interface QuantitaDalLocale { id: string; tipo: "pavimento" | "rivestimento"; quantita: number }
+
+const E_PAVIMENTO = /paviment|massett/i;
+const E_RIVESTIMENTO = /rivestiment|\bparet[ei]\b/i;
+
+/**
+ * Le voci a m² del computo che il locale sa riempire: pavimento e rivestimento. Solo quelle
+ * ancora SENZA quantità — una quantità già scritta non si tocca — e solo se la voce parla
+ * chiaramente dell'uno o dell'altro: «pavimento e rivestimento» insieme resta a chi scrive.
+ */
+export function quantitaDalLocale(
+  voci: ReadonlyArray<{ id: string; descrizione?: string | null; capitolo_nome?: string | null; unita_misura?: string | null; quantita?: number | null }>,
+  locale: { pavimentoMq?: number | null; rivestimentoMq?: number | null },
+): QuantitaDalLocale[] {
+  return voci.flatMap((v): QuantitaDalLocale[] => {
+    if (v.unita_misura !== "mq" || (v.quantita ?? 0) > 0) return [];
+    // Prima la descrizione; il capitolo decide solo se la descrizione non dice niente.
+    const tipoDi = (testo: string) => {
+      const pav = E_PAVIMENTO.test(testo), riv = E_RIVESTIMENTO.test(testo);
+      return pav === riv ? (pav ? "ambigua" as const : null) : pav ? "pavimento" as const : "rivestimento" as const;
+    };
+    const tipo = tipoDi(v.descrizione ?? "") ?? tipoDi(v.capitolo_nome ?? "");
+    if (!tipo || tipo === "ambigua") return [];
+    const quantita = tipo === "pavimento" ? locale.pavimentoMq : locale.rivestimentoMq;
+    return quantita && quantita > 0 ? [{ id: v.id, tipo, quantita }] : [];
+  });
+}
+
 // ─── Collegamento del preventivo bagno ───────────────────────────────────────
 
 export interface CollegamentoBagno { survey_id: string | null; survey_area_id: string | null; planimetria_id: string | null; planimetria_locale_id: string | null }

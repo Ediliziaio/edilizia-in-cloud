@@ -34,7 +34,10 @@ import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { quantitaDalLocale } from "@/lib/bagni/catenaSopralluogo";
+
+const numeroLocale = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
 
 interface Props {
   aiContext?: NativeComputoAiContext;
@@ -50,11 +53,13 @@ interface Props {
   model?: SalesIntervention;
   /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
   media?: BgnProgettoMedia[];
+  /** Pavimento e rivestimento del locale (passo «Dati del bagno»): riempiono le voci a m² ancora senza quantità. */
+  locale?: { pavimentoMq: number | null; rivestimentoMq: number | null; netto: boolean };
 }
 
 const LISTINO_SETTINGS_HREF = "/azienda/bagni/listino";
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, locale }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -75,6 +80,15 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
     setComputo(next);
     setDirty(true);
     onVociChange?.(next);
+  };
+
+  // Le voci a m² di pavimento e rivestimento senza quantità: il locale le sa, ma le scrive solo chi lo chiede.
+  const dalLocale = useMemo(() => (locale ? quantitaDalLocale(computo, locale) : []), [computo, locale]);
+  const scriviDalLocale = () => {
+    if (!dalLocale.length) return;
+    const perId = new Map(dalLocale.map((q) => [q.id, q.quantita]));
+    handleChange(computo.map((v) => (perId.has(v.id) ? { ...v, quantita: perId.get(v.id)! } : v)));
+    toast.success(t("Quantità scritte su {n} voci: puoi correggerle riga per riga.", { n: dalLocale.length }));
   };
 
   // Import AI: le voci estratte (già riviste nel modale) → BgnComputoVoce, accodate.
@@ -251,6 +265,18 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
             </Link>
           </div>
         </div>
+      )}
+
+      {locale && dalLocale.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-1.5 text-[11px] text-emerald-950 max-sm:rounded-none max-sm:border-x-0 max-sm:bg-transparent max-sm:px-0">
+          <span>{t("{n} voci a m² sono ancora senza quantità.", { n: dalLocale.length })}</span>
+          <span className="tabular-nums text-emerald-800">
+            {[dalLocale.some((q) => q.tipo === "pavimento") && locale.pavimentoMq ? t("pavimento {mq} m²", { mq: numeroLocale(locale.pavimentoMq) }) : null,
+              dalLocale.some((q) => q.tipo === "rivestimento") && locale.rivestimentoMq ? `${t("rivestimento {mq} m²", { mq: numeroLocale(locale.rivestimentoMq) })}${locale.netto ? ` (${t("al netto di porte e finestre")})` : ""}` : null,
+            ].filter(Boolean).join(" · ")}
+          </span>
+          <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={scriviDalLocale}>{t("Scrivi le quantità")}</Button>
+        </p>
       )}
 
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
