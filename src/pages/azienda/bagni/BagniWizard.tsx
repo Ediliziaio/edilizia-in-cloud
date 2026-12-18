@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -141,6 +142,7 @@ export default function BagniWizard() {
   const [statoComputo, setStatoComputo] = useState<StatoSalvataggio | null>(null);
 
   const { data: detail, isLoading, isError, refetch } = useBagniProgetto(id);
+  const statoMeta = useStatoPreventivoModulo("bagni", detail?.progetto, BGN_STATI_LABEL[(detail?.progetto.stato as BgnProgetto["stato"]) ?? "bozza"]);
   const upsertMut = useUpsertProgetto();
   const savedModel = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: detail ? leggiModelloPreventivo("bagni", detail.progetto.modello_snapshot, detail.progetto.company_id) : null, error: null }; }
@@ -445,7 +447,6 @@ export default function BagniWizard() {
 
   if (savedModel.error || (isNew && requestedModel && !model)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{tr("Intervento non disponibile")}</h1><p>{savedModel.error ?? tr("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=bagni")}>{tr("Scegli un intervento")}</Button></div>;
 
-  const statoMeta = BGN_STATI_LABEL[(detail?.progetto.stato as BgnProgetto["stato"]) ?? "bozza"];
   const ultimoPasso = currentStepIndex === BGN_WIZARD_STEPS.length - 1;
 
   // Lo step Computo dice come sta salvando (il suo autosave è suo): il piede lo riporta.

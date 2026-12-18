@@ -23,6 +23,7 @@ import { numeroProgressivo, validaProgressioni, identitaVoceProgressiva } from "
  */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ritiraSeCambiaProgetto } from "@/lib/moduli/modificaDopoInvio";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { calcMargineRiga, calcRigaImporto, calcTotaliComputo, type ComputoRigaInput } from "@/lib/tetti/calcoli";
 import {
@@ -222,6 +223,7 @@ export function useUpsertProgetto() {
         const campi = soloCampiDelForm(patch);
         delete campi.modello_snapshot;
         return inFila(id, async () => {
+          await ritiraSeCambiaProgetto(companyId, "tetti", "tet", id, { campi });
           // Sconto o IVA cambiati: i totali salvati si ricalcolano qui, come nel
           // salvataggio del computo. Senza, restavano quelli col vecchio sconto.
           const totali = cambiaITotali(campi)
@@ -408,6 +410,7 @@ export function useSaveComputo(progettoId: string | undefined) {
         const problemi=validaProgressioni(rows.map(r=>({id:r.analisi_riga_id,progressione:r.progressione_dati})));
         if(problemi.length)throw new Error(problemi.join(" "));
         const totali = totaliDaRighe(rows, prog ?? {});
+        await ritiraSeCambiaProgetto(companyId, "tetti", "tet", progettoId, { voci: rows });
         const { error: sErr } = await sb().rpc("computo_salva_atomico", {
           p_prefisso: "tet",
           p_progetto_id: progettoId,

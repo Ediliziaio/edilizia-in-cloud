@@ -152,7 +152,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
       </div>}
       {analisi.progressivo.errors.map(errore => <p role="alert" key={errore} className="px-3 py-1 text-xs text-amber-800">{errore}</p>)}
     </section>
-    <details className="min-w-0 overflow-hidden rounded-lg border bg-white">
+    <details open={capitoli.size > 1 || undefined} className="min-w-0 overflow-hidden rounded-lg border bg-white">
       <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{tTesto("Riepilogo per capitolo")} <span className="ml-1 text-xs font-normal text-muted-foreground">{tTesto("{size} capitoli", { size: String(capitoli.size ?? "") })}</span></summary>
     <section aria-label={tTesto("Riepilogo per capitolo")}>
 
@@ -178,11 +178,10 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
     </section>
     </details>
     <section aria-label={tTesto("Sconto e IVA")} className="rounded-lg border bg-white">
-      <h3 className="px-3 py-2 text-sm font-medium">{tTesto("Sconto e IVA")} <span className="ml-2 text-xs font-normal text-muted-foreground">{sconto.importo > 0 ? `${sconto.etichetta}: −${formatEuro(sconto.importo)} € · ` : ""}{fiscale.modalita === "applicata" && fiscale.aliquota != null ? `IVA ${fiscale.aliquota}%` : fiscale.modalita === "non-applicabile" ? tTesto("IVA non applicabile") : tTesto("IVA da definire")}</span></h3>
-    <div className="grid items-start gap-3 border-t p-3 lg:grid-cols-2">
-    <section aria-label={tTesto("Sconto")} className="space-y-3 rounded-lg border bg-white p-3">
+    <div className="grid items-start divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+    <section aria-label={tTesto("Sconto")} className="min-w-0 space-y-2 p-3">
       <h3 className="text-sm font-semibold">{tTesto("Sconto")}</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-[10rem_8rem_minmax(0,1fr)]">
         <div className="space-y-1"><Label htmlFor="sconto-tipo" className="text-xs">{tTesto("Tipo di sconto")}</Label>
           <Select value={s.tipo} onValueChange={tipo => cambiaSconto({ tipo: tipo as BozzaComputo["sconto"]["tipo"] })}>
             <SelectTrigger id="sconto-tipo" className="h-9"><SelectValue /></SelectTrigger>
@@ -191,7 +190,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         {s.tipo !== "nessuno" && <>
           <div className="space-y-1"><Label htmlFor="sconto-valore" className="text-xs">{s.tipo === "percentuale" ? tTesto("Percentuale") : tTesto("Importo in euro")}</Label>
             <Input id="sconto-valore" className="h-9 tabular-nums" inputMode="decimal" maxLength={40} placeholder={s.tipo === "percentuale" ? tTesto("Es. 5") : tTesto("Es. 1.500")} value={s.valore} aria-invalid={!!sconto.errore} onChange={e => cambiaSconto({ valore: e.target.value })} /></div>
-          <div className="space-y-1 sm:col-span-2"><Label htmlFor="sconto-descrizione" className="text-xs">{tTesto("Come si legge nel PDF")}</Label>
+          <div className="min-w-0 space-y-1"><Label htmlFor="sconto-descrizione" className="text-xs">{tTesto("Come si legge nel PDF")}</Label>
             <Input id="sconto-descrizione" className="h-9" maxLength={120} placeholder={tTesto("Sconto")} value={s.descrizione} onChange={e => cambiaSconto({ descrizione: e.target.value })} /></div>
         </>}
       </div>

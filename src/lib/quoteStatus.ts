@@ -1,3 +1,5 @@
+import { normalizzaStatoPreventivo } from "../../supabase/functions/_shared/statoPreventivo";
+
 export type QuoteStatus = "bozza" | "inviata" | "accettata" | "rifiutata" | "scaduta" | "convertita";
 
 export const QUOTE_STATUS_CONFIG: Record<
@@ -40,3 +42,35 @@ export const QUOTE_STATUS_CONFIG: Record<
     className: "bg-violet-100 text-violet-800 border-violet-300 dark:bg-violet-900/40 dark:text-violet-300 dark:border-violet-700",
   },
 };
+
+/** L'etichetta dello stato vero: le varianti («scaduto») si riconoscono, uno stato ignoto si mostra com'è, mai «Bozza». */
+export function configStatoPreventivo(stato: string | null | undefined) {
+  const canonico = normalizzaStatoPreventivo(stato) || "bozza";
+  return QUOTE_STATUS_CONFIG[canonico as QuoteStatus] ?? {
+    label: canonico.charAt(0).toUpperCase() + canonico.slice(1),
+    variant: "outline" as const,
+    className: "bg-slate-100 text-slate-700 border-slate-300",
+  };
+}
+
+/** Già mandato ma non accettato: si può modificare, e a modifica salvata torna in bozza finché non si rimanda. */
+export function tornaInBozzaSeModificato(stato: string | null | undefined): boolean {
+  return ["inviata", "scaduta", "rifiutata"].includes(normalizzaStatoPreventivo(stato));
+}
+
+/** Accettato, convertito e annullato restano fermi. */
+export function preventivoModificabile(stato: string | null | undefined): boolean {
+  return normalizzaStatoPreventivo(stato) === "bozza" || tornaInBozzaSeModificato(stato);
+}
+
+/** Si manda (o si rimanda) così com'è; un rifiutato va prima modificato. */
+export function preventivoInviabile(stato: string | null | undefined): boolean {
+  return ["bozza", "inviata", "scaduta"].includes(normalizzaStatoPreventivo(stato));
+}
+
+/** Confronta due fotografie dell'editor ignorando il passo aperto: sfogliare il preventivo non è modificarlo. */
+export function contenutoPreventivoCambiato(salvato: string, attuale: string): boolean {
+  if (!salvato || salvato === attuale) return false;
+  const contenuto = (testo: string) => JSON.stringify({ ...JSON.parse(testo), step: null, partialQuoteId: null });
+  return contenuto(salvato) !== contenuto(attuale);
+}

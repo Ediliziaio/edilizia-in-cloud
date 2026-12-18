@@ -2101,6 +2101,12 @@ export interface SerramentoPDFProps {
    * False solo dove l'azienda ha spento «Mostra sconti applicati».
    */
   mostraSconti?: boolean;
+  /** Copia senza prezzi: niente pagina economica né pagine da firmare (che riportano l'importo). */
+  senzaPrezzi?: boolean;
+  /** Il documento non scrive la data (copertina e pagina da firmare): per un'offerta che si riusa o si manda più tardi. */
+  senzaData?: boolean;
+  /** Il documento salta la pagina finale «Il prossimo passo», con l'elenco numerato dei passi. */
+  senzaPassi?: boolean;
 }
 
 /** Un testo scritto nel listino: una riga vuota fa un paragrafo, le righe con «- » un elenco. */
@@ -2159,6 +2165,9 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     autoFallbackMacroId = null,
     lineeDedicate = [],
     mostraSconti = true,
+    senzaPrezzi = false,
+    senzaData = false,
+    senzaPassi = false,
     fotoStudio = {},
     fotoPianoLavori = null,
     fotoConfrontoStandard = null,
@@ -2552,7 +2561,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   ];
   if (luogoLavori) righeFirma.push(["Luogo dei lavori", luogoLavori]);
   righeFirma.push(
-    ["Documento", `Preventivo ${p.code} del ${fmtDate(p.created_at)}`],
+    ["Documento", senzaData ? `Preventivo ${p.code}` : `Preventivo ${p.code} del ${fmtDate(p.created_at)}`],
     ["Importo", `${fmtEuroFirma(totaleDocumento)} · IVA inclusa`],
     ["Validità", `${validoGiorni} giorni dalla data del documento`],
   );
@@ -3074,9 +3083,9 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
         <CopertinaDocumento
           tema={temaProve}
           bookmark={srSectionAnchor("cover")}
-          data={fmtDate(p.created_at)}
+          data={senzaData ? "" : fmtDate(p.created_at)}
           nota={[
-            !coverShowClientCard ? `Preventivo ${p.code} · ${fmtDate(p.created_at)}` : null,
+            !coverShowClientCard ? (senzaData ? `Preventivo ${p.code}` : `Preventivo ${p.code} · ${fmtDate(p.created_at)}`) : null,
             `Validità dell’offerta: ${p.valido_fino_giorni ?? 15} giorni`,
           ].filter(Boolean).join(" · ")}
           avviso={urgenzaAttiva ? [
@@ -3268,7 +3277,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
           <View style={styles.coverFooterRule} />
           <View>
             <Text>Preventivo <Text style={styles.coverFooterStrong}>{p.code}</Text></Text>
-            <Text>{fmtDate(p.created_at)} · valido {p.valido_fino_giorni ?? 15} giorni</Text>
+            <Text>{senzaData ? "" : `${fmtDate(p.created_at)} · `}valido {p.valido_fino_giorni ?? 15} giorni</Text>
           </View>
         </View>
       </Page>}
@@ -4069,7 +4078,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
             })}
             </>
           ),
-          investimento: (
+          investimento: senzaPrezzi ? null : (
             <>
             {/* ─── PAGINA — ECONOMICA (spostata DOPO i prodotti) ─────────────────
                 La pagina economica viene mostrata dopo l'allegato tecnico e le
@@ -4687,7 +4696,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
             )}
             </>
           ),
-          cta: (
+          cta: senzaPassi ? null : (
             <>
             {/* ─── PAGINA FINALE — CTA + RENDER + TESTIMONIANZE ───────────────── */}
             <Page size="A4" style={styles.page}>
@@ -4842,7 +4851,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
           // mente senza dover svuotare il testo dal DB.
           condizioni: (
             <>
-            {condizioniLegaliAttivo && condizioniLegaliTesto && (
+            {!senzaPrezzi && condizioniLegaliAttivo && condizioniLegaliTesto && (
               <Page size="A4" style={[styles.page, { paddingTop: 48, paddingBottom: margineInferiorePiede(righeSocietarieFoglio?.length ? companyIdDocumento : null, 72) }]}>
                 <PageFooter companyId={companyIdDocumento} societarie={righeSocietarieFoglio} companyName={companyName} indirizzo={indirizzo} telefono={telefono} email={email} vat={vat} website={website} styles={styles} quoteCode={p.code} revisionNumber={p.revision_number} showRevisionFooter={tpl.pdf_show_revision_footer !== false} capitaleSociale={capitaleSociale} numeroRea={numeroRea} pec={pec} showLegalFooter={showLegalFooter} />
                 {/* Le condizioni si leggono riga per riga: prima il testo si stampava
@@ -4869,7 +4878,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                 cosa si firma, la dichiarazione, le firme, poi le clausole a parte.
                 Il titolo è «ACCETTAZIONE PROPOSTA» in tutti i PDF dei preventivi
                 (richiesta di Renova, 05/10/2026). */}
-            {condizioniLegaliAttivo && condizioniLegaliTesto && (
+            {!senzaPrezzi && condizioniLegaliAttivo && condizioniLegaliTesto && (
               <Page size="A4" style={styles.page}>
                 <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
                 <Text style={styles.pageEyebrow}>Per accettazione</Text>
@@ -4930,7 +4939,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                 Esce quando l'azienda lo accende nel modello (spento di serie): serve
                 a chi firma con un privato a casa sua o a distanza, e allora va
                 consegnato con il contratto. */}
-            {condizioniLegaliAttivo && condizioniLegaliTesto && moduloRecessoAttivo && (
+            {!senzaPrezzi && condizioniLegaliAttivo && condizioniLegaliTesto && moduloRecessoAttivo && (
               <Page size="A4" style={styles.page}>
                 <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
                 <Text style={styles.pageEyebrow}>Allegato</Text>

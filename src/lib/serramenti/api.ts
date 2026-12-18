@@ -6,6 +6,7 @@
  */
 import { registraMemoria } from "@/lib/memorieDaSvuotare";
 import { supabase } from "@/integrations/supabase/client";
+import { cambiaCampi, ritiraOffertaSeCambia } from "@/lib/moduli/modificaDopoInvio";
 import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
 import { CAMPI_IMMAGINE_SERRAMENTI, normalizzaImmaginiModello } from "@/lib/storage/immaginiModelloPdf";
 import { termineDiRicerca } from "@/lib/ricercaPostgrest";
@@ -380,6 +381,7 @@ export async function updateProgetto(id: string, patch: Partial<SrProgettoRow>):
   }
   if (Object.keys(safePatch).length === 0) return null;
   const verificaValutazione = Object.prototype.hasOwnProperty.call(safePatch, "analisi_intervento");
+  await ritiraSeCambiaRiga("sr_progetti", id, safePatch);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const query = (supabase as any).from("sr_progetti").update(safePatch).eq("id", id).select("*");
   const { data, error } = await (verificaValutazione ? query.single() : query.maybeSingle());
@@ -517,6 +519,18 @@ export async function duplicaProgetto(
   return { newId, newCode: comeRevisione ? newCode : String(nuovo.code ?? newCode), revision_number: nextRev };
 }
 
+/**
+ * Se il cliente ha già in mano il preventivo, una posizione, un complemento o una posa che cambiano lo riportano
+ * in bozza (18/12/2026): il vecchio link farebbe firmare il documento superato. `patch` null = riga tolta.
+ */
+async function ritiraSeCambiaRiga(tabella: string, id: string, patch: object | null): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: riga } = await (supabase as any).from(tabella).select("*").eq("id", id).maybeSingle();
+  const progetto = tabella === "sr_progetti" ? id : riga?.progetto_id;
+  if (!riga?.company_id || !progetto || (patch && !cambiaCampi(riga, patch as Record<string, unknown>))) return;
+  await ritiraOffertaSeCambia(riga.company_id, "sr", progetto, () => true);
+}
+
 export async function addSerramento(
   progetto_id: string,
   serramento: Partial<SrSerramentoRow>,
@@ -530,6 +544,7 @@ export async function addSerramento(
   const companyId = (progetto as any)?.company_id;
   if (!companyId) throw new Error("Progetto non trovato");
 
+  await ritiraOffertaSeCambia(companyId, "sr", progetto_id, () => true);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("sr_serramenti_progetto")
@@ -584,6 +599,7 @@ export async function addSerramento(
 
 /** Salva la posizione e la restituisce com'è rimasta nel database (`null` se non torna indietro): vedi updateProgetto. */
 export async function updateSerramento(id: string, patch: Partial<SrSerramentoRow>): Promise<SrSerramentoRow | null> {
+  await ritiraSeCambiaRiga("sr_serramenti_progetto", id, patch);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("sr_serramenti_progetto").update(patch).eq("id", id).select("*").maybeSingle();
@@ -597,6 +613,7 @@ export async function updateSerramento(id: string, patch: Partial<SrSerramentoRo
  * loro prezzo ancora nel preventivo. Le foto restano, senza collegamento.
  */
 export async function deleteSerramento(id: string, opzioni: { conAccessori?: boolean } = {}): Promise<void> {
+  await ritiraSeCambiaRiga("sr_serramenti_progetto", id, null);
   if (opzioni.conAccessori) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error: erroreAccessori } = await (supabase as any)
@@ -634,6 +651,7 @@ export async function addAccessori(
 ): Promise<SrAccessorioRow[]> {
   if (accessori.length === 0) return [];
   const companyId = await aziendaDelPreventivo(progetto_id);
+  await ritiraOffertaSeCambia(companyId, "sr", progetto_id, () => true);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("sr_accessori_progetto")
@@ -680,6 +698,7 @@ function nuovoAccessorio(progetto_id: string, companyId: string, accessorio: Par
 
 /** Salva il complemento e lo restituisce com'è rimasto nel database (`null` se non torna indietro): vedi updateProgetto. */
 export async function updateAccessorio(id: string, patch: Partial<SrAccessorioRow>): Promise<SrAccessorioRow | null> {
+  await ritiraSeCambiaRiga("sr_accessori_progetto", id, patch);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("sr_accessori_progetto").update(patch).eq("id", id).select("*").maybeSingle();
@@ -688,6 +707,7 @@ export async function updateAccessorio(id: string, patch: Partial<SrAccessorioRo
 }
 
 export async function deleteAccessorio(id: string): Promise<void> {
+  await ritiraSeCambiaRiga("sr_accessori_progetto", id, null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("sr_accessori_progetto").delete().eq("id", id);
@@ -811,6 +831,7 @@ export async function addManodopera(
   const totVendita = m.prezzo_unitario_vendita != null
     ? Number(m.prezzo_unitario_vendita) * quantita : null;
 
+  await ritiraOffertaSeCambia(companyId, "sr", progetto_id, () => true);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("sr_servizi_progetto")
@@ -855,6 +876,7 @@ export async function updateManodopera(
     patch.prezzo_totale_costo = pc != null ? Number(pc) * q : null;
     patch.prezzo_totale_vendita = pv != null ? Number(pv) * q : null;
   }
+  await ritiraSeCambiaRiga("sr_servizi_progetto", id, patch);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("sr_servizi_progetto").update(patch).eq("id", id);
@@ -862,6 +884,7 @@ export async function updateManodopera(
 }
 
 export async function deleteManodopera(id: string): Promise<void> {
+  await ritiraSeCambiaRiga("sr_servizi_progetto", id, null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("sr_servizi_progetto").delete().eq("id", id);

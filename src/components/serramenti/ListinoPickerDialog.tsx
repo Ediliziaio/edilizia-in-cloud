@@ -23,6 +23,7 @@
  * La posa configurata sulla famiglia è inglobata nel totale ma NON esposta al
  * commerciale (UX policy).
  */
+import { cn } from "@/lib/utils";
 import { VariantiTecnicheProdotto } from "@/components/listino/VariantiTecnicheProdotto";
 import { SchedaModelloBestInfissi } from '@/components/listino/SchedaModelloBestInfissi';
 import { variantiBestInfissi } from "@/lib/listino/bestInfissiVarianti";
@@ -110,6 +111,8 @@ export interface ListinoPickResult {
   supplier_catalog_id?: string | null;
   supplier_product_line_id?: string | null;
   note?: string | null;
+  /** La stanza della posizione (Soggiorno, Cucina…), scritta già nel popup. */
+  ambiente?: string | null;
   note_tecniche?: string[];
   /** Snapshot scelte sugli ASSI (variabili prodotto) della family.
    *  Mappa { axis_codice -> axis_value_id }. Se l'azienda modifica le
@@ -232,6 +235,11 @@ export function ListinoPickerDialog({
   const [larghezza, setLarghezza] = useState<string>("");
   const [altezza, setAltezza] = useState<string>("");
   const [quantita, setQuantita] = useState<string>("1");
+  // La stanza della posizione e, per un articolo che nel listino non ha prezzo, il prezzo a pezzo scritto subito.
+  const [ambiente, setAmbiente] = useState<string>("");
+  const [prezzoManuale, setPrezzoManuale] = useState<string>("");
+  // Il gruppo scelto nell'elenco dei prodotti (Finestra, Portafinestra, Alzante…).
+  const [gruppo, setGruppo] = useState<string | null>(null);
   const [offertaId, setOffertaId] = useState<string | null>(null);
   const [selectedSupplierProductLineId, setSelectedSupplierProductLineId] = useState<string | null>(null);
   // Selezione assi (variabili prodotto): mappa axis.codice -> axis_value.id.
@@ -260,6 +268,7 @@ export function ListinoPickerDialog({
       setSearch(""); setDebounced("");
       setTipologiaChiave(null); setLineaChiave(null); setRiga(null);
       setLarghezza(""); setAltezza(""); setQuantita("1"); setFormaExtra({});
+      setAmbiente(""); setPrezzoManuale(""); setGruppo(null);
       setAxisSelection({});
       setSpecificheTecniche({});
       setVociScelte({});
@@ -300,6 +309,39 @@ export function ListinoPickerDialog({
     [tipologia, lineaChiave],
   );
   const piuLinee = (tipologia?.linee.length ?? 0) > 1;
+  // I prodotti della linea raccolti per come comincia il nome (Finestra, Porta Finestra, Alzante Scorrevole…): con
+  // decine di prodotti si arriva a quello giusto in un tocco. I nomi rimasti soli vanno in «Altro»; i gruppi si
+  // mostrano solo se servono davvero (almeno 2, su più di 8 prodotti).
+  const { gruppiProdotti, gruppoDi } = useMemo(() => {
+    const righe = linea?.righe ?? [];
+    const perParola = new Map<string, string[][]>();
+    for (const r of righe) {
+      const parole = r.famiglia.nome.trim().split(/\s+/);
+      const chiave = (parole[0] ?? "").toLowerCase();
+      perParola.set(chiave, [...(perParola.get(chiave) ?? []), parole]);
+    }
+    const gruppi: { chiave: string; nome: string; n: number }[] = [];
+    let soli = 0;
+    for (const [chiave, nomi] of perParola) {
+      if (nomi.length < 2 || !chiave) { soli += nomi.length; continue; }
+      // Il nome del gruppo: le parole con cui cominciano tutti («Porta Finestra 2 Ante», «Porta finestra 3 Ante» → Porta Finestra).
+      let comuni = 1;
+      while (comuni < 3 && nomi.every((n) => n[comuni] && n[comuni].toLowerCase() === nomi[0][comuni].toLowerCase() && !/\d/.test(n[comuni]))) comuni++;
+      gruppi.push({ chiave, nome: nomi[0].slice(0, comuni).join(" "), n: nomi.length });
+    }
+    const chiavi = new Set(gruppi.map((g) => g.chiave));
+    if (soli > 0) gruppi.push({ chiave: "__altro", nome: tr("Altro"), n: soli });
+    const di = (r: RigaListino) => {
+      const chiave = (r.famiglia.nome.trim().split(/\s+/)[0] ?? "").toLowerCase();
+      return chiavi.has(chiave) ? chiave : "__altro";
+    };
+    return { gruppiProdotti: righe.length > 8 && gruppi.length >= 2 ? gruppi : [], gruppoDi: di };
+  }, [linea, tr]);
+  const gruppoAttivo = gruppiProdotti.some((g) => g.chiave === gruppo) ? gruppo : null;
+  const righeDelGruppo = useMemo(
+    () => (linea?.righe ?? []).filter((r) => !gruppoAttivo || gruppoDi(r) === gruppoAttivo),
+    [linea, gruppoAttivo, gruppoDi],
+  );
 
   // Il prodotto scelto arriva dal listino già con le sue variabili: niente
   // secondo caricamento, e «Aggiungi» non parte mai senza le variabili.
@@ -403,6 +445,11 @@ export function ListinoPickerDialog({
   const avvisiDisegno = useMemo(() => anteprimaDisegno?.tipo === "serramento" && larghezzaMm && altezzaMm
     ? controllaMisure(anteprimaDisegno.viste[0].disegno) : [], [anteprimaDisegno, larghezzaMm, altezzaMm]);
   const articoloDaPrezzare = !offertaId && listinoSenzaPrezzoDiVendita(selectedFamily);
+  // Il prezzo a pezzo scritto a mano per l'articolo senza tariffa: vuoto = si scrive dopo, nella riga.
+  const prezzoScritto = prezzoManuale.trim() === "" ? null : Number(prezzoManuale.replace(",", "."));
+  const prezzoManualeNonValido = articoloDaPrezzare && prezzoScritto !== null && !(Number.isFinite(prezzoScritto) && prezzoScritto >= 0);
+  const prezzoAMano = articoloDaPrezzare && prezzoScritto !== null && !prezzoManualeNonValido ? prezzoScritto : null;
+  const metriQuadri = larghezzaMm && altezzaMm ? (larghezzaMm * altezzaMm) / 1_000_000 : null;
 
   // La scheda della linea scelta (PVC Salamander 76): foto, dati e testo da
   // leggere al cliente. La linea è il valore dell'asse Linea, o la categoria.
@@ -499,6 +546,7 @@ export function ListinoPickerDialog({
 
   const scegliLinea = (l: LineaListino) => {
     setLineaChiave(l.chiave);
+    setGruppo(null);
     setStep("prodotto");
   };
 
@@ -517,6 +565,7 @@ export function ListinoPickerDialog({
     setColori(tipo === "principale" ? coloriIniziali(r.famiglia.axes ?? [], ordinate.valori, ordinate.voci, preferenzeAssi?.[CODICE_ASSE_COLORE]?.lati) : null);
     setSelectedSupplierProductLineId(null);
     setOffertaId(null);
+    setPrezzoManuale("");
     setStep("misure");
   };
 
@@ -574,8 +623,8 @@ export function ListinoPickerDialog({
     }
   }
 
-  const handleConferma = () => {
-    if (!selectedFamily || !calcolo || statoColori?.blocca || catalogoNonValido || (offertaId && !fornitura)) return;
+  const handleConferma = (poiUnAltro = false) => {
+    if (!selectedFamily || !calcolo || statoColori?.blocca || catalogoNonValido || prezzoManualeNonValido || (offertaId && !fornitura)) return;
     // Type-guard sulla modalita: il backend è uno dei 4 valori canonici,
     // ma il tipo lato API è generico `string | null` per retrocompat.
     const m = selectedFamily.modalita_prezzo_base;
@@ -589,13 +638,15 @@ export function ListinoPickerDialog({
       larghezza_mm: calcolo.larghezza,
       altezza_mm: calcolo.altezza,
       quantita: calcolo.quantita,
-      prezzo_unitario: calcolo.unitario,
-      prezzo_prodotto: calcolo.prezzo_prodotto / calcolo.quantita,
-      prezzo_posa: calcolo.prezzo_posa / calcolo.quantita,
+      // Articolo senza tariffa col prezzo scritto qui: vale quello, come se fosse scritto nella riga.
+      prezzo_unitario: prezzoAMano ?? calcolo.unitario,
+      prezzo_prodotto: prezzoAMano ?? calcolo.prezzo_prodotto / calcolo.quantita,
+      prezzo_posa: prezzoAMano != null ? 0 : calcolo.prezzo_posa / calcolo.quantita,
       griglia_id: calcolo.matchedGrigliaId,
       supplier_catalog_id: calcolo.supplierCatalogId,
       supplier_product_line_id: calcolo.supplierProductLineId,
       note: calcolo.note,
+      ambiente: ambiente.trim() || null,
       note_tecniche: fornitura ? [] : riepilogoVariantiTecniche(specificheVisibili, specificheTecniche),
       ...(fornitura ? { fornitura_listino: fornitura } : {}),
       // Snapshot scelte assi: salvato sulla riga BOM in modo che modifiche
@@ -609,8 +660,40 @@ export function ListinoPickerDialog({
       colore_esterno: coloriTesti?.esterno ?? null,
       modalita_prezzo: modalita,
     });
-    onOpenChange(false);
+    if (!poiUnAltro) { onOpenChange(false); return; }
+    // «Aggiungi e scegli un altro»: si resta sulla linea, pronti per il prossimo prodotto. Le misure non si portano
+    // dietro (ogni vano ha le sue); colori e vetro ripartono dall'ultima posizione, come sempre.
+    setRiga(null);
+    setLarghezza(""); setAltezza(""); setQuantita("1"); setFormaExtra({});
+    setAmbiente(""); setPrezzoManuale("");
+    setStep("prodotto");
   };
+
+  // Cosa impedisce di aggiungere: lo stesso controllo per «Aggiungi» e «Aggiungi e scegli un altro».
+  const nonSiPuoAggiungere = Boolean(
+            numeriNonValidi
+            || statoColori?.blocca === true
+            || catalogoNonValido
+            || avvisiDisegno.some((a) => a.gravita === "errore")
+            || (richiedeMisure && (!larghezza || !altezza))
+            || !calcolo
+            // Un prodotto di listino senza prezzo di vendita resta a 0€
+            // per costruzione (non perché mancano misure valide): chi
+            // lavora così (es. Infissi e Living) scrive il prezzo a
+            // mano nel BOM dopo, non qui. Vedi listinoSenzaPrezzoDiVendita.
+            || (calcolo.totale <= 0 && !listinoSenzaPrezzoDiVendita(selectedFamily))
+            || calcolo.fuoriRange === true
+            || calcolo.requiresSupplierLine === true
+            || calcolo.missingSupplierLinePricing === true
+            || (!!offertaId && !fornitura)
+            || (!offertaId && selectedFamily?.modalita_prezzo_base === "griglia"
+              && availableSupplierProductLineIds.length > 0
+              && availableSupplierLines.length === 0)
+            // Blocca se ci sono assi obbligatori senza scelta.
+            || axes.some((a) => a.obbligatorio && !selezione[a.codice])
+            || prezzoManualeNonValido
+  );
+  const puoAggiungere = !nonSiPuoAggiungere;
 
   // ─── Testi della testata ─────────────────────────────────────────────────
   const nomeArea = area?.nome ?? tr("Serramenti");
@@ -628,12 +711,13 @@ export function ListinoPickerDialog({
     : vista === "linea" ? tr("Scegli la linea: la ritrovi già scelta nelle variabili del prodotto")
     : vista === "prodotto" ? tr("Scegli il prodotto")
     : vista === "risultati" ? tr("Nome, codice o linea, fra i prodotti dell'area {area}", { area: nomeArea })
-    : articoloDaPrezzare ? tr("Inserisci le misure. Il prezzo va compilato nel listino o nella riga del preventivo.")
+    : articoloDaPrezzare ? tr("Misure, scelte e, se lo sai già, il prezzo: il resto si completa nella riga.")
     : tr("Inserisci le misure: il prezzo è calcolato automaticamente");
   const percorso = vista === "risultati"
     ? tr("Ricerca nell'area {area}", { area: nomeArea })
     : [nomeArea, tipologia?.nome, piuLinee ? linea?.nome : null, vista === "misure" ? selectedFamily?.nome : null]
-      .filter(Boolean)
+      // «Serramenti › Serramenti»: l'area e la tipologia con lo stesso nome si scrivono una volta.
+      .filter((nome, i, tutti) => Boolean(nome) && nome !== tutti[i - 1])
       .join(" › ");
   const testoVuoto = area
     ? tr("Le tipologie dell'area {area} non sono collegate al preventivatore: cerca il prodotto per nome, oppure collegale da Impostazioni → Listino.", { area: nomeArea })
@@ -642,7 +726,7 @@ export function ListinoPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] max-w-[calc(100vw-1rem)] overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
+      <DialogContent className={"max-h-[92dvh] max-w-[calc(100vw-1rem)] overflow-y-auto p-4 sm:p-6 " + (vista === "misure" && anteprimaDisegno ? "sm:max-w-5xl" : "sm:max-w-4xl")}>
         <DialogHeader className="space-y-1.5">
           <DialogTitle className="flex items-center gap-2 text-base">
             {vista !== "tipologia" && (
@@ -765,16 +849,32 @@ export function ListinoPickerDialog({
         )}
 
         {/* ─── PRODOTTI della linea ───────────────────────────────────────── */}
+        {vista === "prodotto" && gruppiProdotti.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Filtra i prodotti")}>
+            {[{ chiave: null as string | null, nome: tr("Tutti"), n: linea?.righe.length ?? 0 }, ...gruppiProdotti].map((g) => (
+              <button
+                key={g.chiave ?? "tutti"}
+                type="button"
+                aria-pressed={gruppoAttivo === g.chiave}
+                onClick={() => setGruppo(g.chiave)}
+                className={"min-h-8 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 " +
+                  (gruppoAttivo === g.chiave ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-orange-300 hover:bg-orange-50")}
+              >
+                {g.nome} <span className={gruppoAttivo === g.chiave ? "text-orange-100" : "text-muted-foreground"}>{g.n}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {vista === "prodotto" && (
-          <div className="max-h-[62dvh] overflow-y-auto sm:max-h-[55vh]">
+          <div className="max-h-[62dvh] overflow-y-auto sm:max-h-[60vh]">
             {!tipologia || !linea || linea.righe.length === 0 ? (
               <EmptyState
                 icon={<Package className="h-10 w-10" />}
                 text={tr("Nessun prodotto in \"{nome}\".", { nome: tipologia?.nome ?? tr("questa tipologia") })}
               />
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {linea.righe.map((r) => (
+              <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3", righeDelGruppo.length > 3 && righeDelGruppo.length !== 6 && "lg:grid-cols-4")}>
+                {righeDelGruppo.map((r) => (
                   <SchedaProdotto key={r.chiave} riga={r} onClick={() => scegliRiga(r, tipologia, linea)} />
                 ))}
               </div>
@@ -809,18 +909,17 @@ export function ListinoPickerDialog({
 
         {/* ─── STEP MISURE + CALCOLO ─────────────────────────────────── */}
         {vista === "misure" && selectedFamily && (
-          <div className={anteprimaDisegno ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]" : ""}>
+          <div className={anteprimaDisegno ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_270px]" : ""}>
           <div className="min-w-0 space-y-3">
-            <Card className="bg-orange-50/30 border-orange-200 p-3">
+            {!articoloDaPrezzare && <Card className="bg-orange-50/30 border-orange-200 p-3">
               <p className="text-[11px] uppercase tracking-wide text-orange-600 font-semibold mb-1">{tr("Listino: {modalita}", { modalita: tr(MODALITA_LABEL[selectedFamily.modalita_prezzo_base ?? "pz"] ?? "") })}</p>
               <p className="text-xs text-orange-900">
-                {articoloDaPrezzare && tr("Prezzo da definire nella riga del preventivo o nel listino. Le misure non determinano un prezzo finché manca la tariffa.")}
                 {!articoloDaPrezzare && selectedFamily.modalita_prezzo_base === "pz" && tr("Prezzo fisso a pezzo. Le misure sono solo descrittive.")}
                 {!articoloDaPrezzare && selectedFamily.modalita_prezzo_base === "mq" && tr("Il prezzo si calcola sui m² → larghezza × altezza × prezzo/m².")}
                 {selectedFamily.modalita_prezzo_base === "griglia" && tr("Listino a griglia: viene letto il prezzo della misura ≥ inserita.")}
                 {selectedFamily.modalita_prezzo_base === "misura_libera" && tr("Prezzo a corpo, misure solo informative.")}
               </p>
-            </Card>
+            </Card>}
 
             <div className="grid grid-cols-12 gap-3">
               <div className={richiedeMisure ? "col-span-12 sm:col-span-4" : "col-span-12 sm:col-span-6"}>
@@ -852,6 +951,26 @@ export function ListinoPickerDialog({
                   className="h-9"
                 />
               </div>
+              {tipo === "principale" && (
+                <div className="col-span-12 sm:col-span-8">
+                  <Label className="text-xs">{tr("Ambiente")} <span className="font-normal text-muted-foreground">· {tr("facoltativo")}</span></Label>
+                  <Input
+                    value={ambiente}
+                    onChange={(e) => setAmbiente(e.target.value)}
+                    list="sr-picker-ambienti"
+                    placeholder={tr("Soggiorno, cucina, camera…")}
+                    className="h-9"
+                  />
+                  <datalist id="sr-picker-ambienti">
+                    {["Soggiorno", "Cucina", "Camera", "Cameretta", "Bagno", "Studio", "Ingresso", "Corridoio", "Scala", "Taverna"].map((a) => <option key={a} value={tr(a)} />)}
+                  </datalist>
+                </div>
+              )}
+              {metriQuadri != null && (
+                <p className={"col-span-12 flex items-end pb-2 text-xs text-muted-foreground " + (tipo === "principale" ? "sm:col-span-4" : "")}>
+                  <span><span className="font-semibold tabular-nums text-slate-800">{metriQuadri.toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²</span> {tr("al pezzo")}{(pezzi ?? 1) > 1 ? <> · <span className="tabular-nums">{(metriQuadri * (pezzi ?? 1)).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²</span> {tr("in tutto")}</> : null}</span>
+                </p>
+              )}
             </div>
 
             {selectedFamily.modalita_prezzo_base === "griglia" && availableSupplierProductLineIds.length > 0 && (
@@ -897,16 +1016,19 @@ export function ListinoPickerDialog({
                 scelto (anche arrivando da una ricerca). Si nasconde da sé se la
                 tipologia non ha schema o se il prodotto non ha valori compilati. */}
             {!offertaId && macroScheda && Object.keys(selectedFamily.custom_field_values ?? {}).length > 0 && (
-              <Card className="bg-slate-50 border-slate-200 p-3">
-                <p className="text-[11px] uppercase tracking-wide text-slate-600 font-semibold mb-2">
-                  {tr("Caratteristiche prodotto")}
-                </p>
-                <DynamicFieldsRenderer
-                  macroId={macroScheda}
-                  values={selectedFamily.custom_field_values ?? {}}
-                  mode="display"
-                />
-              </Card>
+              <DynamicFieldsRenderer
+                macroId={macroScheda}
+                values={selectedFamily.custom_field_values ?? {}}
+                mode="display"
+                intorno={(caratteristiche) => (
+                  <Card className="bg-slate-50 border-slate-200 p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-slate-600 font-semibold mb-2">
+                      {tr("Caratteristiche prodotto")}
+                    </p>
+                    {caratteristiche}
+                  </Card>
+                )}
+              />
             )}
 
             {/* Range disponibile griglia: SEMPRE visibile in modalita' griglia,
@@ -1026,10 +1148,10 @@ export function ListinoPickerDialog({
             {calcolo && !calcolo.fuoriRange && !statoColori?.blocca && !catalogoNonValido && (
               <Card className="border-orange-300 bg-orange-50/50 p-4">
                 <p className="text-[11px] uppercase tracking-wide text-orange-600 font-semibold mb-2 flex items-center gap-1">
-                  <Calculator className="h-3.5 w-3.5" /> {articoloDaPrezzare ? tr("Prezzo da definire") : tr("Calcolo prezzo")}
+                  <Calculator className="h-3.5 w-3.5" /> {articoloDaPrezzare ? tr("Prezzo di vendita") : tr("Calcolo prezzo")}
                 </p>
                 <div className="space-y-1 text-xs">
-                  {calcolo.note && (
+                  {calcolo.note && !articoloDaPrezzare && (
                     <p className="text-[10px] text-muted-foreground italic">{calcolo.note}</p>
                   )}
                   {calcolo.extra_assi !== 0 && (
@@ -1039,7 +1161,33 @@ export function ListinoPickerDialog({
                       </span>
                     </p>
                   )}
-                  {articoloDaPrezzare ? <p className="text-sm text-orange-900">{tr("Aggiungi l’articolo e inserisci il prezzo nella riga del preventivo, oppure completa il listino. Questo articolo non ha ancora una tariffa: non è gratuito.")}</p> : <>
+                  {articoloDaPrezzare ? (
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] sm:items-end">
+                      <div>
+                        <Label htmlFor="sr-picker-prezzo" className="text-xs text-orange-900">{tr("Prezzo a pezzo (€)")} <span className="font-normal text-muted-foreground">· {tr("facoltativo")}</span></Label>
+                        <Input
+                          id="sr-picker-prezzo"
+                          inputMode="decimal"
+                          value={prezzoManuale}
+                          onChange={(e) => setPrezzoManuale(e.target.value)}
+                          placeholder={tr("es. 850")}
+                          aria-invalid={prezzoManualeNonValido}
+                          className={"h-10 bg-white text-base tabular-nums " + (prezzoManualeNonValido ? "border-rose-400" : "")}
+                        />
+                      </div>
+                      {prezzoAMano != null ? (
+                        <p className="text-right text-sm text-orange-900">
+                          {tr("Totale posizione")} <span className="ml-1 text-xl font-bold tabular-nums text-orange-600">€ {(prezzoAMano * calcolo.quantita).toLocaleString(intlCampo(), { minimumFractionDigits: 2, useGrouping: true })}</span>
+                        </p>
+                      ) : (
+                        <p className="text-xs leading-snug text-orange-900">
+                          {prezzoManualeNonValido
+                            ? tr("Scrivi un importo valido, per esempio 850 o 850,50.")
+                            : tr("Questo articolo non ha ancora una tariffa: non è gratuito. Scrivi qui il prezzo, oppure lascialo vuoto e lo metti dopo nella riga.")}
+                        </p>
+                      )}
+                    </div>
+                  ) : <>
                   <div className="border-t border-orange-300 pt-2 mt-2 flex justify-between items-center">
                     <span className="font-bold text-orange-900">{tr("Totale posizione")}</span>
                     <span className="text-xl font-bold text-orange-600 tabular-nums">
@@ -1082,7 +1230,7 @@ export function ListinoPickerDialog({
           {anteprimaDisegno && (
             <aside>
               <div className="sticky top-0">
-                <AnteprimaDisegnoFamiglia disegno={anteprimaDisegno} altezza="h-40" colonna={!isMobile} compatto />
+                <AnteprimaDisegnoFamiglia disegno={anteprimaDisegno} altezza={isMobile ? "h-40" : "h-56"} colonna={!isMobile} compatto />
               </div>
             </aside>
           )}
@@ -1103,32 +1251,16 @@ export function ListinoPickerDialog({
           </div>
           <div className="flex w-full shrink-0 flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
             <Button variant="ghost" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">{tr("Annulla")}</Button>
+            {vista === "misure" && tipo === "principale" && !partenza && (
+              <Button variant="outline" disabled={!puoAggiungere} onClick={() => handleConferma(true)} className="w-full border-orange-300 text-orange-700 hover:bg-orange-50 sm:w-auto">
+                {tr("Aggiungi e scegli un altro")}
+              </Button>
+            )}
             {vista === "misure" && (
               <Button
-                onClick={handleConferma}
+                onClick={() => handleConferma()}
                 className="w-full bg-orange-500 hover:bg-orange-600 sm:w-auto"
-                disabled={
-                  numeriNonValidi
-                  || statoColori?.blocca === true
-                  || catalogoNonValido
-                  || avvisiDisegno.some((a) => a.gravita === "errore")
-                  || (richiedeMisure && (!larghezza || !altezza))
-                  || !calcolo
-                  // Un prodotto di listino senza prezzo di vendita resta a 0€
-                  // per costruzione (non perché mancano misure valide): chi
-                  // lavora così (es. Infissi e Living) scrive il prezzo a
-                  // mano nel BOM dopo, non qui. Vedi listinoSenzaPrezzoDiVendita.
-                  || (calcolo.totale <= 0 && !listinoSenzaPrezzoDiVendita(selectedFamily))
-                  || calcolo.fuoriRange === true
-                  || calcolo.requiresSupplierLine === true
-                  || calcolo.missingSupplierLinePricing === true
-                  || (!!offertaId && !fornitura)
-                  || (!offertaId && selectedFamily?.modalita_prezzo_base === "griglia"
-                    && availableSupplierProductLineIds.length > 0
-                    && availableSupplierLines.length === 0)
-                  // Blocca se ci sono assi obbligatori senza scelta.
-                  || axes.some((a) => a.obbligatorio && !selezione[a.codice])
-                }
+                disabled={!puoAggiungere}
               >
                 {tr(testoConferma)}
               </Button>

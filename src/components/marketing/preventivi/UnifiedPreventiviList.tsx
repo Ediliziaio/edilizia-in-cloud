@@ -66,11 +66,13 @@ import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import {
   mapClassicoStato,
+  statoConFirma,
   mapSerramentiStato,
   mapFotovoltaicoStato,
   mapRistrutturazioneStato,
   type UnifiedStato,
 } from "@/lib/preventivi/statoUnificato";
+import { normalizzaStatoPreventivo } from "../../../../supabase/functions/_shared/statoPreventivo";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTableSelection } from "@/hooks/useTableSelection";
@@ -123,10 +125,23 @@ export interface UnifiedRow {
   commerciale_nome: string | null;
   stato_unif: UnifiedStato;
   stato_raw: string;
+  /** «Perso» perché è passata la validità: si legge «Scaduto», come nella pagina del preventivo. */
+  scaduto?: boolean;
   totale: number | null;
   data: string;
   href: string;
 }
+
+const SCADUTO = { label: "Scaduto", className: "bg-amber-100 text-amber-800 border-amber-200" };
+const targaStato = (r: UnifiedRow) => (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
+
+/** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
+function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
+  const stato_unif = statoConFirma(progetto, firma);
+  return { stato_unif, scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta" };
+}
+
+const FIRME_VUOTE = new Map<string, { status: string; sent_at: string | null }>();
 
 export const TIPO_LABEL: Record<PreventivoTipo, { label: string; className: string; color: string; Icon: React.ComponentType<{ className?: string }> }> = {
   classico:         { label: "Storico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
@@ -384,6 +399,16 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // La bozza classica diventata un progetto di modulo (Bagni da WhatsApp…) la mostra già
       // il progetto: qui comparirebbe una seconda volta come «Classico» (07/12/2026).
       }>).filter((q) => !eRigaDiModulo(q.source) && !nascosti.has(q.id));
+    },
+  });
+
+  // Lo stato dei preventivi di modulo lo dice il loro documento di firma, come nella pagina del preventivo.
+  const { data: firme = FIRME_VUOTE } = useQuery({
+    queryKey: ["unified-prev-firme-moduli", companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const righe = await leggiPagine((from,to)=>supabase.from("quotes").select("source, status, sent_at").eq("company_id", companyId!).like("source", "modulo:%").is("deleted_at", null).order("id").range(from,to));
+      return new Map((righe as Array<{ source: string; status: string; sent_at: string | null }>).map(q => [q.source.slice("modulo:".length), q]));
     },
   });
 
@@ -718,10 +743,12 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         commerciale_id: q.salesperson_id,
         commerciale_nome: q.salesperson_id ? commercialeNameById.get(q.salesperson_id) ?? null : null,
         stato_unif: mapClassicoStato(q.status),
+        scaduto: normalizzaStatoPreventivo(q.status) === "scaduta",
         stato_raw: q.status,
         totale: q.total != null ? Number(q.total) : null,
         data: q.updated_at ?? q.created_at,
-        href: `/azienda/marketing/preventivi/${q.id}`,
+        // Una bozza si apre per lavorarci, come quelle dei moduli: «modifica» la porta nel preventivatore nuovo.
+        href: `/azienda/marketing/preventivi/${q.id}${canEditPreventivi && mapClassicoStato(q.status) === "bozza" ? "/modifica" : ""}`,
       });
     }
     for (const s of serramentiData) {
@@ -736,7 +763,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: s.cliente_email, telefono: s.cliente_telefono,
         commerciale_id: s.consulente_id,
         commerciale_nome: s.consulente_id ? commercialeNameById.get(s.consulente_id) ?? null : null,
-        stato_unif: mapSerramentiStato(s.stato),
+        ...statoModulo(mapSerramentiStato(s.stato), s.stato, firme.get(`sr:${s.id}`)),
         stato_raw: s.stato,
         totale,
         data: s.updated_at ?? s.created_at,
@@ -768,7 +795,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: r.cliente_email, telefono: r.cliente_telefono,
         commerciale_id: r.created_by,
         commerciale_nome: r.created_by ? commercialeNameById.get(r.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(r.stato),
+        ...statoModulo(mapRistrutturazioneStato(r.stato), r.stato, firme.get(`rst:${r.id}`)),
         stato_raw: r.stato,
         totale: r.totale != null ? Number(r.totale) : null,
         data: r.updated_at ?? r.created_at,
@@ -783,7 +810,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: b.cliente_email, telefono: b.cliente_telefono,
         commerciale_id: b.created_by,
         commerciale_nome: b.created_by ? commercialeNameById.get(b.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(b.stato),
+        ...statoModulo(mapRistrutturazioneStato(b.stato), b.stato, firme.get(`bagni:${b.id}`)),
         stato_raw: b.stato,
         totale: b.totale != null ? Number(b.totale) : null,
         data: b.updated_at ?? b.created_at,
@@ -798,7 +825,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: t.cliente_email, telefono: t.cliente_telefono,
         commerciale_id: t.created_by,
         commerciale_nome: t.created_by ? commercialeNameById.get(t.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(t.stato),
+        ...statoModulo(mapRistrutturazioneStato(t.stato), t.stato, firme.get(`tetti:${t.id}`)),
         stato_raw: t.stato,
         totale: t.totale != null ? Number(t.totale) : null,
         data: t.updated_at ?? t.created_at,
@@ -813,7 +840,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: c.cliente_email, telefono: c.cliente_telefono,
         commerciale_id: c.created_by,
         commerciale_nome: c.created_by ? commercialeNameById.get(c.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(c.stato),
+        ...statoModulo(mapRistrutturazioneStato(c.stato), c.stato, firme.get(`clm:${c.id}`)),
         stato_raw: c.stato,
         totale: c.totale != null ? Number(c.totale) : null,
         data: c.updated_at ?? c.created_at,
@@ -828,7 +855,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: e.cliente_email, telefono: e.cliente_telefono,
         commerciale_id: e.created_by,
         commerciale_nome: e.created_by ? commercialeNameById.get(e.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(e.stato),
+        ...statoModulo(mapRistrutturazioneStato(e.stato), e.stato, firme.get(`ele:${e.id}`)),
         stato_raw: e.stato,
         totale: e.totale != null ? Number(e.totale) : null,
         data: e.updated_at ?? e.created_at,
@@ -843,7 +870,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: td.cliente_email, telefono: td.cliente_telefono,
         commerciale_id: td.created_by,
         commerciale_nome: td.created_by ? commercialeNameById.get(td.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(td.stato),
+        ...statoModulo(mapRistrutturazioneStato(td.stato), td.stato, firme.get(`idr:${td.id}`)),
         stato_raw: td.stato,
         totale: td.totale != null ? Number(td.totale) : null,
         data: td.updated_at ?? td.created_at,
@@ -858,7 +885,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: pv.cliente_email, telefono: pv.cliente_telefono,
         commerciale_id: pv.created_by,
         commerciale_nome: pv.created_by ? commercialeNameById.get(pv.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(pv.stato),
+        ...statoModulo(mapRistrutturazioneStato(pv.stato), pv.stato, firme.get(`pav:${pv.id}`)),
         stato_raw: pv.stato,
         totale: pv.totale != null ? Number(pv.totale) : null,
         data: pv.updated_at ?? pv.created_at,
@@ -873,7 +900,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: ps.cliente_email, telefono: ps.cliente_telefono,
         commerciale_id: ps.created_by,
         commerciale_nome: ps.created_by ? commercialeNameById.get(ps.created_by) ?? null : null,
-        stato_unif: mapRistrutturazioneStato(ps.stato),
+        ...statoModulo(mapRistrutturazioneStato(ps.stato), ps.stato, firme.get(`pis:${ps.id}`)),
         stato_raw: ps.stato,
         totale: ps.totale != null ? Number(ps.totale) : null,
         data: ps.updated_at ?? ps.created_at,
@@ -889,6 +916,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         cliente: c.cliente.trim() || "—",
         commerciale_id: null, commerciale_nome: null,
         stato_unif: c.firma ? mapClassicoStato(c.firma.status) : "bozza",
+        scaduto: normalizzaStatoPreventivo(c.firma?.status) === "scaduta",
         stato_raw: c.firma?.status ?? "bozza",
         totale: c.firma?.total != null ? Number(c.firma.total) : c.importo,
         data: c.data,
@@ -896,7 +924,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       });
     }
     return rows;
-  }, [computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
+  }, [canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   const perNominativo = useMemo(() => {
     const gruppi = new Map<string, UnifiedRow[]>();
     for (const r of allRows) {
@@ -1101,7 +1129,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
           tipoCliente: r.clienteTipo ? TIPI_CLIENTE.find(t => t.valore === r.clienteTipo)?.etichetta ?? "" : "",
           fiscale: neutralizeXlsxCell(r.fiscale ?? ""),
           commerciale: neutralizeXlsxCell(r.commerciale_nome ?? ""),
-          stato: STATO_UNIF_LABEL[r.stato_unif].label,
+          stato: targaStato(r).label,
           statoRaw: neutralizeXlsxCell(r.stato_raw),
           totale: r.totale ?? 0,
           data: new Date(r.data),
@@ -1424,7 +1452,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                   </TableRow></TableHeader>
                   <TableBody>{pageRows.map(r => {
                     const tipo = TIPO_LABEL[r.tipo];
-                    const stato = STATO_UNIF_LABEL[r.stato_unif];
+                    const stato = targaStato(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
                     const situazione = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
                     return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
@@ -1465,7 +1493,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
               <div className={cn("lg:hidden divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
                 {pageRows.map((r) => {
                   const tipoCfg = TIPO_LABEL[r.tipo];
-                  const statoCfg = STATO_UNIF_LABEL[r.stato_unif];
+                  const statoCfg = targaStato(r);
                   const senzaCliente = !r.cliente || r.cliente.trim() === "—" || r.cliente.trim() === "-";
                   const coloreStato =
                     r.stato_unif === "vinto" ? "text-emerald-700"
@@ -1543,7 +1571,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
           <div className="max-h-[55vh] divide-y overflow-y-auto">
             {correlatiCliente.map(r => <button key={`${r.tipo}:${r.id}`} type="button" onClick={() => navigate(r.href)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/40">
               <span className="min-w-0 flex-1"><span className="block font-medium">{r.numero} · {tr(TIPO_LABEL[r.tipo].label)}</span><span className="block truncate text-xs text-muted-foreground">{r.titolo || tr("Oggetto non indicato")} · {formatDateSafe(r.data)}</span></span>
-              <Badge variant="outline" className={STATO_UNIF_LABEL[r.stato_unif].className}>{tr(STATO_UNIF_LABEL[r.stato_unif].label)}</Badge>
+              <Badge variant="outline" className={targaStato(r).className}>{tr(targaStato(r).label)}</Badge>
               <span className="whitespace-nowrap text-sm font-medium">{r.totale != null ? formatCurrency(r.totale) : "—"}</span><ChevronRight className="size-4 shrink-0" />
             </button>)}
           </div>

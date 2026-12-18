@@ -1,4 +1,5 @@
 import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * RistrutturazioneWizard — shell a step per creare/modificare un progetto di
@@ -136,6 +137,7 @@ export default function RistrutturazioneWizard() {
   const [statoComputo, setStatoComputo] = useState<StatoSalvataggio | null>(null);
 
   const { data: detail, isLoading, isError, refetch } = useRistrutturazioneProgetto(id);
+  const statoMeta = useStatoPreventivoModulo("rst", detail?.progetto, RST_STATI_LABEL[(detail?.progetto.stato as RstProgetto["stato"]) ?? "bozza"]);
   const upsertMut = useUpsertProgetto();
   const savedModel = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: detail ? leggiModelloPreventivo("ristrutturazione", detail.progetto.modello_snapshot, detail.progetto.company_id) : null, error: null }; }
@@ -433,7 +435,6 @@ export default function RistrutturazioneWizard() {
 
   if (savedModel.error || (isNew && requestedModel && !model)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{tr("Intervento non disponibile")}</h1><p>{savedModel.error ?? tr("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=ristrutturazioni")}>{tr("Scegli un intervento")}</Button></div>;
 
-  const statoMeta = RST_STATI_LABEL[(detail?.progetto.stato as RstProgetto["stato"]) ?? "bozza"];
   const ultimoPasso = currentStepIndex === RST_WIZARD_STEPS.length - 1;
 
   // Lo step Computo dice come sta salvando (il suo autosave è suo): il piede lo riporta.

@@ -63,8 +63,8 @@ describe("la copia di firma di un preventivo di modulo", () => {
   it("dal dettaglio non si modifica, duplica o converte: si apre il preventivo del modulo", () => {
     const dettaglio = leggi("src/pages/azienda/marketing/QuoteDetail.tsx");
     expect(dettaglio).toContain("const rigaDiModulo = eRigaDiModulo(quote.source);");
-    expect(dettaglio).toContain('const puoModificareBozza = quote.status === "bozza" && !rigaDiModulo;');
-    expect(dettaglio).toContain("{puoModificareBozza && (");
+    expect(dettaglio).toContain('const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;');
+    expect(dettaglio).toContain("{puoModificare && (");
     // Converti in Cantiere e Crea commessa: niente per le righe di modulo, e
     // solo per chi può creare commesse (il venditore di serie no, 25/09/2026),
     // e niente se il preventivo ha già la sua commessa (6/10/2026: una commessa sola per preventivo).
