@@ -336,7 +336,7 @@ export function numeraSal(righe: ReadonlyArray<RataModello>): RataModello[] {
 }
 
 /**
- * Le regole del piano intero, le stesse di `salva_modello_pagamento` (migrazione 20291218120000):
+ * Le regole del piano intero, le stesse di `salva_modello_pagamento` (migrazione 20291218181500):
  *  · le percentuali non superano mai 100;
  *  · di sole percentuali, fanno 100 (come prima);
  *  · con rate a misura o un saldo «il resto» e senza importi fissi, devono lasciare qualcosa (< 100);
@@ -421,7 +421,7 @@ function partiUguali(totale: number, n: number): number[] {
 
 /**
  * Dal modello e dal totale IVA inclusa alle rate della commessa (stesso conto di `rate_da_modello`
- * in SQL, migrazione 20291218120000):
+ * in SQL, migrazione 20291218181500):
  *  · una rata in percentuale è la sua quota arrotondata al centesimo; un importo fisso è sé stesso;
  *  · le rate a misura si dividono in parti uguali quello che le rate fisse lasciano, e restano
  *    «da misurare»: è una previsione finché il verbale SAL non dice l'importo;
