@@ -74640,5 +74640,10 @@ const dizionario: Dizionario = {
   "Analizzate le pagine {usate}.": "Ausgewertete Seiten: {usate}.",
   "Analizzate solo in parte: {parziali}.": "Nur teilweise ausgewertet: {parziali}.",
   "Controlla queste pagine sull’originale.": "Prüfe diese Seiten am Original.",
+  "Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.": "Nur lesen: Zum Ändern eine neue Revision öffnen. Die Freigabe in der App ersetzt nicht die Unterschriften auf dem Dokument.",
+  "Il PDF è quello da stampare e firmare. L’archivio completo contiene anche i dati interni: controllalo prima di mandarlo fuori dall’azienda.": "Das PDF ist zum Drucken und Unterschreiben. Das vollständige Archiv enthält auch interne Daten: Prüfe es, bevor du es aus dem Betrieb gibst.",
+  "File conservati ({n})": "Aufbewahrte Dateien ({n})",
+  "Testo del documento": "Text des Dokuments",
+  "Dati usati per compilarlo": "Zum Ausfüllen verwendete Daten",
 };
 export default dizionario;

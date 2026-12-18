@@ -75,12 +75,12 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
     ) : null;
     if (!avvii.pronto) return null;
     if (stato.livello === "da_fare") return (
-      <p data-stato-pos="da_fare" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900">
-        {t("Da fare:")} {t(stato.prossimoPasso ?? "")}
+      <p data-stato-pos="da_fare" className="text-xs text-muted-foreground">
+        <span className="font-medium text-amber-700">{t("Da fare:")}</span> {t(stato.prossimoPasso ?? "")}
       </p>
     );
     if (stato.livello === "a_posto") return (
-      <p data-stato-pos="a_posto" className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
+      <p data-stato-pos="a_posto" className="text-xs font-medium text-emerald-700">
         {t("Firma e verifiche registrate")}
       </p>
     );

@@ -74640,5 +74640,10 @@ const dizionario: Dizionario = {
   "Analizzate le pagine {usate}.": "الصفحات اللي تحللو: {usate}.",
   "Analizzate solo in parte: {parziali}.": "تحللو غير شوية منهم: {parziali}.",
   "Controlla queste pagine sull’originale.": "راقب هاد الصفحات فالأصل.",
+  "Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.": "غير للقراية: باش تبدلو حل مراجعة جديدة. الموافقة فالتطبيق ما كتعوضش التوقيعات على الوثيقة.",
+  "Il PDF è quello da stampare e firmare. L’archivio completo contiene anche i dati interni: controllalo prima di mandarlo fuori dall’azienda.": "PDF هو اللي خاصو يتطبع ويتوقع. الأرشيف الكامل فيه حتى المعطيات الداخلية: راجعو قبل ما تصيفطو برا الشركة.",
+  "File conservati ({n})": "الملفات المحفوظة ({n})",
+  "Testo del documento": "نص الوثيقة",
+  "Dati usati per compilarlo": "المعطيات المستعملة باش تعمر",
 };
 export default dizionario;

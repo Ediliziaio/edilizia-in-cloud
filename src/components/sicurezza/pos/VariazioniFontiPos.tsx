@@ -41,8 +41,8 @@ export function VariazioniFontiPos(p: VariazioniFontiPosProps) {
   const d = q.data;
   if (d.stato === "non_verificabile") return <p className="text-xs text-muted-foreground">{t("Variazioni non confrontabili: manca una fonte conservata all’emissione.")}</p>;
   if (d.stato === "nessuna_variazione") return <p className="text-xs text-muted-foreground">{t("Nessuna variazione nelle fonti confrontate con l’emissione rev. {n}.",{n:d.revisione_base ?? 0})} {t("Il controllo non sostituisce il riesame tecnico del POS.")}</p>;
-  return <details className="rounded-md border border-amber-300 bg-amber-50/50 p-3 text-sm">
-    <summary className="cursor-pointer font-medium">{t("Dati del cantiere da riesaminare ({n})",{n:d.voci.length})}</summary>
+  return <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+    <summary className="cursor-pointer font-semibold">{t("Dati del cantiere da riesaminare ({n})",{n:d.voci.length})}</summary>
     <p className="mt-2 text-muted-foreground">{t("Confronto con le fonti conservate all’emissione rev. {n}. Il POS non è stato modificato.",{n:d.revisione_base ?? 0})}</p>
     <ul className="my-2 list-disc space-y-1 pl-5">{d.voci.map(v => <li key={v.id}>{t(v.titolo)} <span className="text-muted-foreground">· {v.sezioni.map(s => t(s)).join(", ")}</span></li>)}</ul>
     <p className="text-xs text-muted-foreground">{t("Il controllo riguarda anagrafiche, organico, formazione, mezzi, imprese, fasi e riferimento PSC; non certifica la validità di tutti gli allegati.")}</p>

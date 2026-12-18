@@ -74922,5 +74922,10 @@ const dizionario: Dizionario = {
   "Analizzate le pagine {usate}.": "Faqet e analizuara: {usate}.",
   "Analizzate solo in parte: {parziali}.": "Të analizuara vetëm pjesërisht: {parziali}.",
   "Controlla queste pagine sull’originale.": "Kontrollo këto faqe në origjinal.",
+  "Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.": "Vetëm për lexim: për ta ndryshuar hap një rishikim të ri. Miratimi në aplikacion nuk zëvendëson nënshkrimet në dokument.",
+  "Il PDF è quello da stampare e firmare. L’archivio completo contiene anche i dati interni: controllalo prima di mandarlo fuori dall’azienda.": "PDF-ja është ajo për t'u printuar dhe nënshkruar. Arkivi i plotë përmban edhe të dhëna të brendshme: kontrolloje para se ta dërgosh jashtë firmës.",
+  "File conservati ({n})": "Skedarë të ruajtur ({n})",
+  "Testo del documento": "Teksti i dokumentit",
+  "Dati usati per compilarlo": "Të dhënat e përdorura për plotësimin",
 };
 export default dizionario;

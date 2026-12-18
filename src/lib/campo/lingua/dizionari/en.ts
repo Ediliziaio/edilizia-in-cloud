@@ -74640,5 +74640,10 @@ const dizionario: Dizionario = {
   "Analizzate le pagine {usate}.": "Pages analysed: {usate}.",
   "Analizzate solo in parte: {parziali}.": "Only partly analysed: {parziali}.",
   "Controlla queste pagine sull’originale.": "Check these pages on the original.",
+  "Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.": "Read-only: to change it, open a new revision. Approval in the app does not replace the signatures on the document.",
+  "Il PDF è quello da stampare e firmare. L’archivio completo contiene anche i dati interni: controllalo prima di mandarlo fuori dall’azienda.": "The PDF is the one to print and sign. The full archive also contains internal data: check it before sending it outside the company.",
+  "File conservati ({n})": "Stored files ({n})",
+  "Testo del documento": "Document text",
+  "Dati usati per compilarlo": "Data used to fill it in",
 };
 export default dizionario;

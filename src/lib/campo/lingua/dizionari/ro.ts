@@ -74942,5 +74942,10 @@ const dizionario: Dizionario = {
   "Analizzate le pagine {usate}.": "Pagini analizate: {usate}.",
   "Analizzate solo in parte: {parziali}.": "Analizate doar parțial: {parziali}.",
   "Controlla queste pagine sull’originale.": "Verifică aceste pagini pe original.",
+  "Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.": "Doar citire: pentru a-l modifica, deschide o nouă revizie. Aprobarea în aplicație nu înlocuiește semnăturile de pe document.",
+  "Il PDF è quello da stampare e firmare. L’archivio completo contiene anche i dati interni: controllalo prima di mandarlo fuori dall’azienda.": "PDF-ul este cel de tipărit și semnat. Arhiva completă conține și date interne: verific-o înainte de a o trimite în afara firmei.",
+  "File conservati ({n})": "Fișiere păstrate ({n})",
+  "Testo del documento": "Textul documentului",
+  "Dati usati per compilarlo": "Datele folosite la completare",
 };
 export default dizionario;

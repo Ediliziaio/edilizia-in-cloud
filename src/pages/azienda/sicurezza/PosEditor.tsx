@@ -485,6 +485,9 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   // Un esito negativo registrato è sempre negativo, qualunque cosa dica oggi il POS sul PSC.
   const verificaNegativa = statoCommessa.esitoNegativo;
   const prossimo = statoCommessa.prossimoPasso;
+  // Da approvato conta il passo dell'iter, in bozza la prossima voce da compilare.
+  const passoTestata = approvato ? (avvioQuery.isError && !verificaNegativa ? erroreAvvio : prossimo)
+    : vociGuida[indiceGuida >= 0 ? indiceGuida : 0]?.testo ?? null;
   const statoTesto = approvato ? (verificaNegativa ? tr("Approvato, verifica negativa") : prossimo ? tr("PDF approvato · iter da completare") : tr("Iter registrato"))
     : verificaNegativa ? tr("Bozza, verifica negativa") : tr("Bozza");
   // Rosso con un esito negativo, giallo se resta un passo da fare, verde solo quando firma e verifiche sono registrate.
@@ -569,7 +572,10 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
 
         <div className="mt-3 space-y-1.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-            <span className="min-w-0 text-muted-foreground">{vociGuida.length ? <>{tr("Prossimo passo")}: {vociGuida[indiceGuida >= 0 ? indiceGuida : 0]?.testo}</> : tr("Controlli completati")}</span>
+            {/* Un avviso solo: prima lo stesso passo usciva qui, sotto Avvio sicurezza e in una riga gialla a parte. */}
+            <span className="min-w-0 text-muted-foreground">{passoTestata ? <>{tr("Prossimo passo")}: <span className={approvato && verificaNegativa ? "font-medium text-red-700" : "text-foreground"}>{tr(passoTestata)}</span>
+              {approvato && <> <button type="button" className="ml-1 font-medium text-primary underline-offset-2 hover:underline"
+                onClick={() => vocePsc ? vaiAVoce(vocePsc) : vaiASezione("iter")}>{tr("Vai")}</button></>}</> : tr("Controlli completati")}</span>
             <button type="button" aria-label={guidaAttiva ? tr("Elenco") : tr("Vedi cosa manca")} className="shrink-0 font-medium underline-offset-2 hover:underline"
               onClick={() => setMancantiServer(vociGuida)}>
               {vociGuida.length ? tr(vociGuida.length === 1 ? "{n} voce da completare" : "{n} voci da completare", { n: vociGuida.length }) : tr("Tutti presenti")}
@@ -578,8 +584,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
         </div>
 
         {approvato && (
-          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 max-sm:hidden">
-            {tr("Il POS approvato si legge soltanto. Per cambiarlo apri una nuova revisione: torna in bozza e va riapprovato. L'approvazione nell'app non sostituisce le firme sul documento.")}
+          <p className="mt-2 text-xs text-muted-foreground max-sm:hidden">
+            {tr("Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.")}
           </p>
         )}
         {!puoScrivere && <p className="mt-3 text-xs text-muted-foreground">{tr("Sei in sola lettura.")}</p>}
@@ -639,15 +645,12 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           }
           if (riferimento) vaiASezione("psc");
         } : undefined} />
-      {(erroreAvvio || (approvato && prossimo)) && <p className={`rounded-lg border p-3 text-sm ${approvato && verificaNegativa ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
-        {tr((approvato && (verificaNegativa || !avvioQuery.isError) ? prossimo : erroreAvvio) ?? "")}
-      </p>}
 
       {avvisi.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
           <ul className="flex-1 space-y-0.5">{avvisi.map((a) => <li key={a}>{a}</li>)}</ul>
-          <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-amber-100"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
       )}
 

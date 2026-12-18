@@ -697,6 +697,19 @@ describe("approvato ma con una verifica negativa", () => {
   });
 });
 
+describe("testata del POS approvato", () => {
+  it("il passo da fare si legge una volta sola, e «Vai» apre le impostazioni del PSC", () => {
+    stato.sceltaPscDaConfermare = true;
+    stato.pos = riga(esempioPdfPos().contenuto, "approvato");
+    mostra();
+    expect(screen.getAllByText("Conferma l’applicabilità del PSC in Avvio sicurezza.")).toHaveLength(1);
+    const impostazioni = document.getElementById("pos-impostazioni-psc")!;
+    expect(impostazioni).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Vai" }));
+    expect(impostazioni).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
 describe("invio del POS a chi lo deve verificare", () => {
   it("il subappaltatore invia all’affidataria e può registrare il riscontro del CSE", () => {
     const c = esempioPdfPos().contenuto;

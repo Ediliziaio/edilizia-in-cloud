@@ -904,12 +904,12 @@ export function SezionePsc({ d, modifica, ro, mancanti, companyId, orderId, lett
         </div>
       )}
       {p.psc_presente && !p.richieste && d.versione_risposta_psc === 1 && (confermaValida ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <p className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{tr("{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.", { nome: p.conferma_nessuna!.nome, data: dataConferma })}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 p-3 text-sm">
+          <p className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{tr("{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.", { nome: p.conferma_nessuna!.nome, data: dataConferma })}</p>
           {!ro && <Button type="button" size="sm" variant="outline" onClick={() => modifica((x) => { delete x.procedure_psc.conferma_nessuna; })}>{tr("Togli la conferma")}</Button>}
         </div>
       ) : (
-        <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
           <p>{p.conferma_nessuna
             ? tr("La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.")
             : puntiLetti

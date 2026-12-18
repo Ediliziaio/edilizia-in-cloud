@@ -78,7 +78,7 @@ describe("elenco POS: bollino dallo stato unico", () => {
     apri();
     expect(bollini()[0]).toHaveAttribute("data-stato-pos", "da_fare");
     expect(bollini()[0]).toHaveTextContent("Da fare: Allinea il POS alla revisione vigente del PSC e riesamina le procedure.");
-    expect(bollini()[0].className).toMatch(/amber/);
+    expect(screen.getByText("Da fare:").className).toMatch(/amber/);
     expect(screen.queryByText("Firma e verifiche registrate")).not.toBeInTheDocument();
   });
 
