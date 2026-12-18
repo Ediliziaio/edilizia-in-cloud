@@ -74947,5 +74947,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "Fișiere păstrate ({n})",
   "Testo del documento": "Textul documentului",
   "Dati usati per compilarlo": "Datele folosite la completare",
+  "Per questo cantiere è previsto il PSC?": "Pentru acest șantier este prevăzut PSC?",
+  "Sì, è previsto": "Da, este prevăzut",
+  "Lavorano più imprese, anche in momenti diversi.": "Lucrează mai multe firme, chiar și în perioade diferite.",
+  "No, non è previsto": "Nu, nu este prevăzut",
+  "Lavora una sola impresa.": "Lucrează o singură firmă.",
+  "Rimetti da valutare": "Pune din nou de evaluat",
+  "Scrivi perché: serve per salvare la decisione": "Scrie de ce: este necesar pentru a salva decizia",
 };
 export default dizionario;

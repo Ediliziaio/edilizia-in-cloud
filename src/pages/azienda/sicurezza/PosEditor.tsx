@@ -571,7 +571,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
         </div>
 
         <div className="mt-3 space-y-1.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
             {/* Un avviso solo: prima lo stesso passo usciva qui, sotto Avvio sicurezza e in una riga gialla a parte. */}
             <span className="min-w-0 text-muted-foreground">{passoTestata ? <>{tr("Prossimo passo")}: <span className={approvato && verificaNegativa ? "font-medium text-red-700" : "text-foreground"}>{tr(passoTestata)}</span>
               {approvato && <> <button type="button" className="ml-1 font-medium text-primary underline-offset-2 hover:underline"
@@ -622,29 +622,33 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           <Button size="sm" variant="outline" onClick={() => setAggiornaAperto(true)}>{tr("Rileggi le fonti")}</Button>
         </div>
       )}
-      <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
-        puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
-        onRiesamina={descrizione => {
-          if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
-          else setAggiornaAperto(true);
-        }} />
-      <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
-        idImpostazioni="pos-impostazioni-psc"
-        vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
-        usaNelPos={!ro ? (riferimento) => {
-          if (bozza.procedure_psc.psc_presente !== !!riferimento || !stessoRiferimentoPsc(bozza.procedure_psc.documento, riferimento)) {
-            modifica((x) => {
-              x.versione_psc = 1;
-              x.procedure_psc.psc_presente = !!riferimento;
-              if (riferimento) x.procedure_psc.documento = riferimento;
-              else {
-                delete x.procedure_psc.documento;
-                x.procedure_psc.richieste = false;
-              }
-            });
-          }
-          if (riferimento) vaiASezione("psc");
-        } : undefined} />
+      {/* Un pannello solo: cosa è cambiato, la decisione sul PSC e i PDF emessi. */}
+      <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
+          puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
+          onRiesamina={descrizione => {
+            if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
+            else setAggiornaAperto(true);
+          }} />
+        <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
+          idImpostazioni="pos-impostazioni-psc" nelPannello
+          vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
+          usaNelPos={!ro ? (riferimento) => {
+            if (bozza.procedure_psc.psc_presente !== !!riferimento || !stessoRiferimentoPsc(bozza.procedure_psc.documento, riferimento)) {
+              modifica((x) => {
+                x.versione_psc = 1;
+                x.procedure_psc.psc_presente = !!riferimento;
+                if (riferimento) x.procedure_psc.documento = riferimento;
+                else {
+                  delete x.procedure_psc.documento;
+                  x.procedure_psc.richieste = false;
+                }
+              });
+            }
+            if (riferimento) vaiASezione("psc");
+          } : undefined} />
+        <EmissioniPos key={`${companyId}:${pos.id}`} companyId={companyId||pos.company_id} posId={pos.id} approvato={approvato}/>
+      </div>
 
       {avvisi.length > 0 && (
         <div className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
@@ -653,8 +657,6 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
       )}
-
-      <EmissioniPos key={`${companyId}:${pos.id}`} companyId={companyId||pos.company_id} posId={pos.id} approvato={approvato}/>
 
       <div className={`grid gap-4 ${anteprimaAffiancata ? "grid-cols-[minmax(0,1fr)_minmax(340px,40%)]" : "lg:grid-cols-[200px_minmax(0,1fr)]"}`}>
         <div className={anteprimaAffiancata ? "hidden" : "contents"}>

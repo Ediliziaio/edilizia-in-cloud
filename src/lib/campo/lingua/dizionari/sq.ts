@@ -74927,5 +74927,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "Skedarë të ruajtur ({n})",
   "Testo del documento": "Teksti i dokumentit",
   "Dati usati per compilarlo": "Të dhënat e përdorura për plotësimin",
+  "Per questo cantiere è previsto il PSC?": "A parashikohet PSC për këtë kantier?",
+  "Sì, è previsto": "Po, parashikohet",
+  "Lavorano più imprese, anche in momenti diversi.": "Punojnë disa firma, edhe në kohë të ndryshme.",
+  "No, non è previsto": "Jo, nuk parashikohet",
+  "Lavora una sola impresa.": "Punon vetëm një firmë.",
+  "Rimetti da valutare": "Ktheje për t'u vlerësuar",
+  "Scrivi perché: serve per salvare la decisione": "Shkruaj pse: duhet për të ruajtur vendimin",
 };
 export default dizionario;

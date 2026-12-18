@@ -74645,5 +74645,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "Stored files ({n})",
   "Testo del documento": "Document text",
   "Dati usati per compilarlo": "Data used to fill it in",
+  "Per questo cantiere è previsto il PSC?": "Is a PSC required for this site?",
+  "Sì, è previsto": "Yes, it is required",
+  "Lavorano più imprese, anche in momenti diversi.": "Several companies work there, even at different times.",
+  "No, non è previsto": "No, it is not required",
+  "Lavora una sola impresa.": "Only one company works there.",
+  "Rimetti da valutare": "Set back to undecided",
+  "Scrivi perché: serve per salvare la decisione": "Write why: it is needed to save the decision",
 };
 export default dizionario;

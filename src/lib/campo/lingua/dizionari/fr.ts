@@ -74645,5 +74645,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "Fichiers conservés ({n})",
   "Testo del documento": "Texte du document",
   "Dati usati per compilarlo": "Données utilisées pour le remplir",
+  "Per questo cantiere è previsto il PSC?": "Un PSC est-il prévu pour ce chantier ?",
+  "Sì, è previsto": "Oui, il est prévu",
+  "Lavorano più imprese, anche in momenti diversi.": "Plusieurs entreprises y travaillent, même à des moments différents.",
+  "No, non è previsto": "Non, il n'est pas prévu",
+  "Lavora una sola impresa.": "Une seule entreprise y travaille.",
+  "Rimetti da valutare": "Remettre à évaluer",
+  "Scrivi perché: serve per salvare la decisione": "Écris pourquoi : c'est nécessaire pour enregistrer la décision",
 };
 export default dizionario;

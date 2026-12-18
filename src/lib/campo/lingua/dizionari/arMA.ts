@@ -74645,5 +74645,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "الملفات المحفوظة ({n})",
   "Testo del documento": "نص الوثيقة",
   "Dati usati per compilarlo": "المعطيات المستعملة باش تعمر",
+  "Per questo cantiere è previsto il PSC?": "واش هاد الورش خاصو PSC؟",
+  "Sì, è previsto": "إيه، خاصو",
+  "Lavorano più imprese, anche in momenti diversi.": "خدامين فيه بزاف ديال الشركات، حتى فأوقات مختلفة.",
+  "No, non è previsto": "لا، ما خاصوش",
+  "Lavora una sola impresa.": "خدامة فيه غير شركة وحدة.",
+  "Rimetti da valutare": "رجعو باش يتقرر من بعد",
+  "Scrivi perché: serve per salvare la decisione": "كتب علاش: ضروري باش تسجل القرار",
 };
 export default dizionario;

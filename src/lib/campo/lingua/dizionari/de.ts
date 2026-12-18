@@ -74645,5 +74645,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "Aufbewahrte Dateien ({n})",
   "Testo del documento": "Text des Dokuments",
   "Dati usati per compilarlo": "Zum Ausfüllen verwendete Daten",
+  "Per questo cantiere è previsto il PSC?": "Ist für diese Baustelle ein PSC vorgesehen?",
+  "Sì, è previsto": "Ja, vorgesehen",
+  "Lavorano più imprese, anche in momenti diversi.": "Mehrere Firmen arbeiten dort, auch zu verschiedenen Zeiten.",
+  "No, non è previsto": "Nein, nicht vorgesehen",
+  "Lavora una sola impresa.": "Nur eine Firma arbeitet dort.",
+  "Rimetti da valutare": "Wieder als offen markieren",
+  "Scrivi perché: serve per salvare la decisione": "Grund angeben: nötig, um die Entscheidung zu speichern",
 };
 export default dizionario;

@@ -74645,5 +74645,12 @@ const dizionario: Dizionario = {
   "File conservati ({n})": "الملفات المحفوظة ({n})",
   "Testo del documento": "نص المستند",
   "Dati usati per compilarlo": "البيانات المستخدمة في تعبئته",
+  "Per questo cantiere è previsto il PSC?": "هل الموقع ده محتاج PSC؟",
+  "Sì, è previsto": "أيوه، محتاج",
+  "Lavorano più imprese, anche in momenti diversi.": "فيه أكتر من شركة شغالة، حتى لو في أوقات مختلفة.",
+  "No, non è previsto": "لأ، مش محتاج",
+  "Lavora una sola impresa.": "فيه شركة واحدة بس شغالة.",
+  "Rimetti da valutare": "رجّعه لسه هيتقيّم",
+  "Scrivi perché: serve per salvare la decisione": "اكتب السبب: لازم عشان تحفظ القرار",
 };
 export default dizionario;
