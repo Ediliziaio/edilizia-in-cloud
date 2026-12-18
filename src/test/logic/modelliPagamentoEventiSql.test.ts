@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { EVENTI_MODELLO } from "@/lib/orders/modelliPagamento";
 import { EVENTI_RATA } from "@/lib/orders/rateEventi";
 
-const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20291218120000_modelli_pagamento_importi_e_sal.sql"), "utf8").replace(/--.*$/gm, "");
+const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20291218181500_modelli_pagamento_importi_e_sal.sql"), "utf8").replace(/--.*$/gm, "");
 const elencoTra = (testo: string, inizio: string): string[] => {
   const da = testo.indexOf(inizio) + inizio.length;
   const a = testo.indexOf(")", da);

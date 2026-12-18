@@ -29,7 +29,7 @@ fuori solo «stato della commessa», che dipende da uno stato scelto sulla singo
 ## Le regole del piano
 
 Uguali nel codice (`controllaPiano`, `src/lib/orders/modelliPagamento.ts`) e nel database
-(`salva_modello_pagamento`, migrazione `20291218120000`):
+(`salva_modello_pagamento`, migrazione `20291218181500`):
 
 - le percentuali non superano mai 100;
 - un modello di sole percentuali fa 100, come prima: i modelli esistenti non cambiano;
