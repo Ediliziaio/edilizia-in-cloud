@@ -74617,5 +74617,20 @@ const dizionario: Dizionario = {
   "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Zu sagen, dass der PSC keine Verfahren verlangt, ist eine Erklärung: Sie muss mit deinem Namen bestätigt werden, und im Dokument steht, wer sie wann abgegeben hat.",
   "Confermo: il PSC non chiede procedure di dettaglio": "Ich bestätige: Der PSC verlangt keine Detailverfahren",
   "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Allgemeine Antwort: Schreibe, was ihr auf dieser Baustelle macht (wer, wann, wo, womit).",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Status gegenüber dem Auftrag nicht verfügbar.",
+  "Da fare:": "Zu erledigen:",
+  "Firma e verifiche registrate": "Unterschrift und Prüfungen erfasst",
+  "Stato rispetto alla commessa": "Status gegenüber dem Auftrag",
+  "Bozza, verifica negativa": "Entwurf, Prüfung negativ",
+  "Completa e approva la bozza.": "Entwurf vervollständigen und genehmigen.",
+  "Verifica negativa. Prepara una revisione.": "Prüfung negativ. Bereite eine Revision vor.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Bestätige in Start Sicherheit, ob der PSC anwendbar ist.",
+  "Allinea il POS alla decisione PSC della commessa.": "Gleiche den POS an die PSC-Entscheidung des Auftrags an.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Verknüpfe den gültigen PSC in Start Sicherheit.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Gleiche den POS an die gültige PSC-Revision an und prüfe die Verfahren erneut.",
+  "Registra la firma effettiva del datore di lavoro.": "Erfasse die tatsächliche Unterschrift des Arbeitgebers.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Empfang und Ergebnis des beauftragten Unternehmens vervollständigen.",
+  "Completa ricezione ed esito del CSE.": "Empfang und Ergebnis des CSE vervollständigen.",
 };
 export default dizionario;

@@ -13,7 +13,7 @@ import { inserisciTestiLavorazione, stessaLavorazionePos } from "@/lib/sicurezza
 import { useAnteprimaPos } from "@/hooks/useAnteprimaPos";
 import { AnnullaPdf, AnnunciaFasePdf } from "@/components/sicurezza/pos/PosPdfStato";
 import { etichettaFasePdf } from "@/lib/sicurezza/posPdfErrori";
-import { errorePscAvvio, prossimoPassoPos, verificaIterNegativa } from "@/lib/sicurezza/posIter";
+import { errorePscAvvio, statoPosCommessa } from "@/lib/sicurezza/posIter";
 import { useAvvioSicurezza } from "@/hooks/useAvvioSicurezza";
 import { AvvioSicurezzaPos } from "@/components/sicurezza/AvvioSicurezzaPos";
 import { stessaFontePsc, stessoRiferimentoPsc } from "../../../../supabase/functions/_shared/posPsc";
@@ -454,7 +454,9 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
 
   const titoloCommessa = [pos.commessa?.order_code, pos.commessa?.description].filter(Boolean).join(" — ") || tr("Commessa");
   const subappalto = bozza.impresa.ruolo === "esecutrice_subappalto";
-  const conCse = avvio?.stato === "previsto" || bozza.procedure_psc.psc_presente;
+  // Lo stato unico del POS rispetto alla commessa: lo stesso che leggono l'elenco dei POS e la scheda commessa.
+  const statoCommessa = statoPosCommessa({ status: pos.status, contenuto: bozza, iter }, avvio);
+  const conCse = statoCommessa.verificaCse;
   // L'invio del POS parte dal PDF approvato della revisione corrente; il CSE della commessa precompila il destinatario.
   const emissioni = useEmissioniPos(companyId || pos.company_id, pos.id, approvato && puoScrivere);
   const emissioneCorrente = emissioni.data?.find((e) => e.stato === "completa" && e.revisione === pos.revisione) ?? null;
@@ -480,9 +482,16 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
       disabilitato={sporco || iterSporco || salva.isPending} onInviato={(t, q) => void registraInvio(t, q)} />
   );
   // Art. 101 c. 3: con una verifica negativa i lavori non possono iniziare, anche se il POS è approvato nell'app.
-  const verificaNegativa = verificaIterNegativa(bozza, iter);
-  const prossimo = prossimoPassoPos({ status: pos.status, contenuto: bozza, iter }, avvio);
-  const statoTesto = approvato ? (verificaNegativa ? tr("Approvato, verifica negativa") : prossimo ? tr("PDF approvato · iter da completare") : tr("Iter registrato")) : tr("Bozza");
+  // Un esito negativo registrato è sempre negativo, qualunque cosa dica oggi il POS sul PSC.
+  const verificaNegativa = statoCommessa.esitoNegativo;
+  const prossimo = statoCommessa.prossimoPasso;
+  const statoTesto = approvato ? (verificaNegativa ? tr("Approvato, verifica negativa") : prossimo ? tr("PDF approvato · iter da completare") : tr("Iter registrato"))
+    : verificaNegativa ? tr("Bozza, verifica negativa") : tr("Bozza");
+  // Rosso con un esito negativo, giallo se resta un passo da fare, verde solo quando firma e verifiche sono registrate.
+  const coloreStato = verificaNegativa ? "border-red-200 bg-red-50 text-red-700 max-sm:text-red-700"
+    : !approvato ? "border-slate-200 bg-slate-50 max-sm:text-amber-700"
+    : prossimo ? "border-amber-200 bg-amber-50 text-amber-800 max-sm:text-amber-800"
+    : "border-emerald-200 bg-emerald-50 text-emerald-700 max-sm:text-emerald-700";
   const baseProps = { d: bozza, modifica, ro };
   const azioneApprovazione = approva.isPending ? etichettaFasePdf(approva.fase) ?? tr("Approvazione…") : tr("Approva e prepara PDF");
   const anteprimaBozza = anteprimaAperta && !approvato && (
@@ -506,7 +515,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
                 da telefono non si vedeva né bozza/approvato né la revisione. Un solo elemento per breakpoint: niente testi doppi. */}
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <h1 aria-label={tr("Piano Operativo di Sicurezza")} className="text-lg font-bold sm:text-xl max-sm:leading-tight"><span aria-hidden="true" className="max-sm:hidden">{tr("Piano Operativo di Sicurezza")}</span><span aria-hidden="true" className="sm:hidden">POS</span></h1>
-              <Badge variant="outline" className={`${approvato ? (verificaNegativa ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700") : "border-slate-200 bg-slate-50"} max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs ${approvato ? (verificaNegativa ? "max-sm:text-red-700" : "max-sm:text-emerald-700") : "max-sm:text-amber-700"}`}>
+              <Badge variant="outline" className={`${coloreStato} max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs`}>
                 {statoTesto}
               </Badge>
               <Badge variant="outline" className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs max-sm:font-semibold max-sm:text-muted-foreground max-sm:before:mr-2 max-sm:before:content-['·']">{tr("Rev. {revisione}", { revisione: pos.revisione })}</Badge>
@@ -630,8 +639,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           }
           if (riferimento) vaiASezione("psc");
         } : undefined} />
-      {(erroreAvvio || (approvato && prossimo)) && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-        {erroreAvvio || prossimo}
+      {(erroreAvvio || (approvato && prossimo)) && <p className={`rounded-lg border p-3 text-sm ${approvato && verificaNegativa ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+        {tr((approvato && (verificaNegativa || !avvioQuery.isError) ? prossimo : erroreAvvio) ?? "")}
       </p>}
 
       {avvisi.length > 0 && (
@@ -697,11 +706,11 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
                 <CopiaFirmataSezione companyId={companyId || pos.company_id} posId={pos.id} revisione={pos.revisione} emissioneId={emissioneCorrente?.id ?? null} puoCaricare={puoScrivere}
                   onCaricata={(data) => { if (data && !iter.firma_datore_il) modificaIter((x) => ({ ...x, firma_datore_il: data })); }} />
               )}
-              {subappalto && (
+              {statoCommessa.verificaAffidataria && (
                 <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
                     <h3 className="text-sm font-semibold">{tr("Impresa affidataria:")} {bozza.impresa.subappalto_a || tr("da indicare")}</h3>
-                    {approvato && puoScrivere && !erroreAvvio && invio("affidataria")}
+                    {approvato && subappalto && puoScrivere && !erroreAvvio && invio("affidataria")}
                   </div>
                   <Campo id="iter-aff-inv" label={tr("Consegnato il")} type="date" value={iter.affidataria_inviato_il ?? ""} readOnly={!puoScrivere || approva.isPending}
                     onChange={(v) => modificaIter((x) => ({ ...x, affidataria_inviato_il: v || null }))} />

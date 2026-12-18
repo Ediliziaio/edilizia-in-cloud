@@ -74617,5 +74617,20 @@ const dizionario: Dizionario = {
   "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Saying that the PSC requires no procedures is a declaration: it must be confirmed with your name, and the document shows who made it and when.",
   "Confermo: il PSC non chiede procedure di dettaglio": "I confirm: the PSC requires no detailed procedures",
   "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Generic answer: write what you do on this site (who, when, where, with what).",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Status against the job not available.",
+  "Da fare:": "To do:",
+  "Firma e verifiche registrate": "Signature and checks recorded",
+  "Stato rispetto alla commessa": "Status against the job",
+  "Bozza, verifica negativa": "Draft, check failed",
+  "Completa e approva la bozza.": "Complete and approve the draft.",
+  "Verifica negativa. Prepara una revisione.": "Check failed. Prepare a new revision.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Confirm whether the PSC applies in Safety start-up.",
+  "Allinea il POS alla decisione PSC della commessa.": "Align the POS with the job's PSC decision.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Link the current PSC in Safety start-up.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Align the POS with the current PSC revision and review the procedures.",
+  "Registra la firma effettiva del datore di lavoro.": "Record the actual signature of the employer.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Complete receipt and outcome from the main contractor.",
+  "Completa ricezione ed esito del CSE.": "Complete receipt and outcome from the CSE.",
 };
 export default dizionario;

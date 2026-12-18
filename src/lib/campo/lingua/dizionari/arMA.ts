@@ -74617,5 +74617,20 @@ const dizionario: Dizionario = {
   "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "باش تقول بلي PSC ما كيطلبش إجراءات هادي تصريح: خاصها تتأكد بسميتك، وفالوثيقة كيبان شكون دارها وإمتى.",
   "Confermo: il PSC non chiede procedure di dettaglio": "كنأكد: PSC ما كيطلبش إجراءات تفصيلية",
   "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "جواب عام: كتب شنو كديرو فهاد الورش (شكون، إمتى، فين، وباش).",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "الحالة مقارنة مع الكوميسا ماكايناش.",
+  "Da fare:": "خاصو يتدار:",
+  "Firma e verifiche registrate": "التوقيع والتحققات مسجّلين",
+  "Stato rispetto alla commessa": "الحالة مقارنة مع الكوميسا",
+  "Bozza, verifica negativa": "مسودة، التحقق سلبي",
+  "Completa e approva la bozza.": "كمّل المسودة ووافق عليها.",
+  "Verifica negativa. Prepara una revisione.": "التحقق سلبي. وجّد مراجعة جديدة.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "أكّد واش PSC كيتطبّق ف انطلاق السلامة.",
+  "Allinea il POS alla decisione PSC della commessa.": "طابق POS مع القرار ديال PSC ديال الكوميسا.",
+  "Collega il PSC vigente in Avvio sicurezza.": "ربط PSC الساري ف انطلاق السلامة.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "طابق POS مع المراجعة السارية ديال PSC وعاود شوف الإجراءات.",
+  "Registra la firma effettiva del datore di lavoro.": "سجّل التوقيع الفعلي ديال المشغّل.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "كمّل التوصل والنتيجة ديال الشركة المكلفة.",
+  "Completa ricezione ed esito del CSE.": "كمّل التوصل والنتيجة ديال CSE.",
 };
 export default dizionario;

@@ -74899,5 +74899,20 @@ const dizionario: Dizionario = {
   "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Të thuash se PSC-ja nuk kërkon procedura është një deklaratë: duhet konfirmuar me emrin tënd, dhe në dokument shfaqet kush e bëri dhe kur.",
   "Confermo: il PSC non chiede procedure di dettaglio": "Konfirmoj: PSC-ja nuk kërkon procedura të hollësishme",
   "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Përgjigje e përgjithshme: shkruaj çfarë bëni në këtë kantier (kush, kur, ku, me çfarë).",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Gjendja kundrejt porosisë së punës nuk është e disponueshme.",
+  "Da fare:": "Për t’u bërë:",
+  "Firma e verifiche registrate": "Nënshkrimi dhe verifikimet u regjistruan",
+  "Stato rispetto alla commessa": "Gjendja kundrejt porosisë së punës",
+  "Bozza, verifica negativa": "Draft, verifikim negativ",
+  "Completa e approva la bozza.": "Plotëso dhe mirato draftin.",
+  "Verifica negativa. Prepara una revisione.": "Verifikim negativ. Përgatit një rishikim.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Konfirmo nëse PSC zbatohet, te Nisja e sigurisë.",
+  "Allinea il POS alla decisione PSC della commessa.": "Përshtate POS me vendimin për PSC të porosisë së punës.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Lidh PSC-në në fuqi te Nisja e sigurisë.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Përshtate POS me rishikimin në fuqi të PSC dhe rishiko procedurat.",
+  "Registra la firma effettiva del datore di lavoro.": "Regjistro nënshkrimin e vërtetë të punëdhënësit.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Plotëso marrjen dhe përfundimin nga firma kryesore.",
+  "Completa ricezione ed esito del CSE.": "Plotëso marrjen dhe përfundimin nga CSE.",
 };
 export default dizionario;

@@ -74919,5 +74919,20 @@ const dizionario: Dizionario = {
   "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "A spune că PSC-ul nu cere proceduri este o declarație: trebuie confirmată cu numele tău, iar în document apare cine a făcut-o și când.",
   "Confermo: il PSC non chiede procedure di dettaglio": "Confirm: PSC-ul nu cere proceduri de detaliu",
   "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Răspuns generic: scrie ce faceți pe acest șantier (cine, când, unde, cu ce).",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Starea față de lucrare nu este disponibilă.",
+  "Da fare:": "De făcut:",
+  "Firma e verifiche registrate": "Semnătură și verificări înregistrate",
+  "Stato rispetto alla commessa": "Starea față de lucrare",
+  "Bozza, verifica negativa": "Ciornă, verificare negativă",
+  "Completa e approva la bozza.": "Completează și aprobă ciorna.",
+  "Verifica negativa. Prepara una revisione.": "Verificare negativă. Pregătește o revizie.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Confirmă dacă PSC se aplică, în Pornire siguranță.",
+  "Allinea il POS alla decisione PSC della commessa.": "Aliniază POS la decizia privind PSC a lucrării.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Leagă PSC-ul în vigoare în Pornire siguranță.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Aliniază POS la revizia în vigoare a PSC și reexaminează procedurile.",
+  "Registra la firma effettiva del datore di lavoro.": "Înregistrează semnătura efectivă a angajatorului.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Completează primirea și rezultatul de la firma antreprenoare.",
+  "Completa ricezione ed esito del CSE.": "Completează primirea și rezultatul de la CSE.",
 };
 export default dizionario;

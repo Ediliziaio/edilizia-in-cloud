@@ -74617,5 +74617,20 @@ const dizionario: Dizionario = {
   "Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.": "Decir que el PSC no pide procedimientos es una declaración: hay que confirmarla con tu nombre, y en el documento aparece quién la hizo y cuándo.",
   "Confermo: il PSC non chiede procedure di dettaglio": "Confirmo: el PSC no pide procedimientos de detalle",
   "Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).": "Respuesta genérica: escribe qué hacéis en esta obra (quién, cuándo, dónde, con qué).",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Estado respecto al encargo no disponible.",
+  "Da fare:": "Por hacer:",
+  "Firma e verifiche registrate": "Firma y verificaciones registradas",
+  "Stato rispetto alla commessa": "Estado respecto al encargo",
+  "Bozza, verifica negativa": "Borrador, verificación negativa",
+  "Completa e approva la bozza.": "Completa y aprueba el borrador.",
+  "Verifica negativa. Prepara una revisione.": "Verificación negativa. Prepara una revisión.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Confirma si el PSC es aplicable en Inicio de seguridad.",
+  "Allinea il POS alla decisione PSC della commessa.": "Alinea el POS con la decisión sobre el PSC del encargo.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Vincula el PSC vigente en Inicio de seguridad.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Alinea el POS con la revisión vigente del PSC y vuelve a examinar los procedimientos.",
+  "Registra la firma effettiva del datore di lavoro.": "Registra la firma efectiva del empresario.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Completa la recepción y el resultado de la empresa principal.",
+  "Completa ricezione ed esito del CSE.": "Completa la recepción y el resultado del CSE.",
 };
 export default dizionario;

@@ -681,14 +681,18 @@ describe("approvato ma con una verifica negativa", () => {
     expect(screen.getByText("Approvato, verifica negativa")).toBeTruthy();
     expect(screen.queryByText("Approvato")).toBeNull();
   });
-  it("un esito negativo che non si applica a questo POS (né subappalto né PSC) non cambia lo stato", () => {
+  it("un esito negativo registrato resta rosso anche se oggi il POS non è in subappalto e non ha il PSC, e si può correggere", () => {
     const c = esempioPdfPos().contenuto;
     c.impresa.ruolo = "affidataria";
     c.impresa.subappalto_a = "";
     c.procedure_psc.psc_presente = false;
     stato.pos = { ...riga(c, "approvato"), iter: { affidataria_esito: "negativo", cse_esito: "negativo" } };
     mostra();
-    expect(screen.getByText("PDF approvato · iter da completare")).toBeTruthy();
+    expect(screen.getByText("Approvato, verifica negativa").className).toMatch(/red/);
+    expect(screen.getByText("Verifica negativa. Prepara una revisione.").className).toMatch(/red/);
+    // I due riquadri restano visibili: un esito scritto per sbaglio deve potersi togliere.
+    expect(document.getElementById("iter-aff-esito")).toBeTruthy();
+    expect(document.getElementById("iter-cse-esito")).toBeTruthy();
   });
 });
 
