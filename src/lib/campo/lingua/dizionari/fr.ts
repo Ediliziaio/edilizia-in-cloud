@@ -74945,5 +74945,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "Le premier seuil doit être inférieur au second.",
   "Oltre la soglia di {soglia}": "Au-delà du seuil de {soglia}",
   "Sotto la soglia di {soglia}": "En dessous du seuil de {soglia}",
+  "Filtra per capitolo": "Filtrer par chapitre",
+  "Capitolo: {categoria}": "Chapitre : {categoria}",
+  "Compare nel preventivo {area}": "Affiché dans le devis {area}",
+  "Altre lavorazioni": "Autres travaux",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "Dans le devis {area}, le poste apparaît dans ce chapitre.",
+  "Voci portate in «Manodopera e servizi»": "Postes déplacés dans «Main-d'œuvre et services»",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} postes sont maintenant ici, avec domaine et chapitre.",
+  "Porta qui": "Amener ici",
+  "Porta qui ({n})": "Amener ici ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "Amener ici les postes des anciens tarifs des travaux ?",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "Les {n} postes ({aree}) deviennent des postes de cette page, chacun avec son domaine, le même chapitre, les mêmes coûts et le même prix. Les devis les prendront d'ici. Les devis déjà faits ne changent pas.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Les anciens tarifs des travaux ({aree}) contiennent {n} postes qui n'apparaissent pas ici.",
 };
 export default dizionario;

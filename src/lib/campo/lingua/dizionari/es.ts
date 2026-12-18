@@ -74945,5 +74945,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "El primer umbral debe ser más bajo que el segundo.",
   "Oltre la soglia di {soglia}": "Por encima del umbral de {soglia}",
   "Sotto la soglia di {soglia}": "Por debajo del umbral de {soglia}",
+  "Filtra per capitolo": "Filtrar por capítulo",
+  "Capitolo: {categoria}": "Capítulo: {categoria}",
+  "Compare nel preventivo {area}": "Aparece en el presupuesto {area}",
+  "Altre lavorazioni": "Otros trabajos",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "En el presupuesto {area} la partida aparece en este capítulo.",
+  "Voci portate in «Manodopera e servizi»": "Partidas trasladadas a «Mano de obra y servicios»",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} partidas ahora están aquí, con área y capítulo.",
+  "Porta qui": "Traer aquí",
+  "Porta qui ({n})": "Traer aquí ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "¿Traer aquí las partidas de las antiguas listas de trabajos?",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "Las {n} partidas ({aree}) pasan a ser partidas de esta página, cada una con su área, el mismo capítulo, los mismos costes y el mismo precio. Los presupuestadores las tomarán de aquí. Los presupuestos ya hechos no cambian.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Las antiguas listas de trabajos ({aree}) tienen {n} partidas que aquí no se ven.",
 };
 export default dizionario;

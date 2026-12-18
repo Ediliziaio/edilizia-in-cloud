@@ -75243,5 +75243,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "Primul prag trebuie să fie mai mic decât al doilea.",
   "Oltre la soglia di {soglia}": "Peste pragul de {soglia}",
   "Sotto la soglia di {soglia}": "Sub pragul de {soglia}",
+  "Filtra per capitolo": "Filtrează după capitol",
+  "Capitolo: {categoria}": "Capitol: {categoria}",
+  "Compare nel preventivo {area}": "Apare în oferta {area}",
+  "Altre lavorazioni": "Alte lucrări",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "În oferta {area} poziția apare în acest capitol.",
+  "Voci portate in «Manodopera e servizi»": "Poziții mutate în «Manoperă și servicii»",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} poziții sunt acum aici, cu zonă și capitol.",
+  "Porta qui": "Adu aici",
+  "Porta qui ({n})": "Adu aici ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "Aduci aici pozițiile din vechile liste de lucrări?",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "Cele {n} poziții ({aree}) devin poziții ale acestei pagini, fiecare cu zona ei, același capitol, aceleași costuri și același preț. Ofertele le vor lua de aici. Ofertele deja făcute nu se schimbă.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Vechile liste de lucrări ({aree}) au {n} poziții care aici nu apar.",
 };
 export default dizionario;

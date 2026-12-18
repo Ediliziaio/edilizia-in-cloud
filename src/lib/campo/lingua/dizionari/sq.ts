@@ -75223,5 +75223,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "Pragu i parë duhet të jetë më i ulët se i dyti.",
   "Oltre la soglia di {soglia}": "Mbi pragun prej {soglia}",
   "Sotto la soglia di {soglia}": "Nën pragun prej {soglia}",
+  "Filtra per capitolo": "Filtro sipas kapitullit",
+  "Capitolo: {categoria}": "Kapitulli: {categoria}",
+  "Compare nel preventivo {area}": "Shfaqet në ofertën {area}",
+  "Altre lavorazioni": "Punime të tjera",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "Në ofertën {area} zëri shfaqet në këtë kapitull.",
+  "Voci portate in «Manodopera e servizi»": "Zërat u zhvendosën te «Puna dhe shërbimet»",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} zëra tani janë këtu, me fushë dhe kapitull.",
+  "Porta qui": "Sill këtu",
+  "Porta qui ({n})": "Sill këtu ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "T'i sjell këtu zërat e listave të vjetra të punimeve?",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "{n} zërat ({aree}) bëhen zëra të kësaj faqeje, secili me fushën e vet, të njëjtin kapitull, të njëjtat kosto dhe të njëjtin çmim. Ofertat do t'i marrin nga këtu. Ofertat e bëra nuk ndryshojnë.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Listat e vjetra të punimeve ({aree}) kanë {n} zëra që këtu nuk duken.",
 };
 export default dizionario;

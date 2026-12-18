@@ -74945,5 +74945,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "Der erste Schwellenwert muss niedriger sein als der zweite.",
   "Oltre la soglia di {soglia}": "Über dem Schwellenwert von {soglia}",
   "Sotto la soglia di {soglia}": "Unter dem Schwellenwert von {soglia}",
+  "Filtra per capitolo": "Nach Kapitel filtern",
+  "Capitolo: {categoria}": "Kapitel: {categoria}",
+  "Compare nel preventivo {area}": "Erscheint im Angebot {area}",
+  "Altre lavorazioni": "Sonstige Arbeiten",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "Im Angebot {area} erscheint die Position in diesem Kapitel.",
+  "Voci portate in «Manodopera e servizi»": "Positionen nach «Arbeit und Leistungen» verschoben",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} Positionen sind jetzt hier, mit Bereich und Kapitel.",
+  "Porta qui": "Hierher holen",
+  "Porta qui ({n})": "Hierher holen ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "Positionen der alten Arbeitspreislisten hierher holen?",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "Die {n} Positionen ({aree}) werden Positionen dieser Seite, jede mit ihrem Bereich, demselben Kapitel, denselben Kosten und demselben Preis. Die Angebote nehmen sie von hier. Bestehende Angebote ändern sich nicht.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Die alten Arbeitspreislisten ({aree}) haben {n} Positionen, die hier nicht erscheinen.",
 };
 export default dizionario;

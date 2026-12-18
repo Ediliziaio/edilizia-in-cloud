@@ -13,6 +13,7 @@
  * le voci iniziali una sola volta. L'autosave invalida la query ma NON rimonta
  * (la key è l'id stabile del progetto), così le modifiche locali non si perdono.
  */
+import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
@@ -57,7 +58,7 @@ interface Props {
   locale?: { pavimentoMq: number | null; rivestimentoMq: number | null; netto: boolean };
 }
 
-const LISTINO_SETTINGS_HREF = "/azienda/bagni/listino";
+const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("bgn");
 
 export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, locale }: Props) {
   const t = useT();

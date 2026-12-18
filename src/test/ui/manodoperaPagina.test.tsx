@@ -81,16 +81,16 @@ describe("Manodopera e servizi: voci da prezziario regionale", () => {
     changeFormControl(screen.getByRole("textbox", { name: "Cerca tra le voci" }), { target: { value: "Molise 2026" } });
     expect(screen.getByText("Posa finestra")).toBeInTheDocument();
     changeFormControl(screen.getByRole("textbox", { name: "Cerca tra le voci" }), { target: { value: "" } });
-    changeFormControl(screen.getByRole("combobox", { name: "Filtra per categoria regionale" }), { target: { value: "A · Demolizioni" } });
+    changeFormControl(screen.getByRole("combobox", { name: "Filtra per capitolo" }), { target: { value: "A · Demolizioni" } });
     expect(screen.queryByText("Trasporto cantiere")).toBeNull();
-    expect(screen.getByText("Categoria regionale: A · Demolizioni")).toBeInTheDocument();
+    expect(screen.getByText("Capitolo: A · Demolizioni")).toBeInTheDocument();
   });
   it("una selezione per azioni in blocco si azzera al cambio di categoria", async () => {
     state.tabelle.tariffe_aziendali = VOCI.map(v => v.id === "t1" ? { ...v, custom_field_values: { _prezzario: { capitolo_nome: "A · Demolizioni" } } } : v);
     apri(); await caricata();
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona Posa finestra" }));
     expect(screen.getByText("1 voce selezionata")).toBeInTheDocument();
-    changeFormControl(screen.getByRole("combobox", { name: "Filtra per categoria regionale" }), { target: { value: "A · Demolizioni" } });
+    changeFormControl(screen.getByRole("combobox", { name: "Filtra per capitolo" }), { target: { value: "A · Demolizioni" } });
     expect(screen.queryByText("1 voce selezionata")).toBeNull();
   });
 });

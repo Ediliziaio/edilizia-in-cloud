@@ -74945,5 +74945,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "الحد الأول لازم يبقى أقل من التاني.",
   "Oltre la soglia di {soglia}": "فوق حد {soglia}",
   "Sotto la soglia di {soglia}": "تحت حد {soglia}",
+  "Filtra per capitolo": "فلتر حسب الفصل",
+  "Capitolo: {categoria}": "الفصل: {categoria}",
+  "Compare nel preventivo {area}": "بيظهر في عرض سعر {area}",
+  "Altre lavorazioni": "أعمال تانية",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "في عرض سعر {area} البند بيظهر في الفصل ده.",
+  "Voci portate in «Manodopera e servizi»": "البنود اتنقلت لـ«العمالة والخدمات»",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} بنود بقت هنا، بالمجال والفصل.",
+  "Porta qui": "هات هنا",
+  "Porta qui ({n})": "هات هنا ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "تجيب هنا بنود لستات الشغل القديمة؟",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "البنود الـ{n} ({aree}) هتبقى بنود في الصفحة دي، كل واحد بمجاله، بنفس الفصل ونفس التكاليف ونفس السعر. عروض الأسعار هتاخدهم من هنا. عروض الأسعار اللي اتعملت مش هتتغير.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "لستات الشغل القديمة ({aree}) فيها {n} بنود مش باينة هنا.",
 };
 export default dizionario;

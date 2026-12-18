@@ -74945,5 +74945,17 @@ const dizionario: Dizionario = {
   "La prima soglia deve essere più bassa della seconda.": "The first threshold must be lower than the second.",
   "Oltre la soglia di {soglia}": "Above the threshold of {soglia}",
   "Sotto la soglia di {soglia}": "Below the threshold of {soglia}",
+  "Filtra per capitolo": "Filter by chapter",
+  "Capitolo: {categoria}": "Chapter: {categoria}",
+  "Compare nel preventivo {area}": "Shown in the {area} quote",
+  "Altre lavorazioni": "Other works",
+  "Nel preventivo {area} la voce compare in questo capitolo.": "In the {area} quote the item appears in this chapter.",
+  "Voci portate in «Manodopera e servizi»": "Items moved to «Labour and services»",
+  "{n} voci ora sono qui, con area e capitolo.": "{n} items are now here, with area and chapter.",
+  "Porta qui": "Bring here",
+  "Porta qui ({n})": "Bring here ({n})",
+  "Portare qui le voci dei vecchi listini lavorazioni?": "Bring the items of the old work price lists here?",
+  "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "The {n} items ({aree}) become items of this page, each with its area, the same chapter, costs and price. The quote builders will take them from here. Existing quotes do not change.",
+  "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "The old work price lists ({aree}) have {n} items that are not shown here.",
 };
 export default dizionario;
