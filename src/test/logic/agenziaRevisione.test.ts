@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { righeOltre, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
 import { conQualita, perCanale, type RigaPercorso } from "@/lib/agenzia/kpi";
 import { tipoPeriodoReport } from "@/lib/agenzia/periodo";
+import { periodoDiUnMese, spesaCumulata } from "@/lib/agenzia/spesaBudget";
 import { avvisiCliente, type ClienteAgenzia } from "@/lib/agenzia/riepilogo";
 import { contestoDaSchede, segnalazioniCliente, sogliaSpesaSenzaLead } from "@/lib/agenzia/segnalazioni";
 import { linkSeguito, seguitoAperto, tipoDaAttivita } from "@/lib/agenzia/seguito";
@@ -105,5 +106,19 @@ describe("D19: qualità dei lead per canale", () => {
   it("senza i tre numeri le colonne non compaiono", () => {
     expect(conQualita([riga({})])).toBe(false);
     expect(perCanale([riga({ lead: 3 })])[0].persi).toBeUndefined();
+  });
+});
+
+describe("D18: spesa cumulata contro il budget", () => {
+  const g = (giorno: string, meta: number | string, google = 0, altro = 0) => ({ giorno, meta, google, altro });
+  it("somma i tre canali giorno per giorno e si ferma a oggi", () => {
+    const { punti, totale } = spesaCumulata([g("2026-12-01", "10.5", 5), g("2026-12-02", 0, 0, 100), g("2026-12-03", 40)], new Date(2026, 11, 2));
+    expect(punti.map((p) => p.cumulata)).toEqual([15.5, 115.5, null]);
+    expect(totale).toBe(115.5);
+  });
+  it("il budget vale solo su un mese", () => {
+    expect(periodoDiUnMese("2026-12-01", "2026-12-18")).toBe(true);
+    expect(periodoDiUnMese("2026-10-01", "2026-12-31")).toBe(false);
+    expect(periodoDiUnMese("2026-12-14", "2026-12-18")).toBe(false);
   });
 });

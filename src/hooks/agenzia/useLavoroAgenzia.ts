@@ -6,6 +6,7 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import type { Collegamento, DatiCommerciale } from "@/lib/agenzia/commerciale";
 import type { DatiPercorso, ModoPercorso } from "@/lib/agenzia/kpi";
+import type { GiornoSpesa } from "@/lib/agenzia/spesaBudget";
 import type { AttivitaAgenzia, CampagnaClienti, DatiReport, IoAgenzia, Marchio, PaginaLead, PersonaAgenzia, ReportSalvato, SchedaCliente } from "@/lib/agenzia/lavoro";
 
 // Le funzioni agenzia_* non sono ancora nei tipi generati dal database.
@@ -54,6 +55,17 @@ export const useDatiReport = (azienda: string, dal: string, al: string, attivo: 
 export const useReportSalvati = (azienda: string | null, attivo = true) => useLettura<ReportSalvato[]>([azienda], "agenzia_report_elenco", { p_azienda: azienda }, { attivo });
 export const useReportSalvato = (id: string) => useLettura<{ id: string; company_id: string; dal: string; al: string; commento: string; salvato_il: string; dati: DatiReport }>([id], "agenzia_report_apri", { p_id: id });
 export const useIoAgenzia = () => useLettura<IoAgenzia>([], "agenzia_io");
+/** La spesa giorno per giorno (proposta 20291221120000): null finché il database non ha la funzione. */
+export function useSpesaGiorni(azienda: string, dal: string, al: string, attivo: boolean) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["agenzia", "agenzia_spesa_giorni", user?.id, azienda, dal, al], enabled: !!user?.id && !!azienda && attivo, staleTime: 60_000, retry: retryAuthorizedRead,
+    queryFn: async () => {
+      try { return await chiama<GiornoSpesa[]>("agenzia_spesa_giorni", { p_azienda: azienda, p_dal: dal, p_al: al }); }
+      catch (e) { if (funzioneAssente(e)) return null; throw e; }
+    },
+  });
+}
 export function useMarchio() {
   const q = useLettura<Marchio[]>([], "agenzia_marchio");
   return { ...q, marchio: q.data?.[0] ?? null };

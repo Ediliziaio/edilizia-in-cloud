@@ -3,6 +3,8 @@ import { Avanzamento } from "@/components/agenzia/Avanzamento";
 import { FasiAperte, MotiviPerdita, TabellaVenditori } from "@/components/agenzia/Commerciale";
 import { BENE, GRAVE } from "@/components/agenzia/comuni";
 import { LeadAlGiorno } from "@/components/piu-aziende/LeadAlGiorno";
+import { SpesaControBudget } from "@/components/agenzia/SpesaControBudget";
+import type { GiornoSpesa } from "@/lib/agenzia/spesaBudget";
 import { Numero } from "@/components/piu-aziende/Numero";
 import { avanzamento, confronti, costoLead, nomePeriodo, passiImbuto, type DatiReport, type Marchio } from "@/lib/agenzia/lavoro";
 import { pct as pctCommerciale, somma, tassi } from "@/lib/agenzia/commerciale";
@@ -45,7 +47,7 @@ function RispettoAlSolito({ storico }: { storico: StoricoReport }) {
   );
 }
 
-export function ReportCliente({ dati, dal, al, marchio, commento, storico }: { dati: DatiReport; dal: string; al: string; marchio: Marchio | null; commento: string; storico?: StoricoReport | null }) {
+export function ReportCliente({ dati, dal, al, marchio, commento, storico, spesaGiorni }: { dati: DatiReport; dal: string; al: string; marchio: Marchio | null; commento: string; storico?: StoricoReport | null; /** Solo nel report dal vivo: lo storico salvato non la conserva. */ spesaGiorni?: readonly GiornoSpesa[] | null }) {
   const { cliente } = dati, ix = indici(cliente);
   const canali = [["Facebook e Instagram", cliente.lead_meta], ["Google", cliente.lead_google], ["Sito e moduli", cliente.lead_sito], ["Altro", cliente.lead_altri]] as const;
   const misure = dati.obiettivi ? avanzamento(cliente, dati.obiettivi, dal, al) : [];
@@ -94,6 +96,8 @@ export function ReportCliente({ dati, dal, al, marchio, commento, storico }: { d
         <h2 id="report-obiettivi" className="text-sm font-semibold">Obiettivi del mese</h2>
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4 print:grid-cols-4">{misure.map((m) => <Avanzamento key={m.chiave} m={m} />)}</div>
       </section>}
+
+      {spesaGiorni && <SpesaControBudget giorni={spesaGiorni} budget={dati.obiettivi?.budget ?? null} dal={dal} al={al} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-3">
         <section aria-labelledby="report-imbuto" className="break-inside-avoid rounded-xl border bg-card p-3 sm:p-4">

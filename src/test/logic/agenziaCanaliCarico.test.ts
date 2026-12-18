@@ -33,6 +33,9 @@ describe("panoramica con 100 clienti (§10)", () => {
     spesa_meta: i % 3 === 0 ? 0 : 500 + i, spesa_google: i % 2 ? 100 : 0, spesa_altro: 0, giorni_senza_lead: i % 10, meta_stato: i % 11 === 0 ? "expired" : "connected", lead_giorni: [],
   }));
   it("segnalazioni e viste per 100 clienti in pochi millisecondi", () => {
+    // Un giro a vuoto prima: il primo confronto fra stringhe carica le regole della lingua, e con
+    // tutta la suite in parallelo quel caricamento da solo superava la soglia.
+    daVerificareOggi(clienti.slice(0, 2));
     const t0 = performance.now();
     const s = daVerificareOggi(clienti);
     const perVista = VISTE.map((v) => clienti.filter((c) => inVista({ ...c, daVerificare: s.filter((x) => x.company_id === c.company_id), scheda: null, ix: { spesa: c.spesa_meta + c.spesa_google } }, v.value)).length);

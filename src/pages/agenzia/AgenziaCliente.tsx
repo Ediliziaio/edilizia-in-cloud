@@ -12,7 +12,7 @@ import { ReportCliente } from "@/components/agenzia/ReportCliente";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useClientiAgenzia, useStoricoCliente } from "@/hooks/agenzia/useAgenzia";
 import { confrontoStorico, giorniFra, periodiPrecedenti, periodoIntero, valoriDa } from "@/lib/agenzia/storico";
-import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
+import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia, useSpesaGiorni } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
 import { creaCsv, dataBreve, giornoIso } from "@/lib/periodoReport";
@@ -28,6 +28,7 @@ export default function AgenziaCliente() {
   const clienti = (data ?? []).filter((c) => c.livello === "completo");
   const cliente = clienti.find((c) => c.company_id === companyId);
   const dati = useDatiReport(companyId, dal, al, !!cliente);
+  const spesaGiorni = useSpesaGiorni(companyId, dal, al, cliente?.livello === "completo");
   const salvati = useReportSalvati(companyId, !!cliente);
   const precedenti = useMemo(() => periodiPrecedenti(periodo, dal), [periodo, dal]);
   const storicoLetto = useStoricoCliente(cliente ? companyId : "", precedenti);
@@ -76,7 +77,7 @@ export default function AgenziaCliente() {
       </section>
 
       {dati.isError ? <Errore errore={dati.error} riprova={dati.refetch} /> : !dati.data?.cliente ? <Attesa>Caricamento dei numeri…</Attesa>
-        : <ReportCliente dati={dati.data} dal={dal} al={al} marchio={marchio} commento={commento} storico={storico} />}
+        : <ReportCliente dati={dati.data} dal={dal} al={al} marchio={marchio} commento={commento} storico={storico} spesaGiorni={spesaGiorni.data ?? null} />}
     </div>
   );
 }
