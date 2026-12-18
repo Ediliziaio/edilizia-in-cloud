@@ -53,6 +53,143 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261218-chiusura-commessa",
+  "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
+  "title": "Come chiudere una commessa edile quando mancano ancora dei costi",
+  "excerpt": "Lavori finiti, ma manca una fattura? Distingui costi confermati, stime e scadenze. Prova la chiusura di commessa con un caso da 48.000 euro.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "chiusura commessa edile",
+    "consuntivo di commessa",
+    "costi di cantiere",
+    "gestionale edile"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+  "publishedAt": "2026-12-18",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Chiudi la commessa in due passaggi: prima conferma che il lavoro in cantiere è terminato; poi chiudi il consuntivo quando le poste rilevanti sono documentate o esplicitamente identificate come eccezioni che non impediscono di confermare il risultato, con un responsabile e una scadenza. Se manca una fattura per un costo già stimato, non cancellare la stima e non sommarle la fattura quando arriva. Sostituiscila per la parte che il documento copre. Tieni separati anche pagamenti e incassi: l’ultimo bonifico può arrivare quando il consuntivo gestionale è già completo."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+      "alt": "Quaderno, cartelline e calcolatrice in un ufficio di cantiere, con un corridoio ultimato sullo sfondo.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un cantiere reale o una schermata del prodotto.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il punto è dare un significato preciso alla parola «chiusa». Per il capocantiere può voler dire che la squadra è libera per il lavoro successivo. Per l’ufficio acquisti significa che gli ordini sono esauriti, annullati o assegnati a una verifica. Per chi controlla i margini significa poter ricostruire il risultato senza inseguire allegati o ricordarsi accordi a voce. Chiedere a tutti lo stesso sì, senza specificare a quale domanda stanno rispondendo, nasconde le differenze che contano."
+    },
+    {
+      "type": "section",
+      "body": "Puoi tradurre questa distinzione anche in un gestionale con un solo stato di commessa. Accanto allo stato del lavoro, conserva un prospetto datato delle poste da chiudere. A un costo incerto abbina la sua origine, la persona che può sciogliere il dubbio e il prossimo controllo. Per una fattura attesa, ad esempio, l’origine può essere un ordine con consegna confermata; il controllo consiste nel verificare che arrivi il documento giusto per quella quantità. Lo stato «lavori finiti» non fa sparire quella riga."
+    },
+    {
+      "type": "section",
+      "heading": "Prima della chiusura fissa il perimetro del risultato",
+      "body": "Decidi quale risultato vuoi confrontare con il preventivo. Il margine diretto sottrae ai ricavi di commessa i costi diretti che avete deciso di includere, per esempio manodopera, materiali, noleggi e subappalti. Se aggiungi una quota di struttura, chiamala per nome e mostralo in un secondo passaggio. Quella vista risponde a un’altra domanda. Cambiare perimetro tra il preventivo iniziale e il consuntivo finale fa apparire uno scostamento anche se sul lavoro non è cambiato nulla."
+    },
+    {
+      "type": "section",
+      "body": "Fissa anche l’istante del controllo. La squadra può aver consegnato di venerdì, il referente acquisti riconoscere una voce di lunedì e l’ufficio ricevere il documento di mercoledì. Nel report serve la data di chiusura provvisoria e quella della versione aggiornata. Nei documenti serve la data che appartiene realmente al documento o alla prestazione. Non sostituirla con il giorno in cui hai aperto il gestionale. Sono informazioni diverse e permettono di rispondere a domande diverse."
+    },
+    {
+      "type": "section",
+      "body": "Il modello di chiusura del [Chelmsford City Council](https://www.chelmsford.gov.uk/media/sx2d5eqc/item-9-theatre-refurbishment-evaluation-task-and-finish-group-report-with-appendices.pdf#page=94) separa ciò che consente di considerare concluso un progetto dalle azioni ancora da assegnare. È un riferimento metodologico per il passaggio di consegne, non una regola italiana di contabilità, accettazione o collaudo. In un’impresa edile il criterio si può rendere piccolo: ciò che è stato verificato, ciò che manca e chi deve fare il prossimo passo."
+    },
+    {
+      "type": "section",
+      "body": "Il perimetro include i ricavi riconosciuti per il controllo interno, non quello che speri di farti riconoscere. Se una variante è ancora discussa con il cliente, lasciala visibile come partita da verificare: non usarla per rendere accettabile il numero centrale. Se è approvata ma manca ancora un incasso, l’incasso resta un’altra informazione. Nella scheda puoi riportare la base contrattuale, le variazioni riconosciute e il saldo finanziario in campi separati. Vale il principio simmetrico per una nota di credito attesa: un’aspettativa non è un documento ricevuto."
+    },
+    {
+      "type": "section",
+      "heading": "Individua le partite che cambiano la decisione",
+      "body": "Parti dai costi che possono spostare la lettura del lavoro: l’ultima settimana di nolo, le ore ancora da approvare, la seconda tranche del subappalto, i resi o un trasporto non imputato. Cerca le fonti effettive prima di giudicare l’importo. Un ordine impegnato per intero può includere una quantità che non arriverà. Un documento consegnato al magazzino può appartenere a due commesse. Un rigo di riepilogo può totalizzare altri righi già presenti. L’esistenza di un documento non basta a dire che un costo è nuovo o interamente di quel lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Scrivilo per voce, non soltanto per fornitore. «Manca la fattura del noleggiatore» non chiarisce se parli della proroga, del trasporto o del canone già rilevato. «Nolo N-12, tre giorni aggiuntivi, importo stimato 360 euro da sostituire al documento finale» ha abbastanza elementi per decidere. Quando arriva la fattura, la persona incaricata confronta il codice e la causale, verifica se il documento copre tutta la stima e chiude soltanto ciò che è coperto. Se include anche il normale ritiro, verificato altrove, non fa passare due volte quel costo."
+    },
+    {
+      "type": "section",
+      "body": "Per la revisione scegli importi indicativi in rapporto alla decisione che devi prendere, non una percentuale valida per qualsiasi impresa. Una stessa differenza pesa diversamente su una riparazione breve e su una commessa grande. Considera anche il segno e la ripetizione. Una voce piccola di ritiro attrezzature diventa importante se compare più volte senza essere inclusa nei preventivi. Un allegato finale che non cambia il margine può essere decisivo per chi deve prendere in carico l’opera. La lista serve a rendere visibili entrambe le cose, non a far coincidere tutto con la cifra finale."
+    },
+    {
+      "type": "section",
+      "heading": "Esempio: resta lo stesso lavoro, cambia la qualità del margine",
+      "body": "Supponiamo una ristrutturazione fittizia: ricavi di commessa riconosciuti pari a 48.000 euro e costi diretti già confermati pari a 36.800 euro, tutti valori gestionali al netto dell’IVA e senza costi di struttura. Ultimi giorni di noleggio e un lavoro accessorio sono già avvenuti, ma mancano due documenti. La stima tracciata per il nolo è di 720 euro e quella per il lavoro accessorio è di 880. Il totale dei costi attesi è di 38.400 euro; il margine diretto provvisorio è di 9.600 euro, il 20%. Non è il saldo di banca, non è un utile finale e non è un risultato di un cliente reale."
+    },
+    {
+      "type": "section",
+      "body": "Dopo qualche giorno arriva una fattura di nolo per 750 euro, riferita esattamente all’ultima settimana. I costi confermati diventano 37.550 euro, e il residuo stimato scende da 1.600 a 880. Il costo atteso diventa 38.430 euro e il margine 9.570. La differenza corretta rispetto alla fotografia iniziale è 30 euro. Se il costo stimato di 720 resta aperto per intero, si leggono invece costi attesi per 39.150 euro: chi guarda il rapporto attribuisce alla commessa 720 euro in più, oltre allo scostamento reale. Conservare traccia della vecchia stima non significa includerla ancora nel calcolo."
+    },
+    {
+      "type": "section",
+      "body": "Il secondo documento è di 840 euro e copre tutto il lavoro accessorio. Si sostituiscono quindi gli ultimi 880 stimati con 840 effettivi. I costi diretti confermati sono ora 38.390 euro; il margine diretto gestionale è 9.610 euro, circa il 20,02%. Il valore non si ricava dalla somma pagata o dalla data dell’incasso. La versione finale va confrontata sia con il preventivo originale, se il perimetro è omogeneo, sia con la fotografia di chiusura provvisoria. Il secondo confronto racconta perché l’ultimo numero è cambiato di dieci euro."
+    },
+    {
+      "type": "section",
+      "body": "Se quel documento da 840 coprisse invece solo una parte del lavoro, la sostituzione integrale sarebbe prematura. Identifica prima quali lavorazioni o importi restano senza copertura. L’ufficio non dovrebbe avere la scelta forzata tra lasciare l’intera stima e azzerarla: se i dati lo consentono, registra la porzione confermata e rivaluta il residuo con un responsabile. Con un documento poco chiaro, lascialo in verifica e conserva una motivazione leggibile da chi non ha partecipato alla telefonata con il fornitore."
+    },
+    {
+      "type": "section",
+      "heading": "Impedisci alle correzioni tardive di riscrivere il passato",
+      "body": "Una volta verificato il consuntivo, conserva la fotografia che è servita a prendere la decisione. Può voler dire un report esportato, un’istantanea con numero di versione o una registrazione delle variazioni consultabile con permessi appropriati. L’importante è che sia distinguibile dalla vista corrente. Tra tre mesi il titolare dovrebbe poter chiamare il referente e capire quale dato era noto a dicembre, quale è arrivato poi e quale scelta era ragionevole con le informazioni del momento."
+    },
+    {
+      "type": "section",
+      "body": "Se dopo la chiusura arriva una voce davvero nuova, non limitarti a riaprire lo stato generale. Chiedi prima se stai correggendo un errore, imputando una differenza su un costo atteso oppure gestendo un nuovo intervento. Un doppione va verificato come doppione; un conguaglio riconducibile a una riga di costo va spiegato in quella riga; un intervento successivo va identificato per capire se appartiene al lavoro originale o a un percorso distinto. Le scelte gestionali non sostituiscono le valutazioni contabili, contrattuali o fiscali quando quelle servono."
+    },
+    {
+      "type": "section",
+      "body": "Una verifica utile è far aprire la stessa fattura a due persone, ognuna dal proprio percorso di lavoro. Se il referente della commessa vede un ID e l’amministrazione un altro, occorre un riferimento comune prima di assegnare il costo. Se invece entrambe raggiungono il documento, capiscono a quale commessa appartiene e leggono lo stesso stato rispetto alla stima, passa il test di tracciabilità. La separazione dei ruoli rimane: non tutti devono vedere importi o cambiare un consuntivo già confermato per segnalare che un documento va ricontrollato."
+    },
+    {
+      "type": "section",
+      "body": "Nel materiale didattico del [Project Management Institute](https://www.pmi.org/-/media/pmi/documents/public/pdf/pmief/skills-for-life-english.pdf#page=44), la chiusura del progetto comprende attività amministrative e la raccolta di ciò che si è imparato. Applicata qui, la lezione utile è registrare il motivo della variazione, non soltanto la differenza in euro. Sapere che il costo extra è un ritiro non preventivato può migliorare la prossima offerta. Sapere soltanto che «il margine è cambiato» non indica quale riga controllare la prossima volta."
+    },
+    {
+      "type": "section",
+      "heading": "Come provarlo nel gestionale prima di adottare il metodo",
+      "body": "Apri una commessa di prova, con nomi e documenti fittizi, e salva una prima fotografia che includa una stima per il documento mancante. Registra la fine delle attività senza autenticare alcun collaudo o accettazione di prova. Fai trovare la partita aperta a una seconda persona che non ha creato l’esempio. Dovrebbe riuscire a spiegare dove sta il costo atteso, come si collega al lavoro, che cosa manca e come si chiude. Se può riuscirci soltanto leggendo una nota libera di cui non conosce l’esistenza, il metodo non è ancora chiaro abbastanza."
+    },
+    {
+      "type": "section",
+      "body": "Poi inserisci il documento sostitutivo. Con i dati dell’esempio, la vista economica deve cambiare di 30 euro dopo il primo inserimento, non di 750 o 1.470 euro. La fotografia precedente deve restare distinguibile dalla vista aggiornata. Fai una seconda prova con una fattura che copra solo parte della stima e una terza con un documento già inserito, senza usare anagrafiche o documenti reali. Questo non è un test per conquistare una spunta: serve a capire in quale passaggio il collegamento è automatico e dove un operatore deve confermarlo o gestire un’eccezione."
+    },
+    {
+      "type": "section",
+      "body": "Se usi già la [gestione delle commesse di Edilizia in Cloud](/funzionalita/gestione-commesse/), parti dall’associazione tra documento e lavoro. Il collegamento alla commessa è il primo controllo, non la prova dell’intero scenario: verifica il flusso con il tuo piano, i tuoi ruoli e il modo in cui l’ufficio usa ordini, DDT, lavorazioni e fatture. Non dare per scontato che una funzione applicativa gestisca, in ogni configurazione, il congelamento o la riapertura di un particolare report. Se un passaggio manca, un prospetto esterno controllato può servire temporaneamente, purché abbia un proprietario e non generi una seconda cifra concorrente."
+    },
+    {
+      "type": "section",
+      "body": "Controlla infine che i passaggi economici non spostino la cassa per semplice effetto visivo. In simulazione l’ultimo saldo può restare da pagare anche dopo che il costo è appurato. Se la chiusura fa sparire la scadenza dal punto in cui l’amministrazione la presidia, il test non è passato. Allo stesso modo, una rata già incassata non dimostra che tutte le prestazioni siano finite. Il [calcolatore del margine di commessa](/strumenti/calcolatore-margine-commessa/) si può usare come riscontro aritmetico, non come sostituto della riconciliazione delle singole poste."
+    },
+    {
+      "type": "section",
+      "heading": "La regola da portare alla prossima chiusura",
+      "body": "Consegna al responsabile tre numeri leggibili: il costo diretto confermato, la parte ancora stimata e il margine diretto che ne risulta alla data del rapporto. Accanto scrivi le due o tre eccezioni che possono ancora cambiare la decisione, indicando chi le controllerà e quando. Comunica separatamente, alla persona che segue la cassa, gli incassi e i pagamenti attesi. Questa struttura permette di dire «lavoro finito, risultato ancora provvisorio» senza tenere inutilmente impegnata la squadra e senza presentare come certo un margine che non lo è."
+    },
+    {
+      "type": "section",
+      "body": "Fissa un momento in cui rivedere il prospetto con chi riceve i documenti. Se un residuo resta aperto oltre la data concordata, verifica perché: il fornitore deve ancora mandare la fattura, il lavoro non risulta interamente accettato oppure la stima copriva una quantità che non è mai stata ordinata? Riportare la stessa scadenza di settimana in settimana non risponde a nessuna delle tre domande. Attenzione anche al caso opposto: se qualcuno annulla una stima mentre l’ordine rimane attivo, la fotografia migliora senza che sia cambiato il rischio di spesa. Spiega insieme le due variazioni, oppure lascia la partita come non risolta."
+    },
+    {
+      "type": "section",
+      "body": "Comincia da una commessa che ha prodotto almeno una rettifica recente. Ricostruisci la fotografia dell’ultimo giorno operativo, chiedi all’ufficio quali prove mancavano e simula l’arrivo del primo documento tardivo. Se riuscite a ricavare la differenza corretta, a trovare il responsabile del prossimo passo e a ripetere la verifica senza consultare la memoria di chi c’era, avete un metodo da riusare. Se no, il primo miglioramento non è una nuova colonna: è dare alla partita aperta un riferimento, un proprietario e una regola per chiuderla."
+    }
+  ]
+},
+{
   "id": "eic-20261215-cambio-costo-orario",
   "slug": "cambio-costo-orario-manodopera-gestionale-edile",
   "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
