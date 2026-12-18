@@ -188,13 +188,15 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
   // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
+  // Solo i rendiconti mostrati qui: senza, si leggevano le ritenute di tutte le aziende visibili.
+  const salMostrati = (sal.data ?? []).map((s) => s.id);
   const nelRegistro = useQuery({
-    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId],
-    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin,
+    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, salMostrati],
+    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin && salMostrati.length > 0,
     queryFn: async (): Promise<Set<string>> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).from("ritenute_garanzia")
-        .select("appalto_sal_id").not("appalto_sal_id", "is", null);
+        .select("appalto_sal_id").in("appalto_sal_id", salMostrati);
       if (error) throw error;
       return new Set(((data ?? []) as Array<{ appalto_sal_id: string }>).map((r) => r.appalto_sal_id));
     },

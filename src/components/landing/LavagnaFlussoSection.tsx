@@ -44,7 +44,7 @@ export default function LavagnaFlussoSection({ nome = "margine", sfondo = "bg-wh
     <section className={`${sfondo} px-4 py-12 sm:py-20`}>
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#F97415]">{f.eyebrow}</span>
+          <span className="inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-eic-orange">{f.eyebrow}</span>
           <h2 className="mt-4 text-3xl font-bold leading-tight text-slate-900 sm:text-4xl">{f.titolo}</h2>
           <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">{f.testo}</p>
         </div>

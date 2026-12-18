@@ -3,6 +3,13 @@ import es from "./es";
 
 /** Spagnolo peruviano: lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  ...es,
+  "Scegli da cosa parte": "Agregar disparador",
+  "Scegli da cosa parte il flusso": "Agrega el primer disparador",
+  "Aggiungi un'altra partenza": "Agregar disparador paralelo",
+  "Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.": "Agrega un trigger o al menos una acción: el flujo está vacío.",
+  "Aggiungi almeno un'azione dopo la partenza.": "Agrega al menos una acción después del trigger.",
+  "Nessun filtro. Aggiungi una condizione per scegliere in quali casi il flusso parte.": "Ningún filtro configurado. Agrega una condición para filtrar cuándo se activa el trigger.",
   "{n} previsti": "{n} previstos",
   "usati {n}": "usados {n}",
   "Cerca fra i {n} materiali": "Busca entre los {n} materiales",
@@ -27,7 +34,6 @@ const dizionario: Dizionario = {
   "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
   "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
-  ...es,
   "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",

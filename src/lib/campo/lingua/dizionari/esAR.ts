@@ -3,6 +3,20 @@ import es from "./es";
 
 /** Spagnolo argentino (voseo): lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  ...es,
+  "Scegli da cosa parte": "Agregar disparador",
+  "Ci sono più partenze: controlla che non facciano entrare lo stesso contatto due volte.": "Hay varios disparadores: comprobá que no activen el mismo contacto dos veces.",
+  "La partenza e un'azione toccano gli stessi dati: controlla le condizioni, altrimenti il flusso può ripartire di continuo.": "El disparador y una acción actualizan la misma área de datos: comprobá las condiciones para evitar reactivaciones continuas.",
+  "Partenza da completare — scegli quando deve partire il flusso.": "Disparador no configurado — seleccioná un evento de activación.",
+  "Dopo la pubblicazione il flusso lavora sui casi veri. Controlla partenza, azioni e condizioni prima di procedere.": "Después de publicarla, el flujo podrá reaccionar a los eventos reales configurados. Comprobá los disparadores, las acciones y las condiciones antes de continuar.",
+  "Rimette i passi in fila, dall'alto in basso, partendo dall'inizio": "Reordená los nodos en una disposición vertical limpia a partir del disparador",
+  "Scegli da cosa parte il flusso": "Agregá el primer disparador",
+  "Aggiungi un'altra partenza": "Agregar disparador paralelo",
+  "Crea l’ingresso in Impostazioni → Integrazioni → Webhook, scegliendo questa automazione. Poi riapri questa partenza.": "Creá la entrada en Ajustes → Integraciones → Webhook, eligiendo esta automatización. Luego volvé a abrir el disparador.",
+  "Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.": "Agregá un trigger o al menos una acción: el flujo está vacío.",
+  "Aggiungi almeno un'azione dopo la partenza.": "Agregá al menos una acción después del trigger.",
+  "Nessun filtro. Aggiungi una condizione per scegliere in quali casi il flusso parte.": "Ningún filtro configurado. Agregá una condición para filtrar cuándo se activa el trigger.",
+  "Descrivi cosa deve fare l'automazione. L'AI sceglie da cosa parte e le azioni, e prepara una bozza che potrai rifinire.": "Describí qué tiene que hacer la automatización. La AI elige el disparador y las acciones del catálogo y prepara un borrador que podrás afinar en el builder.",
   "{n} previsti": "{n} previstos",
   "Dichiara quanto hai fatto di: {fasi}": "Indicá cuánto hiciste de: {fasi}",
   "usati {n}": "usados {n}",
@@ -28,7 +42,6 @@ const dizionario: Dizionario = {
   "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
   "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
-  ...es,
   "Trasferisci proposte nella bozza da completare": "Pasá las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",

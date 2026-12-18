@@ -76,7 +76,7 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       .map(id => TRIGGER_CATALOG.find(t => t.id === id))
       // Separazione: nel builder azienda i "recenti" non possono riproporre
       // un trigger di piattaforma salvato in localStorage.
-      .filter(t => Boolean(t) && (isAdmin || t!.categoria !== "piattaforma") && (t!.id !== "whatsapp_locale_azienda_ricevuto" || companyLocalEnabled))
+      .filter(t => Boolean(t) && !t!.inArrivo && (isAdmin || t!.categoria !== "piattaforma") && (t!.id !== "whatsapp_locale_azienda_ricevuto" || companyLocalEnabled))
       .map(t => ({
         id: t!.id, label: t!.label, description: t!.description, icon: t!.icon,
         category: t!.categoria, categoryLabel: CATEGORY_LABELS[t!.categoria] ?? t!.categoria,

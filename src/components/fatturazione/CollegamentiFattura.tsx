@@ -63,7 +63,7 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
       const [m, d, s] = await Promise.all([
         db.from("fattura_ricevuta_mezzi").select("id, mezzo_id, importo, confermata, mezzi(nome, targa)").eq("company_id", companyId).eq("fattura_ricevuta_id", fatturaId).order("created_at"),
         db.from("fattura_ddt").select("id, numero_ddt, data_ddt, ddt_ricezione_id").eq("company_id", companyId).eq("fattura_ricevuta_id", fatturaId).order("data_ddt"),
-        db.from("note_credito_storni").select("fattura_id, nota_id, importo").or(`fattura_id.eq.${fatturaId},nota_id.eq.${fatturaId}`),
+        db.from("note_credito_storni").select("fattura_id, nota_id, importo").eq("company_id", companyId).or(`fattura_id.eq.${fatturaId},nota_id.eq.${fatturaId}`),
       ]);
       if (m.error) throw m.error;
       if (d.error) throw d.error;

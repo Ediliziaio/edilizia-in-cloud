@@ -2,6 +2,8 @@
 // Catalogo completo di tutti i trigger, azioni e condizioni disponibili nel flow builder.
 // Self-contained — no dependency on automationBuilder.ts
 // OUTPUT VARIABLES ALIGNED TO REAL DB COLUMN NAMES
+import { OPZIONI_SITUAZIONE } from "../../supabase/functions/_shared/automationSituazioni";
+import { VOCI_ECONOMIA } from "./automations/economiaVociCatalogo";
 import { emailContentEmpty, normalizeAutomationEmailConfig } from "../../supabase/functions/_shared/automationEmail";
 
 // ─── Tipi base ──────────────────────────────────────────────────────────────
@@ -63,6 +65,8 @@ export interface ConfigFieldSchema {
   defaultValue?: any;
   /** flow_select: aggiunge l'opzione "Tutte le automazioni" (value __tutte__). */
   allowAll?: boolean;
+  /** flow_node_select: elenca i passi di QUESTA automazione (per «Vai a»), non di quella scelta in flow_id. */
+  sameFlow?: boolean;
 }
 
 export interface TriggerDefinition {
@@ -92,6 +96,10 @@ export interface TriggerDefinition {
     | 'PLATFORM_INVOICE_OVERDUE';
   outputVariables: VariableDefinition[];
   configSchema: ConfigFieldSchema[];
+  /** L'evento non è ancora emesso dal database: la voce non si offre nell'editor, il motore la conosce già. */
+  inArrivo?: boolean;
+  /** Parte a ogni evento, anche se per lo stesso elemento (commessa, azienda) è già partita e finita. */
+  perEvento?: boolean;
 }
 
 export interface ActionDefinition {
@@ -122,7 +130,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'contatto_creato',
     label: 'Nuovo contatto creato',
-    description: 'Scatta quando viene aggiunto un nuovo contatto/lead al CRM',
+    description: 'Scatta quando viene aggiunto un nuovo contatto',
     icon: 'UserPlus',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -153,8 +161,9 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
           { value: 'whatsapp', label: 'WhatsApp' },
           { value: 'referral', label: 'Referral' },
         ],
-        helpText: 'Se impostato, il trigger scatta solo per contatti da questa fonte',
+        helpText: 'Se la scegli, l\'automazione parte solo per i contatti arrivati da questa fonte',
       },
+      { id: 'da_importazione', label: 'Parte anche per gli elementi importati', type: 'select', required: false, defaultValue: 'no', options: [{ value: 'no', label: 'No: solo quelli inseriti uno a uno' }, { value: 'si', label: 'Sì: anche quelli importati da file' }], helpText: 'Un\'importazione crea centinaia di elementi insieme: con «No» non parte un\'automazione per ogni riga. Se il campo è vuoto (automazioni fatte prima di questa scelta) gli importati entrano, come prima.' },
     ],
   },
   {
@@ -207,14 +216,14 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'contatto.first_name', label: 'Nome', type: 'string' },
       { id: 'contatto.last_name', label: 'Cognome', type: 'string' },
       { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
-      { id: 'contatto.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'contatto.assigned_to', label: 'Assegnato a', type: 'uuid' },
     ],
     configSchema: [],
   },
   {
     id: 'tag_aggiunto',
     label: 'Tag aggiunto al contatto',
-    description: 'Scatta quando viene aggiunto un tag a un contatto (evento tag_added, già emesso dal CRM)',
+    description: 'Scatta quando viene aggiunto un tag a un contatto',
     icon: 'Tag',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -229,7 +238,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'tag_rimosso',
     label: 'Tag rimosso dal contatto',
-    description: 'Scatta quando viene rimosso un tag da un contatto (evento tag_removed)',
+    description: 'Scatta quando viene tolto un tag a un contatto',
     icon: 'Tag',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -261,7 +270,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'data_personalizzata',
     label: 'Ricorrenza su campo data',
-    description: 'Scatta quando un campo data del contatto cade oggi (± offset). Es. anniversario contratto.',
+    description: 'Scatta quando un campo data del contatto cade oggi, oppure qualche giorno prima o dopo. Es. anniversario del contratto.',
     icon: 'CalendarClock',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -271,8 +280,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'contatto.full_name', label: 'Nome completo', type: 'string' },
     ],
     configSchema: [
-      { id: 'date_field', label: 'Campo data', type: 'select', required: true, options: [{ value: 'created_at', label: 'Data creazione contatto' }, { value: 'date_of_birth', label: 'Data di nascita' }], helpText: 'Per il compleanno ogni anno usa il trigger Compleanno contatto.' },
-      { id: 'days_offset', label: 'Offset giorni', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = N giorni dopo la data; negativo = prima' },
+      { id: 'date_field', label: 'Campo data', type: 'select', required: true, options: [{ value: 'created_at', label: 'Data creazione contatto' }, { value: 'date_of_birth', label: 'Data di nascita' }], helpText: 'Per il compleanno ogni anno usa «Compleanno contatto».' },
+      { id: 'days_offset', label: 'Giorni prima o dopo', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = N giorni dopo la data; negativo = prima' },
     ],
   },
 
@@ -280,7 +289,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'opportunita_creata',
     label: 'Nuova opportunità creata',
-    description: 'Scatta alla creazione di una nuova opportunità/deal',
+    description: 'Scatta quando viene creata una nuova opportunità',
     icon: 'Briefcase',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -289,8 +298,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.id', label: 'ID Opportunità', type: 'uuid' },
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number', example: '5000' },
-      { id: 'opportunita.stage_id', label: 'Stage attuale (ID)', type: 'uuid' },
-      { id: 'opportunita.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'opportunita.stage_id', label: 'Fase attuale (codice interno)', type: 'uuid' },
+      { id: 'opportunita.assigned_to', label: 'Responsabile', type: 'uuid' },
       { id: 'opportunita.contact_id', label: 'ID Contatto', type: 'uuid' },
       { id: 'opportunita.expected_close_date', label: 'Data chiusura prevista', type: 'date' },
     ],
@@ -298,12 +307,13 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'valore_minimo', label: 'Solo opportunità con valore superiore a (€)', type: 'number', required: false, placeholder: 'Es: 1000', helpText: 'Lascia vuoto per qualsiasi valore' },
       { id: 'pipeline_id', label: 'Solo in questa pipeline (opzionale)', type: 'pipeline_select', required: false },
       { id: 'fonte_filtro', label: 'Solo con questa fonte (opzionale)', type: 'text', required: false, placeholder: 'Es: outreach_email', helpText: 'La fonte contiene questo testo: outreach_email per le risposte alle email a freddo.' },
+      { id: 'da_importazione', label: 'Parte anche per gli elementi importati', type: 'select', required: false, defaultValue: 'no', options: [{ value: 'no', label: 'No: solo quelli inseriti uno a uno' }, { value: 'si', label: 'Sì: anche quelli importati da file' }], helpText: 'Un\'importazione crea centinaia di elementi insieme: con «No» non parte un\'automazione per ogni riga. Se il campo è vuoto (automazioni fatte prima di questa scelta) gli importati entrano, come prima.' },
     ],
   },
   {
     id: 'opportunita_stage_cambiato',
-    label: 'Stage opportunità cambiato',
-    description: 'Scatta quando un deal cambia stage nella pipeline',
+    label: 'Opportunità cambia fase',
+    description: 'Scatta quando un\'opportunità passa a un\'altra fase',
     icon: 'BarChart3',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -312,22 +322,22 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.id', label: 'ID Opportunità', type: 'uuid' },
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number' },
-      { id: 'opportunita.stage_id', label: 'Nuovo stage (ID)', type: 'uuid' },
-      { id: 'opportunita.stage_precedente', label: 'Stage precedente (ID)', type: 'uuid' },
+      { id: 'opportunita.stage_id', label: 'Nuova fase (codice interno)', type: 'uuid' },
+      { id: 'opportunita.stage_precedente', label: 'Fase precedente (codice interno)', type: 'uuid' },
     ],
     // Pipeline e fasi REALI dell'azienda. Prima erano sette slug inventati
     // ("nuovo_lead", "contattato"…) confrontati dal motore con l'UUID della
     // fase: il trigger non poteva scattare mai, qualunque cosa si scegliesse.
     configSchema: [
       { id: 'pipeline_id', label: 'Pipeline', type: 'pipeline_select', required: true },
-      { id: 'stage_a', label: 'Quando arriva in questa fase', type: 'pipeline_stage_select', required: true, helpText: 'Il trigger scatta solo entrando in questa fase.' },
+      { id: 'stage_a', label: 'Quando arriva in questa fase', type: 'pipeline_stage_select', required: true, helpText: 'Parte solo quando l\'opportunità entra in questa fase.' },
       { id: 'stage_da', label: 'Solo se veniva da questa fase (opzionale)', type: 'pipeline_stage_select', required: false },
     ],
   },
   {
     id: 'opportunita_vinta',
     label: 'Opportunità vinta',
-    description: 'Scatta quando un deal viene marcato come "Vinto"',
+    description: 'Scatta quando un\'opportunità viene segnata come vinta',
     icon: 'Trophy',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -337,14 +347,14 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'opportunita.name', label: 'Nome opportunità', type: 'string' },
       { id: 'opportunita.value', label: 'Valore (€)', type: 'number' },
       { id: 'opportunita.contact_id', label: 'ID Contatto', type: 'uuid' },
-      { id: 'opportunita.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'opportunita.assigned_to', label: 'Responsabile', type: 'uuid' },
     ],
     configSchema: [],
   },
   {
     id: 'opportunita_persa',
     label: 'Opportunità persa',
-    description: 'Scatta quando un deal viene marcato come "Perso"',
+    description: 'Scatta quando un\'opportunità viene segnata come persa',
     icon: 'XCircle',
     categoria: 'crm',
     dbTable: 'marketing_opportunities',
@@ -359,7 +369,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'opportunita_stale',
-    label: 'Opportunità ferma (stale)',
+    label: 'Opportunità ferma',
     description: 'Scatta quando un\'opportunità aperta non viene toccata da N giorni. Controllo giornaliero.',
     icon: 'Hourglass',
     categoria: 'crm',
@@ -372,6 +382,11 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'stale_days', label: 'Giorni senza attività', type: 'number', required: false, defaultValue: 30, helpText: 'Scatta se l\'opportunità aperta non viene aggiornata da almeno N giorni' },
+      { id: 'conta_da', label: 'I giorni si contano da', type: 'select', required: false, defaultValue: 'modifica', helpText: 'Con «ultimo contatto» un tag o una nota non azzerano il conteggio.', options: [
+        { value: 'modifica', label: 'Ultima modifica della scheda' },
+        { value: 'attivita', label: 'Ultimo contatto col cliente o cambio di fase' },
+      ]},
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -390,7 +405,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'appuntamento.appointment_date', label: 'Data', type: 'date' },
       { id: 'appuntamento.appointment_time', label: 'Ora', type: 'string' },
       { id: 'appuntamento.contact_id', label: 'ID Contatto', type: 'uuid' },
-      { id: 'appuntamento.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'appuntamento.assigned_to', label: 'Responsabile', type: 'uuid' },
       { id: 'appuntamento.formatted_address', label: 'Luogo', type: 'string' },
     ],
     configSchema: [
@@ -424,7 +439,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'appuntamento_completato',
-    label: 'Appuntamento completato (show-up)',
+    label: 'Appuntamento completato',
     description: "Il cliente si è presentato all'appuntamento",
     icon: 'Target',
     categoria: 'crm',
@@ -443,7 +458,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'appuntamento_no_show',
-    label: 'Appuntamento no-show',
+    label: 'Cliente non presentato all\'appuntamento',
     description: "Il cliente non si è presentato all'appuntamento",
     icon: 'XCircle',
     categoria: 'crm',
@@ -494,6 +509,60 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     configSchema: [
       { id: 'ore_prima', label: "Ore prima dell'appuntamento", type: 'number', required: true, defaultValue: 24, min: 1, max: 168, helpText: 'Es: 24 = reminder il giorno prima' },
     ],
+  },
+
+  // Eventi già prodotti dal sistema (registro chiamate, agente vocale) che prima
+  // non avevano una voce: nessuna automazione poteva partire da qui.
+  {
+    id: 'chiamata_registrata',
+    label: 'Chiamata registrata',
+    description: 'Scatta quando una chiamata con il contatto viene scritta nel registro chiamate',
+    icon: 'Phone',
+    categoria: 'crm',
+    dbEvent: 'INSERT',
+    outputVariables: [
+      { id: 'contatto.id', label: 'ID Contatto', type: 'uuid' },
+      { id: 'contatto.first_name', label: 'Nome', type: 'string', example: 'Mario' },
+      { id: 'contatto.last_name', label: 'Cognome', type: 'string', example: 'Rossi' },
+      { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
+      { id: 'contatto.email', label: 'Email', type: 'string' },
+      { id: 'contatto.phone', label: 'Telefono', type: 'string' },
+    ],
+    configSchema: [],
+  },
+  {
+    id: 'conversazione_ai_terminata',
+    label: 'Conversazione con l\'agente vocale terminata',
+    description: 'Scatta quando l\'agente vocale chiude una conversazione con il contatto',
+    icon: 'Mic',
+    categoria: 'crm',
+    dbEvent: 'INSERT',
+    outputVariables: [
+      { id: 'contatto.id', label: 'ID Contatto', type: 'uuid' },
+      { id: 'contatto.first_name', label: 'Nome', type: 'string', example: 'Mario' },
+      { id: 'contatto.last_name', label: 'Cognome', type: 'string', example: 'Rossi' },
+      { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
+      { id: 'contatto.email', label: 'Email', type: 'string' },
+      { id: 'contatto.phone', label: 'Telefono', type: 'string' },
+    ],
+    configSchema: [],
+  },
+  {
+    id: 'appuntamento_prenotato_da_ai',
+    label: 'Appuntamento preso dall\'agente vocale',
+    description: 'Scatta quando l\'agente vocale fissa un appuntamento durante la conversazione',
+    icon: 'CalendarCheck',
+    categoria: 'crm',
+    dbEvent: 'INSERT',
+    outputVariables: [
+      { id: 'contatto.id', label: 'ID Contatto', type: 'uuid' },
+      { id: 'contatto.first_name', label: 'Nome', type: 'string', example: 'Mario' },
+      { id: 'contatto.last_name', label: 'Cognome', type: 'string', example: 'Rossi' },
+      { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
+      { id: 'contatto.email', label: 'Email', type: 'string' },
+      { id: 'contatto.phone', label: 'Telefono', type: 'string' },
+    ],
+    configSchema: [],
   },
 
   // ═══ ORDINI ═══
@@ -570,6 +639,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_tolleranza', label: 'Giorni di tolleranza dopo la scadenza', type: 'number', required: true, defaultValue: 1, min: 0, max: 30 },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo i ritardi nuovi. Acceso: alla prima esecuzione parte anche per quelli già aperti, ma mai più vecchi di 60 giorni.' },
     ],
   },
 
@@ -612,6 +682,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_dopo_scadenza', label: 'Scatta dopo N giorni dalla scadenza', type: 'number', required: true, defaultValue: 3, min: 1, max: 90 },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo i ritardi nuovi. Acceso: alla prima esecuzione parte anche per quelli già aperti, ma mai più vecchi di 60 giorni.' },
     ],
   },
   {
@@ -645,7 +716,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'costo.categoria', label: 'Categoria spesa', type: 'string' },
       { id: 'costo.descrizione', label: 'Descrizione', type: 'string' },
       { id: 'costo.fornitore', label: 'Fornitore', type: 'string' },
-      { id: 'costo.creato_da', label: 'Inserito da (user ID)', type: 'uuid' },
+      { id: 'costo.creato_da', label: 'Inserito da', type: 'uuid' },
     ],
     configSchema: [
       { id: 'importo_soglia', label: 'Solo spese superiori a (€) — per approvazione', type: 'number', required: false, placeholder: 'Es: 500' },
@@ -762,6 +833,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_senza_risposta', label: 'Giorni dall\'invio senza risposta', type: 'number', required: true, defaultValue: 5, min: 1, max: 60, helpText: 'Scatta una volta sola per preventivo, quando dall\'invio sono passati almeno N giorni senza accettazione né rifiuto' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -844,7 +916,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     configSchema: [
       { id: 'priorita_filtro', label: 'Solo ticket con priorità', type: 'select', required: false, options: [
         { value: '', label: 'Qualsiasi priorità' }, { value: 'urgente', label: 'Urgente 🔴' },
-        { value: 'alta', label: 'Alta 🟠' }, { value: 'media', label: 'Media 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
+        { value: 'alta', label: 'Alta 🟠' }, { value: 'media', label: 'Normale 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
       ]},
     ],
   },
@@ -861,12 +933,15 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ticket.subject', label: 'Oggetto', type: 'string' },
       { id: 'ticket.status', label: 'Nuovo stato', type: 'string' },
       { id: 'ticket.customer_id', label: 'ID Cliente', type: 'uuid' },
-      { id: 'ticket.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'ticket.assigned_to', label: 'Assegnato a', type: 'uuid' },
     ],
     configSchema: [
+      // Gli stessi stati dell'assistenza (TICKET_STATI in src/types/tickets.ts), nello stesso ordine.
       { id: 'stato_a', label: 'Quando passa allo stato', type: 'select', required: true, options: [
-        { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'in_attesa_cliente', label: 'In attesa risposta cliente' },
-        { value: 'risolto', label: 'Risolto ✅' }, { value: 'chiuso', label: 'Chiuso' },
+        { value: 'aperto', label: 'Aperto' }, { value: 'sopralluogo', label: 'Sopralluogo da fare' }, { value: 'preventivo_da_approvare', label: 'Preventivo da approvare' }, { value: 'preventivo_rifiutato', label: 'Preventivo rifiutato' }, { value: 'in_attesa_cliente', label: 'In attesa del cliente' }, { value: 'in_attesa', label: 'In attesa' }, { value: 'in_attesa_merce', label: 'In attesa merce' }, { value: 'reclamo_fornitore', label: 'Reclamo al fornitore' }, { value: 'programmato', label: 'Programmato' }, { value: 'da_riprogrammare', label: 'Da riprogrammare' }, { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'risolto', label: 'Risolto ✅' }, { value: 'da_fatturare', label: 'Da fatturare' }, { value: 'chiuso', label: 'Chiuso' }, { value: 'annullato', label: 'Annullato' },
+      ]},
+      { id: 'stato_da', label: 'Solo se prima era', type: 'select', required: false, helpText: 'Facoltativo. Esempio: da «Risolto» ad «Aperto» riconosce un ticket riaperto.', options: [
+        { value: '', label: 'Qualsiasi stato' }, { value: 'aperto', label: 'Aperto' }, { value: 'sopralluogo', label: 'Sopralluogo da fare' }, { value: 'preventivo_da_approvare', label: 'Preventivo da approvare' }, { value: 'preventivo_rifiutato', label: 'Preventivo rifiutato' }, { value: 'in_attesa_cliente', label: 'In attesa del cliente' }, { value: 'in_attesa', label: 'In attesa' }, { value: 'in_attesa_merce', label: 'In attesa merce' }, { value: 'reclamo_fornitore', label: 'Reclamo al fornitore' }, { value: 'programmato', label: 'Programmato' }, { value: 'da_riprogrammare', label: 'Da riprogrammare' }, { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'risolto', label: 'Risolto ✅' }, { value: 'da_fatturare', label: 'Da fatturare' }, { value: 'chiuso', label: 'Chiuso' }, { value: 'annullato', label: 'Annullato' },
       ]},
     ],
   },
@@ -882,10 +957,11 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ticket.subject', label: 'Oggetto', type: 'string' },
       { id: 'ticket.ore_apertura', label: "Ore dall'apertura", type: 'number' },
       { id: 'ticket.customer_id', label: 'ID Cliente', type: 'uuid' },
-      { id: 'ticket.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'ticket.assigned_to', label: 'Assegnato a', type: 'uuid' },
     ],
     configSchema: [
       { id: 'ore_sla', label: 'SLA: ore massime senza risposta', type: 'number', required: true, defaultValue: 24, min: 1, max: 168, helpText: 'Es: 24 = scatta se il ticket è ancora aperto dopo 24h' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -982,7 +1058,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'form_compilato',
     label: 'Form compilato',
-    description: 'Un visitatore ha compilato un form di lead generation',
+    description: 'Un visitatore ha compilato un modulo del sito',
     icon: 'ListTodo',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1003,7 +1079,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'whatsapp_ricevuto',
     label: 'Messaggio WhatsApp ricevuto',
-    description: 'Evento di compatibilità WhatsApp dei flussi esistenti, compreso il pool Locale piattaforma. Per distinguere i canali aziendali usa i nuovi trigger Meta o Locale.',
+    description: 'Evento di compatibilità WhatsApp dei flussi esistenti, compreso il pool Locale piattaforma. Per distinguere i canali aziendali usa le nuove partenze Meta o Locale.',
     icon: 'MessageSquare',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1086,8 +1162,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'campagna_facebook_lead',
-    label: 'Lead da campagna Facebook',
-    description: 'Scatta quando un lead arriva da una campagna Facebook/Meta',
+    label: 'Contatto da campagna Facebook',
+    description: 'Scatta quando un contatto arriva da una campagna Facebook/Meta',
     icon: 'Users',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1176,6 +1252,64 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
   },
   {
+    id: 'documento_azienda_in_scadenza', perEvento: true,
+    label: "Documento dell'azienda in scadenza",
+    description: "Scatta quando un documento dell'azienda (certificazione, polizza, iscrizione…) sta per scadere o è scaduto — emesso dal controllo scadenze giornaliero, una volta per documento",
+    icon: 'FileWarning',
+    categoria: 'generale',
+    dbEvent: 'SCHEDULED',
+    outputVariables: [
+      { id: 'documento.titolo', label: 'Documento', type: 'string', example: 'Attestazione SOA' },
+      { id: 'documento.categoria', label: 'Categoria', type: 'string', example: 'Appalti pubblici' },
+      { id: 'documento.ente', label: 'Ente', type: 'string' },
+      { id: 'documento.numero', label: 'Numero', type: 'string' },
+      { id: 'documento.scadenza', label: 'Data scadenza', type: 'string', example: '28/11/2026' },
+      { id: 'documento.giorni_rimanenti', label: 'Giorni rimanenti', type: 'number' },
+    ],
+    configSchema: [
+      { id: 'categoria_documento', label: 'Categoria', type: 'select', required: false, defaultValue: 'tutte', options: [
+        { value: 'tutte', label: 'Tutti i documenti' },
+        { value: 'certificazioni', label: 'Certificazioni' },
+        { value: 'appalti_pubblici', label: 'Appalti pubblici' },
+        { value: 'assicurazioni', label: 'Assicurazioni' },
+        { value: 'ambiente_rifiuti', label: 'Ambiente e rifiuti' },
+        { value: 'sedi_utenze', label: 'Sedi e utenze' },
+        { value: 'sicurezza', label: 'Sicurezza' },
+        { value: 'altro', label: 'Altro' },
+      ], helpText: "Il preavviso è quello impostato sul documento in Impostazioni → Documenti dell'azienda." },
+    ],
+  },
+  {
+    id: 'scadenza_sicurezza', perEvento: true,
+    label: 'Scadenza della sicurezza di cantiere',
+    description: 'Scatta quando un documento o un adempimento della sicurezza (POS, DURC di una ditta, formazione, verifiche…) sta per scadere o è scaduto — emesso dal controllo scadenze giornaliero, una volta per scadenza',
+    icon: 'AlertTriangle',
+    categoria: 'cantieri',
+    dbEvent: 'SCHEDULED',
+    outputVariables: [
+      { id: 'scadenza.cosa', label: 'Cosa scade', type: 'string', example: 'DURC · Edil Rossi' },
+      { id: 'scadenza.data', label: 'Data scadenza', type: 'string', example: '28/11/2026' },
+      { id: 'scadenza.giorni_rimanenti', label: 'Giorni rimanenti', type: 'number' },
+      { id: 'scadenza.ditta', label: 'Ditta', type: 'string' },
+      { id: 'cantiere.codice', label: 'Codice cantiere', type: 'string' },
+      { id: 'cantiere.cliente', label: 'Cliente', type: 'string' },
+    ],
+    configSchema: [
+      { id: 'categoria_documento', label: 'Tipo', type: 'select', required: false, defaultValue: 'tutte', options: [
+        { value: 'tutte', label: 'Tutte le scadenze' },
+        { value: 'durc', label: 'DURC' },
+        { value: 'pos_ditte', label: 'POS delle ditte' },
+        { value: 'idoneita_tecnica', label: 'Idoneità tecnico-professionale' },
+        { value: 'formazione', label: 'Formazione' },
+        { value: 'corso_formazione', label: 'Corso di formazione' },
+        { value: 'visita_medica', label: 'Visita medica' },
+        { value: 'verifiche_attrezzature', label: 'Verifica di attrezzature' },
+        { value: 'patente_crediti', label: 'Patente a crediti' },
+        { value: 'altro', label: 'Altro' },
+      ], helpText: 'Con il cantiere il flusso parte sulla commessa; una scadenza non legata a un cantiere parte sull\'azienda.' },
+    ],
+  },
+  {
     id: 'ferie_richiesta',
     label: 'Richiesta ferie/permesso inviata',
     description: 'Un dipendente ha inviato una richiesta di ferie o permesso',
@@ -1187,8 +1321,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
         { value: '', label: 'Tutti i tipi' },
         { value: 'ferie', label: 'Ferie' },
         { value: 'permesso', label: 'Permesso' },
-        { value: 'malattia', label: 'Malattia' },
-      ] },
+      ], helpText: 'Il tipo di assenza è un dato personale: nei flussi non entrano malattia e infortunio.' },
     ],
     outputVariables: [
       { id: 'richiesta.id', label: 'ID Richiesta', type: 'uuid' },
@@ -1316,7 +1449,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ordine.total_amount', label: 'Importo commessa (€)', type: 'number' },
       { id: 'ordine.work_start_date', label: 'Data inizio prevista', type: 'date' },
       { id: 'ordine.work_end_date', label: 'Data fine prevista', type: 'date' },
-      { id: 'ordine.assigned_to', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'ordine.assigned_to', label: 'Responsabile', type: 'uuid' },
       { id: 'ordine.customer_id', label: 'ID Cliente', type: 'uuid' },
     ],
     configSchema: [],
@@ -1347,10 +1480,11 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'cantiere.id', label: 'ID Cantiere', type: 'uuid' },
       { id: 'cantiere.nome', label: 'Nome cantiere', type: 'string' },
       { id: 'cantiere.giorni_ritardo', label: 'Giorni di ritardo', type: 'number' },
-      { id: 'cantiere.responsabile_id', label: 'Responsabile (user ID)', type: 'uuid' },
+      { id: 'cantiere.responsabile_id', label: 'Responsabile', type: 'uuid' },
     ],
     configSchema: [
       { id: 'giorni_tolleranza', label: 'Giorni di tolleranza', type: 'number', required: true, defaultValue: 0, min: 0, max: 30 },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -1358,19 +1492,19 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'task_creato',
     label: 'Nuova attività creata',
-    description: 'Scatta alla creazione di un nuovo task/attività',
+    description: 'Scatta quando viene creata una nuova attività',
     icon: 'CheckSquare',
     categoria: 'task',
     dbEvent: 'INSERT',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
       { id: 'task.priority', label: 'Priorità', type: 'string' },
-      { id: 'task.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'task.assigned_to', label: 'Assegnato a', type: 'uuid' },
       { id: 'task.due_date', label: 'Data scadenza', type: 'date' },
     ],
     configSchema: [
-      { id: 'priorita_filtro', label: 'Solo task con priorità', type: 'select', required: false, options: [
+      { id: 'priorita_filtro', label: 'Solo attività con priorità', type: 'select', required: false, options: [
         { value: '', label: 'Qualsiasi' }, { value: 'urgente', label: 'Urgente' },
         { value: 'alta', label: 'Alta' }, { value: 'media', label: 'Media' }, { value: 'bassa', label: 'Bassa' },
       ]},
@@ -1379,14 +1513,27 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'task_completato',
     label: 'Attività completata',
-    description: 'Scatta quando un task viene marcato come completato',
+    description: 'Scatta quando un\'attività viene completata',
     icon: 'ClipboardCheck',
     categoria: 'task',
     dbEvent: 'UPDATE',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
-      { id: 'task.completato_da', label: 'Completato da (user ID)', type: 'uuid' },
+      { id: 'task.completato_da', label: 'Completato da', type: 'uuid' },
+    ],
+    configSchema: [],
+  },
+  {
+    id: 'task_riaperto',
+    label: 'Attività riaperta',
+    description: 'Scatta quando un\'attività già chiusa viene riaperta',
+    icon: 'RotateCcw',
+    categoria: 'task',
+    dbEvent: 'UPDATE',
+    outputVariables: [
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
+      { id: 'task.title', label: 'Titolo', type: 'string' },
     ],
     configSchema: [],
   },
@@ -1398,19 +1545,44 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     categoria: 'task',
     dbEvent: 'SCHEDULED',
     outputVariables: [
-      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.id', label: 'Codice attività', type: 'uuid' },
       { id: 'task.title', label: 'Titolo', type: 'string' },
-      { id: 'task.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
+      { id: 'task.assigned_to', label: 'Assegnato a', type: 'uuid' },
       { id: 'task.giorni_ritardo', label: 'Giorni di ritardo', type: 'number' },
     ],
-    configSchema: [],
+    configSchema: [
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
+    ],
   },
 
   // ═══ SCHEDULATI / MANUALI ═══
+  // ── Moduli economici (18/12/2026): 27 segnali, costruiti da automations/economiaCatalog.ts. Spenti
+  //    nell'editor finché le bozze del database non sono applicate (vedi economiaVociCatalogo.ts). ──
+  ...VOCI_ECONOMIA,
+  {
+    id: 'situazione_che_dura',
+    label: 'Una situazione che dura da troppo',
+    description: 'Scatta quando qualcosa resta fermo oltre i giorni che scegli: un preventivo mai inviato, un appuntamento senza esito, una commessa ferma nello stesso stato',
+    icon: 'Hourglass',
+    categoria: 'generale',
+    dbEvent: 'SCHEDULED',
+    outputVariables: [
+      { id: 'giorni_fermo', label: 'Da quanti giorni dura', type: 'number', example: '5' },
+    ],
+    // Elenco chiuso: le situazioni stanno in supabase/functions/_shared/automationSituazioni.ts.
+    // Il controllo gira una volta al giorno; l'avviso parte una volta per ogni volta che la
+    // situazione si presenta (se si sblocca e torna, riparte).
+    configSchema: [
+      { id: 'situazione', label: 'Quale situazione', type: 'select', required: true, options: OPZIONI_SITUAZIONE },
+      { id: 'giorni', label: 'Da almeno quanti giorni', type: 'number', required: true, defaultValue: 3, min: 1, max: 365 },
+      { id: 'stato', label: 'Solo le commesse in questo stato (opzionale)', type: 'text', required: false, placeholder: 'Es: in_attesa_materiale', helpText: 'Vale solo per «Commessa ferma nello stesso stato». Vuoto: qualsiasi stato non concluso.' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già fermo.' },
+    ],
+  },
   {
     id: 'cron_giornaliero',
     label: 'Ogni giorno (di mattina)',
-    description: "Il flow si esegue automaticamente ogni mattina",
+    description: "L'automazione parte da sola ogni mattina",
     icon: 'Clock',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1425,7 +1597,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'cron_settimanale',
     label: 'Ogni settimana (giorno fisso)',
-    description: 'Il flow si esegue una volta alla settimana, di mattina nel giorno scelto',
+    description: 'L\'automazione parte una volta alla settimana, di mattina nel giorno scelto',
     icon: 'Calendar',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1444,7 +1616,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'cron_mensile',
     label: 'Ogni mese (giorno fisso)',
-    description: 'Il flow si esegue una volta al mese, di mattina nel giorno scelto',
+    description: 'L\'automazione parte una volta al mese, di mattina nel giorno scelto',
     icon: 'Calendar',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
@@ -1459,12 +1631,12 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'manuale',
     label: 'Avvio manuale',
-    description: 'Il flow viene avviato manualmente da un utente (pulsante "Esegui")',
+    description: 'L\'automazione parte quando qualcuno aggiunge un contatto dalla Cronologia',
     icon: 'Play',
     categoria: 'generale',
     dbEvent: 'SCHEDULED',
     outputVariables: [
-      { id: 'manuale.avviato_da', label: 'Avviato da (user ID)', type: 'uuid' },
+      { id: 'manuale.avviato_da', label: 'Avviato da', type: 'uuid' },
       { id: 'manuale.timestamp', label: 'Timestamp avvio', type: 'date' },
     ],
     configSchema: [],
@@ -1599,8 +1771,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'cliente_contrattualizzato',
-    label: 'Cliente contrattualizzato (deal vinto)',
-    description: 'Si attiva quando un\'opportunità CRM viene marcata come vinta. L\'account azienda esiste solo dopo l\'azione di creazione: il deal non lo crea da solo.',
+    label: 'Cliente contrattualizzato (opportunità vinta)',
+    description: 'Si attiva quando un\'opportunità CRM viene marcata come vinta. L\'account azienda esiste solo dopo l\'azione di creazione: l\'opportunità vinta non lo crea da sola.',
     icon: 'FileCheck',
     categoria: 'piattaforma',
     dbEvent: 'opportunity_won',
@@ -1659,10 +1831,10 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'crea_task',
     label: 'Crea attività',
-    description: 'Crea un nuovo task nella sezione Attività',
+    description: 'Crea una nuova attività da fare',
     icon: 'CheckSquare',
     categoria: 'task',
-    outputVariables: [{ id: 'task.id', label: 'ID Task creato', type: 'uuid' }],
+    outputVariables: [{ id: 'task.id', label: 'Codice attività creata', type: 'uuid' }],
     configSchema: [
       { id: 'titolo', label: 'Titolo attività', type: 'text', required: true, placeholder: 'Es: Chiamare {{contatto.first_name}} per follow-up', supportsVariables: true },
       { id: 'descrizione', label: 'Descrizione', type: 'textarea', required: false, supportsVariables: true },
@@ -1670,18 +1842,18 @@ export const ACTION_CATALOG: ActionDefinition[] = [
         { value: 'urgente', label: 'Urgente 🔴' }, { value: 'alta', label: 'Alta 🟠' },
         { value: 'media', label: 'Media 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
       ]},
-      { id: 'assegnato_a', label: 'Assegna a', type: 'user_select', required: false, helpText: 'Lascia vuoto per assegnare al responsabile del trigger' },
+      { id: 'assegnato_a', label: 'Assegna a', type: 'user_select', required: false, helpText: 'Lascia vuoto per assegnarla a chi segue l\'elemento che ha fatto partire l\'automazione' },
       { id: 'scadenza_giorni', label: 'Scadenza (giorni dalla creazione)', type: 'number', required: false, min: 0, max: 365, placeholder: 'Es: 3' },
     ],
   },
   {
     id: 'aggiorna_task',
     label: 'Aggiorna stato attività',
-    description: 'Cambia stato, priorità o assegnatario di un task esistente',
+    description: 'Cambia stato, priorità o assegnatario di un\'attività esistente',
     icon: 'Edit',
     categoria: 'task',
     configSchema: [
-      { id: 'task_id', label: 'ID Task (usa variabile)', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito si usa la variabile {{task.id}} dal trigger' },
+      { id: 'task_id', label: 'Quale attività', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito è l\'attività che ha fatto partire l\'automazione: sceglila dal menu delle variabili' },
       { id: 'stato', label: 'Nuovo stato', type: 'select', required: false, options: [
         { value: 'da_fare', label: 'Da fare' }, { value: 'in_corso', label: 'In corso' },
         { value: 'in_attesa', label: 'In attesa' }, { value: 'completato', label: 'Completato' }, { value: 'annullato', label: 'Annullato' },
@@ -1697,30 +1869,30 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'notifica_interna',
     label: 'Notifica interna',
-    description: 'Avvisa il team via email, notifica in-app o SMS quando scatta il flusso (es. "nuovo lead da chiamare")',
+    description: 'Avvisa le persone della squadra con la campanella, un\'email o un SMS (es. «nuovo contatto da chiamare»)',
     icon: 'BellRing',
     categoria: 'comunicazione',
     configSchema: [
       { id: 'tipo', label: 'Tipo di notifica', type: 'select', required: true, defaultValue: 'email', options: [
         { value: 'email', label: 'Email' },
-        { value: 'app', label: 'Notifica in-app (campanella)' },
+        { value: 'app', label: 'Campanella nel gestionale' },
         { value: 'sms', label: 'SMS' },
       ]},
-      { id: 'destinatari_utenti', label: 'Utenti del team', type: 'user_multi_select', required: false, helpText: 'Per email/SMS si usano i recapiti del profilo utente; per la notifica in-app la campanella.' },
+      { id: 'destinatari_utenti', label: 'Utenti del team', type: 'user_multi_select', required: false, helpText: 'Per email/SMS si usano i recapiti del profilo utente; la campanella arriva dentro il gestionale.' },
       { id: 'destinatari_extra', label: 'Destinatari extra (separati da virgola)', type: 'text', required: false, placeholder: 'notifiche@azienda.it, +39333…', helpText: 'Indirizzi email per tipo Email, numeri per SMS. Si sommano agli utenti del team.' },
-      { id: 'oggetto', label: 'Oggetto (email)', type: 'text', required: false, supportsVariables: true, placeholder: 'Nuovo lead {{contatto.source}}: {{contatto.full_name}} — {{contatto.city}}' },
-      { id: 'messaggio', label: 'Messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: 'Nuovo lead da chiamare: {{contatto.full_name}} — {{contact.phone}} ({{contact.city}})' },
+      { id: 'oggetto', label: 'Titolo dell\'avviso (oggetto dell\'email)', type: 'text', required: false, supportsVariables: true, placeholder: 'Nuovo contatto da {{contatto.source}}: {{contatto.full_name}} — {{contatto.city}}' },
+      { id: 'messaggio', label: 'Messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: 'Nuovo contatto da chiamare: {{contatto.full_name}} — {{contact.phone}} ({{contact.city}})' },
     ],
   },
   {
     id: 'invia_notifica_inapp',
-    label: 'Invia notifica in-app',
-    description: "Invia una notifica push all'utente nella piattaforma",
+    label: 'Avviso con la campanella',
+    description: "Fa comparire un avviso nella campanella di una persona",
     icon: 'Bell',
     categoria: 'comunicazione',
     configSchema: [
-      { id: 'user_id', label: 'Destinatario (user_id)', type: 'user_select', required: true, helpText: 'Puoi usare {{opportunita.assigned_to}} per notificare il responsabile' },
-      { id: 'titolo', label: 'Titolo notifica', type: 'text', required: true, supportsVariables: true, placeholder: 'Es: Nuovo lead: {{contatto.first_name}} {{contatto.last_name}}' },
+      { id: 'user_id', label: 'A chi', type: 'user_select', required: true, helpText: 'Puoi usare {{opportunita.assigned_to}} per notificare il responsabile' },
+      { id: 'titolo', label: 'Titolo notifica', type: 'text', required: true, supportsVariables: true, placeholder: 'Es: Nuovo contatto: {{contatto.first_name}} {{contatto.last_name}}' },
       { id: 'testo', label: 'Testo notifica', type: 'textarea', required: false, supportsVariables: true },
       { id: 'link', label: 'URL di destinazione (opzionale)', type: 'text', required: false, supportsVariables: true },
     ],
@@ -1741,6 +1913,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       // tutte le email che lo usano. Prima qui c'era un campo `template` con
       // una sola opzione vuota: nessuno lo popolava e il motore non lo leggeva.
       { id: 'modello_id', label: 'Modello salvato', type: 'select', required: false, options: [{ value: '', label: 'Nessun modello (scrivo il testo qui)' }], helpText: "Se scegli un modello, oggetto e testo arrivano da lì a ogni invio." },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1755,6 +1928,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       // scritto nelle ultime 24 ore. Il motore rilegge il modello a ogni invio.
       { id: 'modello_whatsapp', label: 'Modello approvato da Meta', type: 'whatsapp_template_select', required: false },
       { id: 'messaggio', label: 'Testo messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: "Ciao {{contatto.first_name}}, ti confermiamo l'appuntamento di...", helpText: 'Solo senza modello: parte se il cliente ha scritto nelle ultime 24 ore.' },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1786,6 +1960,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       { id: 'finalita', label: 'Finalità', type: 'select', required: true, options: [{value:'marketing',label:'Marketing (consenso registrato obbligatorio)'},{value:'transactional',label:'Comunicazione operativa richiesta'}], defaultValue:'marketing' },
       { id: 'finestra_inizio', label: 'Invia dalle (ora italiana)', type: 'text', required: true, placeholder:'08:00', defaultValue:'08:00' },
       { id: 'finestra_fine', label: 'Invia fino alle (ora italiana)', type: 'text', required: true, placeholder:'20:00', defaultValue:'20:00' },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1797,6 +1972,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'numero', label: 'Numero di telefono', type: 'text', required: true, supportsVariables: true, placeholder: '{{contatto.phone}}' },
       { id: 'testo', label: 'Testo SMS (max 160 caratteri)', type: 'textarea', required: true, supportsVariables: true },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1866,7 +2042,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'aggiorna_punteggio',
     label: 'Aggiorna punteggio contatto',
-    description: 'Aumenta, diminuisce o imposta il lead score del contatto (per prioritizzare i lead caldi)',
+    description: 'Aumenta, diminuisce o imposta il punteggio del contatto, per capire chi sentire prima',
     icon: 'TrendingUp',
     categoria: 'crm',
     configSchema: [
@@ -1901,7 +2077,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'entity_type', label: 'Tipo entità', type: 'select', required: true, options: [
         { value: 'contacts', label: 'Contatto' }, { value: 'opportunities', label: 'Opportunità' },
-        { value: 'tickets', label: 'Ticket' }, { value: 'tasks', label: 'Task' },
+        { value: 'tickets', label: 'Ticket' }, { value: 'tasks', label: 'Attività' },
       ]},
       // Niente «ID entità»: il motore lavora SEMPRE sull'entità con cui il
       // flusso è partito e ignorava questo campo — scriverci un altro id dava
@@ -1911,19 +2087,19 @@ export const ACTION_CATALOG: ActionDefinition[] = [
         { value: 'meno_carico', label: 'Meno carico di lavoro' },
       ]},
       { id: 'agente_id', label: 'Agente (se strategia = specifico)', type: 'user_select', required: false },
-      { id: 'agenti_ids', label: 'Agenti tra cui distribuire (round-robin / meno carico)', type: 'user_multi_select', required: false, helpText: 'Seleziona 2+ venditori: i nuovi lead verranno distribuiti tra loro a rotazione (round-robin) o assegnati a chi ha meno opportunità aperte (meno carico).' },
+      { id: 'agenti_ids', label: 'Agenti tra cui distribuire (round-robin / meno carico)', type: 'user_multi_select', required: false, helpText: 'Seleziona 2+ venditori: i nuovi contatti verranno distribuiti tra loro a rotazione o assegnati a chi ha meno opportunità aperte (meno carico).' },
     ],
   },
   {
     id: 'aggiorna_campo',
     label: 'Aggiorna campo entità',
-    description: 'Aggiorna un campo consentito o personalizzato del record collegato; stati e importi protetti usano le azioni dedicate.',
+    description: 'Cambia un campo dell\'elemento collegato. Per stati e importi usa i passi dedicati.',
     icon: 'Edit',
     categoria: 'crm',
     configSchema: [
       { id: 'tabella', label: 'Entità da aggiornare', type: 'select', required: true, defaultValue:'contacts', options: [
         { value: 'contacts', label: 'Contatto' }, { value: 'opportunities', label: 'Opportunità' },
-        { value: 'tickets', label: 'Ticket assistenza' }, { value: 'tasks', label: 'Task' },
+        { value: 'tickets', label: 'Ticket assistenza' }, { value: 'tasks', label: 'Attività' },
         { value: 'orders', label: 'Ordine' }, { value: 'invoices', label: 'Fattura' },
       ]},
       // Niente «ID entità»: il motore lavora SEMPRE sull'entità con cui il
@@ -2057,23 +2233,23 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   },
   {
     id: 'chiama_webhook',
-    label: 'Chiama webhook esterno',
-    description: 'Invia una chiamata HTTP a un URL esterno (Zapier, Make, API custom)',
+    label: 'Avvisa un programma esterno',
+    description: 'Manda i dati a un altro programma (Zapier, Make o un tuo sistema) tramite il suo indirizzo web',
     icon: 'Webhook',
     categoria: 'generale',
     configSchema: [
-      { id: 'url', label: 'URL endpoint', type: 'text', required: true, placeholder: 'https://hooks.zapier.com/...' },
-      { id: 'metodo', label: 'Metodo HTTP', type: 'select', required: true, defaultValue: 'POST', options: [
+      { id: 'url', label: 'Indirizzo web del programma', type: 'text', required: true, placeholder: 'https://hooks.zapier.com/...' },
+      { id: 'metodo', label: 'Tipo di chiamata', type: 'select', required: true, defaultValue: 'POST', options: [
         { value: 'POST', label: 'POST' }, { value: 'PUT', label: 'PUT' },
         { value: 'PATCH', label: 'PATCH' }, { value: 'GET', label: 'GET' },
       ]},
-      { id: 'headers', label: 'Headers aggiuntivi (JSON)', type: 'json_editor', required: false, placeholder: '{"Authorization": "Bearer token123"}' },
+      { id: 'headers', label: 'Intestazioni aggiuntive (solo se te le chiede il programma)', type: 'json_editor', required: false, placeholder: '{"Authorization": "Bearer token123"}' },
     ],
   },
   {
     id: 'attendi',
-    label: 'Attendi (delay)',
-    description: 'Mette in pausa il flow per un tempo definito prima del passo successivo',
+    label: 'Attendi',
+    description: 'Mette in pausa l\'automazione per il tempo che scegli, poi va al passo successivo',
     icon: 'Clock',
     categoria: 'generale',
     configSchema: [
@@ -2085,12 +2261,12 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   // FIX B3: spostati da CONDITION_CATALOG → ACTION_CATALOG con categoria 'logica'
   {
     id: 'vai_a',
-    label: 'Vai a (Go To)',
-    description: 'Salta a un altro punto del flow, collegandosi a un nodo esistente',
+    label: 'Vai a un altro passo',
+    description: 'Riprende da un altro passo di questa automazione',
     icon: 'ArrowRight',
     categoria: 'logica',
     configSchema: [
-      { id: 'target_node_id', label: 'Nodo destinazione', type: 'text', required: true, placeholder: 'ID del nodo destinazione', helpText: 'Seleziona il nodo a cui saltare' },
+      { id: 'target_node_id', label: 'Passo di destinazione', type: 'flow_node_select', sameFlow: true, required: true, helpText: 'Il passo da cui riprendere. Compaiono i passi già salvati: se ne hai appena aggiunto uno, salva e riapri.' },
       { id: 'label', label: 'Etichetta (per il canvas)', type: 'text', required: false, placeholder: 'Es: Torna a inizio' },
     ],
   },
@@ -2105,7 +2281,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'wait_for_event',
     label: 'Aspetta evento / risposta',
-    description: 'Mette in pausa il flusso finché il contatto non compie un\'azione (es. apre l\'email, risponde su WhatsApp) o scade il tempo massimo. Poi il flusso prosegue dal nodo successivo. Es: email → aspetta apertura 3 giorni → WhatsApp di follow-up.',
+    description: 'Mette in pausa il flusso finché il contatto non compie un\'azione (es. apre l\'email, risponde su WhatsApp) o scade il tempo massimo. Poi l\'automazione prosegue dal passo successivo. Es: email → aspetta apertura 3 giorni → WhatsApp di follow-up.',
     icon: 'Hourglass',
     categoria: 'logica',
     configSchema: [
@@ -2149,7 +2325,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'invia_email_admin_azienda',
     label: 'Invia email all\'admin azienda',
-    description: 'Invia un\'email all\'amministratore dell\'azienda coinvolta nel trigger',
+    description: 'Invia un\'email all\'amministratore dell\'azienda coinvolta',
     icon: 'Mail',
     categoria: 'piattaforma',
     configSchema: [
@@ -2225,7 +2401,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'email', label: 'Email amministratore', type: 'text', required: false, supportsVariables: true, helpText: 'Se vuota, usa l’email del contatto nell’evento.' },
       { id: 'nome', label: 'Nome nuova azienda', type: 'text', required: false, supportsVariables: true },
-      { id: 'piano', label: 'Piano da attivare', type: 'text', required: true, supportsVariables: true, placeholder: 'Nome o slug esatto di un piano esistente' },
+      { id: 'piano', label: 'Piano da attivare', type: 'text', required: true, supportsVariables: true, placeholder: 'Nome esatto di un piano esistente' },
       { id: 'trial_giorni', label: 'Giorni di trial iniziale (0 = nessuno)', type: 'number', required: false, defaultValue: 0, min: 0, max: 90 },
       { id: 'invia_credenziali', label: 'Invia link per impostare la password', type: 'select', required: true, defaultValue: 'si', options: [
         { value: 'si', label: 'Sì — invia email automatica' },
@@ -2267,7 +2443,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'iscrivi_in_automazione',
     label: 'Passa a un\'altra automazione',
-    description: 'Iscrive il contatto/entità corrente in un\'altra automazione pubblicata (anche senza trigger: parte dal primo step)',
+    description: 'Iscrive il contatto/entità corrente in un\'altra automazione pubblicata (anche se non ha un punto di partenza: comincia dal primo passo)',
     icon: 'Workflow',
     categoria: 'generale',
     configSchema: [
@@ -2278,7 +2454,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'rimuovi_da_automazione',
     label: 'Togli da automazione',
-    description: 'Rimuove il contatto/entità da un\'automazione in corso (o da tutte): gli step non ancora eseguiti si fermano',
+    description: 'Rimuove il contatto/entità da un\'automazione in corso (o da tutte): i passi non ancora eseguiti si fermano',
     icon: 'CircleOff',
     categoria: 'generale',
     configSchema: [
@@ -2294,12 +2470,12 @@ export const CONDITION_CATALOG: ConditionDefinition[] = [
   {
     id: 'condition_se',
     label: 'SE condizione',
-    description: 'Biforca il flow: esegue ramo "Sì" o "No" in base a una condizione',
+    description: 'Divide l\'automazione in due strade, «Sì» e «No», in base a una condizione',
     icon: 'GitBranch',
     configSchema: [
       // Formato legacy (condition_field): il pannello e il motore usano `condizioni[]`.
       // required tolto: bloccava la pubblicazione di OGNI nodo condizione del builder.
-      { id: 'variabile', label: 'Variabile da controllare', type: 'text', required: false, supportsVariables: true, placeholder: '{{opportunita.value}}', helpText: 'Seleziona una variabile disponibile dagli step precedenti' },
+      { id: 'variabile', label: 'Variabile da controllare', type: 'text', required: false, supportsVariables: true, placeholder: '{{opportunita.value}}', helpText: 'Scegli un dato dai passi precedenti' },
       { id: 'operatore', label: 'Operatore', type: 'select', required: false, options: [
         { value: 'uguale', label: '= uguale a' }, { value: 'diverso', label: '≠ diverso da' },
         { value: 'contiene', label: 'contiene' }, { value: 'non_contiene', label: 'non contiene' },
@@ -2311,7 +2487,7 @@ export const CONDITION_CATALOG: ConditionDefinition[] = [
         { value: 'oggi', label: 'è oggi (date)' }, { value: 'domani', label: 'è domani (date)' },
       ]},
       { id: 'valore', label: 'Valore di confronto', type: 'text', required: false, supportsVariables: true, placeholder: 'Es: 5000', helpText: 'Non necessario per "è vuoto" / "non è vuoto"' },
-      { id: 'label', label: 'Etichetta condizione (per il canvas)', type: 'text', required: false, placeholder: 'Es: Valore > 5000€', helpText: 'Testo mostrato sul nodo nel canvas' },
+      { id: 'label', label: 'Etichetta condizione (per il canvas)', type: 'text', required: false, placeholder: 'Es: Valore > 5000€', helpText: 'Il testo che vedi sul riquadro nel disegno' },
     ],
   },
   {
@@ -2324,7 +2500,7 @@ export const CONDITION_CATALOG: ConditionDefinition[] = [
         { value: 'AND', label: 'AND — tutte le condizioni devono essere vere' },
         { value: 'OR', label: 'OR — almeno una condizione deve essere vera' },
       ]},
-      { id: 'condizioni', label: 'Condizioni (JSON array)', type: 'json_editor', required: true, placeholder: '[{"variabile":"{{opportunita.value}}","operatore":"maggiore","valore":"5000"}]', helpText: 'Ogni condizione: { variabile, operatore, valore }' },
+      { id: 'condizioni', label: 'Condizioni', type: 'json_editor', required: true, placeholder: '[{"variabile":"{{opportunita.value}}","operatore":"maggiore","valore":"5000"}]', helpText: 'Ogni condizione: { variabile, operatore, valore }' },
     ],
   },
   {
@@ -2375,7 +2551,8 @@ export const TRIGGER_MAP: Record<string, TriggerDefinition> =
 export const ACTION_MAP: Record<string, ActionDefinition> =
   Object.fromEntries(ACTION_CATALOG.map(a => [a.id, a]));
 
-export const TRIGGERS_BY_CATEGORY = TRIGGER_CATALOG.reduce((acc, t) => {
+// Le voci «in arrivo» non compaiono fra quelle da scegliere.
+export const TRIGGERS_BY_CATEGORY = TRIGGER_CATALOG.filter((t) => !t.inArrivo).reduce((acc, t) => {
   if (!acc[t.categoria]) acc[t.categoria] = [];
   acc[t.categoria].push(t);
   return acc;
@@ -2508,6 +2685,8 @@ export function seedConfigDefaults(itemId: string): Record<string, unknown> {
   for (const f of item?.configSchema ?? []) {
     if (f.defaultValue !== undefined) out[f.id] = f.defaultValue;
   }
+  // Rientro per evento: il motore e il database leggono già `allow_re_enrollment` sul nodo di partenza.
+  if (TRIGGER_MAP[itemId]?.perEvento) out.allow_re_enrollment = true;
   return out;
 }
 
@@ -2566,12 +2745,12 @@ function vuotoCampo(v: unknown): boolean {
 // ── Node kind colors (semantic) ──
 
 export const NODE_KIND_STYLES: Record<FlowNodeKind, { bg: string; border: string; accent: string; label: string }> = {
-  trigger: { bg: "bg-emerald-50 dark:bg-emerald-950/40", border: "border-emerald-400", accent: "text-emerald-600", label: "Trigger" },
+  trigger: { bg: "bg-emerald-50 dark:bg-emerald-950/40", border: "border-emerald-400", accent: "text-emerald-600", label: "Partenza" },
   action: { bg: "bg-indigo-50 dark:bg-indigo-950/40", border: "border-indigo-400", accent: "text-indigo-600", label: "Azione" },
   condition: { bg: "bg-amber-50 dark:bg-amber-950/40", border: "border-amber-400", accent: "text-amber-600", label: "Condizione" },
   delay: { bg: "bg-sky-50 dark:bg-sky-950/40", border: "border-sky-400", accent: "text-sky-600", label: "Attesa" },
   goal: { bg: "bg-green-50 dark:bg-green-950/40", border: "border-green-500", accent: "text-green-600", label: "Obiettivo" },
-  split: { bg: "bg-teal-50 dark:bg-teal-950/40", border: "border-teal-400", accent: "text-teal-600", label: "Split" },
+  split: { bg: "bg-teal-50 dark:bg-teal-950/40", border: "border-teal-400", accent: "text-teal-600", label: "Divisione" },
   note: { bg: "bg-yellow-50 dark:bg-yellow-950/40", border: "border-yellow-300", accent: "text-yellow-700", label: "Nota" },
   end: { bg: "bg-muted", border: "border-border", accent: "text-muted-foreground", label: "Fine" },
 };

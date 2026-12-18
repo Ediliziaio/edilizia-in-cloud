@@ -37,7 +37,7 @@ describe("il motore usa il freno", () => {
   const motore = readFileSync(join(process.cwd(), "supabase/functions/process-automation/index.ts"), "utf8");
   it("prenota il posto prima di eseguire un invio e, se non c'è, rimanda senza contare il rinvio", () => {
     const freno = motore.indexOf('supabase.rpc("freno_invii_prenota"');
-    const esecuzione = motore.indexOf("const result: any = await executeNode(supabase, node, item);");
+    const esecuzione = motore.indexOf("await executeNode(supabase, node, item)");
     expect(freno).toBeGreaterThan(0);
     expect(freno).toBeLessThan(esecuzione);
     const blocco = motore.slice(freno, esecuzione);

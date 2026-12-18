@@ -91,9 +91,10 @@ export function VariablePicker({ onInsert, triggerItemId, companyId, purpose, ex
     const trigger = triggerItemId ? TRIGGER_MAP[triggerItemId] : undefined;
     if (trigger?.outputVariables?.length) {
       out.push({
-        label: t("Dal trigger: {nome}", { nome: t(trigger.label) }),
+        label: t("Da ciò che l'ha fatta partire: {nome}", { nome: t(trigger.label) }),
         icon: "trigger",
-        vars: trigger.outputVariables.map((v) => ({ key: v.id, label: t(v.label) })),
+        // I codici interni (tipo uuid) non servono a chi scrive un messaggio: restano usabili a mano.
+        vars: trigger.outputVariables.filter((v) => v.type !== "uuid").map((v) => ({ key: v.id, label: t(v.label) })),
       });
     }
     out.push({ label: t("Contatto"), vars: CONTACT_VARIABLES.map((v) => ({ ...v, label: t(v.label) })) });

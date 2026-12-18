@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -86,7 +87,7 @@ export function useSalvaRegistrazioneAutomatica(companyId: string | undefined) {
       void qc.invalidateQueries({ queryKey: chiave(companyId) });
       void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
     },
-    onError: (e) => toast.error("Impostazione non salvata", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Impostazione non salvata", { description: messaggioErrore(e) }),
   });
 }
 
@@ -130,7 +131,7 @@ export function useRegistraLeCerte(companyId: string | undefined) {
       void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       void qc.invalidateQueries({ queryKey: ["misura-acquisti", companyId] });
     },
-    onError: (e) => toast.error("Giro non eseguito", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Giro non eseguito", { description: messaggioErrore(e) }),
   });
 }
 
@@ -150,7 +151,7 @@ export function useDisfaRegistrazione(companyId: string | undefined) {
       void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
     },
-    onError: (e) => toast.error("Registrazione non disfatta", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Registrazione non disfatta", { description: messaggioErrore(e) }),
   });
 }
 
