@@ -420,15 +420,24 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
     ? (statoFilter.slice(4) as "da_inviare" | "in_elaborazione" | "scartata")
     : undefined;
 
+  // L'anno della striscia filtra anche l'elenco (18/12/2026). Prima cambiava solo i numeri in
+  // alto: con «2025» scelto la testata diceva «255 fatture, da incassare 0 €» e sotto restavano
+  // le fatture del 2026. Non vale mentre si cerca (una fattura si cerca in tutti gli anni), né
+  // sulle code di lavoro verso lo SDI e sulle bozze, che non devono sparire a Capodanno.
+  const periodoEmesse = elencoEmesse && !!(filtriEmesse.dal || filtriEmesse.al);
+  // Sul telefono la striscia non c'è e l'anno non si può cambiare: lì l'elenco resta intero.
+  const annoSullElenco = !isMobile && !isTrash && !soloBozzeFatture && !periodoEmesse && !selectedMonth && !searchRaw
+    && !statoFilter.startsWith("sdi:") && statoFilter !== "bozza"
+    && !(elencoEmesse && ["da_inviare", "invio_in_corso", "in_elaborazione", "scartata"].includes(filtriEmesse.sdi));
   // Month → date range
-  const dataDa = elencoEmesse && filtriEmesse.dal ? filtriEmesse.dal : selectedMonth ? `${selectedMonth}-01` : undefined;
-  const dataA = elencoEmesse && filtriEmesse.al ? filtriEmesse.al : selectedMonth
+  const dataDa = periodoEmesse ? filtriEmesse.dal || undefined : selectedMonth ? `${selectedMonth}-01` : annoSullElenco ? `${timelineYear}-01-01` : undefined;
+  const dataA = periodoEmesse ? filtriEmesse.al || undefined : selectedMonth
     ? (() => {
         const [y, m] = selectedMonth.split("-").map(Number);
         const last = new Date(y, m, 0).getDate();
         return `${selectedMonth}-${String(last).padStart(2, "0")}`;
       })()
-    : undefined;
+    : annoSullElenco ? `${timelineYear}-12-31` : undefined;
 
   const filters = {
       tipo: tipoFilter,
@@ -597,6 +606,8 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       else cambi[k] = String(v ?? "");
     }
     if ("dal" in patch || "al" in patch) cambi.mese = "";
+    // La striscia e i numeri in alto si portano sull'anno da cui parte il periodo.
+    if (patch.dal && /^\d{4}-/.test(patch.dal)) setTimelineYear(Number(patch.dal.slice(0, 4)));
     filtriUrl.impostaPiu(cambi);
     clearSelection();
   };

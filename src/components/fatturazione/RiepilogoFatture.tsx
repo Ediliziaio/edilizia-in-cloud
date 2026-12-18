@@ -113,7 +113,7 @@ function Voce({
 }
 
 export function RiepilogoFatture({
-  mesi, mesiAnnoPrima, meseScelto, isMobile, etichettaDocumenti = "fatture", testi = TESTI_EMESSE, caricamento,
+  mesi, mesiAnnoPrima, meseScelto, isMobile, etichettaDocumenti = "fatture", testi = TESTI_EMESSE, caricamento, etichettaPeriodo,
 }: {
   mesi: MonthSummary[];
   mesiAnnoPrima?: MonthSummary[];
@@ -123,6 +123,8 @@ export function RiepilogoFatture({
   testi?: TestiRiepilogo;
   /** I numeri stanno arrivando: i riquadri si disegnano subito con «…» al posto della cifra. */
   caricamento?: boolean;
+  /** Al posto dell'anno o del mese: i numeri sono di un elenco filtrato («con i filtri», un periodo). */
+  etichettaPeriodo?: string;
 }) {
   const t = useT();
   const anno = mesi[0]?.year ?? new Date().getFullYear();
@@ -138,7 +140,7 @@ export function RiepilogoFatture({
   );
   const daIncassareTot = s.incassato + s.daIncassare;
   const pctIncassato = daIncassareTot > 0 ? (s.incassato / daIncassareTot) * 100 : 0;
-  const nomePeriodo = meseScelto
+  const nomePeriodo = etichettaPeriodo ? etichettaPeriodo : meseScelto
     ? `${periodo[0] ? nomeMese(periodo[0]) : ""} ${anno}`.trim()
     : String(anno);
 
@@ -171,7 +173,8 @@ export function RiepilogoFatture({
     );
   }
 
-  if (vuoto) return null;
+  // Con un'etichetta propria (elenco filtrato) gli zeri si mostrano: «niente con questi filtri» è un'informazione.
+  if (vuoto && !etichettaPeriodo) return null;
 
   // Telefono: solo i tre numeri che contano, su una riga, per non spingere giù l'elenco.
   if (isMobile) {
