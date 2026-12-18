@@ -74610,5 +74610,20 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Utilise PNG, JPG, WEBP, HEIC ou PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fichiers · PNG, JPG, WEBP, HEIC ou PDF · max 20 Mo",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ou PDF · max 20 Mo",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "État par rapport à l’affaire non disponible.",
+  "Da fare:": "À faire :",
+  "Firma e verifiche registrate": "Signature et vérifications enregistrées",
+  "Stato rispetto alla commessa": "État par rapport à l’affaire",
+  "Bozza, verifica negativa": "Brouillon, vérification négative",
+  "Completa e approva la bozza.": "Complète et approuve le brouillon.",
+  "Verifica negativa. Prepara una revisione.": "Vérification négative. Prépare une révision.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Confirme l’applicabilité du PSC dans Démarrage sécurité.",
+  "Allinea il POS alla decisione PSC della commessa.": "Aligne le POS sur la décision PSC de l’affaire.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Relie le PSC en vigueur dans Démarrage sécurité.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Aligne le POS sur la révision en vigueur du PSC et réexamine les procédures.",
+  "Registra la firma effettiva del datore di lavoro.": "Enregistre la signature effective de l’employeur.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Complète la réception et le résultat de l’entreprise principale.",
+  "Completa ricezione ed esito del CSE.": "Complète la réception et le résultat du CSE.",
 };
 export default dizionario;

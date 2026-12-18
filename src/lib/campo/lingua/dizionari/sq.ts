@@ -74892,5 +74892,20 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Përdor PNG, JPG, WEBP, HEIC ose PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} skedarë · PNG, JPG, WEBP, HEIC ose PDF · maks. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ose PDF · max 20 MB",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Gjendja kundrejt porosisë së punës nuk është e disponueshme.",
+  "Da fare:": "Për t’u bërë:",
+  "Firma e verifiche registrate": "Nënshkrimi dhe verifikimet u regjistruan",
+  "Stato rispetto alla commessa": "Gjendja kundrejt porosisë së punës",
+  "Bozza, verifica negativa": "Draft, verifikim negativ",
+  "Completa e approva la bozza.": "Plotëso dhe mirato draftin.",
+  "Verifica negativa. Prepara una revisione.": "Verifikim negativ. Përgatit një rishikim.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Konfirmo nëse PSC zbatohet, te Nisja e sigurisë.",
+  "Allinea il POS alla decisione PSC della commessa.": "Përshtate POS me vendimin për PSC të porosisë së punës.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Lidh PSC-në në fuqi te Nisja e sigurisë.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Përshtate POS me rishikimin në fuqi të PSC dhe rishiko procedurat.",
+  "Registra la firma effettiva del datore di lavoro.": "Regjistro nënshkrimin e vërtetë të punëdhënësit.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Plotëso marrjen dhe përfundimin nga firma kryesore.",
+  "Completa ricezione ed esito del CSE.": "Plotëso marrjen dhe përfundimin nga CSE.",
 };
 export default dizionario;

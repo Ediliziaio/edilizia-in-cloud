@@ -74610,5 +74610,20 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Use PNG, JPG, WEBP, HEIC or PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} files · PNG, JPG, WEBP, HEIC or PDF · max 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC or PDF · max 20 MB",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "Status against the job not available.",
+  "Da fare:": "To do:",
+  "Firma e verifiche registrate": "Signature and checks recorded",
+  "Stato rispetto alla commessa": "Status against the job",
+  "Bozza, verifica negativa": "Draft, check failed",
+  "Completa e approva la bozza.": "Complete and approve the draft.",
+  "Verifica negativa. Prepara una revisione.": "Check failed. Prepare a new revision.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "Confirm whether the PSC applies in Safety start-up.",
+  "Allinea il POS alla decisione PSC della commessa.": "Align the POS with the job's PSC decision.",
+  "Collega il PSC vigente in Avvio sicurezza.": "Link the current PSC in Safety start-up.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "Align the POS with the current PSC revision and review the procedures.",
+  "Registra la firma effettiva del datore di lavoro.": "Record the actual signature of the employer.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "Complete receipt and outcome from the main contractor.",
+  "Completa ricezione ed esito del CSE.": "Complete receipt and outcome from the CSE.",
 };
 export default dizionario;

@@ -74610,5 +74610,20 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "استخدم PNG أو JPG أو WEBP أو HEIC أو PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} ملف · PNG، JPG، WEBP، HEIC أو PDF · أقصى 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG أو JPG أو WEBP أو HEIC أو PDF · أقصى حد 20 MB",
+  // Sicurezza cantiere: stato unico del POS rispetto alla commessa (elenco, editor, scheda commessa).
+  "Stato rispetto alla commessa non disponibile.": "الحالة بالنسبة للشغلانة مش متاحة.",
+  "Da fare:": "لسه هيتعمل:",
+  "Firma e verifiche registrate": "التوقيع والمراجعات متسجّلين",
+  "Stato rispetto alla commessa": "الحالة بالنسبة للشغلانة",
+  "Bozza, verifica negativa": "مسودة، المراجعة سلبية",
+  "Completa e approva la bozza.": "كمّل المسودة ووافق عليها.",
+  "Verifica negativa. Prepara una revisione.": "المراجعة سلبية. جهّز مراجعة جديدة.",
+  "Conferma l’applicabilità del PSC in Avvio sicurezza.": "أكّد إذا كان الـ PSC بيتطبّق في بدء الأمان.",
+  "Allinea il POS alla decisione PSC della commessa.": "طابق الـ POS مع قرار الـ PSC بتاع الشغلانة.",
+  "Collega il PSC vigente in Avvio sicurezza.": "اربط الـ PSC الساري في بدء الأمان.",
+  "Allinea il POS alla revisione vigente del PSC e riesamina le procedure.": "طابق الـ POS مع المراجعة السارية للـ PSC وراجع الإجراءات تاني.",
+  "Registra la firma effettiva del datore di lavoro.": "سجّل التوقيع الفعلي لرب العمل.",
+  "Completa ricezione ed esito dell’impresa affidataria.": "كمّل الاستلام والنتيجة من الشركة المكلّفة.",
+  "Completa ricezione ed esito del CSE.": "كمّل الاستلام والنتيجة من الـ CSE.",
 };
 export default dizionario;
