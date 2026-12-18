@@ -24,7 +24,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPreve
 vi.mock("@/lib/planimetrie/archivio", () => ({
   chiaviPlanimetrie: { dettaglio: (id: string) => ["planimetrie", "dettaglio", id] },
   creaPlanimetria: finti.creaPlanimetria, salvaNuovaVersione: finti.salvaNuovaVersione,
-  useElencoPlanimetrie: () => ({ data: [] }), usePlanimetria: () => finti.pianta,
+  useElencoPlanimetrie: () => ({ data: [] as never[] }), usePlanimetria: () => finti.pianta,
 }));
 vi.mock("@/lib/planimetrie/anteprime", () => ({ creaAnteprimaPianta: () => ({ src: "data:image/svg+xml,pianta" }) }));
 vi.mock("@/lib/planimetrie/ricalco", () => ({ archivioRicalco: () => ({ carica: async () => "az/schizzo.png" }) }));
@@ -54,7 +54,7 @@ const elemento = (id: string, element_type: string, values: Record<string, unkno
 
 function monta(a: SurveyAreaRow, opzioni: { canEdit?: boolean; ufficio?: boolean; modelloNuovo?: boolean; elementi?: SurveyElementRow[] } = {}) {
   const base = makeSurveyDetail();
-  const detail = { ...base, template: { ...base.template, category: "bagno" as const, ...(opzioni.modelloNuovo ? { schema: modelloBagno } : {}) }, areas: [a], media: [],
+  const detail = { ...base, template: { ...base.template, category: "bagno" as const, ...(opzioni.modelloNuovo ? { schema: modelloBagno } : {}) }, areas: [a], media: [] as never[],
     ...(opzioni.elementi ? { elements: opzioni.elementi } : {}) };
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

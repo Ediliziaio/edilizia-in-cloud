@@ -28,7 +28,7 @@ vi.mock("@/lib/bagni/collegamentoBagno", async (vero) => {
   const modulo = await vero<typeof import("@/lib/bagni/collegamentoBagno")>();
   const misure = {
     livelloId: "piano", localeId: "bagno-1", nome: "Bagno", superficieMq: 5.04, perimetroMl: 9, altezzaM: 2.7, larghezzaM: 2.1, profonditaM: 2.4,
-    aperture: [{ tipo: "porta", larghezzaCm: 80, altezzaCm: 210, davanzaleCm: 0, stimata: false }], elementi: [], stimate: { contorno: false, altezza: false },
+    aperture: [{ tipo: "porta", larghezzaCm: 80, altezzaCm: 210, davanzaleCm: 0, stimata: false }], elementi: [] as never[], stimate: { contorno: false, altezza: false },
   };
   return {
     ...modulo,
@@ -36,10 +36,10 @@ vi.mock("@/lib/bagni/collegamentoBagno", async (vero) => {
     useRilievoDelBagno: (c: unknown) => {
       finti.chiesto.push(c);
       return { data: c ? {
-        codice: "SOP-TEST-001", titoloPianta: "Bagno", misure, foto: [],
+        codice: "SOP-TEST-001", titoloPianta: "Bagno", misure, foto: [] as never[],
         dati: { immobile_superficie_mq: 5.04, perimetro_ml: 9, altezza_rivestimento_m: 2.1, numero_bagni: 1, note: "Scarico a parete",
-          cantiere_indirizzo: "Via Roma 12", cantiere_citta: "Torino", cantiere_provincia: "TO", cantiere_cap: "10100", cliente_id: null, opportunita_id: null },
-        collegamento: { survey_id: "11111111-1111-4111-8111-111111111111", survey_area_id: null, planimetria_id: "22222222-2222-4222-8222-222222222222", planimetria_locale_id: "bagno-1" },
+          cantiere_indirizzo: "Via Roma 12", cantiere_citta: "Torino", cantiere_provincia: "TO", cantiere_cap: "10100", cliente_id: null as never, opportunita_id: null as never },
+        collegamento: { survey_id: "11111111-1111-4111-8111-111111111111", survey_area_id: null as never, planimetria_id: "22222222-2222-4222-8222-222222222222", planimetria_locale_id: "bagno-1" },
       } : undefined };
     },
   };

@@ -156,7 +156,7 @@ export interface OpzioniProspettoInterno {
 const dot = (a: Punto, b: Punto) => a.x * b.x + a.y * b.y;
 const meno = (a: Punto, b: Punto): Punto => ({ x: a.x - b.x, y: a.y - b.y });
 const r1 = (v: number) => Math.round(v * 10) / 10 + 0;
-const lettera = (i: number) => i < 26 ? String.fromCharCode(65 + i) : lettera(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26));
+const lettera = (i: number): string => i < 26 ? String.fromCharCode(65 + i) : lettera(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26));
 
 /** Contorno senza doppioni né vertici allineati, in senso orario visto dall'alto (y in su). */
 export function contornoOrario(contorno: readonly Punto[]): Punto[] {

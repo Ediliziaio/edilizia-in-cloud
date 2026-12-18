@@ -67,7 +67,7 @@ describe("Preventivo bagno dal sopralluogo", () => {
   });
 
   it("le foto del sopralluogo entrano come «stato attuale», una volta sola", async () => {
-    const giaDentro = [{ id: "m1", progetto_id: PROGETTO, company_id: "az", tipo: "situazione", url: `progetti-media/az/bagni/${PROGETTO}/${nomeMediaCollegato("sop", "f1")}.jpg`, caption: null, ordine: 0 }];
+    const giaDentro = [{ id: "m1", progetto_id: PROGETTO, company_id: "az", tipo: "situazione", url: `progetti-media/az/bagni/${PROGETTO}/${nomeMediaCollegato("sop", "f1")}.jpg`, caption: null as never, ordine: 0 }];
     dentro(<MediaDalRilievo progettoId={PROGETTO} companyId="az" media={giaDentro as never} rilievo={rilievo()} />);
     expect(screen.getByRole("button", { name: "Foto già nel preventivo" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Aggiungi tutte come stato attuale/ }));
