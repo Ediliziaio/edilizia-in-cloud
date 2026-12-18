@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { euroKpi, passi, percorsoDaRiga, rapporto, type RigaPercorso } from "@/lib/agenzia/kpi";
 
-const sql = readFileSync("docs/sql-proposte/20291216172000_agenzia_percorso.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20291217190100_agenzia_percorso.sql", "utf8");
 
 describe("agenzia_percorso (proposta SQL)", () => {
   it("controlla l'accesso al cliente prima di leggere, ed è chiusa ad anon", () => {

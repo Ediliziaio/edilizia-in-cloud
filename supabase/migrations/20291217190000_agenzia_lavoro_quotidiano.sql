@@ -1,6 +1,7 @@
--- PROPOSTA, NON APPLICATA. Va dopo 20291216170000_quadro_studio_e_agenzia.sql, di
--- cui usa le funzioni private agenzia_*. Sta qui e non in supabase/migrations
--- perché un file in quella cartella va in produzione al primo push (CLAUDE.md).
+-- Area agenzia, lavoro quotidiano (rivista e applicata il 17/12/2026; scritta come proposta
+-- in docs/sql-proposte/20291216171000_agenzia_lavoro_quotidiano.sql). Va dopo
+-- 20291216170000_quadro_studio_e_agenzia, di cui usa le funzioni private agenzia_*.
+-- Le cinque tabelle non esistevano (controllato il 17/12): niente CREATE TABLE a vuoto.
 --
 -- Il lavoro quotidiano dell'agenzia: lead e campagne di tutti i clienti, obiettivi
 -- e budget, report salvati, attività. Le tabelle sono chiuse: si entra solo dalle
@@ -9,6 +10,9 @@
 --
 -- «Agenzia» = l'azienda di casa di chi è entrato (profiles.company_id): i colleghi
 -- vedono lo stesso lavoro, il cliente no. Chi non ha un'azienda di casa lavora da solo.
+
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE TABLE IF NOT EXISTS public.agenzia_clienti (
   agenzia_id uuid NOT NULL,

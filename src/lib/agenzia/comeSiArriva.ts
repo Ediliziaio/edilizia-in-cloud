@@ -2,7 +2,7 @@
  * «Come si arriva a questo numero?» (§7.8 del master prompt): dalla campagna alle richieste, agli
  * appuntamenti, ai preventivi e agli ordini, ogni passo con la sua regola, chi resta fuori e il conto
  * fatto coi numeri veri («3.000 € ÷ 150 lead = 20 €»). Le regole sono le stesse di `agenzia_percorso`
- * (docs/sql-proposte/20291216172000_agenzia_percorso.sql): se cambiano lì, cambiano qui.
+ * (supabase/migrations/20291217190100_agenzia_percorso.sql): se cambiano lì, cambiano qui.
  */
 import { formatCount } from "@/lib/formatters";
 import { costoPer as costo, euroKpi, percentuale, rapporto, volte, type ModoPercorso, type RigaPercorso } from "./kpi";

@@ -1,7 +1,13 @@
--- PROPOSTA, NON APPLICATA. Va dopo 20291216170000_quadro_studio_e_agenzia.sql (usa
--- private.agenzia_pretendi, agenzia_periodo_valido, agenzia_lead_stato, agenzia_campagne).
--- Sta qui e non in supabase/migrations perché un file in quella cartella va in
--- produzione al primo push (CLAUDE.md).
+-- Area agenzia, percorso dal lead all'ordine (rivista e applicata il 17/12/2026; scritta come
+-- proposta in docs/sql-proposte/20291216172000_agenzia_percorso.sql). Va dopo
+-- 20291216170000_quadro_studio_e_agenzia (usa agenzia_pretendi, agenzia_periodo_valido,
+-- agenzia_lead_stato, agenzia_campagne).
+--
+-- Correzione in revisione: il valore degli ordini (orders.total_amount) è protetto, il ruolo
+-- authenticated non ha il GRANT di colonna e orders_visibili lo mostra solo con il diritto
+-- «amounts» di private.office_diritti_commessa_visibile. Questa funzione gira da proprietario:
+-- senza quel diritto il numero degli ordini resta, il valore no (valore_ordini nullo e
+-- importi_ordini = false nel risultato).
 --
 -- Il percorso dal lead all'ordine di UN cliente, campagna per campagna, in due letture:
 --
@@ -31,6 +37,8 @@
 -- ordini_scollegati: ordini del periodo senza opportunità né preventivo. Non si possono
 -- attribuire a nessuna campagna e si dichiarano, non si spalmano.
 
+SET LOCAL lock_timeout = '3s';
+
 CREATE OR REPLACE FUNCTION public.agenzia_percorso(p_azienda uuid, p_dal date, p_al date, p_modo text DEFAULT 'coorte', p_finestra integer DEFAULT 90)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -43,6 +51,7 @@ DECLARE
   v_oggi date := (now() AT TIME ZONE 'Europe/Rome')::date;
   v_fin interval;
   v_out jsonb;
+  v_importi boolean;
 BEGIN
   PERFORM private.agenzia_pretendi(p_azienda);
   PERFORM private.agenzia_periodo_valido(p_dal, p_al);
@@ -50,6 +59,7 @@ BEGIN
     RAISE EXCEPTION 'Lettura non valida' USING ERRCODE = '22023';
   END IF;
   v_fin := make_interval(days => p_finestra);
+  v_importi := coalesce((private.office_diritti_commessa_visibile(p_azienda) ->> 'amounts')::boolean, false);
 
   WITH base AS MATERIALIZED (
     -- coorte: solo i lead del periodo. periodo: anche i lead vecchi con un evento nel periodo.
@@ -91,7 +101,7 @@ BEGIN
        AND (q.contact_id IN (SELECT id FROM base) OR op.id IS NOT NULL)
   ),
   ord AS MATERIALIZED (
-    SELECT DISTINCT ON (r.id) r.id, coalesce(op.contact_id, qq.contact_id) AS contact_id, r.created_at, coalesce(r.total_amount, 0) AS valore
+    SELECT DISTINCT ON (r.id) r.id, coalesce(op.contact_id, qq.contact_id) AS contact_id, r.created_at, CASE WHEN v_importi THEN coalesce(r.total_amount, 0) END AS valore
       FROM public.orders r
       LEFT JOIN opp op ON op.id = r.opportunity_id
       LEFT JOIN public.quotes qq ON qq.id = r.quote_id AND qq.company_id = p_azienda
@@ -113,7 +123,7 @@ BEGIN
                     AND NOT coalesce(p.is_completed, false) AND coalesce(p.status, '') IN ('confermato', 'in_attesa', '')) AS senza_esito,
            EXISTS (SELECT 1 FROM quo q WHERE q.contact_id = b.id AND q.quando >= b.w_da AND q.quando < b.w_a) AS preventivo,
            (SELECT count(*) FROM ord r WHERE r.contact_id = b.id AND r.created_at >= b.w_da AND r.created_at < b.w_a) AS ordini,
-           (SELECT coalesce(sum(r.valore), 0) FROM ord r WHERE r.contact_id = b.id AND r.created_at >= b.w_da AND r.created_at < b.w_a) AS valore_ordini,
+           (SELECT sum(r.valore) FROM ord r WHERE r.contact_id = b.id AND r.created_at >= b.w_da AND r.created_at < b.w_a) AS valore_ordini,
            (SELECT count(*) FROM opp o WHERE o.contact_id = b.id AND o.status = 'won' AND o.won_at >= b.w_da AND o.won_at < b.w_a) AS vinte,
            (SELECT coalesce(sum(o.valore), 0) FROM opp o WHERE o.contact_id = b.id AND o.status = 'won' AND o.won_at >= b.w_da AND o.won_at < b.w_a) AS valore_vinte
       FROM base b LEFT JOIN stato st ON st.contact_id = b.id
@@ -128,7 +138,7 @@ BEGIN
   ),
   spe AS (SELECT c.chiave, c.campagna, c.canale, c.spesa FROM private.agenzia_campagne(ARRAY[p_azienda], p_dal, p_al) c WHERE c.spesa IS NOT NULL)
   SELECT jsonb_build_object(
-    'modo', p_modo, 'finestra', p_finestra, 'osservato_il', now(),
+    'modo', p_modo, 'finestra', p_finestra, 'osservato_il', now(), 'importi_ordini', v_importi,
     'lead', (SELECT count(*) FROM base WHERE nuovo),
     -- Coorte matura: tutti i lead hanno finito la loro finestra. Prima, i numeri possono solo salire.
     'maturi', CASE WHEN p_modo = 'coorte' THEN (SELECT count(*) FROM base WHERE nuovo AND created_at + v_fin <= now()) END,
@@ -139,7 +149,7 @@ BEGIN
         'canale', coalesce(s.canale, g.canale), 'spesa', s.spesa,
         'lead', coalesce(g.lead, 0), 'contattati', coalesce(g.contattati, 0), 'fissati', coalesce(g.fissati, 0), 'svolti', coalesce(g.svolti, 0),
         'senza_esito', coalesce(g.senza_esito, 0), 'preventivi', coalesce(g.preventivi, 0), 'ordini', coalesce(g.ordini, 0), 'clienti', coalesce(g.clienti, 0),
-        'valore_ordini', coalesce(g.valore_ordini, 0), 'vinte', coalesce(g.vinte, 0), 'valore_vinte', coalesce(g.valore_vinte, 0))
+        'valore_ordini', CASE WHEN v_importi THEN coalesce(g.valore_ordini, 0) END, 'vinte', coalesce(g.vinte, 0), 'valore_vinte', coalesce(g.valore_vinte, 0))
         ORDER BY coalesce(s.spesa, 0) DESC, coalesce(g.lead, 0) DESC)
       FROM gruppi g FULL JOIN spe s ON s.chiave = g.k), '[]')
   ) INTO v_out;
