@@ -336,7 +336,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "crea_preventivo_fotovoltaico",
-    description: "Crea nel modulo Fotovoltaico una bozza con il modello aziendale FV. Usa catalogo_fotovoltaico. Chiedi dati mancanti, non inventare consumi, ore di sole, IVA o prezzi. Mostra prima le righe. Poi documento_fotovoltaico.",
+    description: "Crea nel modulo Fotovoltaico una bozza con il modello aziendale FV. Pannelli, inverter e accumuli si prendono da catalogo_fotovoltaico; cavi, struttura e accessori possono essere componenti liberi (descrizione e prezzo, senza articolo_id). Il prezzo di un articolo di catalogo si può cambiare per questo cliente con prezzo_libero=true; prezzo_finale fissa l'imponibile a corpo dell'intero impianto. Per manutenzione e sola fornitura di componenti consumi, costo dell'energia e ore di sole sono facoltativi; per gli altri modelli chiedili, non inventarli. Mostra prima le righe. Poi documento_fotovoltaico.",
     scope: "quotes:write",
     inputSchema: { type:"object",properties:{
       company:{type:"string"},cliente_nome:{type:"string"},indirizzo:{type:"string"},
@@ -346,14 +346,22 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       pannelli_finali:{type:"integer",minimum:1,maximum:100000,description:"Obbligatorio per interventi su impianti esistenti. Numero totale dopo i lavori."},
       potenza_finale_kwp:{type:"number",minimum:0.01,maximum:100000,description:"Obbligatorio per interventi su impianti esistenti. Potenza complessiva dopo i lavori."},
       ore_sole_annue:{type:"number",minimum:1,maximum:8760},consumo_annuo_kwh:{type:"number",minimum:1},costo_kwh:{type:"number",minimum:0.0001},
+      prezzo_finale:{type:"number",minimum:0.01,description:"Facoltativo: prezzo a corpo dell'impianto, IVA esclusa, deciso dall'utente. Sostituisce la somma delle righe."},
       servizi:{type:"array",description:"Posa e altri servizi extra a preventivo, importi IVA esclusa",maxItems:100,
         items:{type:"object",properties:{descrizione:{type:"string",minLength:1},quantita:{type:"number",minimum:0.01},
           costo_unitario:{type:"number",minimum:0},prezzo_unitario:{type:"number",minimum:0}},
           required:["descrizione","quantita","prezzo_unitario"],additionalProperties:false}},
-      componenti:{type:"array",minItems:0,maxItems:200,description:"Solo articoli effettivi. Per la sola manutenzione passa [] e specifica i servizi.",items:{type:"object",properties:{
-        articolo_id:{type:"string",format:"uuid"},quantita:{type:"integer",minimum:1},prezzo_unitario:{type:"number",minimum:0.01}
-      },required:["articolo_id","quantita","prezzo_unitario"],additionalProperties:false}}
-    },required:["modello","cliente_nome","indirizzo","archetipo","iva","ore_sole_annue","consumo_annuo_kwh","costo_kwh","componenti"],additionalProperties:false},
+      componenti:{type:"array",minItems:0,maxItems:200,description:"Articoli del catalogo (con articolo_id) oppure componenti liberi (senza articolo_id, con descrizione). Per la sola manutenzione passa [] e specifica i servizi.",items:{type:"object",properties:{
+        articolo_id:{type:"string",format:"uuid",description:"Dal catalogo FV. Obbligatorio per pannelli, inverter e accumuli"},
+        quantita:{type:"number",minimum:0.01,description:"Pezzi interi per pannelli, inverter e accumuli; decimali ammessi per il resto (es. metri di cavo)"},
+        prezzo_unitario:{type:"number",minimum:0,description:"IVA esclusa. Per un articolo di catalogo deve essere il suo prezzo, salvo prezzo_libero"},
+        prezzo_libero:{type:"boolean",description:"true = prezzo deciso dall'utente per questo preventivo, diverso dal catalogo"},
+        descrizione:{type:"string",description:"Solo componenti liberi"},
+        categoria:{type:"string",enum:["wallbox","ottimizzatore","struttura","cavi","altro"],description:"Solo componenti liberi (default altro)"},
+        unita:{type:"string",description:"Solo componenti liberi (default pz)"},
+        costo_unitario:{type:"number",minimum:0,description:"Solo componenti liberi: costo d'acquisto, se noto"}
+      },required:["quantita","prezzo_unitario"],additionalProperties:false}}
+    },required:["modello","cliente_nome","indirizzo","archetipo","iva","componenti"],additionalProperties:false},
     handler:async(admin,ctx,args)=>{
       const {db,az}=await moduloFv(admin,ctx,args);
       if (!str(args.cliente_nome)||!str(args.indirizzo)) throw new ToolError("Indica cliente e indirizzo.");

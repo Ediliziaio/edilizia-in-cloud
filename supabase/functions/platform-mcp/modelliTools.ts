@@ -373,7 +373,7 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
     scope: "quotes:write",
     conferma: true,
     description:
-      "Crea la bozza nativa con il modello scelto da catalogo_modelli_vendita, la copia aziendale se presente e le voci reali. Conferma cliente, indirizzo, modello, IVA e prezzi netti. Nessuna detrazione automatica. Per serramenti specifica tipologia, pezzi interi e misure in mm. Per il fotovoltaico usa lo strumento dedicato. Per ritrovare articoli usa lista_listino, per aggiungerli carica_voce_listino, poi passa famiglia_id.",
+      "Crea la bozza nativa con il modello scelto da catalogo_modelli_vendita, la copia aziendale se presente e le voci reali. Conferma cliente, indirizzo, modello, IVA e prezzi netti. Nessuna detrazione automatica. Per i serramenti ogni infisso vuole tipologia, pezzi interi e misure in mm; posa, smaltimento, trasporto e altre voci libere si aggiungono senza tipologia. Una voce senza famiglia_id è libera: descrizione e prezzo li decide l'utente. Per il fotovoltaico usa lo strumento dedicato. Per ritrovare articoli usa lista_listino, per aggiungerli carica_voce_listino, poi passa famiglia_id.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
