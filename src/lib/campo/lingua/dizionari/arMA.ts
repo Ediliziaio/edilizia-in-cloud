@@ -75145,5 +75145,13 @@ const dizionario: Dizionario = {
   "Portare qui le voci dei vecchi listini lavorazioni?": "نجيب هنا البنود ديال اللوائح القديمة ديال الخدمات؟",
   "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "البنود {n} ({aree}) غادي يوليو بنود ديال هاد الصفحة، كل واحد بالمجال ديالو، بنفس الفصل ونفس التكاليف ونفس الثمن. الدوفيات غادي ياخدوهم من هنا. الدوفيات اللي تدارو ما كيتبدلوش.",
   "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "اللوائح القديمة ديال الخدمات ({aree}) فيها {n} بنود اللي ما كيبانوش هنا.",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "شكون يقدر يصيفط لسيلفيو تصاور وبونات التسليم والتقارير، وبأي صلاحيات. كينطبق حتى على اللي ما عندوش حساب.",
+  "Costo orario di {nome}: {valore}": "تكلفة الساعة ديال {nome}: {valore}",
+  "Elenco del personale": "لائحة الموظفين",
+  "Il numero si scrive nella scheda della persona.": "الرقم كيتكتب فالملف ديال الشخص.",
+  "Senza costo orario": "بلا تكلفة ساعة",
+  "WhatsApp operativo": "واتساب التشغيل",
+  "WhatsApp operativo di {nome}: {stato}": "واتساب التشغيل ديال {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "واتساب التشغيل · {nome}",
 };
 export default dizionario;

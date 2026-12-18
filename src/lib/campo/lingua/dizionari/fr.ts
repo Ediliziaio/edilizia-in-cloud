@@ -75145,5 +75145,13 @@ const dizionario: Dizionario = {
   "Portare qui le voci dei vecchi listini lavorazioni?": "Amener ici les postes des anciens tarifs des travaux ?",
   "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "Les {n} postes ({aree}) deviennent des postes de cette page, chacun avec son domaine, le même chapitre, les mêmes coûts et le même prix. Les devis les prendront d'ici. Les devis déjà faits ne changent pas.",
   "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Les anciens tarifs des travaux ({aree}) contiennent {n} postes qui n'apparaissent pas ici.",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "Qui peut envoyer à Silvio des photos, des bons de livraison et des rapports, et avec quels droits. Vaut aussi pour les personnes sans compte.",
+  "Costo orario di {nome}: {valore}": "Coût horaire de {nome} : {valore}",
+  "Elenco del personale": "Liste du personnel",
+  "Il numero si scrive nella scheda della persona.": "Le numéro s'écrit dans la fiche de la personne.",
+  "Senza costo orario": "Sans coût horaire",
+  "WhatsApp operativo": "WhatsApp opérationnel",
+  "WhatsApp operativo di {nome}: {stato}": "WhatsApp opérationnel de {nome} : {stato}",
+  "WhatsApp operativo · {nome}": "WhatsApp opérationnel · {nome}",
 };
 export default dizionario;

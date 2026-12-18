@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
-type Persona = {
+export type PersonaWhatsApp = {
   chiave: string;
   nome: string;
   utente: string | null;
@@ -41,6 +41,9 @@ async function api<T>(
   }
   return data;
 }
+export const leggiRubrica = (azienda: string, page: number, search: string) =>
+  api<{ persone: PersonaWhatsApp[]; oltre: boolean }>(azienda, "list", { page, search });
+
 export async function numeroLibero(azienda:string,phone:string){
   return (await api<{available:boolean}>(azienda,"check-new",{phone})).available;
 }
@@ -120,26 +123,13 @@ function Istruzioni() {
   );
 }
 
-export function LinkWhatsAppPersonale({ hr = false }: { hr?: boolean }) {
+export function LinkWhatsAppPersonale() {
   const p = usePermissions(), azienda = useEffectiveCompanyId();
   if (!azienda || !p.isAdmin || p.isLoading || p.solaLettura) return null;
-  return <Rubrica key={azienda} azienda={azienda} hr={hr} />;
+  return <Rubrica key={azienda} azienda={azienda} />;
 }
-function Rubrica({ azienda, hr }: { azienda: string; hr: boolean }) {
-  const [open, setOpen] = useState(false),
-    [page, setPage] = useState(0),
-    [search, setSearch] = useState(""),
-    [input, setInput] = useState("");
-  const q = useQuery({
-    queryKey: ["wa-rubrica", azienda, page, search],
-    enabled: open,
-    retry: false,
-    queryFn: () =>
-      api<{ persone: Persona[]; oltre: boolean }>(azienda, "list", {
-        page,
-        search,
-      }),
-  });
+function Rubrica({ azienda }: { azienda: string }) {
+  const [open, setOpen] = useState(false);
   return (
     <section className="my-3 rounded-xl border bg-background p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -159,83 +149,100 @@ function Rubrica({ azienda, hr }: { azienda: string; hr: boolean }) {
           {open ? "Chiudi" : "Chi può scrivere?"}
         </Button>
       </div>
-      {open && (
-        <>
-          <form
-            className="my-3 flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setPage(0);
-              setSearch(input.trim());
-            }}
-          >
-            <Input
-              className="w-56"
-              placeholder="Nome o cognome"
-              aria-label="Cerca persona"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-            />
-            <Button size="sm">Cerca</Button>
-            {!hr && (
-              <Link
-                className="text-primary underline"
-                to="/azienda/personale?tab=profili"
-              >
-                Gestisci personale
-              </Link>
-            )}
-          </form>
-          {q.isError
-            ? (
-              <button onClick={() => q.refetch()}>
-                Rubrica non disponibile · Riprova
-              </button>
-            )
-            : !q.data
-            ? <p>Verifica in corso…</p>
-            : (
-              <>
-                {!q.data.persone.length && <p>Nessuna persona trovata.</p>}
-                {q.data.persone.map((r) => (
-                  <Riga
-                    key={[r.chiave, r.modo, r.telefono, r.stato].join("-")}
-                    r={r}
-                    azienda={azienda}
-                  />
-                ))}
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!page}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Indietro
-                  </Button>
-                  {page + 1}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!q.data.oltre}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Avanti
-                  </Button>
-                </div>
-              </>
-            )}
-          <p className="mt-2 text-xs text-muted-foreground">
-            Stato del numero principale. Anche gli altri telefoni collegati
-            seguono le restrizioni della persona. I permessi del gestionale
-            restano validi.
-          </p>
-        </>
-      )}
+      {open && <ElencoRubrica azienda={azienda} />}
     </section>
   );
 }
-function Riga({ azienda, r }: { azienda: string; r: Persona }) {
+/** L'elenco con la ricerca: nel riquadro delle pagine WhatsApp e nel pannello del Personale. */
+export function ElencoRubrica({ azienda, hr = false, cerca = "", onScheda }: {
+  azienda: string; hr?: boolean; cerca?: string; onScheda?: () => void;
+}) {
+  const [page, setPage] = useState(0),
+    [search, setSearch] = useState(cerca),
+    [input, setInput] = useState(cerca);
+  const q = useQuery({
+    queryKey: ["wa-rubrica", azienda, page, search],
+    retry: false,
+    queryFn: () => leggiRubrica(azienda, page, search),
+  });
+  return (
+    <>
+      <form
+        className="my-3 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setPage(0);
+          setSearch(input.trim());
+        }}
+      >
+        <Input
+          className="w-56"
+          placeholder="Nome o cognome"
+          aria-label="Cerca persona"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+        />
+        <Button size="sm">Cerca</Button>
+        {!hr && (
+          <Link
+            className="text-primary underline"
+            to="/azienda/personale?tab=profili"
+          >
+            Gestisci personale
+          </Link>
+        )}
+      </form>
+      {q.isError
+        ? (
+          <button onClick={() => q.refetch()}>
+            Rubrica non disponibile · Riprova
+          </button>
+        )
+        : !q.data
+        ? <p>Verifica in corso…</p>
+        : (
+          <>
+            {!q.data.persone.length && <p>Nessuna persona trovata.</p>}
+            {q.data.persone.map((r) => (
+              <RigaPersonaWhatsApp
+                key={[r.chiave, r.modo, r.telefono, r.stato].join("-")}
+                r={r}
+                azienda={azienda}
+                onScheda={onScheda}
+              />
+            ))}
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!page}
+                onClick={() => setPage(page - 1)}
+              >
+                Indietro
+              </Button>
+              {page + 1}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!q.data.oltre}
+                onClick={() => setPage(page + 1)}
+              >
+                Avanti
+              </Button>
+            </div>
+          </>
+        )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        Stato del numero principale. Anche gli altri telefoni collegati
+        seguono le restrizioni della persona. I permessi del gestionale
+        restano validi.
+      </p>
+    </>
+  );
+}
+export function RigaPersonaWhatsApp({ azienda, r, onScheda, senzaScheda }: {
+  azienda: string; r: PersonaWhatsApp; onScheda?: () => void; senzaScheda?: boolean;
+}) {
   const cache = useQueryClient();
   const [modo, setModo] = useState(r.modo), [open, apri] = useState(false);
   const key = r.chiave;
@@ -280,10 +287,11 @@ function Riga({ azienda, r }: { azienda: string; r: Persona }) {
         >
           {r.stato}
         </span>
-        {r.profilo && (
+        {r.profilo && !senzaScheda && (
           <Link
             className="text-primary underline"
             to={"/azienda/personale?tab=profili&hr_profilo=" + r.profilo}
+            onClick={onScheda}
           >
             Scheda HR
           </Link>

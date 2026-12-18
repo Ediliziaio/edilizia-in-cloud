@@ -75443,5 +75443,13 @@ const dizionario: Dizionario = {
   "Portare qui le voci dei vecchi listini lavorazioni?": "Aduci aici pozițiile din vechile liste de lucrări?",
   "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "Cele {n} poziții ({aree}) devin poziții ale acestei pagini, fiecare cu zona ei, același capitol, aceleași costuri și același preț. Ofertele le vor lua de aici. Ofertele deja făcute nu se schimbă.",
   "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Vechile liste de lucrări ({aree}) au {n} poziții care aici nu apar.",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "Cine poate trimite lui Silvio poze, avize și rapoarte, și cu ce permisiuni. Este valabil și pentru cine nu are cont.",
+  "Costo orario di {nome}: {valore}": "Cost pe oră pentru {nome}: {valore}",
+  "Elenco del personale": "Lista personalului",
+  "Il numero si scrive nella scheda della persona.": "Numărul se scrie în fișa persoanei.",
+  "Senza costo orario": "Fără cost pe oră",
+  "WhatsApp operativo": "WhatsApp operativ",
+  "WhatsApp operativo di {nome}: {stato}": "WhatsApp operativ pentru {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "WhatsApp operativ · {nome}",
 };
 export default dizionario;

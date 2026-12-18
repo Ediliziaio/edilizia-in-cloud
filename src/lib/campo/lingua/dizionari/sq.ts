@@ -75423,5 +75423,13 @@ const dizionario: Dizionario = {
   "Portare qui le voci dei vecchi listini lavorazioni?": "T'i sjell këtu zërat e listave të vjetra të punimeve?",
   "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "{n} zërat ({aree}) bëhen zëra të kësaj faqeje, secili me fushën e vet, të njëjtin kapitull, të njëjtat kosto dhe të njëjtin çmim. Ofertat do t'i marrin nga këtu. Ofertat e bëra nuk ndryshojnë.",
   "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "Listat e vjetra të punimeve ({aree}) kanë {n} zëra që këtu nuk duken.",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "Kush mund t'i dërgojë Silvios foto, fletëdorëzime dhe raporte, dhe me cilat leje. Vlen edhe për ata që nuk kanë llogari.",
+  "Costo orario di {nome}: {valore}": "Kosto për orë e {nome}: {valore}",
+  "Elenco del personale": "Lista e personelit",
+  "Il numero si scrive nella scheda della persona.": "Numri shkruhet në skedën e personit.",
+  "Senza costo orario": "Pa kosto për orë",
+  "WhatsApp operativo": "WhatsApp operativ",
+  "WhatsApp operativo di {nome}: {stato}": "WhatsApp operativ i {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "WhatsApp operativ · {nome}",
 };
 export default dizionario;

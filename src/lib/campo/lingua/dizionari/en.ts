@@ -75145,5 +75145,13 @@ const dizionario: Dizionario = {
   "Portare qui le voci dei vecchi listini lavorazioni?": "Bring the items of the old work price lists here?",
   "Le {n} voci ({aree}) diventano voci di questa pagina, ognuna con la sua area, lo stesso capitolo, gli stessi costi e lo stesso prezzo. I preventivatori le prenderanno da qui. I preventivi già fatti non cambiano.": "The {n} items ({aree}) become items of this page, each with its area, the same chapter, costs and price. The quote builders will take them from here. Existing quotes do not change.",
   "Nei vecchi listini lavorazioni ({aree}) ci sono {n} voci che qui non si vedono.": "The old work price lists ({aree}) have {n} items that are not shown here.",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "Who can send Silvio photos, delivery notes and daily reports, and with which permissions. It also applies to people without an account.",
+  "Costo orario di {nome}: {valore}": "Hourly cost of {nome}: {valore}",
+  "Elenco del personale": "Staff list",
+  "Il numero si scrive nella scheda della persona.": "The number is entered in the person's record.",
+  "Senza costo orario": "No hourly cost",
+  "WhatsApp operativo": "Operational WhatsApp",
+  "WhatsApp operativo di {nome}: {stato}": "Operational WhatsApp of {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "Operational WhatsApp · {nome}",
 };
 export default dizionario;
