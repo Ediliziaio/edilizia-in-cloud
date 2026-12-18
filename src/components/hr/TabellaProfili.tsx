@@ -34,7 +34,7 @@ export interface DatiTabellaProfili {
   /** undefined = chi guarda non può vedere i costi: la colonna non c'è. */
   costi?: { perPersona?: Map<string, number | null>; mancanti?: Set<string>; puoScrivere: boolean };
   /** undefined = riservata agli amministratori: la colonna non c'è. */
-  whatsapp?: { perPersona?: Map<string, PersonaWhatsApp>; inCarico: boolean };
+  whatsapp?: { perPersona?: Map<string, PersonaWhatsApp>; completo?: boolean; inCarico: boolean };
 }
 
 const giorno = (data: string | null | undefined) => {
@@ -159,7 +159,7 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
               accesso: cellaAccesso(p),
               whatsapp: (
                 <td onClick={(e) => e.stopPropagation()}>
-                  <StatoWhatsApp persona={dati.whatsapp?.perPersona?.get(p.id)} inCarico={!!dati.whatsapp?.inCarico} nome={nomeDi(p)} onApri={() => onWhatsApp(p)} />
+                  <StatoWhatsApp persona={dati.whatsapp?.perPersona?.get(p.id)} inCarico={!!dati.whatsapp?.inCarico} completo={dati.whatsapp?.completo} nome={nomeDi(p)} onApri={() => onWhatsApp(p)} />
                 </td>
               ),
               documenti: cellaDocumenti(p),

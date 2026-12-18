@@ -27,9 +27,9 @@ export function useWhatsAppPersone(azienda: string | null, attiva: boolean) {
       for (let da = 0; da < MASSIMO_PAGINE; da += INSIEME) {
         const pagine = await Promise.all(Array.from({ length: INSIEME }, (_, i) => leggiRubrica(azienda!, da + i, "")));
         for (const p of pagine.flatMap((x) => x.persone)) if (p.profilo) perProfilo.set(p.profilo, p);
-        if (pagine.some((x) => !x.oltre)) break;
+        if (pagine.some((x) => !x.oltre)) return { perProfilo, completo: true };
       }
-      return perProfilo;
+      return { perProfilo, completo: false };
     },
   });
 }
@@ -37,12 +37,13 @@ export function useWhatsAppPersone(azienda: string | null, attiva: boolean) {
 /** Parole corte per la colonna; quelle intere restano nel pannello. */
 const BREVE: Record<string, string> = { "Numero mancante o non valido": "Numero mancante" };
 
-export function StatoWhatsApp({ persona, inCarico, nome, onApri }: {
-  persona?: PersonaWhatsApp; inCarico: boolean; nome: string; onApri: () => void;
+/** Elenco letto tutto e persona assente = non è collegata a un dipendente né a un account. */
+export function StatoWhatsApp({ persona, inCarico, completo, nome, onApri }: {
+  persona?: PersonaWhatsApp; inCarico: boolean; completo?: boolean; nome: string; onApri: () => void;
 }) {
   const t = useT();
   if (inCarico) return <span className="text-muted-foreground">…</span>;
-  const stato = persona ? t(BREVE[persona.stato] ?? persona.stato) : t("Verifica");
+  const stato = persona ? t(BREVE[persona.stato] ?? persona.stato) : t(completo ? "Non collegato" : "Verifica");
   return (
     <button type="button" onClick={onApri} aria-label={t("WhatsApp operativo di {nome}: {stato}", { nome, stato })}
       className={cn("rounded-full px-2 py-0.5 text-xs hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",

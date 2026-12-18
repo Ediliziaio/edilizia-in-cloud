@@ -120,7 +120,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
     costi: vedeCosti ? { perPersona: costi, mancanti, puoScrivere: canEdit } : undefined,
   };
   const whatsapp = useWhatsAppPersone(companyId, gestisceWa);
-  if (gestisceWa) dati.whatsapp = { perPersona: whatsapp.data, inCarico: whatsapp.isLoading };
+  if (gestisceWa) dati.whatsapp = { perPersona: whatsapp.data?.perProfilo, completo: whatsapp.data?.completo, inCarico: whatsapp.isLoading };
   const colonne = useColonneProfili(dati, profili);
   const visible = colonne.ordina(filtered).slice(currentPage * PER_PAGINA, (currentPage + 1) * PER_PAGINA);
 
@@ -269,7 +269,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
         if (!open) rimuoviProfiloIniziale?.();
       }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} apriSuCosto={sheetOpen && suCosto} />
       {gestisceWa && <PannelloWhatsApp key={`whatsapp-${companyId}`} azienda={companyId} aperto={waOpen} onAperto={setWaOpen}
-        profilo={waProfilo} persona={waProfilo ? whatsapp.data?.get(waProfilo.id) : undefined} profili={profili} apriScheda={handleEdit} />}
+        profilo={waProfilo} persona={waProfilo ? whatsapp.data?.perProfilo.get(waProfilo.id) : undefined} profili={profili} apriScheda={handleEdit} />}
 
       <PannelloFiltri
         aperto={filtriMobileAperti}
