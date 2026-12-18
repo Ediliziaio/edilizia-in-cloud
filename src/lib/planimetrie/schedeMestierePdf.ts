@@ -127,16 +127,19 @@ function colonna(ctx: Ctx, p: PDFPage, gruppi: Array<{ titolo: string; colore: s
   // Le note hanno il posto garantito in fondo: almeno 24 mm per mestiere, anche vuote (si scrive a penna).
   const altezzaNote = note.map(n => Math.max(24, 7 + righeTestoPdf(n.testo, font, 7.5, larg - 6).length * 3.4));
   const limite = fondo + altezzaNote.reduce((a, b) => a + b + 2, 0) + legenda.length * 3.2 + 2;
-  for (const g of gruppi) {
-    if (!g.righe.length) continue;
+  // Il corpo più grande che fa stare tutto l'elenco: in cantiere si legge da lontano.
+  const pieni = gruppi.filter(g => g.righe.length);
+  const ingombro = (corpo: number) => pieni.reduce((tot, g) => tot + 4.4 + 2 + g.righe.reduce((a, r) => a + righeTestoPdf(r.testo, font, corpo, larg - (r.n ? 5.5 * PT : 0)).length * corpo * 0.45 + 1.1, 0), 0);
+  const corpo = [9.2, 8.4, 7.3].find(c => ingombro(c) <= y - limite) ?? 7.3, passo = corpo * 0.45;
+  for (const g of pieni) {
     if (y - 8 < limite) { tagliate += g.righe.length; continue; }
     p.drawText(pulisciTestoPdf(g.titolo).toUpperCase(), { x: x * PT, y: y * PT, size: 7.5, font: forte, color: col(g.colore) });
     y -= 4.4;
     for (const r of g.righe) {
-      const righe = righeTestoPdf(r.testo, font, 7.3, larg - (r.n ? 5.5 * PT : 0));
-      if (y - righe.length * 3.3 < limite) { tagliate++; continue; }
-      if (r.n) p.drawText(String(r.n), { x: x * PT, y: y * PT, size: 8, font: forte, color: col(g.colore) });
-      for (const t of righe) { p.drawText(t, { x: (x + (r.n ? 5.5 : 0)) * PT, y: y * PT, size: 7.3, font, color: col(STILE_TAVOLE.testo) }); y -= 3.3; }
+      const righe = righeTestoPdf(r.testo, font, corpo, larg - (r.n ? 5.5 * PT : 0));
+      if (y - righe.length * passo < limite) { tagliate++; continue; }
+      if (r.n) p.drawText(String(r.n), { x: x * PT, y: y * PT, size: corpo + 0.7, font: forte, color: col(g.colore) });
+      for (const t of righe) { p.drawText(t, { x: (x + (r.n ? 5.5 : 0)) * PT, y: y * PT, size: corpo, font, color: col(STILE_TAVOLE.testo) }); y -= passo; }
       y -= 1.1;
     }
     y -= 2;
@@ -201,6 +204,56 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
       ...voluti.map(m => ({ titolo: NOMI_MESTIERE[m], colore: COLORI_MESTIERE[m], righe: s.riepiloghi[m].map(testo => ({ testo: testo.length > 150 ? testo.slice(0, testo.indexOf(":") > 0 ? testo.indexOf(":") : 150) : testo })) })),
     ], [], [stimate, "Le pareti sono nominate in senso orario a partire da quella della porta."]);
     tavole.push(titolo);
+  }
+
+  // ── Elenco per mestiere: tutto il lavoro in una pagina, da spuntare ──
+  {
+    const colonne = 3, largCol = (W - 2 * MARGINE - 6) / colonne, alto = H - MARGINE - TESTATA - 6, fondo = MARGINE + PIEDE + 3, corpo = 8.2, passo = 3.7;
+    let p: PDFPage | null = null, colonnaN = 0, y = alto;
+    const apri = async () => {
+      p = nuova(); colonnaN = 0; y = alto;
+      await cornice(ctx, p, d.cartiglio, `Elenco per mestiere - ${d.locale.nome}`, [], "Che cosa c'è da fare, mestiere per mestiere: le misure sono dallo spigolo della parete indicata e da pavimento finito");
+      foglio(p, doc.getPageCount()); tavole.push("Elenco per mestiere");
+    };
+    const spazio = async (mm: number) => {
+      if (!p) await apri();
+      if (y - mm >= fondo) return;
+      if (++colonnaN >= colonne) await apri(); else y = alto;
+    };
+    const scrivi = (testo: string, f: PDFFont, size: number, colore: string, rientro = 0) => p!.drawText(testo, { x: (MARGINE + 3 + colonnaN * largCol + rientro) * PT, y: y * PT, size, font: f, color: ctx.col(colore) });
+    for (const m of voluti) {
+      const righe = s.riepiloghi[m];
+      if (!righe.length) continue;
+      await spazio(16);
+      scrivi(NOMI_MESTIERE[m].toUpperCase(), ctx.forte, 10, COLORI_MESTIERE[m]);
+      p!.drawLine({ start: { x: (MARGINE + 3 + colonnaN * largCol) * PT, y: (y - 1.6) * PT }, end: { x: (MARGINE + colonnaN * largCol + largCol - 4) * PT, y: (y - 1.6) * PT }, thickness: 0.7, color: ctx.col(COLORI_MESTIERE[m]) });
+      y -= 6.5;
+      // Muratore, piastrellista e montatori: sotto il totale, ogni lavoro con la sua parete.
+      const sulleParete = s.voci.filter(v => v.mestiere === m && v.parete), dettaglio = m === "idraulico" || m === "elettricista" ? []
+        : [...sulleParete, ...s.voci.filter(v => v.mestiere === m && !v.parete && !sulleParete.some(x => x.rif.id === v.rif.id))];
+      for (const riga of righe) {
+        // «3 attacchi acqua fredda: lavabo (D) a 62…; wc (B) a…» → un titolo e una riga per attacco.
+        const taglio = /^\d/.test(riga) ? riga.indexOf(": ") : -1, testa = taglio > 0 ? riga.slice(0, taglio) : riga, voci = taglio > 0 ? riga.slice(taglio + 2).split("; ") : [];
+        await spazio(passo * (1 + Math.min(voci.length, 2)) + 2);
+        for (const t of righeTestoPdf(testa, ctx.forte, corpo, (largCol - 8) * PT)) { scrivi(t, ctx.forte, corpo, STILE_TAVOLE.navy); y -= passo; }
+        for (const v of voci) {
+          const parti = righeTestoPdf(v, ctx.font, corpo, (largCol - 13) * PT);
+          await spazio(parti.length * passo);
+          p!.drawRectangle({ x: (MARGINE + 3.4 + colonnaN * largCol) * PT, y: (y - 0.3) * PT, width: 2.2 * PT, height: 2.2 * PT, borderColor: ctx.col(COLORI_MESTIERE[m]), borderWidth: 0.5 });
+          for (const t of parti) { scrivi(t, ctx.font, corpo, STILE_TAVOLE.testo, 4.5); y -= passo; }
+        }
+        y -= 1.8;
+      }
+      for (const v of dettaglio) {
+        const parti = righeTestoPdf(`${v.parete ? `Parete ${v.parete}: ` : ""}${v.testo}`, ctx.font, corpo, (largCol - 13) * PT);
+        await spazio(parti.length * passo + 0.8);
+        p!.drawRectangle({ x: (MARGINE + 3.4 + colonnaN * largCol) * PT, y: (y - 0.3) * PT, width: 2.2 * PT, height: 2.2 * PT, borderColor: ctx.col(COLORI_MESTIERE[m]), borderWidth: 0.5 });
+        for (const t of parti) { scrivi(t, ctx.font, corpo, STILE_TAVOLE.testo, 4.5); y -= passo; }
+        y -= 0.8;
+      }
+      y -= 4;
+    }
+    if (p) scrivi(pulisciTestoPdf(stimate), ctx.font, 6.2, STILE_TAVOLE.secondario);
   }
 
   // ── Pianta quotata ──

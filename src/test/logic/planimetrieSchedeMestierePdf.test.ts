@@ -38,8 +38,8 @@ describe("fascicolo delle schede per mestiere (PDF vero)", () => {
     const pagine = await leggi(esito.dati);
     expect(pagine).toHaveLength(esito.pagine);
     expect(esito.tavole).toHaveLength(esito.pagine);
-    // Copertina + pianta + 4 pareti attrezzate + 14 schede.
-    expect(esito.pagine).toBe(20);
+    // Copertina + elenco per mestiere + pianta + 4 pareti attrezzate + 14 schede.
+    expect(esito.pagine).toBe(21);
     for (const p of pagine) {
       expect(p.larghezza).toBeCloseTo(297 * 72 / 25.4, 0);
       expect(p.altezza).toBeCloseTo(210 * 72 / 25.4, 0);
@@ -47,9 +47,16 @@ describe("fascicolo delle schede per mestiere (PDF vero)", () => {
     }
     expect(pagine[0].testo).toContain("Bagno");
     expect(pagine[0].testo).toContain("Cliente di prova");
-    expect(pagine[1].testo).toContain("PIANTA");
-    expect(pagine[1].testo).toMatch(/Parete A: 167 x 281/);
-    expect(pagine[1].testo).toContain("72,5");
+    // L'elenco puntuale, per intero, con una riga da spuntare per attacco.
+    expect(esito.tavole[1]).toBe("Elenco per mestiere");
+    const elenco = pagine[1].testo.replace(/\s+/g, " ");
+    expect(elenco).toContain("4 attacchi acqua fredda");
+    expect(elenco).toContain("lavabo (D) a 89,5 da spigolo sx, H 55");
+    expect(elenco).toContain("1 presa");
+    expect(elenco).toContain("Pavimento: 3,87 m²");
+    expect(pagine[2].testo).toContain("PIANTA");
+    expect(pagine[2].testo).toMatch(/Parete A: 167 x 281/);
+    expect(pagine[2].testo).toContain("72,5");
 
     const pagina = (titolo: string) => pagine[esito.tavole.indexOf(titolo)];
     const idraulico = pagina("Zona lavabo - Idraulico").testo;
@@ -62,6 +69,10 @@ describe("fascicolo delle schede per mestiere (PDF vero)", () => {
 
     expect(pagina("Zona lavabo - Elettricista").testo).toContain("Presa: 27 da spigolo sx, H 110");
     expect(pagina("Pianta - Muratore").testo).toContain("Muretto da costruire: lunghezza 80, H 120, spessore 10");
+    // Il richiamo è scritto anche sul disegno, come nelle schede fatte a mano.
+    expect(pagina("Pianta - Muratore").testo).toContain("MURETTO DA COSTRUIRE H 120 SP 10");
+    expect(pagina("Zona doccia e sanitari - Piastrellista").testo).toContain("RIVESTIMENTO DOCCIA H 240 · 60x120 ORIZZONTALE");
+    expect(pagina("Pianta - Piastrellista").testo).toContain("PAVIMENTO · 60x120 VERTICALE");
     expect(pagina("Pianta - Muratore").testo).toContain("Muretto doccia: rispettare H 120 finito.");
     const piastrellista = pagina("Zona doccia e sanitari - Piastrellista").testo.replace(/\s+/g, " ");
     expect(piastrellista).toContain("2,16 m² netti");
@@ -96,14 +107,14 @@ describe("fascicolo delle schede per mestiere (PDF vero)", () => {
     expect(con.avvisi[0]).toContain("rotto.pdf");
     const pagine = await leggi(con.dati);
     expect(pagine.at(-1)!.larghezza).toBeCloseTo(400, 0);
-    expect(pagine[1].testo).toContain("obliqua");
+    expect(pagine[2].testo).toContain("obliqua");
   });
 
   it("stanza a L: sei pareti in pianta e schede senza errori", async () => {
     const { locale, stato } = bagnoAElle();
     const esito = await esportaSchedeMestiere({ locale, stato, cartiglio, pareti: "tutte" });
     const pagine = await leggi(esito.dati);
-    expect(pagine[1].testo).toMatch(/Parete F: 150 x 270/);
+    expect(pagine[2].testo).toMatch(/Parete F: 150 x 270/);
     expect(esito.tavole.filter(t => /^Parete [A-F]$|^Zona .*(?<! - \w+)$/.test(t)).length).toBeGreaterThanOrEqual(6);
     expect(esito.tavole).toContain("Zona doccia (parete B) - Idraulico");
   });

@@ -117,6 +117,34 @@ describe("prospetto della parete", () => {
   });
 });
 
+describe("casi di confine", () => {
+  it("senza porta la parete A è quella più in alto in pianta, e il resto non cambia", () => {
+    const e = bagnoRettangolare();
+    const stato = { ...e.stato, aperture: e.stato.aperture.filter(a => a.tipo !== "porta") };
+    const pareti = paretiDelLocale(e.locale, stato);
+    expect(pareti.map(p => p.muriId[0])).toEqual(["nord", "est", "sud", "ovest"]);
+    expect(prospettiDelLocale(e.locale, stato).flatMap(p => p.punti).length).toBeGreaterThan(10);
+  });
+
+  it("uno scarico messo sotto il termoarredo non diventa «scarico termoarredo»", () => {
+    const e = bagnoRettangolare();
+    const pareti = paretiDelLocale(e.locale, e.stato);
+    e.stato.elementi!.push(elementoDaPunto({ parete: "D", tipo: "scarico", distanzaCm: 180, quotaCm: 40 }, pareti, e.locale.id, "scarico-x")!);
+    e.stato.elementi!.push(elementoDaPunto({ parete: "D", tipo: "scarico", distanzaCm: 80, quotaCm: 48 }, pareti, e.locale.id, "scarico-lavabo")!);
+    const punti = prospettiDelLocale(e.locale, e.stato)[3].punti;
+    expect(punti.find(p => p.id === "scarico-x")!.servizio).toBeUndefined();
+    expect(punti.find(p => p.id === "scarico-lavabo")!.servizio).toBe("lavabo");
+    // Lo scarico messo a mano sotto il lavabo toglie quello dedotto.
+    expect(punti.some(p => p.id === "lavabo:scarico")).toBe(false);
+  });
+
+  it("gli elementi di un'altra stanza non entrano nei prospetti", () => {
+    const e = bagnoRettangolare();
+    e.stato.elementi!.push({ id: "wc-altrove", tipo: "wc", posizione: { x: 400, y: 100 }, rotazione: 0, larghezza: 38, profondita: 55, stato: "esistente" });
+    expect(prospettiDelLocale(e.locale, e.stato).flatMap(p => [...p.elementi, ...p.punti]).some(x => x.id.startsWith("wc-altrove"))).toBe(false);
+  });
+});
+
 describe("correzioni dal prospetto verso la pianta", () => {
   it("spostare un punto cambia solo distanza dallo spigolo e quota, e rileggendo si ritrova", () => {
     const e = bagnoRettangolare();
@@ -254,6 +282,46 @@ describe("disegni quotati", () => {
     expect(blu.filter(x => x.riempi === "#0284c7").map(x => x.rif)).toEqual(["fredda-lavabo"]);
     expect(d.segni.some(x => (x.t === "cerchio" || x.t === "rett") && (x.riempi === "#15803d" || x.bordo?.colore === "#15803d"))).toBe(false);
     expect(d.segni.filter(x => x.rif === "fredda-lavabo").length).toBeGreaterThan(0);
+  });
+
+  it("muratore e piastrellista hanno il richiamo scritto sul disegno, con la linea fino all'oggetto", () => {
+    const e = bagnoRettangolare();
+    const s = schedeMestiere(e.locale, e.stato);
+    const b = s.pareti.find(x => x.parete.lettera === "B")!;
+    const testi = (m: "muratore" | "piastrellista") => disegnoProspetto(b, { mestieri: [m], voci: vociDellaTavola(s, [m], "B") }).segni.flatMap(x => x.t === "testo" ? [x] : []);
+    const muratore = testi("muratore").find(x => x.testo === "1 · MURETTO DA COSTRUIRE H 120 SP 10")!;
+    expect(muratore).toMatchObject({ colore: "#dc2626", grassetto: true });
+    expect(muratore.z).toBeGreaterThan(281);
+    const pias = testi("piastrellista").map(x => x.testo);
+    expect(pias).toContain("1 · RIVESTIMENTO H 220");
+    expect(pias).toContain("2 · RIVESTIMENTO DOCCIA H 240 · 60x120 ORIZZONTALE");
+    // Nel prospetto generale non c'è nessun richiamo.
+    expect(disegnoProspetto(b).segni.some(x => x.t === "testo" && x.testo.includes("MURETTO"))).toBe(false);
+  });
+
+  it("pianta del piastrellista: trama del pavimento nel verso di posa e rivestimento lungo le pareti", () => {
+    const e = bagnoRettangolare();
+    const s = schedeMestiere(e.locale, e.stato);
+    const d = disegnoPiantaLocale(e.locale, e.stato, s.pareti, { mestieri: ["piastrellista"], voci: vociDellaTavola(s, ["piastrellista"]) });
+    const trama = d.segni.filter(x => x.t === "linea" && x.tratto.colore === "#c026d3" && x.tratto.spessore === 0.1);
+    // 60x120 in verticale su 167x232: fughe a x = 60 e 120, a y = 120.
+    expect(trama.map(x => x.t === "linea" ? (x.a[0] === x.b[0] ? `x${x.a[0]}` : `y${x.a[1]}`) : "").sort()).toEqual(["x120", "x60", "y120"]);
+    expect(d.segni.some(x => x.t === "linea" && x.rif === "riv-doccia" && x.tratto.spessore === 0.9)).toBe(true);
+    const testi = d.segni.flatMap(x => x.t === "testo" ? [x.testo] : []);
+    expect(testi).toContain("1 · PAVIMENTO · 60x120 VERTICALE");
+    expect(testi).toContain("RIVESTIMENTO DOCCIA H 240 · 60x120 ORIZZONTALE");
+  });
+
+  it("le lettere delle pareti non finiscono sopra un sanitario", () => {
+    for (const esempio of [bagnoRettangolare, bagnoAElle, bagnoObliquo]) {
+      const e = esempio();
+      const d = disegnoPiantaLocale(e.locale, e.stato, prospettiDelLocale(e.locale, e.stato));
+      const bollini = d.segni.filter(x => x.t === "cerchio" && x.riempi === "#0f172a");
+      const ingombri = e.stato.elementi!.filter(x => ["wc", "bidet", "lavabo"].includes(x.tipo));
+      for (const b of bollini) if (b.t === "cerchio") for (const el of ingombri) {
+        expect(Math.hypot(b.u - el.posizione.x, b.z - el.posizione.y), `${el.id}`).toBeGreaterThan(Math.min(el.larghezza, el.profondita) / 2);
+      }
+    }
   });
 
   it("la pianta porta le lettere delle pareti e produce un SVG in scala", () => {

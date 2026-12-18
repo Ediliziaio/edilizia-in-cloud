@@ -74932,5 +74932,6 @@ const dizionario: Dizionario = {
   "da sx": "nga e majta",
   "obliqua": "i pjerrët",
   "Pianta con le lettere delle pareti": "Planimetri me shkronjat e mureve",
+  "Vista generale": "Pamje e përgjithshme",
 };
 export default dizionario;

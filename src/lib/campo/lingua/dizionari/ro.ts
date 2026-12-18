@@ -74952,5 +74952,6 @@ const dizionario: Dizionario = {
   "da sx": "de la stânga",
   "obliqua": "oblic",
   "Pianta con le lettere delle pareti": "Plan cu literele pereților",
+  "Vista generale": "Vedere generală",
 };
 export default dizionario;

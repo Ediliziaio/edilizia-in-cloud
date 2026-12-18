@@ -74650,5 +74650,6 @@ const dizionario: Dizionario = {
   "da sx": "depuis la gauche",
   "obliqua": "oblique",
   "Pianta con le lettere delle pareti": "Plan avec les lettres des murs",
+  "Vista generale": "Vue générale",
 };
 export default dizionario;

@@ -330,6 +330,8 @@ export function elementiDelLocale(locale: Locale, stato: Pick<StatoPianta, "elem
 /** A quanto dalla parete un ingombro si considera ancora appoggiato, e un punto impianto ancora «su» quella parete. */
 const SOGLIA_APPOGGIO = 12, SOGLIA_PUNTO = 45;
 const AD_ANGOLO = new Set(["doccia", "vasca"]);
+/** Solo questi danno il nome a un attacco messo a mano («acqua fredda lavabo»): un termoarredo non ha uno scarico. */
+const SANITARI_CON_ATTACCHI = new Set(["lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavello", "lavatoio"]);
 
 // ─── Il prospetto ────────────────────────────────────────────────────────────
 
@@ -412,7 +414,7 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
     elementiParete.sort((x, y) => x.u1 - y.u1 || x.z1 - y.z1);
     // Gli attacchi espliciti prendono il nome del sanitario che servono.
     for (const p of punti) if (!p.servizio) {
-      const sotto = elementiParete.find(e => !e.diProfilo && p.u >= e.u1 - 10 && p.u <= e.u2 + 10 && attacchiStandard({ tipo: e.tipo, larghezza: e.u2 - e.u1 }).length);
+      const sotto = elementiParete.find(e => !e.diProfilo && SANITARI_CON_ATTACCHI.has(e.tipo) && p.u >= e.u1 - 10 && p.u <= e.u2 + 10 && attacchiStandard({ tipo: e.tipo, larghezza: e.u2 - e.u1 }).length);
       if (sotto && ["acqua_calda", "acqua_fredda", "acqua", "scarico"].includes(p.tipo)) p.servizio = sotto.nome.toLowerCase();
     }
     punti.sort((x, y) => x.u - y.u || x.z - y.z);

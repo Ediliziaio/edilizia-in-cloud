@@ -59,6 +59,20 @@ describe("vista Prospetti nell'editor", () => {
     expect(onSposta).toHaveBeenCalledTimes(2);
   });
 
+  it("riscrivere lo stesso numero su una quota stimata la conferma", () => {
+    const { onSposta } = apri();
+    // Parete A: l'interruttore ha la quota standard, non una misura.
+    const quota = screen.getByLabelText("Interruttore: H");
+    expect(quota).toHaveValue("110");
+    fireEvent.change(quota, { target: { value: "11" } });
+    fireEvent.change(quota, { target: { value: "110" } });
+    fireEvent.blur(quota);
+    expect(onSposta).toHaveBeenCalledWith("interruttore", { quotaDaPavimento: 110 });
+    // Uscire dal campo senza toccarlo non scrive niente.
+    fireEvent.blur(screen.getByLabelText("Interruttore: da sx"));
+    expect(onSposta).toHaveBeenCalledTimes(1);
+  });
+
   it("fissa un attacco dedotto e toglie un punto", () => {
     const { locale, onAggiungi, onElimina } = apri();
     fireEvent.click(screen.getByRole("tab", { name: "D" }));

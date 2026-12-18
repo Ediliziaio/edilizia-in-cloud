@@ -25,7 +25,7 @@ import {
   type ProspettoParete, type TipoPunto,
 } from "@/lib/planimetrie/prospettoInterno";
 import { disegnoPiantaLocale, disegnoProspetto, segniInSvg, siglaPunto } from "@/lib/planimetrie/disegnoProspettoInterno";
-import { COLORI_MESTIERE, MESTIERI, NOMI_MESTIERE, mestiereDelPunto, type Mestiere } from "@/lib/planimetrie/schedeMestiere";
+import { COLORI_MESTIERE, MESTIERI, NOMI_MESTIERE, mestiereDelPunto, schedeMestiere, vociDellaTavola, type Mestiere } from "@/lib/planimetrie/schedeMestiere";
 import { esportaSchedeMestiere } from "@/lib/planimetrie/schedeMestierePdf";
 import type { Elemento, Punto, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -68,12 +68,17 @@ interface CampoCmProps { valore: number; stimato?: boolean; etichetta: string; d
 // Quando il modello cambia (trascinamento, annulla) il campo riparte dal valore nuovo.
 const CampoCm = (props: CampoCmProps) => <CampoCmInterno key={props.valore} {...props} />;
 function CampoCmInterno({ valore, stimato, etichetta, disabled, onConferma }: CampoCmProps) {
-  const [testo, setTesto] = useState(numero(valore));
-  const conferma = () => { const v = leggiNumero(testo); if (v === null || Math.abs(v - valore) < 0.05) setTesto(numero(valore)); else onConferma(v); };
+  const [testo, setTesto] = useState(numero(valore)), [toccato, setToccato] = useState(false);
+  // Riscrivere lo stesso numero su una misura stimata la conferma: da lì in poi è un dato della pianta.
+  const conferma = () => {
+    const v = leggiNumero(testo);
+    if (v === null || (Math.abs(v - valore) < 0.05 && !(stimato && toccato))) setTesto(numero(valore)); else onConferma(v);
+    setToccato(false);
+  };
   return (
     <Input aria-label={etichetta} inputMode="decimal" disabled={disabled} value={testo}
       className={`h-9 w-[4.25rem] px-2 text-right tabular-nums ${stimato ? "border-dashed text-muted-foreground" : ""}`}
-      onChange={e => setTesto(e.target.value)} onBlur={conferma}
+      onChange={e => { setTesto(e.target.value); setToccato(true); }} onBlur={conferma}
       onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );
 }
@@ -94,7 +99,14 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   const svg = useRef<SVGSVGElement>(null);
   const scrive = !solaLettura && !!onSposta;
 
-  const disegno = useMemo(() => p ? disegnoProspetto(p) : null, [p]);
+  // La stessa parete come la vedrà un mestiere sulla sua scheda: stessi colori, numeri e richiami del PDF.
+  const [vistaMestiere, setVistaMestiere] = useState<Mestiere | "generale">("generale");
+  const schede = useMemo(() => locale && vistaMestiere !== "generale" ? schedeMestiere(locale, stato) : null, [locale, stato, vistaMestiere]);
+  const disegno = useMemo(() => {
+    if (!p) return null;
+    if (vistaMestiere === "generale" || !schede) return disegnoProspetto(p);
+    return disegnoProspetto(p, { mestieri: [vistaMestiere], voci: vociDellaTavola(schede, [vistaMestiere], p.parete.lettera) });
+  }, [p, schede, vistaMestiere]);
   const resa = useMemo(() => disegno ? segniInSvg(disegno, 20) : null, [disegno]);
   // Piantina con le lettere delle pareti: per capire da che parte si sta guardando.
   const piantina = useMemo(() => locale ? segniInSvg(disegnoPiantaLocale(locale, stato, prospetti), 50) : null, [locale, stato, prospetti]);
@@ -234,6 +246,13 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               );
             })}
           </div>
+          <Select value={vistaMestiere} onValueChange={v => setVistaMestiere(v as Mestiere | "generale")}>
+            <SelectTrigger className="h-10 w-40" aria-label={t("Vista del disegno")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="generale">{t("Vista generale")}</SelectItem>
+              {MESTIERI.map(m => <SelectItem key={m} value={m}>{t(NOMI_MESTIERE[m])}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <span className="text-xs text-muted-foreground tabular-nums">
             {numero(p.parete.lunghezza)} × {numero(p.parete.altezza)} cm{p.parete.obliqua ? ` · ${t("obliqua")}` : ""}{p.altezzaRivestimento ? ` · ${t("rivestimento")} H ${numero(p.altezzaRivestimento)}` : ""}
           </span>

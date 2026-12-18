@@ -14,8 +14,8 @@
  */
 import type { Locale, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import { distanzaPuntoSegmento, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
-import { elementiDelLocale, tipoPuntoDi, type ElementoInParete, type PareteLocale, type ProspettoParete, type TipoPunto } from "./prospettoInterno";
-import { cm, COLORI_MESTIERE, mestiereDelPunto, type Mestiere, type VoceMestiere } from "./schedeMestiere";
+import { elementiDelLocale, puntoSullaParete, tipoPuntoDi, type ElementoInParete, type PareteLocale, type ProspettoParete, type TipoPunto } from "./prospettoInterno";
+import { cm, COLORI_MESTIERE, mestiereDelPunto, versoDiPosa, type Mestiere, type VoceMestiere } from "./schedeMestiere";
 
 export interface Tratto { colore: string; /** mm sulla carta */ spessore: number; tratteggio?: boolean }
 type P2 = [number, number];
@@ -99,6 +99,25 @@ function astaQuote(u: number, livelli: Array<{ z: number; stimata?: boolean; col
   }
   return { segni, larghezza };
 }
+
+/**
+ * Richiami scritti sopra il disegno, ognuno con la sua linea fino all'oggetto (come nelle schede fatte a mano:
+ * «MURETTO DA COSTRUIRE H 120»). Il più a destra sta più in basso: nessuna linea attraversa una scritta.
+ */
+function richiamiSopra(voci: Array<{ testo: string; u: number; z: number; colore: string }>, zBase: number, m: number): { segni: Segno[]; alto: number; destra: number } {
+  const segni: Segno[] = [], h = m * 1.05, passo = 1.9 * m;
+  let destra = -Infinity;
+  [...voci].sort((a, b) => b.u - a.u).forEach((v, i) => {
+    const zr = zBase + (i + 0.9) * passo, tratto: Tratto = { colore: v.colore, spessore: 0.16 };
+    segni.push({ t: "linea", a: [v.u, v.z], b: [v.u, zr], tratto }, { t: "linea", a: [v.u, zr], b: [v.u + 0.8 * m, zr], tratto },
+      { t: "cerchio", u: v.u, z: v.z, r: 0.3 * m, riempi: v.colore },
+      { t: "testo", u: v.u + 1.1 * m, z: zr, testo: v.testo, h, colore: v.colore, grassetto: true, ancora: "inizio" });
+    destra = Math.max(destra, v.u + 1.1 * m + largTesto(v.testo, h) * 1.2);
+  });
+  return { segni, alto: zBase + (voci.length + 0.6) * passo, destra };
+}
+const formatoEVerso = (r: { formatoCm?: [number, number]; posaGradi?: number }) =>
+  r.formatoCm ? ` · ${r.formatoCm.map(cm).join("x")}${versoDiPosa(r.posaGradi) ? ` ${versoDiPosa(r.posaGradi)!.replace(/^posa /, "").toUpperCase()}` : ""}` : "";
 
 const SIGLE: Record<TipoPunto, string> = {
   acqua_calda: "C", acqua_fredda: "F", acqua: "A", scarico: "S", colonna: "CS", saracinesca: "V", riscaldamento: "T", collettore: "CL",
@@ -197,12 +216,13 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
 
   // Muretti e contropareti (muratore).
   const cMur = COLORI_MESTIERE.muratore, etichette: Array<{ u: number; z: number; r: number; testo: string; colore: string }> = [];
+  const richiami: Array<{ testo: string; u: number; z: number; colore: string }> = [];
   for (const mu of p.muretti) {
     const demolire = mu.stato === "da_demolire", colore = ha("muratore") ? (demolire ? "#ca8a04" : cMur) : GRIGIO;
     segni.push({ t: "rett", u1: mu.u1, u2: mu.u2, z1: 0, z2: mu.altezza, riempi: colore, opacita: 0.1, bordo: { colore, spessore: 0.4, ...(demolire ? { tratteggio: true } : {}) }, rif: mu.id },
       ...campitura(mu.u1, mu.u2, 0, mu.altezza, 7, { colore, spessore: 0.15 }));
     const n = numero("muratore", mu.id);
-    if (ha("muratore") && n) etichette.push({ u: (mu.u1 + mu.u2) / 2, z: mu.altezza, r: 0, testo: String(n), colore: cMur });
+    if (ha("muratore") && n) richiami.push({ u: (mu.u1 + mu.u2) / 2, z: mu.altezza, colore, testo: `${n} · MURETTO ${demolire ? "DA DEMOLIRE" : "DA COSTRUIRE"} H ${cm(mu.altezza)} SP ${cm(mu.spessore)}` });
   }
 
   // Sanitari, mobili, accessori.
@@ -212,7 +232,7 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
     const evidenza = ha("montatori") && !e.diProfilo, nicchia = e.tipo === "nicchia_doccia" && ha("muratore");
     const t: Tratto = evidenza ? { colore: cMon, spessore: 0.45 } : nicchia ? { colore: cMur, spessore: 0.45 } : { ...spento, ...(e.quotaStimata && generale ? { tratteggio: true } : {}) };
     segni.push(...sagoma(e, { ...t, ...(e.quotaStimata && evidenza ? { tratteggio: true } : {}) }, e.tipo === "specchio_parete" ? "#eef2f7" : e.tipo === "doccia" ? undefined : "#ffffff"));
-    const nome = e.nome, hn = m * 0.78;
+    const nome = e.nome, hn = m * 0.85;
     if (generale && !e.diProfilo) {
       // Il nome sta sopra lo spigolo alto della sagoma (dentro, per ciò che arriva in alto), se il posto è libero.
       const w = largTesto(nome, hn), dentro = e.z2 > H - 3 * hn || e.tipo === "doccia", zc = dentro ? e.z2 - 1.1 * hn : e.z2 + 0.9 * hn;
@@ -220,9 +240,18 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
       if (q.u2 <= L && !occupati.some(x => siToccano(x, q)) && !p.elementi.some(x => x.id !== e.id && siToccano(x, q))) { occupati.push(q); segni.push({ t: "testo", u: q.u1, z: zc, testo: nome, h: hn, colore: GRIGIO, ancora: "inizio" }); }
     }
     const n = evidenza ? numero("montatori", e.id) : nicchia ? numero("muratore", e.id) : undefined;
-    if (n) etichette.push({ u: e.u2, z: e.z2, r: 0, testo: String(n), colore: evidenza ? cMon : cMur });
+    if (n && nicchia) richiami.push({ u: e.u, z: e.z2, colore: cMur, testo: `${n} · NICCHIA ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)} A H ${cm(e.z1)}` });
+    else if (n) etichette.push({ u: e.u2, z: e.z2, r: 0, testo: String(n), colore: cMon });
   }
-  for (const r of p.rivestimento) { const n = ha("piastrellista") ? numero("piastrellista", r.id) : undefined; if (n) etichette.push({ u: r.u1 + 2.2 * m, z: r.z2 - 2.2 * m, r: 0, testo: String(n), colore: cPias }); }
+  for (const r of p.rivestimento) {
+    const n = ha("piastrellista") ? numero("piastrellista", r.id) : undefined;
+    if (!n) continue;
+    // La fascia si aggancia dove non c'è una zona sopra: il primo tratto libero da sinistra.
+    const coperto = r.id === "fascia" ? p.rivestimento.filter(x => x.id !== "fascia") : [];
+    let u = (r.u1 + r.u2) / 2;
+    if (coperto.length) { const libero = [r.u1 + 3 * m, r.u2 - 3 * m, (r.u1 + r.u2) / 2].find(x => !coperto.some(c => x >= c.u1 && x <= c.u2)); if (libero !== undefined) u = libero; }
+    richiami.push({ u, z: r.z2 - 1.2 * m, colore: cPias, testo: `${n} · ${(r.id === "fascia" ? "RIVESTIMENTO" : r.nome.toUpperCase())} H ${cm(r.z2)}${formatoEVerso(r)}` });
+  }
 
   // Punti impianto.
   const rp = m * 0.72;
@@ -307,7 +336,9 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
 
   const destra = asta.segni.length ? Math.max(uAsta + asta.larghezza, uAsta + largTesto("H da pavimento", m * 0.7) / 2) + 0.5 * m : L + S + m;
   const altoAsta = asta.segni.reduce((z, s) => s.t === "testo" ? Math.max(z, s.z + m) : z, H + S);
-  return { titolo: o.titolo ?? `Parete ${p.parete.lettera}`, segni, minU: sinistra - m, maxU: destra, minZ: fondo - m, maxZ: Math.max(H + S + m, altoAsta), modulo: m };
+  const rich = richiamiSopra(richiami, Math.max(H + S, altoAsta), m);
+  segni.push(...rich.segni);
+  return { titolo: o.titolo ?? `Parete ${p.parete.lettera}`, segni, minU: sinistra - m, maxU: Math.max(destra, rich.destra + 0.5 * m), minZ: fondo - m, maxZ: Math.max(H + S + m, altoAsta, richiami.length ? rich.alto : 0), modulo: m };
 }
 
 // ─── Pianta del locale ───────────────────────────────────────────────────────
@@ -326,9 +357,29 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
 
   // Pavimento.
   segni.push({ t: "poligono", punti: locale.contorno.map(p => [p.x, p.y] as P2), riempi: ha("piastrellista") ? cPias : "#ffffff", ...(ha("piastrellista") ? { opacita: 0.1 } : {}) });
+  const richiami: Array<{ testo: string; u: number; z: number; colore: string }> = [];
   if (ha("piastrellista")) {
-    const n = numero("piastrellista", locale.id), c = { x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 };
-    if (n) segni.push({ t: "testo", u: c.x, z: c.y, testo: String(n), h: m * 1.3, colore: cPias, grassetto: true });
+    // Trama delle piastrelle del pavimento, nel verso di posa, ritagliata sul contorno.
+    const pav = (stato.superficiFiniture ?? []).find(f => f.tipo === "pavimento" && f.localeId === locale.id && f.formatoCm);
+    if (pav?.formatoCm) {
+      const verticale = ((pav.posaGradi ?? 0) % 180 + 180) % 180 === 90, lungo = Math.max(...pav.formatoCm), corto = Math.min(...pav.formatoCm);
+      const passoX = verticale ? corto : lungo, passoY = verticale ? lungo : corto, trama: Tratto = { colore: cPias, spessore: 0.1 };
+      const tagli = (fisso: number, asse: "x" | "y") => {
+        const altro = asse === "x" ? "y" : "x", incroci: number[] = [];
+        locale.contorno.forEach((a, i) => {
+          const b = locale.contorno[(i + 1) % locale.contorno.length];
+          if ((a[asse] <= fisso) !== (b[asse] <= fisso)) incroci.push(a[altro] + (fisso - a[asse]) / (b[asse] - a[asse]) * (b[altro] - a[altro]));
+        });
+        incroci.sort((x, y) => x - y);
+        for (let i = 0; i + 1 < incroci.length; i += 2) segni.push({ t: "linea", a: asse === "x" ? [fisso, incroci[i]] : [incroci[i], fisso], b: asse === "x" ? [fisso, incroci[i + 1]] : [incroci[i + 1], fisso], tratto: trama });
+      };
+      if (passoX >= 3 && passoY >= 3) {
+        for (let x = box.x1 + passoX; x < box.x2 - 0.5; x += passoX) tagli(x, "x");
+        for (let y = box.y1 + passoY; y < box.y2 - 0.5; y += passoY) tagli(y, "y");
+      }
+    }
+    const n = numero("piastrellista", locale.id);
+    if (n) richiami.push({ u: box.x1 + (box.x2 - box.x1) * 0.42, z: box.y1 + (box.y2 - box.y1) * 0.42, colore: cPias, testo: `${n} · PAVIMENTO${pav ? formatoEVerso(pav) : ""}` });
   }
 
   // Pareti attorno al locale, tagliate poco oltre i suoi spigoli.
@@ -352,7 +403,7 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     const colore = ha("muratore") && nuovo ? cMur : ha("muratore") && demolire ? "#ca8a04" : INCHIOSTRO;
     segni.push({ t: "poligono", punti, riempi: demolire ? "#fef9c3" : nuovo ? (ha("muratore") ? "#fecaca" : "#e2e8f0") : "#cbd5e1", bordo: { colore, spessore: nuovo || demolire ? 0.4 : 0.3, ...(demolire ? { tratteggio: true } : {}) }, rif: mu.id });
     const num = ha("muratore") ? numero("muratore", mu.id) : undefined;
-    if (num) segni.push({ t: "testo", u: (A.x + B.x) / 2 + n.x * 2.4 + Math.sign(n.x || 1) * m, z: (A.y + B.y) / 2 + n.y * 2.4 + Math.sign(n.y || 1) * m, testo: String(num), h: m * 1.15, colore, grassetto: true });
+    if (num) richiami.push({ u: (A.x + B.x) / 2, z: (A.y + B.y) / 2, colore, testo: `${num} · MURETTO ${demolire ? "DA DEMOLIRE" : "DA COSTRUIRE"} H ${cm(mu.altezza)} SP ${cm(mu.spessore)}` });
     // Vani: un tassello bianco sul muro, anta e arco per le porte.
     for (const ap of stato.aperture) {
       if (ap.muroId !== mu.id || ap.stato === "da_demolire" || ap.offset + ap.larghezza < t1 || ap.offset > t2) continue;
@@ -369,8 +420,15 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     }
   }
   segni.push({ t: "poligono", punti: locale.contorno.map(p => [p.x, p.y] as P2), bordo: { colore: INCHIOSTRO, spessore: 0.35 } });
+  // Piastrellista: il rivestimento corre lungo le pareti, più marcato dove c'è una zona a parte (doccia).
+  if (ha("piastrellista")) for (const pr of prospetti) for (const r of pr.rivestimento) {
+    const zona = r.id !== "fascia", d = zona ? 2.2 : 1, a = puntoSullaParete(pr.parete, r.u1, d), b = puntoSullaParete(pr.parete, r.u2, d);
+    segni.push({ t: "linea", a: [a.x, a.y], b: [b.x, b.y], tratto: { colore: cPias, spessore: zona ? 0.9 : 0.3 }, rif: r.id });
+    if (zona) { const c = puntoSullaParete(pr.parete, (r.u1 + r.u2) / 2, d); richiami.push({ u: c.x, z: c.y, colore: cPias, testo: `${r.nome.toUpperCase()} H ${cm(r.z2)}${formatoEVerso(r)}` }); }
+  }
 
   // Elementi e punti.
+  const ingombri: Riquadro[] = [];
   for (const e of elementiDelLocale(locale, stato)) {
     const tipo = tipoPuntoDi(e);
     if (tipo) {
@@ -384,6 +442,26 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     const punti = ([[-l, -pr], [l, -pr], [l, pr], [-l, pr]] as P2[]).map(([x, y]): P2 => [e.posizione.x + x * c - y * s, e.posizione.y + x * s + y * c]);
     const colore = ha("montatori") ? COLORI_MESTIERE.montatori : generale ? INCHIOSTRO : "#94a3b8";
     segni.push({ t: "poligono", punti, riempi: "#ffffff", opacita: 0.85, bordo: { colore, spessore: ha("montatori") ? 0.4 : 0.28 }, rif: e.id });
+    ingombri.push({ u1: Math.min(...punti.map(q => q[0])), u2: Math.max(...punti.map(q => q[0])), z1: Math.min(...punti.map(q => q[1])), z2: Math.max(...punti.map(q => q[1])) });
+    // Sagoma del sanitario: il «dietro» è il lato più vicino a una parete.
+    const dist = (x: number, y: number) => Math.min(...locale.contorno.map((q, i) => distanzaPuntoSegmento({ x, y }, q, locale.contorno[(i + 1) % locale.contorno.length])));
+    const dietro = dist(e.posizione.x - s * pr, e.posizione.y + c * pr) <= dist(e.posizione.x + s * pr, e.posizione.y - c * pr) ? 1 : -1;
+    const Q = (x: number, y: number): P2 => [e.posizione.x + x * c - y * dietro * s, e.posizione.y + x * s + y * dietro * c];
+    const ovale = (cx: number, cy: number, rx: number, ry: number): P2[] => Array.from({ length: 24 }, (_, i) => Q(cx + Math.cos(i * Math.PI / 12) * rx, cy + Math.sin(i * Math.PI / 12) * ry));
+    const sottile: Tratto = { colore, spessore: 0.18 }, D = e.profondita;
+    let disegnato = true;
+    if (e.tipo === "wc" || e.tipo === "bidet") {
+      const cassetta = e.modello === "sospeso" ? 0.08 * D : 0.26 * D;
+      segni.push({ t: "linea", a: Q(-l, pr - cassetta), b: Q(l, pr - cassetta), tratto: sottile }, { t: "poligono", punti: ovale(0, -cassetta / 2, l * 0.88, (D - cassetta) / 2 * 0.92), bordo: sottile });
+      if (e.tipo === "bidet") segni.push({ t: "cerchio", u: Q(0, pr - cassetta - 5)[0], z: Q(0, pr - cassetta - 5)[1], r: 1.6, bordo: sottile });
+    } else if (e.tipo === "lavabo" || e.tipo === "lavello") {
+      segni.push({ t: "poligono", punti: ovale(0, -0.06 * D, Math.min(l * 0.62, 27), pr * 0.6), bordo: sottile }, { t: "cerchio", u: Q(0, pr * 0.74)[0], z: Q(0, pr * 0.74)[1], r: 1.7, bordo: sottile });
+    } else if (e.tipo === "doccia") {
+      segni.push({ t: "linea", a: Q(-l, -pr), b: Q(l, pr), tratto: { ...sottile, spessore: 0.1 } }, { t: "linea", a: Q(-l, pr), b: Q(l, -pr), tratto: { ...sottile, spessore: 0.1 } }, { t: "cerchio", u: e.posizione.x, z: e.posizione.y, r: 3.2, riempi: "#ffffff", bordo: sottile });
+    } else if (e.tipo === "vasca") {
+      segni.push({ t: "poligono", punti: ovale(0, 0, l - 6, pr - 6), bordo: sottile });
+    } else disegnato = false;
+    if (disegnato) continue;
     const nome = (e.etichetta?.trim() || e.tipo.replace(/_/g, " ")).replace(/^./, ch => ch.toUpperCase()), hn = m * 0.7;
     const orizzontale = Math.abs(c) >= Math.abs(s), lungo = orizzontale ? e.larghezza : e.profondita;
     const largoX = Math.abs(c) * e.larghezza + Math.abs(s) * e.profondita, largoY = Math.abs(s) * e.larghezza + Math.abs(c) * e.profondita;
@@ -400,11 +478,16 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     const cat = catenaQuote([p.a.x + fuori[0] * dist, p.a.y + fuori[1] * dist], [p.dir.x, p.dir.y], fuori, tacche, m, generale ? QUOTA : GRIGIO);
     segni.push(...cat.segni);
     fuoriMax = Math.max(fuoriMax, dist + (cat.righe === 0 ? 1 : cat.righe === 1 ? 2.2 : 3.6) * m);
-    const c = { x: (p.a.x + p.b.x) / 2 + p.interno.x * 2.1 * m, y: (p.a.y + p.b.y) / 2 + p.interno.y * 2.1 * m };
+    // La lettera sta dentro la stanza, nel primo tratto della parete dove non copre un sanitario.
+    const posto = (f: number, d = 2.1 * m) => ({ x: p.a.x + p.dir.x * p.lunghezza * f + p.interno.x * d, y: p.a.y + p.dir.y * p.lunghezza * f + p.interno.y * d });
+    // Se la parete è tutta occupata (un mobile lungo), la lettera si sposta verso il centro della stanza.
+    const c = [2.1 * m, 2.1 * m + 50, 2.1 * m + 75].flatMap(d => [0.5, 0.32, 0.68, 0.18, 0.82, 0.08, 0.92].map(f => posto(f, d))).find(q => !ingombri.some(r => q.x > r.u1 - 1.5 * m && q.x < r.u2 + 1.5 * m && q.y > r.z1 - 1.5 * m && q.y < r.z2 + 1.5 * m)) ?? posto(0.5);
     segni.push({ t: "cerchio", u: c.x, z: c.y, r: 1.25 * m, riempi: INCHIOSTRO }, { t: "testo", u: c.x, z: c.y, testo: p.lettera, h: 1.25 * m, colore: "#ffffff", grassetto: true });
   }
   const bordo = fuoriMax + m;
-  return { titolo: o.titolo ?? `Pianta - ${locale.nome}`, segni, minU: box.x1 - bordo, maxU: box.x2 + bordo, minZ: box.y1 - bordo, maxZ: box.y2 + bordo, modulo: m };
+  const rich = richiamiSopra(richiami, box.y2 + fuoriMax, m);
+  segni.push(...rich.segni);
+  return { titolo: o.titolo ?? `Pianta - ${locale.nome}`, segni, minU: box.x1 - bordo, maxU: Math.max(box.x2 + bordo, rich.destra + 0.5 * m), minZ: box.y1 - bordo, maxZ: richiami.length ? Math.max(box.y2 + bordo, rich.alto) : box.y2 + bordo, modulo: m };
 }
 
 /** Le lettere usate sopra, per chi disegna la pianta altrove (l'editor): centro del bollino dentro la stanza. */
