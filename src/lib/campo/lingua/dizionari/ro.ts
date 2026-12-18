@@ -74935,5 +74935,11 @@ const dizionario: Dizionario = {
   "{n} a misura": "{n} la măsurătoare",
   "il resto sul saldo": "restul pe sold",
   "Piano completo": "Plan complet",
+  // Fatture: periodo fra i filtri, numeri che seguono l'elenco, «Controlla le rate» (18/12/2026).
+  "con i filtri": "cu filtrele",
+  "Togli il periodo": "Elimină perioada",
+  "Controlla le rate": "Verifică ratele",
+  "Apri la fattura e correggi le rate: poi si può pagare.": "Deschide factura și corectează ratele: apoi se poate plăti.",
+  "La somma delle rate non corrisponde al totale della fattura.": "Suma ratelor nu corespunde cu totalul facturii.",
 };
 export default dizionario;

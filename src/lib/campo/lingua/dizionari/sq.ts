@@ -74915,5 +74915,11 @@ const dizionario: Dizionario = {
   "{n} a misura": "{n} me matje",
   "il resto sul saldo": "pjesa e mbetur te saldo",
   "Piano completo": "Plani i plotë",
+  // Fatture: periodo fra i filtri, numeri che seguono l'elenco, «Controlla le rate» (18/12/2026).
+  "con i filtri": "me filtrat",
+  "Togli il periodo": "Hiq periudhën",
+  "Controlla le rate": "Kontrollo këstet",
+  "Apri la fattura e correggi le rate: poi si può pagare.": "Hap faturën dhe korrigjo këstet: pastaj mund të paguhet.",
+  "La somma delle rate non corrisponde al totale della fattura.": "Shuma e kësteve nuk përputhet me totalin e faturës.",
 };
 export default dizionario;

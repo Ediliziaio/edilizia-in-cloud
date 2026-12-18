@@ -74633,5 +74633,11 @@ const dizionario: Dizionario = {
   "{n} a misura": "{n} a medición",
   "il resto sul saldo": "el resto en el saldo",
   "Piano completo": "Plan completo",
+  // Fatture: periodo fra i filtri, numeri che seguono l'elenco, «Controlla le rate» (18/12/2026).
+  "con i filtri": "con los filtros",
+  "Togli il periodo": "Quitar el periodo",
+  "Controlla le rate": "Revisar los plazos",
+  "Apri la fattura e correggi le rate: poi si può pagare.": "Abre la factura y corrige los plazos: después se puede pagar.",
+  "La somma delle rate non corrisponde al totale della fattura.": "La suma de los plazos no coincide con el total de la factura.",
 };
 export default dizionario;
