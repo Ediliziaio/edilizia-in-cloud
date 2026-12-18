@@ -484,6 +484,7 @@ const NOMI_ELEMENTI: Record<string, string> = {
   wallbox: "Wallbox", termostato: "Termostati", vmc: "Macchine VMC", lucernario: "Lucernari",
   collettore: "Collettori", colonna_scarico: "Colonne di scarico", unita_esterna: "Unità esterne clima",
   presa: "Prese", interruttore: "Interruttori", punto_luce: "Punti luce", punto_acqua: "Punti acqua",
+  attacco_lavatrice: "Attacchi lavatrice", valvola_arresto: "Valvole d'arresto", aspiratore: "Aspiratori", scatola_derivazione: "Scatole di derivazione", scaldasalviette: "Scaldasalviette",
   scarico: "Scarichi", split: "Split clima", termosifone: "Termosifoni", quadro_elettrico: "Quadri elettrici",
 };
 
