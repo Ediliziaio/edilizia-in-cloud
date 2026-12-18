@@ -21,7 +21,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { scalaDalleSuperfici } from "@/lib/planimetrie/scalaDalleSuperfici";
 import { EditorConSalvataggio } from "@/components/planimetrie/editor/EditorConSalvataggio";
@@ -47,6 +46,7 @@ import {
 import type { CollegamentiPlanimetria, OrigineVersione } from "@/lib/planimetrie/archivio";
 import { percorsiPlanimetrie, ritornoProgettoValido, type ModoNuovaPianta } from "@/lib/planimetrie/render/percorsi";
 import { ACCETTA_DOCUMENTO_PIANTA, eHeic, normalizzaDocumento, notaLetturaPianta, type RitaglioPianta } from "@/lib/planimetrie/documentoImmagine";
+import { chiediLetturaPianta, messaggioErroreLettura } from "@/lib/planimetrie/letturaPianta";
 import { AttesaLetturaPianta } from "@/components/planimetrie/AttesaLetturaPianta";
 import { EsitoLetturaPianta } from "@/components/planimetrie/EsitoLetturaPianta";
 import { dwgDisponibile, eDwg, erroreDwg, leggiTavolaDwg, ricostruisciModelloDwg } from "@/lib/planimetrie/dwgLocale";
@@ -112,30 +112,9 @@ const ORIGINI = [
 
 const TITOLO_NUOVA = "Nuova planimetria";
 
-async function chiediAllAI(richiesta: RichiestaAI): Promise<EsitoAI> {
-  const { data, error } = await supabase.functions.invoke("planimetria-genera", { body: richiesta });
-  // Diagnostica locale del collaudo: nessuna immagine, credenziale o dato del cliente.
-  if (import.meta.env.DEV && data?.success) console.debug("[planimetria-lettura]", JSON.stringify({
-    versione: data.versione_prompt, tentativi: data.tentativi, generazione: data.generazione,
-    controlli_documento: data.planimetria?.letturaDocumento,
-    livelli: data.planimetria?.livelli?.map((l: { fatto: { locali: unknown[]; aperture: unknown[]; elementi: unknown[]; muri: unknown[] } }) => l.fatto),
-  }));
-  if (!error) return leggiRispostaAI(data, 200);
-  // l'errore della funzione ha il motivo nel corpo della risposta
-  const risposta = (error as { context?: Response }).context;
-  if (risposta && typeof risposta.json === "function") {
-    const corpo: unknown = await risposta.json().catch((): unknown => null);
-    return leggiRispostaAI(corpo, risposta.status);
-  }
-  return leggiRispostaAI(null, null);
-}
-
-function messaggioErroreGenerazione(esito: Extract<EsitoAI, { ok: false }>, t: ReturnType<typeof useT>) {
-  const stato = esito.credito === "rimborsato" ? t("Il credito è stato rimborsato.")
-    : esito.credito === "non_addebitato" ? t("Nessun credito è stato addebitato.")
-    : t("Non è stato possibile verificare l’esito del credito. Controlla il saldo prima di riprovare.");
-  return `${esito.messaggio} ${stato}`;
-}
+// La chiamata e il messaggio sul credito stanno in lib/planimetrie/letturaPianta: li usa anche il sopralluogo.
+const chiediAllAI = chiediLetturaPianta;
+const messaggioErroreGenerazione = messaggioErroreLettura;
 
 export default function RenderPlanimetriaNuova() {
   const [params,setParams] = useSearchParams();

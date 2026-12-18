@@ -7,6 +7,9 @@
  *   descrizione «trilocale 75 mq, bagno 2×2,5…», tutto stimato        → AI, 1 credito
  *   sopralluogo stanze del sopralluogo (mq, altezza) a riquadri        → senza AI, gratis
  *   dxf         il DXF del tecnico come sfondo da ricalcare            → senza AI, gratis
+ *   rilievo     misure dettate + schizzo e foto delle stanze           → AI, 1 credito
+ *   prospetto   foto del prospetto di UNA parete con le quote a penna  → AI, 1 credito;
+ *               non dà una pianta: { success, prospetto (shared/planimetrie/letturaProspetto.ts), tentativi }
  *
  * Input JSON:
  *   { company_id, ingresso,
@@ -53,6 +56,7 @@ import { planimetriaDaSopralluogo, stanzeDaAreeSopralluogo } from "./daSopralluo
 import { planimetriaConSfondoDxf } from "./sfondoDxf.ts";
 import { dimensioniPdf } from "./dimensioniPdf.ts";
 import { VERSIONE_PROMPT } from "./prompt.ts";
+import { leggiProspetto } from "./prospetto.ts";
 import { origineVersione, type PiantaGenerata } from "./generazione.ts";
 import { leggiRispostaFrazionamento, leggiRispostaUrbanistica, validaAlternative } from "../../../shared/planimetrie/assistenzaStudio.ts";
 import { leggiContestoChatProgetto, leggiCronologiaChatProgetto, LIMITE_CHAT_PROGETTO } from "../../../shared/planimetrie/chatProgetto.ts";
@@ -84,7 +88,7 @@ const TEMPO_TOTALE_MS = 140_000;
 const TEMPO_PER_MODELLO_MS = 75_000;
 const MAX_BYTES = 15 * 1024 * 1024;
 const MIME_AMMESSI = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
-const INGRESSI = ["documento", "schizzo", "descrizione", "sopralluogo", "dxf", "rilievo"] as const;
+const INGRESSI = ["documento", "schizzo", "descrizione", "sopralluogo", "dxf", "rilievo", "prospetto"] as const;
 const ASSISTENZE = ["frazionamento","norme","chat-progetto","comando"];
 /** «rilievo»: ogni foto di stanza al massimo 3 MB (il browser le riduce prima). */
 const MAX_BYTES_FOTO = 3 * 1024 * 1024;
@@ -251,7 +255,8 @@ serveConMetricheRapida(NOME, async (req: Request) => {
     const rifiutoGenerazione = (codice: string, messaggio: string, status: number) =>
       jsonResponse({ success: false, codice, messaggio, stato_credito: creditoGenerazione }, status, cors);
     const richiesta: RichiestaGenerazione = {
-      ingresso,
+      // il prospetto non genera una pianta: della richiesta usa solo file e nota
+      ingresso: ingresso === "prospetto" ? "schizzo" : ingresso,
       testo: typeof body.testo === "string" ? body.testo : undefined,
       nota: typeof body.nota === "string" ? body.nota : undefined,
       sorgentePath: typeof body.file_path === "string" ? body.file_path : null,
@@ -276,7 +281,7 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       }
     }
     // lo schizzo del rilievo è facoltativo; per documento e schizzo il file serve
-    const conFile = ingresso === "documento" || ingresso === "schizzo" || (ingresso === "rilievo" && (body.file_path || body.file_base64));
+    const conFile = ingresso === "documento" || ingresso === "schizzo" || ingresso === "prospetto" || (ingresso === "rilievo" && (body.file_path || body.file_base64));
     if (conFile) {
       let bytes: Uint8Array;
       let mime = String(body.mime ?? "");
@@ -337,7 +342,7 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       // Il primo modello; se il provider non risponde, il secondo con il tempo che resta (il gateway chiude
       // a 150 s). Nessun ripiego automatico del router: la catena di default ha modelli che non vedono immagini.
       let ultimoErrore: unknown = null;
-      for (const modello of ingresso === "schizzo" ? MODELLI_SCHIZZO : MODELLI) {
+      for (const modello of ingresso === "schizzo" || ingresso === "prospetto" ? MODELLI_SCHIZZO : MODELLI) {
         const resto = TEMPO_TOTALE_MS - (Date.now() - inizioChiamate);
         if (resto < 20_000) break;
         try {
@@ -365,6 +370,18 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       }
       throw ultimoErrore ?? new Error("Nessun modello disponibile");
     };
+
+    if (ingresso === "prospetto") {
+      const letto = await leggiProspetto({ file: richiesta.file!, nota: richiesta.nota }, chiama);
+      const tentativiProspetto = letto.tentativi.map((t) => ({ modello: t.modello, durata_ms: t.durataMs, problemi: t.errori }));
+      if (!letto.ok) {
+        const rimborso = await refundRenderCreditSafe(supabase, { ...addebito, reasonMeta: { motivo: letto.codice, edge_fn: NOME }, logTag: NOME });
+        creditoGenerazione = statoCreditoDopoRimborso(rimborso);
+        addebito = null;
+        return jsonResponse({ success: false, codice: letto.codice, messaggio: letto.messaggio, tentativi: tentativiProspetto, stato_credito: creditoGenerazione }, 422, cors);
+      }
+      return jsonResponse({ success: true, versione_prompt: VERSIONE_PROMPT, prospetto: letto.prospetto, tentativi: tentativiProspetto }, 200, cors);
+    }
 
     const esito = await generaPlanimetria(richiesta, chiama, { tempoMassimoMs: TEMPO_TOTALE_MS });
     const tentativi = esito.tentativi.map((t) => ({ modello: t.modello, durata_ms: t.durataMs, problemi: t.errori }));

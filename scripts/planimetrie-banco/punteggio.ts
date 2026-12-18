@@ -15,9 +15,45 @@ export interface LocaleVero {
 
 export interface CampioneVerita {
   id: string;
-  ingresso: "documento" | "schizzo" | "descrizione";
+  ingresso: "documento" | "schizzo" | "descrizione" | "rilievo";
   locali: LocaleVero[];
   aperture: Array<{ tipo: string }> | null;
+}
+
+/**
+ * Verità di un BAGNO rilevato (campioni «b…» e schizzi veri tenuti fuori dal repository).
+ * Centimetri, origine nell'angolo in alto a sinistra dell'ingombro, y verso il basso.
+ * Ogni campo è facoltativo: si misura solo ciò che la verità dichiara.
+ */
+export interface VeritaBagno {
+  foto_piccola?: boolean;
+  locali: Array<LocaleVero & { contorno_cm?: number[][]; lati_cm?: number[]; rivestimento_cm?: number | null }>;
+  aperture: Array<{ tipo: string; larghezza_cm?: number; luce_netta_cm?: number; davanzale_cm?: number; sistema?: string }> | null;
+  punti?: Array<{ tipo: string; posizione_cm?: number[]; quota_cm?: number }>;
+  sanitari?: Array<{ tipo: string }>;
+}
+
+export interface Voce { veri: number; giusti: number }
+
+export interface PunteggioBagno {
+  /** Lati del perimetro con la lunghezza scritta (± 2 cm). */
+  perimetro: Voce | null;
+  /** Porte con il vano (lordo) giusto e, dove la verità la dà, la luce netta. */
+  porta: Voce | null;
+  /** Finestre con la larghezza giusta. */
+  finestra: Voce | null;
+  /** Davanzali scritti e ritrovati (± 2 cm), non sostituiti da quello tipico. */
+  davanzale: Voce | null;
+  /** Altezza del rivestimento esistente (± 2 cm). */
+  rivestimento: Voce | null;
+  /** Punti impianto: giusto = tipo, parete e posizione (± 12 cm) e quota da terra se scritta. */
+  impianti: (Voce & { in_piu: number }) | null;
+  /** Sanitari per tipo. */
+  sanitari: (Voce & { in_piu: number }) | null;
+  /** Foto piccola: l'avviso c'è quando serve e non c'è quando non serve. */
+  avviso_foto_piccola: boolean | null;
+  /** Mosse per sistemare ciò che riguarda il bagno. */
+  correzioni: number;
 }
 
 export interface Punteggio {
@@ -34,16 +70,111 @@ export interface Punteggio {
   scala_confermata_da_utente: boolean;
   correzioni: number;
   corretta: boolean;
+  /** Solo per i campioni di un bagno rilevato. */
+  bagno?: PunteggioBagno;
   dettaglio: Array<{ vera: string; generata: string | null; area_vera: number | null; area_generata: number | null; scarto: number | null }>;
 }
 
 export const MASSIMO_CORREZIONI = 5;
 
 export function tolleranzaArea(ingresso: CampioneVerita["ingresso"]): number {
-  return ingresso === "descrizione" ? 0.2 : 0.1;
+  return ingresso === "descrizione" || ingresso === "rilievo" ? 0.2 : 0.1;
 }
 
-export function punteggio(v: CampioneVerita, p: Planimetria | null, scalaConfermata = false): Punteggio {
+const SANITARI = ["wc", "bidet", "lavabo", "doccia", "vasca", "lavatrice"];
+const TOLLERANZA_CM = 2;
+
+/** Abbina a ogni valore vero il più vicino fra quelli generati (ognuno usato una volta) e conta quelli entro la tolleranza. */
+function ritrovati(veri: number[], generati: number[], tolleranza = TOLLERANZA_CM): number {
+  const liberi = [...generati];
+  let giusti = 0;
+  for (const v of veri) {
+    let migliore = -1;
+    liberi.forEach((g, i) => { if (migliore < 0 || Math.abs(g - v) < Math.abs(liberi[migliore] - v)) migliore = i; });
+    if (migliore >= 0 && Math.abs(liberi[migliore] - v) <= tolleranza) {
+      giusti++;
+      liberi.splice(migliore, 1);
+    }
+  }
+  return giusti;
+}
+
+/** Quanto del rilievo di un bagno è finito nella pianta. */
+export function punteggioBagno(v: VeritaBagno, p: Planimetria, avvisi: string[] = []): PunteggioBagno | null {
+  const vero = v.locali[0];
+  // solo i campioni di un bagno rilevato: i vecchi (appartamenti interi) restano col punteggio di prima
+  const haVerita = vero?.lati_cm || vero?.rivestimento_cm !== undefined || v.punti || v.sanitari || v.foto_piccola !== undefined
+    || v.aperture?.some((a) => a.davanzale_cm !== undefined);
+  if (!vero || !haVerita) return null;
+  const fatto = p.livelli[0]?.fatto;
+  const locale = fatto?.locali.find((l) => l.destinazione === "bagno") ?? fatto?.locali[0];
+  const lati = locale ? locale.contorno.map((a, i) => { const b = locale.contorno[(i + 1) % locale.contorno.length]; return Math.hypot(b.x - a.x, b.y - a.y); }) : [];
+  const perimetro = vero.lati_cm ? { veri: vero.lati_cm.length, giusti: ritrovati(vero.lati_cm, lati) } : null;
+
+  const aperture = fatto?.aperture ?? [];
+  const vere = v.aperture ?? [];
+  const portaVere = vere.filter((a) => a.tipo === "porta" && a.larghezza_cm !== undefined);
+  const porteGen = aperture.filter((a) => a.tipo === "porta");
+  const porta = portaVere.length ? {
+    veri: portaVere.length,
+    giusti: portaVere.filter((a) => porteGen.some((g) => Math.abs(g.larghezza - a.larghezza_cm!) <= TOLLERANZA_CM
+      && (a.luce_netta_cm === undefined || (g.luceNettaCm !== undefined && Math.abs(g.luceNettaCm - a.luce_netta_cm) <= TOLLERANZA_CM)))).length,
+  } : null;
+  const finVere = vere.filter((a) => a.tipo !== "porta" && a.tipo !== "varco");
+  const finGen = aperture.filter((a) => a.tipo === "finestra" || a.tipo === "portafinestra");
+  const finestra = finVere.some((a) => a.larghezza_cm !== undefined)
+    ? { veri: finVere.length, giusti: ritrovati(finVere.map((a) => a.larghezza_cm ?? -999), finGen.map((g) => g.larghezza)) } : null;
+  const davVeri = finVere.filter((a) => a.davanzale_cm !== undefined);
+  const davanzale = davVeri.length
+    ? { veri: davVeri.length, giusti: ritrovati(davVeri.map((a) => a.davanzale_cm!), finGen.filter((g) => (g.origineMisure?.davanzale ?? g.origine) !== "stimata").map((g) => g.davanzale)) } : null;
+  const rivestimento = vero.rivestimento_cm !== undefined
+    ? vero.rivestimento_cm === null
+      ? { veri: 0, giusti: 0 }
+      : { veri: 1, giusti: locale?.finiture?.rivestimento && Math.abs(locale.finiture.rivestimento.altezza - vero.rivestimento_cm) <= TOLLERANZA_CM ? 1 : 0 }
+    : null;
+  // un rivestimento inventato dove non è scritto è un errore quanto uno mancante
+  const rivestimentoInventato = vero.rivestimento_cm === null && !!locale?.finiture?.rivestimento;
+
+  // posizioni riportate all'angolo in alto a sinistra dell'ingombro del locale (il modello ha y in su)
+  const minX = locale ? Math.min(...locale.contorno.map((q) => q.x)) : 0;
+  const maxY = locale ? Math.max(...locale.contorno.map((q) => q.y)) : 0;
+  const elementi = fatto?.elementi ?? [];
+  let impianti: PunteggioBagno["impianti"] = null;
+  if (v.punti) {
+    const tipi = new Set(["termosifone", "scaldasalviette", "colonna_scarico", "scarico", "punto_acqua", "attacco_lavatrice", "valvola_arresto", "aspiratore", "scatola_derivazione", "presa", "interruttore", "punto_luce"]);
+    const gen = elementi.filter((e) => tipi.has(e.tipo));
+    const usati = new Set<string>();
+    let giusti = 0;
+    for (const pv of v.punti) {
+      const g = gen.find((e) => !usati.has(e.id) && e.tipo === pv.tipo
+        && (!pv.posizione_cm || Math.hypot(e.posizione.x - minX - pv.posizione_cm[0], maxY - e.posizione.y - pv.posizione_cm[1]) <= 12)
+        && (pv.quota_cm === undefined || (e.quotaDaPavimento !== undefined && Math.abs(e.quotaDaPavimento - pv.quota_cm) <= TOLLERANZA_CM)));
+      if (g) { usati.add(g.id); giusti++; }
+    }
+    impianti = { veri: v.punti.length, giusti, in_piu: gen.length - usati.size };
+  }
+  let sanitari: PunteggioBagno["sanitari"] = null;
+  if (v.sanitari) {
+    const gen = elementi.filter((e) => SANITARI.includes(e.tipo)).map((e) => e.tipo);
+    let giusti = 0;
+    for (const s of v.sanitari) {
+      const i = gen.indexOf(s.tipo);
+      if (i >= 0) { gen.splice(i, 1); giusti++; }
+    }
+    sanitari = { veri: v.sanitari.length, giusti, in_piu: gen.length };
+  }
+  const avvisata = avvisi.some((a) => a.startsWith("Foto troppo piccola"));
+  const avviso_foto_piccola = v.foto_piccola === undefined ? null : avvisata === v.foto_piccola;
+  const mancano = (x: Voce | null) => (x ? x.veri - x.giusti : 0);
+  return {
+    perimetro, porta, finestra, davanzale, rivestimento, impianti, sanitari, avviso_foto_piccola,
+    // la larghezza sbagliata di una porta o di una finestra è una mossa; quelle mancanti le conta già il punteggio generale
+    correzioni: Math.min(2, mancano(perimetro)) + mancano(porta) + mancano(davanzale) + mancano(rivestimento) + (rivestimentoInventato ? 1 : 0)
+      + mancano(impianti) + (impianti?.in_piu ?? 0) + mancano(sanitari) + (sanitari?.in_piu ?? 0) + (avviso_foto_piccola === false ? 1 : 0),
+  };
+}
+
+export function punteggio(v: CampioneVerita, p: Planimetria | null, scalaConfermata = false, avvisi: string[] = []): Punteggio {
   const vuoto: Punteggio = {
     id: v.id, generata: false, stanze_vere: v.locali.length, stanze_trovate: 0, stanze_in_piu: 0,
     scarto_area_medio: null, stanze_fuori_tolleranza: 0, porte: null, finestre: null,
@@ -88,10 +219,12 @@ export function punteggio(v: CampioneVerita, p: Planimetria | null, scalaConferm
 
   const mancanti = v.locali.length - abbinate.length;
   const inPiu = gen.length - abbinate.length;
+  const bagno = punteggioBagno(v as unknown as VeritaBagno, p, avvisi);
   const correzioni = mancanti + inPiu + fuori
     + (porte ? Math.abs(porte.vere - porte.trovate) : 0)
     + (finestre ? Math.abs(finestre.vere - finestre.trovate) : 0)
-    + (scalaConfermata ? 1 : 0);
+    + (scalaConfermata ? 1 : 0)
+    + (bagno?.correzioni ?? 0);
   return {
     id: v.id,
     generata: true,
@@ -105,6 +238,7 @@ export function punteggio(v: CampioneVerita, p: Planimetria | null, scalaConferm
     scala_confermata_da_utente: scalaConfermata,
     correzioni,
     corretta: correzioni <= MASSIMO_CORREZIONI,
+    ...(bagno ? { bagno } : {}),
     dettaglio,
   };
 }

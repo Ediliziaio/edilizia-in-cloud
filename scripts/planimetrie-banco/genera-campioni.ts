@@ -3,7 +3,7 @@
 // Deterministico: gli stessi semi danno gli stessi file.
 
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generaPianta, SPESSORE_EST, type PiantaVera, type Rett } from "./layout.ts";
@@ -320,7 +320,10 @@ async function main() {
     writeFileSync(join(OUT, `${t.id}.json`), JSON.stringify({ id: t.id, ingresso: "descrizione", stile: "testo", testo: t.testo, locali: t.locali, aperture: null, misura_utente: null }, null, 1));
     indice.push(t.id);
   }
-  writeFileSync(join(OUT, "indice.json"), JSON.stringify(indice, null, 1));
+  // i bagni singoli («b…») li scrive genera-bagni.ts: restano in elenco
+  const fileIndice = join(OUT, "indice.json");
+  const bagni: string[] = existsSync(fileIndice) ? (JSON.parse(readFileSync(fileIndice, "utf8")) as string[]).filter((id) => /^b\d/.test(id)) : [];
+  writeFileSync(fileIndice, JSON.stringify([...indice, ...bagni], null, 1));
   await browser.close();
 }
 
