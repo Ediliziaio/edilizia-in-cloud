@@ -74893,5 +74893,14 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Përdor PNG, JPG, WEBP, HEIC ose PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} skedarë · PNG, JPG, WEBP, HEIC ose PDF · maks. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ose PDF · max 20 MB",
+  "Parete {lettera}": "Muri {lettera}",
+  "{punto}: stato": "{punto}: gjendja",
+  "Togli {punto}": "Hiq {punto}",
+  "{punto}: parete": "{punto}: muri",
+  "Da sinistra (cm)": "Nga e majta (cm)",
+  "{punto}: distanza dallo spigolo sinistro in cm": "{punto}: largësia nga këndi i majtë, në cm",
+  "{punto}: altezza dal pavimento in cm": "{punto}: lartësia nga dyshemeja, në cm",
+  "Aggiungi un punto": "Shto një pikë",
+  "Da spostare": "Për t'u zhvendosur",
 };
 export default dizionario;

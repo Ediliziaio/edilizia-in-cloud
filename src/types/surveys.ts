@@ -19,7 +19,8 @@ export type FieldType =
   | 'compound_boolean'  // boolean che, se true, mostra sotto-campi
   | 'date'              // data
   | 'color'             // RAL o HEX
-  | 'currency';         // valore monetario in EUR
+  | 'currency'          // valore monetario in EUR
+  | 'wall_points';      // elenco ripetibile di punti su parete (lib/surveys/puntiParete.ts)
 
 export type DimensionUnit =
   | 'cm' | 'mm' | 'm'   // lunghezza
@@ -64,7 +65,7 @@ export interface FieldDefinition {
   step?: number;
   decimals?: number;
 
-  // --- Per type = select / multiselect ---
+  // --- Per type = select / multiselect; per wall_points sono i tipi di punto ---
   options?: SelectOption[];
 
   // --- Per type = compound_boolean ---
@@ -88,6 +89,10 @@ export interface FieldDefinition {
   default_value?: unknown;
   /** Larghezza colonna in griglia 12-col Tailwind (es. 6 = mezza riga) */
   width?: 3 | 4 | 6 | 8 | 12;
+  /** Sul telefono ogni campo prende la riga intera; con 6 due misure brevi stanno affiancate. */
+  mobile_width?: 6;
+  /** Tastiera del telefono per un campo di testo: numeri di telefono o indirizzo e-mail. */
+  input_mode?: 'tel' | 'email';
 }
 
 export interface FieldSection {
@@ -128,6 +133,8 @@ export interface PhotoChecklistItem {
   required?: boolean;
   /** Permetti più di una foto per questa voce */
   multiple?: boolean;
+  /** Solo nel sopralluogo tecnico: il commerciale non la vede. */
+  solo_tecnico?: boolean;
 }
 
 // ----------------------------------------------------------------------------
@@ -153,6 +160,8 @@ export interface ElementTypeDefinition {
   allow_quantity?: boolean;
   /** Categoria estimato per generazione preventivo automatico */
   estimate_category?: string;
+  /** Tipo di elemento del solo sopralluogo tecnico: nel commerciale non si può aggiungere. */
+  solo_tecnico?: boolean;
 }
 
 // ----------------------------------------------------------------------------
