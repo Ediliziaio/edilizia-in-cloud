@@ -31,6 +31,9 @@ function ricordaPurga(impronta:string){
 function dimenticaPurga(){
  try{window.localStorage.removeItem(CHIAVE_PURGA);}catch{/* senza memoria il prossimo accesso ripete la pulizia */}
 }
+// Al ritorno sulla finestra il controllo gira in sottofondo, altrimenti il primo clic si perde.
+// Oltre questo limite l'accesso non e' verificabile: la pagina si blocca finche' il server risponde.
+const ATTESA_VERIFICA_MS=2000;
 export function CommercialAccessBoundary({children}:{children:ReactNode}){
  const t=useT();const {effectiveCompany,user}=useAuth();const companyId=effectiveCompany?.id;const flags=useFeatureFlags();const advanced=flags.isFeatureEnabled('crm_advanced_access');const cache=useQueryClient();const location=useLocation();const relevant=COMMERCIAL_PATH.test(location.pathname);
  const identityKey=`${companyId??''}:${user?.id??''}`;const activeIdentity=useRef(identityKey);useLayoutEffect(()=>{activeIdentity.current=identityKey;},[identityKey]);
@@ -71,7 +74,7 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
   }catch(error){if(isCurrent())window.dispatchEvent(new CustomEvent(COMMERCIAL_REVOKED_EVENT,{detail:{companyId}}));throw error;}
  }});
  useEffect(()=>{
-  if(!companyId||!user?.id||!schema.data?.supported)return;let closed=false;let purging=false;let revisionEvents=0;const isCurrent=()=>!closed&&activeIdentity.current===identityKey;
+  if(!companyId||!user?.id||!schema.data?.supported)return;let closed=false;let purging=false;let attesa:number|undefined;let revisionEvents=0;const isCurrent=()=>!closed&&activeIdentity.current===identityKey;
   const verify=async()=>{
    // If another event arrives during a read, confirm a snapshot started after it.
    for(;;){const generation=revisionEvents;const result=await cache.fetchQuery<{supported:boolean;revision:number}>({queryKey:['commercial-revision-schema',companyId,user.id,advanced],staleTime:0});if(!isCurrent()||generation===revisionEvents)return result;}
@@ -85,7 +88,12 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
    });
   };
   const onRevoke=(event:Event)=>{if((event as CustomEvent<{companyId?:string}>).detail?.companyId===companyId)purge();};
-  const onFocus=()=>{if(document.visibilityState==='hidden'||!isCurrent())return;setChecking(true);void verify().then(()=>{if(isCurrent())setChecking(false);},()=>{purge();if(isCurrent())setChecking(false);});};
+  const onFocus=()=>{if(document.visibilityState==='hidden'||!isCurrent())return;
+   // Un nuovo focus non rinvia il limite gia' in corso.
+   attesa??=window.setTimeout(()=>{if(isCurrent())setChecking(true);},ATTESA_VERIFICA_MS);
+   const fine=()=>{window.clearTimeout(attesa);attesa=undefined;if(isCurrent())setChecking(false);};
+   void verify().then(fine,()=>{purge();fine();});
+  };
   // Un canale realtime che cade non e' una revoca: un blip di rete chiudeva tutta l'area
   // /azienda e svuotava la cache. La si conferma riverificando; se la verifica non riesce
   // si chiude la vista, esattamente come per ogni altro errore di verifica.
@@ -98,7 +106,7 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
   const onChannelLost=()=>{if(!isCurrent())return;void verify().then(()=>{},()=>{purge();});};
   window.addEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.addEventListener('focus',onFocus);
   const channel=supabase.channel(`commercial-revocation:${companyId}:${user.id}:${crypto.randomUUID()}`).on('postgres_changes',{event:'*',schema:'public',table:'commercial_access_revisions',filter:`company_id=eq.${companyId}`},onRevision).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')onChannelLost();});
-  return()=>{closed=true;window.removeEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.removeEventListener('focus',onFocus);void supabase.removeChannel(channel);};
+  return()=>{closed=true;window.clearTimeout(attesa);window.removeEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.removeEventListener('focus',onFocus);void supabase.removeChannel(channel);};
  },[companyId,user?.id,schema.data?.supported,cache,advanced,identityKey]);
  useEffect(()=>{
   // A later poll/focus read may recover a failed purge verification. Never reopen
@@ -110,8 +118,8 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
  },[blocked,acceptedIdentity,identityKey,schema.isSuccess,schema.isFetching,schema.dataUpdatedAt]);
  const status=schema.isError?<section role="alert" className="mx-auto mt-10 max-w-sm space-y-3 rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground shadow-sm"><p>{t('Impossibile verificare le autorizzazioni. Riprova.')}</p><Button type="button" onClick={()=>void schema.refetch().then(result=>{if(!result.isError){setBlocked(false);setChecking(false);}})}>{t('Riprova')}</Button></section>:<div role="status" aria-label={t('Caricamento...')} className="space-y-4 p-6"><div className="h-8 w-48 animate-pulse rounded bg-muted"/><div className="h-32 animate-pulse rounded-xl bg-muted"/><div className="h-64 animate-pulse rounded-xl bg-muted"/></div>;
  if(relevant&&(schema.isError||schema.isPending||blocked||acceptedIdentity!==identityKey))return status;
- // Al ritorno nella scheda si conserva la pagina già autorizzata, rendendola
- // temporaneamente inerte. Non si azzerano contenuti, bozze o scroll. I portali
+ // Al ritorno nella scheda la pagina già autorizzata resta utilizzabile; diventa
+ // inerte solo se la verifica tarda o cambia una revisione. Non si azzerano contenuti, bozze o scroll. I portali
  // restano protetti; una revoca confermata o un errore chiude e ripulisce tutto.
  return <CommercialAccessVisibility.Provider value={relevant&&checking}><div key={`${companyId}:${user?.id}:${epoch}`} ref={node=>{if(node)node.inert=relevant&&checking;}} aria-busy={relevant&&checking?true:undefined} style={{display:'contents'}}>{children}</div></CommercialAccessVisibility.Provider>;
 }
