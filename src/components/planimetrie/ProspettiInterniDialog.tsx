@@ -28,6 +28,7 @@ import { disegnoPiantaLocale, disegnoProspetto, segniInSvg, siglaPunto } from "@
 import { COLORI_MESTIERE, MESTIERI, NOMI_MESTIERE, mestiereDelPunto, schedeMestiere, vociDellaTavola, type Mestiere } from "@/lib/planimetrie/schedeMestiere";
 import { esportaSchedeMestiere } from "@/lib/planimetrie/schedeMestierePdf";
 import type { Elemento, Punto, StatoPianta } from "../../../shared/planimetrie/modello.ts";
+import { LeggiFotoProspetto } from "@/components/planimetrie/LeggiFotoProspetto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -311,6 +312,11 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                   </Button>
                 ))}
               </div>
+            )}
+
+            {scrive && onAggiungi && effectiveCompany?.id && locale && (
+              <LeggiFotoProspetto companyId={effectiveCompany.id} parete={p.parete} localeId={locale.id} esistenti={stato.elementi}
+                rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi} />
             )}
 
             {p.punti.length > 0 && (
