@@ -422,13 +422,17 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
 
   // L'anno della striscia filtra anche l'elenco (18/12/2026). Prima cambiava solo i numeri in
   // alto: con «2025» scelto la testata diceva «255 fatture, da incassare 0 €» e sotto restavano
-  // le fatture del 2026. Non vale mentre si cerca (una fattura si cerca in tutti gli anni), né
-  // sulle code di lavoro verso lo SDI e sulle bozze, che non devono sparire a Capodanno.
+  // le fatture del 2026. Non vale mentre si cerca (una fattura si cerca in tutti gli anni).
+  // Le code di lavoro — bozze, invii allo SDI, scadute e da incassare — sull'anno in corso
+  // restano intere: l'arretrato dell'anno prima non deve sparire a Capodanno, e i collegamenti
+  // «fatture scadute» delle altre pagine arrivano qui. Scegliendo un altro anno si vede quello.
   const periodoEmesse = elencoEmesse && !!(filtriEmesse.dal || filtriEmesse.al);
+  const codaDiLavoro = statoFilter.startsWith("sdi:") || statoFilter === "bozza" || statoFilter === "scaduta"
+    || (elencoEmesse && (["da_inviare", "invio_in_corso", "in_elaborazione", "scartata"].includes(filtriEmesse.sdi)
+      || ["da_incassare", "parziale", "scaduta"].includes(filtriEmesse.incasso)));
   // Sul telefono la striscia non c'è e l'anno non si può cambiare: lì l'elenco resta intero.
   const annoSullElenco = !isMobile && !isTrash && !soloBozzeFatture && !periodoEmesse && !selectedMonth && !searchRaw
-    && !statoFilter.startsWith("sdi:") && statoFilter !== "bozza"
-    && !(elencoEmesse && ["da_inviare", "invio_in_corso", "in_elaborazione", "scartata"].includes(filtriEmesse.sdi));
+    && (!codaDiLavoro || timelineYear !== new Date().getFullYear());
   // Month → date range
   const dataDa = periodoEmesse ? filtriEmesse.dal || undefined : selectedMonth ? `${selectedMonth}-01` : annoSullElenco ? `${timelineYear}-01-01` : undefined;
   const dataA = periodoEmesse ? filtriEmesse.al || undefined : selectedMonth
