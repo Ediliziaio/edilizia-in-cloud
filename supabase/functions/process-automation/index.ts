@@ -382,6 +382,11 @@ async function handleTrigger(supabase: any, body: any) {
     // Task
     task_creato: "task_created",
     task_completato: "task_completed",
+    task_riaperto: "task_reopened",
+    // Eventi già emessi (registro chiamate, agente vocale) rimasti senza voce di catalogo.
+    chiamata_registrata: "call_registered",
+    conversazione_ai_terminata: "ai_conversation_ended",
+    appuntamento_prenotato_da_ai: "ai_appointment_booked",
     task_scaduto: "task_overdue",                   // SCHEDULED
     // Agenda
     appuntamento_imminente: "appointment_reminder", // SCHEDULED

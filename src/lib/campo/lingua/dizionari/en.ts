@@ -74611,5 +74611,9 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Use PNG, JPG, WEBP, HEIC or PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} files · PNG, JPG, WEBP, HEIC or PDF · max 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC or PDF · max 20 MB",
+  "Se non riesce, vai avanti lo stesso": "If it fails, carry on anyway",
+  "Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.": "Normally a step that fails stops the automation for that person. With this option the error stays in the log and the following steps still run.",
+  "Scegli il passo": "Choose the step",
+  "Passo non trovato: sceglierne un altro": "Step not found: choose another one",
 };
 export default dizionario;

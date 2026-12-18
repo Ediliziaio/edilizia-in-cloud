@@ -74893,5 +74893,9 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Përdor PNG, JPG, WEBP, HEIC ose PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} skedarë · PNG, JPG, WEBP, HEIC ose PDF · maks. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ose PDF · max 20 MB",
+  "Se non riesce, vai avanti lo stesso": "Nëse nuk ia del, vazhdo gjithsesi",
+  "Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.": "Zakonisht një hap që dështon e ndal automatizimin për atë person. Me këtë zgjedhje gabimi mbetet i shkruar në regjistër dhe hapat e tjerë nisin gjithsesi.",
+  "Scegli il passo": "Zgjidh hapin",
+  "Passo non trovato: sceglierne un altro": "Hapi nuk u gjet: zgjidh një tjetër",
 };
 export default dizionario;

@@ -63,6 +63,8 @@ export interface ConfigFieldSchema {
   defaultValue?: any;
   /** flow_select: aggiunge l'opzione "Tutte le automazioni" (value __tutte__). */
   allowAll?: boolean;
+  /** flow_node_select: elenca i passi di QUESTA automazione (per «Vai a»), non di quella scelta in flow_id. */
+  sameFlow?: boolean;
 }
 
 export interface TriggerDefinition {
@@ -494,6 +496,60 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     configSchema: [
       { id: 'ore_prima', label: "Ore prima dell'appuntamento", type: 'number', required: true, defaultValue: 24, min: 1, max: 168, helpText: 'Es: 24 = reminder il giorno prima' },
     ],
+  },
+
+  // Eventi già prodotti dal sistema (registro chiamate, agente vocale) che prima
+  // non avevano una voce: nessuna automazione poteva partire da qui.
+  {
+    id: 'chiamata_registrata',
+    label: 'Chiamata registrata',
+    description: 'Scatta quando una chiamata con il contatto viene scritta nel registro chiamate',
+    icon: 'Phone',
+    categoria: 'crm',
+    dbEvent: 'INSERT',
+    outputVariables: [
+      { id: 'contatto.id', label: 'ID Contatto', type: 'uuid' },
+      { id: 'contatto.first_name', label: 'Nome', type: 'string', example: 'Mario' },
+      { id: 'contatto.last_name', label: 'Cognome', type: 'string', example: 'Rossi' },
+      { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
+      { id: 'contatto.email', label: 'Email', type: 'string' },
+      { id: 'contatto.phone', label: 'Telefono', type: 'string' },
+    ],
+    configSchema: [],
+  },
+  {
+    id: 'conversazione_ai_terminata',
+    label: 'Conversazione con l\'agente vocale terminata',
+    description: 'Scatta quando l\'agente vocale chiude una conversazione con il contatto',
+    icon: 'Mic',
+    categoria: 'crm',
+    dbEvent: 'INSERT',
+    outputVariables: [
+      { id: 'contatto.id', label: 'ID Contatto', type: 'uuid' },
+      { id: 'contatto.first_name', label: 'Nome', type: 'string', example: 'Mario' },
+      { id: 'contatto.last_name', label: 'Cognome', type: 'string', example: 'Rossi' },
+      { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
+      { id: 'contatto.email', label: 'Email', type: 'string' },
+      { id: 'contatto.phone', label: 'Telefono', type: 'string' },
+    ],
+    configSchema: [],
+  },
+  {
+    id: 'appuntamento_prenotato_da_ai',
+    label: 'Appuntamento preso dall\'agente vocale',
+    description: 'Scatta quando l\'agente vocale fissa un appuntamento durante la conversazione',
+    icon: 'CalendarCheck',
+    categoria: 'crm',
+    dbEvent: 'INSERT',
+    outputVariables: [
+      { id: 'contatto.id', label: 'ID Contatto', type: 'uuid' },
+      { id: 'contatto.first_name', label: 'Nome', type: 'string', example: 'Mario' },
+      { id: 'contatto.last_name', label: 'Cognome', type: 'string', example: 'Rossi' },
+      { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
+      { id: 'contatto.email', label: 'Email', type: 'string' },
+      { id: 'contatto.phone', label: 'Telefono', type: 'string' },
+    ],
+    configSchema: [],
   },
 
   // ═══ ORDINI ═══
@@ -1391,6 +1447,19 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     configSchema: [],
   },
   {
+    id: 'task_riaperto',
+    label: 'Attività riaperta',
+    description: 'Scatta quando un\'attività già chiusa viene riaperta',
+    icon: 'RotateCcw',
+    categoria: 'task',
+    dbEvent: 'UPDATE',
+    outputVariables: [
+      { id: 'task.id', label: 'ID Task', type: 'uuid' },
+      { id: 'task.title', label: 'Titolo', type: 'string' },
+    ],
+    configSchema: [],
+  },
+  {
     id: 'task_scaduto',
     label: 'Attività scaduta senza completamento',
     description: 'Scatta quando una attività supera la data di scadenza',
@@ -2085,12 +2154,12 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   // FIX B3: spostati da CONDITION_CATALOG → ACTION_CATALOG con categoria 'logica'
   {
     id: 'vai_a',
-    label: 'Vai a (Go To)',
-    description: 'Salta a un altro punto del flow, collegandosi a un nodo esistente',
+    label: 'Vai a un altro passo',
+    description: 'Riprende da un altro passo di questa automazione',
     icon: 'ArrowRight',
     categoria: 'logica',
     configSchema: [
-      { id: 'target_node_id', label: 'Nodo destinazione', type: 'text', required: true, placeholder: 'ID del nodo destinazione', helpText: 'Seleziona il nodo a cui saltare' },
+      { id: 'target_node_id', label: 'Passo di destinazione', type: 'flow_node_select', sameFlow: true, required: true, helpText: 'Il passo da cui riprendere. Compaiono i passi già salvati: se ne hai appena aggiunto uno, salva e riapri.' },
       { id: 'label', label: 'Etichetta (per il canvas)', type: 'text', required: false, placeholder: 'Es: Torna a inizio' },
     ],
   },

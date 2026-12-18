@@ -74913,5 +74913,9 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Folosește PNG, JPG, WEBP, HEIC sau PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fișiere · PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
+  "Se non riesce, vai avanti lo stesso": "Dacă nu reușește, continuă oricum",
+  "Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.": "De obicei, un pas care nu reușește oprește automatizarea pentru acea persoană. Cu această opțiune eroarea rămâne scrisă în registru, iar pașii următori pornesc oricum.",
+  "Scegli il passo": "Alege pasul",
+  "Passo non trovato: sceglierne un altro": "Pas negăsit: alege altul",
 };
 export default dizionario;

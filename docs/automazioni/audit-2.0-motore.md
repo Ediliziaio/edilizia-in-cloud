@@ -578,3 +578,23 @@ Una vista in sola lettura alimentata da un registro (nome, cosa fa, frequenza, i
 4. Righe in `automation_dead_letter` non risolte e loro cause.
 5. Eventi `processed = false` più vecchi di un'ora.
 6. Versione pubblicata di `process-automation` rispetto al repository.
+
+---
+
+## 15. Avanzamento (solo locale, ramo `automazioni-audit-motore`)
+
+### 18/12/2026 — primo giro: voci già pronte (proposta H)
+
+| Punto | Fatto | File |
+|---|---|---|
+| P2-2 | I 10 modelli T36–T45 usano ora gli identificativi del catalogo e le variabili vere: compaiono nella galleria. Tolto «pronto con un clic» da T45 (mai provato). | `src/lib/flow-templates.ts` |
+| P2-3 | Nel pannello di ogni passo che «fa qualcosa» c'è la scelta «Se non riesce, vai avanti lo stesso» (`continua_se_fallisce`, già letto dal motore). | `FlowBuilderConfigPanel.tsx` |
+| P3-4 | «Vai a» fa scegliere il passo da un elenco dei passi salvati di questa automazione (prima: codice scritto a mano). | `flow-node-catalog.ts`, `FlowBuilderConfigPanel.tsx` |
+| P2-1 (parte) | 4 eventi già emessi hanno una voce: attività riaperta, chiamata registrata, conversazione con l'agente vocale terminata, appuntamento preso dall'agente vocale. Catalogo: 83 trigger. | `flow-node-catalog.ts`, `process-automation/index.ts` (mappa), `nodeIcons.ts` |
+| — | Test nuovo che tiene visibili tutti i modelli; traduzioni delle 4 frasi nuove in 8 lingue. | `src/test/logic/automazioniModelliVisibili.test.ts`, dizionari |
+
+**Provato:** 15 file di test su catalogo, galleria, editor, motore e lingue (verdi). **Non provato:** controllo dei tipi, build, prova nel browser, esecuzione vera dei 10 modelli e dei 4 eventi nuovi su Demo Azienda 2. I 4 eventi nuovi funzionano solo dopo la pubblicazione di `process-automation`.
+
+**Lasciati fuori di proposito** fra gli eventi senza voce: promemoria 24h/1h (doppione di «appuntamento imminente»), `appointment_status_changed` (coperto dai trigger specifici), `*_message_sent`, `internal_call_completed`, `ai_contact_created` (coperto da «contatto creato»).
+
+**Prossimo giro (richiede database, quindi il via di Florin):** busta comune dell'evento con origine e catena (A), limite per destinatario e idempotenza uniforme (F).

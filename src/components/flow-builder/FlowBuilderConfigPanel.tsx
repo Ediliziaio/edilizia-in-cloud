@@ -62,6 +62,13 @@ interface FlowBuilderConfigPanelProps {
 }
 
 // Item IDs that get specialized panels
+// Passi di sola regia: non «falliscono» come un invio, quindi niente scelta
+// «vai avanti lo stesso».
+const PASSI_SENZA_CONTINUA = new Set([
+  "attendi", "vai_a", "end_automation", "wait_for_event", "drip_sequenza",
+  "iscrivi_in_automazione", "rimuovi_da_automazione",
+]);
+
 const SPECIALIZED_PANELS = new Set([
   "attendi", "condition_se", "condition_multi",
   "crea_task", "aggiorna_task",
@@ -158,7 +165,10 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   modulo_inviato: "system",
   // AI
   conversazione_ai_terminata: "contact",
-  appuntamento_prenotato_da_ai: "appointment",
+  // Iscritto sul CONTATTO (elevenlabs-webhook): un filtro sull'appuntamento non avrebbe un record.
+  appuntamento_prenotato_da_ai: "contact",
+  chiamata_registrata: "contact",
+  task_riaperto: "task",
 };
 
 export function FlowBuilderConfigPanel({
@@ -379,6 +389,8 @@ export function FlowBuilderConfigPanel({
                   triggerProvidesContact={triggerProvidesContact}
                   companyId={companyId}
                   triggerItemId={triggerItemId}
+                  flowId={flowId}
+                  nodoCorrenteId={selectedNode.id}
                 />
                 {mancante && <p className="mt-1 text-[11px] font-medium text-destructive">{t("Campo obbligatorio: da compilare prima di pubblicare.")}</p>}
               </div>
@@ -421,6 +433,25 @@ export function FlowBuilderConfigPanel({
           {catalog?.description && (
             <div className="rounded-lg border bg-muted/50 p-3.5">
               <p className="text-[11px] leading-relaxed text-muted-foreground">{catalog.description}</p>
+            </div>
+          )}
+
+          {/* «Continua se questo passo non riesce»: il motore lo legge da sempre
+              (config_json.continua_se_fallisce, process-automation), ma nell'editor
+              non c'era modo di sceglierlo. Solo per i passi che fanno qualcosa:
+              su attese, salti e chiusure non ha senso. */}
+          {selectedNode.type === "action" && !PASSI_SENZA_CONTINUA.has(itemId) && (
+            <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2.5">
+              <div className="space-y-0.5">
+                <Label className="text-xs font-medium">{t("Se non riesce, vai avanti lo stesso")}</Label>
+                <p className="text-[11px] text-muted-foreground">
+                  {t("Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.")}
+                </p>
+              </div>
+              <Switch
+                checked={nodeData.continua_se_fallisce === true}
+                onCheckedChange={(v) => handleChange("continua_se_fallisce", v === true)}
+              />
             </div>
           )}
 
@@ -633,6 +664,8 @@ function ConfigField({
   triggerProvidesContact,
   companyId,
   triggerItemId,
+  flowId,
+  nodoCorrenteId,
 }: {
   field: ConfigFieldSchema;
   value: any;
@@ -642,6 +675,8 @@ function ConfigField({
   triggerProvidesContact?: boolean;
   companyId?: string;
   triggerItemId?: string;
+  flowId?: string;
+  nodoCorrenteId?: string;
 }) {
   const tr = useT();
   const [overrideAutoFill, setOverrideAutoFill] = useState(false);
@@ -702,9 +737,11 @@ function ConfigField({
   });
 
   // Passi dell'automazione scelta nello stesso nodo (flow_id), per «Da quale passo».
-  const flussoDeiPassi = field.type === "flow_node_select" ? nodeConfig?.flow_id : undefined;
+  // Con `sameFlow` i passi sono quelli di QUESTA automazione («Vai a»).
+  const flussoDeiPassi = field.type === "flow_node_select" ? (field.sameFlow ? flowId : nodeConfig?.flow_id) : undefined;
   const { data: passiFlusso = [] } = useQuery({
-    queryKey: ["flow-node-select", flussoDeiPassi],
+    // Il passo escluso fa parte della chiave: stessa chiave con elenchi diversi avvelena la cache.
+    queryKey: ["flow-node-select", flussoDeiPassi, field.sameFlow ? nodoCorrenteId ?? null : null],
     enabled: typeof flussoDeiPassi === "string" && flussoDeiPassi !== "" && flussoDeiPassi !== "__tutte__",
     staleTime: 60 * 1000,
     queryFn: async () => {
@@ -715,7 +752,8 @@ function ConfigField({
         .not("node_type", "in", "(trigger,note,end)")
         .order("position_y");
       if (error) throw error;
-      return (data ?? []) as { id: string; label: string | null; node_type: string }[];
+      return ((data ?? []) as { id: string; label: string | null; node_type: string }[])
+        .filter((passo) => !(field.sameFlow && passo.id === nodoCorrenteId));
     },
   });
 
@@ -1020,12 +1058,17 @@ function ConfigField({
       )}
 
       {field.type === "flow_node_select" && (
-        <Select value={value || "__inizio__"} onValueChange={(v) => onChange(v === "__inizio__" ? null : v)} disabled={!nodeConfig?.flow_id}>
+        <Select value={value || (field.sameFlow ? "" : "__inizio__")} onValueChange={(v) => onChange(v === "__inizio__" ? null : v)} disabled={!flussoDeiPassi}>
           <SelectTrigger className="h-9 text-sm">
-            <SelectValue placeholder={tr("Dall'inizio")} />
+            <SelectValue placeholder={field.sameFlow ? tr("Scegli il passo") : tr("Dall'inizio")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__inizio__">{tr("Dall'inizio")}</SelectItem>
+            {!field.sameFlow && <SelectItem value="__inizio__">{tr("Dall'inizio")}</SelectItem>}
+            {/* Un «Vai a» salvato prima dell'elenco può puntare a un passo che non c'è più:
+                resta visibile invece di sparire in silenzio. */}
+            {field.sameFlow && value && !passiFlusso.some((p) => p.id === value) && (
+              <SelectItem value={value}>{tr("Passo non trovato: sceglierne un altro")}</SelectItem>
+            )}
             {passiFlusso.map((p) => (
               <SelectItem key={p.id} value={p.id}>{p.label || p.node_type}</SelectItem>
             ))}
