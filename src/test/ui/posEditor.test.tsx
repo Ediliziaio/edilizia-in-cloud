@@ -33,6 +33,7 @@ const stato = vi.hoisted(() => ({
 }));
 
 const pscDellaProva = () => (stato.pos as { contenuto?: PosContenuto } | null)?.contenuto?.procedure_psc.documento;
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-1", email: "prova@example.com" }, profile: { first_name: "Mario", last_name: "Rossi" } }) }));
 vi.mock("../../../supabase/functions/_shared/posComputo", () => ({
   leggiComputoPerPos: stato.leggiComputo,
 }));
@@ -124,7 +125,7 @@ async function assestaGuidaPos() {
 function riga(contenuto: PosContenuto, status = "bozza") {
   // The complete fixture now includes a declared PSC original; this suite exercises save concurrency, not source verification.
   if(contenuto.procedure_psc.psc_presente)contenuto={...contenuto,versione_psc:1,procedure_psc:{...contenuto.procedure_psc,documento:{archivio:"sicurezza_documenti",id:"psc-fixture",company_id:"az-1",order_id:"ord-1",titolo:"PSC sintetico per test",file_name:"psc.pdf",file_path:"az-1/documenti/ord-1/psc.pdf",data_documento:"2026-10-27",revisione:"02",sha256:"a".repeat(64)}}};
-  if(status==="bozza") contenuto={...contenuto,versione_prodotti:1,lavorazioni:contenuto.lavorazioni.map(l=>({...l,prodotti_riesaminati:true}))};
+  if(status==="bozza") contenuto={...contenuto,versione_prodotti:1,versione_risposta_psc:1,lavorazioni:contenuto.lavorazioni.map(l=>({...l,prodotti_riesaminati:true}))};
   return {
     id: "pos-1", company_id: "az-1", order_id: "ord-1", status, revisione: status === "approvato" ? 1 : 0,
     revisioni: [{ rev: 0, data: "2026-09-24", descrizione: "Prima emissione" }], contenuto, daCompilare: false, iter: {},
@@ -999,4 +1000,30 @@ it("l’editor diretto protegge il ritorno all’elenco senza perdere le modific
   fireEvent.click(screen.getByRole("button", { name: "Esci senza salvare" }));
   expect(screen.getByText("Elenco POS prova")).toBeVisible();
   expect(stato.salva).not.toHaveBeenCalled();
+});
+
+describe("«il PSC non chiede procedure» dalla schermata", () => {
+  const conPscSenzaProcedure = () => {
+    const p = posVuoto();
+    p.procedure_psc = { psc_presente: true, richieste: false, voci: [] };
+    return p;
+  };
+
+  it("si conferma col nome di chi è collegato, e togliendo la conferma la richiesta torna", () => {
+    stato.pos = riga(conPscSenzaProcedure());
+    mostra();
+    fireEvent.click(screen.getByRole("button", { name: "Confermo: il PSC non chiede procedure di dettaglio" }));
+    expect(screen.getByText(/Mario Rossi ha confermato il .* che il PSC non chiede procedure/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Togli la conferma" }));
+    expect(screen.getByRole("button", { name: "Confermo: il PSC non chiede procedure di dettaglio" })).toBeInTheDocument();
+  });
+
+  it("vale anche se il PSC si accende dopo, su una bozza che non ce l'aveva", () => {
+    const p = posVuoto();
+    stato.pos = { ...riga(p), contenuto: { ...p, versione_controlli: 2, versione_prodotti: 1 } };
+    mostra();
+    expect(screen.queryByRole("button", { name: /Confermo: il PSC/ })).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: /c'è un Piano di Sicurezza e Coordinamento/ }));
+    expect(screen.getByRole("button", { name: /Confermo: il PSC/ })).toBeInTheDocument();
+  });
 });

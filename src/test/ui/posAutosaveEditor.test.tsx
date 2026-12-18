@@ -33,6 +33,7 @@ const stato = vi.hoisted(() => ({
 }));
 
 const pscDellaProva = () => (stato.pos as { contenuto?: PosContenuto } | null)?.contenuto?.procedure_psc.documento;
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-1", email: "prova@example.com" }, profile: { first_name: "Mario", last_name: "Rossi" } }) }));
 vi.mock("../../../supabase/functions/_shared/posComputo", () => ({
   leggiComputoPerPos: stato.leggiComputo,
 }));
