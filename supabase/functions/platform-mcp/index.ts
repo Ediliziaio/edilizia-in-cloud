@@ -44,6 +44,7 @@ import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assist
 import { AUTOMAZIONI_TOOLS } from "./automazioniTools.ts";
 import { CRM_AVANZATO_TOOLS } from "./crmAvanzatoTools.ts";
 import { RENDER_TOOLS } from "./renderTools.ts";
+import { avvisaPropostaInAttesa } from "./avvisoProposta.ts";
 import { PREVENTIVO_TOOLS } from "./preventivoTools.ts";
 import { CLIENTI_TOOLS, CAMPI_CLIENTE_COMMESSA, risolviCliente, pulisci, intestatarioPreventivo } from "./clientiTools.ts";
 import { MARKETING_VENDITA_TOOLS } from "./marketingVenditaTools.ts";
@@ -1323,8 +1324,17 @@ Deno.serve(async (req) => {
           if (!isRecord(coda) || coda.ok !== true) {
             throw new ToolError(isRecord(coda) && typeof coda.error === "string" ? coda.error : "Accodamento non riuscito");
           }
+          // Solo alla prima messa in coda: una richiesta ripetuta non rimanda l'avviso.
+          if (coda.cached !== true) {
+            const avviso = avvisaPropostaInAttesa(admin, {
+              ambito: ctx.ambito, companyId: ctx.company_id, attoreId: ctx.created_by,
+              strumento: tool.name, propostaId: String(coda.id), collegamento: ctx.name,
+            });
+            const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+            if (runtime) runtime.waitUntil(avviso); else await avviso;
+          }
           const response: Json = { content: [{ type: "text", text:
-            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). Verifica con stato_proposta usando questo ID. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
+            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). L'amministratore è stato avvisato adesso e la trova in Impostazioni → Da approvare: dillo all'utente. Verifica con stato_proposta usando questo ID, senza ripetere la chiamata. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
           if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,proposta_id:coda.id};
           await complete(response);
           await log(202, ctx.company_id);

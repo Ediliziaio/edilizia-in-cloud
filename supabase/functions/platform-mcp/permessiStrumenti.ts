@@ -303,6 +303,30 @@ function vero(permessi: Record<string, unknown>, chiave: string): boolean {
 }
 
 /** Perché lo strumento è negato a questo utente, o null se può usarlo. */
+// Il nome che l'utente legge nella scheda dei permessi, non la chiave tecnica:
+// «can_edit_marketing_opportunities» non dice niente a chi deve chiedere il permesso.
+const AREE_PERMESSO: Record<string, string> = {
+  customers: "Clienti", giornale_lavori: "Giornale dei lavori", marketing: "Marketing", marketing_contacts: "Contatti",
+  marketing_opportunities: "Opportunità", marketing_activities: "Attività", marketing_dashboard: "Cruscotto marketing",
+  marketing_reports: "Report marketing", marketing_whatsapp: "WhatsApp", marketing_email: "Email", operai: "Operai",
+  orders: "Commesse", preventivi: "Preventivi", settings_people: "Impostazioni persone", settings_pricing: "Listini",
+  settings_suppliers: "Fornitori", tickets: "Assistenza", warehouse: "Magazzino", payments: "Pagamenti",
+  purchasing: "Acquisti", suppliers: "Fornitori", all_team_calendar: "Calendario di tutto il team",
+  automazioni: "Automazioni", bank_balances: "Saldi bancari", billing: "Fatturazione", calendar: "Calendario",
+  costs: "Costi", cruscotto: "Cruscotto", employees: "Dipendenti", financial_reports: "Report economici",
+  forecast: "Previsionale", margins: "Margini", mezzi: "Mezzi", persone: "Persone", render_ai: "Render AI",
+  scadenzario: "Scadenzario", sicurezza_cantiere: "Sicurezza di cantiere", sopralluoghi: "Sopralluoghi",
+  subappaltatori: "Subappaltatori", team_tasks: "Attività del team", tesoreria: "Tesoreria",
+};
+export function nomePermesso(chiave: string): string {
+  if (chiave === "importi") return "Venduto e importi";
+  if (chiave === "costi") return "Costi";
+  const m = /^can_(view|edit|manage)_(.+)$/.exec(chiave);
+  if (!m) return chiave;
+  const area = AREE_PERMESSO[m[2]] ?? m[2].replaceAll("_", " ");
+  return `${area} — ${m[1] === "view" ? "vedere" : m[1] === "edit" ? "modificare" : "gestire"}`;
+}
+
 export function motivoNegato(attore: Attore | undefined, nome: string, scrive: boolean): string | null {
   if (["gare_in_archivio","fascicolo_gara","apri_pratica_gara"].includes(nome) && !attore?.gare) return "Area Gare e appalti non abilitata.";
   if (nome === "collega_preventivo_opportunita" && !attore?.moduli?.has("crm_modulo")) return "CRM non disponibile.";
@@ -336,7 +360,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   }
   for (const req of regola.permessi) {
     const ok = Array.isArray(req) ? req.some((k) => vero(p, k)) : vero(p, req);
-    if (!ok) return `Non hai il permesso per questa area (${Array.isArray(req) ? req.join(" o ") : req}).`;
+    if (!ok) return `Ti manca il permesso «${(Array.isArray(req) ? req : [req]).map(nomePermesso).join("» oppure «")}». Lo dà l'amministratore da Impostazioni → Persone, nella scheda dei tuoi permessi.`;
   }
   return null;
 }

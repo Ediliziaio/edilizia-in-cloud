@@ -1429,7 +1429,7 @@ describe("MCP permessi dell'utente che collega", () => {
     expect(motivoNegato(dipendente({ can_view_orders: false }), "cerca_commesse", false)).toMatch(/permesso/);
     expect(motivoNegato(dipendente({ can_view_orders: true }), "pagamenti_in_ritardo", false)).toBeNull();
     expect(motivoNegato(dipendente({ can_view_orders: true, can_view_order_amounts: false }), "pagamenti_in_ritardo", false)).toMatch(/importi/);
-    expect(motivoNegato(dipendente({ can_edit_settings_pricing: true }), "carica_voce_listino", true)).toMatch(/costi/);
+    expect(motivoNegato(dipendente({ can_edit_settings_pricing: true }), "carica_voce_listino", true)).toMatch(/costi/i);
   });
   it("operaio, sola lettura e solo assegnati: niente scritture né dati di tutta l'azienda", () => {
     const operaio = dipendente({ can_view_orders: true, can_edit_orders: true, can_view_calendar: true }, "employee");
