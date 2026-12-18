@@ -149,3 +149,36 @@ export function warmupMessage(i: number, rnd: () => number = Math.random): { sub
 export function warmupReply(rnd: () => number = Math.random): string {
   return spin("{Ricevuto|Perfetto|Ok grazie}, {ci sentiamo|a presto|ti aggiorno} {allora|presto}!", rnd);
 }
+
+
+/* ───────────── risposte nel giro: mai due email della stessa casella nello stesso minuto ───────────── */
+
+/**
+ * Stacco minimo tra due email della stessa casella. Prima una casella che aveva
+ * già scritto nel giro non rispondeva affatto: in un giro scrivono ~70 caselle
+ * su 87, quindi delle risposte previste (il 40% delle email) ne partiva il 6%.
+ * Ora risponde lo stesso, ma solo un minuto dopo la sua email.
+ */
+export const STACCO_MINIMO_MS = 60_000;
+
+/** Quanto aspettare prima che la casella possa scrivere di nuovo (0 = subito). */
+export function attesaPerScrivere(ultimoInvio: number | undefined, adesso: number, stacco = STACCO_MINIMO_MS): number {
+  return ultimoInvio === undefined ? 0 : Math.max(0, ultimoInvio + stacco - adesso);
+}
+
+/**
+ * Le risposte in ordine di disponibilità: prima chi non ha scritto nel giro, poi
+ * chi ha scritto prima. Così l'attesa complessiva è la più corta possibile.
+ * Una casella risponde al massimo una volta per giro.
+ */
+export function ordineRisposte(indici: number[], pairs: WarmupPair[], ultimoInvio: Map<string, number>): number[] {
+  const visti = new Set<string>();
+  return [...indici]
+    .sort((a, b) => (ultimoInvio.get(pairs[a].toId) ?? -1) - (ultimoInvio.get(pairs[b].toId) ?? -1))
+    .filter((i) => {
+      const id = pairs[i].toId;
+      if (visti.has(id)) return false;
+      visti.add(id);
+      return true;
+    });
+}

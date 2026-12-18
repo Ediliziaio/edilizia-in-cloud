@@ -3,6 +3,7 @@
 // accanto alla pianta (modello della fase 1, shared/planimetrie/modello.ts).
 
 import type { Planimetria, Punto } from "../../../shared/planimetrie/modello.ts";
+import type { StatoDiFatto } from "../../../shared/planimetrie/statoDiFatto.ts";
 
 export type IngressoGenerazione =
   | "documento"      // PDF/immagine di una pianta (catastale, geometra)
@@ -50,6 +51,8 @@ export interface InfoGenerazione {
   sfondo_dxf: SfondoDxf | null;
   /** Superficie scritta sul documento per locale (id → mq), per il confronto. */
   superfici_scritte: Record<string, number>;
+  /** Rilievo con le foto: ciò che si vede oggi nei locali (sanitari, calorifero, rivestimento…). Sempre stimato. */
+  stato_di_fatto?: StatoDiFatto;
 }
 
 export interface PiantaGenerata {

@@ -1,3 +1,4 @@
+import { STATUS_MAP } from "@/types/opportunities";
 import { COLUMNS, DEFAULT_VISIBLE } from "./colonneContatti";
 import { memo, useMemo, useState } from "react";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
@@ -137,7 +138,7 @@ function SortIcon({ field, currentField, direction }: { field: string; currentFi
   );
 }
 
-function renderStaticCell(col: { key: string; label: string }, c: MarketingContact, cls: string, routePrefix: string) {
+function renderStaticCell(col: { key: string; label: string }, c: MarketingContact, cls: string, routePrefix: string, t: ReturnType<typeof useT>) {
   const fullName = `${c.first_name} ${c.last_name || ""}`.trim();
   switch (col.key) {
     case "name":
@@ -161,7 +162,11 @@ function renderStaticCell(col: { key: string; label: string }, c: MarketingConta
         </TableCell>
       );
     case "phone":
-      return <TableCell key={col.key} className={`text-muted-foreground text-sm ${cls}`}>{c.phone || "—"}</TableCell>;
+      return <TableCell key={col.key} className={`text-muted-foreground text-sm ${cls}`}>
+        {c.phone && /\d{5}/.test(c.phone.replace(/\D/g, ""))
+          ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:text-foreground hover:underline" onClick={(event) => event.stopPropagation()}>{c.phone}</a>
+          : c.phone || "—"}
+      </TableCell>;
     case "email":
       return <TableCell key={col.key} className={`max-w-[180px] truncate text-muted-foreground text-sm 2xl:max-w-[280px] ${cls}`} title={c.email || undefined}>{c.email || "—"}</TableCell>;
     case "company_name":
@@ -209,11 +214,11 @@ function renderStaticCell(col: { key: string; label: string }, c: MarketingConta
     case "opp_name":
       return <TableCell key={col.key} className={`text-sm ${cls}`}>{c.opp_name || "—"}</TableCell>;
     case "opp_value":
-      return <TableCell key={col.key} className={`text-sm ${cls}`}>{c.opp_value != null ? formatCurrency(c.opp_value) : "—"}</TableCell>;
+      return <TableCell key={col.key} className={`text-sm ${cls}`}>{c.opp_value ? formatCurrency(c.opp_value) : "—"}</TableCell>;
     case "opp_status":
       return (
         <TableCell key={col.key} className={cls}>
-          {c.opp_status ? <Badge variant="outline" className="text-[10px] px-1.5 py-0">{c.opp_status}</Badge> : "—"}
+          {c.opp_status ? <Badge variant="outline" className="text-[10px] px-1.5 py-0">{t(STATUS_MAP[c.opp_status]?.label ?? c.opp_status)}</Badge> : "—"}
         </TableCell>
       );
     case "opp_pipeline":
@@ -388,7 +393,7 @@ export const ContactsTable = memo(function ContactsTable({
                       return <TableCell key={col.key} className={`text-muted-foreground text-sm ${cls}`}>{val}</TableCell>;
                     }
 
-                    return renderStaticCell(col, c, cls, routePrefix);
+                    return renderStaticCell(col, c, cls, routePrefix, t);
                   })}
                   <TableCell className="py-1.5">
                     {canEdit && (

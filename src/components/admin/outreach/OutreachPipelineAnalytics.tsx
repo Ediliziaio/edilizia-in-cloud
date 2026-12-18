@@ -15,7 +15,10 @@ import { exportToCSV } from "@/lib/csvExport";
  * stile Instantly/Smartlead. Solo presentazione, nessun cambio dati/query.
  */
 
-interface Opp { status: string; value: number | null; probability: number | null; created_at: string; updated_at: string; }
+interface Opp {
+  status: string; value: number | null; probability: number | null; created_at: string; updated_at: string;
+  won_at: string | null; assigned_to: string | null; next_action_date: string | null;
+}
 
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n));
 
@@ -23,13 +26,14 @@ type Tone = "default" | "good" | "accent";
 
 export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) {
   const q = useQuery({
-    queryKey: ["pipeline-analytics", companyId],
+    queryKey: ["pipeline-analytics", "outreach", companyId],
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_opportunities")
-        .select("status,value,probability,created_at,updated_at")
-        .eq("company_id", companyId).is("deleted_at", null).limit(5000);
+        .select("status,value,probability,created_at,updated_at,won_at,assigned_to,next_action_date")
+        // Solo le opportunità nate dall'outreach: è la scheda dell'outreach.
+        .eq("company_id", companyId).is("deleted_at", null).like("source", "outreach%").limit(5000);
       if (error) throw error;
       return (data ?? []) as Opp[];
     },
@@ -45,18 +49,24 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
   const openValue = open.reduce((s, o) => s + (o.value ?? 0), 0);
   const forecast = open.reduce((s, o) => s + (o.value ?? 0) * ((o.probability ?? 0) / 100), 0);
   const wonValue = won.reduce((s, o) => s + (o.value ?? 0), 0);
+  // Dalla data di vittoria: updated_at si sposta a ogni modifica successiva
+  // (una nota, un tag) e allungava la «velocità» di settimane.
   const avgDays = won.length
-    ? Math.round(won.reduce((s, o) => s + (new Date(o.updated_at).getTime() - new Date(o.created_at).getTime()) / 86400000, 0) / won.length)
+    ? Math.round(won.reduce((s, o) => s + (new Date(o.won_at ?? o.updated_at).getTime() - new Date(o.created_at).getTime()) / 86400000, 0) / won.length)
     : null;
+  // Valori mai scritti: «0 €» di pipeline non è un valore basso, è un campo vuoto.
+  const senzaValore = opps.length > 0 && opps.every((o) => !o.value);
+  const senzaResponsabile = open.filter((o) => !o.assigned_to).length;
+  const senzaAzione = open.filter((o) => !o.next_action_date).length;
 
   const err = !!q.error;
   const loading = q.isLoading;
   const cards: { icon: typeof Trophy; label: string; value: string; hint: string; tone: Tone }[] = [
     { icon: Trophy, label: "Win rate", value: err ? "—" : winRate == null ? "—" : `${winRate}%`, hint: closedTotal > 0 ? `${won.length}/${closedTotal} chiuse vinte` : "ancora nessuna chiusa", tone: "good" },
     { icon: Briefcase, label: "Opp. aperte", value: err ? "—" : String(open.length), hint: "in pipeline", tone: "default" },
-    { icon: Euro, label: "Valore pipeline", value: err ? "—" : eur(openValue), hint: "aperto, lordo", tone: "accent" },
-    { icon: TrendingUp, label: "Forecast pesato", value: err ? "—" : eur(forecast), hint: "valore × probabilità", tone: "good" },
-    { icon: Target, label: "Valore vinto", value: err ? "—" : eur(wonValue), hint: `${won.length} deal chiusi`, tone: "good" },
+    { icon: Euro, label: "Valore pipeline", value: err || senzaValore ? "—" : eur(openValue), hint: senzaValore ? "nessun valore inserito" : "aperto, lordo", tone: "accent" },
+    { icon: TrendingUp, label: "Forecast pesato", value: err || senzaValore ? "—" : eur(forecast), hint: "valore × probabilità", tone: "good" },
+    { icon: Target, label: "Valore vinto", value: err || senzaValore ? "—" : eur(wonValue), hint: `${won.length} ${won.length === 1 ? "vinta" : "vinte"}`, tone: "good" },
     { icon: Timer, label: "Velocità media", value: err ? "—" : avgDays == null ? "—" : `${avgDays}g`, hint: "giorni a chiusura", tone: "default" },
   ];
 
@@ -81,7 +91,7 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
             <TrendingUp className="h-4 w-4 text-primary" />
           </span>
-          Analytics pipeline
+          Opportunità dall'outreach
         </CardTitle>
         <Button
           size="sm"
@@ -94,8 +104,8 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
           <Download className="h-3.5 w-3.5" /> Esporta CSV
         </Button>
       </CardHeader>
-      <CardContent className="pt-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <CardContent className="pt-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {cards.map((c) => {
             const Icon = c.icon;
             const color = c.tone === "good" ? "text-emerald-600" : c.tone === "accent" ? "text-primary" : "text-foreground";
@@ -105,19 +115,28 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
                 ? "bg-primary/10 text-primary"
                 : "bg-muted text-muted-foreground";
             return (
-              <div key={c.label} className="rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-primary/30">
+              <div key={c.label} className="rounded-lg border border-border bg-card p-2.5">
                 <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   <span className={`flex h-6 w-6 items-center justify-center rounded-md ${iconWrap}`}>
                     <Icon className="h-3.5 w-3.5" />
                   </span>
                   {c.label}
                 </div>
-                <div className={`mt-2 text-2xl font-bold tabular-nums ${loading ? "text-muted-foreground/40" : color}`}>{loading ? "…" : c.value}</div>
+                <div className={`mt-1 text-xl font-bold tabular-nums ${loading ? "text-muted-foreground/40" : color}`}>{loading ? "…" : c.value}</div>
                 <div className="text-[11px] text-muted-foreground">{c.hint}</div>
               </div>
             );
           })}
         </div>
+        {!err && !loading && (senzaValore || senzaResponsabile > 0 || senzaAzione > 0) && open.length > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Da sistemare sulle {open.length} aperte:
+            {senzaResponsabile > 0 && <> <strong className="font-semibold text-foreground">{senzaResponsabile}</strong> senza responsabile</>}
+            {senzaResponsabile > 0 && senzaAzione > 0 && " ·"}
+            {senzaAzione > 0 && <> <strong className="font-semibold text-foreground">{senzaAzione}</strong> senza prossima azione</>}
+            {senzaValore && <>{(senzaResponsabile > 0 || senzaAzione > 0) && " ·"} nessuna ha un valore in euro, quindi valore e forecast non si possono calcolare</>}.
+          </p>
+        )}
         {err && (
           <p className="mt-3 text-xs text-muted-foreground">Impossibile caricare i dati della pipeline al momento.</p>
         )}

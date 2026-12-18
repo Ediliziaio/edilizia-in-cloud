@@ -81,9 +81,8 @@ export function useModelliPagamento() {
           loadCatalogPages<RigaRataModelloPagamento>((from, to) =>
             db
               .from("payment_plan_template_rows")
-              .select(
-                "id, template_id, position, label, type, percent, trigger_evento, trigger_numero, giorni_preavviso",
-              )
+              // «*»: base, importo, soglia e fase (18/12/2026) arrivano con la migrazione 20291218181500; senza, la lettura regge.
+              .select("*")
               .eq("company_id", companyId!)
               .order("position")
               .order("id")

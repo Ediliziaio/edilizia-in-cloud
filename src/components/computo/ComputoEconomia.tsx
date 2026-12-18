@@ -211,7 +211,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
             : `Rate concordate sul totale che paga il cliente${ivaRate != null ? `, IVA al ${ivaRate.toLocaleString(intlCampo())}% inclusa` : ""}. Esce nel PDF con gli importi.`}</p></div>
         <div className="flex flex-wrap gap-1.5">{piani.map(piano => <Button key={piano.nome} type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applicaPiano(piano)}>{piano.nome}</Button>)}</div>
       </div>
-      {conModelliAzienda && <Suspense fallback={null}><ModelliPagamentoAzienda onScegli={(nome, rateModello) => applicaPiano({ nome, rate: () => rateModello })} /></Suspense>}
+      {conModelliAzienda && <Suspense fallback={null}><ModelliPagamentoAzienda totaleCliente={analisi.totaleCliente} onScegli={(nome, rateModello) => applicaPiano({ nome, rate: () => rateModello })} /></Suspense>}
       {presetDaConfermare && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-950">
         <span>«{presetDaConfermare.nome}{tTesto("» sostituisce")} {rate.length === 1 ? tTesto("la rata che hai scritto") : tTesto("le {n} rate che hai scritto", { n: rate.length })}.</span>
         <span className="flex gap-2">

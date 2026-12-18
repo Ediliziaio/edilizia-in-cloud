@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
 
     // Verifica ownership: l'utente deve appartenere all'azienda della fattura (SEC-013)
     if (!await canAccessCompany(supabaseAdmin, userId, invoice.company_id)) return json({ error: "Non autorizzato" }, 403);
-    const blocked = await planBlock(supabaseAdmin, invoice.company_id, "sdi_live");
+    const blocked = await planBlock(supabaseAdmin, invoice.company_id, "billing_external");
     if (blocked) return json(blocked, 403);
 
     if (preferredProvider && invoice.external_provider && preferredProvider !== invoice.external_provider) {

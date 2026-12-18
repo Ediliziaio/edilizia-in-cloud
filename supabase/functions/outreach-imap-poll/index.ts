@@ -259,11 +259,16 @@ serveConMetricheRapida("outreach-imap-poll", async (req) => {
       for (const r of (pool ?? []) as Array<{ email: string | null }>) if (r.email) poolEmails.add(String(r.email).toLowerCase());
     } catch { /* senza elenco si va avanti: il warm-up in ricezione salta */ }
 
-    // A. Caselle SMTP con IMAP (attive O in warm-up), connessione sana.
+    // A. Caselle SMTP con IMAP, connessione sana. Anche quelle IN PAUSA: la
+    // pausa ferma gli invii, non le risposte alle email già partite. Prima si
+    // leggevano solo attive e in warm-up, e una casella messa in pausa
+    // automatica per i rimbalzi smetteva di vedere i «no» e i rimbalzi
+    // successivi: due caselle di marketingedile.store non erano più lette dal
+    // 2 e dal 4 ottobre (17/12/2026).
     const { data: smtpBoxes, error: mErr } = await admin
       .from("outreach_sender_accounts")
       .select("id, email, brand_id, imap_host, imap_port, imap_secure, smtp_username, secret_ref, last_imap_check_at, last_imap_uid")
-      .eq("provider", "smtp").in("status", ["active", "warming"]).eq("connection_status", "ok")
+      .eq("provider", "smtp").in("status", STATI_DA_LEGGERE).eq("connection_status", "ok")
       .not("imap_host", "is", null)
       // Rotazione: prima chi non viene letto da più tempo (mai lette in testa).
       // Senza un ordine il database restituiva sempre le stesse per prime, e
@@ -323,7 +328,7 @@ serveConMetricheRapida("outreach-imap-poll", async (req) => {
     const { data: oauthBoxes, error: oErr } = await admin
       .from("outreach_sender_accounts")
       .select("id, email, brand_id, oauth_connection_id, last_imap_check_at")
-      .in("provider", ["gmail", "outlook"]).in("status", ["active", "warming"])
+      .in("provider", ["gmail", "outlook"]).in("status", STATI_DA_LEGGERE)
       .not("oauth_connection_id", "is", null);
     if (oErr) throw oErr;
 
@@ -379,6 +384,9 @@ serveConMetricheRapida("outreach-imap-poll", async (req) => {
     return json({ error: e instanceof Error ? e.message : String(e), ...esito }, 500, cors);
   }
 });
+
+/** Le caselle di cui si legge la posta in arrivo: tutte tranne le disattivate. */
+const STATI_DA_LEGGERE = ["active", "warming", "paused"];
 
 function json(body: unknown, status: number, cors: Record<string, string>): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });

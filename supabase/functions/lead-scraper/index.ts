@@ -38,6 +38,8 @@ import { extractJsonFromLLM } from "../_shared/extractJson.ts";
 import { getSuppressedEmailMap, normalizeEmailAddress } from "../_shared/emailSuppression.ts";
 
 import { serveConMetriche } from "../_shared/withMetrics.ts";
+import { interpretaRicercaRegistro } from "../_shared/leadScraperRegistro.ts";
+import { emailAffidabile } from "../_shared/leadScraperEmail.ts";
 const PLATFORM_ADMIN_COMPANY_ID = "00000000-0000-0000-0000-000000000001";
 const GMAPS = "https://maps.googleapis.com/maps/api/place";
 
@@ -776,16 +778,23 @@ async function companySearchIds(opts: {
   if (opts.province) p.set("province", opts.province);
   if (opts.townCode) p.set("townCode", opts.townCode);
   p.set("limit", String(Math.max(1, Math.min(200, opts.limit))));
-  try {
-    const res = await fetchWithTimeout(`https://${base}/IT-search?${p.toString()}`, {
-      timeoutMs: 12000,
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
-    if (!res.ok) return [];
-    const d = await res.json();
-    const arr = Array.isArray(d?.data) ? d.data : [];
-    return arr.map((x: any) => x?.id).filter(Boolean);
-  } catch { return []; }
+  // Gli errori salgono al chiamante: prima un 401, un credito finito o un
+  // prodotto non attivo diventavano «0 lead trovati», indistinguibili da una
+  // ricerca davvero vuota. Il 404 di openapi vuol dire «nessuna impresa».
+  const res = await fetchWithTimeout(`https://${base}/IT-search?${p.toString()}`, {
+    timeoutMs: 12000,
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (res.status === 404) return [];
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    let msg = txt.slice(0, 200);
+    try { const j = JSON.parse(txt); msg = j?.message || j?.error || msg; } catch { /* non JSON */ }
+    throw new Error(`openapi.it ${res.status}${msg ? `: ${msg}` : ""}`);
+  }
+  const d = await res.json();
+  const arr = Array.isArray(d?.data) ? d.data : [];
+  return arr.map((x: any) => x?.id).filter(Boolean);
 }
 
 // Dettaglio azienda per id (o P.IVA). IT-advanced = con ATECO + PEC; IT-start = solo base.
@@ -1490,21 +1499,28 @@ serveConMetriche("lead-scraper", async (req) => {
         const region = String(body.region || "").trim();
         // la UI riusa il campo "città" per la sigla provincia (es. MI) su questa fonte
         const provincia = String(body.provincia || body.province || body.city || "").trim().toUpperCase();
-        // se la keyword è un codice ATECO (cifre) usala come filtro ATECO, altrimenti come nome
-        const ateco = String(body.ateco || "").trim() || (/^\d{2}/.test(keyword) ? keyword.replace(/[^\d.]/g, "") : "");
-        const companyName = ateco ? String(body.companyName || "").trim() : keyword;
+        // P.IVA → dettaglio diretto; codice ATECO → filtro; il resto → nome.
+        // (Prima «04192420166» e «46 GOLD SRL» diventavano codici ATECO.)
+        const letta = interpretaRicercaRegistro(keyword);
+        const ateco = String(body.ateco || "").trim() || (letta.tipo === "ateco" ? letta.valore : "");
+        const companyName = letta.tipo === "nome" ? letta.valore : String(body.companyName || "").trim();
         const max = Math.max(1, Math.min(100, Number(body.maxResults) || 40));
         const cbase = await openapiBase();
-        // 1) ricerca → lista di ID
+        // 1) ricerca → lista di ID (con la P.IVA l'ID è la P.IVA stessa)
         let ids: string[];
-        try {
-          ids = await companySearchIds({
-            ateco, companyName,
-            province: provincia.length === 2 ? provincia : undefined,
-            limit: max,
-          }, token, cbase);
-        } catch (e) {
-          return errorResponse(`Company Search fallita: ${(e as Error).message}`, 502, corsH);
+        if (letta.tipo === "piva") {
+          ids = [letta.valore];
+        } else {
+          if (!ateco && !companyName) return errorResponse("Scrivi un codice ATECO, una P.IVA o il nome dell'impresa.", 400, corsH);
+          try {
+            ids = await companySearchIds({
+              ateco, companyName,
+              province: provincia.length === 2 ? provincia : undefined,
+              limit: max,
+            }, token, cbase);
+          } catch (e) {
+            return errorResponse(`Registro Imprese non risponde: ${(e as Error).message}`, 502, corsH);
+          }
         }
         // 2) dettaglio per ogni ID (IT-advanced: P.IVA + ATECO + PEC + SdI)
         const details = (await poolMap(ids.slice(0, max), 6, (id: string) => companyDetail(id, token, cbase, "IT-advanced"))).filter(Boolean);
@@ -1538,8 +1554,8 @@ serveConMetriche("lead-scraper", async (req) => {
         const uniq = rows.filter((r) => (seenK.has(r.dedupe_key) ? false : (seenK.add(r.dedupe_key), true)));
         const { data: searchRow, error: sErr } = await supabaseAdmin.from("lead_scraper_searches").insert({
           created_by: userId, source: "company_search",
-          label: body.label || `Registro Imprese · ${ateco ? "ATECO " + ateco : (keyword || "imprese")}${provincia ? " · " + provincia : ""}`,
-          query: { keyword, region, provincia, ateco }, status: "completed", results_count: uniq.length,
+          label: body.label || `Registro Imprese · ${letta.tipo === "piva" ? "P.IVA " + letta.valore : ateco ? "ATECO " + ateco : (keyword || "imprese")}${provincia ? " · " + provincia : ""}`,
+          query: { keyword, region, provincia, ateco, ricerca: letta.tipo }, status: "completed", results_count: uniq.length,
         }).select("id").single();
         if (sErr) return errorResponse(`Errore salvataggio ricerca: ${sErr.message}`, 500, corsH);
         const { data: inserted, error: rErr } = await supabaseAdmin.from("lead_scraper_results")
@@ -1949,24 +1965,44 @@ serveConMetriche("lead-scraper", async (req) => {
         : new Map();
 
       // ── Anti-duplicato CRM: contatti già presenti per email o telefono ──
+      // Il contatto trovato serve, non solo il sì/no: un lead già nel CRM viene
+      // collegato a quel contatto ed entra nella lista (prima era solo «duplicato»
+      // e mancava all'arruolamento). I contatti nel cestino non contano.
       const phoneDigits = (p: string | null) => (p ? p.replace(/\D/g, "") : "");
-      const existingEmails = new Set<string>();
-      const existingPhones = new Set<string>();
+      type ContattoEsistente = { id: string; tags: string[] | null };
+      const existingEmails = new Map<string, ContattoEsistente>();
+      const existingPhones = new Map<string, ContattoEsistente>();
       if (allEmails.length) {
+        const varianti = [...new Set(allEmails.flatMap((e: string) => [e, e.toLowerCase()]))];
         const { data: ex } = await supabaseAdmin
-          .from("marketing_contacts").select("email")
+          .from("marketing_contacts").select("id, email, tags")
           .eq("company_id", PLATFORM_ADMIN_COMPANY_ID)
-          .in("email", allEmails);
-        for (const c of ex || []) if (c.email) existingEmails.add(c.email.toLowerCase());
+          .is("deleted_at", null)
+          .in("email", varianti);
+        for (const c of ex || []) if (c.email) existingEmails.set(c.email.toLowerCase(), { id: c.id, tags: c.tags });
       }
       const allPhones = rows.map((l: any) => l.phone).filter(Boolean);
       if (allPhones.length) {
         const { data: ex } = await supabaseAdmin
-          .from("marketing_contacts").select("phone")
+          .from("marketing_contacts").select("id, phone, tags")
           .eq("company_id", PLATFORM_ADMIN_COMPANY_ID)
+          .is("deleted_at", null)
           .in("phone", allPhones);
-        for (const c of ex || []) if (c.phone) existingPhones.add(phoneDigits(c.phone));
+        for (const c of ex || []) if (c.phone) existingPhones.set(phoneDigits(c.phone), { id: c.id, tags: c.tags });
       }
+      // Aggiunge la lista a un contatto che c'è già, senza toccare i suoi tag.
+      const nellaLista = async (contactId: string, tagsAttuali: string[] | null): Promise<boolean> => {
+        let attuali = tagsAttuali;
+        if (attuali == null) {
+          const { data: c } = await supabaseAdmin.from("marketing_contacts").select("tags").eq("id", contactId).maybeSingle();
+          attuali = (c?.tags as string[] | null) ?? [];
+        }
+        const mancanti = extraTags.filter((t) => !attuali!.includes(t));
+        if (!mancanti.length) return true;
+        const { error: tErr } = await supabaseAdmin.from("marketing_contacts")
+          .update({ tags: [...attuali, ...mancanti] }).eq("id", contactId);
+        return !tErr;
+      };
 
       // ── Pipeline/stage di default per le opportunità (risolti una sola volta) ──
       let pipelineId: string | null = null, stageId: string | null = null;
@@ -1985,15 +2021,28 @@ serveConMetriche("lead-scraper", async (req) => {
         }
       }
 
-      let pushed = 0, skipped = 0, suppressed = 0, duplicates = 0, opportunities = 0, failed = 0;
+      let pushed = 0, skipped = 0, suppressed = 0, duplicates = 0, opportunities = 0, failed = 0, inLista = 0, oppSenzaPipeline = 0, emailDaVerificare = 0;
       for (const l of rows) {
-        if (l.pushed_to_crm) { skipped++; continue; }
-        // GDPR
+        // GDPR prima di tutto: un'email in opt-out non entra in nessuna lista.
         if (l.email && suppressedMap.has(normalizeEmailAddress(l.email))) { suppressed++; continue; }
-        // dedup CRM
-        const isDup = (l.email && existingEmails.has(l.email.toLowerCase())) ||
-                      (l.phone && existingPhones.has(phoneDigits(l.phone)));
-        if (isDup) { duplicates++; continue; }
+        if (l.pushed_to_crm) {
+          skipped++;
+          if (extraTags.length && l.crm_contact_id && await nellaLista(l.crm_contact_id, null)) inLista++;
+          continue;
+        }
+        // dedup CRM: collega il lead al contatto che c'è e lo mette nella lista
+        const dup = (l.email && existingEmails.get(l.email.toLowerCase())) ||
+                    (l.phone && existingPhones.get(phoneDigits(l.phone))) || null;
+        if (dup) {
+          duplicates++;
+          if (extraTags.length && await nellaLista(dup.id, dup.tags)) {
+            inLista++;
+            dup.tags = [...new Set([...(dup.tags ?? []), ...extraTags])];
+          }
+          await supabaseAdmin.from("lead_scraper_results")
+            .update({ pushed_to_crm: true, crm_contact_id: dup.id }).eq("id", l.id);
+          continue;
+        }
 
         const fullName = (l.contact_name || l.business_name || "").trim();
         const parts = fullName.split(/\s+/);
@@ -2001,7 +2050,13 @@ serveConMetriche("lead-scraper", async (req) => {
         const last_name = parts.length > 1 ? parts.slice(1).join(" ") : null;
 
         const tags = Array.from(new Set(["lead-scraper", l.source, l.ai_label, l.ateco ? `ateco:${l.ateco}` : null, ...extraTags].filter(Boolean)));
+        // Un'email ipotizzata (nome.cognome@dominio, mai vista) non entra nel campo
+        // email: da lì «Arruola» la iscriveva e partivano invii a caselle forse
+        // inesistenti. Resta nelle note, da verificare. Stessa regola di sync_crm.
+        const emailBuona = l.email && emailAffidabile(l.email_status) ? l.email : null;
+        if (l.email && !emailBuona) emailDaVerificare++;
         const noteBits = [
+          l.email && !emailBuona ? `Email ipotizzata, da verificare: ${l.email}` : null,
           l.ateco_desc ? `ATECO: ${l.ateco_desc}` : null,
           l.rating != null ? `Rating: ${l.rating}★ (${l.reviews_count || 0})` : null,
           l.ai_score != null ? `AI: ${l.ai_score}/100 — ${l.ai_reason || ""}` : null,
@@ -2014,7 +2069,7 @@ serveConMetriche("lead-scraper", async (req) => {
             company_id: PLATFORM_ADMIN_COMPANY_ID,
             first_name, last_name,
             phone: l.phone || null,
-            email: l.email || null,
+            email: emailBuona,
             company_name: l.business_name || null,
             website: l.website || null,
             address: l.address || null,
@@ -2034,10 +2089,12 @@ serveConMetriche("lead-scraper", async (req) => {
 
         if (!cErr && contact) {
           // evita duplicati intra-batch
-          if (l.email) existingEmails.add(l.email.toLowerCase());
-          if (l.phone) existingPhones.add(phoneDigits(l.phone));
+          if (l.email) existingEmails.set(l.email.toLowerCase(), { id: contact.id, tags });
+          if (l.phone) existingPhones.set(phoneDigits(l.phone), { id: contact.id, tags });
+          if (extraTags.length) inLista++;
 
           let oppId: string | null = null;
+          if (createOpp && !(pipelineId && stageId)) oppSenzaPipeline++;
           if (createOpp && pipelineId && stageId) {
             const { data: opp } = await supabaseAdmin
               .from("marketing_opportunities")
@@ -2065,7 +2122,7 @@ serveConMetriche("lead-scraper", async (req) => {
           failed++;
         }
       }
-      return jsonResponse({ pushed, skipped, suppressed, duplicates, opportunities, failed }, 200, corsH);
+      return jsonResponse({ pushed, skipped, suppressed, duplicates, opportunities, failed, in_lista: inLista, opp_senza_pipeline: oppSenzaPipeline, email_da_verificare: emailDaVerificare }, 200, corsH);
     }
 
     // ════════════════════ DEEP ENRICH (sito → tutto, gratis) ════════════════════
@@ -2229,7 +2286,8 @@ serveConMetriche("lead-scraper", async (req) => {
           engineUsed = "openapi";
           const base = await openapiBase();
           const province = typeof body.province === "string" && body.province.trim().length === 2 ? body.province.trim().toUpperCase() : undefined;
-          const ids = await companySearchIds({ companyName: businessName, province, limit: 5 }, openapiToken, base);
+          // ripiego: un errore di openapi qui vuol dire solo «nessun candidato»
+          const ids = await companySearchIds({ companyName: businessName, province, limit: 5 }, openapiToken, base).catch(() => [] as string[]);
           for (const cid of ids.slice(0, 3)) {
             const det = await companyDetail(cid, openapiToken, base, "IT-start");
             const web = det?.website || det?.web || det?.contacts?.website || det?.registeredOffice?.website || null;
@@ -3460,12 +3518,11 @@ serveConMetriche("lead-scraper", async (req) => {
 
       let synced = 0;
       let filled_email = 0, filled_phone = 0, filled_piva = 0, filled_sito = 0, filled_fatturato = 0;
-      const TRUSTED_EMAIL = new Set(["found", "pec", "verified", "verified_mx"]);
       for (const l of linked) {
         const c = byId.get(l.crm_contact_id);
         if (!c) continue;
         const patch: Record<string, unknown> = {};
-        if (!c.email && l.email && TRUSTED_EMAIL.has(String(l.email_status || ""))) { patch.email = l.email; filled_email++; }
+        if (!c.email && l.email && emailAffidabile(l.email_status)) { patch.email = l.email; filled_email++; }
         if (!c.phone && l.phone) { patch.phone = l.phone; filled_phone++; }
         if (!c.website && l.website) { patch.website = l.website; filled_sito++; }
         if (!c.vat_number && l.partita_iva) { patch.vat_number = l.partita_iva; filled_piva++; }
@@ -3500,6 +3557,39 @@ serveConMetriche("lead-scraper", async (req) => {
     }
 
     // ═══════════ OPENAPI ENV (toggle sandbox/prod dalla UI) ═══════════
+    // Quali fonti e provider hanno la chiave: la pagina segna «da configurare»
+    // invece di far partire una ricerca che finisce in un 400. Solo sì/no.
+    if (action === "stato_fonti") {
+      const chiavi = [
+        "openapi_it_token", "google_maps_api_key", "apify_api_token", "apollo_api_key",
+        "serper_api_key", "google_cse_api_key", "google_cse_cx", "explorium_api_key",
+        "internal_scraper_url", "pdl_api_key", "proxycurl_api_key", "email_verify_api_key",
+      ];
+      const valori = await Promise.all(chiavi.map((k) => getPlatformSetting(k, k.toUpperCase())));
+      const ha = Object.fromEntries(chiavi.map((k, i) => [k, !!valori[i]]));
+      return jsonResponse({
+        fonti: {
+          osm: true,
+          internal: ha.internal_scraper_url,
+          company_search: ha.openapi_it_token,
+          google_maps: ha.google_maps_api_key,
+          apify_maps: ha.apify_api_token,
+          linkedin: ha.serper_api_key || (ha.google_cse_api_key && ha.google_cse_cx),
+          apollo: ha.apollo_api_key,
+          explorium: ha.explorium_api_key,
+        },
+        provider: {
+          enrich_apollo: ha.apollo_api_key,
+          enrich_pdl: ha.pdl_api_key,
+          verify_email: ha.email_verify_api_key,
+          find_pec: ha.openapi_it_token,
+          enrich_registro: ha.openapi_it_token,
+          enrich_linkedin_profile: ha.proxycurl_api_key,
+          find_linkedin: ha.serper_api_key || (ha.google_cse_api_key && ha.google_cse_cx),
+        },
+      }, 200, corsH);
+    }
+
     if (action === "openapi_env") {
       const set = body.set === "prod" ? "prod" : body.set === "sandbox" ? "sandbox" : null;
       if (set) {

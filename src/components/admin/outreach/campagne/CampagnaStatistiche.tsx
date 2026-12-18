@@ -13,6 +13,7 @@
  *    promessa — con 45 email al giorno la coda diceva «tutti entro martedì».
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -30,6 +31,9 @@ import {
   percentuale, oggettoLeggibile, passoMigliore, etichettaCanale, STATO_CAMPAGNA, numero, giorniLeggibili, followupSchiacciati,
   type StimaTempi, type RitmoBrand,
 } from "./campagneFasi";
+import { ordinaCaselle, riassuntoCaselle, casellaARischio, STATO_CASELLA, type OrdineCaselle } from "./statisticheCaselle";
+
+const CASELLE_VISIBILI = 10;
 
 type Stima = StimaTempi & { brand: RitmoBrand };
 
@@ -100,7 +104,7 @@ function Contenuto({ s, campagna, campagne, stime, onScegli }: {
   return (
     <>
       {/* ── I numeri che contano ── */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Tessera icona={Users} etichetta="Contattati" valore={it(t.contattati)}
           nota={`su ${it(t.iscritti)} iscritti · ${percentuale(t.contattati, t.iscritti)}`}
           quota={t.iscritti ? t.contattati / t.iscritti : 0} />
@@ -147,18 +151,18 @@ function Tessera({ icona: Icona, etichetta, valore, nota, quota, buono, allerta 
   icona: typeof Send; etichetta: string; valore: string; nota: string; quota?: number; buono?: boolean; allerta?: boolean;
 }) {
   return (
-    <div className={cn("rounded-xl border bg-card p-3.5 shadow-sm", allerta ? "border-amber-300 dark:border-amber-800" : "border-border")}>
+    <div className={cn("rounded-xl border bg-card p-2.5 shadow-sm sm:p-3", allerta ? "border-amber-300 dark:border-amber-800" : "border-border")}>
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icona className={cn("h-3.5 w-3.5", allerta && "text-amber-600")} /> {etichetta}
         {allerta && <span className="sr-only">(sopra il 3%: controlla la lista)</span>}
       </div>
-      <div className={cn("mt-1.5 text-2xl font-semibold leading-none", buono ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>{valore}</div>
+      <div className={cn("mt-1 text-xl font-semibold leading-none sm:text-2xl", buono ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>{valore}</div>
       {quota != null && (
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-primary/15" aria-hidden>
           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(quota > 0 ? 2 : 0, quota * 100))}%` }} />
         </div>
       )}
-      <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{nota}</div>
+      <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{nota}</div>
     </div>
   );
 }
@@ -208,6 +212,19 @@ function GraficoGiorni({ giorni, stime }: { giorni: StatisticheCampagna["giorni"
   const risposteTot = dati.reduce((s, d) => s + d.risposte, 0);
   const vuoto = dati.every((d) => !d.inviati && !d.stima);
   const conStima = stime.length > 0;
+
+  // Campagna ferma e due settimane senza invii: un grafico di zeri alto 300 px
+  // non dice niente che una riga non dica.
+  // Vale anche con una stima che è zero tutti i giorni (campagne attive senza
+  // nessuno in partenza): il riquadro restava alto e bianco.
+  if (vuoto && risposteTot === 0) {
+    return (
+      <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+        <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+        Invii giorno per giorno: nessun invio e nessuna risposta nelle ultime due settimane, e niente in partenza nelle prossime due.
+      </p>
+    );
+  }
 
   return (
     <Riquadro
@@ -273,6 +290,11 @@ function GraficoGiorni({ giorni, stime }: { giorni: StatisticheCampagna["giorni"
                 </div>
               )}
             </div>
+            {risposteTot === 0 ? (
+              <p className="mt-2 flex items-center gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[var(--serie-risposte)]" /> Nessuna risposta nelle ultime due settimane.
+              </p>
+            ) : (
             <div className="mt-3 border-t border-border pt-2">
               <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[var(--serie-risposte)]" /> Risposte
@@ -290,6 +312,7 @@ function GraficoGiorni({ giorni, stime }: { giorni: StatisticheCampagna["giorni"
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            )}
           </>
         )}
       </div>
@@ -338,6 +361,8 @@ function RendimentoPassi({ s, ramificata }: { s: StatisticheCampagna; ramificata
   const passi = s.passi;
   const maxInviati = Math.max(1, ...passi.map((p) => p.inviati));
   const migliore = passoMigliore(passi);
+  // Nella panoramica i passi sono di sequenze diverse: il giorno non esiste.
+  const conGiorno = passi.some((p) => p.giorno != null);
   if (passi.length === 0) return null;
 
   return (
@@ -351,7 +376,7 @@ function RendimentoPassi({ s, ramificata }: { s: StatisticheCampagna; ramificata
           <thead>
             <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <th className="py-2 pr-3">Email</th>
-              <th className="px-3 py-2">Quando</th>
+              {conGiorno && <th className="px-3 py-2">Quando</th>}
               <th className="px-3 py-2">Inviate</th>
               <th className="px-3 py-2 text-right">Risposte</th>
               <th className="px-3 py-2">Tasso di risposta</th>
@@ -378,7 +403,7 @@ function RendimentoPassi({ s, ramificata }: { s: StatisticheCampagna; ramificata
                       </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">{p.giorno != null ? `giorno ${p.giorno}` : "—"}</td>
+                  {conGiorno && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">{p.giorno != null ? `giorno ${p.giorno}` : "—"}</td>}
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -439,7 +464,12 @@ function Esiti({ s }: { s: StatisticheCampagna }) {
             return (
               <li key={e.esito}>
                 <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium text-foreground">{info.etichetta} <span className="text-xs font-normal text-muted-foreground">{info.nota}</span></span>
+                  <span className="font-medium text-foreground">
+                    {info.etichetta} <span className="text-xs font-normal text-muted-foreground">{info.nota}</span>
+                    {e.esito === "da_classificare" && (
+                      <Link to="/admin/marketing?tab=posta" className="ml-1.5 text-xs font-normal text-primary hover:underline">leggile nella Posta</Link>
+                    )}
+                  </span>
                   <span className="tabular-nums text-foreground">{it(e.contatti)} <span className="text-xs text-muted-foreground">· {percentuale(e.contatti, totale)}</span></span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -457,47 +487,78 @@ function Esiti({ s }: { s: StatisticheCampagna }) {
 // ── Caselle ──
 
 function Caselle({ s }: { s: StatisticheCampagna }) {
+  const [ordine, setOrdine] = useState<OrdineCaselle>("inviati");
+  const [tutte, setTutte] = useState(false);
   const conProgrammati = s.caselle.some((c) => c.programmati > 0);
+  const ordinate = useMemo(() => ordinaCaselle(s.caselle, ordine), [s.caselle, ordine]);
+  const visibili = tutte ? ordinate : ordinate.slice(0, CASELLE_VISIBILI);
+  const intestazione = (chiave: OrdineCaselle, etichetta: string, titolo: string) => (
+    <th className="px-2 py-1.5 text-right">
+      <button
+        type="button"
+        onClick={() => setOrdine(chiave)}
+        aria-pressed={ordine === chiave}
+        title={titolo}
+        className={cn("uppercase tracking-wide hover:text-foreground", ordine === chiave && "text-foreground underline underline-offset-4")}
+      >
+        {etichetta}
+      </button>
+    </th>
+  );
   return (
-    <Riquadro icona={Server} titolo="Caselle usate" nota="Da quale indirizzo partono le email e come rispondono i destinatari.">
+    <Riquadro
+      icona={Server}
+      titolo={s.caselle.length ? `Caselle usate · ${it(s.caselle.length)}` : "Caselle usate"}
+      nota={s.caselle.length ? riassuntoCaselle(s.caselle) : "Da quale indirizzo partono le email e come rispondono i destinatari."}
+    >
       {s.caselle.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
           Nessuna email ancora partita.
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="py-2 pr-3">Casella</th>
-                <th className="px-3 py-2 text-right">Inviate</th>
-                {conProgrammati && <th className="px-3 py-2 text-right">In programma</th>}
-                <th className="px-3 py-2 text-right">Risposte</th>
-                <th className="py-2 pl-3 text-right">Rimbalzi</th>
+                <th className="py-1.5 pr-2">Casella</th>
+                {intestazione("inviati", "Inviate", "Ordina per email inviate")}
+                {conProgrammati && <th className="px-2 py-1.5 text-right">In programma</th>}
+                {intestazione("risposte", "Risposte", "Ordina per tasso di risposta")}
+                {intestazione("rimbalzi", "Rimbalzi", "Ordina per tasso di rimbalzo (da 20 invii in su)")}
               </tr>
             </thead>
             <tbody>
-              {s.caselle.map((c) => {
-                const rischio = c.inviati >= 20 && c.rimbalzi / c.inviati > 0.03;
+              {visibili.map((c) => {
+                const rischio = casellaARischio(c);
                 return (
                   <tr key={c.id} className="border-b border-border/60 last:border-0">
-                    <td className="max-w-[240px] py-2 pr-3">
-                      <div className="truncate font-medium text-foreground">{c.email}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {c.stato === "warming" ? "in riscaldamento" : c.stato === "active" ? "attiva" : c.stato === "paused" ? "in pausa" : c.stato}
+                    <td className="max-w-[220px] py-1.5 pr-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-medium text-foreground" title={c.email}>{c.email}</span>
+                        {c.stato !== "warming" && (
+                          <span className="shrink-0 text-[10px] text-muted-foreground">{STATO_CASELLA[c.stato] ?? c.stato}</span>
+                        )}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{it(c.inviati)}</td>
-                    {conProgrammati && <td className="px-3 py-2 text-right tabular-nums">{it(c.programmati)}</td>}
-                    <td className="px-3 py-2 text-right tabular-nums">{it(c.risposte)}</td>
-                    <td className={cn("py-2 pl-3 text-right tabular-nums", rischio && "font-semibold text-amber-700 dark:text-amber-400")}>
-                      {it(c.rimbalzi)}{rischio && <AlertTriangle className="ml-1 inline h-3 w-3" aria-label="oltre il 3% degli invii" />}
+                    <td className="px-2 py-1.5 text-right tabular-nums">{it(c.inviati)}</td>
+                    {conProgrammati && <td className="px-2 py-1.5 text-right tabular-nums">{it(c.programmati)}</td>}
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
+                      {it(c.risposte)} <span className="text-muted-foreground">· {percentuale(c.risposte, c.inviati)}</span>
+                    </td>
+                    <td className={cn("whitespace-nowrap py-1.5 pl-2 text-right tabular-nums", rischio && "font-semibold text-amber-700 dark:text-amber-400")}>
+                      {it(c.rimbalzi)} <span className={rischio ? "" : "text-muted-foreground"}>· {percentuale(c.rimbalzi, c.inviati)}</span>
+                      {rischio && <AlertTriangle className="ml-1 inline h-3 w-3" aria-label="oltre il 3% degli invii" />}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          {ordinate.length > CASELLE_VISIBILI && (
+            <Button size="sm" variant="ghost" className="mt-1 h-7 w-full text-xs" aria-expanded={tutte} onClick={() => setTutte((v) => !v)}>
+              {tutte ? "Mostra le prime 10" : `Mostra tutte (${it(ordinate.length)})`}
+            </Button>
+          )}
           {!conProgrammati && s.messaggi.programmati > 0 && (
             <p className="mt-2 text-[11px] text-muted-foreground">Le email in programma si assegnano a una casella solo al momento dell'invio.</p>
           )}
@@ -601,7 +662,7 @@ function Previsione({ titolo, quanti, unita, esito, oltre }: {
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
         {quanti === 0 ? "niente da mandare"
-          : esito ? <>finiti verso <strong className="font-semibold text-foreground">{dataCorta(esito.fine.toISOString())}</strong> · circa {it(esito.giorni)} giorni d'invio (stima)</>
+          : esito ? <>finiti verso <strong className="font-semibold text-foreground">{dataCorta(esito.fine.toISOString())}</strong> · circa {it(esito.giorni)} {esito.giorni === 1 ? "giorno" : "giorni"} d'invio (stima)</>
           : oltre ? "oltre tre anni a questo ritmo"
           : "—"}
       </div>

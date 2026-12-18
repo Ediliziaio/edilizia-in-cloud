@@ -216,7 +216,7 @@ export interface Finiture {
   pareti?: string;
   soffitto?: string;
   /** Rivestimento a parete (piastrelle di bagno e cucina) fino all'altezza indicata. */
-  rivestimento?: { materiale?: string; altezza: number } | null;
+  rivestimento?: { materiale?: string; altezza: number; /** Da dove viene l'altezza: scritta sul rilievo, misurata o stimata. Assente = scelta di progetto. */ origine?: Origine } | null;
 }
 
 /** Locale: contorno al filo interno delle pareti (poligono semplice, in qualunque verso). */
@@ -1009,6 +1009,7 @@ function validaStato(
         if (o.finiture.rivestimento !== undefined && o.finiture.rivestimento !== null) {
           const r = o.finiture.rivestimento;
           if (!eOggetto(r) || !(eNumero(r.altezza) && r.altezza > 0)) errori.push(`${e}: l'altezza del rivestimento deve essere un numero maggiore di zero.`);
+          else if (r.origine !== undefined) scelta(r.origine, ORIGINI, e, "l'origine dell'altezza del rivestimento");
         }
       }
     }

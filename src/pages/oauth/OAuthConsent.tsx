@@ -48,6 +48,8 @@ export default function OAuthConsent() {
 
   const companyId = effectiveCompany?.id ?? profile?.company_id ?? null;
   const companyName = effectiveCompany?.name ?? "la tua azienda";
+  // «Demo S.r.l.» + «.» dava «S.r.l..»: il punto finale si aggiunge solo se manca.
+  const puntoDopoAzienda = companyName.trim().endsWith(".") ? "" : ".";
   const superAdmin = role === "super_admin";
   const amministratore = role === "company_admin" || superAdmin;
   // I dipendenti collegano il PROPRIO assistente solo se l'azienda lo permette;
@@ -213,7 +215,11 @@ export default function OAuthConsent() {
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Dove lavora l'assistente">
               {([
                 { id: "piattaforma" as const, icona: Crown, titolo: "Area superadmin", sotto: "Tutta la piattaforma" },
-                { id: "azienda" as const, icona: Building2, titolo: companyName, sotto: "Solo questa azienda" },
+                // Senza un'azienda aperta il super admin non ha «la sua azienda»: gli
+                // si dice come sceglierne una, invece di un pulsante spento senza motivo.
+                companyId
+                  ? { id: "azienda" as const, icona: Building2, titolo: companyName, sotto: "Solo questa azienda" }
+                  : { id: "azienda" as const, icona: Building2, titolo: "Un'azienda", sotto: "Prima aprila con «Visualizza come», poi ricollega" },
               ]).map((o) => {
                 const attivo = ambito === o.id;
                 return (
@@ -249,7 +255,7 @@ export default function OAuthConsent() {
             ) : (
               <>
                 <strong>{dettagli.clientName}</strong> chiede di collegarsi al gestionale di{" "}
-                <strong>{companyName}</strong>. L'assistente lavorerà <strong>solo sui dati di questa azienda</strong>.
+                <strong>{companyName}</strong>{puntoDopoAzienda} L'assistente lavorerà <strong>solo sui dati di questa azienda</strong>.
                 Scegli cosa può fare.
               </>
             )}{" "}
@@ -334,7 +340,7 @@ export default function OAuthConsent() {
           )}
 
           <p className="text-[11px] text-muted-foreground">
-            Potrai revocare questo collegamento in qualsiasi momento da {piattaforma ? "Impostazioni → Integrazioni" : "Impostazioni → API"}.
+            Potrai revocare questo collegamento in qualsiasi momento da Impostazioni → Integrazioni, nella scheda dell'assistente.
             {livelloScelto ? ` Esempio: « ${livelloScelto.esempi[0]} »` : ""}
           </p>
 

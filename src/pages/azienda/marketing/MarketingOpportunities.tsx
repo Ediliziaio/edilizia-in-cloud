@@ -704,6 +704,9 @@ function MarketingOpportunitiesContent() {
   const activeFilterCount = countActiveFilters(filters);
   // Mobile: il numero sul bottone dei filtri (Miei, Da fare/In stallo, filtri avanzati o elenco).
   const filtriMobileAttivi = (onlyMine ? 1 : 0) + (filtroStrip ? 1 : 0) + activeFilterCount;
+  // Solo lo stato scelto: da computer basta la striscia, la riga delle etichette sparisce.
+  const soloStato = !onlyMine && !filtroStrip && !searchInput && !faseLista
+    && activeFilterCount === countActiveFilters({ ...EMPTY_FILTERS, statuses: filters.statuses });
   const ordineAttuale = `${sortField}:${sortDir}`;
 
   const contestoImportOpp = companyId && selectedPipelineId && stages.length > 0
@@ -929,7 +932,8 @@ function MarketingOpportunitiesContent() {
         <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs">
           {riepilogo && totaleStati != null && <span className="md:hidden">{t("{n} di {totale}", { n: formatCount(totaleFiltrate), totale: formatCount(totaleStati) })}</span>}
           {STATUS_OPTIONS.filter(o => filters.statuses.includes(o.value)).map(o => (
-            <button type="button" className="rounded-full bg-primary/10 px-2 py-1 text-primary" key={o.value}
+            // Da computer lo stato scelto è già acceso nella striscia qui sopra.
+            <button type="button" className="rounded-full bg-primary/10 px-2 py-1 text-primary md:hidden" key={o.value}
               onClick={() => cambiaStati(o.value)}>{t(o.label)} ×</button>
           ))}
           {(["assignedTo", "callCenterId", "followerId", "source", "dateFrom", "dateTo", "valueMin", "valueMax"] as const).map(key => {
@@ -944,7 +948,7 @@ function MarketingOpportunitiesContent() {
           }}>{tag} ×</button>)}
           {onlyMine && <button type="button" onClick={() => setOnlyMine(false)}>{t("Miei")} ×</button>}
           {filtroStrip && <button type="button" onClick={() => setFiltroStrip(null)}>{t(filtroStrip === "stallo" ? "In stallo" : "Da fare")} ×</button>}
-          {(filtriMobileAttivi > 0 || searchInput || faseLista) && <button type="button" className="text-primary underline" onClick={azzera}>{t("Azzera filtri")}</button>}
+          {(filtriMobileAttivi > 0 || searchInput || faseLista) && <button type="button" className={cn("text-primary underline", soloStato && "md:hidden")} onClick={azzera}>{t("Azzera filtri")}</button>}
         </div>
       </div>
       {riepilogoError && (

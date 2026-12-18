@@ -5,7 +5,9 @@ import { improntaPsc, LIMITE_PSC_BYTES, normalizzaRiferimentoPsc, stessaFontePsc
 import { erroreAiPerUtente } from "./erroriAi.ts";
 import { verificaFontePsc } from "./posPscFonte.ts";
 
-export type PscPerPos = { riferimento: RiferimentoPsc; letturaIntegrale?: boolean; pagine: { pagina: number; testo: string; metodo?: "ocr" }[] };
+export type PscPerPos = { riferimento: RiferimentoPsc; /** Pagine dall'archivio della lettura in background, già ordinate per pertinenza. Non vuol dire PSC letto per intero. */
+  daArchivio?: boolean; totale?: number; bianche?: number[];
+  pagine: { pagina: number; testo: string; metodo?: "ocr"; /** Testo già tagliato prima di arrivare qui. */ tagliata?: true }[] };
 export type FasePerPos = { id: string; name: string };
 export type FontePropostaPos<T> = { fonte: T | null; avviso?: string };
 
@@ -48,7 +50,7 @@ export function leggiPaginePscConOcr(prima: number, ocr: (pagina: number, bytes:
     for (const r of selezionate) {
       if ((r.method !== "native" && r.method !== "ocr") || !r.text.trim() || disponibili <= 0) continue;
       const testo = r.text.slice(0, disponibili);
-      pagine.push({ pagina: r.page, testo, ...(r.method === "ocr" ? { metodo: "ocr" as const } : {}) });
+      pagine.push({ pagina: r.page, testo, ...(r.method === "ocr" ? { metodo: "ocr" as const } : {}), ...(testo.length < r.text.length ? { tagliata: true as const } : {}) });
       disponibili -= testo.length;
     }
     const { pages_unreadable, pages_inspected, pages_total, pages_ocr } = lettura.coverage;
@@ -98,7 +100,7 @@ export async function pscPerAiPos(db: Db, companyId: string, orderId: string, se
     ].filter(Boolean);
     if (!lettura.pagine.length) return { fonte: null, avviso: ["Nessuna pagina leggibile in questa elaborazione del PSC.", ...limiti,
       "Scegli le pagine da leggere con OCR o riporta le prescrizioni nella sezione PSC."].join(" ") };
-    return { fonte: { riferimento: corrente, pagine: lettura.pagine }, ...(limiti.length ? { avviso: limiti.join(" ") } : {}) };
+    return { fonte: { riferimento: corrente, totale: lettura.totale, pagine: lettura.pagine }, ...(limiti.length ? { avviso: limiti.join(" ") } : {}) };
   } catch (errore) {
     const ai = erroreAiPerUtente(errore);
     const messaggio = ai && typeof ai.body.error === "string" ? ai.body.error : null;

@@ -84,7 +84,8 @@ describe("cosa si vede e cosa si apre", () => {
     for (const url of ["/admin/marketing/email", "/admin/marketing/sms", "/admin/marketing/whatsapp", "/admin/marketing/automazioni", "/admin/marketing/form-builder", "/admin/marketing/lead-scraper", "/admin/marketing/clienti-servizio"]) {
       const riga = menu.split("\n").find((r) => r.includes(`url: "${url}"`));
       expect(riga, url).toBeTruthy();
-      expect(riga, url).toContain('permission: "can_manage_marketing"');
+      // Il Lead Scraper è più stretto ancora: solo super admin, come la sua funzione (17/12/2026).
+      expect(riga, url).toContain(url === "/admin/marketing/lead-scraper" ? 'permission: "super_admin"' : 'permission: "can_manage_marketing"');
     }
   });
 

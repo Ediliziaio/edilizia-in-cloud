@@ -36,7 +36,7 @@ export function usePaginaOcrPsc(companyId: string, posId: string, fonte: Riferim
     queryKey: ["pos-ocr-pagina", companyId, posId, fonte.id, fonte.sha256, fonte.revisione, pagina],
     refetchInterval: inCorso ? 4000 : false,
     queryFn: async () => {
-      const r = await chiamaServerPos<{ pagina: { testo: string; metodo: "native" | "ocr" | "blank" | "unreadable" | "riprova" } | null }>({
+      const r = await chiamaServerPos<{ pagina: { testo: string; metodo: "native" | "ocr" | "blank" | "unreadable" | "riprova"; da_guardare?: boolean } | null }>({
         azione: "stato_ocr_psc", company_id: companyId, pos_id: posId, documento_id: fonte.id,
         sha256: fonte.sha256, revisione: fonte.revisione, pagina,
       });

@@ -9,6 +9,7 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { SENZA_LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Coins, Loader2, TrendingUp, AlertTriangle } from "lucide-react";
@@ -28,7 +29,7 @@ export function CrmUnitEconomics({ companyId, days }: { companyId: string; days:
       const sb = supabase as any;
       const [costs, leads, won] = await Promise.all([
         sb.from("campaign_costs").select("spend_amount,date").eq("company_id", companyId).gte("date", sinceIso.slice(0, 10)),
-        supabase.from("marketing_contacts").select("id", { count: "exact", head: true }).eq("company_id", companyId).gte("created_at", sinceIso),
+        supabase.from("marketing_contacts").select("id", { count: "exact", head: true }).eq("company_id", companyId).or(SENZA_LISTE_IMPORTATE).gte("created_at", sinceIso),
         // Clienti = opportunità VINTE nel periodo (won_at), come nel resto della
         // dashboard: prima contava le vinte CREATE nel periodo, e una trattativa
         // aperta a gennaio e chiusa ieri non entrava mai.
@@ -46,8 +47,8 @@ export function CrmUnitEconomics({ companyId, days }: { companyId: string; days:
   });
 
   const d = q.data;
-  const cpl = d && d.lead > 0 ? d.spesa / d.lead : null;
-  const cac = d && d.clienti > 0 ? d.spesa / d.clienti : null;
+  const cpl = d && d.spesa > 0 && d.lead > 0 ? d.spesa / d.lead : null;
+  const cac = d && d.spesa > 0 && d.clienti > 0 ? d.spesa / d.clienti : null;
   const valoreMedio = d && d.clienti > 0 ? d.valoreVinto / d.clienti : null;
   const ltvCac = cac != null && cac > 0 && valoreMedio != null ? valoreMedio / cac : null;
   const roas = d && d.spesa > 0 ? d.valoreVinto / d.spesa : null;
@@ -82,7 +83,7 @@ export function CrmUnitEconomics({ companyId, days }: { companyId: string; days:
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {tiles.map((t) => (
                 <div key={t.label} className="rounded-lg border p-2.5">
                   <div className="truncate text-[11px] text-muted-foreground">{t.label}</div>
@@ -94,7 +95,7 @@ export function CrmUnitEconomics({ companyId, days }: { companyId: string; days:
             {noCosts ? (
               <div className="mt-3 flex items-start gap-2 rounded-lg border border-dashed p-3 text-[13px] text-muted-foreground">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
-                Nessuna spesa marketing tracciata nel periodo. Aggiungi i costi per canale per vedere <strong>CAC</strong>, <strong>LTV:CAC</strong> e <strong>ROI</strong> — senza questi, sono numeri di vanità.
+                Nessuna spesa marketing tracciata nel periodo. Registra le spese per canale qui accanto per vedere quanto costa un lead e quanto un cliente.
               </div>
             ) : (
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2">

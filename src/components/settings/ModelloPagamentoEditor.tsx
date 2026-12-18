@@ -26,11 +26,17 @@ import {
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { rimuovi, sostituisci, sposta } from "@/lib/orders/modelliFasi";
 import {
+  EVENTI_A_MISURA,
   EVENTI_MODELLO,
+  baseRata,
+  controllaPiano,
   mettiIlResto,
   normalizzaTipi,
   numeraSal,
+  soloPercentuali,
+  sommaImporti,
   sommaPercentuali,
+  type BaseRataModello,
   validaBozzaPagamento,
   type BozzaModelloPagamento,
   type EventoModello,
@@ -39,6 +45,7 @@ import {
 } from "@/lib/orders/modelliPagamento";
 import { GRUPPI_EVENTO, eventiDelGruppo } from "@/lib/orders/rateEventi";
 import AnteprimaModelloPagamento from "./AnteprimaModelloPagamento";
+import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -90,21 +97,47 @@ function EditorAperto({
     setBozza({ ...bozza, righe: nuove });
   const cambiaRata = (i: number, patch: Partial<RataModello>) =>
     cambiaRighe(sostituisci(righe, i, patch));
+  // Il momento porta con sé i suoi dati (numero del SAL, soglia, fase). Una rata a misura che passa a un
+  // momento senza SAL torna in percentuale: «a misura» vuol dire che c'è un SAL che misura.
   const cambiaEvento = (i: number, evento: EventoModello) =>
     cambiaRighe(
       numeraSal(
         sostituisci(righe, i, {
           evento,
           numero: evento === "sal_numero" ? righe[i].numero : null,
+          soglia: evento === "sal_percentuale" ? righe[i].soglia ?? 50 : null,
+          fase: evento === "fase_completata" ? righe[i].fase ?? "" : null,
+          ...(baseRata(righe[i].base) === "misura" && !EVENTI_A_MISURA.includes(evento) ? { base: "percentuale" as const, percent: 0 } : {}),
         }),
       ),
     );
+  // Cambia come si calcola: i numeri dell'altra base si tolgono; una rata a misura va a un SAL.
+  const cambiaBase = (i: number, base: BaseRataModello) => {
+    const r = righe[i];
+    const evento = base === "misura" && !EVENTI_A_MISURA.includes(r.evento) ? "sal_numero" : r.evento;
+    cambiaRighe(
+      numeraSal(
+        sostituisci(righe, i, {
+          base,
+          percent: base === "percentuale" ? r.percent : 0,
+          importo: base === "importo" ? r.importo ?? null : null,
+          evento,
+          numero: evento === "sal_numero" ? (r.evento === "sal_numero" ? r.numero : null) : null,
+        }),
+      ),
+    );
+  };
   // Una rata nuova si mette prima del saldo, che resta l'ultima.
   const aggiungi = () =>
     cambiaRighe([...righe.slice(0, -1), nuovaRata(), ...righe.slice(-1)]);
 
   const somma = sommaPercentuali(righe);
+  const importi = sommaImporti(righe);
+  const quanteAMisura = righe.filter((r) => baseRata(r.base) === "misura").length;
+  const errorePiano = controllaPiano(righe);
   const aCento = Math.abs(somma - 100) <= 0.01;
+  // «Metti il resto»: completa le percentuali a 100, o fa del saldo «il resto» (non con rate a misura).
+  const puoMettereIlResto = soloPercentuali(righe) ? somma < 100 : quanteAMisura === 0;
 
   const salva = () => {
     if (salvataggio) return;
@@ -130,7 +163,7 @@ function EditorAperto({
             {bozza.id ? t("Modifica il modello") : t("Nuovo modello di pagamento")}
           </DialogTitle>
           <DialogDescription>
-            {t("Ogni rata è una parte del totale con IVA e dice quando si incassa. L'ultima rata è il saldo: prende quello che resta.")}
+            {t("Ogni rata dice quanto (una percentuale del totale con IVA, un importo fisso o a misura sul SAL) e quando si incassa. L'ultima rata è il saldo.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -163,7 +196,10 @@ function EditorAperto({
             </div>
 
             <ol className="space-y-2">
-              {righe.map((r, i) => (
+              {righe.map((r, i) => {
+                const base = baseRata(r.base);
+                const ultima = i === righe.length - 1;
+                return (
                 <li key={i} className="rounded-lg border bg-muted/20 p-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="w-14 shrink-0 text-xs text-muted-foreground">
@@ -177,26 +213,46 @@ function EditorAperto({
                       onChange={(e) => cambiaRata(i, { nome: e.target.value })}
                       className="h-9 min-w-[10rem] flex-1"
                     />
-                    <div className="flex items-center gap-1">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={0.01}
-                        value={r.percent}
-                        aria-label={t("Percentuale rata {i}", { i: i + 1 })}
-                        onChange={(e) =>
-                          cambiaRata(i, {
-                            percent:
-                              e.target.value === ""
-                                ? 0
-                                : Number(e.target.value),
-                          })
-                        }
-                        className="h-9 w-20"
-                      />
-                      <span className="text-sm text-muted-foreground">%</span>
-                    </div>
+                    <Select value={base} onValueChange={(v) => cambiaBase(i, v as BaseRataModello)}>
+                      <SelectTrigger className="h-9 w-[10.5rem] text-sm" aria-label={t("Come si calcola la rata {i}", { i: i + 1 })}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="percentuale">{t("% del totale")}</SelectItem>
+                        <SelectItem value="importo">{t("Importo fisso €")}</SelectItem>
+                        <SelectItem value="misura">{t("A misura (dal SAL)")}</SelectItem>
+                        {ultima && <SelectItem value="resto">{t("Il resto")}</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                    {base === "percentuale" && (
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={0.01}
+                          value={r.percent}
+                          aria-label={t("Percentuale rata {i}", { i: i + 1 })}
+                          onChange={(e) => cambiaRata(i, { percent: e.target.value === "" ? 0 : Number(e.target.value) })}
+                          className="h-9 w-20"
+                        />
+                        <span className="text-sm text-muted-foreground">%</span>
+                      </div>
+                    )}
+                    {base === "importo" && (
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          value={r.importo ?? ""}
+                          aria-label={t("Importo rata {i}", { i: i + 1 })}
+                          onChange={(e) => cambiaRata(i, { importo: e.target.value === "" ? null : Number(e.target.value) })}
+                          className="h-9 w-28"
+                        />
+                        <span className="text-sm text-muted-foreground">€</span>
+                      </div>
+                    )}
                     <Select
                       value={r.evento}
                       onValueChange={(v) => cambiaEvento(i, v as EventoModello)}
@@ -210,9 +266,7 @@ function EditorAperto({
                       <SelectContent>
                         {GRUPPI_EVENTO.map((g) => {
                           const voci = eventiDelGruppo(g.value).filter((e) =>
-                            (EVENTI_MODELLO as readonly string[]).includes(
-                              e.value,
-                            ),
+                            (base === "misura" ? EVENTI_A_MISURA : EVENTI_MODELLO as readonly string[]).includes(e.value as EventoModello),
                           );
                           if (voci.length === 0) return null;
                           return (
@@ -237,17 +291,36 @@ function EditorAperto({
                           max={99}
                           value={r.numero ?? ""}
                           aria-label={t("Numero del SAL rata {i}", { i: i + 1 })}
-                          onChange={(e) =>
-                            cambiaRata(i, {
-                              numero:
-                                e.target.value === ""
-                                  ? null
-                                  : Number(e.target.value),
-                            })
-                          }
+                          onChange={(e) => cambiaRata(i, { numero: e.target.value === "" ? null : Number(e.target.value) })}
                           className="h-9 w-16"
                         />
                       </span>
+                    )}
+                    {r.evento === "sal_percentuale" && (
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        {t("al")}
+                        <Input
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={0.01}
+                          value={r.soglia ?? ""}
+                          aria-label={t("Percentuale di lavori della rata {i}", { i: i + 1 })}
+                          onChange={(e) => cambiaRata(i, { soglia: e.target.value === "" ? null : Number(e.target.value) })}
+                          className="h-9 w-20"
+                        />
+                        {t("% dei lavori")}
+                      </span>
+                    )}
+                    {r.evento === "fase_completata" && (
+                      <Input
+                        value={r.fase ?? ""}
+                        maxLength={120}
+                        placeholder={t("Quale fase (es. Strutture)")}
+                        aria-label={t("Fase della rata {i}", { i: i + 1 })}
+                        onChange={(e) => cambiaRata(i, { fase: e.target.value })}
+                        className="h-9 w-48"
+                      />
                     )}
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                       {t("Preavviso")}
@@ -258,14 +331,7 @@ function EditorAperto({
                         step={1}
                         value={r.preavviso}
                         aria-label={t("Preavviso rata {i}", { i: i + 1 })}
-                        onChange={(e) =>
-                          cambiaRata(i, {
-                            preavviso:
-                              e.target.value === ""
-                                ? 0
-                                : Number(e.target.value),
-                          })
-                        }
+                        onChange={(e) => cambiaRata(i, { preavviso: e.target.value === "" ? 0 : Number(e.target.value) })}
                         className="h-9 w-16"
                       />
                       {t("giorni")}
@@ -306,11 +372,17 @@ function EditorAperto({
                       </Button>
                     </span>
                   </div>
+                  {base === "misura" && (
+                    <p className="mt-1.5 pl-[3.875rem] text-[11px] text-muted-foreground">
+                      {t("Si paga quello che misura il SAL: nella commessa l'importo è una previsione finché il verbale non lo fissa.")}
+                    </p>
+                  )}
                 </li>
-              ))}
+                );
+              })}
             </ol>
             <p className="text-xs text-muted-foreground">
-              {t("Il preavviso indica quanti giorni prima della scadenza segnalare la rata. Per le rate a data fissa, la data si sceglie nella commessa.")}
+              {t("Ogni rata è una percentuale del totale, un importo fisso o a misura sul SAL. Il preavviso indica quanti giorni prima della scadenza segnalare la rata; per le rate a data fissa, la data si sceglie nella commessa.")}
             </p>
 
             {righe.some((r) => r.evento === "sal_numero") && (
@@ -330,22 +402,33 @@ function EditorAperto({
                 <Plus className="mr-1 h-4 w-4" />
                 {t("Aggiungi una rata")}
               </Button>
-              <div className="flex items-center gap-2 text-sm">
-                <span
-                  className={
-                    aCento
-                      ? "font-medium text-emerald-700"
-                      : "font-medium text-amber-700"
-                  }
-                >
-                  {t("Totale {valore}%", { valore: String(somma).replace(".", ",") })}
-                  {aCento
-                    ? ""
-                    : somma < 100
-                      ? " · " + t("manca il {valore}%", { valore: String(Math.round((100 - somma) * 100) / 100).replace(".", ",") })
-                      : " · " + t("{valore}% di troppo", { valore: String(Math.round((somma - 100) * 100) / 100).replace(".", ",") })}
-                </span>
-                {!aCento && (
+              <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+                {soloPercentuali(righe) ? (
+                  // Di sole percentuali: come sempre, il totale e quanto manca a cento.
+                  <span className={aCento ? "font-medium text-emerald-700" : "font-medium text-amber-700"}>
+                    {t("Totale {valore}%", { valore: String(somma).replace(".", ",") })}
+                    {aCento
+                      ? ""
+                      : somma < 100
+                        ? " · " + t("manca il {valore}%", { valore: String(Math.round((100 - somma) * 100) / 100).replace(".", ",") })
+                        : " · " + t("{valore}% di troppo", { valore: String(Math.round((somma - 100) * 100) / 100).replace(".", ",") })}
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-muted-foreground">
+                      {[
+                        t("Percentuali {valore}%", { valore: String(somma).replace(".", ",") }),
+                        ...(importi > 0 ? [t("importi fissi {valore}", { valore: formatCurrency(importi) })] : []),
+                        ...(quanteAMisura > 0 ? [t("{n} a misura", { n: quanteAMisura })] : []),
+                        ...(baseRata(righe[righe.length - 1]?.base) === "resto" ? [t("il resto sul saldo")] : []),
+                      ].join(" · ")}
+                    </span>
+                    <span className={errorePiano ? "font-medium text-amber-700" : "font-medium text-emerald-700"}>
+                      {errorePiano ? t(errorePiano) : t("Piano completo")}
+                    </span>
+                  </>
+                )}
+                {errorePiano !== null && puoMettereIlResto && (
                   <Button
                     type="button"
                     variant="ghost"

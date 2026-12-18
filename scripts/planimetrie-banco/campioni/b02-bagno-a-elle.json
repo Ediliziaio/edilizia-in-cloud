@@ -1,0 +1,128 @@
+{
+ "id": "b02-bagno-a-elle",
+ "ingresso": "schizzo",
+ "stile": "bagno",
+ "file": "b02-bagno-a-elle.png",
+ "mime": "image/png",
+ "larghezza_px": 1182,
+ "altezza_px": 1272,
+ "foto_piccola": false,
+ "altezza_cm": 275,
+ "locali": [
+  {
+   "nome": "Bagno",
+   "destinazione": "bagno",
+   "area_mq": 5.51,
+   "contorno_cm": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     150
+    ],
+    [
+     160,
+     150
+    ],
+    [
+     160,
+     260
+    ],
+    [
+     0,
+     260
+    ]
+   ],
+   "lati_cm": [
+    250,
+    150,
+    90,
+    110,
+    160,
+    260
+   ],
+   "misure_scritte": true,
+   "rivestimento_cm": 200
+  }
+ ],
+ "aperture": [
+  {
+   "tipo": "porta",
+   "da_cm": [
+    0,
+    100
+   ],
+   "a_cm": [
+    0,
+    180
+   ],
+   "parete": "sinistra",
+   "larghezza_cm": 80
+  },
+  {
+   "tipo": "finestra",
+   "da_cm": [
+    90,
+    0
+   ],
+   "a_cm": [
+    170,
+    0
+   ],
+   "parete": "alto",
+   "larghezza_cm": 80,
+   "davanzale_cm": 95
+  }
+ ],
+ "catene": [
+  {
+   "parete": "sinistra",
+   "valori_cm": [
+    100,
+    80,
+    80
+   ],
+   "apertura_indice": 1
+  }
+ ],
+ "punti": [],
+ "sanitari": [
+  {
+   "tipo": "vasca",
+   "riquadro_cm": [
+    0,
+    190,
+    160,
+    260
+   ],
+   "lato_muro": "basso"
+  },
+  {
+   "tipo": "wc",
+   "riquadro_cm": [
+    195,
+    0,
+    233,
+    55
+   ],
+   "lato_muro": "alto"
+  },
+  {
+   "tipo": "bidet",
+   "riquadro_cm": [
+    195,
+    95,
+    233,
+    150
+   ],
+   "lato_muro": "basso"
+  }
+ ],
+ "misura_utente": null
+}

@@ -142,7 +142,7 @@ export function AgendaRichiami(
     <section className="shrink-0 rounded-xl border bg-background text-sm">
       <button
         type="button"
-        className="flex w-full items-center gap-2 px-4 py-2.5 font-medium"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-medium"
         aria-expanded={open}
         onClick={() => toggle(!open)}
       >

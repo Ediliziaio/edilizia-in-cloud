@@ -144,8 +144,10 @@ export function TimelineEndCap() {
  */
 export function SequenceStepCard({
   step, index, total, busy, isLast,
-  onEdit, onDuplicate, onDelete, onMoveUp, onMoveDown,
+  onEdit, onDuplicate, onDelete, onMoveUp, onMoveDown, bloccoOrdine,
 }: {
+  /** Se c'è, le frecce di riordino sono spente e il motivo sta nel suggerimento. */
+  bloccoOrdine?: string;
   step: TimelineStep;
   index: number;
   total: number;
@@ -204,8 +206,8 @@ export function SequenceStepCard({
 
           {/* Azioni: discrete, emergono in hover (desktop) — sempre tappabili su touch. */}
           <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" title="Sposta su" disabled={index === 0 || busy} onClick={onMoveUp}><ArrowUp className="h-3.5 w-3.5" /></Button>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" title="Sposta giù" disabled={index === total - 1 || busy} onClick={onMoveDown}><ArrowDown className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" title={bloccoOrdine ?? "Sposta su"} aria-label="Sposta su" disabled={index === 0 || busy || !!bloccoOrdine} onClick={onMoveUp}><ArrowUp className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" title={bloccoOrdine ?? "Sposta giù"} aria-label="Sposta giù" disabled={index === total - 1 || busy || !!bloccoOrdine} onClick={onMoveDown}><ArrowDown className="h-3.5 w-3.5" /></Button>
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Modifica" disabled={busy} onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></Button>
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Duplica step" disabled={busy} onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /></Button>
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" title="Elimina step" disabled={busy} onClick={onDelete}>

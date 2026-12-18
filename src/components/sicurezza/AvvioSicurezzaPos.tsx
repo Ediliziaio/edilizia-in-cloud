@@ -3,18 +3,18 @@ import { ChevronDown, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAvvioSicurezza, useSalvaAvvioSicurezza, type AvvioSicurezza, type StatoAvvioPsc } from "@/hooks/useAvvioSicurezza";
 import { usePscCommessa } from "@/hooks/usePscCommessa";
+import { TestataRigaPos } from "./pos/TestataRigaPos";
 import { RiferimentoPscPos } from "./pos/RiferimentoPscPos";
 import { stessoRiferimentoPsc, stessaFontePsc, type RiferimentoPsc } from "../../../supabase/functions/_shared/posPsc";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const STATI: Record<StatoAvvioPsc, string> = {
-  da_valutare: "Da valutare",
-  previsto: "Previsto per il cantiere",
-  non_previsto: "Non previsto per il cantiere",
-};
+/** «Da valutare» non è una scelta: è il punto di partenza finché nessuno ha deciso. */
+const SCELTE: { stato: StatoAvvioPsc; titolo: string; spiega: string }[] = [
+  { stato: "previsto", titolo: "Sì, è previsto", spiega: "Lavorano più imprese, anche in momenti diversi." },
+  { stato: "non_previsto", titolo: "No, non è previsto", spiega: "Lavora una sola impresa." },
+];
 
 interface Props {
   companyId: string;
@@ -23,6 +23,8 @@ interface Props {
   usaNelPos?: (riferimento: RiferimentoPsc | null) => void;
   vaiAllaLettura?: () => void;
   idImpostazioni?: string;
+  /** Dentro il pannello del POS: il bordo lo mette il pannello. */
+  nelPannello?: boolean;
 }
 
 export function AvvioSicurezzaPos(props: Props) {
@@ -36,23 +38,21 @@ export function AvvioSicurezzaPos(props: Props) {
   const stato = decisione?.stato ?? "da_valutare";
   const pronto = stato === "non_previsto" || (stato === "previsto" && originaleDisponibile);
   return (
-    <section className="rounded-xl border bg-card" aria-label={t("Avvio sicurezza")}>
+    <section className={props.nelPannello ? "" : "rounded-xl border bg-card"} aria-label={t("Avvio sicurezza")}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="h-4 w-4 text-primary" aria-hidden /> {t("Avvio sicurezza")}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {q.isError ? t("Decisione PSC non disponibile") : q.isLoading ? t("Carico il PSC di riferimento…") :
+        <h3 className="flex min-w-0 flex-1 max-sm:basis-full">
+          <TestataRigaPos icona={ClipboardCheck} titolo={t("Avvio sicurezza")} daFare={!q.isLoading && !pronto} sotto={
+            q.isError ? t("Decisione PSC non disponibile") : q.isLoading ? t("Carico il PSC di riferimento…") :
               stato === "previsto" ? originaleDisponibile ? t("PSC di riferimento · rev. {revisione} · {titolo}", { revisione: String(originale.revisione ?? ""), titolo: String(originale.titolo ?? "") })
                 : originale ? (fonti.isLoading ? t("Verifico la fonte del PSC…") : t("PSC di riferimento da riesaminare")) : t("PSC previsto · originale da collegare")
-                : stato === "non_previsto" ? t("PSC non previsto · motivazione registrata") : t("Applicabilità del PSC da confermare")}
-          </p>
-        </div>
+                : stato === "non_previsto" ? t("PSC non previsto · motivazione registrata") : t("Applicabilità del PSC da confermare")} />
+        </h3>
         <div className="flex flex-wrap gap-2">
           {q.isError ? <Button id={props.idImpostazioni} size="sm" variant="outline" onClick={() => void q.refetch()}>{t("Riprova")}</Button> : !q.isLoading && <>
             {pronto && originale && props.vaiAllaLettura && <Button type="button" size="sm" variant="outline" onClick={props.vaiAllaLettura}>{t("Leggi o scansiona PSC")}</Button>}
             {!props.vaiAllaLettura && pronto && props.usaNelPos && !props.solaLettura && <Button size="sm" variant="outline" onClick={() => props.usaNelPos?.(decisione?.psc ?? null)}>{t("Allinea questa bozza")}</Button>}
             <Button id={props.idImpostazioni} size="sm" variant="ghost" aria-expanded={aperto} onClick={() => setAperto(!aperto)}>
-              {aperto ? t("Chiudi") : t("Impostazioni PSC")} <ChevronDown className="ml-1 h-4 w-4" aria-hidden />
+              {aperto ? t("Chiudi") : t("Impostazioni PSC")} <ChevronDown className={`ml-1 h-4 w-4 transition-transform ${aperto ? "rotate-180" : ""}`} aria-hidden />
             </Button>
           </>}
         </div>
@@ -74,29 +74,33 @@ function ImpostazioniPsc({ companyId, orderId, solaLettura, iniziale, usaNelPos 
   const modificato = stato !== (iniziale?.stato ?? "da_valutare") || motivazione.trim() !== (iniziale?.motivazione ?? "") ||
     !stessoRiferimentoPsc(pscScelto, iniziale?.psc);
   return (
-    <div className="space-y-3 border-t px-4 py-3">
-      <p className="text-sm text-muted-foreground">{t("Valuta quante imprese eseguono lavori, anche in periodi diversi. La decisione si riferisce a questo cantiere.")}</p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor={`applicabilita-psc-${formId}`}>{t("Applicabilità PSC")}</Label>
-          <UniformSelect className="w-full rounded-md border bg-background p-2 text-sm" id={`applicabilita-psc-${formId}`}
-            disabled={disabilitato} value={stato} onChange={(e) => setStato(e.target.value as StatoAvvioPsc)}>
-            {Object.entries(STATI).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
-          </UniformSelect>
+    <div className="space-y-4 px-4 pb-4 sm:pl-16">
+      <fieldset disabled={disabilitato}>
+        <legend className="text-sm font-medium">{t("Per questo cantiere è previsto il PSC?")}</legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {SCELTE.map(s => <label key={s.stato} className={`flex items-start gap-3 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring ${stato === s.stato ? "border-primary bg-primary/5" : "bg-background"} ${disabilitato ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:border-primary/50"}`}>
+            <input type="radio" name={`applicabilita-psc-${formId}`} className="mt-0.5 size-4 shrink-0 accent-primary" checked={stato === s.stato}
+              aria-label={t(s.titolo)} aria-describedby={`${formId}-${s.stato}`} onChange={() => setStato(s.stato)} />
+            <span><span className="block text-sm font-medium">{t(s.titolo)}</span>
+              <span id={`${formId}-${s.stato}`} className="block text-xs text-muted-foreground">{t(s.spiega)}</span></span>
+          </label>)}
         </div>
-        {(stato === "non_previsto" || motivazione) && <div className="space-y-1">
-          <Label htmlFor={`motivazione-psc-${formId}`}>{t("Motivazione")}</Label>
-          <Textarea id={`motivazione-psc-${formId}`} rows={2} value={motivazione} maxLength={2000} readOnly={disabilitato} onChange={(e) => setMotivazione(e.target.value)} />
-        </div>}
-      </div>
+      </fieldset>
+      {(stato === "non_previsto" || motivazione) && <div className="space-y-1">
+        <Label htmlFor={`motivazione-psc-${formId}`}>{t("Motivazione")}</Label>
+        <Textarea id={`motivazione-psc-${formId}`} rows={2} placeholder={stato === "non_previsto" ? t("Scrivi perché: serve per salvare la decisione") : undefined} value={motivazione} maxLength={2000} readOnly={disabilitato} onChange={(e) => setMotivazione(e.target.value)} />
+      </div>}
       {stato === "previsto" && <RiferimentoPscPos companyId={companyId} orderId={orderId} valore={psc} ro={disabilitato} onChange={setPsc} ambitoCommessa />}
       {salva.error && <p role="alert" className="text-sm text-destructive">{salva.error.message}</p>}
-      {!solaLettura && <Button type="button" size="sm" disabled={!modificato || disabilitato || (stato === "non_previsto" && !motivazione.trim())}
+      {!solaLettura && (modificato || stato !== "da_valutare") && <div className="flex flex-wrap items-center gap-2">
+        {modificato && <Button type="button" size="sm" disabled={disabilitato || (stato === "non_previsto" && !motivazione.trim())}
         onClick={() => salva.mutate({ attesa: iniziale?.updated_at ?? null, stato, motivazione, psc: pscScelto }, {
           onSuccess: (d) => { if (d.stato === "non_previsto" || d.psc) usaNelPos?.(d.psc); },
         })}>
         {salva.isPending ? t("Salvo…") : t("Salva decisione PSC")}
       </Button>}
+        {stato !== "da_valutare" && <Button type="button" size="sm" variant="ghost" disabled={disabilitato} onClick={() => setStato("da_valutare")}>{t("Rimetti da valutare")}</Button>}
+      </div>}
     </div>
   );
 }

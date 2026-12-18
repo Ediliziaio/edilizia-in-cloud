@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
+import { corpoErroreEdge } from "@/lib/fea/erroreEdge";
+import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
 import { isMissingTableError, isMissingColumnError } from "./_shared";
 import { renderTemplate, contactToVars, hashSeed } from "../../../../supabase/functions/_shared/outreach-template";
 import { parseVariants, pickVariant } from "../../../../supabase/functions/_shared/outreach-abz";
 import {
-  abbiamoRisposto, chiaveConversazione, daRispondere, eAutomatica, tipoConversazione,
+  abbiamoRisposto, chiaveConversazione, daRispondere, eAutomatica, separaCitazione, tipoConversazione,
   type TipoConversazione,
 } from "./postaViste";
 
@@ -168,6 +170,7 @@ export interface LeadSequence {
   enrollmentId: string;
   sequenceId: string;
   sequenceName: string | null;
+  brandId: string | null;
   /** active | paused | completed | stopped | replied | bounced | opted_out */
   status: string;
   currentStep: number;
@@ -249,6 +252,8 @@ export interface Conversation {
   tipo: TipoConversazione;
   /** La persona ha scritto e non le abbiamo ancora risposto. */
   daRispondere: boolean;
+  /** L'ultima risposta è segnata gestita: non aspetta più niente. */
+  gestita?: boolean;
   /** Dopo la sua ultima risposta c'è una nostra email. */
   abbiamoRisposto: boolean;
   /** Id delle risposte arrivate, di quelle da leggere e di quelle lette (per le azioni). */
@@ -276,7 +281,12 @@ export interface SequenceOption {
 
 const UNREAD = "unread";
 const READ = "read";
+/** Chiusa a mano (telefonata fatta) o con una nostra risposta. */
+const HANDLED = "handled";
 const ARCHIVED = "archived";
+
+/** Motivo scritto sulle email tolte dalla coda con «Pausa»: «Riprendi» rimette in coda proprio quelle. */
+export const MOTIVO_PAUSA = "sequenza in pausa (manuale)";
 
 /**
  * Confine inferiore (epoch ms) della finestra `DateFilter`, oppure null per "tutto".
@@ -441,6 +451,8 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
   const repliesQ = useQuery({
     queryKey: ["outreach-inbox-replies", companyId],
     retry: false,
+    // Le risposte nuove arrivano da sole, senza ricaricare la pagina.
+    refetchInterval: 120_000,
     queryFn: async () => {
       const { data, error } = await db
         .from(T_REPLIES)
@@ -481,6 +493,9 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
   const threadSentQ = useQuery({
     queryKey: ["outreach-inbox-thread-sent", companyId, repliedContactIds.length, hashSeed(repliedContactIds.join("|"))],
     retry: false,
+    // Una risposta nuova cambia la chiave: senza i dati di prima la Posta
+    // tornava allo scheletro di caricamento mentre si scriveva.
+    placeholderData: keepPreviousData,
     enabled: repliedContactIds.length > 0,
     queryFn: async () => {
       const chunks: string[][] = [];
@@ -508,6 +523,7 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
     // hashSeed della lista id: chiave stabile e leggera anche con 1000 uuid.
     queryKey: ["outreach-inbox-contacts", companyId, referencedContactIds.length, hashSeed(referencedContactIds.join("|"))],
     retry: false,
+    placeholderData: keepPreviousData,
     enabled: !sentQ.isLoading && !repliesQ.isLoading,
     queryFn: async () => {
       if (referencedContactIds.length === 0) return [] as ContactRow[];
@@ -560,22 +576,26 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
     },
   });
 
-  // Iscrizioni a sequenza per TUTTI i contatti dell'azienda → mappa contatto →
-  // sequenze (id + nome). Serve al filtro "per sequenza/campagna" nella lista
-  // conversazioni e popola sequenceIds/sequenceNames per conversazione. Una sola
-  // query enrollments + una per i nomi (evita N+1). Best-effort: se la tabella
-  // manca (migrazione non applicata) il filtro semplicemente non mostra opzioni.
+  // Iscrizioni dei contatti che stanno nella Posta → mappa contatto → sequenze,
+  // per il filtro «Sequenza». Prima si leggevano le iscrizioni dell'azienda
+  // senza ordine e con un tetto: ne arrivavano 1.000 su 57.000, quasi mai
+  // quelle delle conversazioni mostrate, e il filtro svuotava l'elenco.
   const enrollmentsAllQ = useQuery({
-    queryKey: ["outreach-inbox-enrollments", companyId],
+    queryKey: ["outreach-inbox-enrollments", companyId, referencedContactIds.length, hashSeed(referencedContactIds.join("|"))],
     retry: false,
+    placeholderData: keepPreviousData,
+    enabled: referencedContactIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await db
-        .from(T_ENROLLMENTS)
-        .select("contact_id,sequence_id")
-        .eq("company_id", companyId)
-        .limit(5000);
-      if (error) throw error;
-      return (data ?? []) as Array<{ contact_id: string | null; sequence_id: string | null }>;
+      const chunks: string[][] = [];
+      for (let i = 0; i < referencedContactIds.length; i += 150) chunks.push(referencedContactIds.slice(i, i + 150));
+      const parti = await Promise.all(chunks.map((ids) =>
+        db.from(T_ENROLLMENTS).select("contact_id,sequence_id").eq("company_id", companyId).in("contact_id", ids)));
+      const righe: Array<{ contact_id: string | null; sequence_id: string | null }> = [];
+      for (const p of parti) {
+        if (p.error) throw p.error;
+        righe.push(...(p.data ?? []));
+      }
+      return righe;
     },
   });
 
@@ -621,26 +641,30 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
    * della conversazione aperta o di quelle filtrate: prima «segna lette»
    * agiva sul contatto, quindi anche sulle risposte agli altri brand.
    */
-  const cambiaStato = async (replyIds: string[], da: string, a: string) => {
+  const cambiaStato = async (replyIds: string[], da: string[], a: string) => {
     for (let i = 0; i < replyIds.length; i += 150) {
       const { error } = await db
         .from(T_REPLIES)
         .update({ status: a })
         .eq("company_id", companyId)
-        .eq("status", da)
+        .in("status", da)
         .in("id", replyIds.slice(i, i + 150));
       if (error) throw error;
     }
   };
 
+  /** L'elenco, la scheda Oggi e la pillola sulla scheda Posta cambiano insieme. */
+  const aggiornaRisposte = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] }),
+    qc.invalidateQueries({ queryKey: ["outreach-oggi", companyId] }),
+    qc.invalidateQueries({ queryKey: ["outreach-posta-unread-count", companyId] }),
+  ]);
+
   const markRead = useMutation({
     mutationFn: async ({ replyIds }: { replyIds: string[] }) => {
-      if (replyIds.length > 0) await cambiaStato(replyIds, UNREAD, READ);
+      if (replyIds.length > 0) await cambiaStato(replyIds, [UNREAD], READ);
     },
-    onSuccess: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] }),
-      qc.invalidateQueries({ queryKey: ["outreach-oggi", companyId] }),
-    ]),
+    onSuccess: () => aggiornaRisposte(),
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
@@ -648,25 +672,48 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
   // selezionate o quelle mostrate dalla lista, secondo il pulsante).
   const markAllRead = useMutation({
     mutationFn: async (replyIds: string[]) => {
-      if (replyIds.length > 0) await cambiaStato(replyIds, UNREAD, READ);
+      if (replyIds.length > 0) await cambiaStato(replyIds, [UNREAD], READ);
     },
     onSuccess: (_res, replyIds) => {
       toast.success(replyIds.length === 1 ? "1 risposta segnata come letta" : `${replyIds.length} risposte segnate come lette`);
-      qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] });
-      qc.invalidateQueries({ queryKey: ["outreach-oggi", companyId] });
+      void aggiornaRisposte();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
-  // Bulk: archivia le risposte già lette delle conversazioni indicate → escono
-  // dalla lista e restano sotto «Archiviate».
+  // Da una risposta archiviata o gestita si torna sempre indietro.
+  const ripristina = useMutation({
+    mutationFn: (replyIds: string[]) => cambiaStato(replyIds, [HANDLED, ARCHIVED], READ),
+    onSuccess: () => { toast.success("Di nuovo fra le risposte"); void aggiornaRisposte(); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
+  });
+
+  /** Chiusa senza scrivere un'email: ad esempio l'abbiamo sentita al telefono. */
+  const segnaGestita = useMutation({
+    mutationFn: (replyIds: string[]) => cambiaStato(replyIds, [UNREAD, READ], HANDLED),
+    onSuccess: (_res, replyIds) => {
+      toast.success("Segnata come gestita", { action: { label: "Annulla", onClick: () => ripristina.mutate(replyIds) } });
+      void aggiornaRisposte();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
+  });
+
+  const segnaDaLeggere = useMutation({
+    mutationFn: (replyIds: string[]) => cambiaStato(replyIds, [READ, HANDLED], UNREAD),
+    onSuccess: () => { toast.success("Segnata da leggere"); void aggiornaRisposte(); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
+  });
+
+  // Archivia le risposte indicate → escono dalla lista e restano in «Archivio».
   const archiveRead = useMutation({
     mutationFn: async (replyIds: string[]) => {
-      if (replyIds.length > 0) await cambiaStato(replyIds, READ, ARCHIVED);
+      if (replyIds.length > 0) await cambiaStato(replyIds, [UNREAD, READ, HANDLED], ARCHIVED);
     },
     onSuccess: (_res, replyIds) => {
-      toast.success(replyIds.length === 1 ? "1 risposta archiviata" : `${replyIds.length} risposte archiviate`);
-      qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] });
+      toast.success(replyIds.length === 1 ? "1 risposta archiviata" : `${replyIds.length} risposte archiviate`, {
+        action: { label: "Annulla", onClick: () => ripristina.mutate(replyIds) },
+      });
+      void aggiornaRisposte();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
@@ -746,7 +793,9 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
             ? `Segnato non interessato per ${res.brand}: gli altri servizi proseguono`
             : "Segnato non interessato",
       );
-      qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] });
+      void aggiornaRisposte();
+      // «Non interessato» chiude le iscrizioni del brand: il pannello le mostrava ancora attive.
+      qc.invalidateQueries({ queryKey: ["outreach-lead-enrollments", companyId, v.contactId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
@@ -939,6 +988,7 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
     // conversazione è interamente archiviata (→ fuori dalla lista di default).
     const inCount = new Map<string, number>();
     const archivedCount = new Map<string, number>();
+    const gestite = new Set(replies.filter((r) => r.status === HANDLED).map((r) => r.id));
     for (const r of replies) {
       if (!r.contact_id && !r.from_email) continue;
       // Il brand a cui ha risposto; per le risposte senza brand, quello
@@ -961,7 +1011,7 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
       });
       conv.replyIds.push(r.id);
       if (r.status === UNREAD) { conv.unread = true; conv.unreadReplyIds.push(r.id); }
-      if (r.status === READ) { conv.hasRead = true; conv.readReplyIds.push(r.id); }
+      if (r.status === READ || r.status === HANDLED) { conv.hasRead = true; conv.readReplyIds.push(r.id); }
       // La casella che ha ricevuto la risposta vale come casella della conversazione.
       if (r.sender_account_id && !conv.senderAccountIds.includes(r.sender_account_id)) {
         conv.senderAccountIds.push(r.sender_account_id);
@@ -1013,14 +1063,15 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
       conv.lastReplyId = ultima ? ultima.id.replace(/^r:/, "") : null;
       conv.ultimaRisposta = ultima
         ? {
-          testo: ultima.body ? stripHtml(ultima.body).slice(0, 200) : "",
+          testo: ultima.body ? stripHtml(separaCitazione(ultima.body).testo).slice(0, 200) : "",
           at: ultima.at,
           intent: ultima.intent,
           automatica: eAutomatica(ultima),
         }
         : null;
       conv.tipo = tipoConversazione(conv.messages);
-      conv.daRispondere = daRispondere(conv.messages);
+      conv.gestita = !!conv.lastReplyId && gestite.has(conv.lastReplyId);
+      conv.daRispondere = !conv.gestita && daRispondere(conv.messages);
       conv.abbiamoRisposto = abbiamoRisposto(conv.messages);
       // Sequenze del contatto collegato (vuote per le email sciolte), solo
       // quelle del brand della conversazione.
@@ -1036,6 +1087,9 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
         contactName(conv.contact, conv.email),
         conv.contact?.email ?? conv.email ?? "",
         conv.contact?.company_name ?? "",
+        conv.contact?.phone ?? "",
+        (conv.contact?.phone ?? "").replace(/\D/g, ""),
+        ...arrivati.map((m) => `${m.subject ?? ""} ${separaCitazione(m.body).testo.slice(0, 2000)}`),
       ].join(" ").toLowerCase();
     }
     // Conversazioni ordinate per ultima attività desc.
@@ -1102,12 +1156,16 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
     // stato query
     isLoading,
     errored,
+    riprova: () => { void sentQ.refetch(); void repliesQ.refetch(); },
     tableMissing,
     focusedReplyError: focusedReplyQ.isError,
     // mutazioni
     markRead,
     markAllRead,
     archiveRead,
+    ripristina,
+    segnaGestita,
+    segnaDaLeggere,
     setIntent,
     snoozeConversation,
     unsnooze,
@@ -1129,7 +1187,7 @@ export function useOutreachConversations(companyId: string, replyId?: string) {
 export function useLeadContext(
   companyId: string,
   contact: ContactRow | null,
-  conversation: { sentCount: number; replyCount: number; lastAt: string | null } | null,
+  conversation: { sentCount: number; replyCount: number; lastAt: string | null; brandId?: string | null } | null,
 ) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
@@ -1155,15 +1213,20 @@ export function useLeadContext(
       // Nomi sequenza in un colpo solo (evita N+1).
       const seqIds = [...new Set(rows.map((r) => r.sequence_id).filter(Boolean))];
       const nameById = new Map<string, string>();
+      const brandById = new Map<string, string | null>();
       if (seqIds.length) {
         const { data: seqs } = await db
-          .from(T_SEQUENCES).select("id,name").in("id", seqIds);
-        for (const s of (seqs ?? []) as Array<{ id: string; name: string }>) nameById.set(s.id, s.name);
+          .from(T_SEQUENCES).select("id,name,brand_id").in("id", seqIds);
+        for (const s of (seqs ?? []) as Array<{ id: string; name: string; brand_id: string | null }>) {
+          nameById.set(s.id, s.name);
+          brandById.set(s.id, s.brand_id);
+        }
       }
       return rows.map<LeadSequence>((r) => ({
         enrollmentId: r.id,
         sequenceId: r.sequence_id,
         sequenceName: nameById.get(r.sequence_id) ?? null,
+        brandId: brandById.get(r.sequence_id) ?? null,
         status: r.status,
         currentStep: r.current_step,
         nextActionAt: r.next_action_at,
@@ -1200,11 +1263,17 @@ export function useLeadContext(
     };
   }, [contact, enrollmentsQ.data, suppressionQ.data, conversation]);
 
+  // Solo le sequenze del brand di questa conversazione: gli altri brand scrivono
+  // da altri indirizzi e vanno avanti per conto loro.
+  const brandId = conversation?.brandId ?? null;
+  const vive = (enrollmentsQ.data ?? []).filter((s) => isEnrollmentLive(s.status) && (!brandId || s.brandId === brandId));
   return {
     context,
     isLoading: enrollmentsQ.isLoading || suppressionQ.isLoading,
     /** La sequenza "viva" più recente (per le azioni pausa/riprendi). */
-    liveSequence: (enrollmentsQ.data ?? []).find((s) => isEnrollmentLive(s.status)) ?? null,
+    liveSequence: vive[0] ?? null,
+    /** Le iscrizioni vive di questo brand: su queste lavorano pausa e riprendi. */
+    liveEnrollmentIds: vive.map((s) => s.enrollmentId),
   };
 }
 
@@ -1215,9 +1284,9 @@ export function useLeadContext(
  *
  * Pausa = enrollment 'paused' + righe coda future 'queued' → 'cancelled' (il
  * dispatcher salta gli enrollment 'paused'; cancellare le righe ferma subito i
- * follow-up — STESSA operazione dell'auto-pausa server-side). Riprendi = riporta
- * l'enrollment ad 'active'; le nuove righe le riaccoda il dispatcher avanzando la
- * cadenza, ma per ripartire subito riaccodiamo lo step corrente.
+ * follow-up — STESSA operazione dell'auto-pausa server-side). Riprendi = rimette
+ * in coda proprio le email tolte con «Pausa» e riporta l'enrollment ad 'active'.
+ * Tutte e due valgono per le iscrizioni indicate (il brand della conversazione).
  */
 export function useLeadActions(companyId: string) {
   const qc = useQueryClient();
@@ -1231,89 +1300,66 @@ export function useLeadActions(companyId: string) {
     qc.invalidateQueries({ queryKey: ["outreach-lead-suppressed", companyId] });
   };
 
-  // Pausa TUTTE le sequenze vive del contatto (idempotente).
   const pauseSequence = useMutation({
-    mutationFn: async (contactId: string) => {
-      const { data: enrs, error: selErr } = await db
-        .from(T_ENROLLMENTS)
-        .select("id,status")
-        .eq("company_id", companyId)
-        .eq("contact_id", contactId)
-        .eq("status", "active");
-      if (selErr) throw selErr;
-      const ids = ((enrs ?? []) as Array<{ id: string }>).map((e) => e.id);
-      if (ids.length === 0) return { paused: 0 };
-      const { error: updErr } = await db
+    mutationFn: async ({ enrollmentIds }: { contactId: string; enrollmentIds: string[] }) => {
+      if (enrollmentIds.length === 0) return { paused: 0 };
+      const { data, error: updErr } = await db
         .from(T_ENROLLMENTS)
         .update({ status: "paused", next_action_at: null })
-        .in("id", ids);
+        .eq("company_id", companyId)
+        .in("id", enrollmentIds)
+        .eq("status", "active")
+        .select("id");
       if (updErr) throw updErr;
+      const ids = ((data ?? []) as Array<{ id: string }>).map((e) => e.id);
+      if (ids.length === 0) return { paused: 0 };
       // Ferma subito i follow-up già accodati ma non ancora spediti.
       const { error: qErr } = await db
         .from(T_SENT)
-        .update({ status: "cancelled", last_error: "sequenza in pausa (manuale)" })
+        .update({ status: "cancelled", last_error: MOTIVO_PAUSA })
         .in("enrollment_id", ids)
         .eq("status", "queued");
       if (qErr) throw qErr;
       return { paused: ids.length };
     },
-    onSuccess: (res, contactId) => {
+    onSuccess: (res, { contactId }) => {
       toast.success(res.paused > 0 ? "Sequenza messa in pausa" : "Nessuna sequenza attiva da mettere in pausa");
       invalidate(contactId);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
-  // Riprendi: riporta le sequenze in pausa del contatto ad 'active' e riaccoda lo
-  // step corrente così riparte subito (entro la finestra d'invio del dispatcher).
+  // Riprendi: rimette in coda le email tolte con «Pausa», con il loro testo, il
+  // loro brand e il loro nodo. Prima ne creava una nuova senza brand: il motore
+  // non la riconosceva come email di quella campagna.
   const resumeSequence = useMutation({
-    mutationFn: async (contactId: string) => {
-      const { data: enrs, error: selErr } = await db
-        .from(T_ENROLLMENTS)
-        .select("id,sequence_id,current_step")
+    mutationFn: async ({ enrollmentIds }: { contactId: string; enrollmentIds: string[] }) => {
+      if (enrollmentIds.length === 0) return { resumed: 0 };
+      const { error: codaErr } = await db
+        .from(T_SENT)
+        .update({ status: "queued", last_error: null })
         .eq("company_id", companyId)
-        .eq("contact_id", contactId)
-        .eq("status", "paused");
-      if (selErr) throw selErr;
-      const rows = (enrs ?? []) as Array<{ id: string; sequence_id: string; current_step: number }>;
-      if (rows.length === 0) return { resumed: 0 };
-      const nowIso = new Date().toISOString();
+        .in("enrollment_id", enrollmentIds)
+        .eq("status", "cancelled")
+        .eq("last_error", MOTIVO_PAUSA);
+      if (codaErr) throw codaErr;
+      const { data: inCoda, error: leggiErr } = await db
+        .from(T_SENT)
+        .select("enrollment_id")
+        .in("enrollment_id", enrollmentIds)
+        .eq("status", "queued");
+      if (leggiErr) throw leggiErr;
+      const pronte = [...new Set(((inCoda ?? []) as Array<{ enrollment_id: string }>).map((r) => r.enrollment_id))];
+      if (pronte.length === 0) throw new Error("Non c'è nessuna email in attesa per questo contatto: iscrivilo di nuovo da Sequenze");
       const { error: updErr } = await db
         .from(T_ENROLLMENTS)
-        .update({ status: "active", next_action_at: nowIso })
-        .in("id", rows.map((r) => r.id));
+        .update({ status: "active", next_action_at: new Date().toISOString(), stop_reason: null })
+        .in("id", pronte)
+        .eq("status", "paused");
       if (updErr) throw updErr;
-      // Dati contatto per la riga di coda.
-      const { data: c } = await db
-        .from(T_CONTACTS).select("id,email").eq("id", contactId).maybeSingle();
-      const toEmail = (c as { email?: string } | null)?.email ?? null;
-      // Step corrente di ciascuna sequenza → riaccoda una riga 'queued' se manca.
-      for (const r of rows) {
-        const { data: step } = await db
-          .from("outreach_sequence_steps")
-          .select("subject,body")
-          .eq("sequence_id", r.sequence_id)
-          .eq("step_order", r.current_step)
-          .maybeSingle();
-        // Non duplicare: salta se esiste già una riga 'queued' per quell'enrollment.
-        const { data: pending } = await db
-          .from(T_SENT).select("id").eq("enrollment_id", r.id).eq("status", "queued").limit(1);
-        if (((pending ?? []) as unknown[]).length > 0) continue;
-        await db.from(T_SENT).insert({
-          company_id: companyId,
-          enrollment_id: r.id,
-          contact_id: contactId,
-          channel: "email",
-          to_email: toEmail,
-          subject: (step as { subject?: string } | null)?.subject ?? "",
-          body: (step as { body?: string } | null)?.body ?? "",
-          status: "queued",
-          scheduled_for: nowIso,
-        });
-      }
-      return { resumed: rows.length };
+      return { resumed: pronte.length };
     },
-    onSuccess: (res, contactId) => {
+    onSuccess: (res, { contactId }) => {
       toast.success(res.resumed > 0 ? "Sequenza ripresa" : "Nessuna sequenza in pausa da riprendere");
       invalidate(contactId);
     },
@@ -1374,16 +1420,30 @@ export function useLeadActions(companyId: string) {
   return { pauseSequence, resumeSequence, suppressContact };
 }
 
+/** Il messaggio vero di una funzione che risponde con un errore, invece di «non-2xx status code». */
+async function messaggioErrore(e: unknown, ripiego: string): Promise<string> {
+  const { error } = await corpoErroreEdge(e);
+  if (typeof error === "string" && error) return error;
+  return e instanceof Error && !/non-2xx/i.test(e.message) ? e.message : ripiego;
+}
+
 /**
- * useReplyComposer — stato + azioni del box risposta (Bozza AI + Invio),
- * condiviso tra inbox e client. Mantiene la textarea e gli stati di caricamento.
+ * useReplyComposer — stato + azioni del box risposta (Bozza AI + Invio).
+ *
+ * Una bozza per conversazione (`chiave`): passando a un'altra il testo scritto
+ * resta, e una bozza AI che arriva in ritardo finisce nella conversazione da cui
+ * è stata chiesta, non in quella aperta nel frattempo.
  */
-export function useReplyComposer(companyId: string) {
+export function useReplyComposer(companyId: string, chiave: string | null = null) {
   const qc = useQueryClient();
-  const [replyText, setReplyText] = useState("");
+  const [bozze, setBozze] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [aiDrafting, setAiDrafting] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
+  const qui = chiave ?? "";
+  const replyText = bozze[qui] ?? "";
+  const scriviIn = (k: string, testo: string) => setBozze((prima) => ({ ...prima, [k]: testo }));
+  const setReplyText = (testo: string) => scriviIn(qui, testo);
 
   // Invia la risposta DALLA stessa casella che ha contattato il prospect
   // (edge outreach-reply-send). Funziona in due modalità:
@@ -1397,6 +1457,7 @@ export function useReplyComposer(companyId: string) {
   ) => {
     const opts = typeof target === "string" ? { contactId: target } : target;
     const text = replyText.trim();
+    const conversazione = qui;
     if (!text) {
       toast.error("Scrivi una risposta prima di inviare");
       return;
@@ -1407,7 +1468,7 @@ export function useReplyComposer(companyId: string) {
     }
     setSending(true);
     try {
-      const reqBody: Record<string, unknown> = { body: text.replace(/\n/g, "<br>") };
+      const reqBody: Record<string, unknown> = { body: escapeHtml(text).replace(/\n/g, "<br>") };
       if (opts.contactId) reqBody.contact_id = opts.contactId;
       else reqBody.to_email = opts.toEmail;
       if (opts.senderId) reqBody.sender_account_id = opts.senderId;
@@ -1415,12 +1476,14 @@ export function useReplyComposer(companyId: string) {
       if (error) throw error;
       if (data && (data as { error?: string }).error) throw new Error((data as { error?: string }).error);
       toast.success("Risposta inviata");
-      setReplyText("");
+      scriviIn(conversazione, "");
+      qc.invalidateQueries({ queryKey: ["outreach-oggi", companyId] });
+      qc.invalidateQueries({ queryKey: ["outreach-posta-unread-count", companyId] });
       qc.invalidateQueries({ queryKey: ["outreach-inbox-sent", companyId] });
       qc.invalidateQueries({ queryKey: ["outreach-inbox-thread-sent", companyId] });
       qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Invio non riuscito");
+      toast.error(await messaggioErrore(e, "Invio non riuscito"));
     } finally {
       setSending(false);
     }
@@ -1435,12 +1498,13 @@ export function useReplyComposer(companyId: string) {
     target: string | { contactId?: string | null; messages?: ThreadMsg[] },
   ) => {
     const opts = typeof target === "string" ? { contactId: target } : target;
+    const conversazione = qui;
+    const testoPrima = replyText;
     setAiDrafting(true);
     try {
       const reqBody: Record<string, unknown> = {};
-      if (opts.contactId) {
-        reqBody.contact_id = opts.contactId;
-      } else if (opts.messages) {
+      if (opts.contactId) reqBody.contact_id = opts.contactId;
+      if (opts.messages) {
         reqBody.messages = opts.messages.map((m) => ({
           direction: m.direction, subject: m.subject, body: m.body, intent: m.intent,
         }));
@@ -1450,10 +1514,12 @@ export function useReplyComposer(companyId: string) {
       if (data && (data as { error?: string }).error) throw new Error((data as { error?: string }).error);
       const draft = (data as { draft?: string })?.draft?.trim();
       if (!draft) throw new Error("Nessuna bozza generata");
-      setReplyText(draft);
-      toast.success("Bozza generata — rivedila e invia");
+      scriviIn(conversazione, draft);
+      toast.success("Bozza generata — rivedila e invia", testoPrima.trim()
+        ? { action: { label: "Rimetti il mio testo", onClick: () => scriviIn(conversazione, testoPrima) } }
+        : undefined);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Generazione bozza non riuscita");
+      toast.error(await messaggioErrore(e, "Generazione bozza non riuscita"));
     } finally {
       setAiDrafting(false);
     }
@@ -1502,7 +1568,7 @@ export function useReplyComposer(companyId: string) {
     }
   };
 
-  return { replyText, setReplyText, sending, aiDrafting, sendReply, draftWithAi, summarizing, summarizeWithAi };
+  return { replyText, setReplyText, bozze, sending, aiDrafting, sendReply, draftWithAi, summarizing, summarizeWithAi };
 }
 
 /** Casella del pool (attiva/warming) per i selettori del compositore. */
@@ -1534,7 +1600,7 @@ export interface ComposeContact {
  * compositore della Posta riusa caselle/contatti già caricati e resta coerente.
  * `enabled` carica le liste solo quando il compositore è aperto.
  */
-export function useComposeEmail(companyId: string, enabled: boolean) {
+export function useComposeEmail(companyId: string, enabled: boolean, ricerca = "") {
   const qc = useQueryClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
@@ -1558,16 +1624,23 @@ export function useComposeEmail(companyId: string, enabled: boolean) {
   });
 
   const contactsQ = useQuery({
-    queryKey: ["outreach-compose-contacts", companyId],
+    queryKey: ["outreach-compose-contacts", companyId, ricerca.trim()],
     enabled,
     retry: false,
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const { data, error } = await db
+      // Si cerca in tutta la rubrica: prima il filtro lavorava sugli ultimi 200
+      // contatti e gli altri sembravano non esistere.
+      let q = db
         .from(T_CONTACTS)
         .select("id,first_name,last_name,company_name,email")
         .eq("company_id", companyId)
+        .is("deleted_at", null)
+        .not("email", "is", null);
+      for (const filtro of ricerca.trim().length >= 2 ? filtriRicercaContatti(ricerca) : []) q = q.or(filtro);
+      const { data, error } = await q
         .order("last_activity_at", { ascending: false, nullsFirst: false })
-        .limit(200);
+        .limit(50);
       if (error) throw error;
       return (data ?? []) as ComposeContact[];
     },
@@ -1637,7 +1710,7 @@ export function useComposeEmail(companyId: string, enabled: boolean) {
       qc.invalidateQueries({ queryKey: ["outreach-inbox-replies", companyId] });
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Invio non riuscito");
+      toast.error(await messaggioErrore(e, "Invio non riuscito"));
       return false;
     } finally {
       setSending(false);
@@ -1650,6 +1723,7 @@ export function useComposeEmail(companyId: string, enabled: boolean) {
   return {
     senders: sendersQ.data ?? [],
     contacts: contactsQ.data ?? [],
+    contactsLoading: contactsQ.isFetching,
     sendersLoading: sendersQ.isLoading,
     gated,
     sending,

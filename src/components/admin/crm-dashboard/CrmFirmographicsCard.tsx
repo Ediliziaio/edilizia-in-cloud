@@ -7,7 +7,8 @@
  */
 import { useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Factory, Users, Building, Loader2 } from "lucide-react";
+import { Factory, Loader2 } from "lucide-react";
+import { nomeAteco } from "@/lib/crm/ateco";
 import { useCrmSegmenti } from "./useCrmSegmenti";
 
 interface Row {
@@ -23,7 +24,7 @@ function Bars({ rows, color }: { rows: Row[]; color: string }) {
         <div key={r.label}>
           <div className="mb-1 flex justify-between gap-2">
             <span className="truncate">{r.label}</span>
-            <span className="shrink-0 text-muted-foreground">{r.value}</span>
+            <span className="shrink-0 text-muted-foreground">{r.value.toLocaleString("it-IT", { useGrouping: "always" })}</span>
           </div>
           <div className="h-2 rounded bg-muted">
             <div className="h-2 rounded" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: color }} />
@@ -40,7 +41,7 @@ export function CrmFirmographicsCard({ companyId }: { companyId: string }) {
 
   const { ateco, sizes } = useMemo(
     () => ({
-      ateco: (q.data?.ateco ?? []).map((a) => ({ label: a.ateco, value: a.n })),
+      ateco: (q.data?.ateco ?? []).map((a) => ({ label: nomeAteco(a.ateco), value: a.n })),
       sizes: (q.data?.dimensioni ?? []).map((d) => ({ label: d.dimensione, value: d.n })),
     }),
     [q.data],
@@ -52,8 +53,8 @@ export function CrmFirmographicsCard({ companyId }: { companyId: string }) {
     <Card>
       <CardContent className="p-4 sm:p-5">
         <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Factory className="h-4 w-4" aria-hidden="true" /> Settore (ATECO) e dimensione
-          <span className="ml-auto text-xs font-normal text-muted-foreground">oggi, indipendente dal periodo</span>
+          <Factory className="h-4 w-4" aria-hidden="true" /> Rubrica per settore
+          <span className="ml-auto text-xs font-normal text-muted-foreground">da codice ATECO</span>
         </div>
         {q.isLoading ? (
           <div className="flex items-center justify-center py-8 text-muted-foreground">
@@ -64,19 +65,16 @@ export function CrmFirmographicsCard({ companyId }: { companyId: string }) {
             ATECO e dimensione non ancora compilati sui contatti.
           </p>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Building className="h-3.5 w-3.5" aria-hidden="true" /> Per settore (ATECO)
+          <div className="space-y-4">
+            <Bars rows={ateco} color="hsl(var(--chart-4))" />
+            {sizes.length ? (
+              <div>
+                <div className="mb-2 text-xs font-medium text-muted-foreground">Per dimensione</div>
+                <Bars rows={sizes} color="hsl(var(--chart-1))" />
               </div>
-              {ateco.length ? <Bars rows={ateco} color="hsl(var(--chart-4))" /> : <p className="text-xs text-muted-foreground">—</p>}
-            </div>
-            <div>
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Users className="h-3.5 w-3.5" aria-hidden="true" /> Per dimensione
-              </div>
-              {sizes.length ? <Bars rows={sizes} color="hsl(var(--chart-1))" /> : <p className="text-xs text-muted-foreground">—</p>}
-            </div>
+            ) : (
+              <p className="border-t pt-2 text-xs text-muted-foreground">La dimensione dell'azienda non è compilata su nessun contatto.</p>
+            )}
           </div>
         )}
       </CardContent>

@@ -35,12 +35,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Area, Campo, Riga, Sezione } from "./campi";
 import {
   ALLEGATO_LABEL, GESTIONE_EMERGENZE_LABEL, RIFERIMENTI_SEZIONE, RSPP_LABEL, RUOLO_IMPRESA_LABEL, SVOLGIMENTO_LABEL,
-  applicaValutazione, lavorazioneVuota, soggettoVuoto, titoloDemolizionePos, valutazioneDaElenchi, vociMancanti,
+  applicaValutazione, confermaNessunaValida, lavorazioneVuota, puntiPscLetti, rispostaPscGenerica, soggettoVuoto, titoloDemolizionePos, valutazioneDaElenchi, vociMancanti,
   type GestioneEmergenze, type Lavorazione, type PosContenuto, type RsppSvoltoDa, type RuoloImpresa, type Svolgimento,
   type AllegatoPos, type TipoAllegato, type VoceMancante,
 } from "../../../../supabase/functions/_shared/posModello";
 import type { ContestoPos } from "../../../../supabase/functions/_shared/posModello";
 import { caricaAllegatoPos, linkAllegatoPos } from "@/hooks/usePos";
+import { useAuth } from "@/contexts/AuthContext";
+import { oggiSicurezza } from "@/lib/sicurezza/fascicolo";
 import { RisorseNonPrevistePos } from "./RisorseNonPrevistePos";
 import { FasiDaCommessaPos } from "./FasiDaCommessaPos";
 import { TestiOrganizzazionePos } from "./TestiOrganizzazionePos";
@@ -877,7 +879,12 @@ export function SezioneLavorazioni({ d, modifica, ro, mancanti, contesto, onProp
 
 export function SezionePsc({ d, modifica, ro, mancanti, companyId, orderId, lettura, onLetturaPronta }: BaseProps & {companyId:string;orderId:string; lettura?: ContestoLetturaPsc; onLetturaPronta?: () => void }) {
   const tr = useT();
+  const { profile, user } = useAuth();
   const p = d.procedure_psc;
+  const chiConferma = `${profile?.first_name ?? ""} ${profile?.last_name ?? ""}`.trim() || user?.email || "";
+  const confermaValida = confermaNessunaValida(d);
+  const puntiLetti = puntiPscLetti(d);
+  const dataConferma = p.conferma_nessuna?.il.split("-").reverse().join("/") ?? "";
   return (
     <Sezione id="psc" numero={9} titolo={tr("Procedure complementari o di dettaglio richieste dal PSC")} riferimento={RIFERIMENTI_SEZIONE.psc} mancanti={mancanti}>
       <div className="flex items-center gap-2">
@@ -892,10 +899,28 @@ export function SezionePsc({ d, modifica, ro, mancanti, companyId, orderId, lett
       {p.psc_presente && lettura && <LetturaOcrPsc {...lettura} ro={ro} onPronta={onLetturaPronta} />}
       {p.psc_presente && (
         <div className="flex items-center gap-2">
-          <Switch id="psc-richieste" checked={p.richieste} disabled={ro} onCheckedChange={(on) => modifica((x) => { x.procedure_psc.richieste = on; })} />
+          <Switch id="psc-richieste" checked={p.richieste} disabled={ro} onCheckedChange={(on) => modifica((x) => { x.procedure_psc.richieste = on; if (on) delete x.procedure_psc.conferma_nessuna; })} />
           <Label htmlFor="psc-richieste" className="text-sm">{tr("Il PSC chiede procedure complementari o di dettaglio")}</Label>
         </div>
       )}
+      {p.psc_presente && !p.richieste && d.versione_risposta_psc === 1 && (confermaValida ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 p-3 text-sm">
+          <p className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{tr("{nome} ha confermato il {data} che il PSC non chiede procedure di dettaglio. Il nome e la data compaiono nel documento.", { nome: p.conferma_nessuna!.nome, data: dataConferma })}</p>
+          {!ro && <Button type="button" size="sm" variant="outline" onClick={() => modifica((x) => { delete x.procedure_psc.conferma_nessuna; })}>{tr("Togli la conferma")}</Button>}
+        </div>
+      ) : (
+        <div className="space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
+          <p>{p.conferma_nessuna
+            ? tr("La conferma era stata data su un'altra revisione del PSC: rileggi quella in uso e conferma di nuovo.")
+            : puntiLetti
+              ? tr("Nelle lavorazioni ci sono {n} punti presi dal PSC. Se chiedono qualcosa alla tua impresa, accendi l'interruttore qui sopra e scrivi come rispondi. Se non chiedono procedure, confermalo con il tuo nome.", { n: puntiLetti })
+              : tr("Dire che il PSC non chiede procedure è una dichiarazione: va confermata con il tuo nome, e nel documento compare chi l'ha fatta e quando.")}</p>
+          {!ro && <Button id="psc-conferma" type="button" size="sm" disabled={!chiConferma} onClick={() => modifica((x) => {
+            const doc = x.procedure_psc.documento;
+            x.procedure_psc.conferma_nessuna = { nome: chiConferma, il: oggiSicurezza(), ...(doc ? { psc: { id: doc.id, revisione: doc.revisione, sha256: doc.sha256 } } : {}) };
+          })}>{tr("Confermo: il PSC non chiede procedure di dettaglio")}</Button>}
+        </div>
+      ))}
       {p.psc_presente && p.richieste && (
         <>
           {!ro && (
@@ -916,7 +941,7 @@ export function SezionePsc({ d, modifica, ro, mancanti, companyId, orderId, lett
                   })}>{tr("Aggiorna la citazione manualmente")}</Button>}
                 </div>}
                 <Area id={`psc-${n}-p`} label={tr("Procedura richiesta nel PSC")} rows={2} value={v.procedura} readOnly={ro || v.fonte_estratto?.metodo === "ocr"} onChange={(t) => modifica((x) => { x.procedure_psc.voci[n].procedura = t; })} />
-                <Area id={`psc-${n}-i`} label={tr("Indicazioni complementari e di dettaglio")} rows={2} value={v.indicazioni} readOnly={ro} onChange={(t) => modifica((x) => { x.procedure_psc.voci[n].indicazioni = t; })} />
+                <Area id={`psc-${n}-i`} label={tr("Indicazioni complementari e di dettaglio")} rows={2} value={v.indicazioni} readOnly={ro} hint={d.versione_risposta_psc === 1 && rispostaPscGenerica(v.indicazioni, v.procedura) ? tr("Risposta generica: scrivi cosa fate in questo cantiere (chi, quando, dove, con che cosa).") : undefined} onChange={(t) => modifica((x) => { x.procedure_psc.voci[n].indicazioni = t; })} />
                 <Campo id={`psc-${n}-pagina`} label={tr("Pagina / paragrafo del PSC")} value={v.pagina||""} readOnly={ro || v.fonte_estratto?.metodo === "ocr"} onChange={t=>modifica(x=>{x.procedure_psc.voci[n].pagina=t;})}/>
                 <Campo id={`psc-${n}-responsabile`} label={tr("Responsabile operativo della procedura")} value={v.responsabile||""} readOnly={ro} onChange={t=>modifica(x=>{x.procedure_psc.voci[n].responsabile=t;})}/>
                 <div className="space-y-1 sm:col-span-2"><Label htmlFor={`psc-${n}-lavorazione`} className="text-xs">{tr("Lavorazione interessata")}</Label><UniformSelect id={`psc-${n}-lavorazione`} value={v.lavorazione_id||""} disabled={ro || v.fonte_estratto?.metodo === "ocr"} className="h-9 w-full rounded-md border bg-background px-2 text-sm" onChange={e=>modifica(x=>{x.procedure_psc.voci[n].lavorazione_id=e.target.value;})}><option value="">{tr("Procedura generale / da associare")}</option>{v.lavorazione_id&&!d.lavorazioni.some(l=>l.id===v.lavorazione_id)&&<option value={v.lavorazione_id}>{tr("Lavorazione non più presente: da riesaminare")}</option>}{d.lavorazioni.map(l=><option key={l.id} value={l.id}>{l.titolo||l.id}</option>)}</UniformSelect></div>
