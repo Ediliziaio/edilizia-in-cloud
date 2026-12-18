@@ -1,3 +1,5 @@
+import { normalizzaCoperturaPsc, type CoperturaPsc } from "./posCoperturaPsc.ts";
+
 export interface VoceComputoPos {
   id: string;
   codice: string;
@@ -24,6 +26,8 @@ export interface FontiSchedaPos {
   standard?: { id: string; versione: number };
   computo?: { id: string; titolo: string; voci: VoceComputoPos[] };
   psc?: FontePscSchedaPos;
+  /** Pagine del PSC analizzate quando la scheda è stata proposta. */
+  copertura_psc?: CoperturaPsc;
   quesiti?: Array<{ domanda: string; risposta: string }>;
   /** User-declared common execution context; not a technical approval. */
   accorpamento?: { versione: 1; fase: string; zona: string; modalita: string; confermato: true };
@@ -147,12 +151,14 @@ export function normalizzaFontiSchedaPos(value: unknown): FontiSchedaPos | undef
     const domanda = testo(q.domanda, 260);
     return domanda ? [{ domanda, risposta: testo(q.risposta, 1500) }] : [];
   });
+  const copertura = normalizzaCoperturaPsc(o.copertura_psc);
   const fonti: FontiSchedaPos = {
     ...(accorpamento && { accorpamento }),
     ...(idStandard && typeof versione === "number" && Number.isSafeInteger(versione) && versione > 0
       ? { standard: { id: idStandard, versione } } : {}),
     ...(idComputo && voci.length ? { computo: { id: idComputo, titolo: testo(computo.titolo, 200), voci } } : {}),
     ...(identitaPsc && estratti.length ? { psc: { ...identitaPsc, estratti } } : {}),
+    ...(copertura ? { copertura_psc: copertura } : {}),
     ...(quesiti.length ? { quesiti } : {}),
   };
   return Object.keys(fonti).length ? fonti : undefined;

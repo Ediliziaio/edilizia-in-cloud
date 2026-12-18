@@ -62138,7 +62138,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "Ouverture du PSC",
   "Impossibile aprire la pagina del PSC": "Impossible d’ouvrir la page du PSC",
   "Lettura del PSC": "Lecture du PSC",
-  "Lettura integrale del PSC": "Lecture intégrale du PSC",
   "{titolo} · Rev. {revisione}": "{titolo} · Rév. {revisione}",
   "Avanzamento lettura PSC": "Avancement de la lecture du PSC",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} sur {totale} pages examinées · {lette} lues",
@@ -74632,5 +74631,14 @@ const dizionario: Dizionario = {
   "Registra la firma effettiva del datore di lavoro.": "Enregistre la signature effective de l’employeur.",
   "Completa ricezione ed esito dell’impresa affidataria.": "Complète la réception et le résultat de l’entreprise principale.",
   "Completa ricezione ed esito del CSE.": "Complète la réception et le résultat du CSE.",
+  "Lettura delle pagine del PSC": "Lecture des pages du PSC",
+  "Lettura completa delle pagine del PSC": "Lecture complète des pages du PSC",
+  " · {n} da guardare sull’originale": " · {n} à regarder sur l’original",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "Certaines pages contiennent surtout un dessin : le texte lu ne suffit pas. Ouvre-les sur l’original.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "Cette page contient surtout un dessin : regarde-la sur l’original.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "Pages analysées : {usate} ; non analysées : {escluse}.",
+  "Analizzate le pagine {usate}.": "Pages analysées : {usate}.",
+  "Analizzate solo in parte: {parziali}.": "Analysées seulement en partie : {parziali}.",
+  "Controlla queste pagine sull’originale.": "Contrôle ces pages sur l’original.",
 };
 export default dizionario;

@@ -62138,7 +62138,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "Opening the PSC",
   "Impossibile aprire la pagina del PSC": "The PSC page cannot be opened",
   "Lettura del PSC": "Reading of the PSC",
-  "Lettura integrale del PSC": "Full reading of the PSC",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "PSC reading progress",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} of {totale} pages examined · {lette} read",
@@ -74632,5 +74631,14 @@ const dizionario: Dizionario = {
   "Registra la firma effettiva del datore di lavoro.": "Record the actual signature of the employer.",
   "Completa ricezione ed esito dell’impresa affidataria.": "Complete receipt and outcome from the main contractor.",
   "Completa ricezione ed esito del CSE.": "Complete receipt and outcome from the CSE.",
+  "Lettura delle pagine del PSC": "Reading of the PSC pages",
+  "Lettura completa delle pagine del PSC": "Complete reading of the PSC pages",
+  " · {n} da guardare sull’originale": " · {n} to look at on the original",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "Some pages are mostly a drawing: the text read is not enough. Open them on the original.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "This page is mostly a drawing: look at it on the original.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "Pages analysed: {usate}; not analysed: {escluse}.",
+  "Analizzate le pagine {usate}.": "Pages analysed: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "Only partly analysed: {parziali}.",
+  "Controlla queste pagine sull’originale.": "Check these pages on the original.",
 };
 export default dizionario;

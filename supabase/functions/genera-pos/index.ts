@@ -241,7 +241,7 @@ async function proponiLavorazioni(db: Db, companyId: string, userId: string, pos
   if (!lavorazioni.length) throw errorResponse("L'AI non ha proposto lavorazioni: riprova o scrivile a mano", 502, cors);
   const modalita = (parsed as { modalita_organizzative?: unknown })?.modalita_organizzative;
   return { lavorazioni, modalita_organizzative: typeof modalita === "string" ? modalita.trim().slice(0, 4000) : "",
-    avvisi, ditte: [...new Set(subappaltatori.map(s => s.ragione_sociale).filter(Boolean))] };
+    avvisi, copertura_psc: fonti.copertura, ditte: [...new Set(subappaltatori.map(s => s.ragione_sociale).filter(Boolean))] };
 }
 
 /** Quello che il browser vede di una lettura: niente parziali grezzi, il risultato solo se pronto. */
@@ -473,7 +473,7 @@ Deno.serve(async (req: Request) => {
             const lettura = await estrattiOcrPsc(db, fonte,
               "punto raccolta raduno evacuazione uscita emergenza esodo cassetta soccorso estintori allarme planimetria ambulanza accesso cancello").catch(() => null)
               ?? await pscPerAiPos(db, companyId, String(pos.order_id), fonte);
-            const avviso = lettura.fonte?.letturaIntegrale
+            const avviso = lettura.fonte?.daArchivio
               ? `${lettura.avviso ?? ""} La ricerca consulta gli estratti più pertinenti del PSC.`.trim() : lettura.avviso;
             // Prima le citazioni verificate della lettura di PSC e contratto, poi quelle trovate per parole chiave.
             const daLettura = risultatoUtilizzabile(await ultimaLetturaDocumenti(db, companyId, posId).catch(() => null), fonte);

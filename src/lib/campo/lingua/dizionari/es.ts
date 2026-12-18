@@ -62138,7 +62138,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "Apertura del PSC",
   "Impossibile aprire la pagina del PSC": "No se puede abrir la página del PSC",
   "Lettura del PSC": "Lectura del PSC",
-  "Lettura integrale del PSC": "Lectura íntegra del PSC",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "Avance de la lectura del PSC",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} de {totale} páginas examinadas · {lette} leídas",
@@ -74632,5 +74631,14 @@ const dizionario: Dizionario = {
   "Registra la firma effettiva del datore di lavoro.": "Registra la firma efectiva del empresario.",
   "Completa ricezione ed esito dell’impresa affidataria.": "Completa la recepción y el resultado de la empresa principal.",
   "Completa ricezione ed esito del CSE.": "Completa la recepción y el resultado del CSE.",
+  "Lettura delle pagine del PSC": "Lectura de las páginas del PSC",
+  "Lettura completa delle pagine del PSC": "Lectura completa de las páginas del PSC",
+  " · {n} da guardare sull’originale": " · {n} para mirar en el original",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "Algunas páginas contienen sobre todo un dibujo: el texto leído no basta. Ábrelas en el original.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "Esta página contiene sobre todo un dibujo: mírala en el original.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "Páginas analizadas: {usate}; no analizadas: {escluse}.",
+  "Analizzate le pagine {usate}.": "Páginas analizadas: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "Analizadas solo en parte: {parziali}.",
+  "Controlla queste pagine sull’originale.": "Comprueba estas páginas en el original.",
 };
 export default dizionario;

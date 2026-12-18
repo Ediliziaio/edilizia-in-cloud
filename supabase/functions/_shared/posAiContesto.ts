@@ -1,5 +1,6 @@
 import { lavorazioniDaRispostaAi } from "./posAi.ts";
 import type { ComputoPerPos, FasePerPos, PscPerPos } from "./posAiFonti.ts";
+import { coperturaPsc } from "./posCoperturaPsc.ts";
 import { normalizzaFontiSchedaPos } from "./posFontiScheda.ts";
 import { applicaValutazione, programmaDemolizioniVuoto, titoloDemolizionePos, type Lavorazione } from "./posModello.ts";
 import { rischioTecnicoVuoto, tecnicaPosVuota } from "./posTecnica.ts";
@@ -69,6 +70,7 @@ export function preparaContestoAiPos(dati: {
   ].join(" "));
   const ricercaPsc = new Set(testoRicercaSchedePos([perimetro, ...schede.map(s => s.titolo)].join(" "))
     .split(" ").filter(k => k.length > 4));
+  const parzialiPsc: number[] = [];
   const paginePsc: NonNullable<PscPerPos["pagine"]> = [];
   let dimensionePsc = 0;
   const pagineOrdinate = (dati.psc?.pagine ?? []).map(p => {
@@ -76,11 +78,12 @@ export function preparaContestoAiPos(dati: {
     const punti = [...ricercaPsc].filter(k => contenuto.includes(k)).length
       + (/interferenze|prescrizioni|coordinamento/.test(contenuto) ? 2 : 0);
     return { ...p, punti };
-  }).sort((a, b) => (dati.psc?.letturaIntegrale ? 0 : Number(b.metodo === "ocr") - Number(a.metodo === "ocr")) || b.punti - a.punti || a.pagina - b.pagina);
+  }).sort((a, b) => (dati.psc?.daArchivio ? 0 : Number(b.metodo === "ocr") - Number(a.metodo === "ocr")) || b.punti - a.punti || a.pagina - b.pagina);
   for (const p of pagineOrdinate) {
     if (dimensionePsc >= MAX_CARATTERI_PSC_PROMPT) break;
     const testoPagina = p.testo.slice(0, Math.min(5000, MAX_CARATTERI_PSC_PROMPT - dimensionePsc));
     paginePsc.push({ pagina: p.pagina, testo: testoPagina, ...(p.metodo ? { metodo: p.metodo } : {}) });
+    if (p.tagliata || testoPagina.length < p.testo.length) parzialiPsc.push(p.pagina);
     dimensionePsc += testoPagina.length;
   }
   if (paginePsc.length < pagineOrdinate.length || pagineOrdinate.some(p => p.testo.length > 5000) ||
@@ -92,6 +95,11 @@ export function preparaContestoAiPos(dati: {
     fasi: dati.fasi,
     computo: dati.computo && vociRidotte.length ? { ...dati.computo, voci: vociRidotte } : null,
     psc: dati.psc && paginePsc.length ? { riferimento: dati.psc.riferimento, pagine: paginePsc } : null,
+    /** Pagine del PSC entrate nell'analisi e rimaste fuori: si mostra e si salva con le schede proposte. */
+    copertura: dati.psc && paginePsc.length ? coperturaPsc({
+      revisione: dati.psc.riferimento.revisione, totale: dati.psc.totale ?? Math.max(...dati.psc.pagine.map(p => p.pagina)),
+      usate: paginePsc.map(p => p.pagina), parziali: parzialiPsc, bianche: dati.psc.bianche,
+    }) : null,
     schede,
     /** Voci fuori dal perimetro: all'AI solo per farle chiedere, mai come fonte di una scheda (niente riferimento C). */
     daClassificare: vociNonAbbinate.slice(0, MAX_VOCI_DA_CLASSIFICARE),
@@ -152,6 +160,7 @@ export function applicaFontiProposteAiPos(elenco: unknown[], base: string, conte
       ...(standard ? { standard: { id: standard.id, versione: VERSIONE_SCHEDE_POS } } : {}),
       ...(contesto.computo ? { computo: { id: contesto.computo.id, titolo: contesto.computo.titolo, voci: riferimentiComputo } } : {}),
       ...(contesto.psc ? { psc: { ...contesto.psc.riferimento, estratti } } : {}),
+      ...(contesto.copertura ? { copertura_psc: contesto.copertura } : {}),
       quesiti: domande.map(domanda => ({ domanda, risposta: "" })),
     });
     if (fonti) l.fonti_scheda = fonti;

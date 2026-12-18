@@ -62138,7 +62138,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "حل PSC",
   "Impossibile aprire la pagina del PSC": "ما قدرناش نحلو الصفحة ديال PSC",
   "Lettura del PSC": "قراءة PSC",
-  "Lettura integrale del PSC": "القراءة الكاملة ديال PSC",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "التقدم ديال قراءة PSC",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} من {totale} صفحات تشافو · {lette} تقراو",
@@ -74632,5 +74631,14 @@ const dizionario: Dizionario = {
   "Registra la firma effettiva del datore di lavoro.": "سجّل التوقيع الفعلي ديال المشغّل.",
   "Completa ricezione ed esito dell’impresa affidataria.": "كمّل التوصل والنتيجة ديال الشركة المكلفة.",
   "Completa ricezione ed esito del CSE.": "كمّل التوصل والنتيجة ديال CSE.",
+  "Lettura delle pagine del PSC": "قراءة صفحات PSC",
+  "Lettura completa delle pagine del PSC": "القراءة الكاملة ديال صفحات PSC",
+  " · {n} da guardare sull’originale": " · {n} خاصهم يتشافو فالأصل",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "شي صفحات فيهم غير الرسم تقريبا: النص اللي تقرا ما كافيش. حلهم فالأصل.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "هاد الصفحة فيها غير الرسم تقريبا: شوفها فالأصل.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "الصفحات اللي تحللو: {usate}؛ اللي ما تحللوش: {escluse}.",
+  "Analizzate le pagine {usate}.": "الصفحات اللي تحللو: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "تحللو غير شوية منهم: {parziali}.",
+  "Controlla queste pagine sull’originale.": "راقب هاد الصفحات فالأصل.",
 };
 export default dizionario;

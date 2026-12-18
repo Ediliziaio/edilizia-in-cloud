@@ -1,4 +1,5 @@
-import type { RiepilogoOcrPsc } from "./posOcrStato.ts";
+import { conSegnoPagina, SEGNO_DA_GUARDARE, SEGNO_PAGINA, senzaSegnoPagina, type RiepilogoOcrPsc } from "./posOcrStato.ts";
+import { intervalliPagine } from "./posCoperturaPsc.ts";
 import { aiOcrComplete as aiRouterComplete } from "./modelloOcr.ts";
 import { arrayBufferToBase64 } from "./base64.ts";
 import { erroreAiPerUtente } from "./erroriAi.ts";
@@ -33,7 +34,15 @@ export async function riepilogoOcrPsc(db: Db, fonte: RiferimentoPsc): Promise<Ri
   if (!l) return null;
   const { data, error } = await db.rpc("pos_ocr_riepilogo", { _id: l.id });
   if (error || !data) throw new Error("Stato della lettura PSC non disponibile");
-  return data;
+  const lette = () => db.from("pos_ocr_pagine");
+  const [segnate, senzaControllo] = await Promise.all([
+    lette().select("pagina").eq("lettura_id", l.id).in("metodo", ["native", "ocr"]).like("testo", `${SEGNO_DA_GUARDARE.trim()}%`).order("pagina"),
+    lette().select("pagina", { count: "exact", head: true }).eq("lettura_id", l.id).in("metodo", ["native", "ocr"]).not("testo", "like", `${SEGNO_PAGINA}%`),
+  ]);
+  if (segnate.error || senzaControllo.error) throw new Error("Stato della lettura PSC non disponibile");
+  const daGuardare = ((segnate.data ?? []) as { pagina: number }[]).map(p => p.pagina);
+  // Un disegno mai guardato non conta fra le pagine lette.
+  return { ...data, letto: data.letto - daGuardare.length, da_guardare: daGuardare, disegni_controllati: senzaControllo.count === 0 };
 }
 
 export async function paginaOcrPsc(db: Db, fonte: RiferimentoPsc, pagina: number) {
@@ -42,7 +51,9 @@ export async function paginaOcrPsc(db: Db, fonte: RiferimentoPsc, pagina: number
   const { data, error } = await db.from("pos_ocr_pagine").select("pagina,metodo,testo")
     .eq("lettura_id", l.id).eq("pagina", pagina).maybeSingle();
   if (error) throw new Error("Pagina della lettura PSC non disponibile");
-  return data;
+  if (!data) return null;
+  const { testo, daGuardare } = senzaSegnoPagina(data.testo);
+  return { ...data, testo, ...(daGuardare ? { da_guardare: true } : {}) };
 }
 
 export async function preparaOcrPsc(db: Db, fonte: RiferimentoPsc, autore: string, riprova: boolean) {
@@ -70,14 +81,21 @@ export async function estrattiOcrPsc(db: Db, fonte: RiferimentoPsc, ambito: stri
   await verificaOriginalePsc(db, fonte);
   const parole = [...new Set([...(ambito.toLowerCase().match(/[\p{L}]{5,}/gu) ?? []), "prescrizioni", "interferenze", "evacuazione", "soccorsi"])].slice(0, 48);
   const stato = await riepilogoOcrPsc(db, fonte);
-  const { data, error } = await db.rpc("pos_ocr_estratti", { _id: l.id, _ricerca: parole.join(" | ") });
+  const [{ data, error }, bianche] = await Promise.all([
+    db.rpc("pos_ocr_estratti", { _id: l.id, _ricerca: parole.join(" | ") }),
+    db.from("pos_ocr_pagine").select("pagina").eq("lettura_id", l.id).eq("metodo", "blank").order("pagina"),
+  ]);
   if (error) throw new Error("Risultati OCR non disponibili");
   const pagine = (data as { pagina: number; metodo: string; testo: string }[]).map(p => ({
-    pagina: p.pagina, testo: p.testo, ...(p.metodo === "ocr" ? { metodo: "ocr" as const } : {}),
+    pagina: p.pagina, testo: senzaSegnoPagina(p.testo).testo, ...(p.metodo === "ocr" ? { metodo: "ocr" as const } : {}),
+    // L'archivio restituisce al massimo i primi 5.000 caratteri di ogni pagina.
+    ...(p.testo.length >= 5000 ? { tagliata: true as const } : {}),
   }));
   const limiti = l.stato === "pronta" ? "" : " Consulta la copertura e riprova sulle pagine mancanti.";
-  return { fonte: pagine.length ? { riferimento: fonte, pagine, letturaIntegrale: true } : null,
-    avviso: `Lettura PSC: ${stato?.esaminate ?? 0}/${stato?.totale ?? "?"} pagine esaminate, ${stato?.illeggibili.length ?? 0} illeggibili.${limiti}` };
+  const daGuardare = stato?.da_guardare?.length ? ` Disegni da guardare sull’originale: pagine ${intervalliPagine(stato.da_guardare)}.` : "";
+  return { fonte: pagine.length ? { riferimento: fonte, pagine, daArchivio: true, ...(l.pagine_totali ? { totale: l.pagine_totali } : {}),
+    bianche: ((bianche.data ?? []) as { pagina: number }[]).map(p => p.pagina) } : null,
+    avviso: `Lettura PSC: ${stato?.esaminate ?? 0}/${stato?.totale ?? "?"} pagine esaminate, ${stato?.illeggibili.length ?? 0} illeggibili.${daGuardare}${limiti}` };
 }
 
 async function verificaOriginalePsc(db: Db, fonte: RiferimentoPsc) {
@@ -177,8 +195,9 @@ export async function giroOcrPsc(db: Db, id: string | null, permesso: (utente: s
       return;
     }
     esito = await salva(risultato.coverage.pages_total, risultato.pages.map(p => {
-      const incompleta = p.text.length > 24000 || p.method === "unreadable" || (p.method === "ocr" && /\[illeggibile\]/i.test(p.text));
-      return { pagina: p.page, metodo: incompleta ? "unreadable" : p.method, testo: incompleta ? "" : p.text };
+      const segnata = p.method === "native" || p.method === "ocr" ? conSegnoPagina(p.text, p.daGuardare === true) : p.text;
+      const incompleta = segnata.length > 24000 || p.method === "unreadable" || (p.method === "ocr" && /\[illeggibile\]/i.test(p.text));
+      return { pagina: p.page, metodo: incompleta ? "unreadable" : p.method, testo: incompleta ? "" : segnata };
     }));
   } catch (e) {
     const ai = erroreAiPerUtente(e);

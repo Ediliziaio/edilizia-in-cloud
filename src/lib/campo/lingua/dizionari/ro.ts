@@ -62233,7 +62233,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "Deschiderea PSC-ului",
   "Impossibile aprire la pagina del PSC": "Pagina PSC-ului nu poate fi deschisă",
   "Lettura del PSC": "Citirea PSC-ului",
-  "Lettura integrale del PSC": "Citirea integrală a PSC-ului",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "Progresul citirii PSC",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} din {totale} pagini examinate · {lette} citite",
@@ -74934,5 +74933,14 @@ const dizionario: Dizionario = {
   "Registra la firma effettiva del datore di lavoro.": "Înregistrează semnătura efectivă a angajatorului.",
   "Completa ricezione ed esito dell’impresa affidataria.": "Completează primirea și rezultatul de la firma antreprenoare.",
   "Completa ricezione ed esito del CSE.": "Completează primirea și rezultatul de la CSE.",
+  "Lettura delle pagine del PSC": "Citirea paginilor din PSC",
+  "Lettura completa delle pagine del PSC": "Citirea completă a paginilor din PSC",
+  " · {n} da guardare sull’originale": " · {n} de văzut pe original",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "Unele pagini conțin mai ales un desen: textul citit nu este suficient. Deschide-le pe original.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "Această pagină conține mai ales un desen: uită-te la ea pe original.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "Pagini analizate: {usate}; neanalizate: {escluse}.",
+  "Analizzate le pagine {usate}.": "Pagini analizate: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "Analizate doar parțial: {parziali}.",
+  "Controlla queste pagine sull’originale.": "Verifică aceste pagini pe original.",
 };
 export default dizionario;
