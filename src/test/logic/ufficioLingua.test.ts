@@ -1417,6 +1417,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/generali/BadgeGerarchia.tsx",
     "src/components/orders/generali/CollegaCommesseDialog.tsx",
     "src/components/orders/generali/CommessaGeneraleDettaglio.tsx",
+    "src/components/orders/generali/GraficoUtileMensile.tsx",
     "src/components/orders/generali/ModificaGeneraleDialog.tsx",
     "src/components/orders/generali/PerLavorare.tsx",
     "src/components/orders/generali/PerPartire.tsx",

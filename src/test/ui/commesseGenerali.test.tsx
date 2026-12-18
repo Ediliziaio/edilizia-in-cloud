@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   riepilogo: null as RiepilogoGenerale | null,
   unita: undefined as undefined | { unita: { mq: number | null; divisaIl?: string }[] },
   piano: null as ReturnType<typeof calcolaPianoEconomico> | null,
+  fotografie: [] as { mese: string; ricaviPrevisti: number; costiPrevisti: number; ricaviStima: number; costiStima: number }[],
   mobile: false,
   contratto: undefined as undefined | { contratto: { importoBase: number; ribassoPct: number; oneriSicurezza: number }; atti: never[]; sal: { diContratto: boolean; stato: string; numero: number; cumulativo: number; netto: number; al: string | null }[] },
   canEditOrders: true,
@@ -40,6 +41,8 @@ vi.mock("@/hooks/useIvaPiano", () => ({
 }));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useGeneralePianoNumeri: () => ({ piano: m.piano, voci: [] as never[], inVista: m.piano ? { stato: "bozza" } : null }),
+  // Le fotografie di fine mese, per il grafico dell'utile in Panoramica.
+  useFotografieGenerale: () => ({ data: m.fotografie, isLoading: false, isError: false }),
   // Il confronto computo / business plan della scheda Progetto: qui nessuna versione del piano.
   useVersioniPiano: (): { data: [] } => ({ data: [] }),
   useVociPiano: (): { data: [] } => ({ data: [] }),
@@ -118,6 +121,7 @@ const IndirizzoAttuale = () => <output aria-label="Indirizzo attuale">{useLocati
 
 beforeEach(() => {
   m.piano = null;
+  m.fotografie = [];
   m.riepilogo = riepilogo();
   m.mobile = false;
   m.contratto = undefined;
@@ -196,6 +200,28 @@ describe("la pagina della commessa generale", () => {
     expect(screen.queryByText("Valore del contratto")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Dettaglio dei numeri|Importi per lavoro/ })).not.toBeInTheDocument();
     expect(screen.getAllByText("Avanzamento").length).toBeGreaterThan(0);
+  });
+
+  it("l'utile mese per mese sta in Panoramica, con la prima fotografia e la nota che cresce a fine mese", () => {
+    m.fotografie = [{ mese: "2026-11", ricaviPrevisti: 1000, costiPrevisti: 700, ricaviStima: 1000, costiStima: 760 }];
+    disegna();
+    const grafico = screen.getByRole("region", { name: "Utile mese per mese" });
+    expect(within(grafico).getByText("Stimato a nov 2026")).toBeVisible();
+    expect(within(grafico).getByText("240 €")).toBeVisible();
+    expect(within(grafico).getByText("−60 € sul previsto")).toBeVisible();
+    expect(within(grafico).getByText(/Il grafico cresce di un punto a fine mese/)).toBeVisible();
+    // In questa prova la scheda del piano è spenta: niente collegamento verso Andamento.
+    expect(within(grafico).queryByRole("button", { name: /Dettaglio in Andamento/ })).not.toBeInTheDocument();
+  });
+
+  it("chi non vede i margini non vede il grafico dell'utile, e senza storico non c'è un riquadro vuoto", () => {
+    disegna();
+    expect(screen.queryByRole("region", { name: "Utile mese per mese" })).not.toBeInTheDocument();
+    cleanup();
+    m.fotografie = [{ mese: "2026-11", ricaviPrevisti: 1000, costiPrevisti: 700, ricaviStima: 1000, costiStima: 760 }];
+    m.riepilogo = riepilogo({ importi: true, costi: true, margini: false });
+    disegna();
+    expect(screen.queryByRole("region", { name: "Utile mese per mese" })).not.toBeInTheDocument();
   });
 
   it("da telefono si legge soltanto: niente bottoni per creare, collegare o modificare", () => {

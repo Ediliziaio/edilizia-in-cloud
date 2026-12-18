@@ -37,6 +37,7 @@ import {
 } from "@/hooks/useGeneralePiano";
 import type { FotografiaPiano } from "@/lib/orders/generali/pianoLettura";
 import { asseEuro } from "@/lib/orders/generali/cassaLettura";
+import { scostamentoUtile, utilePrevisto, utileStimato } from "@/lib/orders/generali/utileMensile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -50,9 +51,9 @@ type Metrica = "margine" | "costi" | "capitale";
 function valoreFoto(f: FotografiaPiano, k: string): number | string | null {
   switch (k) {
     case "mese": return f.mese;
-    case "margine_previsto": return f.ricaviPrevisti - f.costiPrevisti;
-    case "margine_stimato": return f.ricaviStima - f.costiStima;
-    case "scostamento": return f.ricaviStima - f.costiStima - f.ricaviPrevisti + f.costiPrevisti;
+    case "margine_previsto": return utilePrevisto(f);
+    case "margine_stimato": return utileStimato(f);
+    case "scostamento": return scostamentoUtile(f);
     case "costi_registrati": return f.costiReali;
     case "capitale": return f.capitaleInvestito;
     default: return null;
@@ -104,13 +105,13 @@ export function Andamento({
     etichetta: nomeMese(f.mese),
     previsto:
       metrica === "margine"
-        ? f.ricaviPrevisti - f.costiPrevisti
+        ? utilePrevisto(f)
         : metrica === "costi"
           ? f.costiPrevisti
           : f.capitaleMassimoPrevisto,
     rilevato:
       metrica === "margine"
-        ? f.ricaviStima - f.costiStima
+        ? utileStimato(f)
         : metrica === "costi"
           ? f.costiStima
           : f.capitaleInvestito,
