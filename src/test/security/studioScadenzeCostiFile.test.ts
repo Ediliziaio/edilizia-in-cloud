@@ -14,7 +14,7 @@ const leggi = (f: string) => readFileSync(`docs/sql-proposte/${f}.sql`, "utf8");
 const primo = leggi("20291216190000_studio_contabilita_e_iva");
 const FUNZIONI = primo.slice(primo.indexOf("CREATE OR REPLACE FUNCTION private.studio_aziende_delegate"), primo.indexOf("-- 2. Contabilità generale"));
 const SECONDA = leggi("20291216200000_studio_prima_nota_e_importate");
-const SQL = leggi("20291216210000_studio_scadenze_costi_e_file");
+const SQL = leggi("20291216205000_studio_scadenze_costi_e_file");
 const controllo = (nome: string, righe: string) => `
   CREATE FUNCTION private.${nome}() RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public' AS $function$
   declare e record;p record;
