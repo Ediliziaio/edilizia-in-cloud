@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { planimetriaDaSopralluogo, rilievoDaElementi, stanzeDaAreeSopralluogo } from "../../../supabase/functions/planimetria-genera/daSopralluogo.ts";
 import { prospettiDelLocale } from "@/lib/planimetrie/prospettoInterno";
+import { misureDelLocale, valoriElementiDallaPianta } from "@/lib/bagni/catenaSopralluogo";
+import modello from "../fixtures/modelloSopralluogoBagno.json";
 
 const area = { id: "a1", name: "Bagno", area_data: { mq: 4.2, altezza_soffitto: 270 } };
 /** Il rilievo di un bagno 167 × 232 com'è compilato nel modello: porta su A, finestra a ribalta su C. */
@@ -61,5 +63,17 @@ describe("pianta dal «Rilievo del locale» compilato a mano (senza AI)", () => 
     const sotto = Math.min(...bagno.contorno.map(p => p.y)), sopra = Math.max(...anti.contorno.map(p => p.y));
     const alto = Math.max(...bagno.contorno.map(p => p.y)), basso = Math.min(...anti.contorno.map(p => p.y));
     expect(sopra <= sotto || basso >= alto).toBe(true);
+  });
+
+  it("andata e ritorno: la pianta compila il rilievo e dal rilievo rinasce la stessa pianta, finestra allo spigolo compresa", () => {
+    const vani = (doc: Parameters<typeof misureDelLocale>[0]) => { const st = doc.livelli[0].fatto; return prospettiDelLocale(st.locali[0], st).map(p => [p.parete.lettera, p.parete.lunghezza, p.aperture.map(a => [a.tipo, a.u1, a.u2, a.z1, a.z2])]); };
+    const prima = planimetriaDaSopralluogo(stanzeDaAreeSopralluogo([area], [rilievo(), rivestimenti]), null).planimetria;
+    const valori: Record<string, Record<string, unknown>> = {};
+    for (const v of valoriElementiDallaPianta(misureDelLocale(prima)!, (modello as never as { element_types: Parameters<typeof valoriElementiDallaPianta>[1] }).element_types)) (valori[v.elemento] ??= {})[v.key] = v.valore;
+    // La finestra a filo dello spigolo: zero è una misura, non un campo vuoto.
+    expect(valori.rilievo_locale).toMatchObject({ parete_a_lunghezza: 167, parete_b_lunghezza: 232, porta_distanza_spigolo: 11.5, fin_parete: "C", fin_distanza_spigolo: 0 });
+    const dopo = planimetriaDaSopralluogo(stanzeDaAreeSopralluogo([area], Object.entries(valori).map(([element_type, values]) => ({ area_id: "a1", element_type, values }))), null);
+    expect(vani(dopo.planimetria)).toEqual(vani(prima));
+    expect(dopo.generazione.avvisi.join(" ")).not.toMatch(/al centro/);
   });
 });

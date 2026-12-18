@@ -310,11 +310,12 @@ export function valoriElementiDallaPianta(misure: MisureBagno, tipi: ReadonlyArr
     return null;
   };
   const out: ValoreElemento[] = [];
-  const metti = (preferito: string, key: string, valore: (campo: FieldDefinition) => unknown, stimato: boolean) => {
+  const metti = (preferito: string, key: string, valore: (campo: FieldDefinition) => unknown, stimato: boolean, ancheZero = false) => {
     const trovato = trova(key, preferito);
     if (!trovato) return;
     const v = valore(trovato.campo);
-    if (v === null || v === undefined || v === "" || (typeof v === "number" && !(Number.isFinite(v) && v > 0))) return;
+    if (v === null || v === undefined || v === "" || (typeof v === "number" && !(Number.isFinite(v) && (v > 0 || (ancheZero && v === 0))))) return;
+    // Zero vale solo per le distanze: un vano attaccato allo spigolo è una misura, non un campo vuoto.
     // Una scelta fuori dalle opzioni del modello (parete «E» dove ci sono solo A–D) non si scrive.
     const opzioni = trovato.campo.options;
     if (opzioni?.length && typeof v === "string" && !opzioni.some((o) => o.value === v)) return;
@@ -334,7 +335,7 @@ export function valoriElementiDallaPianta(misure: MisureBagno, tipi: ReadonlyArr
     metti(ELEMENTO_RILIEVO, "porta_larghezza", (c) => nellUnitaFine(porta.larghezzaCm, c), porta.stimata);
     metti(ELEMENTO_RILIEVO, "porta_altezza", (c) => nellUnitaFine(porta.altezzaCm, c), porta.stimata);
     // La distanza vale solo se la porta sta davvero sulla parete A: è da lì che il modello la misura.
-    if (porta.parete === "A" && porta.distanzaSpigoloCm !== undefined) metti(ELEMENTO_RILIEVO, "porta_distanza_spigolo", (c) => nellUnitaFine(porta.distanzaSpigoloCm!, c), porta.stimata);
+    if (porta.parete === "A" && porta.distanzaSpigoloCm !== undefined) metti(ELEMENTO_RILIEVO, "porta_distanza_spigolo", (c) => nellUnitaFine(porta.distanzaSpigoloCm!, c), porta.stimata, true);
   }
   const finestra = misure.aperture.filter((a) => a.tipo === "finestra" || a.tipo === "portafinestra").sort((a, b) => b.larghezzaCm - a.larghezzaCm)[0];
   if (finestra) {
@@ -343,7 +344,8 @@ export function valoriElementiDallaPianta(misure: MisureBagno, tipi: ReadonlyArr
     metti(ELEMENTO_RILIEVO, "fin_larghezza", (c) => nellUnitaFine(finestra.larghezzaCm, c), finestra.stimata);
     metti(ELEMENTO_RILIEVO, "fin_altezza", (c) => nellUnitaFine(finestra.altezzaCm, c), finestra.stimata);
     metti(ELEMENTO_RILIEVO, "fin_altezza_davanzale", (c) => nellUnitaFine(finestra.davanzaleCm, c), finestra.stimata);
-    if (finestra.parete && finestra.distanzaSpigoloCm !== undefined) metti(ELEMENTO_RILIEVO, "fin_distanza_spigolo", (c) => nellUnitaFine(finestra.distanzaSpigoloCm!, c), finestra.stimata);
+    // Su una parete oltre la D (locale irregolare) il modello non ha dove dire quale: la distanza da sola ingannerebbe.
+    if (finestra.parete && "ABCD".includes(finestra.parete) && finestra.distanzaSpigoloCm !== undefined) metti(ELEMENTO_RILIEVO, "fin_distanza_spigolo", (c) => nellUnitaFine(finestra.distanzaSpigoloCm!, c), finestra.stimata, true);
   }
 
   // Rivestimenti: il pavimento è la superficie; le pareti sono perimetro × altezza, tolte porte e finestre.
