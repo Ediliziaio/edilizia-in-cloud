@@ -1084,9 +1084,9 @@ export default function FattureRicevutePage() {
       </Select>
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0 space-y-1"><span className="text-xs text-muted-foreground">{tr("Dal")}</span>
-          <CampoDataFiltro aria-label={tr("Dal")} valore={periodoDal} onCambia={(v) => { setSelezionate(new Set()); filtriUrl.impostaPiu({ dal: v, mese: "" }); }} /></label>
+          <CampoDataFiltro aria-label={tr("Dal")} valore={periodoDal} onCambia={(v) => filtriUrl.impostaPiu({ dal: v, mese: "" })} /></label>
         <label className="min-w-0 space-y-1"><span className="text-xs text-muted-foreground">{tr("Al")}</span>
-          <CampoDataFiltro aria-label={tr("Al")} valore={periodoAl} onCambia={(v) => { setSelezionate(new Set()); filtriUrl.impostaPiu({ al: v, mese: "" }); }} /></label>
+          <CampoDataFiltro aria-label={tr("Al")} valore={periodoAl} onCambia={(v) => filtriUrl.impostaPiu({ al: v, mese: "" })} /></label>
       </div>
       {periodoAttivo && <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => filtriUrl.impostaPiu({ dal: "", al: "" })}>{tr("Togli il periodo")}</Button>}
     </div>
