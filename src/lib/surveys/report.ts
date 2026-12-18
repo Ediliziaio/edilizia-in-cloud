@@ -5,6 +5,7 @@ import type {
   SurveyMediaRow,
 } from "@/types/surveys";
 import { isVisible } from "@/components/surveys/engine/evalConditions";
+import { descriviPuntoParete, leggiPuntiParete } from "./puntiParete";
 import { energyIssues } from "./energySurvey";
 import { energyGeometryIssues } from "./energyDrawing";
 import {
@@ -93,6 +94,8 @@ export function formatSurveyValue(
 ): string {
   if (!hasSurveyValue(value)) return "Non indicato";
   if (field.type === "date") return dateSurvey(String(value));
+  if (field.type === "wall_points")
+    return leggiPuntiParete(value).map((p) => descriviPuntoParete(field, p)).join("; ") || "Non indicato";
   const label = (v: unknown) =>
     field.options?.find((o) => o.value === String(v))?.label ?? textValue(v);
   const result = Array.isArray(value)

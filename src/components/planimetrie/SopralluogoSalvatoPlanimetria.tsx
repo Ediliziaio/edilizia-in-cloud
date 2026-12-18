@@ -8,7 +8,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSurveyDetail } from "@/hooks/useSurveyDetail";
 import { listMySurveys, listSurveysByOrder } from "@/lib/api/surveys";
-import { ambientiDaAppunti, ambientiDaAreeSalvate, type AmbienteGuida } from "@/lib/planimetrie/avvioGuidato";
+import { ambientiDaAppunti, ambientiDaAreeSalvate, pianteLetteDelleAree, type AmbienteGuida } from "@/lib/planimetrie/avvioGuidato";
+import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
+import { Link } from "react-router-dom";
 import { MIME_DOCUMENTO_PIANTA, mimeDocumento } from "@/lib/planimetrie/documentoImmagine";
 import type { SurveyMediaRow } from "@/types/surveys";
 import { RiepilogoAmbienti } from "./ChatAvvioPlanimetria";
@@ -48,6 +50,7 @@ export function SopralluogoSalvatoPlanimetria({ companyId, orderId, iniziale, on
     ...attivo.areas.flatMap((area) => [area.notes, area.audio_transcription].filter(Boolean).map((v) => `${area.name} · ${v}`))].filter(Boolean).join("\n") : "";
   const definizioneAree = attivo?.template.schema.area_definition;
   const ambientiRegistrati = attivo && definizioneAree ? ambientiDaAreeSalvate(attivo.areas, definizioneAree.fields ?? [], definizioneAree.label) : [];
+  const pianteLette = attivo ? pianteLetteDelleAree(attivo.areas) : [];
   const presenti = new Set(ambientiRegistrati.map((a) => a.nome.toLocaleLowerCase("it-IT")));
   const ambienti = [...ambientiRegistrati, ...ambientiDaAppunti(note).filter((a) => !presenti.has(a.nome.toLocaleLowerCase("it-IT")))];
   const media = (attivo?.media ?? [])
@@ -115,6 +118,10 @@ export function SopralluogoSalvatoPlanimetria({ companyId, orderId, iniziale, on
             {media.map((m, i) => <option key={m.id} value={m.id}>{m.checklist_label || m.filename || t("Allegato {i}", { i: i + 1 })}</option>)}
           </UniformSelect>
         </div>}
+        {pianteLette.length > 0 && <p className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-950">
+          {t("Pianta già letta dallo schizzo:")}
+          {pianteLette.map((p) => <Button key={p.areaId} asChild size="sm" variant="outline" className="h-8"><Link to={percorsiPlanimetrie.modifica(p.planimetriaId)}>{p.nome}</Link></Button>)}
+        </p>}
         <div className="flex flex-wrap gap-2 border-t pt-3">
           {ambienti.length > 0 && <Button type="button" disabled={occupato} onClick={() => void apri(false)}>{t("Apri bozza del sopralluogo")}</Button>}
           {scelto && <Button type="button" variant={ambienti.length ? "outline" : "default"} disabled={occupato} onClick={() => void apri(true)}><FileImage className="mr-2 h-4 w-4" />{t("Prepara lo schizzo")}</Button>}

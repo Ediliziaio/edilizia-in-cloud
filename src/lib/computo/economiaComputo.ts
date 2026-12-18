@@ -66,16 +66,41 @@ const EVENTI_DAL_MODELLO: Record<string, MomentoRata> = {
   firma_contratto: "firma_contratto", accettazione_preventivo: "firma_contratto",
   merce_magazzino: "merce_magazzino", consegna_cantiere: "merce_magazzino",
   inizio_lavori: "inizio_lavori", data_posa: "inizio_lavori",
-  sal_numero: "sal_numero", fine_lavori: "fine_lavori",
+  sal_numero: "sal_numero", sal_percentuale: "sal_percentuale", fase_completata: "fase_completata",
+  fine_lavori: "fine_lavori", collaudo: "collaudo",
   fattura_acconto: "firma_contratto", fattura_saldo: "fine_lavori", data_fissa: "fine_lavori",
 };
 
-/** Un modello di pagamento dell'azienda diventa le rate di questo preventivo (copiate, non collegate). */
-export function rateDaModelloPagamento(righe: readonly { nome: string; percent: number; evento: string; numero?: number | null }[]): Rata[] {
-  return righe.slice(0, 24).map(r => {
+const testoNumero = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+
+/**
+ * Un modello di pagamento dell'azienda diventa le rate di questo preventivo (copiate, non collegate).
+ * Dal 18/12/2026 il modello dice anche importi fissi, rate a misura, «al X% dei lavori», le fasi e il
+ * collaudo: arrivano interi. Il saldo «il resto» diventa la percentuale che manca alle rate in
+ * percentuale; se ci sono importi fissi e si conosce il totale del cliente, conta anche quelli.
+ */
+export function rateDaModelloPagamento(
+  righe: readonly { nome: string; percent: number; evento: string; numero?: number | null;
+    base?: string; importo?: number | null; soglia?: number | null; fase?: string | null }[],
+  totaleCliente: number | null = null,
+): Rata[] {
+  const scelte = righe.slice(0, 24);
+  const percentuali = scelte.reduce((s, r) => s + ((r.base ?? "percentuale") === "percentuale" ? Number(r.percent) || 0 : 0), 0);
+  const importi = scelte.reduce((s, r) => s + (r.base === "importo" ? Number(r.importo) || 0 : 0), 0);
+  const quotaImporti = importi > 0 && totaleCliente ? importi / totaleCliente * 100 : 0;
+  return scelte.map(r => {
     const evento = EVENTI_DAL_MODELLO[r.evento] ?? "fine_lavori";
-    return rata(r.nome || "Rata", String(Math.round((Number(r.percent) || 0) * 100) / 100).replace(".", ","), evento,
-      evento === "sal_numero" ? { numero: r.numero ?? null } : {});
+    const momento: Partial<Rata> =
+      evento === "sal_numero" ? { numero: r.numero ?? null }
+      : evento === "sal_percentuale" ? { soglia: r.soglia ?? null }
+      : evento === "fase_completata" ? { fasi: r.fase?.trim() ? [r.fase.trim()] : [] }
+      : {};
+    switch (r.base) {
+      case "importo": return rata(r.nome || "Rata", "", evento, { ...momento, base: "importo", importo: testoNumero(Number(r.importo) || 0) });
+      case "misura": return rata(r.nome || "Rata", "", evento, { ...momento, base: "avanzamento" });
+      case "resto": return rata(r.nome || "Saldo", testoNumero(Math.max(0, 100 - percentuali - quotaImporti)), evento, momento);
+      default: return rata(r.nome || "Rata", testoNumero(Number(r.percent) || 0), evento, momento);
+    }
   });
 }
 

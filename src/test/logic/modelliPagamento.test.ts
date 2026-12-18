@@ -38,7 +38,9 @@ describe("i modelli di partenza", () => {
   });
   it("«stato commessa» non è un evento da modello", () => {
     expect(EVENTI_MODELLO).not.toContain("stato_commessa");
-    expect(EVENTI_MODELLO).toHaveLength(11);
+    // Dal 18/12/2026 il modello salva soglia e fase: ci sono anche «al X% dei lavori», la fase e il collaudo.
+    expect(EVENTI_MODELLO).toHaveLength(14);
+    expect(EVENTI_MODELLO).toEqual(expect.arrayContaining(["sal_percentuale", "fase_completata", "collaudo"]));
   });
   it("un modello di partenza ha id «partenza:<chiave>»", () => {
     const m = modelloPagamentoDiPartenza(MODELLI_PAGAMENTO_DI_PARTENZA[0]);
@@ -88,8 +90,8 @@ describe("assemblaModelliPagamento", () => {
     expect(m.map((x) => x.id)).toEqual(["m1", "m2"]);
     expect(m[0].descrizione).toBe("uno");
     expect(m[0].righe).toEqual([
-      { nome: "Acconto", percent: 30, tipo: "deposit", evento: "firma_contratto", numero: null, preavviso: 3 },
-      { nome: "Saldo", percent: 70, tipo: "balance", evento: "fine_lavori", numero: null, preavviso: 7 },
+      { nome: "Acconto", percent: 30, base: "percentuale", importo: null, soglia: null, fase: null, tipo: "deposit", evento: "firma_contratto", numero: null, preavviso: 3 },
+      { nome: "Saldo", percent: 70, base: "percentuale", importo: null, soglia: null, fase: null, tipo: "balance", evento: "fine_lavori", numero: null, preavviso: 7 },
     ]);
     expect(m[1].righe).toEqual([]);
     expect(m[1].descrizione).toBe("");
@@ -193,8 +195,8 @@ describe("validaBozzaPagamento", () => {
     expect(esito.ok && esito.payload).toEqual({
       id: "m1", nome: "Mio", descrizione: null,
       righe: [
-        { nome: "Acconto", percent: 30, tipo: "deposit", evento: "firma_contratto", numero: null, preavviso: 7 },
-        { nome: "Saldo", percent: 70, tipo: "balance", evento: "fine_lavori", numero: null, preavviso: 7 },
+        { nome: "Acconto", percent: 30, base: "percentuale", importo: null, soglia: null, fase: null, tipo: "deposit", evento: "firma_contratto", numero: null, preavviso: 7 },
+        { nome: "Saldo", percent: 70, base: "percentuale", importo: null, soglia: null, fase: null, tipo: "balance", evento: "fine_lavori", numero: null, preavviso: 7 },
       ],
     });
   });
@@ -341,5 +343,90 @@ describe("rataPerServer", () => {
   });
   it("non manda la percentuale (è solo del modulo di nuova commessa)", () => {
     expect(rataPerServer({ position: 0, label: "A", type: "deposit", amount: 10, is_paid: false, percent: 30 })).not.toHaveProperty("percent");
+  });
+});
+
+// ── 18/12/2026: importi liberi e tutti i momenti del SAL ──────────────────────
+const conBase = (r: RataModello, extra: Partial<RataModello>): RataModello => ({ ...r, ...extra });
+/** Il modello che l'impresa a misura voleva: 5.000 € alla firma, due SAL a misura, 10% alla fase, saldo 10% al collaudo. */
+const aMisura: Pick<ModelloPagamento, "righe"> = {
+  righe: [
+    conBase(rata("Acconto", 0, "deposit", "firma_contratto"), { base: "importo", importo: 5000 }),
+    conBase(rata("SAL 1", 0, "deposit", "sal_numero", 1), { base: "misura" }),
+    conBase(rata("Al 50%", 0, "deposit", "sal_percentuale"), { base: "misura", soglia: 50 }),
+    conBase(rata("Strutture", 10, "deposit", "fase_completata"), { fase: "Strutture" }),
+    conBase(rata("Saldo", 10, "balance", "collaudo"), {}),
+  ],
+};
+
+describe("modelli con importi, rate a misura e il resto", () => {
+  it("si leggono dalle colonne nuove, e senza le colonne restano in percentuale", () => {
+    const [m] = assemblaModelliPagamento(
+      [{ id: "m", name: "A", hint: null, position: 0 }],
+      [
+        { id: "a", template_id: "m", position: 0, label: "Acconto", type: "deposit", percent: null, base: "importo", importo: "5000.00", trigger_evento: "firma_contratto", trigger_numero: null, giorni_preavviso: 7 },
+        { id: "b", template_id: "m", position: 1, label: "Al 30%", type: "deposit", percent: null, base: "misura", trigger_soglia: "30.00", trigger_evento: "sal_percentuale", trigger_numero: null, giorni_preavviso: 7 },
+        { id: "c", template_id: "m", position: 2, label: "Saldo", type: "balance", percent: null, base: "resto", trigger_fase: "Finiture", trigger_evento: "fase_completata", trigger_numero: null, giorni_preavviso: 7 },
+      ],
+    );
+    expect(m.righe.map((r) => [r.base, r.importo, r.soglia, r.fase])).toEqual([
+      ["importo", 5000, null, null], ["misura", null, 30, null], ["resto", null, null, "Finiture"],
+    ]);
+  });
+
+  it("si leggono in italiano", () => {
+    expect(riepilogoModello(aMisura.righe)).toBe(
+      "5.000 € alla firma del contratto · a misura al SAL n. 1 · a misura al 50% dei lavori · 10% a completamento di: Strutture · 10% al collaudo",
+    );
+    expect(quandoRata("sal_percentuale", null, 30)).toBe("al 30% dei lavori");
+    expect(quandoRata("sal_percentuale", null, null)).toBe("al raggiungimento della percentuale di lavori");
+  });
+
+  it("le rate a misura si dividono quello che le fisse lasciano, al centesimo, e restano da misurare", () => {
+    const rate = rateDaModello(aMisura, 100001.01);
+    expect(rate.map((r) => r.amount)).toEqual([5000, 37500.41, 37500.4, 10000.1, 10000.1]);
+    expect(rate.map((r) => r.importo_da_misurare)).toEqual([false, true, true, false, false]);
+    expect(rate[2]).toMatchObject({ trigger_evento: "sal_percentuale", trigger_soglia: 50 });
+    expect(rate[3]).toMatchObject({ trigger_evento: "fase_completata", trigger_fase: "Strutture" });
+    expect(rate.map((r) => r.percent)).toEqual([null, null, null, 10, 10]);
+  });
+
+  it("il saldo «il resto» chiude al totale, e non va sotto zero", () => {
+    const m = { righe: [conBase(rata("Acconto", 0, "deposit", "firma_contratto"), { base: "importo", importo: 3000 }), conBase(rata("Saldo", 0, "balance", "fine_lavori"), { base: "resto" })] };
+    expect(rateDaModello(m, 10000).map((r) => r.amount)).toEqual([3000, 7000]);
+    expect(rateDaModello(m, 2000).map((r) => r.amount)).toEqual([3000, 0]);
+  });
+
+  it("le regole del piano: misura e resto insieme no, le percentuali con le rate a misura lasciano qualcosa", () => {
+    const ok = (righe: RataModello[]): BozzaModelloPagamento => ({ id: null, nome: "X", descrizione: "", righe });
+    expect(validaBozzaPagamento(ok(aMisura.righe)).ok).toBe(true);
+    const misuraEResto = [conBase(rata("SAL", 0, "deposit", "sal_numero", 1), { base: "misura" }), conBase(rata("Saldo", 0, "balance", "fine_lavori"), { base: "resto" })];
+    expect(validaBozzaPagamento(ok(misuraEResto))).toMatchObject({ ok: false, errore: expect.stringContaining("«il resto»") });
+    const tuttoFisso = [rata("A", 90, "deposit", "firma_contratto"), conBase(rata("SAL", 0, "deposit", "sal_numero", 1), { base: "misura" }), rata("S", 10, "balance", "fine_lavori")];
+    expect(validaBozzaPagamento(ok(tuttoFisso))).toMatchObject({ ok: false, errore: expect.stringContaining("non resta niente") });
+    const misuraSenzaSal = [conBase(rata("A", 0, "deposit", "firma_contratto"), { base: "misura" }), rata("S", 50, "balance", "fine_lavori")];
+    expect(validaBozzaPagamento(ok(misuraSenzaSal))).toMatchObject({ ok: false, errore: expect.stringContaining("a misura") });
+    const sogliaMancante = [conBase(rata("A", 50, "deposit", "sal_percentuale"), { soglia: null }), rata("S", 50, "balance", "fine_lavori")];
+    expect(validaBozzaPagamento(ok(sogliaMancante))).toMatchObject({ ok: false, errore: expect.stringContaining("percentuale di lavori") });
+    const faseMancante = [conBase(rata("A", 50, "deposit", "fase_completata"), { fase: "  " }), rata("S", 50, "balance", "fine_lavori")];
+    expect(validaBozzaPagamento(ok(faseMancante))).toMatchObject({ ok: false, errore: expect.stringContaining("quale fase") });
+    const importoZero = [conBase(rata("A", 0, "deposit", "firma_contratto"), { base: "importo", importo: 0 }), conBase(rata("S", 0, "balance", "fine_lavori"), { base: "resto" })];
+    expect(validaBozzaPagamento(ok(importoZero))).toMatchObject({ ok: false, errore: "Scrivi l'importo della rata 1, in euro." });
+  });
+
+  it("«il resto» su una rata che non è il saldo torna in percentuale", () => {
+    const r = normalizzaTipi([conBase(rata("A", 10, "deposit", "firma_contratto"), { base: "resto" }), rata("S", 90, "balance", "fine_lavori")]);
+    expect(r[0]).toMatchObject({ base: "percentuale", percent: 0 });
+  });
+
+  it("«Metti il resto» con importi fissi fa del saldo «il resto»", () => {
+    const righe = [conBase(rata("A", 0, "deposit", "firma_contratto"), { base: "importo", importo: 1000 }), rata("S", 20, "balance", "fine_lavori")];
+    expect(mettiIlResto(righe)[1]).toMatchObject({ base: "resto", percent: 0, importo: null });
+  });
+
+  it("cambia il totale nella nuova commessa: le rate a misura ridividono quello che resta", () => {
+    const rate = ricalcolaRatePercentuali(rateDaModello(aMisura, 0), 50000);
+    // 5.000 fissi + 10% (5.000) + saldo 10% (5.000): ai due SAL restano 35.000.
+    expect(rate.map((r) => r.amount)).toEqual([5000, 17500, 17500, 5000, 0]);
   });
 });

@@ -1,3 +1,12 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
+import {
+  FileUp,
+  FileCheck2,
+  ClipboardList,
+  Landmark,
+  BookOpen,
+  ListChecks,
+} from "lucide-react";
 import { ScartoPaghe } from "./BusteSospese";
 import { ControlloStipendi } from "./ControlloStipendi";
 import { lazy, Suspense, useState } from "react";
@@ -90,6 +99,10 @@ export function PrimaNotaMese({
 }) {
   const client = useQueryClient();
   const [vista, V] = useState("Scrittura");
+
+  const [panel, showPanel] = useState("Esito");
+  const [filename, setFilename] = useState("");
+  const [soloMancanti, filtra] = useState(false);
   const [fonte, F] = useState("");
   const [msg, M] = useState("");
   const [busy, B] = useState(false);
@@ -333,7 +346,7 @@ export function PrimaNotaMese({
   return (
     <fieldset
       disabled={busy}
-      className="space-y-4 rounded-xl border p-4 text-sm"
+      className="min-w-0 space-y-3 rounded-xl border p-3 text-sm"
     >
       <header className="flex flex-wrap justify-between items-center gap-2">
         <h2 className="text-lg font-semibold">
@@ -352,27 +365,29 @@ export function PrimaNotaMese({
           {s.solaLettura ? " · Sola lettura" : ""}
         </span>
       </header>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {[
-          ["Netto cedolini", euro(s.netti)],
-          [
-            s.versione.id ? "Scrittura n. " + s.numero : "Prima nota",
-            s.versione.id ? formatCurrency(s.esistente) : "Da registrare",
-          ],
-          [
-            "Pagato in scadenzario",
-            s.diagnosi ? formatCurrency(s.diagnosi.pagato) : "Da verificare",
-          ],
-        ].map(([label, val]) => (
-          <div
-            key={label}
-            className="rounded-lg bg-slate-50 p-3 text-slate-900"
-          >
-            <div className="text-xs text-slate-600">{label}</div>
-            <b className="text-lg tabular-nums">{val}</b>
-          </div>
-        ))}
-      </div>
+      {vista !== "Confronto PDF" && (
+        <div className="grid gap-2 sm:grid-cols-3">
+          {[
+            ["Netto cedolini", euro(s.netti)],
+            [
+              s.versione.id ? "Scrittura n. " + s.numero : "Prima nota",
+              s.versione.id ? formatCurrency(s.esistente) : "Da registrare",
+            ],
+            [
+              "Pagato in scadenzario",
+              s.diagnosi ? formatCurrency(s.diagnosi.pagato) : "Da verificare",
+            ],
+          ].map(([label, val]) => (
+            <div
+              key={label}
+              className="rounded-lg bg-slate-50 p-3 text-slate-900"
+            >
+              <div className="text-xs text-slate-600">{label}</div>
+              <b className="text-lg tabular-nums">{val}</b>
+            </div>
+          ))}
+        </div>
+      )}{" "}
       <nav
         aria-label="Dettagli paghe"
         className="flex overflow-x-auto border-b"
@@ -423,7 +438,7 @@ export function PrimaNotaMese({
                 gli originali sono riservati all’amministratore aziendale.
               </p>
             )}
-            <select
+            <UniformSelect
               disabled={s.solaLettura}
               className={field}
               aria-label="Fonte contabile"
@@ -436,7 +451,7 @@ export function PrimaNotaMese({
               <option value="cedolini">Automatica dai cedolini</option>
               <option value="consulente">Prima nota del consulente</option>
               <option value="archivio">Solo archivio</option>
-            </select>
+            </UniformSelect>
             {changed && (
               <button
                 type="button"
@@ -594,9 +609,7 @@ export function PrimaNotaMese({
               : "Nessuna scrittura registrata per il mese."}
           </p>
         ))}
-      {(vista === "Confronto PDF" ||
-        vista === "Scadenze e banca" ||
-        vista === "Scrittura") && (
+      {(vista === "Scadenze e banca" || vista === "Scrittura") && (
         <ScartoPaghe
           company={company}
           anno={anno}
@@ -608,32 +621,22 @@ export function PrimaNotaMese({
       )}
       {vista === "Confronto PDF" && !changed && (
         <>
-          <div className="rounded-lg bg-blue-50 text-blue-950 p-3 space-y-1">
-            <strong>Importa la prima nota mensile del consulente</strong>
-            <p>
-              Usa il PDF STPRIM generale completo del mese. Il caricamento apre
-              solo una simulazione. Un riepilogo libero Dare/Avere non è un file
-              STPRIM.
-            </p>
-            {!attivo && (
-              <p>
-                {s.solaLettura
-                  ? "Assistenza in sola lettura."
-                  : "Per registrare serve la fonte Consulente. Prima confronta gli importi."}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <label>
-              Prima nota PDF (STPRIM){" "}
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="inline-flex cursor-pointer items-center rounded-md bg-blue-600 px-3 h-9 text-white gap-2 focus-within:ring-2 focus-within:ring-offset-2">
+              <FileUp size={16} />
+              {file ? "Cambia PDF" : "Importa PDF"}
               <input
                 type="file"
-                className="block mt-1 max-w-full file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-blue-700 file:mr-2"
+                className="sr-only"
+                aria-label="Prima nota PDF (STPRIM)"
                 accept=".pdf"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
                   if (f) {
+                    setFilename(f.name);
+                    showPanel("Esito");
+                    filtra(false);
                     D(null);
                     S({});
                     void run(() => read(f));
@@ -641,61 +644,191 @@ export function PrimaNotaMese({
                 }}
               />
             </label>
-            <select
-              aria-label="Versamento F24"
-              className={field}
-              value={id}
-              onChange={(e) => {
-                reset();
-                A(e.target.value);
-              }}
+
+            <span
+              className="min-w-0 flex-1 truncate text-sm"
+              title={file ? filename : undefined}
             >
-              <option value="">Seleziona F24</option>
-              {valid.map((v) => (
-                <option key={v.id} value={v.id}>
-                  F24 · {formatCurrency(v.saldo)} · {v.id.slice(0, 6)}
+              {file
+                ? filename || "Prospetto salvato"
+                : "STPRIM generale · max 10 MB"}
+            </span>
+            <div className="w-full sm:w-56">
+              <UniformSelect
+                aria-label="Versamento F24"
+                className="h-9 w-full"
+                disabled={busy || !valid.length}
+                value={id}
+                onChange={(e) => {
+                  reset();
+                  showPanel("Esito");
+                  A(e.target.value);
+                }}
+              >
+                <option value="">
+                  {valid.length ? "Senza F24" : "F24 non disponibile"}
                 </option>
-              ))}
-            </select>
+                {valid.map((v, i) => (
+                  <option key={v.id} value={v.id}>
+                    F24 {valid.length > 1 ? "n. " + (i + 1) : ""} ·{" "}
+                    {formatCurrency(v.saldo)}
+                  </option>
+                ))}
+              </UniformSelect>
+            </div>
           </div>
+          {!file && (
+            <p className="text-sm text-muted-foreground">
+              Seleziona il PDF mensile completo del consulente per simulare il
+              confronto senza registrare movimenti.
+            </p>
+          )}
           {pre.isFetching && <p>Controllo del prospetto…</p>}
           {file && p && (
             <>
-              <section className="rounded-lg border p-3 space-y-2">
-                <strong>Effetti della conferma · simulazione</strong>
-                <p>
-                  {s.versione.id
-                    ? "Una sostituzione storna la scrittura n. " +
-                      s.numero +
-                      " e registra il prospetto. La vecchia scrittura resta nello storico."
-                    : "La prima conferma crea la scrittura del mese."}{" "}
-                  Lo stesso PDF già registrato con gli stessi conti non aggiunge
-                  una seconda scrittura attiva.
-                </p>
-                <p>
-                  Scadenzario invariato ·{" "}
-                  {s.diagnosi
-                    ? s.diagnosi.totale -
-                      s.diagnosi.mancanti +
-                      " scadenze stipendiali collegate. "
-                    : ""}
-                  Il PDF non genera stipendi, F24 o pagamenti. Eventuali
-                  scadenze mancanti vanno verificate separatamente.
-                </p>
-                <button
-                  type="button"
-                  className="text-primary underline"
-                  onClick={() => V("Scadenze e banca")}
-                >
-                  Controlla scadenze e pagamenti
-                </button>
-                <details className="border-t pt-2">
-                  <summary className="cursor-pointer font-medium">
-                    Impatto sui mastrini ·{" "}
-                    {missing
-                      ? missing + " voci da assegnare"
-                      : "confronto per conto"}
-                  </summary>
+              <div className="grid grid-cols-3 divide-x rounded-lg border bg-slate-50 text-slate-900">
+                {[
+                  ["Netto del PDF", file.nota.netto],
+                  ["Netto dei cedolini", s.netti],
+                  ["Differenza da verificare", p.scarto],
+                ].map(([label, val]) => (
+                  <div
+                    key={label}
+                    className={
+                      "px-2 py-2 sm:px-4 " +
+                      (label === "Differenza da verificare" && p.scarto
+                        ? "bg-orange-50 text-orange-900"
+                        : "")
+                    }
+                  >
+                    <div className="text-xs">{label}</div>
+                    <b className="tabular-nums text-xs sm:text-lg">
+                      {euro(Number(val))}
+                    </b>
+                  </div>
+                ))}
+              </div>
+              <div
+                className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1"
+                role="group"
+                aria-label="Analisi del prospetto"
+              >
+                {[
+                  { title: "Esito", icon: ClipboardList, n: p.blocchi?.length },
+                  { title: "Conti", icon: BookOpen, n: missing },
+                  { title: "Mastrini", icon: Landmark },
+                  { title: "F24", icon: FileCheck2 },
+                  ...(attivo
+                    ? [{ title: "Conferma", icon: ListChecks, n: 0 }]
+                    : []),
+                ].map(({ title, icon: Icon, n }) => (
+                  <button
+                    type="button"
+                    key={title}
+                    aria-pressed={panel === title}
+                    onClick={() => showPanel(title)}
+                    className={
+                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium " +
+                      (panel === title
+                        ? "bg-background shadow-sm text-primary"
+                        : "text-muted-foreground hover:bg-background/70")
+                    }
+                  >
+                    <Icon size={15} />
+                    {title}
+                    {!!n && (
+                      <span className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900">
+                        {n}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {panel === "Esito" && (
+                <>
+                  <ScartoPaghe
+                    company={company}
+                    anno={anno}
+                    mese={mese}
+                    netti={s.netti}
+                    diagnosi={s.diagnosi}
+                    pdf={file?.nota.netto}
+                  />
+
+                  <div className="grid gap-3 lg:grid-cols-[3fr_2fr]">
+                    <div className="space-y-2 rounded-lg border p-3">
+                      <strong>
+                        {p.blocchi?.length
+                          ? "Verifiche necessarie prima di registrare il PDF"
+                          : "Controlli del mese"}
+                      </strong>
+                      {p.blocchi?.map((b) => (
+                        <p
+                          key={b}
+                          className="border-l-2 border-orange-400 pl-3 text-orange-900"
+                        >
+                          {b}
+                        </p>
+                      ))}
+
+                      {missing > 0 && (
+                        <button
+                          type="button"
+                          className="font-medium text-primary"
+                          onClick={() => {
+                            filtra(true);
+                            showPanel("Conti");
+                          }}
+                        >
+                          Assegna i conti mancanti ({missing})
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-2 rounded-lg border p-3">
+                      <strong>Effetti della conferma</strong>
+                      <p>
+                        {s.versione.id
+                          ? "Storno della scrittura n. " +
+                            s.numero +
+                            " e sostituzione con il prospetto."
+                          : "Nuova scrittura del mese."}
+                      </p>
+                      <p>Scadenze e pagamenti invariati.</p>
+                      <button
+                        type="button"
+                        className="text-primary underline"
+                        onClick={() => V("Scadenze e banca")}
+                      >
+                        Controlla scadenze e pagamenti
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 text-xs">
+                    <button
+                      className="text-primary"
+                      type="button"
+                      onClick={() => showPanel("F24")}
+                    >
+                      {p.coerente
+                        ? "F24 · importi coerenti"
+                        : "F24 da verificare"}
+                    </button>
+                    <p>
+                      {p.pagamento
+                        ? "F24 · " +
+                          p.pagamento.stato +
+                          " · " +
+                          formatCurrency(p.pagamento.pagato ?? 0) +
+                          (p.pagamento.collegato
+                            ? " · prima nota collegata"
+                            : " · collegamento da verificare")
+                        : "Scadenza F24 non collegata"}
+                    </p>
+                  </div>
+                </>
+              )}
+              {panel === "Mastrini" && (
+                <section>
                   <p className="my-2 text-xs text-muted-foreground">
                     Solo la scrittura paghe del mese. Importi positivi in Dare,
                     negativi in Avere. I pagamenti e gli altri movimenti restano
@@ -710,7 +843,7 @@ export function PrimaNotaMese({
                   {s.versione.id && !s.invertite?.length ? (
                     <p>Scrittura di partenza non disponibile.</p>
                   ) : (
-                    <div className="overflow-auto">
+                    <div className="max-h-[42vh] overflow-auto">
                       <table className="w-full text-right tabular-nums [&_td]:p-2 [&_th]:p-2">
                         <thead className="bg-muted">
                           <tr>
@@ -759,276 +892,285 @@ export function PrimaNotaMese({
                       </table>
                     </div>
                   )}
-                </details>
-              </section>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  ["Netto del PDF", file.nota.netto],
-                  ["Netto dei cedolini", s.netti],
-                  ["Differenza da verificare", p.scarto],
-                ].map(([label, val]) => (
-                  <div key={label} className="rounded-lg border p-3">
-                    <div className="text-xs text-muted-foreground">{label}</div>
-                    <b>{euro(Number(val))}</b>
-                  </div>
-                ))}
-              </div>
-              <p>
-                {p.coerente
-                  ? "Importi F24 coerenti per codice"
-                  : "F24 mancante o diverso"}
-              </p>
-              <div className="space-y-2 rounded-lg border p-3">
-                <strong>
-                  {p.blocchi?.length
-                    ? "Verifiche necessarie prima di registrare il PDF"
-                    : "Controlli del mese"}
-                </strong>
-                {p.blocchi?.map((b) => (
-                  <p
-                    key={b}
-                    className="border-l-2 border-orange-400 pl-3 text-orange-900"
-                  >
-                    {b}
-                  </p>
-                ))}
-                <dl className="divide-y tabular-nums">
-                  <div className="flex justify-between py-2">
-                    <dt>Crediti F24 già in Avere sul conto 13.12</dt>
-                    <dd>{euro(p.creditiErario)}</dd>
-                  </div>
-                  <div className="flex justify-between py-2">
-                    <dt>Scarto contributi collaboratori / CXX</dt>
-                    <dd>{euro(p.residuoCxx)}</dd>
-                  </div>
-                </dl>{" "}
-                <p>
-                  {p.pagamento
-                    ? "F24 · " +
-                      p.pagamento.stato +
-                      " · " +
-                      formatCurrency(p.pagamento.pagato ?? 0) +
-                      (p.pagamento.collegato
-                        ? " · prima nota collegata"
-                        : " · collegamento da verificare")
-                    : "Scadenza F24 non collegata"}
-                </p>
-              </div>
-              <details className="rounded-lg border p-3">
-                <summary className="cursor-pointer font-medium">
-                  Confronto F24 per codice
-                </summary>
-                <table className="w-full text-right tabular-nums [&_td]:p-2">
-                  <thead>
-                    <tr>
-                      <th className="text-left">Codice</th>
-                      <th>Prospetto</th>
-                      <th>F24</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Array.from(
-                      new Set([
-                        ...Object.keys(p.attesi),
-                        ...Object.keys(p.tributi ?? {}),
-                      ]),
-                    ).map((k) => (
-                      <tr className="border-t" key={k}>
-                        <td className="text-left">{k}</td>
-                        <td>{euro(p.attesi[k] ?? 0)}</td>
-                        <td>
-                          {p.tributi?.[k] == null ? "—" : euro(p.tributi[k])}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-              <div className="text-xs text-muted-foreground">
-                Verifica separatamente ratei ({euro(file.nota.ratei)}) e INAIL (
-                {euro(file.nota.inail)}), esclusi come voci autonome. Il debito
-                collaboratori include {euro(file.nota.contabilita.quotaInail)}{" "}
-                di INAIL. Arrotondamento CXX{" "}
-                {euro(
-                  (p.attesi.CXX ?? 0) -
-                    file.nota.dettaglio.cxx -
-                    file.nota.contabilita.quotaCxx,
-                )}
-                .
-              </div>
-              <details className="rounded-lg border p-3">
-                <summary className="cursor-pointer font-medium">
-                  Proposta del consulente · {rows.length} righe · {missing}{" "}
-                  conti da scegliere
-                </summary>
-                <div className="overflow-auto">
-                  <table className="w-full text-left tabular-nums [&_td]:py-2 [&_th]:py-2 [&_tr>*:nth-last-child(-n+2)]:text-right">
-                    <thead>
-                      <tr>
-                        <th>Voce</th>
-                        <th>Conto aziendale · {missing} da scegliere</th>
-                        <th>Dare</th>
-                        <th>Avere</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <tr className="border-t" key={r.key}>
-                          <td>{r.nome}</td>
-                          <td>
-                            <select
-                              className={field + " max-w-72"}
-                              aria-label={r.nome}
-                              value={mappa[r.key]}
-                              onChange={(e) => {
-                                reset();
-                                S({ ...map, [r.key]: e.target.value });
-                              }}
-                            >
-                              <option value="">
-                                Scegli conto · {r.natura}
-                              </option>
-                              {eligible(r).map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.codice} · {c.descrizione}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              className="p-2 text-primary"
-                              disabled={!attivo}
-                              aria-label={"Crea conto per " + r.nome}
-                              onClick={() => {
-                                reset();
-                                N(r);
-                              }}
-                            >
-                              ＋
-                            </button>
-                          </td>
-                          <td>{r.cent > 0 && euro(r.cent)}</td>
-                          <td>{r.cent < 0 && euro(-r.cent)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t font-semibold">
-                        <td colSpan={2}>Totali · {rows.length} righe</td>
-                        <td>{euro(dare)}</td>
-                        <td>{euro(avere)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </details>
-              {newRow && (
-                <Suspense fallback="Caricamento…">
-                  <Nuovo
-                    companyId={company}
-                    tutti={accounts}
-                    nome={newRow.nome}
-                    onAnnulla={() => N(undefined)}
-                    onCreato={(cid) => {
-                      S({ ...map, [newRow.key]: cid });
-                      N(undefined);
-                      void conti.refetch();
-                    }}
-                  />
-                </Suspense>
+                </section>
               )}
-              <p>
-                Saldo economico {euro(saldo)} · Differenza Dare / Avere{" "}
-                {euro(dare - avere)} · Il confronto F24 non certifica il
-                pagamento.
-              </p>
-              <button type="button" className={field} onClick={exportRows}>
-                Esporta per verifica (CSV)
-              </button>
-              {attivo && (
-                <>
-                  <details open>
-                    <summary>Verifiche prima della registrazione</summary>
-                    <div className="grid gap-3 md:grid-cols-3 my-3">
-                      {["tfr", "inail", "compenso"].map((k) => (
-                        <label key={k}>
-                          {k === "compenso"
-                            ? "Qualifica del compenso"
-                            : k.toUpperCase() + " · rilevazione separata"}
-                          <select
-                            value={decisioni[k] ?? ""}
-                            className={field + " w-full"}
-                            onChange={(e) => {
-                              reset();
-                              setControlli({});
-                              decidi({ ...decisioni, [k]: e.target.value });
-                            }}
-                          >
-                            <option value="">Da verificare</option>
-                            {k === "compenso" ? (
-                              <>
-                                <option value="amministratore">
-                                  Amministratore · B7
-                                </option>
-                                <option value="collaboratore">
-                                  Collaboratore
-                                </option>
-                                <option value="altro">Altro documentato</option>
-                              </>
-                            ) : (
-                              <>
-                                <option value="periodica">Periodica</option>
-                                <option value="chiusura">In chiusura</option>
-                              </>
-                            )}
-                            <option
-                              disabled={
-                                Number(
-                                  k === "compenso"
-                                    ? file.nota.contabilita.compensi
-                                    : k === "tfr"
-                                      ? file.nota.ratei
-                                      : file.nota.inail,
-                                ) > 0
-                              }
-                              value="assente"
-                            >
-                              Voce assente
-                            </option>
-                          </select>
-                        </label>
-                      ))}
+              {panel === "F24" && (
+                <section className="space-y-2">
+                  <p>
+                    {p.coerente
+                      ? "Importi F24 coerenti per codice"
+                      : "F24 mancante o diverso"}
+                  </p>
+                  <dl className="divide-y tabular-nums">
+                    <div className="flex justify-between py-2">
+                      <dt>Crediti F24 già in Avere sul conto 13.12</dt>
+                      <dd>{euro(p.creditiErario)}</dd>
                     </div>
-                    <p>
-                      Queste scelte documentano la verifica. Le rilevazioni
-                      separate restano a carico dell’amministrazione.
+                    <div className="flex justify-between py-2">
+                      <dt>Scarto contributi collaboratori / CXX</dt>
+                      <dd>{euro(p.residuoCxx)}</dd>
+                    </div>
+                  </dl>{" "}
+                  <p>
+                    {p.pagamento
+                      ? "F24 · " +
+                        p.pagamento.stato +
+                        " · " +
+                        formatCurrency(p.pagamento.pagato ?? 0) +
+                        (p.pagamento.collegato
+                          ? " · prima nota collegata"
+                          : " · collegamento da verificare")
+                      : "Scadenza F24 non collegata"}
+                  </p>
+                  <div className="max-h-[42vh] overflow-auto rounded-lg border">
+                    <table className="w-full text-right tabular-nums [&_td]:p-2">
+                      <thead className="sticky top-0 z-10 bg-muted text-xs [&_th]:p-2">
+                        <tr>
+                          <th className="text-left">Codice</th>
+                          <th>Prospetto</th>
+                          <th>F24</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Array.from(
+                          new Set([
+                            ...Object.keys(p.attesi),
+                            ...Object.keys(p.tributi ?? {}),
+                          ]),
+                        ).map((k) => (
+                          <tr className="border-t" key={k}>
+                            <td className="text-left">{k}</td>
+                            <td>{euro(p.attesi[k] ?? 0)}</td>
+                            <td>
+                              {p.tributi?.[k] == null
+                                ? "—"
+                                : euro(p.tributi[k])}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>{" "}
+                  <div className="text-xs text-muted-foreground">
+                    Verifica separatamente ratei ({euro(file.nota.ratei)}) e
+                    INAIL ({euro(file.nota.inail)}), esclusi come voci autonome.
+                    Il debito collaboratori include{" "}
+                    {euro(file.nota.contabilita.quotaInail)} di INAIL.
+                    Arrotondamento CXX{" "}
+                    {euro(
+                      (p.attesi.CXX ?? 0) -
+                        file.nota.dettaglio.cxx -
+                        file.nota.contabilita.quotaCxx,
+                    )}
+                    .
+                  </div>
+                </section>
+              )}
+              {panel === "Conti" && (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>Proposta · {rows.length} voci</strong>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={soloMancanti}
+                        onChange={(e) => filtra(e.target.checked)}
+                      />
+                      Solo da assegnare ({missing})
+                    </label>
+                  </div>
+                  <div className="overflow-auto max-h-[45vh] rounded-lg border">
+                    <table className="w-full text-left tabular-nums [&_td]:py-2 [&_th]:py-2 [&_tr>*:nth-last-child(-n+2)]:text-right">
+                      <thead className="sticky top-0 z-10 bg-muted text-xs [&_th]:p-2">
+                        <tr>
+                          <th>Voce</th>
+                          <th>Conto aziendale · {missing} da scegliere</th>
+                          <th>Dare</th>
+                          <th>Avere</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {soloMancanti && !missing && (
+                          <tr>
+                            <td colSpan={4}>Tutti i conti sono assegnati.</td>
+                          </tr>
+                        )}
+                        {rows
+                          .filter((r) => !soloMancanti || !mappa[r.key])
+                          .map((r) => (
+                            <tr className="border-t" key={r.key}>
+                              <td>{r.nome}</td>
+                              <td>
+                                <UniformSelect
+                                  className={
+                                    "h-8 w-56 text-xs " +
+                                    (!mappa[r.key]
+                                      ? "border-orange-300 bg-orange-50 text-orange-950"
+                                      : "")
+                                  }
+                                  disabled={busy}
+                                  aria-label={r.nome}
+                                  value={mappa[r.key]}
+                                  onChange={(e) => {
+                                    reset();
+                                    S({ ...map, [r.key]: e.target.value });
+                                  }}
+                                >
+                                  <option value="">
+                                    Scegli conto · {r.natura}
+                                  </option>
+                                  {eligible(r).map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                      {c.codice} · {c.descrizione}
+                                    </option>
+                                  ))}
+                                </UniformSelect>
+                                {attivo && (
+                                  <button
+                                    type="button"
+                                    className="p-2 text-primary"
+                                    disabled={!attivo}
+                                    aria-label={"Crea conto per " + r.nome}
+                                    onClick={() => {
+                                      reset();
+                                      N(r);
+                                    }}
+                                  >
+                                    ＋
+                                  </button>
+                                )}{" "}
+                              </td>
+                              <td>{r.cent > 0 && euro(r.cent)}</td>
+                              <td>{r.cent < 0 && euro(-r.cent)}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                      <tfoot className="sticky bottom-0 bg-background">
+                        <tr className="border-t font-semibold">
+                          <td colSpan={2}>Totale di tutte le voci</td>
+                          <td>{euro(dare)}</td>
+                          <td>{euro(avere)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  {newRow && (
+                    <Suspense fallback="Caricamento…">
+                      <Nuovo
+                        companyId={company}
+                        tutti={accounts}
+                        nome={newRow.nome}
+                        onAnnulla={() => N(undefined)}
+                        onCreato={(cid) => {
+                          S({ ...map, [newRow.key]: cid });
+                          N(undefined);
+                          void conti.refetch();
+                        }}
+                      />
+                    </Suspense>
+                  )}
+                </>
+              )}
+              {(panel === "Conti" || panel === "Esito") && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <p>
+                    Saldo economico {euro(saldo)} · Differenza Dare / Avere{" "}
+                    {euro(dare - avere)} · Il confronto F24 non certifica il
+                    pagamento.
+                  </p>
+                  <button type="button" className={field} onClick={exportRows}>
+                    Esporta per verifica (CSV)
+                  </button>
+                </div>
+              )}
+              {attivo && panel === "Conferma" && (
+                <>
+                  <strong>Verifiche prima della registrazione</strong>
+                  {(!!missing || !!p.blocchi?.length) && (
+                    <p role="alert">
+                      Controlla l’esito e completa le assegnazioni prima di
+                      registrare.
                     </p>
-                    {Object.entries(verifiche).map(([k, label]) => (
-                      <label key={k} className="block my-2">
-                        <input
-                          type="checkbox"
-                          checked={!!controlli[k]}
+                  )}
+                  <div className="grid gap-3 md:grid-cols-3 my-3">
+                    {["tfr", "inail", "compenso"].map((k) => (
+                      <label key={k}>
+                        {k === "compenso"
+                          ? "Qualifica del compenso"
+                          : k.toUpperCase() + " · rilevazione separata"}
+                        <UniformSelect
+                          value={decisioni[k] ?? ""}
+                          className={field + " w-full"}
                           onChange={(e) => {
                             reset();
-                            setControlli({
-                              ...controlli,
-                              [k]: e.target.checked,
-                            });
+                            setControlli({});
+                            decidi({ ...decisioni, [k]: e.target.value });
                           }}
-                        />{" "}
-                        {label}
+                        >
+                          <option value="">Da verificare</option>
+                          {k === "compenso" ? (
+                            <>
+                              <option value="amministratore">
+                                Amministratore · B7
+                              </option>
+                              <option value="collaboratore">
+                                Collaboratore
+                              </option>
+                              <option value="altro">Altro documentato</option>
+                            </>
+                          ) : (
+                            <>
+                              <option value="periodica">Periodica</option>
+                              <option value="chiusura">In chiusura</option>
+                            </>
+                          )}
+                          <option
+                            disabled={
+                              Number(
+                                k === "compenso"
+                                  ? file.nota.contabilita.compensi
+                                  : k === "tfr"
+                                    ? file.nota.ratei
+                                    : file.nota.inail,
+                              ) > 0
+                            }
+                            value="assente"
+                          >
+                            Voce assente
+                          </option>
+                        </UniformSelect>
                       </label>
                     ))}
-                    <input
-                      className={field + " w-full"}
-                      placeholder="Data e riferimento della verifica del consulente"
-                      value={riferimento}
-                      onChange={(e) => {
-                        reset();
-                        setRif(e.target.value);
-                      }}
-                    />
-                  </details>
+                  </div>
+                  <p>
+                    Queste scelte documentano la verifica. Le rilevazioni
+                    separate restano a carico dell’amministrazione.
+                  </p>
+                  {Object.entries(verifiche).map(([k, label]) => (
+                    <label key={k} className="block my-2">
+                      <input
+                        type="checkbox"
+                        checked={!!controlli[k]}
+                        onChange={(e) => {
+                          reset();
+                          setControlli({
+                            ...controlli,
+                            [k]: e.target.checked,
+                          });
+                        }}
+                      />{" "}
+                      {label}
+                    </label>
+                  ))}
+                  <input
+                    className={field + " w-full"}
+                    placeholder="Data e riferimento della verifica del consulente"
+                    value={riferimento}
+                    onChange={(e) => {
+                      reset();
+                      setRif(e.target.value);
+                    }}
+                  />
                   <textarea
                     className={field + " w-full"}
                     placeholder="Documenta le differenze e le verifiche concordate con il consulente"

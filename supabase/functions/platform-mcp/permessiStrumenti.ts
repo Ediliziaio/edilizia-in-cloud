@@ -34,7 +34,7 @@ export function moduloStrumento(nome: string): string | undefined {
   if (["anteprima_commessa_intervento","converti_commessa_intervento"].includes(nome)) return "preventivi_crm";
   if (["modelli_computo","voci_modello_computo"].includes(nome)) return "preventivi_analisi_costi";
   if (nome.endsWith("_fotovoltaico")) return "modulo_fotovoltaico_attivo";
-  if (nome === "disegna_planimetria") return "render_ai";
+  if (["disegna_planimetria", "genera_render", "stato_render"].includes(nome)) return "render_ai";
   if (nome.endsWith("_whatsapp")) return "whatsapp";
   if (nome === "bozza_email_campagna") return "email_marketing";
   if (["rapporto_vendite","riepilogo_campagne","performance_canali"].includes(nome)) return "marketing_reporting";
@@ -108,6 +108,9 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   riepilogo_commesse: { permessi: ["can_view_orders", "importi"], ampio: true },
   flusso_commessa: { permessi: ["can_view_orders"], ampio: true },
   crea_commessa: { permessi: ["can_edit_orders"] },
+  // Clienti dell'anagrafica: come create-customer, li crea chi modifica clienti o commesse.
+  cerca_clienti: { permessi: [["can_view_customers", "can_view_orders"]], ampio: true },
+  crea_cliente: { permessi: [["can_edit_customers", "can_edit_orders"]] },
   // Filtrano già per utente nel database (can_see_order).
   commesse_generali: { permessi: ["can_view_orders"] },
   commessa_generale: { permessi: ["can_view_orders"] },
@@ -253,6 +256,9 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   // dell'utente: valgono anche le regole sulle righe del database.
   voci_preventivo: { permessi: ["can_view_preventivi"] },
   modifica_voci_preventivo: { permessi: ["can_edit_preventivi"] },
+  modifica_preventivo: { permessi: ["can_edit_preventivi"] },
+  accetta_preventivo_firmato: { permessi: ["can_edit_preventivi"] },
+  bozza_email_preventivo_classico: { permessi: [POSTA, "can_edit_preventivi", "importi"] },
   anteprima_commessa_intervento: { permessi: ["can_edit_orders","can_edit_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   converti_commessa_intervento: { permessi: ["can_edit_orders","can_edit_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   trasforma_preventivo_in_commessa: { permessi: ["can_edit_orders", "can_edit_preventivi"] },
@@ -271,6 +277,8 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   invia_whatsapp: { permessi: ["can_view_marketing_whatsapp"] },
   blocca_slot_calendario: { permessi: [CALENDARIO] },
   // File dall'assistente
+  genera_render: { permessi: ["can_view_render_ai"] },
+  stato_render: { permessi: ["can_view_render_ai"] },
   link_caricamento: { permessi: [["can_edit_preventivi", "can_edit_orders"]] },
   carica_file_dalla_chat: { permessi: [["can_edit_preventivi", "can_edit_orders"]] },
   leggi_file_caricato: { permessi: [["can_edit_preventivi", "can_edit_orders"]] },
@@ -295,6 +303,30 @@ function vero(permessi: Record<string, unknown>, chiave: string): boolean {
 }
 
 /** Perché lo strumento è negato a questo utente, o null se può usarlo. */
+// Il nome che l'utente legge nella scheda dei permessi, non la chiave tecnica:
+// «can_edit_marketing_opportunities» non dice niente a chi deve chiedere il permesso.
+const AREE_PERMESSO: Record<string, string> = {
+  customers: "Clienti", giornale_lavori: "Giornale dei lavori", marketing: "Marketing", marketing_contacts: "Contatti",
+  marketing_opportunities: "Opportunità", marketing_activities: "Attività", marketing_dashboard: "Cruscotto marketing",
+  marketing_reports: "Report marketing", marketing_whatsapp: "WhatsApp", marketing_email: "Email", operai: "Operai",
+  orders: "Commesse", preventivi: "Preventivi", settings_people: "Impostazioni persone", settings_pricing: "Listini",
+  settings_suppliers: "Fornitori", tickets: "Assistenza", warehouse: "Magazzino", payments: "Pagamenti",
+  purchasing: "Acquisti", suppliers: "Fornitori", all_team_calendar: "Calendario di tutto il team",
+  automazioni: "Automazioni", bank_balances: "Saldi bancari", billing: "Fatturazione", calendar: "Calendario",
+  costs: "Costi", cruscotto: "Cruscotto", employees: "Dipendenti", financial_reports: "Report economici",
+  forecast: "Previsionale", margins: "Margini", mezzi: "Mezzi", persone: "Persone", render_ai: "Render AI",
+  scadenzario: "Scadenzario", sicurezza_cantiere: "Sicurezza di cantiere", sopralluoghi: "Sopralluoghi",
+  subappaltatori: "Subappaltatori", team_tasks: "Attività del team", tesoreria: "Tesoreria",
+};
+export function nomePermesso(chiave: string): string {
+  if (chiave === "importi") return "Venduto e importi";
+  if (chiave === "costi") return "Costi";
+  const m = /^can_(view|edit|manage)_(.+)$/.exec(chiave);
+  if (!m) return chiave;
+  const area = AREE_PERMESSO[m[2]] ?? m[2].replaceAll("_", " ");
+  return `${area} — ${m[1] === "view" ? "vedere" : m[1] === "edit" ? "modificare" : "gestire"}`;
+}
+
 export function motivoNegato(attore: Attore | undefined, nome: string, scrive: boolean): string | null {
   if (["gare_in_archivio","fascicolo_gara","apri_pratica_gara"].includes(nome) && !attore?.gare) return "Area Gare e appalti non abilitata.";
   if (nome === "collega_preventivo_opportunita" && !attore?.moduli?.has("crm_modulo")) return "CRM non disponibile.";
@@ -319,14 +351,16 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   const filtrato = ["calendario_cantieri_personale", "materiali_validati_acquisti", "guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
     "email_conversazioni", "leggi_email", "rispondi_email"].includes(nome);
   if ((regola.ampio || !filtrato) && (p.only_assigned === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
-    return "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";
+    return scrive
+      ? "Il tuo accesso è limitato a ciò che ti è assegnato: questa azione dall'assistente non è disponibile, falla dall'app."
+      : "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";
   }
   if (nome.includes("preventivo") && nome !== "modelli_preventivo" && !vero(p, "importi")) {
     return "Non hai il permesso di consultare gli importi.";
   }
   for (const req of regola.permessi) {
     const ok = Array.isArray(req) ? req.some((k) => vero(p, k)) : vero(p, req);
-    if (!ok) return `Non hai il permesso per questa area (${Array.isArray(req) ? req.join(" o ") : req}).`;
+    if (!ok) return `Ti manca il permesso «${(Array.isArray(req) ? req : [req]).map(nomePermesso).join("» oppure «")}». Lo dà l'amministratore da Impostazioni → Persone, nella scheda dei tuoi permessi.`;
   }
   return null;
 }
@@ -340,9 +374,11 @@ export function richiedeSessionePersonale(nome: string): boolean {
     "collega_ddt_ricezione","rettifica_quota_ricezione","ricevi_matricole_oda","collega_fattura_ricezione","registra_rientro_commessa","conferma_reso_fornitore",
     "crea_bozza_ordine_materiali","conferma_ingresso_ddt","crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
-    "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
-    "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
+    "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo", "modifica_preventivo", "accetta_preventivo_firmato", "bozza_email_preventivo_classico",
+    "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "genera_render", "crea_bozza_fattura",
     "emetti_fattura", "aggiorna_fase_commessa", "modifica_contatto",
+    // Usano il token di chi ha collegato: in coda («Propone») fallirebbero sempre dopo l'approvazione.
+    "iscrivi_contatto", "rimuovi_contatto",
   ].includes(nome);
 }
 

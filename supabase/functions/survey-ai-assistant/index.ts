@@ -77,6 +77,8 @@ function formatSurveyForAI(
     lines.push(`AREA: ${area.name} (${areaElements.length} elementi)`);
     if (area.area_data && Object.keys(area.area_data).length > 0) {
       for (const [k, v] of Object.entries(area.area_data)) {
+        // Le chiavi con «_» sono collegamenti interni (es. «_pianta»), non dati del rilievo.
+        if (k.startsWith("_")) continue;
         lines.push(`  ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
       }
     }

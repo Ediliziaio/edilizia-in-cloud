@@ -64,7 +64,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
-import { calcPrezzoVoce } from "@/lib/elettrico/calcoli";
+import { calcPrezzoVoce, voceHaCosti } from "@/lib/elettrico/calcoli";
 import type {
   EleListinoCapitolo,
   EleListinoVoce,
@@ -116,8 +116,10 @@ function VoceEditRow({ voce, onCommit, onDelete }: VoceEditRowProps) {
   const [codice, setCodice] = useState(voce.codice ?? "");
   const [descrizione, setDescrizione] = useState(voce.descrizione);
   const [unita, setUnita] = useState<EleUnitaMisura>(voce.unita_misura);
-  const [mat, setMat] = useState(String(voce.costo_materiali ?? 0));
-  const [mano, setMano] = useState(String(voce.costo_manodopera ?? 0));
+  // Un costo mai indicato resta vuoto (null), non diventa 0: la voce può avere il solo prezzo.
+  const [mat, setMat] = useState(voce.costo_materiali == null ? "" : String(voce.costo_materiali));
+  const [mano, setMano] = useState(voce.costo_manodopera == null ? "" : String(voce.costo_manodopera));
+  const [prezzoMano, setPrezzoMano] = useState(String(voce.prezzo_unitario ?? 0));
   const [ricarico, setRicarico] = useState(String(voce.ricarico_pct ?? 0));
 
   const num = (s: string) => {
@@ -125,11 +127,15 @@ function VoceEditRow({ voce, onCommit, onDelete }: VoceEditRowProps) {
     return Number.isFinite(v) ? v : 0;
   };
 
+  const costoONull = (s: string) => (s.trim() === "" ? null : num(s));
+
+  // Senza costi il prezzo si scrive a mano; appena c'è un costo torna la formula del listino.
+  const haCosti = voceHaCosti({ costo_materiali: num(mat), costo_manodopera: num(mano) });
   const prezzo = calcPrezzoVoce({
     costo_materiali: num(mat),
     costo_manodopera: num(mano),
     ricarico_pct: num(ricarico),
-    prezzo_unitario: voce.costo_materiali > 0 || voce.costo_manodopera > 0 ? undefined : voce.prezzo_unitario,
+    prezzo_unitario: haCosti ? undefined : num(prezzoMano),
   });
 
   const commit = (extra: Partial<VocePayload> = {}) =>
@@ -137,9 +143,10 @@ function VoceEditRow({ voce, onCommit, onDelete }: VoceEditRowProps) {
       codice: codice.trim() || null,
       descrizione: descrizione.trim() || voce.descrizione,
       unita_misura: unita,
-      costo_materiali: num(mat),
-      costo_manodopera: num(mano),
+      costo_materiali: costoONull(mat),
+      costo_manodopera: costoONull(mano),
       ricarico_pct: num(ricarico),
+      prezzo_unitario: haCosti ? undefined : num(prezzoMano),
       ...extra,
     });
 
@@ -213,9 +220,21 @@ function VoceEditRow({ voce, onCommit, onDelete }: VoceEditRowProps) {
         />
       </TableCell>
       <TableCell className="w-[112px] p-1.5 text-right">
-        <span className="inline-flex h-8 items-center justify-end font-semibold tabular-nums text-primary">
-          {formatCurrency(prezzo)}
-        </span>
+        {haCosti ? (
+          <span className="inline-flex h-8 items-center justify-end font-semibold tabular-nums text-primary">
+            {formatCurrency(prezzo)}
+          </span>
+        ) : (
+          <Input
+            inputMode="decimal"
+            value={prezzoMano}
+            onChange={(e) => setPrezzoMano(e.target.value)}
+            onBlur={() => commit()}
+            title={t("Senza costi: prezzo scritto a mano")}
+            aria-label={t("Senza costi: prezzo scritto a mano")}
+            className="h-8 text-right text-sm font-semibold tabular-nums text-primary"
+          />
+        )}
       </TableCell>
       <TableCell className="w-[44px] p-1.5 text-right">
         <Button

@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 // 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts; falsi positivi corretti in serata).
 // Adattatori dei provider in _shared/billingAdapter.ts (anche Zucchetti Digital Hub, 23/10/2026).
 import { pagamentoRicevutaFic } from "../_shared/pagamentoRicevutaFic.ts";
@@ -76,6 +77,9 @@ Deno.serve(async (req) => {
       if (!resolvedCompanyId) return json({ error: "Nessuna azienda associata all'utente" }, 404);
       companyId = resolvedCompanyId;
     }
+
+    const blocked = await planBlock(supabase, companyId, "billing_external");
+    if (blocked) return json(blocked, 403);
 
     // Get integration
     const { data: integ } = await supabase
