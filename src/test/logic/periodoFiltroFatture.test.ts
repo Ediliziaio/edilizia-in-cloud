@@ -20,6 +20,8 @@ describe("periodo dei filtri delle fatture", () => {
     expect(annoDelPeriodo("2026-01-01", "2026-06-30")).toBe("2026");
     expect(annoDelPeriodo("2026-01-01", "")).toBe("all");
     expect(etichettaPeriodo("2026-01-01", "2027-11-30")).toBe("01/01/2026 – 30/11/2027");
+    expect(etichettaPeriodo("2026-01-01", "")).toBe("01/01/2026 →");
+    expect(etichettaPeriodo("", "2027-11-30")).toBe("→ 30/11/2027");
   });
   it("per scadenza basta una rata nel periodo", () => {
     const piano = [{ scadenza: "2026-12-31" }, { scadenza: "2027-02-28" }];

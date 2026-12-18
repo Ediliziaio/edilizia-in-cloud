@@ -23,9 +23,9 @@ export function annoDelPeriodo(dal: string, al: string): string {
   return dal && al && dal.slice(0, 4) === al.slice(0, 4) ? dal.slice(0, 4) : "all";
 }
 
-/** «01/01/2026 – 30/11/2027», o «dal …» / «fino al …» se c'è un capo solo. */
+/** «01/01/2026 – 30/11/2027»; con un capo solo «01/01/2026 →» o «→ 30/11/2027» (senza parole: vale in ogni lingua). */
 export function etichettaPeriodo(dal: string, al: string): string {
   const it = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   if (dal && al) return `${it(dal)} – ${it(al)}`;
-  return dal ? `dal ${it(dal)}` : al ? `fino al ${it(al)}` : "";
+  return dal ? `${it(dal)} →` : al ? `→ ${it(al)}` : "";
 }
