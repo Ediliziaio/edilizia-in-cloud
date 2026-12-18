@@ -8,10 +8,12 @@ import { formatCurrency as euro } from "@/lib/formatters";
 const iso = (y: number, m: number, d: number) =>
   new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 export function ControlloStipendi({
+  commesse,
   company,
   anno,
   mese,
 }: {
+  commesse: boolean;
   company: string;
   anno: number;
   mese: number;
@@ -145,15 +147,61 @@ export function ControlloStipendi({
     },
   });
   const d = q.data;
+  const sc = useQuery({
+    queryKey: [
+      "paghe-scadenze",
+      company,
+      anno,
+      mese,
+      d?.righe.map((r) => r.h.scadenza_id),
+    ],
+    enabled: !!d && !commesse,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const ids = [
+        ...new Set(
+          (d?.righe ?? []).flatMap((r) =>
+            r.h.scadenza_id ? [r.h.scadenza_id] : [],
+          ),
+        ),
+      ];
+      const result = new Map<
+        string,
+        {
+          status: string;
+          due_date: string | null;
+          amount: number;
+          paid_amount: number | null;
+        }
+      >();
+      for (let i = 0; i < ids.length; i += 80) {
+        const { data, error } = await db
+          .from("scadenze")
+          .select("id,status,due_date,amount,paid_amount")
+          .eq("company_id", company)
+          .in("id", ids.slice(i, i + 80))
+          .abortSignal(signal);
+        if (error) throw error;
+        for (const row of data) result.set(row.id, row);
+      }
+      return result;
+    },
+  });
   return (
     <section className="space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
-        <strong>Riconciliazione stipendi</strong>
+        <strong>
+          {commesse ? "Manodopera per commessa" : "Riconciliazione stipendi"}
+        </strong>
         <button
           type="button"
           className="text-primary"
           disabled={q.isFetching}
-          onClick={() => void q.refetch()}
+          onClick={() => {
+            void q.refetch();
+            if (!commesse && d) void sc.refetch();
+          }}
         >
           Aggiorna controlli
         </button>
@@ -166,92 +214,142 @@ export function ControlloStipendi({
         <p>Confronto con la banca…</p>
       ) : (
         <>
-          <p>
-            Ultimo movimento disponibile · {d.ultima ?? "nessuno"}. Ricerca nel
-            mese e nei due successivi. Le proposte richiedono conferma in
-            Tesoreria.
-          </p>
-          {(!d.ultima || d.ultima < da) && (
-            <p className="text-orange-800">
-              Mancano movimenti bancari per il periodo. Lo stato degli stipendi
-              resta da verificare.
-            </p>
-          )}
-          <details>
-            <summary className="cursor-pointer">
-              {d.righe.length} cedolini ·{" "}
-              {d.righe.filter((r) => r.unico).length} proposte univoche
-            </summary>
-            {d.righe.map((r) => (
-              <div
-                key={r.h.id}
-                className="flex flex-wrap justify-between gap-2 border-t py-2"
-              >
-                <span>
-                  {r.nome || "Dipendente da verificare"} ·{" "}
-                  {r.h.netto == null ? "Netto assente" : euro(r.h.netto)}
-                </span>
-                {r.unico ? (
+          {!commesse ? (
+            <>
+              {" "}
+              <p>
+                Ultimo movimento disponibile ·{" "}
+                {d.ultima ? d.ultima.split("-").reverse().join("/") : "nessuno"}
+                . Ricerca nel mese e nei due successivi. Le proposte richiedono
+                conferma in Tesoreria.
+              </p>
+              {(!d.ultima || d.ultima < da) && (
+                <p className="text-orange-800">
+                  Mancano movimenti bancari per il periodo. Lo stato degli
+                  stipendi resta da verificare.
+                </p>
+              )}
+              <div className="overflow-auto rounded-lg border">
+                <table className="w-full text-left tabular-nums [&_td]:p-2 [&_th]:p-2">
+                  <thead className="bg-muted text-xs">
+                    <tr>
+                      <th>Dipendente</th>
+                      <th className="text-right">Netto</th>
+                      <th>Scadenza</th>
+                      <th className="text-right">Pagato</th>
+                      <th className="text-right">Residuo</th>
+                      <th>Banca</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.righe.map((r) => {
+                      const x = r.h.scadenza_id
+                        ? sc.data?.get(r.h.scadenza_id)
+                        : null;
+                      return (
+                        <tr key={r.h.id} className="border-t">
+                          <td>{r.nome || "Da verificare"}</td>
+                          <td className="text-right">
+                            {r.h.netto == null ? "—" : euro(r.h.netto)}
+                          </td>
+                          <td>
+                            {!r.h.scadenza_id ? (
+                              "Mancante"
+                            ) : x ? (
+                              <>
+                                {x.due_date?.split("-").reverse().join("/") ??
+                                  "Senza data"}
+                                <div className="text-xs">
+                                  {x.status.replaceAll("_", " ")}
+                                  {x.amount !== r.h.netto
+                                    ? " · Importo " + euro(x.amount)
+                                    : ""}
+                                </div>
+                              </>
+                            ) : sc.isLoading ? (
+                              "…"
+                            ) : (
+                              "Non disponibile"
+                            )}
+                          </td>
+                          <td className="text-right">
+                            {x ? euro(x.paid_amount ?? 0) : "—"}
+                          </td>
+                          <td className="text-right">
+                            {x ? euro(x.amount - (x.paid_amount ?? 0)) : "—"}
+                          </td>
+                          <td>
+                            {" "}
+                            {r.unico ? (
+                              <Link
+                                className="text-primary underline"
+                                to={
+                                  "/azienda/tesoreria?tab=transazioni&movimento=" +
+                                  r.unico.id
+                                }
+                              >
+                                Verifica e collega · {r.unico.booking_date}
+                              </Link>
+                            ) : (
+                              r.stato
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                Confronto sulle presenze approvate. Il costo stimato dai
+                cedolini non si somma al costo registrato.
+              </p>
+              {!d.costi.lavori.length && (
+                <p>
+                  Nessun rapportino approvato collegato a commesse. Margini non
+                  verificabili.
+                </p>
+              )}
+              <p>
+                Paghe senza ore · {d.costi.senzaOre} · Persone oltre le ore del
+                cedolino · {d.costi.eccessi} · Giornate oltre 24 ore ·{" "}
+                {d.costi.impossibili} · Rapportini esclusi · {d.esclusi} ·
+                Presenze identiche da verificare · {d.costi.ripetute} · Dati
+                incompleti · {d.costi.mancanti}
+              </p>
+              {d.costi.lavori.map(([id, l]) => (
+                <div
+                  key={id}
+                  className="flex flex-wrap justify-between gap-2 border-t py-2"
+                >
                   <Link
                     className="text-primary underline"
-                    to={
-                      "/azienda/tesoreria?tab=transazioni&movimento=" +
-                      r.unico.id
-                    }
+                    to={"/azienda/ordini/" + id}
                   >
-                    Verifica e collega · {r.unico.booking_date}
+                    {d.nomi.get(id) || "Apri commessa"}
                   </Link>
-                ) : (
-                  r.stato
-                )}
-              </div>
-            ))}
-          </details>
-          <strong className="block">Manodopera per commessa</strong>
-          <p>
-            Confronto sulle presenze approvate. Il costo stimato dai cedolini
-            non si somma al costo registrato.
-          </p>
-          {!d.costi.lavori.length && (
-            <p>
-              Nessun rapportino approvato collegato a commesse. Margini non
-              verificabili.
-            </p>
-          )}
-          <p>
-            Paghe senza ore · {d.costi.senzaOre} · Persone oltre le ore del
-            cedolino · {d.costi.eccessi} · Giornate oltre 24 ore ·{" "}
-            {d.costi.impossibili} · Rapportini esclusi · {d.esclusi} · Presenze
-            identiche da verificare · {d.costi.ripetute} · Dati incompleti ·{" "}
-            {d.costi.mancanti}
-          </p>
-          {d.costi.lavori.map(([id, l]) => (
-            <div
-              key={id}
-              className="flex flex-wrap justify-between gap-2 border-t py-2"
-            >
-              <Link
-                className="text-primary underline"
-                to={"/azienda/ordini/" + id}
-              >
-                {d.nomi.get(id) || "Apri commessa"}
-              </Link>
-              <span>
-                {l.ore.toFixed(2)} h · Registrato{" "}
-                {l.incompleto ? "da verificare" : euro(l.registrato / 100)} ·{" "}
-                {l.scoperte ||
-                l.incompleto ||
-                d.costi.eccessi ||
-                d.costi.impossibili ||
-                d.costi.ripetute
-                  ? "Verifica le ore"
-                  : "Stima " +
-                    euro(l.stimato / 100) +
-                    " · Scarto " +
-                    euro((l.stimato - l.registrato) / 100)}
-              </span>
-            </div>
-          ))}
+                  <span>
+                    {l.ore.toFixed(2)} h · Registrato{" "}
+                    {l.incompleto ? "da verificare" : euro(l.registrato / 100)}{" "}
+                    ·{" "}
+                    {l.scoperte ||
+                    l.incompleto ||
+                    d.costi.eccessi ||
+                    d.costi.impossibili ||
+                    d.costi.ripetute
+                      ? "Verifica le ore"
+                      : "Stima " +
+                        euro(l.stimato / 100) +
+                        " · Scarto " +
+                        euro((l.stimato - l.registrato) / 100)}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}{" "}
         </>
       )}
     </section>
