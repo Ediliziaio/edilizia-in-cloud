@@ -1,185 +1,128 @@
 /**
- * OutreachPilotPulse — capacità di invio + avanzamento delle sequenze in corsa.
- *
- * Completa il cockpit "Oggi": QueueStatus dice quanti messaggi sono in coda,
- * qui si vede QUANTO può spingere il motore oggi (warm-up per casella:
- * cap = min(target, base + giorno×step), stessa formula del dispatcher, con
- * varianza "umana" solo verso il basso) e A CHE PUNTO è ogni sequenza attiva
- * (contatti per step, risposte, completati, usciti). Refresh 30s.
+ * Polso del motore nella tab Oggi: quanto può spedire ogni brand, quanto ha
+ * spedito, quali caselle hanno un problema e a che punto sono le campagne
+ * attive. Una riga per brand: con 91 caselle una scheda ciascuna rendeva la
+ * pagina alta tredici schermi. L'elenco completo si apre dalla riga.
  */
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { ChevronRight, Route } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Flame, Loader2, MailWarning, MessageSquareReply, Route } from "lucide-react";
+import { capacitaPool, inviateOggi, tettoOggi, type CasellaCapacita } from "./capacitaOutreach";
+import { useCampagneRiepilogo } from "./campagne/useCampagneOutreach";
+import { numero } from "./campagne/campagneFasi";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = supabase as any;
-
-interface SenderRow {
+interface Casella extends CasellaCapacita {
   id: string;
   email: string;
-  status: string;
-  daily_cap_target: number;
-  warmup_base: number;
-  warmup_step: number;
-  warmup_day: number;
-  daily_sent: number;
-  daily_sent_date: string | null;
-  bounce_count: number;
-  complaint_count: number;
+  bounce_count: number | null;
+  complaint_count: number | null;
 }
 
-interface SeqPulse {
-  id: string;
-  name: string;
-  stepTotal: number;
-  activeByStep: number[]; // index 0 = step 1
-  active: number;
-  replied: number;
-  completed: number;
-  usciti: number; // stopped + bounced + opted_out
-}
-
-/** Stessa formula del dispatcher (outreach-dispatch-logic.effectiveDailyCap). */
-const capOggi = (s: SenderRow) =>
-  Math.max(0, Math.min(s.daily_cap_target, s.warmup_base + s.warmup_day * s.warmup_step));
-
-const todayLocal = () => new Date().toLocaleDateString("en-CA");
-
-async function count(builder: PromiseLike<{ count: number | null; error: unknown }>): Promise<number> {
-  try {
-    const { count: c, error } = await builder;
-    return error ? 0 : c ?? 0;
-  } catch {
-    return 0;
-  }
+/** Cosa non va nella casella, in parole; vuoto = tutto bene. Stesse soglie della scheda Deliverability. */
+function problemi(c: Casella): string[] {
+  return [
+    c.connection_status === "error" && "non si collega",
+    (c.complaint_count ?? 0) >= 1 && `${c.complaint_count} ${c.complaint_count === 1 ? "reclamo" : "reclami"}`,
+    (c.bounce_count ?? 0) >= 5 && `${c.bounce_count} rimbalzi`,
+  ].filter(Boolean) as string[];
 }
 
 export function OutreachPilotPulse({ companyId }: { companyId: string }) {
+  const riepilogo = useCampagneRiepilogo(companyId);
   const q = useQuery({
     queryKey: ["outreach-pilot-pulse", companyId],
-    retry: false,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
     queryFn: async () => {
-      const [{ data: senders }, { data: seqs }] = await Promise.all([
-        db
-          .from("outreach_sender_accounts")
-          .select("id,email,status,daily_cap_target,warmup_base,warmup_step,warmup_day,daily_sent,daily_sent_date,bounce_count,complaint_count")
-          .in("status", ["active", "warming"]),
-        db.from("outreach_sequences").select("id,name").eq("status", "active"),
+      const [caselle, domini, brand] = await Promise.all([
+        supabase.from("outreach_sender_accounts")
+          .select("id,email,status,connection_status,brand_id,sending_domain_id,daily_cap_target,warmup_base,warmup_step,warmup_day,daily_sent,daily_sent_date,bounce_count,complaint_count")
+          .eq("company_id", companyId).in("status", ["active", "warming"]).order("email"),
+        supabase.from("outreach_sending_domains").select("id,daily_cap").eq("company_id", companyId),
+        supabase.from("outreach_brands").select("id,name,status").eq("company_id", companyId).order("name"),
       ]);
-
-      const sequences: SeqPulse[] = [];
-      for (const s of (seqs ?? []) as { id: string; name: string }[]) {
-        const { data: steps } = await db
-          .from("outreach_sequence_steps")
-          .select("step_order")
-          .eq("sequence_id", s.id)
-          .order("step_order", { ascending: true });
-        const stepOrders: number[] = ((steps ?? []) as { step_order: number }[]).map((x) => x.step_order);
-        const stepTotal = stepOrders.length;
-
-        const enr = () =>
-          db.from("outreach_enrollments").select("id", { count: "exact", head: true }).eq("sequence_id", s.id);
-        const [active, replied, completed, usciti, ...byStep] = await Promise.all([
-          count(enr().eq("status", "active")),
-          count(enr().eq("status", "replied")),
-          count(enr().eq("status", "completed")),
-          count(enr().in("status", ["stopped", "bounced", "opted_out"])),
-          ...stepOrders.map((ord: number) => count(enr().eq("status", "active").eq("current_step", ord))),
-        ]);
-        sequences.push({ id: s.id, name: s.name, stepTotal, activeByStep: byStep, active, replied, completed, usciti });
-      }
-
-      return { senders: (senders ?? []) as SenderRow[], sequences };
+      const errore = caselle.error ?? domini.error ?? brand.error;
+      if (errore) throw errore;
+      return { caselle: (caselle.data ?? []) as Casella[], domini: domini.data ?? [], brand: brand.data ?? [] };
     },
   });
 
-  if (q.isLoading) {
+  if (q.isPending) return <div className="h-40 animate-pulse rounded-xl border border-border bg-card" />;
+  if (q.isError) {
     return (
-      <div className="flex justify-center py-3">
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />
-      </div>
+      <Card><CardContent role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
+        Caselle momentaneamente indisponibili.
+        <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Riprova</Button>
+      </CardContent></Card>
     );
   }
-  const d = q.data;
-  if (!d || (d.senders.length === 0 && d.sequences.length === 0)) return null;
+  const { caselle, domini, brand } = q.data;
+  const gruppi = [...brand, { id: "", name: "Senza brand", status: "active" }]
+    .map((b) => ({ ...b, caselle: caselle.filter((c) => (c.brand_id ?? "") === b.id) }))
+    .filter((b) => b.caselle.length > 0);
+  const campagne = (riepilogo.data ?? []).filter((c) => c.stato === "active" && c.iscritti > 0);
+  if (gruppi.length === 0 && campagne.length === 0) return null;
 
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader className="px-4 py-3 sm:px-5">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Route className="h-5 w-5 text-orange-500" aria-hidden="true" /> Pilota in corsa — capacità &amp; avanzamento
+          <Route className="h-4 w-4 text-primary" aria-hidden="true" /> Caselle e campagne attive
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {/* ── Capacità caselle (warm-up) ── */}
-        {d.senders.map((s) => {
-          const cap = capOggi(s);
-          const sentToday = s.daily_sent_date === todayLocal() ? s.daily_sent : 0;
-          const residuo = Math.max(0, cap - sentToday);
-          const repIssues = (s.bounce_count ?? 0) + (s.complaint_count ?? 0);
-          return (
-            <div key={s.id} className="rounded-lg border p-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="font-medium">{s.email}</span>
-                <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
-                  warm-up giorno {s.warmup_day}
-                </span>
-                <span className="ml-auto text-xs text-muted-foreground">
-                  oggi <strong className="tabular-nums text-foreground">{sentToday}/{cap}</strong> · restano {residuo}
+      <CardContent className="space-y-3 px-0 pb-3">
+        <ul className="divide-y border-y">
+          {gruppi.map((b) => {
+            const fermo = b.status === "paused" || b.status === "archived";
+            const cap = capacitaPool(b.caselle, domini);
+            const inviate = b.caselle.reduce((s, c) => s + inviateOggi(c), 0);
+            const malate = b.caselle.filter((c) => problemi(c).length > 0);
+            return (
+              <li key={b.id || "senza"}>
+                <details className="group px-4 py-2.5 sm:px-5">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 text-sm [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
+                    {fermo && <span className="text-xs text-muted-foreground">brand in pausa</span>}
+                    {malate.length > 0 && <span className="text-xs font-medium text-amber-700 dark:text-amber-400">{malate.length} da controllare</span>}
+                    <span className="text-xs text-muted-foreground">{b.caselle.length} {b.caselle.length === 1 ? "casella" : "caselle"}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground"><strong className="text-foreground">{numero(inviate)}</strong> su {numero(cap)} oggi</span>
+                  </summary>
+                  <ul className="mt-2 max-h-80 divide-y overflow-y-auto border-t text-xs sm:ml-7">
+                    {[...b.caselle].sort((x, y) => problemi(y).length - problemi(x).length).map((c) => {
+                      const p = problemi(c);
+                      return (
+                        <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5">
+                          <span className="min-w-0 flex-1 basis-48 truncate" title={c.email}>{c.email}</span>
+                          {p.length > 0 && <span className="font-medium text-amber-700 dark:text-amber-400">{p.join(" · ")}</span>}
+                          <span className="text-muted-foreground">riscaldamento, giorno {c.warmup_day}</span>
+                          <span className="w-12 text-right tabular-nums">{inviateOggi(c)}/{tettoOggi(c)}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+        {campagne.length > 0 && (
+          <div className="space-y-2 px-4 sm:px-5">
+            {campagne.map((c) => (
+              <div key={c.sequence_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span className="min-w-0 flex-1 basis-48 truncate font-medium" title={c.nome}>{c.nome}</span>
+                <Progress value={c.iscritti ? (c.contattati / c.iscritti) * 100 : 0} className="h-1.5 w-24" />
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {numero(c.contattati)} di {numero(c.iscritti)} contattati · {numero(c.risposte)} {c.risposte === 1 ? "risposta" : "risposte"}
                 </span>
               </div>
-              <Progress value={cap > 0 ? Math.min(100, (sentToday / cap) * 100) : 0} className="mt-2 h-1.5" />
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
-                <span>
-                  il tetto sale di {s.warmup_step}/giorno di warm-up fino a {s.daily_cap_target} (−15% max di varianza "umana")
-                </span>
-                <span className={`flex items-center gap-1 ${repIssues > 0 ? "font-medium text-amber-600" : ""}`}>
-                  <MailWarning className="h-3 w-3" aria-hidden="true" /> bounce {s.bounce_count ?? 0} · reclami {s.complaint_count ?? 0}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-
-        {/* ── Sequenze attive: avanzamento ── */}
-        {d.sequences.map((s) => {
-          const total = s.active + s.replied + s.completed + s.usciti;
-          return (
-            <div key={s.id} className="rounded-lg border p-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <Flame className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {total.toLocaleString("it-IT")} arruolati · <strong className="text-foreground">{s.active}</strong> in cadenza
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {s.activeByStep.map((n, i) => (
-                  <span
-                    key={i}
-                    className="rounded-md bg-muted px-2 py-1 text-[11px] font-medium tabular-nums text-muted-foreground"
-                  >
-                    Step {i + 1}: <span className="font-bold text-foreground">{n}</span>
-                  </span>
-                ))}
-                <span className="flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-400">
-                  <MessageSquareReply className="h-3 w-3" aria-hidden="true" /> Risposte: {s.replied}
-                </span>
-                <span className="rounded-md bg-muted px-2 py-1 text-[11px] tabular-nums text-muted-foreground">
-                  Completati: {s.completed}
-                </span>
-                {s.usciti > 0 && (
-                  <span className="rounded-md bg-amber-50 px-2 py-1 text-[11px] tabular-nums text-amber-700 dark:bg-amber-900/25 dark:text-amber-400">
-                    Usciti: {s.usciti}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+            ))}
+            <Link to="/admin/marketing?tab=pipeline" className="inline-block text-xs font-medium text-primary hover:underline">Vedi a che email è ogni contatto</Link>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -343,7 +343,7 @@ export function statoPerPrimiContatti(
 // ── Indirizzi da non scrivere ────────────────────────────────────────────────
 
 /** Perché un'email in coda non deve partire. */
-export type Esclusione = "disiscritto" | "rimbalzato" | "dominio_senza_posta";
+export type Esclusione = "disiscritto" | "rimbalzato" | "dominio_senza_posta" | "dominio_escluso";
 
 /** Motivi della lista nera che vogliono dire «l'indirizzo non esiste». Gli altri (disiscrizione, spam, legale, a mano) vogliono dire «non scrivergli». */
 const MOTIVI_RIMBALZO = new Set(["hard_bounce", "invalid"]);
@@ -364,12 +364,15 @@ export function esclusioneIndirizzo(
   email: string,
   motiviListaNera: ReadonlyMap<string, readonly string[]>,
   dominiSenzaPosta: ReadonlySet<string>,
+  /** Domini in `outreach_suppression` (scope «domain»): tutta l'impresa non va contattata. */
+  dominiEsclusi: ReadonlySet<string> = new Set(),
 ): Esclusione | null {
   const e = String(email ?? "").trim().toLowerCase();
   const motivi = motiviListaNera.get(e) ?? [];
   if (motivi.some((m) => !MOTIVI_RIMBALZO.has(m))) return "disiscritto";
   if (motivi.length > 0) return "rimbalzato";
   const dominio = e.split("@")[1] ?? "";
+  if (dominio && dominiEsclusi.has(dominio)) return "dominio_escluso";
   if (dominio && dominiSenzaPosta.has(dominio)) return "dominio_senza_posta";
   return null;
 }
@@ -388,6 +391,8 @@ export function chiusuraEsclusione(motivo: Esclusione): { status: string; stop_r
       return { status: "bounced", stop_reason: "hard_bounce", last_error: "lista nera: rimbalzato" };
     case "dominio_senza_posta":
       return { status: "bounced", stop_reason: "indirizzo impossibile", last_error: "indirizzo impossibile" };
+    case "dominio_escluso":
+      return { status: "opted_out", stop_reason: "dominio escluso", last_error: "lista nera: dominio escluso" };
   }
 }
 

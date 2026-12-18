@@ -180,6 +180,11 @@ Deno.serve(async (req) => {
       if (!c) return errorResponse("Contatto non trovato", 404, corsH);
       contact = c as ContactCtx;
 
+      // La Posta manda i messaggi della conversazione aperta (un solo brand):
+      // ricostruirli dal contatto mescolava le email dei vari brand.
+      if (clientMessages?.length) {
+        thread = buildThreadFromClient(clientMessages.slice(-10));
+      } else {
       const [{ data: sentRows }, { data: replyRows }] = await Promise.all([
         admin
           .from("outreach_send_queue")
@@ -199,6 +204,7 @@ Deno.serve(async (req) => {
         (sentRows ?? []) as SentMsg[],
         (replyRows ?? []) as ReplyMsg[],
       );
+      }
     } else {
       // Modalità B: conversazione sciolta → thread dal client, nessun contatto noto.
       contact = {};

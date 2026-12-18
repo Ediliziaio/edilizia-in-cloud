@@ -2,7 +2,13 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminMarketing } from "@/hooks/useAdminMarketing";
-import { useNavigate } from "react-router-dom";
+import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
+import { descriviRicercaRegistro, interpretaRicercaRegistro } from "../../../../supabase/functions/_shared/leadScraperRegistro";
+import { entratiNellaLista, esitoSalvataggioCrm, leadArruolabile, leadHot, statoOutreachContatto, listaDaRicerca, pulisciLista, type StatoFonti } from "./leadScraperLogica";
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import { OutreachEnrollListDialog } from "@/components/admin/outreach/OutreachEnrollListDialog";
+import { linkRubricaTag } from "@/components/admin/outreach/leadListe";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { formatRelativeTime } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
@@ -133,11 +139,11 @@ const INTENT_LABELS: Record<string, { label: string; cls: string }> = {
 };
 
 const EMAIL_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
-  found: { label: "verificata", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
+  found: { label: "trovata", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
   pec: { label: "PEC", cls: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300" },
   verified: { label: "valida", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
-  verified_mx: { label: "MX ok", cls: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300" },
-  guessed: { label: "ipotizzata", cls: "bg-muted text-muted-foreground" },
+  verified_mx: { label: "da verificare", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
+  guessed: { label: "ipotizzata", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
 };
 
 function scoreColor(score: number | null): string {
@@ -209,6 +215,16 @@ function normalizeItPhone(raw: string | null): { e164: string | null; isMobile: 
 }
 
 // Pannello dettaglio lead con modifica inline
+// La edge risponde {error} con uno status non 2xx: supabase-js dà solo «Edge Function
+// returned a non-2xx status code», il motivo vero sta nel corpo (error.context).
+async function messaggioErroreFunzione(error: { message: string }): Promise<string> {
+  try {
+    const ctx = await (error as { context?: Response }).context?.json?.();
+    if (ctx?.error) return String(ctx.error);
+  } catch { /* corpo non JSON */ }
+  return error.message;
+}
+
 function LeadDetailSheet({ lead, onClose, onSave, saving }: {
   lead: LeadResult | null;
   onClose: () => void;
@@ -221,6 +237,7 @@ function LeadDetailSheet({ lead, onClose, onSave, saving }: {
   }));
 
   const wa = lead ? normalizeItPhone(lead.phone) : { e164: null, isMobile: false };
+  const erroreEmail = form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()) ? "Email non valida" : null;
   return (
     <Sheet open={!!lead} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent className="w-full sm:max-w-md overflow-y-auto">
@@ -230,17 +247,26 @@ function LeadDetailSheet({ lead, onClose, onSave, saving }: {
             <div className="flex flex-wrap gap-1.5">
               {lead.ai_score != null && <Badge variant="secondary" className={`${scoreColor(lead.ai_score)} border-0`}>AI {lead.ai_score}</Badge>}
               {lead.intent_score != null && <Badge variant="secondary" className={`${scoreColor(lead.intent_score)} border-0`}>Intento {lead.intent_score}</Badge>}
+              {lead.buying_score != null && <Badge variant="secondary" className={`${scoreColor(lead.buying_score)} border-0`}>Acquisto {lead.buying_score}</Badge>}
               {lead.pushed_to_crm && <Badge variant="outline">in CRM</Badge>}
             </div>
+            {lead.ai_reason && <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Perché AI {lead.ai_score}: </span>{lead.ai_reason}</p>}
             <div className="space-y-2">
               {([["contact_name", "Referente"], ["role", "Ruolo"], ["email", "Email"], ["phone", "Telefono"]] as const).map(([k, lbl]) => (
                 <div key={k}>
                   <Label className="text-xs">{lbl}</Label>
-                  <Input value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} className="mt-1 h-8 text-sm" />
+                  <Input value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} className="mt-1 h-8 text-sm" aria-invalid={k === "email" && !!erroreEmail} />
+                  {k === "email" && erroreEmail && <p className="mt-0.5 text-[11px] text-destructive">{erroreEmail}</p>}
                 </div>
               ))}
               <div className="flex gap-2 pt-1">
-                <Button size="sm" className="gap-1.5" disabled={saving} onClick={() => onSave({ id: lead.id, ...form })}>
+                <Button size="sm" className="gap-1.5" disabled={saving || !!erroreEmail} onClick={() => {
+                  const emailNuova = form.email.trim().toLowerCase();
+                  const cambiata = emailNuova !== (lead.email || "").toLowerCase();
+                  // Lo stato era della vecchia email: quella scritta a mano la dà una
+                  // persona, quindi «trovata» (non «verificata»).
+                  onSave({ id: lead.id, ...form, email: emailNuova, ...(cambiata ? { email_status: emailNuova ? "found" : null } : {}) });
+                }}>
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pencil className="h-3.5 w-3.5" />} Salva
                 </Button>
                 {wa.isMobile && wa.e164 && (
@@ -262,7 +288,7 @@ function LeadDetailSheet({ lead, onClose, onSave, saving }: {
                   {lead.anno_fondazione && <span><span className="text-muted-foreground">Anno:</span> {lead.anno_fondazione}</span>}
                 </div>
               )}
-              {lead.address && <div><span className="text-muted-foreground">Indirizzo:</span> {lead.address}</div>}
+              {(lead.address || lead.city) && <div><span className="text-muted-foreground">Indirizzo:</span> {[lead.address, lead.city].filter(Boolean).join(" · ")}</div>}
               {lead.linkedin_url && <div><a href={lead.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Profilo LinkedIn ↗</a></div>}
               {lead.ai_summary && <div className="rounded bg-muted/50 p-2"><span className="text-muted-foreground">Sintesi AI: </span>{lead.ai_summary}</div>}
               {lead.ai_icebreaker && <div className="rounded bg-primary/5 p-2"><span className="text-muted-foreground">Icebreaker: </span>{lead.ai_icebreaker}</div>}
@@ -302,6 +328,38 @@ function AnalyticsSheet({ open, onClose }: { open: boolean; onClose: () => void 
     },
     enabled: open,
   });
+  // Cosa rende ogni fonte nell'Outreach: contatti salvati → arruolamenti → risposte.
+  // La vista conta solo lead e opportunità; le risposte stanno negli arruolamenti.
+  const { data: resa } = useQuery({
+    queryKey: ["lead-scraper", "analytics-resa"],
+    enabled: open,
+    staleTime: 60_000,
+    queryFn: async (): Promise<Map<string, { arruolati: number; risposte: number; rimbalzi: number }>> => {
+      const { data: lead, error } = await fromLS("lead_scraper_results")
+        .select("source, crm_contact_id").not("crm_contact_id", "is", null).limit(10000);
+      if (error) throw error;
+      const fontePer = new Map<string, string>();
+      for (const l of (lead || []) as { source: string; crm_contact_id: string }[]) fontePer.set(l.crm_contact_id, l.source);
+      const ids = [...fontePer.keys()];
+      const stati = new Map<string, Set<string>>();
+      for (let i = 0; i < ids.length; i += 150) {
+        const { data, error: e } = await supabase.from("outreach_enrollments").select("contact_id, status")
+          .eq("company_id", PLATFORM_ADMIN_COMPANY_ID).in("contact_id", ids.slice(i, i + 150));
+        if (e) throw e;
+        for (const a of data || []) stati.set(a.contact_id, (stati.get(a.contact_id) ?? new Set()).add(a.status));
+      }
+      const out = new Map<string, { arruolati: number; risposte: number; rimbalzi: number }>();
+      for (const [contatto, st] of stati) {
+        const fonte = fontePer.get(contatto) ?? "—";
+        const r = out.get(fonte) ?? { arruolati: 0, risposte: 0, rimbalzi: 0 };
+        r.arruolati++;
+        if (st.has("replied")) r.risposte++;
+        if (st.has("bounced")) r.rimbalzi++;
+        out.set(fonte, r);
+      }
+      return out;
+    },
+  });
   const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
   const tot = rows.reduce((a, r) => a + r.total, 0);
   const totOpps = rows.reduce((a, r) => a + r.opportunities, 0);
@@ -334,6 +392,9 @@ function AnalyticsSheet({ open, onClose }: { open: boolean; onClose: () => void 
                     <TableHead className="text-xs text-right">PEC</TableHead>
                     <TableHead className="text-xs text-right">Qualif.</TableHead>
                     <TableHead className="text-xs text-right">In CRM</TableHead>
+                    <TableHead className="text-xs text-right" title="Contatti salvati da questa fonte e iscritti ad almeno una sequenza dell'Outreach">Arruolati</TableHead>
+                    <TableHead className="text-xs text-right" title="Arruolati che hanno risposto (tra parentesi: sugli arruolati)">Risposte</TableHead>
+                    <TableHead className="text-xs text-right" title="Arruolati con l'email rimbalzata">Rimb.</TableHead>
                     <TableHead className="text-xs text-right">Opp.</TableHead>
                     <TableHead className="text-xs text-right">Conv.</TableHead>
                     <TableHead className="text-xs text-right">AI medio</TableHead>
@@ -342,12 +403,22 @@ function AnalyticsSheet({ open, onClose }: { open: boolean; onClose: () => void 
                 <TableBody>
                   {rows.map((r) => (
                     <TableRow key={r.source}>
-                      <TableCell className="text-xs font-medium">{r.source}</TableCell>
+                      <TableCell className="text-xs font-medium" title={r.source}>{r.source === "import" ? "Import CSV" : SOURCES.find((x) => x.id === r.source)?.label ?? r.source}</TableCell>
                       <TableCell className="text-xs text-right">{r.total}</TableCell>
                       <TableCell className="text-xs text-right">{r.contactable} <span className="text-muted-foreground">({pct(r.contactable, r.total)}%)</span></TableCell>
                       <TableCell className="text-xs text-right">{r.with_pec || "—"}</TableCell>
                       <TableCell className="text-xs text-right">{r.qualified}</TableCell>
                       <TableCell className="text-xs text-right">{r.in_crm}</TableCell>
+                      {(() => {
+                        const x = resa?.get(r.source);
+                        return (
+                          <>
+                            <TableCell className="text-xs text-right">{x?.arruolati || "—"}</TableCell>
+                            <TableCell className="text-xs text-right">{x?.risposte ? <>{x.risposte} <span className="text-muted-foreground">({pct(x.risposte, x.arruolati)}%)</span></> : "—"}</TableCell>
+                            <TableCell className={`text-xs text-right ${x && x.arruolati >= 10 && pct(x.rimbalzi, x.arruolati) >= 5 ? "font-semibold text-rose-600" : ""}`}>{x?.rimbalzi || "—"}</TableCell>
+                          </>
+                        );
+                      })()}
                       <TableCell className="text-xs text-right font-semibold">{r.opportunities}</TableCell>
                       <TableCell className="text-xs text-right">{pct(r.opportunities, r.total)}%</TableCell>
                       <TableCell className="text-xs text-right">{r.avg_ai_score ?? "—"}</TableCell>
@@ -396,7 +467,7 @@ interface AutopilotCfg {
   id: string; enabled: boolean; engine: string; cities: string[]; sectors: string[];
   per_run: number; cursor: number; last_run_at: string | null; last_result: Record<string, unknown> | null;
 }
-function AutopilotForm({ cfg }: { cfg: AutopilotCfg | null }) {
+function AutopilotForm({ cfg, motoreConfigurato }: { cfg: AutopilotCfg | null; motoreConfigurato: boolean | null }) {
   const qc = useQueryClient();
   // initializer dalle props: il remount via key (cfg.id) ri-idrata senza ref/effect
   const [enabled, setEnabled] = useState(cfg?.enabled ?? false);
@@ -413,8 +484,9 @@ function AutopilotForm({ cfg }: { cfg: AutopilotCfg | null }) {
         per_run: Math.max(1, Math.min(200, Number(perRun) || 40)),
       };
       if (cfg?.id) {
-        const { error } = await fromLS("lead_scraper_autopilot").update(payload).eq("id", cfg.id);
+        const { data, error } = await fromLS("lead_scraper_autopilot").update(payload).eq("id", cfg.id).select("id");
         if (error) throw error;
+        if (!data?.length) throw new Error("Configurazione non trovata o senza permessi: niente salvato");
       } else {
         const { error } = await fromLS("lead_scraper_autopilot").insert(payload);
         if (error) throw error;
@@ -427,7 +499,17 @@ function AutopilotForm({ cfg }: { cfg: AutopilotCfg | null }) {
 
   return (
     <div className="mt-4 space-y-4">
-      <p className="text-xs text-muted-foreground">Ogni notte l'autopilot scrapa la prossima combinazione <b>città × settore</b> nel database proprietario, a costo ≈ 0. Richiede la edge function <code>lead-scraper-autopilot</code> schedulata via cron.</p>
+      <p className="text-xs text-muted-foreground">L'autopilot scrapa a ogni giro la prossima combinazione <b>città × settore</b> nel database proprietario, a costo ≈ 0, con lo scraper self-host.</p>
+      {/* Al 17/12/2026: nessun cron chiama lead-scraper-autopilot e internal_scraper_url
+          non c'è. «Attivo» da solo non fa partire niente: lo diciamo. */}
+      {(motoreConfigurato === false || !cfg?.last_run_at) && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <b>Oggi non gira.</b>{" "}
+          {motoreConfigurato === false && <>Manca lo scraper self-host (<code>internal_scraper_url</code> nelle impostazioni di piattaforma). </>}
+          {!cfg?.last_run_at && <>Non risulta nessun giro: serve un cron che chiami <code>lead-scraper-autopilot</code> (oggi non c'è). </>}
+          Salvare «Attivo» non basta.
+        </div>
+      )}
       <div className="flex items-center justify-between rounded-lg border p-3">
         <div><div className="text-sm font-medium">Attivo</div><div className="text-[11px] text-muted-foreground">Abilita il ciclo notturno</div></div>
         <Switch checked={enabled} onCheckedChange={setEnabled} />
@@ -456,7 +538,7 @@ function AutopilotForm({ cfg }: { cfg: AutopilotCfg | null }) {
       </div>
       <div className="rounded-lg bg-muted/50 p-2.5 text-[11px] text-muted-foreground space-y-0.5">
         <div>{combos} combinazioni · ~{combos * (Number(perRun) || 0)} lead/ciclo completo</div>
-        {cfg?.last_run_at && <div>Ultimo run: {new Date(cfg.last_run_at).toLocaleString("it-IT")} · cursore {cfg.cursor}/{combos || "—"}</div>}
+        <div>{cfg?.last_run_at ? `Ultimo giro: ${new Date(cfg.last_run_at).toLocaleString("it-IT")} · cursore ${cfg.cursor}/${combos || "—"}` : "Mai girato"}</div>
       </div>
       <Button className="w-full gap-2" onClick={() => save.mutate()} disabled={save.isPending}>
         {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />} Salva configurazione
@@ -465,7 +547,7 @@ function AutopilotForm({ cfg }: { cfg: AutopilotCfg | null }) {
   );
 }
 
-function AutopilotSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AutopilotSheet({ open, onClose, motoreConfigurato }: { open: boolean; onClose: () => void; motoreConfigurato: boolean | null }) {
   const { data: cfg, isFetching, isSuccess } = useQuery({
     queryKey: ["lead-scraper", "autopilot"],
     queryFn: async (): Promise<AutopilotCfg | null> => {
@@ -481,7 +563,7 @@ function AutopilotSheet({ open, onClose }: { open: boolean; onClose: () => void 
         <SheetHeader><SheetTitle className="text-base flex items-center gap-2"><Bot className="h-4 w-4" /> Autopilot — scraping notturno</SheetTitle></SheetHeader>
         {isFetching && !isSuccess
           ? <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-          : <AutopilotForm key={cfg?.id ?? "new"} cfg={cfg ?? null} />}
+          : <AutopilotForm key={cfg?.id ?? "new"} cfg={cfg ?? null} motoreConfigurato={motoreConfigurato} />}
       </SheetContent>
     </Sheet>
   );
@@ -515,7 +597,8 @@ function EnrichCompanySheet({ open, onClose }: { open: boolean; onClose: () => v
           partita_iva: piva.trim() || undefined,
         },
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(await messaggioErroreFunzione(error));
+      if (data?.error) throw new Error(data.error);
       return (data || {}) as EnrichResult;
     },
     onSuccess: (d) => setResult(d),
@@ -657,7 +740,7 @@ function ImportCrmSheet({ open, onClose, onImported }: {
           limit: parseInt(limit, 10) || 200,
         },
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(await messaggioErroreFunzione(error));
       if (data?.error) throw new Error(data.error);
       return data as { searchId: string | null; count: number; withPiva: number; withEmail: number; withWebsite: number };
     },
@@ -722,8 +805,16 @@ function ImportCrmSheet({ open, onClose, onImported }: {
   );
 }
 
+const ICP_DI_SERIE = "Impresa edile / studio tecnico in Italia, 5-50 dipendenti, gestisce cantieri, preventivi, DDT e fatture — cliente ideale per un gestionale cloud.";
+const CHIAVE_ICP = "lead-scraper:icp";
+
 export default function AdminLeadScraper() {
-  const { hasAccess, permLoading } = useAdminMarketing();
+  const marketing = useAdminMarketing();
+  const { permissions: permessiAdmin } = useSuperAdminPermissions();
+  // La edge lead-scraper e le tabelle lead_scraper_* sono solo super admin: con il
+  // solo «marketing» la pagina si apriva e ogni azione finiva in un 403.
+  const hasAccess = marketing.hasAccess && permessiAdmin.super_admin;
+  const permLoading = marketing.permLoading;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -737,9 +828,14 @@ export default function AdminLeadScraper() {
   // Pipeline automatica dopo la ricerca (solo OSM/gratis): arricchisce, valuta i
   // segnali, qualifica con l'AI e filtra i già-clienti senza click manuali.
   const [autoPipeline, setAutoPipeline] = useState(false);
-  const [icp, setIcp] = useState(
-    "Impresa edile / studio tecnico in Italia, 5-50 dipendenti, gestisce cantieri, preventivi, DDT e fatture — cliente ideale per un gestionale cloud.",
-  );
+  // L'ICP scritto a mano resta tra una visita e l'altra (prima tornava quello di serie).
+  const [icp, setIcpStato] = useState(() => {
+    try { return localStorage.getItem(CHIAVE_ICP) || ICP_DI_SERIE; } catch { return ICP_DI_SERIE; }
+  });
+  const setIcp = (v: string) => {
+    setIcpStato(v);
+    try { if (v.trim() && v !== ICP_DI_SERIE) localStorage.setItem(CHIAVE_ICP, v); else localStorage.removeItem(CHIAVE_ICP); } catch { /* storage pieno o negato */ }
+  };
 
   const [gridMode, setGridMode] = useState(false);
   const [createOpp, setCreateOpp] = useState(false);
@@ -759,9 +855,18 @@ export default function AdminLeadScraper() {
   const [filterFlags, setFilterFlags] = useState({ email: false, hot: false, notCrm: false, edil: false, conFatturato: false });
   const [sortBy, setSortBy] = useState<"ai" | "intent" | "buying" | "rating" | "name" | "fatturato">("ai");
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [sequenzaId, setSequenzaId] = useState<string>("");
+  // Lista (tag) con cui i lead salvati entrano nell'Outreach. Vuota = nome dalla ricerca.
+  const [lista, setLista] = useState("");
 
-  const [currentSearchId, setCurrentSearchId] = useState<string | null>(null);
+  // La ricerca aperta sta nell'indirizzo (?ricerca=…): ricaricando, o tornando dal
+  // contatto nel CRM, prima la tabella spariva. replace: niente voci nella cronologia.
+  const [parametri, setParametri] = useSearchParams();
+  const currentSearchId = parametri.get("ricerca");
+  const setCurrentSearchId = (id: string | null) => setParametri((prima) => {
+    const dopo = new URLSearchParams(prima);
+    if (id) dopo.set("ricerca", id); else dopo.delete("ricerca");
+    return dopo;
+  }, { replace: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
@@ -804,7 +909,8 @@ export default function AdminLeadScraper() {
     total: results.length,
     withPhone: results.filter((r) => r.phone).length,
     withEmail: results.filter((r) => r.email).length,
-    hot: results.filter((r) => r.ai_label === "hot").length,
+    arruolabili: results.filter(leadArruolabile).length,
+    hot: results.filter(leadHot).length,
   }), [results]);
 
   // ── stato outreach per lead (inviata/aperta/click) ──────────────────────────
@@ -812,15 +918,45 @@ export default function AdminLeadScraper() {
   const { data: outreachRows = [] } = useQuery({
     queryKey: ["lead-scraper", "outreach-map", currentSearchId, resultIdsKey],
     queryFn: async (): Promise<Array<{ lead_id: string; sends: number; opened: boolean; clicked: boolean; replied: boolean }>> => {
-      const ids = results.map((r) => r.id).slice(0, 1000);
-      if (!ids.length) return [];
-      const { data, error } = await fromLS("lead_scraper_outreach_by_lead")
-        .select("lead_id, sends, opened, clicked, replied").in("lead_id", ids);
-      if (error) throw error;
-      return (data || []) as Array<{ lead_id: string; sends: number; opened: boolean; clicked: boolean; replied: boolean }>;
+      // A blocchi da 150: mille uuid in un .in() fanno un URL da ~37k caratteri,
+      // che il gateway rifiuta, e i lead oltre il millesimo non erano mai guardati.
+      const ids = results.map((r) => r.id);
+      const out: Array<{ lead_id: string; sends: number; opened: boolean; clicked: boolean; replied: boolean }> = [];
+      for (let i = 0; i < ids.length; i += 150) {
+        const { data, error } = await fromLS("lead_scraper_outreach_by_lead")
+          .select("lead_id, sends, opened, clicked, replied").in("lead_id", ids.slice(i, i + 150));
+        if (error) throw error;
+        out.push(...((data || []) as typeof out));
+      }
+      return out;
     },
     enabled: hasAccess && !!currentSearchId && results.length > 0,
   });
+  // Stato vero nell'Outreach dei lead salvati nel CRM (arruolamenti per contatto):
+  // la mappa sopra conta solo gli invii della vecchia strada diretta, tolta il 17/12.
+  const contattiCrm = useMemo(() => [...new Set(results.map((r) => r.crm_contact_id).filter((x): x is string => !!x))], [results]);
+  const { data: arruolamenti = [] } = useQuery({
+    queryKey: ["lead-scraper", "arruolamenti", currentSearchId, contattiCrm.length],
+    queryFn: async (): Promise<Array<{ contact_id: string; status: string }>> => {
+      const out: Array<{ contact_id: string; status: string }> = [];
+      for (let i = 0; i < contattiCrm.length; i += 150) {
+        const { data, error } = await supabase.from("outreach_enrollments")
+          .select("contact_id, status")
+          .eq("company_id", PLATFORM_ADMIN_COMPANY_ID)
+          .in("contact_id", contattiCrm.slice(i, i + 150));
+        if (error) throw error;
+        out.push(...((data || []) as typeof out));
+      }
+      return out;
+    },
+    enabled: hasAccess && contattiCrm.length > 0,
+    staleTime: 60_000,
+  });
+  const outreachVero = useMemo(() => {
+    const per = new Map<string, string[]>();
+    for (const a of arruolamenti) per.set(a.contact_id, [...(per.get(a.contact_id) ?? []), a.status]);
+    return new Map([...per].map(([k, v]) => [k, statoOutreachContatto(v)]));
+  }, [arruolamenti]);
   const outreachMap = useMemo(
     () => new Map(outreachRows.map((o) => [o.lead_id, o])),
     [outreachRows],
@@ -829,15 +965,7 @@ export default function AdminLeadScraper() {
   // ── mutations ────────────────────────────────────────────────────────────────
   const invoke = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke("lead-scraper", { body });
-    if (error) {
-      // edge function ritorna {error} con status non-2xx → error.context
-      let msg = error.message;
-      try {
-        const ctx = await (error as { context?: Response }).context?.json?.();
-        if (ctx?.error) msg = ctx.error;
-      } catch { /* ignore */ }
-      throw new Error(msg);
-    }
+    if (error) throw new Error(await messaggioErroreFunzione(error));
     if (data?.error) throw new Error(data.error);
     return data;
   };
@@ -868,6 +996,21 @@ export default function AdminLeadScraper() {
     queryFn: () => invoke({ action: "openapi_env" }) as Promise<{ env: string; hasToken: boolean }>,
     enabled: hasAccess && source === "company_search",
   });
+  // Quali fonti e provider hanno la chiave (solo sì/no). null = funzione non
+  // ancora aggiornata: la pagina si comporta come prima.
+  const statoFontiQuery = useQuery({
+    queryKey: ["lead-scraper", "stato-fonti"],
+    queryFn: async (): Promise<StatoFonti | null> => {
+      try { return (await invoke({ action: "stato_fonti" })) as StatoFonti; } catch { return null; }
+    },
+    enabled: hasAccess,
+    staleTime: 5 * 60_000,
+  });
+  const fonteConfigurata = (id: string): boolean | null => statoFontiQuery.data?.fonti?.[id] ?? null;
+  const providerConfigurato = (azione: string): boolean => statoFontiQuery.data?.provider?.[azione] !== false;
+  const sourceInfo = SOURCES.find((x) => x.id === source);
+  const fonteSenzaChiave = fonteConfigurata(source) === false;
+
   // Quota odierna per la trasparenza costi pre-ricerca (riusa la vista usata in Analytics).
   const { data: providerUsageInline = [] } = useQuery({
     queryKey: ["lead-scraper", "provider-usage-inline"],
@@ -908,11 +1051,10 @@ export default function AdminLeadScraper() {
       toast.success(`${data.count} lead trovati`, { description: desc });
       // Auto-pipeline: se attiva e ci sono risultati, avvia arricchimento+
       // qualifica in automatico (segnale via flag, eseguito dall'effetto sotto).
-      if (autoPipeline && data.count > 0 && data.searchId) setPendingAutoPipeline(data.searchId);
+      if (autoPipeline && data.count > 0 && data.searchId) void avviaPipelineAutomatica(data.searchId);
     },
     onError: (e: Error) => toast.error("Ricerca fallita", { description: e.message }),
   });
-  const [pendingAutoPipeline, setPendingAutoPipeline] = useState<string | null>(null);
 
   // Scraping MASSIVO (migliaia): enqueue di un job → il worker lo processa in
   // background → polling con setTimeout (no effetti → no warning lint).
@@ -924,6 +1066,7 @@ export default function AdminLeadScraper() {
       setJobId(id);
       activeMassiveJobRef.current = id;
       setProgress({ label: "Scraping massivo (in coda)", done: 0, total: target });
+      let erroriPoll = 0;
       const poll = async () => {
         if (activeMassiveJobRef.current !== id) return; // job non più attivo (unmount/nuovo job) → stop
         try {
@@ -941,8 +1084,16 @@ export default function AdminLeadScraper() {
             toast.error("Job interrotto", { description: s.error || s.status });
             return;
           }
+          erroriPoll = 0;
           setTimeout(poll, 4000);
-        } catch {
+        } catch (e) {
+          // Prima riprovava per sempre, anche a funzione ferma. Dopo 10 errori di
+          // fila smette di chiedere: il job continua nel worker e resta in cronologia.
+          if (++erroriPoll >= 10) {
+            setProgress(null); setJobId(null); activeMassiveJobRef.current = null;
+            toast.error("Non riesco più a leggere lo stato del job", { description: `${(e as Error).message}. Il lavoro può continuare: lo ritrovi in cronologia.` });
+            return;
+          }
           setTimeout(poll, 6000);
         }
       };
@@ -958,10 +1109,7 @@ export default function AdminLeadScraper() {
   // prompt AI). Prima con searchId/lista lunga troncava a 60 IN SILENZIO: ora
   // la UI spezza sempre in lotti da 40 con barra di avanzamento.
   const qualifyMutation = useMutation({
-    mutationFn: (resultIds?: string[]) => {
-      const ids = resultIds?.length ? resultIds : results.map((r) => r.id);
-      return batchInvoke("Qualifica AI", "qualify", ids, 40, { icp: icp.trim() });
-    },
+    mutationFn: (ids: string[]) => batchInvoke("Qualifica AI", "qualify", ids, 40, { icp: icp.trim() }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
       toast.success(`${data.qualified || 0} lead qualificati con AI`);
@@ -1067,29 +1215,6 @@ export default function AdminLeadScraper() {
     onError: (e: Error) => toast.error("Arricchimento LinkedIn fallito", { description: e.message }),
   });
 
-  // Outreach reale — invio a freddo. channel "mailbox" = ruota sulle caselle Google/Outlook
-  // collegate (cap/giorno, protegge la reputazione del dominio); "esp" = Resend (per opt-in).
-  const sendOutreachMutation = useMutation({
-    mutationFn: ({ ids, channel }: { ids: string[]; channel: "mailbox" | "esp" }) =>
-      batchInvoke(
-        channel === "mailbox" ? "Invio (caselle)" : "Invio (Resend)",
-        "send_outreach", ids, channel === "mailbox" ? 50 : 5, { channel },
-      ),
-    onSuccess: (data, vars) => {
-      queryClient.invalidateQueries({ queryKey: ["lead-scraper", "outreach-map", currentSearchId] });
-      if (vars.channel === "mailbox") {
-        toast.success(`${data.queued || 0} email in coda dalle caselle`, {
-          description: `${data.skipped_capacity ? `${data.skipped_capacity} oltre il cap giornaliero · ` : ""}${data.suppressed || 0} opt-out · invio a rotazione`,
-        });
-      } else {
-        toast.success(`${data.sent || 0} email inviate (Resend)`, {
-          description: `${data.failed || 0} fallite · ${data.suppressed || 0} opt-out · su ${data.attempted || 0}`,
-        });
-      }
-    },
-    onError: (e: Error) => toast.error("Invio outreach fallito", { description: e.message }),
-  });
-
   // v5 — Buying signals (intent reale)
   const buyingMutation = useMutation({
     mutationFn: (resultIds: string[]) => batchInvoke("Buying signals", "compute_buying_signals", resultIds, 10),
@@ -1108,21 +1233,9 @@ export default function AdminLeadScraper() {
     },
     onError: (e: Error) => toast.error("Controllo clienti fallito", { description: e.message }),
   });
-  // v5 — sequenza AI multi-step
-  const generateSequenceMutation = useMutation({
-    mutationFn: () => invoke({ action: "generate_sequence", product: "Edilizia in Cloud, gestionale cloud per imprese edili", settore: keyword }),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["lead-scraper", "sequenze"] });
-      setSequenzaId(data.sequenzaId);
-      toast.success(`Sequenza AI creata (${data.steps?.length || 0} step)`, { description: "Selezionata sotto — premi 'Avvia sequenza' per arruolare i lead" });
-    },
-    onError: (e: Error) => toast.error("Generazione sequenza fallita", { description: e.message }),
-  });
-
   // v5 — Pipeline automatica: arricchisci → qualifica → buying → flag clienti (sui selezionati o tutti)
   const [pipelineRunning, setPipelineRunning] = useState(false);
-  const runPipeline = async () => {
-    const ids = selectedIds.length ? selectedIds : results.map((r) => r.id);
+  const runPipeline = async (ids: string[]) => {
     if (ids.length === 0) return;
     setPipelineRunning(true);
     try {
@@ -1132,7 +1245,8 @@ export default function AdminLeadScraper() {
       // (migliaia di id in una chiamata = filtro PostgREST troppo lungo)
       await batchInvoke("Pipeline · qualifica AI", "qualify", ids, 40, { icp: icp.trim() });
       await batchInvoke("Pipeline · già clienti", "flag_existing_customers", ids, 200);
-      queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
+      // Tutte le ricerche: lanciata dalla ricerca appena finita, qui currentSearchId è ancora quello di prima.
+      queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results"] });
       toast.success("Pipeline completata", { description: "Arricchiti, valutati, qualificati e filtrati i già-clienti" });
     } catch (e) {
       toast.error("Pipeline interrotta", { description: (e as Error).message });
@@ -1141,29 +1255,42 @@ export default function AdminLeadScraper() {
     }
   };
 
-  // Auto-pipeline: parte quando i risultati della ricerca appena fatta sono
-  // caricati (currentSearchId corrisponde al pending) e non c'è già una pipeline
-  // in corso. Un solo trigger per ricerca.
-  useEffect(() => {
-    if (!pendingAutoPipeline) return;
-    if (currentSearchId !== pendingAutoPipeline) return;
-    if (results.length === 0 || pipelineRunning) return;
-    setPendingAutoPipeline(null);
-    void runPipeline();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingAutoPipeline, currentSearchId, results.length]);
+  // Auto-pipeline: parte a ricerca finita, sugli id letti dal database (prima
+  // un effetto aspettava che la tabella si caricasse e chiamava setState dentro).
+  const avviaPipelineAutomatica = async (searchId: string) => {
+    const { data, error } = await fromLS("lead_scraper_results").select("id").eq("search_id", searchId).limit(2000);
+    if (error) { toast.error("Pipeline automatica non avviata", { description: error.message }); return; }
+    await runPipeline(((data || []) as { id: string }[]).map((r) => r.id));
+  };
 
+  const listaUsata = pulisciLista(lista) ?? listaDaRicerca(searches.find((x) => x.id === currentSearchId)?.label);
+  // Quanti contatti ci sono nella lista: è ciò che «Arruola» prende, anche da
+  // ricerche diverse salvate con lo stesso nome.
+  const contattiLista = useQuery({
+    queryKey: ["lead-scraper", "contatti-lista", listaUsata],
+    queryFn: async (): Promise<{ totale: number; conEmail: number }> => {
+      const base = () => supabase.from("marketing_contacts").select("id", { count: "exact", head: true })
+        .eq("company_id", PLATFORM_ADMIN_COMPANY_ID).is("deleted_at", null).contains("tags", [listaUsata]);
+      const [tutti, conEmail] = await Promise.all([base(), base().not("email", "is", null)]);
+      if (tutti.error) throw tutti.error;
+      return { totale: tutti.count ?? 0, conEmail: conEmail.count ?? 0 };
+    },
+    enabled: hasAccess && !!currentSearchId,
+    staleTime: 30_000,
+  });
   const pushMutation = useMutation({
-    mutationFn: (resultIds: string[]) => batchInvoke("Salvataggio CRM", "push_crm", resultIds, 25, { createOpportunity: createOpp }),
+    mutationFn: (resultIds: string[]) => batchInvoke("Salvataggio CRM", "push_crm", resultIds, 25, { createOpportunity: createOpp, tags: [listaUsata] }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
+      queryClient.invalidateQueries({ queryKey: ["lead-scraper", "contatti-lista"] });
       setSelected(new Set());
-      const extra = [
-        data.duplicates ? `${data.duplicates} già nel CRM` : null,
-        data.suppressed ? `${data.suppressed} in opt-out` : null,
-        data.opportunities ? `${data.opportunities} opportunità create` : null,
-      ].filter(Boolean).join(" · ");
-      toast.success(`${data.pushed} contatti salvati nel CRM`, { description: extra || undefined });
+      const extra = esitoSalvataggioCrm(data);
+      const entrati = entratiNellaLista(data);
+      const tono = entrati ? toast.success : toast.warning;
+      tono(`${entrati} nella lista «${listaUsata}»`, {
+        description: [`${data.pushed || 0} contatti nuovi nel CRM`, extra || null, entrati ? "ora «Arruola in sequenza»" : null].filter(Boolean).join(" · "),
+        action: entrati ? { label: "Apri la lista", onClick: () => navigate(linkRubricaTag(listaUsata)) } : undefined,
+      });
     },
     onError: (e: Error) => toast.error("Salvataggio CRM fallito", { description: e.message }),
   });
@@ -1188,7 +1315,9 @@ export default function AdminLeadScraper() {
 
   // AI: sintesi + icebreaker personalizzato
   const outreachMutation = useMutation({
-    mutationFn: (resultIds: string[]) => invoke({ action: "generate_outreach", resultIds }),
+    // La funzione ne legge al massimo 40 per chiamata (.limit(40)): oltre, i
+    // selezionati in più restavano senza messaggio e il toast non lo diceva.
+    mutationFn: (resultIds: string[]) => batchInvoke("Messaggio AI", "generate_outreach", resultIds, 40),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
       toast.success(`${data.generated} messaggi AI generati`);
@@ -1210,22 +1339,31 @@ export default function AdminLeadScraper() {
   const importMutation = useMutation({
     mutationFn: async (rows: Array<{ business_name: string; website?: string; phone?: string; email?: string; city?: string }>) => {
       const { data: searchRow, error: sErr } = await fromLS("lead_scraper_searches").insert({
-        source: "google_maps", label: `Import CSV · ${new Date().toLocaleDateString("it-IT")}`,
+        source: "import", label: `Import CSV · ${new Date().toLocaleDateString("it-IT")}`,
         query: { import: true }, status: "completed", results_count: rows.length,
       }).select("id").single();
       if (sErr) throw sErr;
       const toInsert = rows.map((r) => {
         const dk = r.email ? `p:${r.email.toLowerCase()}` : (r.phone ? `p:${r.phone.replace(/[^0-9+]/g, "")}` : `n:${r.business_name.trim().toLowerCase()}`);
-        return { search_id: searchRow.id, source: "import", business_name: r.business_name, website: r.website || null, phone: r.phone || null, email: r.email || null, email_status: r.email ? "found" : null, city: r.city || null, country: "IT", dedupe_key: dk };
+        // Sito senza https:// diventava un link relativo alla pagina; un'email
+        // scritta male entrava come «verificata».
+        const sito = r.website?.trim() ? (/^https?:\/\//i.test(r.website.trim()) ? r.website.trim() : `https://${r.website.trim()}`) : null;
+        const email = r.email?.trim().toLowerCase() || null;
+        const emailOk = !!email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+        return { search_id: searchRow.id, source: "import", business_name: r.business_name.trim(), website: sito, phone: r.phone?.trim() || null, email: emailOk ? email : null, email_status: emailOk ? "found" : null, city: r.city?.trim() || null, country: "IT", dedupe_key: dk };
       });
-      const { error: rErr } = await fromLS("lead_scraper_results").upsert(toInsert, { onConflict: "search_id,dedupe_key", ignoreDuplicates: true });
+      const { data: entrate, error: rErr } = await fromLS("lead_scraper_results")
+        .upsert(toInsert, { onConflict: "search_id,dedupe_key", ignoreDuplicates: true }).select("id");
       if (rErr) throw rErr;
-      return { searchId: searchRow.id as string, count: rows.length };
+      const count = entrate?.length ?? 0;
+      // Il conteggio della ricerca era quello delle righe del file, doppioni compresi.
+      if (count !== rows.length) await fromLS("lead_scraper_searches").update({ results_count: count }).eq("id", searchRow.id);
+      return { searchId: searchRow.id as string, count, doppioni: rows.length - count };
     },
     onSuccess: (data) => {
       setCurrentSearchId(data.searchId);
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "searches"] });
-      toast.success(`${data.count} righe importate`, { description: "Ora puoi arricchirle" });
+      toast.success(`${data.count} righe importate`, { description: [data.doppioni ? `${data.doppioni} doppioni saltati` : null, "ora puoi arricchirle"].filter(Boolean).join(" · ") });
     },
     onError: (e: Error) => toast.error("Import fallito", { description: e.message }),
   });
@@ -1246,8 +1384,10 @@ export default function AdminLeadScraper() {
       const rows = lines.slice(1).map((line) => {
         const cells = splitCsvLine(line, sep);
         return { business_name: cells[ci.name] || "", website: ci.web >= 0 ? cells[ci.web] : undefined, phone: ci.phone >= 0 ? cells[ci.phone] : undefined, email: ci.email >= 0 ? cells[ci.email] : undefined, city: ci.city >= 0 ? cells[ci.city] : undefined };
-      }).filter((r) => r.business_name).slice(0, 500);
+      }).filter((r) => r.business_name);
       if (!rows.length) { toast.error("Nessuna riga valida"); return; }
+      if (rows.length > 500) toast.warning(`Il file ha ${rows.length} righe: importo le prime 500`, { description: "Dividi il file per importare il resto." });
+      rows.splice(500);
       importMutation.mutate(rows);
     };
     reader.readAsText(file);
@@ -1256,36 +1396,16 @@ export default function AdminLeadScraper() {
 
   const deleteSearchMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await fromLS("lead_scraper_searches").delete().eq("id", id);
+      const { data, error } = await fromLS("lead_scraper_searches").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Ricerca già eliminata o senza permessi");
     },
+    onError: (e: Error) => toast.error("Eliminazione fallita", { description: e.message }),
     onSuccess: (_d, id) => {
       if (currentSearchId === id) setCurrentSearchId(null);
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "searches"] });
       toast.success("Ricerca eliminata");
     },
-  });
-
-  // Sequenze email disponibili (per l'arruolamento)
-  const { data: sequenze = [] } = useQuery({
-    queryKey: ["lead-scraper", "sequenze"],
-    queryFn: async (): Promise<Array<{ id: string; nome: string; attiva: boolean }>> => {
-      const { data, error } = await fromLS("sequenze")
-        .select("id, nome, attiva").order("created_at", { ascending: false }).limit(50);
-      if (error) return [];
-      return (data || []) as Array<{ id: string; nome: string; attiva: boolean }>;
-    },
-    enabled: hasAccess,
-  });
-
-  // Arruola i lead selezionati in una sequenza email
-  const enrollMutation = useMutation({
-    mutationFn: (resultIds: string[]) => invoke({ action: "enroll_sequence", resultIds, sequenzaId }),
-    onSuccess: (data) => {
-      setSelected(new Set());
-      toast.success(`${data.enrolled} lead in sequenza`, { description: data.skipped ? `${data.skipped} saltati (opt-out o senza email)` : undefined });
-    },
-    onError: (e: Error) => toast.error("Arruolamento fallito", { description: e.message }),
   });
 
   // Modifica inline di un lead (dal pannello dettaglio)
@@ -1297,8 +1417,9 @@ export default function AdminLeadScraper() {
       for (const k of Object.keys(fields)) {
         if (typeof fields[k] === "string" && !(fields[k] as string).trim()) fields[k] = null;
       }
-      const { error } = await fromLS("lead_scraper_results").update(fields).eq("id", id);
+      const { data, error } = await fromLS("lead_scraper_results").update(fields).eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Lead non trovato o senza permessi: niente salvato");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
@@ -1310,14 +1431,16 @@ export default function AdminLeadScraper() {
   // ── Azioni per-riga (singolo lead): converti, arricchisci, elimina ──────────
   const rowConvertMutation = useMutation({
     mutationFn: ({ id, createOpportunity }: { id: string; createOpportunity: boolean }) =>
-      invoke({ action: "push_crm", resultIds: [id], createOpportunity }),
+      invoke({ action: "push_crm", resultIds: [id], createOpportunity, tags: [listaUsata] }),
     onSuccess: (data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
-      if (data.duplicates) toast.info("Già presente nel CRM");
+      if (data.failed) toast.error("Non sono riuscito a salvarlo nel CRM. Riprova.");
+      else if (data.duplicates) toast.info(data.in_lista ? `Già nel CRM: collegato e messo nella lista «${listaUsata}»` : "Già presente nel CRM");
       else if (data.suppressed) toast.warning("In opt-out: non importato (GDPR)");
       else if (data.skipped) toast.info("Lead già convertito in precedenza");
       else if (!data.pushed) toast.error("Non sono riuscito a convertire il lead. Riprova.");
       else toast.success(vars.createOpportunity ? "Convertito in opportunità" : "Convertito in contatto");
+      queryClient.invalidateQueries({ queryKey: ["lead-scraper", "contatti-lista"] });
     },
     onError: (e: Error) => toast.error("Conversione fallita", { description: e.message }),
   });
@@ -1338,8 +1461,9 @@ export default function AdminLeadScraper() {
 
   const deleteLeadMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await fromLS("lead_scraper_results").delete().eq("id", id);
+      const { data, error } = await fromLS("lead_scraper_results").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Lead già eliminato o senza permessi");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["lead-scraper", "results", currentSearchId] });
@@ -1351,12 +1475,12 @@ export default function AdminLeadScraper() {
   const busy = searchMutation.isPending || qualifyMutation.isPending || deepEnrichMutation.isPending ||
     findEmailMutation.isPending || findLinkedinMutation.isPending || pushMutation.isPending ||
     outreachMutation.isPending || suppressMutation.isPending || importMutation.isPending ||
-    enrollMutation.isPending || enrichApolloMutation.isPending || enrichPdlMutation.isPending ||
+    enrichApolloMutation.isPending || enrichPdlMutation.isPending ||
     verifyEmailMutation.isPending || buyingMutation.isPending || flagExistingMutation.isPending ||
-    generateSequenceMutation.isPending || findPecMutation.isPending || enrichRegistroMutation.isPending ||
+    findPecMutation.isPending || enrichRegistroMutation.isPending ||
     validateVatMutation.isPending || enrichLinkedinMutation.isPending ||
     syncCrmMutation.isPending ||
-    sendOutreachMutation.isPending || pipelineRunning || jobId !== null || progress !== null;
+    pipelineRunning || jobId !== null || progress !== null;
 
   // ── filtri + ordinamento ──────────────────────────────────────────────────────
   const visibleResults = useMemo(() => {
@@ -1364,7 +1488,7 @@ export default function AdminLeadScraper() {
     const q = filterQ.trim().toLowerCase();
     if (q) list = list.filter((r) => `${r.business_name} ${r.city || ""} ${r.email || ""} ${r.contact_name || ""}`.toLowerCase().includes(q));
     if (filterFlags.email) list = list.filter((r) => !!r.email);
-    if (filterFlags.hot) list = list.filter((r) => r.ai_label === "hot" || (r.intent_score != null && r.intent_score >= 70));
+    if (filterFlags.hot) list = list.filter(leadHot);
     if (filterFlags.notCrm) list = list.filter((r) => !r.pushed_to_crm);
     if (filterFlags.edil) list = list.filter((r) => /^4[123]/.test(r.ateco || "")); // ATECO 41/42/43 = costruzioni
     if (filterFlags.conFatturato) list = list.filter((r) => (r.fatturato ?? 0) > 0); // solo con fatturato dal Registro
@@ -1412,6 +1536,18 @@ export default function AdminLeadScraper() {
   // bersaglio del bottone "Aggiorna CRM" (selezionati, altrimenti tutti i visibili).
   const crmLinkedIds = (selectedIds.length ? visibleResults.filter((r) => selected.has(r.id)) : visibleResults)
     .filter((r) => r.crm_contact_id).map((r) => r.id);
+  // Azioni AI senza selezione: lavorano sui lead VISIBILI (prima su tutti, anche
+  // quelli nascosti dal filtro) e oltre 40 chiedono conferma: l'AI si paga.
+  const lanciaAI = async (nome: string, via: (ids: string[]) => void) => {
+    const ids = selectedIds.length ? selectedIds : visibleResults.map((r) => r.id);
+    if (!ids.length) return;
+    if (ids.length > 40 && !(await confirm({
+      title: `${nome} su ${ids.length} lead?`,
+      description: `${selectedIds.length ? "Tutti i selezionati" : "Tutti i lead visibili con i filtri attuali"}. Ogni lotto da 40 è una chiamata AI, a carico della piattaforma.`,
+      confirmLabel: "Avvia",
+    }))) return;
+    via(ids);
+  };
 
   // ── export CSV ─────────────────────────────────────────────────────────────────
   const CSV_HEADER = ["Azienda", "Contatto", "Ruolo", "Telefono", "Email", "Stato email", "P.IVA", "Sito",
@@ -1533,6 +1669,7 @@ export default function AdminLeadScraper() {
                   {SOURCES.map((s) => {
                     const Icon = s.icon;
                     const isActive = source === s.id;
+                    const senzaChiave = s.active && fonteConfigurata(s.id) === false;
                     return (
                       <button
                         key={s.id}
@@ -1547,10 +1684,16 @@ export default function AdminLeadScraper() {
                         <Icon className="h-4 w-4" />
                         {s.label}
                         {!s.active && <span className="text-[9px]">presto</span>}
+                        {senzaChiave && <span className="text-[9px] text-amber-700">da configurare</span>}
                       </button>
                     );
                   })}
                 </div>
+                {fonteSenzaChiave && sourceInfo && (
+                  <p className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                    {sourceInfo.label} non ha la chiave: la ricerca non parte. {sourceInfo.hint}
+                  </p>
+                )}
                 {source === "company_search" && (
                   <div className="mt-2 flex items-center justify-between rounded-lg border bg-muted/30 px-2.5 py-1.5">
                     <span className="text-[11px] text-muted-foreground">Ambiente openapi.it</span>
@@ -1573,8 +1716,11 @@ export default function AdminLeadScraper() {
 
               {/* Settore / keyword */}
               <div>
-                <Label className="text-xs">{source === "company_search" ? "Codice ATECO o nome" : "Settore / attività"}</Label>
-                <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={source === "company_search" ? "es. 41 (ATECO) oppure nome azienda" : "es. impresa edile"} className="mt-1" />
+                <Label className="text-xs">{source === "company_search" ? "Codice ATECO, P.IVA o nome" : "Settore / attività"}</Label>
+                <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={source === "company_search" ? "es. 4332 · 01234567890 · Rossi Costruzioni" : "es. impresa edile"} className="mt-1" />
+                {source === "company_search" && keyword.trim() && (
+                  <p className="mt-1 text-[11px] text-foreground/80">→ {descriviRicercaRegistro(interpretaRicercaRegistro(keyword))}</p>
+                )}
                 <div className="flex flex-wrap gap-1 mt-1.5">
                   {source === "company_search"
                     ? ATECO_PRESETS.map((p) => (
@@ -1591,7 +1737,7 @@ export default function AdminLeadScraper() {
                     ))}
                 </div>
                 {source === "company_search" && (
-                  <p className="text-[10px] text-muted-foreground mt-1">Dati ufficiali dal Registro Imprese (P.IVA, ATECO, fatturato, dipendenti, PEC). Filtra per ATECO + città.</p>
+                  <p className="text-[10px] text-muted-foreground mt-1">Dati ufficiali dal Registro Imprese (P.IVA, ATECO, PEC). Con la P.IVA trova quell'azienda; con l'ATECO filtra anche per provincia.</p>
                 )}
               </div>
 
@@ -1634,7 +1780,7 @@ export default function AdminLeadScraper() {
                   <Zap className="h-4 w-4 text-amber-500" />
                   <div>
                     <span className="text-xs font-medium">Pipeline automatica</span>
-                    <p className="text-[10px] text-muted-foreground leading-tight">Dopo la ricerca: arricchisce, valuta i segnali, qualifica con l'AI e filtra i già-clienti.</p>
+                    <p className="text-[10px] text-muted-foreground leading-tight">Dopo la ricerca: arricchisce, valuta i segnali, qualifica con l'AI (a pagamento, un lotto ogni 40 lead) e filtra i già-clienti.</p>
                   </div>
                 </div>
                 <Switch checked={autoPipeline} onCheckedChange={setAutoPipeline} />
@@ -1685,7 +1831,7 @@ export default function AdminLeadScraper() {
               })()}
               <Button className="w-full gap-2"
                 onClick={() => (massive && source === "internal" ? runMassive() : searchMutation.mutate())}
-                disabled={busy || !keyword.trim()}>
+                disabled={busy || !keyword.trim() || fonteSenzaChiave}>
                 {searchMutation.isPending || jobId ? <Loader2 className="h-4 w-4 animate-spin" /> : (massive && source === "internal" ? <Zap className="h-4 w-4" /> : <Search className="h-4 w-4" />)}
                 {massive && source === "internal" ? "Avvia scraping massivo" : "Cerca lead"}
               </Button>
@@ -1732,12 +1878,14 @@ export default function AdminLeadScraper() {
                     <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium">{s.label || "Ricerca"}</p>
-                      <p className="text-[10px] text-muted-foreground">{s.results_count} lead · {formatRelativeTime(s.created_at)}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {s.results_count === 0 ? <span className="text-amber-700">nessun lead</span> : `${s.results_count} lead`} · {s.source === "import" || s.query?.import ? "Import CSV" : SOURCES.find((x) => x.id === s.source)?.label ?? s.source} · {formatRelativeTime(s.created_at)}
+                      </p>
                     </div>
                     <button
                       type="button"
                       aria-label="Elimina ricerca"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
                       onClick={async (e) => {
                         e.stopPropagation();
                         if (await confirm({ title: "Eliminare la ricerca?", description: "Tutti i lead associati verranno rimossi.", confirmLabel: "Elimina", variant: "destructive" })) {
@@ -1759,28 +1907,6 @@ export default function AdminLeadScraper() {
           {/* KPI + barra azioni */}
           {currentSearchId && (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  { label: "Lead", value: kpi.total, icon: Building2 },
-                  { label: "Telefono", value: kpi.withPhone, icon: Phone },
-                  { label: "Email", value: kpi.withEmail, icon: Mail },
-                  { label: "Hot (AI)", value: kpi.hot, icon: Sparkles },
-                ].map((k) => {
-                  const Icon = k.icon;
-                  return (
-                    <Card key={k.label}>
-                      <CardContent className="flex items-center gap-3 p-3">
-                        <Icon className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-lg font-bold leading-none">{k.value}</p>
-                          <p className="text-[11px] text-muted-foreground">{k.label}</p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-
               <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" className="gap-1.5"
                   disabled={busy || selectedIds.length === 0}
@@ -1797,9 +1923,9 @@ export default function AdminLeadScraper() {
                   Trova email
                 </Button>
                 <Button size="sm" variant="outline" className="gap-1.5"
-                  disabled={busy || selectedIds.length === 0}
+                  disabled={busy || selectedIds.length === 0 || !providerConfigurato("find_linkedin")}
                   onClick={() => findLinkedinMutation.mutate(selectedIds)}
-                  title="Trova il LinkedIn del decisore (Serper/CSE)">
+                  title={providerConfigurato("find_linkedin") ? "Trova il LinkedIn del decisore (Serper/CSE)" : "Manca la chiave: serper_api_key oppure google_cse_api_key + google_cse_cx"}>
                   {findLinkedinMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Linkedin className="h-3.5 w-3.5" />}
                   LinkedIn
                 </Button>
@@ -1810,71 +1936,50 @@ export default function AdminLeadScraper() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-56">
-                    <DropdownMenuLabel className="text-[11px]">Provider esterni (a basso costo)</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => enrichApolloMutation.mutate(selectedIds)}>
+                    <DropdownMenuLabel className="text-[11px]">Provider esterni{statoFontiQuery.data ? " · in grigio quelli senza chiave" : ""}</DropdownMenuLabel>
+                    <DropdownMenuItem disabled={!providerConfigurato("enrich_apollo")} onClick={() => enrichApolloMutation.mutate(selectedIds)}>
                       <Rocket className="h-3.5 w-3.5 mr-2" /> Apollo — email decisore
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => enrichPdlMutation.mutate(selectedIds)}>
+                    <DropdownMenuItem disabled={!providerConfigurato("enrich_pdl")} onClick={() => enrichPdlMutation.mutate(selectedIds)}>
                       <Database className="h-3.5 w-3.5 mr-2" /> People Data Labs — email/tel
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => verifyEmailMutation.mutate(selectedIds)}>
+                    <DropdownMenuItem disabled={!providerConfigurato("verify_email")} onClick={() => verifyEmailMutation.mutate(selectedIds)}>
                       <BadgeCheck className="h-3.5 w-3.5 mr-2" /> Verifica email (deliverability)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => findPecMutation.mutate(selectedIds)}>
+                    <DropdownMenuItem disabled={!providerConfigurato("find_pec")} onClick={() => findPecMutation.mutate(selectedIds)}>
                       <Mail className="h-3.5 w-3.5 mr-2 text-violet-600" /> Trova PEC (email certificata da P.IVA)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => enrichRegistroMutation.mutate(selectedIds)}>
+                    <DropdownMenuItem disabled={!providerConfigurato("enrich_registro")} onClick={() => enrichRegistroMutation.mutate(selectedIds)}>
                       <Building2 className="h-3.5 w-3.5 mr-2 text-sky-600" /> Registro Imprese (ATECO, fatturato, dipendenti)
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => validateVatMutation.mutate(selectedIds)}>
                       <BadgeCheck className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Valida P.IVA (VIES, gratis)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => enrichLinkedinMutation.mutate(selectedIds)}>
+                    <DropdownMenuItem disabled={!providerConfigurato("enrich_linkedin_profile")} onClick={() => enrichLinkedinMutation.mutate(selectedIds)}>
                       <Linkedin className="h-3.5 w-3.5 mr-2 text-[#0a66c2]" /> Dati persona da LinkedIn (Proxycurl)
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[11px]">Intento & outreach</DropdownMenuLabel>
+                    <DropdownMenuLabel className="text-[11px]">Intento</DropdownMenuLabel>
                     <DropdownMenuItem onClick={() => buyingMutation.mutate(selectedIds)}>
                       <Flame className="h-3.5 w-3.5 mr-2 text-orange-500" /> Buying signals (intento d'acquisto)
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => flagExistingMutation.mutate(selectedIds)}>
                       <ShieldBan className="h-3.5 w-3.5 mr-2" /> Segnala già-clienti EiC
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => generateSequenceMutation.mutate()}>
-                      <MessageSquareQuote className="h-3.5 w-3.5 mr-2 text-primary" /> Genera sequenza email AI
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={async () => {
-                      const n = selectedIds.length;
-                      if (!n) { toast.error("Seleziona almeno un lead"); return; }
-                      if (await confirm({ title: `Invio a freddo dalle caselle a ${n} lead?`, description: "Ruota sulle caselle Google/Outlook collegate alla piattaforma, con cap giornaliero per casella (consigliato per il cold: protegge la reputazione del dominio). Esclude gli opt-out (GDPR).", confirmLabel: "Metti in coda" })) {
-                        sendOutreachMutation.mutate({ ids: selectedIds, channel: "mailbox" });
-                      }
-                    }}>
-                      <Send className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Invia dalle caselle Google/Outlook (rotazione)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={async () => {
-                      const n = selectedIds.length;
-                      if (!n) { toast.error("Seleziona almeno un lead"); return; }
-                      if (await confirm({ title: `Inviare via Resend a ${n} lead?`, description: "Invio via ESP (Resend). Adatto a liste opt-in / dominio dedicato — NON per liste a freddo (rischio reputazione). Esclude gli opt-out (GDPR).", confirmLabel: "Invia ora" })) {
-                        sendOutreachMutation.mutate({ ids: selectedIds, channel: "esp" });
-                      }
-                    }}>
-                      <Mail className="h-3.5 w-3.5 mr-2 text-sky-600" /> Invia via Resend/ESP (liste opt-in)
-                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <Button size="sm" className="gap-1.5 bg-orange-600 hover:bg-orange-700"
-                  disabled={busy || results.length === 0}
-                  onClick={runPipeline}
+                  disabled={busy || visibleResults.length === 0}
+                  onClick={() => lanciaAI("Pipeline AI", (ids) => void runPipeline(ids))}
                   title="Tutto in uno: arricchisci → buying signals → qualifica AI → segnala già-clienti">
                   {pipelineRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                  Pipeline AI{selectedIds.length ? ` (${selectedIds.length})` : " (tutti)"}
+                  Pipeline AI ({selectedIds.length || visibleResults.length})
                 </Button>
-                <Button size="sm" variant="outline" className="gap-1.5" disabled={busy}
-                  onClick={() => qualifyMutation.mutate(selectedIds.length ? selectedIds : undefined)}
+                <Button size="sm" variant="outline" className="gap-1.5" disabled={busy || visibleResults.length === 0}
+                  onClick={() => lanciaAI("Qualifica AI", (ids) => qualifyMutation.mutate(ids))}
                   title="Punteggio AI 0-100 vs ICP">
                   {qualifyMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  Qualifica AI{selectedIds.length ? ` (${selectedIds.length})` : ""}
+                  Qualifica AI ({selectedIds.length || visibleResults.length})
                 </Button>
                 <Button size="sm" variant="outline" className="gap-1.5"
                   disabled={busy || selectedIds.length === 0}
@@ -1883,12 +1988,29 @@ export default function AdminLeadScraper() {
                   {outreachMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquareQuote className="h-3.5 w-3.5" />}
                   Messaggio AI
                 </Button>
+                <Input value={lista} onChange={(e) => setLista(e.target.value)}
+                  placeholder={listaDaRicerca(searches.find((x) => x.id === currentSearchId)?.label)}
+                  aria-label="Lista per l'Outreach"
+                  title="La lista (tag) in cui entrano i contatti salvati. Da Outreach › Lead & Liste la arruoli in una sequenza: è l'unica strada che spedisce dalle caselle riscaldate, col brand, i freni e la blocklist."
+                  className="h-8 w-44 text-xs" />
                 <Button size="sm" className="gap-1.5"
                   disabled={busy || selectedIds.length === 0}
+                  title={`Salva nel CRM nella lista «${listaUsata}»`}
                   onClick={() => pushMutation.mutate(selectedIds)}>
                   {pushMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
                   Salva nel CRM ({selectedIds.length})
                 </Button>
+                {/* Arruola la lista con la stessa strada di Outreach › Lead & Liste:
+                    caselle riscaldate, brand, freni, blocklist e opt-out. */}
+                <OutreachEnrollListDialog
+                  key={listaUsata}
+                  companyId={PLATFORM_ADMIN_COMPANY_ID}
+                  lista={{ nome: listaUsata, tag: listaUsata }}
+                  count={contattiLista.data?.totale ?? 0}
+                  contactable={contattiLista.data?.conEmail}
+                  etichetta={`Arruola in sequenza (${contattiLista.data?.totale ?? 0})`}
+                  disabilitato={busy || !contattiLista.data?.totale}
+                />
                 {crmLinkedIds.length > 0 && (
                   <Button size="sm" variant="outline" className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950"
                     disabled={busy}
@@ -1932,9 +2054,14 @@ export default function AdminLeadScraper() {
                 </div>
               )}
 
-              {/* Funnel */}
+              {/* Funnel + copertura: prima quattro riquadri grandi per tre numeri */}
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground flex-wrap">
-                {([["Trovati", funnel.total], ["Arricchiti", funnel.enriched], ["Qualificati", funnel.qualified], ["Inviate", funnel.inviate], ["Aperte", funnel.aperte], ["In CRM", funnel.pushed], ["Opportunità", funnel.opps]] as const).map(([l, v], i, arr) => (
+                <span className="mr-1 inline-flex items-center gap-2 rounded-md border bg-card px-2 py-0.5">
+                  <span title="Con telefono"><Phone className="mr-0.5 inline h-3 w-3" /><b className="text-foreground">{kpi.withPhone}</b></span>
+                  <span title="Con email (anche PEC e ipotizzate) · arruolabili: email trovata o verificata, non PEC, non già clienti"><Mail className="mr-0.5 inline h-3 w-3" /><b className="text-foreground">{kpi.withEmail}</b>{kpi.withEmail !== kpi.arruolabili && <span> · <b className="text-foreground">{kpi.arruolabili}</b> arruolabili</span>}</span>
+                  <span title="Hot secondo l'AI"><Sparkles className="mr-0.5 inline h-3 w-3" /><b className="text-foreground">{kpi.hot}</b> hot</span>
+                </span>
+                {([["Trovati", funnel.total], ["Arricchiti", funnel.enriched], ["Qualificati", funnel.qualified], ...(funnel.inviate ? [["Inviate", funnel.inviate], ["Aperte", funnel.aperte]] as const : []), ["In CRM", funnel.pushed], ["Opportunità", funnel.opps]] as const).map(([l, v], i, arr) => (
                   <span key={l} className="flex items-center gap-1.5">
                     <span><span className="font-semibold text-foreground">{v}</span> {l}</span>
                     {i < arr.length - 1 && <ChevronRight className="h-3 w-3 opacity-40" />}
@@ -1966,8 +2093,9 @@ export default function AdminLeadScraper() {
                     {lbl}
                   </button>
                 ))}
-                <Button size="sm" variant="ghost" className="h-7 text-[11px] text-muted-foreground" onClick={() => selectWhere((r) => !!r.email && !r.pushed_to_crm)}>
-                  Sel. con email
+                <Button size="sm" variant="ghost" className="h-7 text-[11px] text-muted-foreground" onClick={() => selectWhere((r) => leadArruolabile(r) && !r.pushed_to_crm)}
+                  title="Seleziona i lead non ancora nel CRM con un'email che l'Outreach può usare: trovata o verificata, non PEC, non già clienti">
+                  Sel. arruolabili
                 </Button>
                 {seenCount > 0 && (
                   <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none ml-auto">
@@ -1978,25 +2106,6 @@ export default function AdminLeadScraper() {
                 )}
               </div>
 
-              {/* Sequenza email (loop outreach) */}
-              {sequenze.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <Send className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Select value={sequenzaId} onValueChange={setSequenzaId}>
-                    <SelectTrigger className="h-8 w-52 text-xs"><SelectValue placeholder="Sequenza email…" /></SelectTrigger>
-                    <SelectContent>
-                      {sequenze.map((s) => <SelectItem key={s.id} value={s.id}>{s.nome}{!s.attiva ? " (bozza)" : ""}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Button size="sm" variant="outline" className="h-8 gap-1.5"
-                    disabled={busy || !sequenzaId || selectedIds.length === 0}
-                    onClick={() => enrollMutation.mutate(selectedIds)}
-                    title="Arruola i lead selezionati (con email, non in opt-out) nella sequenza">
-                    {enrollMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    Avvia sequenza
-                  </Button>
-                </div>
-              )}
             </>
           )}
 
@@ -2022,127 +2131,112 @@ export default function AdminLeadScraper() {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-10"><Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Seleziona tutti" /></TableHead>
-                        <TableHead>Azienda</TableHead>
-                        <TableHead>Contatti</TableHead>
-                        <TableHead className="text-center">Rating</TableHead>
-                        <TableHead className="text-center">AI</TableHead>
+                        <TableHead className="text-xs">Azienda</TableHead>
+                        <TableHead className="text-xs">Città</TableHead>
+                        <TableHead className="text-xs">Telefono</TableHead>
+                        <TableHead className="text-xs">Email</TableHead>
+                        <TableHead className="text-xs">P.IVA · ATECO</TableHead>
+                        <TableHead className="text-xs text-right">Dimensione</TableHead>
+                        <TableHead className="text-xs text-right">Rating</TableHead>
+                        <TableHead className="text-xs text-center" title="AI = aderenza all'ICP · fiamma = fit · fulmine = intento d'acquisto">Punteggi</TableHead>
+                        <TableHead className="text-xs">Esito</TableHead>
                         <TableHead className="w-10" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {visibleResults.slice(0, renderLimit).map((r) => (
-                        <TableRow key={r.id} className={selected.has(r.id) ? "bg-primary/5" : ""}>
-                          <TableCell><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Seleziona ${r.business_name}`} /></TableCell>
-                          <TableCell>
+                      {visibleResults.slice(0, renderLimit).map((r) => {
+                        const o = outreachMap.get(r.id);
+                        const wa = normalizeItPhone(r.phone);
+                        const segnali = r.intent_signals ? Object.keys(r.intent_signals).filter((k) => r.intent_signals?.[k] && INTENT_LABELS[k]) : [];
+                        return (
+                        <TableRow key={r.id} className={`text-xs ${selected.has(r.id) ? "bg-primary/5" : ""}`}>
+                          <TableCell className="py-1.5"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Seleziona ${r.business_name}`} /></TableCell>
+                          {/* Azienda: nome e segni distintivi; sito, social, segnali e icebreaker sotto, su una riga */}
+                          <TableCell className="max-w-[300px] py-1.5">
                             <div className="flex items-center gap-1.5">
-                              <button type="button" onClick={() => setDetailId(r.id)} className="font-medium text-sm text-left hover:text-primary hover:underline">{r.business_name}</button>
-                              {r.seen_before && <Badge variant="outline" className="text-[8px] px-1 py-0 text-muted-foreground">già visto</Badge>}
-                              {r.is_existing_customer && <Badge variant="secondary" className="text-[8px] px-1 py-0 bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-0">già cliente</Badge>}
+                              <button type="button" onClick={() => setDetailId(r.id)} className="truncate text-left text-sm font-medium hover:text-primary hover:underline" title={r.business_name}>{r.business_name}</button>
+                              {r.seen_before && <Badge variant="outline" className="shrink-0 px-1 py-0 text-[9px] text-muted-foreground">già visto</Badge>}
+                              {r.is_existing_customer && <Badge variant="secondary" className="shrink-0 border-0 bg-rose-100 px-1 py-0 text-[9px] text-rose-700 dark:bg-rose-950 dark:text-rose-300">già cliente</Badge>}
                             </div>
-                            {(r.contact_name || r.role) && (
-                              <div className="text-[11px] text-foreground/80">{r.contact_name}{r.role ? ` · ${r.role}` : ""}</div>
-                            )}
-                            <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
-                              {r.city && <span>{r.city}</span>}
-                              {r.website && (
-                                <a href={r.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-primary hover:underline">
-                                  <Globe className="h-3 w-3" /> sito
-                                </a>
-                              )}
-                              {r.partita_iva && <span className="inline-flex items-center gap-0.5"><FileText className="h-3 w-3" />{r.partita_iva}</span>}
-                              {r.ateco && <span className="inline-flex items-center gap-0.5" title={r.ateco_desc || ""}>ATECO {r.ateco}</span>}
-                              {r.dipendenti != null ? <span title="dipendenti (Registro Imprese)">{r.dipendenti} dip.</span> : (r.company_size && <span>{r.company_size} dip.</span>)}
-                              {r.fatturato != null && <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400" title="fatturato (Registro Imprese)">{fmtFatturato(r.fatturato)}</span>}
-                              {r.anno_fondazione != null && <span title="anno fondazione">dal {r.anno_fondazione}</span>}
-                              {(() => {
-                                const o = outreachMap.get(r.id);
-                                if (!o) return null;
-                                const label = o.replied ? "ha risposto" : o.clicked ? "ha cliccato" : o.opened ? "aperta" : "inviata";
-                                const cls = o.replied ? "text-emerald-600" : o.clicked ? "text-sky-600" : o.opened ? "text-violet-600" : "text-muted-foreground";
-                                return <span className={`inline-flex items-center gap-0.5 ${cls}`} title={`${o.sends} invio/i`}><Send className="h-3 w-3" />{label}</span>;
-                              })()}
+                            <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                              {(r.contact_name || r.role) && <span className="truncate text-foreground/80">{r.contact_name}{r.role ? ` · ${r.role}` : ""}</span>}
+                              {r.website && <a href={r.website} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-0.5 text-primary hover:underline"><Globe className="h-3 w-3" />sito</a>}
+                              {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer" title="LinkedIn" className="shrink-0"><Linkedin className="h-3 w-3 text-[#0a66c2]" /></a>}
+                              {r.facebook_url && <a href={r.facebook_url} target="_blank" rel="noopener noreferrer" title="Facebook" className="shrink-0"><Facebook className="h-3 w-3 text-[#1877f2]" /></a>}
+                              {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer" title="Instagram" className="shrink-0"><Instagram className="h-3 w-3 text-[#e1306c]" /></a>}
+                              {segnali.map((k) => (
+                                <Badge key={k} variant="secondary" className={`${INTENT_LABELS[k].cls} shrink-0 border-0 px-1 py-0 text-[9px]`}>{INTENT_LABELS[k].label}</Badge>
+                              ))}
                             </div>
-                            {r.intent_signals && Object.keys(r.intent_signals).some((k) => r.intent_signals?.[k] && INTENT_LABELS[k]) && (
-                              <div className="flex flex-wrap gap-1 mt-1">
-                                {Object.keys(r.intent_signals).filter((k) => r.intent_signals?.[k] && INTENT_LABELS[k]).map((k) => (
-                                  <Badge key={k} variant="secondary" className={`${INTENT_LABELS[k].cls} border-0 text-[9px] px-1.5 py-0`}>
-                                    {INTENT_LABELS[k].label}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
                             {r.ai_icebreaker && (
-                              <div className="mt-1 flex items-start gap-1 rounded bg-primary/5 px-1.5 py-1 text-[10px] text-foreground/80">
-                                <MessageSquareQuote className="h-3 w-3 mt-0.5 shrink-0 text-primary" />
-                                <span className="line-clamp-2" title={r.ai_icebreaker}>{r.ai_icebreaker}</span>
+                              <div className="flex items-center gap-1 text-[10px] text-foreground/70" title={r.ai_icebreaker}>
+                                <MessageSquareQuote className="h-3 w-3 shrink-0 text-primary" /><span className="truncate">{r.ai_icebreaker}</span>
                               </div>
                             )}
                           </TableCell>
-                          <TableCell>
-                            <div className="space-y-0.5 text-xs">
-                              {r.phone && <div className="flex items-center gap-1"><Phone className="h-3 w-3 text-muted-foreground" />{r.phone}</div>}
-                              {r.email && (
-                                <div className="flex items-center gap-1">
-                                  <Mail className="h-3 w-3 text-muted-foreground" />
-                                  <span className="truncate max-w-[170px]">{r.email}</span>
-                                  {r.email_status && EMAIL_STATUS_LABELS[r.email_status] && (
-                                    <Badge variant="secondary" className={`${EMAIL_STATUS_LABELS[r.email_status].cls} border-0 text-[8px] px-1 py-0`}>
-                                      {EMAIL_STATUS_LABELS[r.email_status].label}
-                                    </Badge>
-                                  )}
-                                </div>
-                              )}
-                              <div className="flex items-center gap-1.5 pt-0.5">
-                                {(() => { const { e164, isMobile } = normalizeItPhone(r.phone); return isMobile && e164 ? (
-                                  <a href={`https://wa.me/${e164.replace("+", "")}`} target="_blank" rel="noopener noreferrer" title="WhatsApp"><MessageCircle className="h-3.5 w-3.5 text-[#25d366]" /></a>
-                                ) : null; })()}
-                                {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer" title="LinkedIn"><Linkedin className="h-3.5 w-3.5 text-[#0a66c2]" /></a>}
-                                {r.facebook_url && <a href={r.facebook_url} target="_blank" rel="noopener noreferrer" title="Facebook"><Facebook className="h-3.5 w-3.5 text-[#1877f2]" /></a>}
-                                {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer" title="Instagram"><Instagram className="h-3.5 w-3.5 text-[#e1306c]" /></a>}
-                              </div>
-                              {!r.phone && !r.email && !r.linkedin_url && <span className="text-muted-foreground/60">—</span>}
-                            </div>
+                          <TableCell className="whitespace-nowrap py-1.5">{r.city || <span className="text-muted-foreground/50">—</span>}</TableCell>
+                          <TableCell className="whitespace-nowrap py-1.5">
+                            {r.phone ? (
+                              <span className="inline-flex items-center gap-1">
+                                <a href={`tel:${wa.e164 ?? r.phone}`} className="hover:underline">{r.phone}</a>
+                                {wa.isMobile && wa.e164 && <a href={`https://wa.me/${wa.e164.replace("+", "")}`} target="_blank" rel="noopener noreferrer" title="WhatsApp"><MessageCircle className="h-3.5 w-3.5 text-[#25d366]" /></a>}
+                              </span>
+                            ) : <span className="text-muted-foreground/50">—</span>}
                           </TableCell>
-                          <TableCell className="text-center">
+                          <TableCell className="py-1.5">
+                            {r.email ? (
+                              <span className="inline-flex max-w-[220px] items-center gap-1">
+                                <span className="truncate" title={r.email}>{r.email}</span>
+                                {r.email_status && EMAIL_STATUS_LABELS[r.email_status] && (
+                                  <Badge variant="secondary" className={`${EMAIL_STATUS_LABELS[r.email_status].cls} shrink-0 border-0 px-1 py-0 text-[9px]`}>{EMAIL_STATUS_LABELS[r.email_status].label}</Badge>
+                                )}
+                              </span>
+                            ) : <span className="text-muted-foreground/50">—</span>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap py-1.5 text-muted-foreground">
+                            {r.partita_iva ? <span className="text-foreground">{r.partita_iva}</span> : "—"}
+                            {r.ateco && <span className="block text-[10px]" title={r.ateco_desc || ""}>ATECO {r.ateco}</span>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap py-1.5 text-right">
+                            {r.fatturato != null && <span className="block text-emerald-700 dark:text-emerald-400" title="fatturato (Registro Imprese)">{fmtFatturato(r.fatturato)}</span>}
+                            {(r.dipendenti != null || r.company_size) && <span className="block text-[10px] text-muted-foreground">{r.dipendenti ?? r.company_size} dip.{r.anno_fondazione ? ` · dal ${r.anno_fondazione}` : ""}</span>}
+                            {r.fatturato == null && r.dipendenti == null && !r.company_size && <span className="text-muted-foreground/50">—</span>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap py-1.5 text-right">
                             {r.rating != null ? (
-                              <div className="inline-flex items-center gap-0.5 text-xs">
-                                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{r.rating}
-                                <span className="text-muted-foreground">({r.reviews_count || 0})</span>
-                              </div>
-                            ) : <span className="text-muted-foreground/60 text-xs">—</span>}
+                              <span className="inline-flex items-center gap-0.5"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />{r.rating}<span className="text-muted-foreground">({r.reviews_count || 0})</span></span>
+                            ) : <span className="text-muted-foreground/50">—</span>}
                           </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col items-center gap-1">
-                              {r.ai_score != null && (
-                                <Badge variant="secondary" className={`${scoreColor(r.ai_score)} border-0`} title={r.ai_reason || ""}>
-                                  AI {r.ai_score}
-                                </Badge>
-                              )}
-                              {r.intent_score != null && (
-                                <Badge variant="secondary" className={`${scoreColor(r.intent_score)} border-0 gap-0.5`} title="Fit (buon prospect per EiC)">
-                                  <Flame className="h-2.5 w-2.5" />{r.intent_score}
-                                </Badge>
-                              )}
+                          <TableCell className="whitespace-nowrap py-1.5 text-center">
+                            <div className="inline-flex items-center gap-1">
+                              {r.ai_score != null && <Badge variant="secondary" className={`${scoreColor(r.ai_score)} border-0 px-1.5`} title={r.ai_reason || "Aderenza all'ICP"}>AI {r.ai_score}</Badge>}
+                              {r.intent_score != null && <Badge variant="secondary" className={`${scoreColor(r.intent_score)} gap-0.5 border-0 px-1.5`} title="Fit (buon prospect per EiC)"><Flame className="h-2.5 w-2.5" />{r.intent_score}</Badge>}
                               {r.buying_score != null && (
-                                <Badge variant="secondary" className={`${scoreColor(r.buying_score)} border-0 gap-0.5`}
-                                  title={`Intento d'acquisto${r.buying_signals?.hiring ? " · sta assumendo" : ""}`}>
-                                  <Zap className="h-2.5 w-2.5" />{r.buying_score}
-                                </Badge>
+                                <Badge variant="secondary" className={`${scoreColor(r.buying_score)} gap-0.5 border-0 px-1.5`} title={`Intento d'acquisto${r.buying_signals?.hiring ? " · sta assumendo" : ""}`}><Zap className="h-2.5 w-2.5" />{r.buying_score}</Badge>
                               )}
-                              {r.ai_score == null && r.intent_score == null && r.buying_score == null && <span className="text-muted-foreground/40 text-xs">—</span>}
+                              {r.ai_score == null && r.intent_score == null && r.buying_score == null && <span className="text-muted-foreground/50">—</span>}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="whitespace-nowrap py-1.5">
+                            {r.pushed_to_crm ? (
+                              r.crm_contact_id ? (
+                                <button type="button" onClick={() => navigate(`/admin/marketing/contatti/${r.crm_contact_id}`)} title="Apri il contatto nel CRM" className="text-primary hover:underline">
+                                  nel CRM{r.crm_opportunity_id ? " · opp." : ""}
+                                </button>
+                              ) : <span>nel CRM</span>
+                            ) : o ? null : <span className="text-muted-foreground/50">—</span>}
+                            {r.crm_contact_id && outreachVero.get(r.crm_contact_id) && (() => {
+                              const st = outreachVero.get(r.crm_contact_id)!;
+                              return <span className={`block ${st.cls}`} title="Stato nell'Outreach (arruolamenti del contatto)"><Send className="mr-0.5 inline h-3 w-3" />{st.testo}</span>;
+                            })()}
+                            {o && (
+                              <span className={`block ${o.replied ? "text-emerald-600" : o.clicked ? "text-sky-600" : o.opened ? "text-violet-600" : "text-muted-foreground"}`} title={`${o.sends} invio/i`}>
+                                <Send className="mr-0.5 inline h-3 w-3" />{o.replied ? "ha risposto" : o.clicked ? "ha cliccato" : o.opened ? "aperta" : "inviata"}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="py-1.5">
                             <div className="flex items-center justify-end gap-1">
-                              {r.pushed_to_crm && (
-                                r.crm_contact_id ? (
-                                  <button type="button" onClick={() => navigate(`/admin/marketing/contatti/${r.crm_contact_id}`)} title="Apri il contatto nel CRM">
-                                    <Badge variant="outline" className="gap-1 text-[10px] hover:bg-primary/10 cursor-pointer"><ChevronRight className="h-3 w-3" />CRM</Badge>
-                                  </button>
-                                ) : (
-                                  <Badge variant="outline" className="gap-1 text-[10px]"><ChevronRight className="h-3 w-3" />CRM</Badge>
-                                )
-                              )}
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Azioni lead">
@@ -2187,7 +2281,8 @@ export default function AdminLeadScraper() {
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                   {visibleResults.length > renderLimit && (
@@ -2216,7 +2311,7 @@ export default function AdminLeadScraper() {
         onSave={(patch) => updateLeadMutation.mutate(patch, { onSuccess: () => setDetailId(null) })}
       />
       <AnalyticsSheet open={analyticsOpen} onClose={() => setAnalyticsOpen(false)} />
-      <AutopilotSheet open={autopilotOpen} onClose={() => setAutopilotOpen(false)} />
+      <AutopilotSheet open={autopilotOpen} onClose={() => setAutopilotOpen(false)} motoreConfigurato={fonteConfigurata("internal")} />
       <EnrichCompanySheet open={enrichOpen} onClose={() => setEnrichOpen(false)} />
       <ImportCrmSheet
         open={importCrmOpen}

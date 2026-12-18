@@ -11,6 +11,8 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { importoSpesa } from "@/lib/admin/dashboardCrm";
+import { useCrmSegmenti } from "./useCrmSegmenti";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,10 +32,17 @@ interface CostRow {
   notes: string | null;
 }
 
-const SOURCE_SUGGESTIONS = ["aziende.it", "mailerfind", "google_ads", "meta_ads", "lead_scraper", "fiere_eventi"];
+const ALTRE_FONTI = ["Meta Lead Ads", "Google Ads", "Fiere ed eventi"];
 
 export function CampaignCostsCard({ companyId }: { companyId: string }) {
   const qc = useQueryClient();
+  // Le fonti vere dei contatti: «meta_ads» non si agganciava a «Meta Lead Ads» e il costo per lead restava vuoto.
+  const segmenti = useCrmSegmenti(companyId);
+  const fonti = useMemo(
+    () => [...new Set([...(segmenti.data?.fonti ?? []).map((f) => f.fonte), ...ALTRE_FONTI])],
+    [segmenti.data],
+  );
+  const [nowMs] = useState(() => Date.now());
   const [source, setSource] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(todayLocal);
@@ -64,9 +73,9 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
 
   const addMut = useMutation({
     mutationFn: async () => {
-      const spend = Number(amount.replace(",", "."));
-      if (!source.trim()) throw new Error("Indica la fonte (es. google_ads)");
-      if (!Number.isFinite(spend) || spend <= 0) throw new Error("Importo non valido");
+      const spend = importoSpesa(amount);
+      if (!source.trim()) throw new Error("Indica la fonte (es. Meta Lead Ads)");
+      if (spend == null || spend <= 0) throw new Error("Importo non valido");
       if (!date) throw new Error("Indica la data");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any).from("campaign_costs").insert({
@@ -88,7 +97,7 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
   });
 
   const delMut = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id }: CostRow) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
         .from("campaign_costs")
@@ -97,19 +106,29 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
         .eq("company_id", companyId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Spesa eliminata");
+    onSuccess: (_, { id, source, date, spend_amount, notes }) => {
+      toast.success("Spesa eliminata", {
+        action: {
+          label: "Annulla",
+          onClick: async () => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const { error } = await (supabase as any).from("campaign_costs").insert({ id, company_id: companyId, source, date, spend_amount, notes });
+            if (error) toast.error("Spesa non ripristinata");
+            invalidate();
+          },
+        },
+      });
       invalidate();
     },
     onError: (e) => toast.error((e as Error).message),
   });
 
   const totale30gg = useMemo(() => {
-    const cutoff = Date.now() - 30 * 86_400_000;
+    const cutoff = nowMs - 30 * 86_400_000;
     return (costs.data ?? [])
       .filter((c) => new Date(c.date).getTime() >= cutoff)
       .reduce((s, c) => s + (c.spend_amount ?? 0), 0);
-  }, [costs.data]);
+  }, [costs.data, nowMs]);
 
   return (
     <Card>
@@ -126,13 +145,13 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
           <div>
             <Input
               list="campaign-cost-sources"
-              placeholder="Fonte (es. google_ads)"
+              placeholder="Fonte (es. Meta Lead Ads)"
               value={source}
               onChange={(e) => setSource(e.target.value)}
               aria-label="Fonte della spesa"
             />
             <datalist id="campaign-cost-sources">
-              {SOURCE_SUGGESTIONS.map((s) => (
+              {fonti.map((s) => (
                 <option key={s} value={s} />
               ))}
             </datalist>
@@ -176,7 +195,7 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
           </div>
         ) : (costs.data ?? []).length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">
-            Nessuna spesa registrata: inserisci i costi per far vivere CPL, CAC e ROAS qui sopra.
+            Nessuna spesa registrata: aggiungi la prima qui sopra per calcolare il costo per lead e per cliente.
           </p>
         ) : (
           <ul className="divide-y text-[13px]">
@@ -194,7 +213,7 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => delMut.mutate(c.id)}
+                  onClick={() => delMut.mutate(c)}
                   disabled={delMut.isPending}
                   aria-label={`Elimina spesa ${c.source} del ${c.date}`}
                 >

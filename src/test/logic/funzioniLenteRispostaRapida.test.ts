@@ -28,6 +28,8 @@ describe("Le funzioni lente chiamate da cron rispondono subito a pg_net", () => 
     "meta-diagnostica-messaggi",
     "auto-genera-giornale-cantiere",
     "elena-cs-health-daily",
+    // 17/12/2026: giri da 50-90 s, otto persi in dicembre oltre i 120 s del cron.
+    "outreach-warmup",
   ];
 
   const sorgente = (nome: string) =>

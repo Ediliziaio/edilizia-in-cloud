@@ -263,7 +263,7 @@ const StageColumn = memo(function StageColumn({
             {t(selectedInStage === 1 ? "{n} selezionata" : "{n} selezionate", { n: formatCount(selectedInStage) })}
           </p>
         ) : (
-          <p className="text-[11px] text-muted-foreground mt-0.5">{t("{totalValue} tot · {avgValue} avg", { totalValue: formatCurrency(totalValue), avgValue: formatCurrency(avgValue) })}</p>
+          totalValue > 0 && <p className="text-[11px] text-muted-foreground mt-0.5">{t("{totalValue} tot · {avgValue} media", { totalValue: formatCurrency(totalValue), avgValue: formatCurrency(avgValue) })}</p>
         )}
       </div>
       <div

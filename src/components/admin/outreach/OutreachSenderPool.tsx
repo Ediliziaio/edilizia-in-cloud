@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { capacitaPool, inviateOggi } from "./capacitaOutreach";
 import { istruzioniDns } from "./outreachDns";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,9 +12,19 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Globe, Mailbox, Plus, Trash2, Flame, AlertTriangle, Copy, Pause, Play, RefreshCw, Plug, Check, ChevronRight, ChevronDown, MailPlus, Search, X, Pencil, KeyRound } from "lucide-react";
 import { isMissingTableError, MigrationGate } from "./_shared";
+import { Conferma } from "./ConfermaAzione";
 import {
-  FieldLabel, HeatBar, HealthPill, ProviderBadge, StatusDot, senderTone, type Health,
+  FieldLabel, HeatBar, HealthPill, ProviderBadge, StatusDot,
 } from "./deliverabilityUi";
+import {
+  dataBreve, dnsDaRiverificare, giorniDa, GIORNI_VERIFICA_DNS, motivoSalute, normalizzaDominio, passaFiltro, problemiCasella,
+  saluteCasella, tettoDominioAbituale, tonoCasella, ultimaVerificaDns, type FiltroCaselle,
+} from "./casellePool";
+import { useInviatePerCasella } from "./useInviatePerCasella";
+
+/** Email spedite da ogni casella (null finché manca la funzione SQL): la salute va sul tasso. */
+type Inviate = Record<string, number> | null;
+const inviateDi = (inviate: Inviate, id: string) => (inviate ? (inviate[id] ?? 0) : null);
 
 /**
  * Gestione infrastruttura di invio cold: DOMINI → CASELLE (email) annidate per
@@ -27,42 +38,16 @@ import {
 const T_DOMAINS = "outreach_sending_domains";
 const T_SENDERS = "outreach_sender_accounts";
 
-// Soglie reputazione allineate a shouldAutoPause (auto-pausa a bounce>=10 || lamentele>=2).
-const MAX_BOUNCES = 10;
-const MAX_COMPLAINTS = 2;
-const WARN_BOUNCES = 5;
-const WARN_COMPLAINTS = 1;
-
-function healthLevel(bounce: number, complaint: number): Health {
-  if (bounce >= MAX_BOUNCES || complaint >= MAX_COMPLAINTS) return "a rischio";
-  if (bounce >= WARN_BOUNCES || complaint >= WARN_COMPLAINTS) return "attenzione";
-  return "ok";
-}
-
-/** Filtro stato casella per la ricerca a scala. */
-type SenderFilter = "all" | "active" | "warming" | "paused" | "risk";
-
-/** La casella passa il filtro testo (email) + stato? Usato per la ricerca a scala. */
-function matchesFilter(s: Sender, query: string, filter: SenderFilter): boolean {
-  const q = query.trim().toLowerCase();
-  if (q && !s.email.toLowerCase().includes(q)) return false;
-  if (filter === "all") return true;
-  if (filter === "risk") return healthLevel(s.bounce_count ?? 0, s.complaint_count ?? 0) === "a rischio";
-  const tone = senderTone(s.status, s.connection_status);
-  if (filter === "active") return tone === "active";
-  if (filter === "warming") return tone === "warming";
-  if (filter === "paused") return tone === "paused" || tone === "error" || tone === "untested";
-  return true;
-}
-
 interface Domain {
   id: string; company_id: string; domain: string; status: string;
   spf_verified: boolean; dkim_verified: boolean; dmarc_verified: boolean; daily_cap: number; brand_id: string | null;
   dkim_selector?: string | null;
+  /** «Verifica yyyy-mm-dd hh:mm (fonti): dettagli», scritta da outreach-verify-dns */
+  notes?: string | null;
 }
 interface Sender {
   id: string; email: string; display_name: string | null; provider: string; status: string;
-  sending_domain_id: string | null; daily_cap_target: number; warmup_day: number; daily_sent: number;
+  sending_domain_id: string | null; daily_cap_target: number; warmup_day: number; daily_sent: number; daily_sent_date?: string | null;
   connection_status?: string | null; connection_error?: string | null;
   smtp_host?: string | null; bounce_count?: number | null; complaint_count?: number | null;
   oauth_connection_id?: string | null; warmup_base?: number | null; warmup_step?: number | null;
@@ -72,6 +57,7 @@ interface Sender {
   secret_ref?: string | null;
   smtp_port?: number | null; smtp_secure?: boolean | null; smtp_username?: string | null;
   imap_host?: string | null; imap_port?: number | null; imap_secure?: boolean | null;
+  last_sent_at?: string | null; last_imap_check_at?: string | null;
 }
 
 const BASE = 5;
@@ -85,22 +71,24 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
   const qc = useQueryClient();
   const [showDomain, setShowDomain] = useState(false);
   const [newDomain, setNewDomain] = useState("");
-  const [newDomainCap, setNewDomainCap] = useState("200");
+  // Vuoto = il tetto più usato dai domini che ci sono (120 al 17/12/2026, non 200).
+  const [newDomainCap, setNewDomainCap] = useState("");
   const [domainBrandId, setDomainBrandId] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<SenderFilter>("all");
+  const [filter, setFilter] = useState<FiltroCaselle>("tutte");
   // "" = tutti i brand. Con cinque brand la lista piatta non si legge.
   const [brandFilter, setBrandFilter] = useState("");
+  const inviate: Inviate = useInviatePerCasella(companyId).data ?? null;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
 
   const brands = useQuery({
-    queryKey: ["outreach-brands", companyId],
+    queryKey: ["outreach-brands", companyId, "stato"],
     retry: false,
     queryFn: async () => {
-      const { data } = await db.from("outreach_brands").select("id,name").eq("company_id", companyId).order("name");
-      return (data ?? []) as { id: string; name: string }[];
+      const { data } = await db.from("outreach_brands").select("id,name,status").eq("company_id", companyId).order("name");
+      return (data ?? []) as { id: string; name: string; status: string }[];
     },
   });
 
@@ -120,12 +108,18 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
 
   const addDomain = useMutation({
     mutationFn: async () => {
-      const domain = newDomain.trim().toLowerCase();
-      if (!domain.includes(".")) throw new Error("Dominio non valido");
-      const { error } = await db.from(T_DOMAINS).insert({ company_id: companyId, domain, daily_cap: Number(newDomainCap) || 200, brand_id: domainBrandId || null });
+      // Prima bastava un punto: passavano «https://www.dominio.it/» e i doppioni.
+      const esistenti = (pool.data?.domains ?? []).map((d) => d.domain);
+      const n = normalizzaDominio(newDomain, esistenti);
+      if ("errore" in n) throw new Error(n.errore);
+      const tetto = Number(newDomainCap) || tettoDominioAbituale((pool.data?.domains ?? []).map((d) => d.daily_cap));
+      const { data, error } = await db.from(T_DOMAINS)
+        .insert({ company_id: companyId, domain: n.dominio, daily_cap: tetto, brand_id: domainBrandId || null }).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Il dominio non è stato salvato: ricarica la pagina e riprova");
+      return n.dominio;
     },
-    onSuccess: () => { toast.success("Dominio aggiunto"); setNewDomain(""); setDomainBrandId(""); setShowDomain(false); invalidate(); },
+    onSuccess: (dominio) => { toast.success(`${dominio} aggiunto`); setNewDomain(""); setNewDomainCap(""); setDomainBrandId(""); setShowDomain(false); invalidate(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
@@ -153,15 +147,29 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
 
   const domains = (pool.data?.domains ?? []).slice();
   const senders = pool.data?.senders ?? [];
-  const totalCapacity = senders.filter((s) => s.status !== "disabled").reduce((sum, s) => sum + effectiveCap(s), 0);
-  const activeCount = senders.filter((s) => senderTone(s.status, s.connection_status) === "active").length;
+  const brandFermi = new Set((brands.data ?? []).filter((b) => b.status === "paused" || b.status === "archived").map((b) => b.id));
+  const totalCapacity = capacitaPool(senders, domains, brandFermi);
+  const adesso = new Date();
+  const conteggi: Record<FiltroCaselle, number> = { tutte: senders.length, attive: 0, salita: 0, pausa: 0, sistemare: 0 };
+  for (const s of senders) {
+    const t = tonoCasella(s);
+    if (t === "active") conteggi.attive++;
+    else if (t === "warming") conteggi.salita++;
+    else if (t === "paused") conteggi.pausa++;
+    if (problemiCasella(s, adesso, inviateDi(inviate, s.id)).length) conteggi.sistemare++;
+  }
+  // L'ultima email di outreach partita dal pool (il warm-up non la aggiorna).
+  const ultimoInvio = senders.reduce<string | null>((m, s) => (s.last_sent_at && (!m || s.last_sent_at > m) ? s.last_sent_at : m), null);
+  const giorniSenzaInvii = ultimoInvio ? giorniDa(ultimoInvio, adesso) : null;
+  const tettoProposto = tettoDominioAbituale(domains.map((d) => d.daily_cap));
+  const dnsVecchi = domains.filter((d) => dnsDaRiverificare(d, adesso)).length;
   const brandName = new Map((brands.data ?? []).map((b) => [b.id, b.name]));
 
   // Ricerca/filtro a scala: con tante caselle, restringi per email + stato. Il
   // raggruppamento per dominio opera sulle SOLE caselle che passano il filtro; i
   // domini senza match spariscono mentre filtri (riappaiono a filtro azzerato).
-  const filtering = search.trim() !== "" || filter !== "all";
-  const filtered = filtering ? senders.filter((s) => matchesFilter(s, search, filter)) : senders;
+  const filtering = search.trim() !== "" || filter !== "tutte";
+  const filtered = filtering ? senders.filter((s) => passaFiltro(s, search, filter, adesso, inviateDi(inviate, s.id))) : senders;
   const matchCount = filtered.length;
 
   const sendersByDomain = new Map<string, Sender[]>();
@@ -183,7 +191,7 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
   // un'etichetta stampata su ogni riga.
   const gruppiBrand: {
     brandId: string; nome: string; domini: Domain[];
-    nCaselle: number; capacita: number; daCollegare: number; dnsCompleti: number;
+    nCaselle: number; capacita: number; daCollegare: number; dnsCompleti: number; fermo: boolean;
   }[] = [];
   {
     const mappa = new Map<string, Domain[]>();
@@ -200,7 +208,9 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
         nome: brandId ? (brandName.get(brandId) ?? "Brand rimosso") : "Senza brand",
         domini: doms,
         nCaselle: caselle.length,
-        capacita: caselle.filter((c) => c.status !== "disabled").reduce((t, c) => t + effectiveCap(c), 0),
+        // Con lo stesso conto dell'intestazione: un brand in pausa non spedisce.
+        capacita: capacitaPool(caselle, doms, brandFermi),
+        fermo: !!brandId && brandFermi.has(brandId),
         daCollegare: caselle.filter((c) => (c.connection_status ?? "untested") === "untested").length,
         dnsCompleti: doms.filter((d) => d.spf_verified && d.dkim_verified && d.dmarc_verified).length,
       });
@@ -232,11 +242,20 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
         </Button>
       </header>
 
-      {/* riepilogo pool */}
-      <div className="grid grid-cols-3 gap-3">
-        <Stat icon={Globe} label="Domini" value={domains.length} />
-        <Stat icon={Mailbox} label="Caselle" value={senders.length} hint={activeCount > 0 ? `${activeCount} attive` : undefined} />
-        <Stat icon={Flame} label="Capacità/giorno" value={totalCapacity} hint="cap effettivo (warm-up)" tone="good" />
+      {/* riepilogo pool: una riga, come nelle altre sezioni */}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+        <span><Globe className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /><strong className="text-sm tabular-nums text-foreground">{domains.length}</strong> domini</span>
+        <span><Mailbox className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /><strong className="text-sm tabular-nums text-foreground">{senders.length}</strong> caselle</span>
+        <span title="Caselle e brand in servizio, entro il tetto dei domini"><Flame className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-emerald-600" /><strong className="text-sm tabular-nums text-emerald-600">{totalCapacity.toLocaleString("it-IT")}</strong> invii/giorno possibili</span>
+        <span className={giorniSenzaInvii !== null && giorniSenzaInvii > 7 ? "text-amber-700" : undefined}
+          title="L'ultima email di outreach partita da una casella del pool (il warm-up non conta)">
+          ultimo invio {ultimoInvio ? <>{dataBreve(ultimoInvio, adesso)}{giorniSenzaInvii ? ` · ${giorniSenzaInvii} giorni fa` : " · oggi"}</> : "mai"}
+        </span>
+        {dnsVecchi > 0 && (
+          <span className="text-amber-700" title={`Domini non attivi, mai verificati o verificati più di ${GIORNI_VERIFICA_DNS} giorni fa: nessuno ripete la verifica da sé. Il bottone «Verifica DNS» di ogni brand li rifà in blocco.`}>
+            DNS da riverificare su {dnsVecchi} domin{dnsVecchi === 1 ? "io" : "i"}
+          </span>
+        )}
       </div>
 
       {/* ricerca + filtro stato (a scala: trova rapidamente le caselle) */}
@@ -256,19 +275,26 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
               </button>
             )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            {/* «In salita» è il warm-up vero; chi l'ha finito è «Attiva» anche se
+                lo stato scritto resta warming. «Da sistemare» raccoglie errori,
+                password mancanti, reputazione a rischio e posta non letta. */}
             {([
-              ["all", "Tutte"], ["active", "Attive"], ["warming", "Warm-up"], ["paused", "In pausa"], ["risk", "A rischio"],
-            ] as [SenderFilter, string][]).map(([key, label]) => (
+              ["tutte", "Tutte"], ["attive", "Attive"], ["salita", "In salita"], ["pausa", "In pausa"], ["sistemare", "Da sistemare"],
+            ] as [FiltroCaselle, string][]).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
-                  filter === key ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:bg-muted"
+                aria-pressed={filter === key}
+                disabled={key !== "tutte" && conteggi[key] === 0 && filter !== key}
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors disabled:opacity-40 ${
+                  filter === key ? "bg-primary text-primary-foreground ring-primary"
+                    : key === "sistemare" && conteggi.sistemare > 0 ? "bg-amber-50 text-amber-700 ring-amber-500/30 hover:bg-amber-100"
+                    : "bg-card text-muted-foreground ring-border hover:bg-muted"
                 }`}
               >
-                {label}
+                {label} <span className="tabular-nums opacity-70">{conteggi[key]}</span>
               </button>
             ))}
           </div>
@@ -292,16 +318,16 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[180px] flex-1 space-y-1.5"><FieldLabel>Dominio cold</FieldLabel><Input value={newDomain} onChange={(e) => setNewDomain(e.target.value)} placeholder="mail-edilizia.com" className="h-9 font-mono" /></div>
-            <div className="w-24 space-y-1.5"><FieldLabel>Cap/g</FieldLabel><Input type="number" value={newDomainCap} onChange={(e) => setNewDomainCap(e.target.value)} className="h-9" /></div>
+            <div className="w-24 space-y-1.5"><FieldLabel>Tetto/g</FieldLabel><Input type="number" min={1} value={newDomainCap} onChange={(e) => setNewDomainCap(e.target.value)} placeholder={String(tettoProposto)} className="h-9" /></div>
             <div className="w-[160px] space-y-1.5"><FieldLabel>Brand</FieldLabel>
               <Select value={domainBrandId || "none"} onValueChange={(v) => setDomainBrandId(v === "none" ? "" : v)}>
                 <SelectTrigger className="h-9"><SelectValue placeholder="—" /></SelectTrigger>
                 <SelectContent><SelectItem value="none">— nessuno —</SelectItem>{(brands.data ?? []).map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <Button size="sm" className="h-9" disabled={addDomain.isPending} onClick={() => addDomain.mutate()}>{addDomain.isPending ? "…" : "Salva dominio"}</Button>
+            <Button size="sm" className="h-9" onClick={() => addDomain.mutate()} disabled={addDomain.isPending || !newDomain.trim()}>{addDomain.isPending ? "…" : "Salva dominio"}</Button>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Usa un dominio cold dedicato, mai il dominio principale aziendale.</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">Usa un dominio cold dedicato, mai il dominio principale aziendale. Si può incollare anche un indirizzo o un link: resta il solo dominio.</p>
         </div>
       )}
 
@@ -313,7 +339,7 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
           <Search className="mb-2 h-5 w-5 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">Nessuna casella corrisponde</p>
           <p className="mt-1 text-xs text-muted-foreground">Nessun risultato per i filtri attuali.</p>
-          <Button size="sm" variant="outline" className="mt-3 h-7 gap-1.5 text-xs" onClick={() => { setSearch(""); setFilter("all"); }}>
+          <Button size="sm" variant="outline" className="mt-3 h-7 gap-1.5 text-xs" onClick={() => { setSearch(""); setFilter("tutte"); }}>
             <X className="h-3.5 w-3.5" /> Azzera filtri
           </Button>
         </div>
@@ -324,8 +350,13 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-l-2 border-primary/40 pl-2.5">
                 <span className="text-sm font-semibold text-foreground">{g.nome}</span>
                 <span className="text-[11px] text-muted-foreground">
-                  {g.domini.length} domin{g.domini.length === 1 ? "io" : "i"} · {g.nCaselle} casell{g.nCaselle === 1 ? "a" : "e"} · {g.capacita}/giorno
+                  {g.domini.length} domin{g.domini.length === 1 ? "io" : "i"} · {g.nCaselle} casell{g.nCaselle === 1 ? "a" : "e"} · {g.fermo ? "non spedisce" : `${g.capacita}/giorno`}
                 </span>
+                {g.fermo && (
+                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-inset ring-border" title="Il brand è in pausa o archiviato: le sue caselle fanno solo warm-up. Si riattiva da «Brand».">
+                    brand in pausa
+                  </span>
+                )}
                 {/* Una casella senza password non spedisce: e' il primo motivo
                     per cui un brand "pieno di caselle" manda zero email. */}
                 {g.daCollegare > 0 && (
@@ -346,9 +377,9 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
                   />
                 )}
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {g.domini.map((d) => (
-                  <DomainCard key={d.id} domain={d} caselle={sendersByDomain.get(d.id) ?? []} forceOpen={filtering} onChange={invalidate} />
+                  <DomainCard key={d.id} domain={d} caselle={sendersByDomain.get(d.id) ?? []} forceOpen={filtering} compatto={domains.length > 8} inviate={inviate} onChange={invalidate} />
                 ))}
               </div>
             </div>
@@ -358,7 +389,7 @@ export function OutreachSenderPool({ companyId }: { companyId: string }) {
             <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><AlertTriangle className="h-3.5 w-3.5 text-amber-500" /> Caselle senza dominio</p>
               <div className="space-y-2">
-                {noDomain.map((s) => <SenderAccountCard key={s.id} casella={s} onChange={invalidate} />)}
+                {noDomain.map((s) => <SenderAccountCard key={s.id} casella={s} inviate={inviateDi(inviate, s.id)} onChange={invalidate} />)}
               </div>
             </div>
           )}
@@ -379,7 +410,9 @@ function AzioniBrand({ domini, caselle, onChange }: { domini: Domain[]; caselle:
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
 
-  const daVerificare = domini.filter((d) => d.status !== "active");
+  // Anche gli attivi con una verifica vecchia: un record sparito dopo la prima
+  // verifica non lo scopriva più nessuno.
+  const daVerificare = domini.filter((d) => dnsDaRiverificare(d));
   // Senza password non c'è niente da testare: la casella va prima collegata.
   const daTestare = caselle.filter((c) => c.secret_ref && c.connection_status !== "ok");
   const dominiPronti = new Set(domini.filter((d) => d.status === "active").map((d) => d.id));
@@ -424,10 +457,12 @@ function AzioniBrand({ domini, caselle, onChange }: { domini: Domain[]; caselle:
 
   async function avvia() {
     setFase("Avvio…");
-    const { error } = await db.from(T_SENDERS).update({ status: "warming" }).in("id", daAvviare.map((c) => c.id));
+    const { data, error } = await db.from(T_SENDERS).update({ status: "warming" }).in("id", daAvviare.map((c) => c.id)).select("id");
     setFase(null);
     if (error) { toast.error(error.message); return; }
-    toast.success(`${daAvviare.length} ${daAvviare.length === 1 ? "casella in" : "caselle in"} warm-up`);
+    const avviate = data?.length ?? 0;
+    if (avviate < daAvviare.length) toast.warning(`Avviate ${avviate} caselle su ${daAvviare.length}: ricarica la pagina e riprova le altre`);
+    else toast.success(`${avviate} ${avviate === 1 ? "casella in" : "caselle in"} warm-up`);
     onChange();
   }
 
@@ -437,7 +472,7 @@ function AzioniBrand({ domini, caselle, onChange }: { domini: Domain[]; caselle:
       {(daVerificare.length > 0 || daTestare.length > 0) && (
         <Button size="sm" variant="outline" className="h-6 gap-1 bg-card px-2 text-[11px]" disabled={fase !== null} onClick={verificaETesta}>
           {fase ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-          {fase ?? "Verifica DNS e testa le caselle"}
+          {fase ?? [daVerificare.length > 0 && `Verifica DNS (${daVerificare.length})`, daTestare.length > 0 && `testa ${daTestare.length} ${daTestare.length === 1 ? "casella" : "caselle"}`].filter(Boolean).join(" e ")}
         </Button>
       )}
       {daAvviare.length > 0 && (
@@ -466,16 +501,28 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
 type CasellaKind = "ee" | "smtp" | "smtp_bulk" | "oauth";
 
-function DomainCard({ domain, caselle, forceOpen, onChange }: { domain: Domain; caselle: Sender[]; forceOpen?: boolean; onChange: () => void }) {
+/** La casella ha qualcosa da sistemare: connessione in errore, password mancante, reputazione non ok. */
+function casellaConProblemi(c: Sender, inviate: Inviate): boolean {
+  return problemiCasella(c, new Date(), inviateDi(inviate, c.id)).length > 0;
+}
+
+function DomainCard({ domain, caselle, forceOpen, compatto, inviate, onChange }: {
+  domain: Domain; caselle: Sender[]; forceOpen?: boolean; inviate: Inviate;
+  /** tanti domini: si apre chiuso, a meno che qualcosa non vada */
+  compatto?: boolean; onChange: () => void;
+}) {
   const [showDns, setShowDns] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const problemi = caselle.filter((c) => casellaConProblemi(c, inviate)).length;
+  const dnsIncompleto = !(domain.spf_verified && domain.dkim_verified && domain.dmarc_verified);
+  // Compattare non è nascondere: chiusi solo i domini dove è tutto a posto.
+  const [collapsed, setCollapsed] = useState(!!compatto && problemi === 0 && !dnsIncompleto);
   const [kind, setKind] = useState<CasellaKind>("ee");
   const [locals, setLocals] = useState("");
   const [cap, setCap] = useState("40");
   const [busy, setBusy] = useState(false);
-  // capacità del dominio = somma dei cap effettivi (warm-up) delle sue caselle attive
-  const domainCapacity = caselle.filter((s) => s.status !== "disabled" && s.status !== "paused").reduce((sum, s) => sum + effectiveCap(s), 0);
+  // capacità del dominio: le caselle in servizio, entro il tetto del dominio
+  const domainCapacity = capacitaPool(caselle, [domain]);
   const open = forceOpen || !collapsed;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
@@ -636,15 +683,22 @@ function DomainCard({ domain, caselle, forceOpen, onChange }: { domain: Domain; 
     } catch (e) { toast.error(e instanceof Error ? e.message : "Errore"); } finally { setBusy(false); }
   }
 
+  // Segnare un record «verificato» a mano scavalca la verifica vera, e il
+  // punteggio di recapito se ne fida: prima bastava un clic per sbaglio.
+  const [dnsAMano, setDnsAMano] = useState<{ field: "spf_verified" | "dkim_verified" | "dmarc_verified"; cur: boolean; label: string } | null>(null);
+  const [chiediElimina, setChiediElimina] = useState(false);
   async function toggleDns(field: "spf_verified" | "dkim_verified" | "dmarc_verified", cur: boolean) {
-    const { error } = await db.from(T_DOMAINS).update({ [field]: !cur }).eq("id", domain.id);
+    const { data, error } = await db.from(T_DOMAINS).update({ [field]: !cur }).eq("id", domain.id).select("id");
     if (error) { toast.error(error.message); return; }
+    if (!data?.length) { toast.error("La spunta non è stata salvata: ricarica la pagina e riprova"); return; }
     onChange();
   }
   async function del() {
-    const { error } = await db.from(T_DOMAINS).delete().eq("id", domain.id);
+    const { data, error } = await db.from(T_DOMAINS).delete().eq("id", domain.id).select("id");
     if (error) { toast.error(error.message); return; }
-    toast.success("Dominio rimosso"); onChange();
+    // Una regola che non lascia cancellare risponde «zero righe», non un errore.
+    if (!data?.length) { toast.error(`${domain.domain} non è stato rimosso: ricarica la pagina e riprova`); return; }
+    toast.success(`${domain.domain} rimosso`); onChange();
   }
 
   const [dkimSel, setDkimSel] = useState(domain.dkim_selector ?? "");
@@ -653,60 +707,89 @@ function DomainCard({ domain, caselle, forceOpen, onChange }: { domain: Domain; 
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-      {/* intestazione dominio */}
-      <div className="flex items-start justify-between gap-3 p-4">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCollapsed((v) => !v)}
-              disabled={forceOpen}
-              className="shrink-0 rounded text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-              aria-label={open ? "Comprimi dominio" : "Espandi dominio"}
-              title={open ? "Comprimi" : "Espandi"}
-            >
-              {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            </button>
-            <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="font-mono text-sm font-semibold text-foreground">{domain.domain}</span>
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${domain.status === "active" ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20" : "bg-muted text-muted-foreground ring-border"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${domain.status === "active" ? "bg-emerald-500" : "bg-muted-foreground/50"}`} /> {domain.status}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><Mailbox className="h-3 w-3" /> {caselle.length} {caselle.length === 1 ? "casella" : "caselle"}</span>
-            <span className="text-border">·</span>
-            <span className="inline-flex items-center gap-1 text-emerald-600"><Flame className="h-3 w-3" /> {domainCapacity}/g capacità</span>
-            <span className="text-border">·</span>
-            <span>tetto dominio {domain.daily_cap}/g</span>
-          </div>
-          {/* badge DNS */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <FieldLabel className="mr-0.5">DNS</FieldLabel>
-            <DnsBadge ok={domain.spf_verified} label="SPF" onClick={() => toggleDns("spf_verified", domain.spf_verified)} />
-            <DnsBadge ok={domain.dkim_verified} label="DKIM" onClick={() => toggleDns("dkim_verified", domain.dkim_verified)} />
-            <input
-              value={dkimSel}
-              onChange={(e) => setDkimSel(e.target.value)}
-              placeholder="selettore DKIM"
-              title="Selettore DKIM del provider (Register ne genera uno univoco per dominio): la verifica DNS lo prova per primo"
-              className="h-6 w-28 rounded-md border border-border bg-background px-2 font-mono text-[10px] text-foreground placeholder:text-muted-foreground/70"
-            />
-            <DnsBadge ok={domain.dmarc_verified} label="DMARC" onClick={() => toggleDns("dmarc_verified", domain.dmarc_verified)} />
-            <button className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60" onClick={verifyDns} disabled={verifying}>
-              {verifying ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} Verifica DNS
-            </button>
-            {!dnsAllOk && (
-              <button className="text-[10px] font-medium text-primary hover:underline" onClick={() => setShowDns((v) => !v)}>{showDns ? "nascondi record" : "record da configurare"}</button>
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => setShowAdd((v) => !v)}><Plus className="h-3.5 w-3.5" /> Casella</Button>
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive" onClick={del}><Trash2 className="h-3.5 w-3.5" /></Button>
-        </div>
+      {/* intestazione dominio: una riga */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          disabled={forceOpen}
+          className="shrink-0 rounded text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+          aria-label={open ? "Comprimi dominio" : "Espandi dominio"}
+          title={open ? "Comprimi" : "Espandi"}
+        >
+          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </button>
+        <span className="font-mono text-sm font-semibold text-foreground">{domain.domain}</span>
+        <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${domain.status === "active" ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-muted text-muted-foreground ring-border"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${domain.status === "active" ? "bg-emerald-500" : "bg-muted-foreground/50"}`} /> {domain.status === "active" ? "attivo" : domain.status === "pending" ? "da verificare" : domain.status === "paused" ? "in pausa" : domain.status}
+        </span>
+        <span className="text-[11px] text-muted-foreground">
+          {caselle.length} {caselle.length === 1 ? "casella" : "caselle"} · <span className="text-emerald-600">{domainCapacity}/g</span> su tetto {domain.daily_cap}/g
+          {!open && <> · oggi {caselle.reduce((a, c) => a + inviateOggi(c), 0)} inviate</>}
+        </span>
+        {problemi > 0 && (
+          <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-500/30">
+            {problemi} da sistemare
+          </span>
+        )}
+        <span className="flex flex-wrap items-center gap-1">
+          <DnsBadge ok={domain.spf_verified} label="SPF" onClick={() => setDnsAMano({ field: "spf_verified", cur: domain.spf_verified, label: "SPF" })} />
+          <DnsBadge ok={domain.dkim_verified} label="DKIM" onClick={() => setDnsAMano({ field: "dkim_verified", cur: domain.dkim_verified, label: "DKIM" })} />
+          <DnsBadge ok={domain.dmarc_verified} label="DMARC" onClick={() => setDnsAMano({ field: "dmarc_verified", cur: domain.dmarc_verified, label: "DMARC" })} />
+          <input
+            value={dkimSel}
+            onChange={(e) => setDkimSel(e.target.value)}
+            placeholder="selettore DKIM"
+            title="Selettore DKIM del provider (Register ne genera uno univoco per dominio): la verifica DNS lo prova per primo"
+            aria-label={`Selettore DKIM di ${domain.domain}`}
+            className="h-6 w-28 rounded-md border border-border bg-background px-2 font-mono text-[10px] text-foreground placeholder:text-muted-foreground/70"
+          />
+          <button className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60" onClick={verifyDns} disabled={verifying}>
+            {verifying ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />} Verifica DNS
+          </button>
+          {(() => {
+            // La data della verifica: le spunte da sole non dicono quando sono state viste.
+            const v = ultimaVerificaDns(domain.notes);
+            const vecchia = dnsDaRiverificare(domain);
+            return (
+              <span className={`text-[10px] ${vecchia ? "text-amber-700" : "text-muted-foreground"}`} title={domain.notes ?? "Mai verificato: le spunte sono state messe a mano"}>
+                {v ? `verificato il ${dataBreve(v)}` : "mai verificato"}
+              </span>
+            );
+          })()}
+          {!dnsAllOk && (
+            <button className="text-[10px] font-medium text-primary hover:underline" onClick={() => setShowDns((v) => !v)}>{showDns ? "nascondi record" : "record da configurare"}</button>
+          )}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => setShowAdd((v) => !v)}><Plus className="h-3.5 w-3.5" /> Casella</Button>
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => setChiediElimina(true)}
+            title="Elimina dominio" aria-label={`Elimina ${domain.domain}`}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </span>
       </div>
-
+      <Conferma
+        aperta={chiediElimina}
+        onChiudi={() => setChiediElimina(false)}
+        titolo={`Eliminare ${domain.domain}?`}
+        testo={caselle.length
+          ? `Le sue ${caselle.length} caselle restano, ma senza dominio: escono dal tetto del dominio e dal controllo DNS. Se vuoi fermarle, mettile in pausa.`
+          : "Il dominio non ha caselle: sparisce dall'elenco."}
+        conferma="Elimina dominio"
+        onConferma={del}
+      />
+      <Conferma
+        aperta={!!dnsAMano}
+        onChiudi={() => setDnsAMano(null)}
+        titolo={dnsAMano ? `${dnsAMano.label} di ${domain.domain}: ${dnsAMano.cur ? "togliere la spunta" : "segnare come verificato"} a mano?` : ""}
+        testo={dnsAMano?.cur
+          ? "Il record risulterà non verificato finché la verifica DNS non lo ritrova."
+          : "Scavalca la verifica vera: il punteggio di recapito lo conterà come a posto anche se il record non c'è. Meglio premere «Verifica DNS»."}
+        conferma={dnsAMano?.cur ? "Togli la spunta" : "Segna verificato"}
+        distruttiva={false}
+        onConferma={() => { if (dnsAMano) void toggleDns(dnsAMano.field, dnsAMano.cur); }}
+      />
       {open && showDns && (() => {
         // Le istruzioni dipendono da CHI spedisce per questo dominio: prima
         // erano scritte per Elastic Email e basta, e chi aveva caselle Register
@@ -818,8 +901,11 @@ function DomainCard({ domain, caselle, forceOpen, onChange }: { domain: Domain; 
       )}
 
       {open && caselle.length > 0 && (
-        <div className="space-y-2 border-t border-border bg-muted/20 p-3">
-          {caselle.map((s) => <SenderAccountCard key={s.id} casella={s} onChange={onChange} />)}
+        <div className="border-t border-border">
+          <div className="hidden grid-cols-[minmax(0,1.6fr)_6.5rem_minmax(0,1.1fr)_4.5rem_5.5rem_8.5rem] gap-x-3 bg-muted/30 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
+            <span>Casella · mittente</span><span>Stato</span><span>Warm-up · tetto</span><span className="text-right">Oggi</span><span>Salute</span><span />
+          </div>
+          {caselle.map((s) => <SenderAccountCard key={s.id} casella={s} inviate={inviateDi(inviate, s.id)} onChange={onChange} />)}
         </div>
       )}
     </div>
@@ -831,7 +917,7 @@ function DomainCard({ domain, caselle, forceOpen, onChange }: { domain: Domain; 
  * stato in alto; sotto, micro-metriche (warm-up con heat-bar + ETA, inviate oggi,
  * salute reputazione). Azioni pulite a destra. Tutta la logica resta invariata.
  */
-function SenderAccountCard({ casella, onChange }: { casella: Sender; onChange: () => void }) {
+function SenderAccountCard({ casella, inviate, onChange }: { casella: Sender; inviate: number | null; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [editingCap, setEditingCap] = useState(false);
@@ -842,9 +928,10 @@ function SenderAccountCard({ casella, onChange }: { casella: Sender; onChange: (
   const [savingIdent, setSavingIdent] = useState(false);
   async function saveIdent() {
     setSavingIdent(true);
-    const { error } = await db.from(T_SENDERS).update({ display_name: nomeDraft.trim() || null, signature: firmaDraft.trim() || null }).eq("id", casella.id);
+    const { data, error } = await db.from(T_SENDERS).update({ display_name: nomeDraft.trim() || null, signature: firmaDraft.trim() || null }).eq("id", casella.id).select("id");
     setSavingIdent(false);
     if (error) { toast.error(error.message); return; }
+    if (!data?.length) { toast.error("Nome e firma non salvati: ricarica la pagina e riprova"); return; }
     toast.success("Identita' della casella salvata"); setEditIdent(false); onChange();
   }
   const [capDraft, setCapDraft] = useState(String(casella.daily_cap_target));
@@ -901,21 +988,31 @@ function SenderAccountCard({ casella, onChange }: { casella: Sender; onChange: (
   const isSmtp = casella.provider === "smtp";
   const isOauth = casella.provider === "gmail" || casella.provider === "outlook";
   const testabile = isSmtp || isOauth;
-  const tone = senderTone(casella.status, casella.connection_status);
+  const tone = tonoCasella(casella);
+  // Posta non letta da più di un giorno: le risposte di quella casella non entrano in Posta.
+  const avvisoLettura = problemiCasella(casella, new Date(), inviate).find((p) => p.startsWith("posta in arrivo"));
 
   const cap = effectiveCap(casella);
   const isFull = cap >= casella.daily_cap_target;
-  const daysToFull = Math.max(0, Math.ceil((casella.daily_cap_target - BASE) / STEP));
+  // Con base e passo DELLA CASELLA, come il tetto qui sopra: con i 5/5 fissi
+  // l'ETA e il tetto mostrato non tornavano su chi parte da 10 o sale di 3.
+  const baseC = casella.warmup_base ?? BASE;
+  const stepC = Math.max(1, casella.warmup_step ?? STEP);
+  const daysToFull = Math.max(0, Math.ceil((casella.daily_cap_target - baseC) / stepC));
   const remainingDays = Math.max(0, daysToFull - casella.warmup_day);
   const heatPct = casella.daily_cap_target > 0 ? Math.min(100, Math.round((cap / casella.daily_cap_target) * 100)) : 0;
-  const sentPct = cap > 0 ? Math.min(100, Math.round((casella.daily_sent / cap) * 100)) : 0;
-  const health = healthLevel(casella.bounce_count ?? 0, casella.complaint_count ?? 0);
+  const sentPct = cap > 0 ? Math.min(100, Math.round((inviateOggi(casella) / cap) * 100)) : 0;
+  const health = saluteCasella(casella, inviate);
+  const perche = motivoSalute(casella, inviate);
 
   async function setStatus(status: string) {
     setBusy(true);
-    const { error } = await db.from(T_SENDERS).update({ status }).eq("id", casella.id);
+    const { data, error } = await db.from(T_SENDERS).update({ status }).eq("id", casella.id).select("id");
     setBusy(false);
     if (error) { toast.error(error.message); return; }
+    // Una regola che non lascia scrivere risponde «zero righe», non un errore.
+    if (!data?.length) { toast.error("La casella non è stata aggiornata: ricarica la pagina e riprova"); return; }
+    toast.success(status === "paused" ? `${casella.email} in pausa` : `${casella.email} riattivata`);
     onChange();
   }
   async function testConnection() {
@@ -932,10 +1029,12 @@ function SenderAccountCard({ casella, onChange }: { casella: Sender; onChange: (
       setTesting(false);
     }
   }
+  const [chiediElimina, setChiediElimina] = useState(false);
   async function del() {
-    const { error } = await db.from(T_SENDERS).delete().eq("id", casella.id);
+    const { data, error } = await db.from(T_SENDERS).delete().eq("id", casella.id).select("id");
     if (error) { toast.error(error.message); return; }
-    toast.success("Casella rimossa"); onChange();
+    if (!data?.length) { toast.error(`${casella.email} non è stata rimossa: ricarica la pagina e riprova`); return; }
+    toast.success(`${casella.email} rimossa`); onChange();
   }
   /** Salva il tetto invii/giorno (daily_cap_target) della casella. */
   async function saveCap() {
@@ -943,179 +1042,198 @@ function SenderAccountCard({ casella, onChange }: { casella: Sender; onChange: (
     if (!Number.isFinite(n)) { toast.error("Valore cap non valido"); return; }
     if (n === casella.daily_cap_target) { setEditingCap(false); return; }
     setSavingCap(true);
-    const { error } = await db.from(T_SENDERS).update({ daily_cap_target: n }).eq("id", casella.id);
+    const { data, error } = await db.from(T_SENDERS).update({ daily_cap_target: n }).eq("id", casella.id).select("id");
     setSavingCap(false);
     if (error) { toast.error(error.message); return; }
+    if (!data?.length) { toast.error("Il tetto non è stato salvato: ricarica la pagina e riprova"); return; }
     toast.success(`Cap aggiornato a ${n}/g`); setEditingCap(false); onChange();
   }
 
+  const azioneIcona = "h-7 w-7 p-0 text-muted-foreground hover:text-foreground";
+  const metriche = (
+    <>
+      <div className="min-w-0 space-y-0.5 max-lg:hidden">
+        <div className="flex items-center justify-between gap-1.5 text-[10px] text-muted-foreground">
+          <span className="shrink-0">g.{casella.warmup_day}</span>
+              {editingCap ? (
+                <span className="inline-flex items-center gap-1">
+                  <span className="text-[10px] font-medium text-muted-foreground">cap {cap}/</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={capDraft}
+                    autoFocus
+                    onChange={(e) => setCapDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") saveCap(); if (e.key === "Escape") { setCapDraft(String(casella.daily_cap_target)); setEditingCap(false); } }}
+                    className="h-6 w-14 px-1.5 text-[11px]"
+                    aria-label="Tetto invii al giorno"
+                  />
+                  <button type="button" onClick={saveCap} disabled={savingCap} className="text-emerald-600 hover:text-emerald-700 disabled:opacity-50" title="Salva cap">
+                    {savingCap ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  </button>
+                  <button type="button" onClick={() => { setCapDraft(String(casella.daily_cap_target)); setEditingCap(false); }} className="text-muted-foreground hover:text-foreground" title="Annulla">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => { setCapDraft(String(casella.daily_cap_target)); setEditingCap(true); }}
+                  className="group inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  title="Modifica il tetto invii/giorno"
+                >
+                  {cap}/{casella.daily_cap_target} {isFull ? "· a regime" : `· ${remainingDays}g al regime`}
+                  <Pencil className="h-2.5 w-2.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                </button>
+              )}
+        </div>
+        <HeatBar pct={heatPct} indicatorClassName={isFull ? "bg-emerald-500" : "bg-amber-500"} />
+      </div>
+      <div className="min-w-0 space-y-0.5 max-lg:hidden">
+        <div className="text-right text-[10px] tabular-nums text-muted-foreground">{inviateOggi(casella)}/{cap}</div>
+        <HeatBar pct={sentPct} indicatorClassName="bg-sky-500" />
+      </div>
+    </>
+  );
+
   return (
-    <div className="rounded-lg border border-border bg-card p-3 shadow-sm transition-colors hover:border-border/80">
-      {/* riga superiore: email + provider + stato */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-mono text-sm font-medium text-foreground">{casella.email}</span>
-            <ProviderBadge provider={casella.provider} host={casella.smtp_host} />
+    <div className="border-b border-border/60 last:border-0">
+      {/* Una riga per casella: con 91 caselle i riquadri alti 90 px facevano
+          una pagina di dodicimila pixel. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-1.5 hover:bg-muted/30 lg:grid-cols-[minmax(0,1.6fr)_6.5rem_minmax(0,1.1fr)_4.5rem_5.5rem_8.5rem]">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {/* Sul telefono l'indirizzo va a capo: tagliato diventava «filippo@…», illeggibile. */}
+            <span className="font-mono text-xs font-medium text-foreground max-lg:break-all lg:truncate" title={casella.email}>{casella.email}</span>
+            <span className="shrink-0 max-sm:hidden"><ProviderBadge provider={casella.provider} host={casella.smtp_host} /></span>
           </div>
-          <StatusDot tone={tone} />
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {isSmtp && (
-            <Button
-              size="sm"
-              variant={collegata ? "ghost" : "default"}
-              className={collegata
-                ? "h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-                : "h-7 gap-1.5 px-2 text-xs"}
-              onClick={() => setOpenConn((v) => !v)}
-            >
-              <KeyRound className="h-3.5 w-3.5" /> {collegata ? "Password e server" : "Collega"}
-            </Button>
+          {editIdent ? null : (
+            <button type="button" onClick={() => { setNomeDraft(casella.display_name ?? ""); setFirmaDraft(casella.signature ?? ""); setEditIdent(true); }}
+              className="group inline-flex max-w-full items-center gap-1 truncate text-[10px] text-muted-foreground hover:text-foreground" title="Nome mittente e firma di questa casella">
+              {casella.display_name ? casella.display_name : "nome del brand"}{casella.signature ? " · firma propria" : ""}
+              {casella.last_sent_at ? ` · ultimo invio ${dataBreve(casella.last_sent_at)}` : ""}
+              <Pencil className="h-2.5 w-2.5 shrink-0 opacity-0 group-hover:opacity-100" />
+            </button>
           )}
+        </div>
+        <div className="max-lg:hidden"><StatusDot tone={tone} /></div>
+        {metriche}
+        <div className="max-lg:hidden" title={perche}><HealthPill health={health} /></div>
+        <div className="flex items-center justify-end gap-0.5">
+          {isSmtp && (collegata ? (
+            <Button size="sm" variant="ghost" className={azioneIcona} onClick={() => setOpenConn((v) => !v)} title="Password e server" aria-label={`Password e server di ${casella.email}`}>
+              <KeyRound className="h-3.5 w-3.5" />
+            </Button>
+          ) : (
+            <Button size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setOpenConn((v) => !v)}>
+              <KeyRound className="h-3.5 w-3.5" /> Collega
+            </Button>
+          ))}
           {testabile && (
-            <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground" disabled={testing} onClick={testConnection}>
-              {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />} Testa
+            <Button size="sm" variant="ghost" className={azioneIcona} disabled={testing} onClick={testConnection} title="Testa la connessione (non invia email)" aria-label={`Testa ${casella.email}`}>
+              {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
             </Button>
           )}
-          <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground" disabled={busy} onClick={() => setStatus(paused ? "warming" : "paused")}>
-            {paused ? <><Play className="h-3.5 w-3.5" /> Riattiva</> : <><Pause className="h-3.5 w-3.5" /> Pausa</>}
+          <Button size="sm" variant="ghost" className={azioneIcona} disabled={busy} onClick={() => setStatus(paused ? "warming" : "paused")}
+            title={paused ? "Riattiva" : "Metti in pausa"} aria-label={`${paused ? "Riattiva" : "Metti in pausa"} ${casella.email}`}>
+            {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
           </Button>
-          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={del}><Trash2 className="h-3.5 w-3.5" /></Button>
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => setChiediElimina(true)}
+            title="Elimina casella" aria-label={`Elimina ${casella.email}`}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+        {/* Telefono: stato, warm-up, oggi e salute su una riga sotto l'indirizzo. */}
+        <div className="col-span-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-muted-foreground lg:hidden">
+          <StatusDot tone={tone} />
+          <span className="tabular-nums">g.{casella.warmup_day} · {cap}/{casella.daily_cap_target}{isFull ? " · a regime" : ""}</span>
+          <span className="tabular-nums">oggi {inviateOggi(casella)}/{cap}</span>
+          <span title={perche}><HealthPill health={health} /></span>
         </div>
       </div>
 
-      {/* Password + parametri del server. Aperto di default su una casella mai
-          collegata sarebbe invadente con dodici caselle in lista: sta dietro al
-          pulsante, che pero' e' pieno finche' la password manca. */}
-      {openConn && isSmtp && (
-        <div className="mt-2 space-y-2 rounded-lg border border-border bg-muted/40 p-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="col-span-2 space-y-1"><FieldLabel>Password casella</FieldLabel>
-              <Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)}
-                placeholder={collegata ? "••••••••  (lascia vuoto per non cambiarla)" : "••••••••"}
-                className="h-8 bg-card text-sm" autoComplete="new-password" />
+      {(editIdent || openConn || (isSmtp && !collegata) || (casella.connection_status === "error" && casella.connection_error) || avvisoLettura) && (
+        <div className="space-y-1.5 px-3 pb-2">
+          {editIdent && (
+              <div className="space-y-1.5 rounded-md border bg-muted/30 p-2">
+                <Input value={nomeDraft} onChange={(e) => setNomeDraft(e.target.value)} placeholder="Nome mittente (es. Marco Rossi)" className="h-7 text-xs" />
+                <Textarea value={firmaDraft} onChange={(e) => setFirmaDraft(e.target.value)} rows={2} placeholder="Firma di questa casella (vuota = firma del brand)" className="text-xs" />
+                <div className="flex justify-end gap-1">
+                  <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditIdent(false)}>Annulla</Button>
+                  <Button size="sm" className="h-6 px-2 text-xs" disabled={savingIdent} onClick={saveIdent}>{savingIdent ? "…" : "Salva"}</Button>
+                </div>
+              </div>
+          )}
+          {openConn && isSmtp && (
+            <div className="mt-2 space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="col-span-2 space-y-1"><FieldLabel>Password casella</FieldLabel>
+                  <Input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)}
+                    placeholder={collegata ? "••••••••  (lascia vuoto per non cambiarla)" : "••••••••"}
+                    className="h-8 bg-card text-sm" autoComplete="new-password" />
+                </div>
+                <div className="space-y-1"><FieldLabel>Server SMTP</FieldLabel>
+                  <Input value={smtpH} onChange={(e) => setSmtpH(e.target.value)} className="h-8 bg-card font-mono text-xs" />
+                </div>
+                <div className="space-y-1"><FieldLabel>Porta</FieldLabel>
+                  <Input type="number" value={smtpP} onChange={(e) => setSmtpP(e.target.value)} className="h-8 bg-card text-sm" />
+                </div>
+                <div className="space-y-1 sm:col-span-2"><FieldLabel>Server IMAP</FieldLabel>
+                  <Input value={imapH} onChange={(e) => setImapH(e.target.value)} className="h-8 bg-card font-mono text-xs" />
+                </div>
+                <div className="space-y-1"><FieldLabel>Porta</FieldLabel>
+                  <Input type="number" value={imapP} onChange={(e) => setImapP(e.target.value)} className="h-8 bg-card text-sm" />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <ShieldHint /> La password finisce cifrata nel Vault, mai in chiaro nel database.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setOpenConn(false); setPwd(""); }}>Annulla</Button>
+                  <Button size="sm" className="h-7 px-3 text-xs" disabled={savingConn} onClick={salvaCollegamento}>
+                    {savingConn ? "…" : collegata ? "Salva" : "Collega"}
+                  </Button>
+                </div>
+              </div>
             </div>
-            <div className="space-y-1"><FieldLabel>Server SMTP</FieldLabel>
-              <Input value={smtpH} onChange={(e) => setSmtpH(e.target.value)} className="h-8 bg-card font-mono text-xs" />
-            </div>
-            <div className="space-y-1"><FieldLabel>Porta</FieldLabel>
-              <Input type="number" value={smtpP} onChange={(e) => setSmtpP(e.target.value)} className="h-8 bg-card text-sm" />
-            </div>
-            <div className="space-y-1 sm:col-span-2"><FieldLabel>Server IMAP</FieldLabel>
-              <Input value={imapH} onChange={(e) => setImapH(e.target.value)} className="h-8 bg-card font-mono text-xs" />
-            </div>
-            <div className="space-y-1"><FieldLabel>Porta</FieldLabel>
-              <Input type="number" value={imapP} onChange={(e) => setImapP(e.target.value)} className="h-8 bg-card text-sm" />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <ShieldHint /> La password finisce cifrata nel Vault, mai in chiaro nel database.
+          )}
+          {/* Una casella senza password non spedirà mai: dirlo qui evita il giro
+              «Riattiva» → errore → non si capisce cosa manca. */}
+          {isSmtp && !collegata && !openConn && (
+            <button type="button" onClick={() => setOpenConn(true)}
+              className="flex w-full items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-left text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-500/25 hover:bg-amber-500/15">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Manca la password: finché non la colleghi questa casella non spedisce.
+            </button>
+          )}
+          {avvisoLettura && (
+            <p className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-800 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300"
+              title="Il motore legge la posta in arrivo ogni quarto d'ora: è lì che riconosce risposte, «no» e rimbalzi.">
+              <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
+              <span>{avvisoLettura[0].toUpperCase() + avvisoLettura.slice(1)}: le risposte arrivate qui non entrano in Posta.{casella.connection_status === "error" ? " Prima va sistemata la connessione." : ""}</span>
             </p>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setOpenConn(false); setPwd(""); }}>Annulla</Button>
-              <Button size="sm" className="h-7 px-3 text-xs" disabled={savingConn} onClick={salvaCollegamento}>
-                {savingConn ? "…" : collegata ? "Salva" : "Collega"}
-              </Button>
-            </div>
-          </div>
+          )}
+          {casella.connection_status === "error" && casella.connection_error && (
+            <p className="flex items-start gap-1.5 rounded-md bg-red-50 px-2 py-1 text-[10px] text-red-700 dark:bg-red-950/30 dark:text-red-300">
+              <AlertTriangle className="mt-px h-3 w-3 shrink-0" /> <span className="truncate">{casella.connection_error}</span>
+            </p>
+          )}
         </div>
       )}
 
-      {/* Una casella senza password non spedira' mai: dirlo qui evita il giro
-          «Riattiva» → errore → non si capisce cosa manca. */}
-      {isSmtp && !collegata && !openConn && (
-        <button type="button" onClick={() => setOpenConn(true)}
-          className="mt-2 flex w-full items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-left text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-500/25 hover:bg-amber-500/15">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Manca la password: finché non la colleghi questa casella non spedisce.
-        </button>
-      )}
-
-      {/* errore connessione (se presente) */}
-      {casella.connection_status === "error" && casella.connection_error && (
-        <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 px-2 py-1 text-[10px] text-red-700">
-          <AlertTriangle className="mt-px h-3 w-3 shrink-0" /> <span className="truncate">{casella.connection_error}</span>
-        </p>
-      )}
-
-      {/* identita' per casella: nome mittente e firma (precedenza sul brand) */}
-      <div className="mt-2">
-        {editIdent ? (
-          <div className="space-y-1.5 rounded-md border bg-muted/30 p-2">
-            <Input value={nomeDraft} onChange={(e) => setNomeDraft(e.target.value)} placeholder="Nome mittente (es. Marco Rossi)" className="h-7 text-xs" />
-            <Textarea value={firmaDraft} onChange={(e) => setFirmaDraft(e.target.value)} rows={2} placeholder="Firma di questa casella (vuota = firma del brand)" className="text-xs" />
-            <div className="flex justify-end gap-1">
-              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditIdent(false)}>Annulla</Button>
-              <Button size="sm" className="h-6 px-2 text-xs" disabled={savingIdent} onClick={saveIdent}>{savingIdent ? "…" : "Salva"}</Button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" onClick={() => { setNomeDraft(casella.display_name ?? ""); setFirmaDraft(casella.signature ?? ""); setEditIdent(true); }}
-            className="group inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground" title="Nome mittente e firma di questa casella">
-            {casella.display_name ? `Mittente: ${casella.display_name}` : "Mittente: nome del brand"}{casella.signature ? " · firma propria" : ""}
-            <Pencil className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100" />
-          </button>
-        )}
-      </div>
-
-      {/* metriche: warm-up + inviate oggi + salute */}
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end">
-        {/* warm-up heat */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <FieldLabel>Warm-up · g.{casella.warmup_day}</FieldLabel>
-            {editingCap ? (
-              <span className="inline-flex items-center gap-1">
-                <span className="text-[10px] font-medium text-muted-foreground">cap {cap}/</span>
-                <Input
-                  type="number"
-                  min={0}
-                  value={capDraft}
-                  autoFocus
-                  onChange={(e) => setCapDraft(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") saveCap(); if (e.key === "Escape") { setCapDraft(String(casella.daily_cap_target)); setEditingCap(false); } }}
-                  className="h-6 w-14 px-1.5 text-[11px]"
-                  aria-label="Tetto invii al giorno"
-                />
-                <button type="button" onClick={saveCap} disabled={savingCap} className="text-emerald-600 hover:text-emerald-700 disabled:opacity-50" title="Salva cap">
-                  {savingCap ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                </button>
-                <button type="button" onClick={() => { setCapDraft(String(casella.daily_cap_target)); setEditingCap(false); }} className="text-muted-foreground hover:text-foreground" title="Annulla">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => { setCapDraft(String(casella.daily_cap_target)); setEditingCap(true); }}
-                className="group inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-                title="Modifica il tetto invii/giorno"
-              >
-                cap {cap}/{casella.daily_cap_target} {isFull ? "· a regime" : `· ETA ${remainingDays}g`}
-                <Pencil className="h-2.5 w-2.5 opacity-0 transition-opacity group-hover:opacity-100" />
-              </button>
-            )}
-          </div>
-          <HeatBar pct={heatPct} indicatorClassName={isFull ? "bg-emerald-500" : "bg-amber-500"} />
-        </div>
-        {/* inviate oggi */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between">
-            <FieldLabel>Oggi</FieldLabel>
-            <span className="text-[10px] font-medium text-muted-foreground">{casella.daily_sent}/{cap}</span>
-          </div>
-          <HeatBar pct={sentPct} indicatorClassName="bg-sky-500" />
-        </div>
-        {/* salute */}
-        <div className="flex items-center sm:justify-end sm:pb-0.5">
-          <HealthPill health={health} />
-        </div>
-      </div>
+      <Conferma
+        aperta={chiediElimina}
+        onChiudi={() => setChiediElimina(false)}
+        titolo={`Eliminare ${casella.email}?`}
+        testo="Le email già spedite e le risposte ricevute da questa casella perdono il collegamento: nelle Statistiche per casella non compaiono più. Se vuoi solo fermarla, mettila in pausa."
+        conferma="Elimina casella"
+        onConferma={del}
+      />
     </div>
   );
 }
 
+/** Conferma per le azioni che non si annullano. */
 function ShieldHint() {
   return <Check className="mt-px h-3 w-3 shrink-0 text-emerald-500" />;
 }
@@ -1134,25 +1252,9 @@ function DnsRow({ type, host, value }: { type: string; host: string; value: stri
   );
 }
 
-function Stat({ icon: Icon, label, value, hint, tone = "default" }: { icon: typeof Globe; label: string; value: number; hint?: string; tone?: "default" | "good" }) {
-  const chip = tone === "good"
-    ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/25 dark:text-emerald-300"
-    : "bg-muted text-muted-foreground";
-  return (
-    <div className="rounded-xl border border-border bg-card p-3 shadow-sm transition-colors hover:border-primary/30">
-      <div className="flex items-center gap-2">
-        <span className={`flex h-6 w-6 items-center justify-center rounded-md ${chip}`}><Icon className="h-3.5 w-3.5" /></span>
-        <FieldLabel>{label}</FieldLabel>
-      </div>
-      <div className={`mt-1.5 text-2xl font-bold tabular-nums ${tone === "good" ? "text-emerald-600" : "text-foreground"}`}>{value.toLocaleString("it-IT")}</div>
-      {hint && <div className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">{tone === "good" && <ChevronRight className="h-3 w-3" />}{hint}</div>}
-    </div>
-  );
-}
-
 function DnsBadge({ ok, label, onClick }: { ok: boolean; label: string; onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} title="Clic per segnare verificato/non verificato"
+    <button type="button" onClick={onClick} title={ok ? `${label} verificato` : `${label} non verificato: premi «Verifica DNS»`}
       className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset transition-colors ${ok ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 hover:bg-emerald-100" : "bg-muted text-muted-foreground ring-border hover:bg-muted/70"}`}>
       {ok ? <Check className="h-3 w-3" /> : <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />}{label}
     </button>

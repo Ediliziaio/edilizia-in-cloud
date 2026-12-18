@@ -12,12 +12,16 @@
  * si agganciano allo stesso companyId + periodo.
  */
 import { useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
+import { SENZA_LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminMarketing } from "@/hooks/useAdminMarketing";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  TrendingUp, TrendingDown, Layers, Target, Trophy, UserPlus, Flame, Loader2, BarChart3, Crosshair, Package, Share2, MapPin,
+  TrendingUp, TrendingDown, Layers, Trophy, RefreshCw, Loader2, BarChart3, Crosshair, Package, Share2, MapPin,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,8 +44,7 @@ import { CampaignCostsCard } from "@/components/admin/crm-dashboard/CampaignCost
 import { CrmSpeedToLead } from "@/components/admin/crm-dashboard/CrmSpeedToLead";
 import { CrmMapTab } from "@/components/admin/crm-dashboard/CrmMapTab";
 import { CrmChannelResultsCard } from "@/components/admin/crm-dashboard/CrmChannelResultsCard";
-import { HeroAurora } from "@/components/admin/HeroAurora";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 type PeriodKey = "7" | "30" | "90" | "365";
 const PERIODS: { key: PeriodKey; label: string }[] = [
@@ -49,6 +52,15 @@ const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: "30", label: "30 giorni" },
   { key: "90", label: "90 giorni" },
   { key: "365", label: "12 mesi" },
+];
+
+const SCHEDE = [
+  { v: "overview", icon: BarChart3, label: "Panoramica" },
+  { v: "pipeline", icon: Crosshair, label: "Pipeline" },
+  { v: "cluster", icon: Package, label: "Segmenti e prodotti" },
+  { v: "partner", icon: Share2, label: "Partner" },
+  { v: "team", icon: Trophy, label: "Team" },
+  { v: "mappa", icon: MapPin, label: "Mappa" },
 ];
 
 /** Reveal-on-scroll leggero per le sezioni della dashboard (una volta sola). */
@@ -86,6 +98,7 @@ interface OppRow {
   lost_at: string | null;
   stage_id: string | null;
   pipeline_id: string | null;
+  next_action_date: string | null;
 }
 interface StageRow {
   id: string;
@@ -107,27 +120,39 @@ const normProb = (p: number | null) => {
 
 export default function AdminMarketingCommercialDashboard() {
   const { companyId } = useAdminMarketing();
-  const [period, setPeriod] = useState<PeriodKey>("30");
+  const qc = useQueryClient();
+  // Periodo e scheda nell'indirizzo: tornando indietro da un contatto si ritrova la stessa vista.
+  const [params, setParams] = useSearchParams();
+  const periodo = PERIODS.find((p) => p.key === params.get("periodo"));
+  const period: PeriodKey = periodo?.key ?? "30";
+  const scheda = SCHEDE.some((s) => s.v === params.get("scheda")) ? params.get("scheda")! : "overview";
+  const imposta = (chiave: string, valore: string) =>
+    setParams((p) => { const n = new URLSearchParams(p); n.set(chiave, valore); return n; }, { replace: true });
   // Pipeline mostrata in «Pipeline per stadio» (null = quella con più aperte).
   const [pipelineScelta, setPipelineScelta] = useState<string | null>(null);
   // "Adesso" catturato una volta a mount: Date.now() è impuro e non può stare
   // dentro useMemo (regola purity del React Compiler).
-  const [nowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const aggiorna = () => {
+    setNowMs(Date.now());
+    void qc.invalidateQueries({ queryKey: ["crm-dash"] });
+  };
   const days = Number(period);
 
   const opps = useQuery({
     queryKey: ["crm-dash", "opps", companyId],
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("marketing_opportunities")
-        .select("status,value,probability,created_at,won_at,lost_at,stage_id,pipeline_id")
-        .eq("company_id", companyId)
-        .is("deleted_at", null)
-        .limit(5000);
-      if (error) throw error;
-      return (data ?? []) as OppRow[];
-    },
+    // A pagine: il server si ferma a mille righe e `.limit(5000)` non lo dice.
+    queryFn: () =>
+      leggiTutteLeRighe<OppRow>((da, a) =>
+        supabase
+          .from("marketing_opportunities")
+          .select("status,value,probability,created_at,won_at,lost_at,stage_id,pipeline_id,next_action_date")
+          .eq("company_id", companyId)
+          .is("deleted_at", null)
+          .order("id")
+          .range(da, a),
+      ),
   });
 
   const stages = useQuery({
@@ -172,31 +197,31 @@ export default function AdminMarketingCommercialDashboard() {
       const WEEK = 7 * DAY;
       const winStartIso = new Date(nowMs - days * DAY).toISOString();
       const priorStartIso = new Date(nowMs - 2 * days * DAY).toISOString();
-      const fiveDaysAgoIso = new Date(nowMs - 5 * DAY).toISOString();
       const base = () =>
         supabase
           .from("marketing_contacts")
           .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId);
+          .eq("company_id", companyId)
+          .or(SENZA_LISTE_IMPORTATE);
       // 8 settimane per la sparkline: [7 settimane fa ... settimana corrente]
       const weekRanges = Array.from({ length: 8 }, (_, i) => {
         const end = nowMs - (7 - i - 1) * WEEK;
         const start = nowMs - (7 - i) * WEEK;
         return { start: new Date(start).toISOString(), end: new Date(end).toISOString() };
       });
-      const [newWin, newPrior, hot, ...weeks] = await Promise.all([
+      const [newWin, newPrior, ...weeks] = await Promise.all([
         base().gte("created_at", winStartIso),
         base().gte("created_at", priorStartIso).lt("created_at", winStartIso),
-        base()
-          .in("ai_score_tier", ["hot", "caldo", "high", "a", "A"])
-          .or(`last_activity_at.is.null,last_activity_at.lt.${fiveDaysAgoIso}`),
         ...weekRanges.map((w) => base().gte("created_at", w.start).lt("created_at", w.end)),
       ]);
-      const cnt = (r: { count: number | null; error: unknown }) => (r.error ? 0 : r.count ?? 0);
+      // Un conteggio fallito è un errore, non uno zero.
+      const cnt = (r: { count: number | null; error: unknown }) => {
+        if (r.error) throw r.error;
+        return r.count ?? 0;
+      };
       return {
         newLeads: cnt(newWin),
         newLeadsPrior: cnt(newPrior),
-        hotNoFollowup: cnt(hot),
         sparkLeads: weeks.map(cnt),
       };
     },
@@ -205,7 +230,7 @@ export default function AdminMarketingCommercialDashboard() {
   const isLoading = opps.isLoading || stages.isLoading || pipelines.isLoading || contactStats.isLoading;
   // "||", non "&&": se anche UNA sola fonte fallisce i KPI sono incompleti e
   // l'utente deve vederlo (prima serviva il fallimento di entrambe).
-  const isError = opps.isError || contactStats.isError;
+  const isError = opps.isError || stages.isError || pipelines.isError || contactStats.isError;
 
   const kpis = useMemo(() => {
     const now = nowMs;
@@ -225,6 +250,9 @@ export default function AdminMarketingCommercialDashboard() {
 
     const open = o.filter((x) => (x.status ?? "open") === "open");
     const pipelineOpenValue = open.reduce((s, x) => s + (x.value ?? 0), 0);
+    const conValore = open.filter((x) => (x.value ?? 0) > 0).length;
+    const azioniScadute = open.filter((x) => x.next_action_date && new Date(x.next_action_date).getTime() <= now).length;
+    const senzaAzione = open.filter((x) => !x.next_action_date).length;
     const forecast = open.reduce((s, x) => s + (x.value ?? 0) * normProb(x.probability), 0);
 
     // Vinte/perse NEL periodo = data di chiusura (won_at / lost_at), una regola
@@ -238,16 +266,16 @@ export default function AdminMarketingCommercialDashboard() {
     const lostWin = o.filter((x) => x.status === "lost" && inWin(x.lost_at)).length;
     const lostPrior = o.filter((x) => x.status === "lost" && inPrior(x.lost_at)).length;
     const closedWin = wonWin.length + lostWin;
-    const winRate = closedWin ? (wonWin.length / closedWin) * 100 : 0;
+    // Senza chiusure non c'è un win rate: «0%» voleva dire «le hai perse tutte».
+    const winRate = closedWin ? (wonWin.length / closedWin) * 100 : null;
     const closedPrior = wonPrior.length + lostPrior;
-    const winRatePrior = closedPrior ? (wonPrior.length / closedPrior) * 100 : 0;
+    const winRatePrior = closedPrior ? (wonPrior.length / closedPrior) * 100 : null;
 
     // Lead nuovi / caldi: COUNT esatti server-side (vedi contactStats sopra).
     const newLeads = contactStats.data?.newLeads ?? 0;
     const newLeadsPrior = contactStats.data?.newLeadsPrior ?? 0;
-    const hotNoFollowup = contactStats.data?.hotNoFollowup ?? 0;
 
-    const delta = (cur: number, prev: number) => (prev > 0 ? ((cur - prev) / prev) * 100 : cur > 0 ? 100 : 0);
+    const delta = (cur: number, prev: number) => (prev > 0 ? ((cur - prev) / prev) * 100 : undefined);
 
     // Sparkline (8 settimane) dai dati già in memoria: trend reale, zero query extra.
     const WEEK = 7 * 86_400_000;
@@ -270,16 +298,20 @@ export default function AdminMarketingCommercialDashboard() {
     return {
       sparkLeads,
       sparkWon,
+      aperte: open.length,
+      conValore,
+      azioniScadute,
+      senzaAzione,
+      chiuse: closedWin,
       pipelineOpenValue,
       forecast,
       wonValue,
       wonCount: wonWin.length,
       wonDelta: delta(wonValue, wonValuePrior),
       winRate,
-      winRateDeltaPt: winRate - winRatePrior,
+      winRateDeltaPt: winRate != null && winRatePrior != null ? winRate - winRatePrior : undefined,
       newLeads,
       newLeadsDelta: delta(newLeads, newLeadsPrior),
-      hotNoFollowup,
     };
   }, [opps.data, contactStats.data, days, nowMs]);
 
@@ -325,14 +357,18 @@ export default function AdminMarketingCommercialDashboard() {
   const aiMetrics = useMemo<Record<string, unknown>>(
     () => ({
       periodo_giorni: days,
+      trattative_aperte: kpis.aperte,
+      trattative_con_valore: kpis.conValore,
+      trattative_senza_prossima_azione: kpis.senzaAzione,
+      trattative_con_azione_scaduta: kpis.azioniScadute,
       pipeline_aperta_eur: Math.round(kpis.pipelineOpenValue),
       forecast_pesato_eur: Math.round(kpis.forecast),
       vinto_eur: Math.round(kpis.wonValue),
       vinti_n: kpis.wonCount,
-      win_rate_pct: Math.round(kpis.winRate),
+      trattative_chiuse_n: kpis.chiuse,
+      win_rate_pct: kpis.winRate == null ? null : Math.round(kpis.winRate),
       lead_nuovi: kpis.newLeads,
-      lead_nuovi_delta_pct: Math.round(kpis.newLeadsDelta),
-      caldi_senza_followup: kpis.hotNoFollowup,
+      lead_nuovi_delta_pct: kpis.newLeadsDelta == null ? null : Math.round(kpis.newLeadsDelta),
       pipeline_mostrata: pipelineByStage.selName,
       pipeline_per_stadio: pipelineByStage.rows.map((r) => ({
         stadio: r.name,
@@ -348,44 +384,32 @@ export default function AdminMarketingCommercialDashboard() {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }, [nowMs]);
 
+  const ora = new Date(nowMs).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const inAggiornamento = opps.isFetching || contactStats.isFetching;
+
   return (
-    <div className="space-y-5 p-1">
-      {/* ── HERO direzionale (palette brand: navy #173b67 + arancione) ──
-          Stesso linguaggio del Cruscotto Aziendale: dà identità e gerarchia,
-          i KPI chiave vivono qui in evidenza invece di una griglia bianca. */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
-        <div className="relative overflow-hidden bg-eic-navy-deep p-5 text-white sm:p-6">
-          <HeroAurora />
-          <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-sm">
-                <BarChart3 className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-100">Marketing · AEDIX</p>
-                <h1 className="mt-1 text-xl font-semibold leading-tight sm:text-2xl">Dashboard CRM</h1>
-                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-blue-50/80">
-                  <span className="max-sm:hidden">Trattative, lead e canali di vendita della piattaforma ·</span>
-                  {dateLabel} ·
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                    </span>
-                    Live
-                  </span>
-                </p>
-              </div>
-            </div>
-            {/* Filtro periodo — su navy, pill attiva arancione */}
-            <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-white/15 bg-white/5 p-0.5">
+    <div className="space-y-3 p-1">
+      {/* Testata bassa: titolo, periodo e numeri in due righe. Prima occupava un terzo dello schermo. */}
+      <section className="overflow-hidden rounded-xl bg-eic-navy-deep px-4 py-3 text-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h1 className="text-lg font-semibold leading-tight">Dashboard CRM</h1>
+            <p className="flex items-center gap-x-2 text-xs text-blue-50/80">
+              <span title={dateLabel}>Dati delle {ora}</span>
+              <button type="button" onClick={aggiorna} disabled={inAggiornamento} className="inline-flex items-center gap-1 font-medium text-orange-200 hover:text-white disabled:opacity-60">
+                <RefreshCw className={"h-3.5 w-3.5" + (inAggiornamento ? " animate-spin" : "")} aria-hidden="true" /> Aggiorna
+              </button>
+            </p>
+          </div>
+          <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-white/15 bg-white/5 p-0.5 max-sm:w-full">
               {PERIODS.map((p) => (
                 <button
                   key={p.key}
                   type="button"
-                  onClick={() => setPeriod(p.key)}
+                  aria-pressed={period === p.key}
+                  onClick={() => imposta("periodo", p.key)}
                   className={
-                    "relative rounded-md px-3 py-1.5 text-sm transition-colors " +
+                    "relative min-w-0 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-[13px] transition-colors sm:px-2.5 " +
                     (period === p.key ? "font-semibold text-white" : "text-blue-50/70 hover:text-white")
                   }
                 >
@@ -399,40 +423,35 @@ export default function AdminMarketingCommercialDashboard() {
                   <span className="relative">{p.label}</span>
                 </button>
               ))}
-            </div>
           </div>
-
-          {/* KPI chiave dentro l'hero */}
-          <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-            <HeroKpi icon={Layers} label="Pipeline aperta (oggi)" value={eurCompact(kpis.pipelineOpenValue)} loading={isLoading} />
-            <HeroKpi icon={Target} label="Forecast pesato (oggi)" value={eurCompact(kpis.forecast)} loading={isLoading} />
-            <HeroKpi icon={Trophy} label={`Vinto (${days}g)`} value={`${eurCompact(kpis.wonValue)} · ${kpis.wonCount}`} delta={kpis.wonDelta} spark={kpis.sparkWon} loading={isLoading} />
-            <HeroKpi icon={TrendingUp} label={`Win rate (${days}g)`} value={pct(kpis.winRate)} deltaPt={kpis.winRateDeltaPt} loading={isLoading} />
-            <HeroKpi icon={UserPlus} label={`Lead nuovi (${days}g)`} value={String(kpis.newLeads)} delta={kpis.newLeadsDelta} spark={kpis.sparkLeads} loading={isLoading} />
-            <HeroKpi icon={Flame} label="Caldi senza follow-up" value={String(kpis.hotNoFollowup)} tone="warn" hint="da 5+ giorni" loading={isLoading} />
-          </div>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-2.5">
+          <HeroKpi label="Trattative aperte" value={kpis.aperte.toLocaleString("it-IT")} hint={kpis.conValore ? `${eurCompact(kpis.pipelineOpenValue)} in gioco` : "nessun valore inserito"} loading={isLoading} />
+          {kpis.conValore > 0 && (
+            <HeroKpi label="Incasso atteso" value={eurCompact(kpis.forecast)} hint={kpis.conValore < kpis.aperte ? `${kpis.aperte - kpis.conValore} senza valore` : "valore × probabilità"} loading={isLoading} />
+          )}
+          <HeroKpi label="Azioni scadute" value={String(kpis.azioniScadute)} tone="warn" hint={`${kpis.senzaAzione} senza azione`} loading={isLoading} />
+          <HeroKpi label="Lead nuovi" value={kpis.newLeads.toLocaleString("it-IT")} hint="liste importate escluse" delta={kpis.newLeadsDelta} loading={isLoading} />
+          <HeroKpi
+            label="Vinte" value={String(kpis.wonCount)} delta={kpis.wonDelta} loading={isLoading}
+            hint={[kpis.wonValue ? eurCompact(kpis.wonValue) : null, kpis.winRate == null ? "nessuna chiusa" : `${pct(kpis.winRate)} di ${kpis.chiuse} chiuse`].filter(Boolean).join(" · ")}
+          />
         </div>
       </section>
 
       {isError && (
         <Card>
           <CardContent className="p-6 text-center text-sm text-muted-foreground">
-            Impossibile caricare i dati del CRM. Riprova tra qualche istante.
+            <p role="alert">Non riesco a leggere tutti i dati del CRM: i numeri qui sopra sono incompleti.</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={aggiorna}>Riprova</Button>
           </CardContent>
         </Card>
       )}
 
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs key={nowMs} value={scheda} onValueChange={(v) => imposta("scheda", v)} className="w-full">
         <div className="-mx-1 overflow-x-auto px-1">
           <TabsList className="inline-flex h-auto items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/60">
-            {([
-              { v: "overview", icon: BarChart3, label: "Overview" },
-              { v: "pipeline", icon: Crosshair, label: "Pipeline" },
-              { v: "cluster", icon: Package, label: "Cluster & LTV" },
-              { v: "partner", icon: Share2, label: "Partner & Referral" },
-              { v: "team", icon: Trophy, label: "Team" },
-              { v: "mappa", icon: MapPin, label: "Mappa" },
-            ] as const).map((t) => (
+            {SCHEDE.map((t) => (
               <TabsTrigger
                 key={t.v}
                 value={t.v}
@@ -445,7 +464,7 @@ export default function AdminMarketingCommercialDashboard() {
         </div>
 
         {/* ─── OVERVIEW ─────────────────────────────────────────────── */}
-        <TabsContent value="overview" className="space-y-4 pt-5">
+        <TabsContent value="overview" className="space-y-4 pt-2">
           <CrmAiInsightsBanner metrics={aiMetrics} />
 
           {/* Imbuto (da sempre) accanto ai risultati per canale (periodo). */}
@@ -513,14 +532,14 @@ export default function AdminMarketingCommercialDashboard() {
                       <div className="mb-1 flex justify-between">
                         <span>{r.name}</span>
                         <span className="text-muted-foreground">
-                          {r.count} · {eurCompact(r.value)}
+                          {r.count}{r.value > 0 && ` · ${eurCompact(r.value)}`}
                         </span>
                       </div>
                       <div className="h-2 overflow-hidden rounded bg-muted">
                         <motion.div
                           className="h-2 rounded bg-primary"
                           initial={{ width: 0 }}
-                          animate={{ width: `${Math.max(2, (r.count / pipelineByStage.maxCount) * 100)}%` }}
+                          animate={{ width: r.count > 0 ? `${Math.max(2, (r.count / pipelineByStage.maxCount) * 100)}%` : 0 }}
                           transition={{ duration: 0.7, ease: "easeOut" }}
                         />
                       </div>
@@ -540,20 +559,20 @@ export default function AdminMarketingCommercialDashboard() {
         </TabsContent>
 
         {/* ─── PIPELINE ─────────────────────────────────────────────── */}
-        <TabsContent value="pipeline" className="space-y-4 pt-5">
-          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <CrmFunnelCard companyId={companyId} days={days} />
-            <CrmWinLossCard companyId={companyId} days={days} />
-            <div className="md:col-span-2 xl:col-span-1">
-              <CrmVelocityCard companyId={companyId} />
+        <TabsContent value="pipeline" className="space-y-4 pt-2">
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <CrmVelocityCard companyId={companyId} />
+            <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
+              <CrmFunnelCard companyId={companyId} days={days} />
+              <CrmWinLossCard companyId={companyId} days={days} />
             </div>
           </div>
         </TabsContent>
 
         {/* ─── CLUSTER & LTV ────────────────────────────────────────── */}
-        <TabsContent value="cluster" className="space-y-4 pt-5">
+        <TabsContent value="cluster" className="space-y-4 pt-2">
           <CrmProductCards companyId={companyId} />
-          <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <CrmChannelsCard companyId={companyId} />
             <CrmClustersCard companyId={companyId} />
             <CrmFirmographicsCard companyId={companyId} />
@@ -561,20 +580,20 @@ export default function AdminMarketingCommercialDashboard() {
         </TabsContent>
 
         {/* ─── PARTNER & REFERRAL ───────────────────────────────────── */}
-        <TabsContent value="partner" className="space-y-4 pt-5">
+        <TabsContent value="partner" className="space-y-4 pt-2">
           <CrmPartnerReferralCard />
         </TabsContent>
 
         {/* ─── TEAM ─────────────────────────────────────────────────── */}
-        <TabsContent value="team" className="space-y-4 pt-5">
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+        <TabsContent value="team" className="space-y-4 pt-2">
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <CrmTeamCard companyId={companyId} days={days} />
             <CrmAgentTargetsCard companyId={companyId} />
           </div>
         </TabsContent>
 
         {/* ─── MAPPA ────────────────────────────────────────────────── */}
-        <TabsContent value="mappa" className="space-y-4 pt-5">
+        <TabsContent value="mappa" className="space-y-4 pt-2">
           <CrmMapTab companyId={companyId} />
         </TabsContent>
       </Tabs>
@@ -583,94 +602,30 @@ export default function AdminMarketingCommercialDashboard() {
   );
 }
 
-/** Mini sparkline 8 punti (stile dashboard SaaS): verde se trend su, rossa se giù. */
-function KpiSpark({ data }: { data: number[] }) {
-  const max = Math.max(...data);
-  const min = Math.min(...data);
-  const range = max - min || 1;
-  if (max === 0) return null; // nessuna storia → niente linea finta
-  const up = data[data.length - 1] >= data[0];
-  const pts = data.map((v, i) => `${(i / (data.length - 1)) * 56},${18 - ((v - min) / range) * 14}`).join(" ");
-  return (
-    <svg width="56" height="20" viewBox="0 0 56 20" className={up ? "text-emerald-500" : "text-red-500"} aria-hidden="true">
-      <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/** KPI dentro l'hero navy: card traslucide su blu scuro, accenti brand. */
-function HeroKpi({
-  icon: Icon,
-  label,
-  value,
-  delta,
-  deltaPt,
-  tone = "default",
-  hint,
-  spark,
-  loading,
-}: {
-  icon: typeof Layers;
-  label: string;
-  value: string;
-  delta?: number;
-  deltaPt?: number;
-  tone?: "default" | "warn";
-  hint?: string;
-  spark?: number[];
-  loading?: boolean;
+/** Un numero della testata: etichetta sopra, valore e nota sulla stessa riga. */
+function HeroKpi({ label, value, delta, tone, hint, loading }: {
+  label: string; value: string; delta?: number; tone?: "warn"; hint: string; loading?: boolean;
 }) {
-  const deltaVal = deltaPt ?? delta;
-  const showDelta = typeof deltaVal === "number" && Number.isFinite(deltaVal) && Math.abs(deltaVal) >= 0.5;
-  const up = (deltaVal ?? 0) >= 0;
-  const warn = tone === "warn";
+  const conDelta = typeof delta === "number" && Number.isFinite(delta) && Math.abs(delta) >= 0.5;
+  const sale = (delta ?? 0) >= 0;
+  const Freccia = sale ? TrendingUp : TrendingDown;
   return (
-    <div
-      className={
-        "rounded-xl border p-3.5 transition-colors " +
-        (warn
-          ? "border-amber-300/30 bg-amber-400/10 hover:bg-amber-400/15"
-          : "border-white/12 bg-white/[0.07] hover:bg-white/[0.11]")
-      }
-    >
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs">
-        <span
-          className={
-            "flex h-6 w-6 items-center justify-center rounded-md border " +
-            (warn ? "border-amber-300/30 bg-amber-400/15 text-amber-200" : "border-white/15 bg-white/10 text-blue-100")
-          }
-        >
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-        <span className={"truncate font-medium " + (warn ? "text-amber-100" : "text-blue-100")}>{label}</span>
-      </div>
+    <div className="min-w-[140px] flex-1">
+      <div className="text-xs text-blue-100/80">{label}</div>
       {loading ? (
-        <div className="h-7 w-20 animate-pulse rounded-md bg-white/15" />
+        <div className="mt-1 h-5 w-16 animate-pulse rounded bg-white/15" />
       ) : (
-        <div className="flex items-end justify-between gap-2">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={value}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className={"min-w-0 truncate text-xl font-bold leading-tight " + (warn ? "text-amber-200" : "text-white")}
-            >
-              {value}
-            </motion.div>
-          </AnimatePresence>
-          {spark && <span className="shrink-0 pb-0.5"><KpiSpark data={spark} /></span>}
+        <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+          <span className={"text-lg font-bold leading-tight tabular-nums " + (tone === "warn" && value !== "0" ? "text-amber-300" : "text-white")}>{value}</span>
+          {conDelta ? (
+            <span className={"inline-flex items-center gap-0.5 text-xs " + (sale ? "text-emerald-300" : "text-red-300")}>
+              <Freccia className="h-3 w-3" aria-hidden="true" /> {sale && "+"}{Math.round(delta)}% sul periodo prima
+            </span>
+          ) : (
+            <span className="text-xs text-blue-50/70">{hint}</span>
+          )}
         </div>
       )}
-      {showDelta && !loading && (
-        <div className={"mt-0.5 flex items-center gap-1 text-xs " + (up ? "text-emerald-300" : "text-red-300")}>
-          {up ? <TrendingUp className="h-3 w-3" aria-hidden="true" /> : <TrendingDown className="h-3 w-3" aria-hidden="true" />}
-          {deltaPt != null ? `${up ? "+" : ""}${Math.round(deltaVal!)}pt` : `${up ? "+" : ""}${Math.round(deltaVal!)}%`}
-          <span className="text-blue-50/50">vs prec.</span>
-        </div>
-      )}
-      {hint && !showDelta && !loading && <div className={"mt-0.5 text-xs " + (warn ? "text-amber-100/80" : "text-blue-50/60")}>{hint}</div>}
     </div>
   );
 }

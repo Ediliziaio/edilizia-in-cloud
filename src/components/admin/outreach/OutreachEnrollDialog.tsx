@@ -8,7 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UserPlus, Loader2, Users } from "lucide-react";
-import { arruolaPagine, chiaveArruolamento, cursoreArruolamento } from "./enrollPages";
+import { arruolaPagine, chiaveArruolamento, cursoreArruolamento, motiviEsclusi } from "./enrollPages";
+import { outreachRpc } from "./outreachRpc";
+import { etichettaTag } from "./leadListe";
 
 /**
  * Arruola contatti in una sequenza. Chiama l'edge function outreach-enroll
@@ -18,18 +20,6 @@ import { arruolaPagine, chiaveArruolamento, cursoreArruolamento } from "./enroll
  */
 
 const CAP = 5000;
-
-function motivoLock(motivo: string): string {
-  if (motivo === "brand_non_eleggibile") return "non assegnati a questo brand (brand ammessi dell'azienda)";
-  if (motivo === "lock_altro_brand") return "già in lavorazione con un altro brand";
-  if (motivo === "contatto_gia_in_sequenza_altro_brand") return "già in sequenza con un altro brand";
-  if (motivo === "brand_gia_utilizzato") return "già contattati da questo brand in passato";
-  if (motivo === "suppression_globale") return "azienda o dominio in blocklist";
-  if (motivo === "nessun_contatto_contattabile") return "senza contatti contattabili";
-  if (motivo.startsWith("cooldown_attivo")) return "in pausa di contatto";
-  if (motivo === "azienda_inesistente") return "azienda non riconosciuta";
-  return `bloccati dal lock (${motivo})`;
-}
 
 // Le caselle smaltiscono poche decine di primi contatti al giorno: si arruola
 // a ondate, e ogni chiamata deve stare nel tempo della edge function.
@@ -59,20 +49,15 @@ export function OutreachEnrollDialog({ companyId, sequenceId, sequenceName, sequ
   const [includiPec, setIncludiPec] = useState(false);
   const [verificaMx, setVerificaMx] = useState(true);
 
-  // tag e sorgenti disponibili (aggregazione client-side come la vista Liste)
+  // Tag e sorgenti dal conteggio sul database: leggendo i contatti da qui ne
+  // arrivavano al massimo 1.000 su 96.000, e molte liste mancavano dal menu.
   const facets = useQuery({
     queryKey: ["enroll-facets", companyId],
     enabled: open,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("marketing_contacts").select("tags,source").eq("company_id", companyId).limit(CAP);
-      const tags = new Set<string>(); const sources = new Set<string>();
-      for (const r of (data ?? []) as { tags: string[] | null; source: string | null }[]) {
-        for (const t of r.tags ?? []) if (t) tags.add(t);
-        if (r.source) sources.add(r.source);
-      }
-      return { tags: [...tags].sort(), sources: [...sources].sort() };
+      const d = await outreachRpc<{ lists?: { tag: string }[]; sources?: { source: string }[] }>("outreach_tag_counts", { p_company_id: companyId });
+      return { tags: (d.lists ?? []).map((l) => l.tag), sources: (d.sources ?? []).map((x) => x.source).filter((x) => x !== "—") };
     },
   });
 
@@ -113,13 +98,15 @@ export function OutreachEnrollDialog({ companyId, sequenceId, sequenceName, sequ
         .from("marketing_contacts")
         .select("id", { count: "exact", head: true })
         .eq("company_id", companyId)
+        .is("deleted_at", null)
         .eq("optout_email", false)
         .not("email", "is", null);
       if (mode === "tag" && tag) q = q.contains("tags", [tag]);
       if (mode === "source" && source) q = q.eq("source", source);
       if (provincia.trim()) q = q.ilike("province", provincia.trim());
       if (citta.trim()) q = q.ilike("city", citta.trim());
-      const { count: c } = await q;
+      const { count: c, error } = await q;
+      if (error) throw error;
       return c ?? 0;
     },
   });
@@ -149,22 +136,7 @@ export function OutreachEnrollDialog({ companyId, sequenceId, sequenceName, sequ
         chiave, quanti: quantiNum, onProgress: (report) => setAvanzamento(report.enrolled),
       });
       const { enrolled } = data;
-      const skips: string[] = [];
-      if (data?.skipped_already) skips.push(`${data.skipped_already} già iscritti`);
-      if (data?.skipped_optout) skips.push(`${data.skipped_optout} opt-out`);
-      if (data?.skipped_suppressed) skips.push(`${data.skipped_suppressed} in blocklist`);
-      if (data?.skipped_no_email) skips.push(`${data.skipped_no_email} senza email`);
-      if (data?.skipped_role) skips.push(`${data.skipped_role} indirizzi generici (info@…)`);
-      if (data?.skipped_pec) skips.push(`${data.skipped_pec} PEC`);
-      if (data?.skipped_no_mx) skips.push(`${data.skipped_no_mx} domini senza posta`);
-      if (data?.skipped_cooldown) skips.push(`${data.skipped_cooldown} in cooldown (non interessati)`);
-      if (data?.skipped_lock) {
-        // Il lock multi-brand rifiuta per motivi diversi: dirli tutti come
-        // «altro brand» faceva cercare il problema nel posto sbagliato.
-        const perMotivo = (data.lock_negato_per_motivo ?? {}) as Record<string, number>;
-        const voci = Object.entries(perMotivo).map(([motivo, n]) => `${n} ${motivoLock(motivo)}`);
-        skips.push(voci.length ? voci.join(", ") : `${data.skipped_lock} bloccati dal lock multi-brand`);
-      }
+      const skips = motiviEsclusi(data).map((m) => `${m.n.toLocaleString("it-IT")} ${m.testo}`);
       const note: string[] = [];
       if (skips.length) note.push(`Saltati: ${skips.join(", ")}.`);
       note.push(`${data.valutati.toLocaleString("it-IT")} contatti esaminati.`);
@@ -235,7 +207,7 @@ export function OutreachEnrollDialog({ companyId, sequenceId, sequenceName, sequ
                 <Select value={tag} onValueChange={setTag}>
                   <SelectTrigger className="h-9"><SelectValue placeholder={facets.isLoading ? "Carico…" : "Scegli un tag"} /></SelectTrigger>
                   <SelectContent>
-                    {(facets.data?.tags ?? []).map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    {(facets.data?.tags ?? []).map((t) => <SelectItem key={t} value={t}>{etichettaTag(t)}</SelectItem>)}
                     {facets.data && facets.data.tags.length === 0 && <SelectItem value="__none__" disabled>Nessun tag</SelectItem>}
                   </SelectContent>
                 </Select>

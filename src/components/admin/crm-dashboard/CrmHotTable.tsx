@@ -13,6 +13,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Card } from "@/components/ui/card";
@@ -212,17 +213,20 @@ function useHotLeads(companyId: string, nowMs: number) {
     queryKey: ["crm-dash", "hot-table-leads", companyId],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const base = () => supabase
         .from("marketing_contacts")
         .select(
           "id,first_name,last_name,email,company_name,ai_score,ai_score_tier,ai_next_action,ai_predicted_value_eur,source,last_activity_at,created_at",
         )
         .eq("company_id", companyId)
-        .order("ai_score", { ascending: false, nullsFirst: false })
-        .order("last_activity_at", { ascending: false, nullsFirst: false })
-        .limit(8);
-      if (error) throw error;
-      return (data ?? []) as LeadRow[];
+        .is("deleted_at", null);
+      const conPunteggio = await base().gt("ai_score", 0).order("ai_score", { ascending: false }).limit(8);
+      if (conPunteggio.error) throw conPunteggio.error;
+      if (conPunteggio.data?.length) return conPunteggio.data as LeadRow[];
+      // Punteggio 0 non è «caldo»: ordinando per punteggio un contatto fermo da mesi finiva primo.
+      const recenti = await base().order("last_activity_at", { ascending: false, nullsFirst: false }).limit(8);
+      if (recenti.error) throw recenti.error;
+      return (recenti.data ?? []) as LeadRow[];
     },
   });
 
@@ -277,21 +281,23 @@ function useHotOpps(companyId: string) {
     queryKey: ["crm-dash", "hot-table-opps", companyId],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("marketing_opportunities")
-        .select("id,name,company_name,value,probability,stage_id,next_action,next_action_date,last_activity_at,updated_at,contact_id,status")
-        .eq("company_id", companyId)
-        .is("deleted_at", null)
-        .limit(2000);
-      if (error) throw error;
-      const open = ((data ?? []) as (OppRow & { status: string | null })[]).filter(
-        (o) => (o.status ?? "open") === "open",
+      const open = await leggiTutteLeRighe<OppRow>((da, a) =>
+        supabase
+          .from("marketing_opportunities")
+          .select("id,name,company_name,value,probability,stage_id,next_action,next_action_date,last_activity_at,updated_at,contact_id")
+          .eq("company_id", companyId)
+          .eq("status", "open")
+          .is("deleted_at", null)
+          .order("id")
+          .range(da, a),
       );
-      // Caldo = forecast pesato (valore × probabilità); a parità vince chi si muove.
+      // Prima il valore atteso (valore × probabilità); a parità la prossima azione più vecchia, poi chi si muove.
       open.sort((a, b) => {
         const fa = (a.value ?? 0) * normProb(a.probability);
         const fb = (b.value ?? 0) * normProb(b.probability);
         if (fb !== fa) return fb - fa;
+        const na = a.next_action_date ?? "9999", nb = b.next_action_date ?? "9999";
+        if (na !== nb) return na.localeCompare(nb);
         return (b.last_activity_at ?? b.updated_at ?? "").localeCompare(a.last_activity_at ?? a.updated_at ?? "");
       });
       return open.slice(0, 8);
@@ -326,6 +332,7 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
   const oppRows = opps.data ?? [];
   const rows = view === "leads" ? leadRows.map((l) => l.id) : oppRows.map((o) => o.id);
   const isLoading = view === "leads" ? leads.isLoading : opps.isLoading;
+  const isError = view === "leads" ? leads.isError : opps.isError;
 
   const allSelected = rows.length > 0 && rows.every((id) => selected.has(id));
   const someSelected = rows.some((id) => selected.has(id));
@@ -406,6 +413,9 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
   };
 
   const scoredLeads = leadRows.filter((l) => (l.ai_score ?? 0) > 0).length;
+  // Finché nessuno ha un punteggio, tre colonne vuote e «BASSA» per tutti non dicono niente.
+  const conPunteggio = scoredLeads > 0;
+  const colonneLead = conPunteggio ? "grid-cols-[auto_2fr_1fr_1fr_1fr_1fr_1fr_1.4fr]" : "grid-cols-[auto_2fr_1fr_1fr_1.4fr]";
 
   return (
     <Card className="overflow-hidden">
@@ -420,14 +430,14 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
           {view === "leads"
             ? scoredLeads > 0
               ? "i lead più caldi per punteggio AI"
-              : "nessun punteggio AI: ordinati per attività recente"
-            : "le opportunità con più valore in gioco"}
+              : "quelli che si sono mossi per ultimi"
+            : "prima il valore più alto, poi le azioni scadute"}
         </span>
         <div className="ml-auto inline-flex overflow-hidden rounded-lg border">
           {(
             [
-              { key: "leads", label: "Lead caldi", icon: Flame, count: leadRows.length },
-              { key: "opps", label: "Opportunità", icon: Target, count: oppRows.length },
+              { key: "leads", label: scoredLeads > 0 ? "Lead caldi" : "Lead recenti", icon: Flame },
+              { key: "opps", label: "Trattative", icon: Target },
             ] as const
           ).map((t) => (
             <button
@@ -441,14 +451,6 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
             >
               <t.icon className="h-3.5 w-3.5" aria-hidden="true" />
               {t.label}
-              <span
-                className={cn(
-                  "rounded-full px-1.5 text-[10px] font-semibold",
-                  view === t.key ? "bg-primary/15" : "bg-muted",
-                )}
-              >
-                {t.count}
-              </span>
             </button>
           ))}
         </div>
@@ -462,17 +464,17 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
         <div className="flex flex-col items-center gap-1.5 py-12 text-center">
           <Flame className="h-6 w-6 text-muted-foreground/40" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">
-            {view === "leads"
+            {isError ? "Elenco non disponibile. Usa «Aggiorna» in alto." : view === "leads"
               ? "Nessun contatto nel CRM: importa lead o attiva lo scraper."
               : "Nessuna opportunità aperta in pipeline."}
           </p>
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[960px]">
+          <div className={view === "leads" && !conPunteggio ? "min-w-[560px]" : "min-w-[960px]"}>
             {/* Intestazioni */}
             {view === "leads" ? (
-              <div className="grid grid-cols-[auto_2fr_1fr_1fr_1fr_1fr_1fr_1.4fr] items-center gap-3 border-b border-border/30 bg-muted/20 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:px-5">
+              <div className={cn("grid items-center gap-3 border-b border-border/30 bg-muted/20 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:px-5", colonneLead)}>
                 <Checkbox
                   checked={allSelected ? true : someSelected ? "indeterminate" : false}
                   onCheckedChange={toggleAll}
@@ -480,11 +482,10 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                 />
                 <div>Lead</div>
                 <div>Fonte</div>
-                <div>Punteggio AI</div>
-                <div>Valore previsto</div>
-                <div>Interesse 8 sett.</div>
-                <div>Probabilità</div>
-                <div>Prossima mossa</div>
+                {conPunteggio && <><div>Punteggio AI</div><div>Valore previsto</div></>}
+                <div>Attività 8 sett.</div>
+                {conPunteggio && <div>Probabilità</div>}
+                <div>{conPunteggio ? "Prossima mossa" : "Ultima attività"}</div>
               </div>
             ) : (
               <div className="grid grid-cols-[auto_2fr_1.2fr_1fr_1fr_1fr_1.6fr] items-center gap-3 border-b border-border/30 bg-muted/20 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:px-5">
@@ -513,7 +514,8 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                       <motion.div key={l.id} variants={rowVariants}>
                         <div
                           className={cn(
-                            "group grid cursor-pointer grid-cols-[auto_2fr_1fr_1fr_1fr_1fr_1fr_1.4fr] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30 sm:px-5",
+                            colonneLead,
+                            "group grid cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30 sm:px-5",
                             selected.has(l.id) && "bg-primary/5",
                             i < leadRows.length - 1 && "border-b border-border/20",
                           )}
@@ -538,12 +540,12 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                             </div>
                           </div>
                           <div className="min-w-0"><SourcePill source={l.source} /></div>
-                          <div><ScorePill score={l.ai_score} heat={heat} /></div>
+                          {conPunteggio && <><div><ScorePill score={l.ai_score} heat={heat} /></div>
                           <div className="text-sm font-semibold">
                             {l.ai_predicted_value_eur ? eurCompact(l.ai_predicted_value_eur) : <span className="text-muted-foreground">—</span>}
-                          </div>
+                          </div></>}
                           <div><Sparkline data={spark} /></div>
-                          <div><ProbabilityPill heat={heat} /></div>
+                          {conPunteggio && <div><ProbabilityPill heat={heat} /></div>}
                           <div className="min-w-0">
                             <AnimatePresence mode="wait" initial={false}>
                               {hoveredRow === l.id ? (
@@ -567,7 +569,7 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                                   className="block truncate text-xs text-muted-foreground"
                                   title={l.ai_next_action ?? undefined}
                                 >
-                                  {l.ai_next_action || `Ultima attività: ${shortDate(l.last_activity_at ?? l.created_at)}`}
+                                  {l.ai_next_action || (conPunteggio ? `Ultima attività: ${shortDate(l.last_activity_at ?? l.created_at)}` : shortDate(l.last_activity_at ?? l.created_at))}
                                 </motion.span>
                               )}
                             </AnimatePresence>
@@ -591,7 +593,7 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                           )}
                           onMouseEnter={() => setHoveredRow(o.id)}
                           onMouseLeave={() => setHoveredRow(null)}
-                          onClick={() => navigate("/admin/marketing/opportunita")}
+                          onClick={() => navigate(`/admin/marketing/opportunita?apri=${o.id}`)}
                         >
                           <span onClick={(e) => e.stopPropagation()}>
                             <Checkbox
@@ -612,9 +614,9 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                               <span className="truncate">{stageName.get(o.stage_id ?? "") ?? "—"}</span>
                             </span>
                           </div>
-                          <div className="text-sm font-semibold">{eurCompact(o.value ?? 0)}</div>
+                          <div className="text-sm font-semibold">{o.value ? eurCompact(o.value) : "—"}</div>
                           <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-                            {eurCompact(forecast)}
+                            {forecast ? eurCompact(forecast) : "—"}
                           </div>
                           <div><ProbabilityPill heat={heat} extra={`${Math.round(prob * 100)}%`} /></div>
                           <div className="min-w-0">
@@ -628,7 +630,7 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
                                   transition={{ type: "spring", stiffness: 500, damping: 28 }}
                                   className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary"
                                 >
-                                  Apri pipeline <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                                  Apri trattativa <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                                 </motion.span>
                               ) : (
                                 <motion.span

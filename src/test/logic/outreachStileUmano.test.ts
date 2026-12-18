@@ -68,7 +68,32 @@ describe("Stile umano nel dispatcher", () => {
 
   it("l'interruttore è nel brand", () => {
     const ui = leggi("src/components/admin/outreach/OutreachBrands.tsx");
-    expect(ui).toContain("stile_umano: stileUmano");
-    expect(ui).toContain("Stile umano: email che sembrano scritte a mano");
+    const regole = leggi("src/components/admin/outreach/brandOutreach.ts");
+    expect(regole).toContain("stile_umano: v.stileUmano");
+    expect(ui).toContain("Stile umano: niente List-Unsubscribe, link o pixel");
+  });
+});
+
+import { brandFermo as brandFermo2, validaBrand as validaBrand2, valoriDaBrand as valoriDaBrand2 } from "@/components/admin/outreach/brandOutreach";
+
+describe("brand fermo e nomi doppi", () => {
+  const adesso = new Date("2026-12-17T12:00:00Z");
+  it("attivo, con sequenze attive, ultimo invio il 07/10: fermo", () => {
+    expect(brandFermo2({ status: "active" }, 1, "2026-10-07T09:00:00Z", adesso)).toBe(true);
+  });
+  it("in pausa, o senza sequenze attive, non è «fermo»: non deve spedire", () => {
+    expect(brandFermo2({ status: "paused" }, 1, "2026-10-07T09:00:00Z", adesso)).toBe(false);
+    expect(brandFermo2({ status: "active" }, 0, null, adesso)).toBe(false);
+  });
+  it("ha spedito ieri: va", () => {
+    expect(brandFermo2({ status: "active" }, 2, "2026-12-16T09:00:00Z", adesso)).toBe(false);
+  });
+  it("mai spedito con sequenze attive: fermo", () => {
+    expect(brandFermo2({ status: "active" }, 1, null, adesso)).toBe(true);
+  });
+  it("un secondo brand con lo stesso nome non passa", () => {
+    const r = validaBrand2({ ...valoriDaBrand2(), name: " thermodmr " }, ["ThermoDMR"]);
+    expect("errore" in r && r.errore).toContain("C'è già");
+    expect(validaBrand2({ ...valoriDaBrand2(), name: "ThermoDMR" }, []).ok).toBe(true);
   });
 });

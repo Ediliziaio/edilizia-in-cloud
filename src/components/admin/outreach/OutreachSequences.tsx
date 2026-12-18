@@ -12,12 +12,19 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Loader2, Plus, Mail, ChevronRight, ChevronDown, AlertTriangle,
-  Sparkles, Eye, Copy, LayoutTemplate, Info, Network, Pencil, Check, X, Trash2, ListPlus, CheckCircle2 } from "lucide-react";
+  Sparkles, Eye, Copy, LayoutTemplate, Info, Network, Pencil, Check, X, Trash2, ListPlus, CheckCircle2, Search } from "lucide-react";
 import { isMissingTableError, MigrationGate } from "./_shared";
 import { OutreachEnrollDialog } from "./OutreachEnrollDialog";
 import { OutreachLaunchPreview } from "./OutreachLaunchPreview";
 import { OutreachSequenceFlowBuilder } from "./OutreachSequenceFlowBuilder";
-import { OutreachSequenceStats } from "./OutreachSequenceStats";
+import { OutreachSequenceRiga, OutreachSequenceStats } from "./OutreachSequenceStats";
+import { useCampagneRiepilogo, type CampagnaRiepilogo } from "./campagne/useCampagneOutreach";
+import { ordinaSequenze } from "./capacitaOutreach";
+import { attesaTra, avvisoRitardo, contaPerStato, copiaPassi, filtraSequenze, ritardoDopo, touchDelPasso, type FiltroStato, type PassoCompleto } from "./sequenzeLogica";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { OutreachAbzPanel } from "./OutreachAbzPanel";
 import { OutreachVarChips } from "./OutreachVarChips";
 import {
@@ -48,6 +55,8 @@ const STATUS_DOT: Record<string, string> = {
   paused: "bg-amber-500",
   archived: "bg-muted-foreground/30",
 };
+/** Colonne della tabella: freccia · nome · brand · cinque numeri · stato · azioni. */
+const GRIGLIA = "grid-cols-[1.5rem_minmax(0,1fr)_8rem_4.25rem_5rem_4.5rem_3.25rem_4.5rem_6rem_10.75rem] items-center gap-x-2";
 const STATUS_LABEL: Record<string, string> = { draft: "Bozza", active: "Attiva", paused: "In pausa", archived: "Archiviata" };
 
 // Template cadenze pronte (cold B2B edilizia). delay_days = giorni dall'iscrizione.
@@ -85,6 +94,12 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
   // Sequenza aperta nel builder visuale a nodi (dialog fullscreen).
   const [flowSeq, setFlowSeq] = useState<Seq | null>(null);
   const [launchSeq, setLaunchSeq] = useState<Seq | null>(null);
+  const [daEliminare, setDaEliminare] = useState<Seq | null>(null);
+  const [filtroStato, setFiltroStato] = useState<FiltroStato>("tutte");
+  const [cerca, setCerca] = useState("");
+  /** Una scelta che tocca contatti già nel flusso: si conferma prima. */
+  const [conferma, setConferma] = useState<{ titolo: string; testo: string; etichetta: string; azione: () => void } | null>(null);
+  const riepilogo = useCampagneRiepilogo(companyId);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
@@ -98,15 +113,29 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
       const ids = (seqs ?? []).map((s: Seq) => s.id);
       let steps: Step[] = [];
       if (ids.length) {
-        const { data: st } = await db.from(T_STEP).select("*").in("sequence_id", ids).order("step_order");
+        const { data: st, error: stErr } = await db.from(T_STEP).select("*").in("sequence_id", ids).order("step_order");
+        // Senza passi letti ogni sequenza sembrerebbe vuota, e «Aggiungi primo step» ne creerebbe un doppione.
+        if (stErr) throw stErr;
         steps = (st ?? []) as Step[];
       }
       return { sequences: (seqs ?? []) as Seq[], steps };
     },
   });
 
+  // Le riprese si riempiono da sole con chi non ha risposto: vanno dette e messe in fondo.
+  const riprese = useQuery({
+    queryKey: ["outreach-riprese-ids", companyId],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await db.from("outreach_riprese").select("sequenza_ripresa").eq("attiva", true);
+      if (error) throw error;
+      return ((data ?? []) as { sequenza_ripresa: string }[]).map((r) => r.sequenza_ripresa);
+    },
+  });
+
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["outreach-sequences", companyId] });
+    void qc.invalidateQueries({ queryKey: ["outreach-campagne"] });
     void qc.invalidateQueries({ queryKey: ["outreach-queue-status", companyId] });
   };
 
@@ -114,7 +143,8 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
     queryKey: ["outreach-brands", companyId],
     retry: false,
     queryFn: async () => {
-      const { data } = await db.from("outreach_brands").select("id,name").eq("company_id", companyId).order("name");
+      const { data, error } = await db.from("outreach_brands").select("id,name").eq("company_id", companyId).order("name");
+      if (error) throw error;
       return (data ?? []) as { id: string; name: string }[];
     },
   });
@@ -139,14 +169,14 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
-  // Toggle "solo testo" per-sequenza (caselle native spediscono senza parte HTML) (default OFF). Salva outreach_sequences.track_opens:
-  // il dispatcher inietta il pixel SOLO quando true. Tooltip di avviso deliverability.
+  // «Solo testo» per sequenza (default spento): salva outreach_sequences.plain_text_only,
+  // e le caselle vere spediscono senza la parte HTML.
   const setPlainText = useMutation({
     mutationFn: async ({ id, value }: { id: string; value: boolean }) => {
       const { error } = await db.from(T_SEQ).update({ plain_text_only: value }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: (_res, vars) => { toast.success(vars.value ? "Solo testo aggiornato" : "Solo testo aggiornato"); invalidate(); },
+    onSuccess: (_res, vars) => { toast.success(vars.value ? "Solo testo attivo" : "Solo testo disattivato"); invalidate(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
@@ -177,16 +207,17 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
   const setStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       if (status === "active") throw new Error("Apri l’anteprima per attivare la sequenza.");
-      const { error } = await db.from(T_SEQ).update({ status }).eq("company_id", companyId).eq("id", id);
+      const { data, error } = await db.from(T_SEQ).update({ status }).eq("company_id", companyId).eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Stato non cambiato: la sequenza non risulta modificabile.");
     },
-    onSuccess: () => invalidate(),
+    onSuccess: (_r, v) => { toast.success(`Sequenza: ${STATUS_LABEL[v.status] ?? v.status}`); invalidate(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
   const delSeq = useMutation({
     mutationFn: async (id: string) => { const { error } = await db.from(T_SEQ).delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => { toast.success("Sequenza eliminata"); invalidate(); },
+    onSuccess: () => { toast.success("Sequenza eliminata"); setDaEliminare(null); invalidate(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
@@ -194,20 +225,21 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
   const dupSeq = useMutation({
     mutationFn: async (seq: Seq) => {
       const { data: created, error } = await db.from(T_SEQ)
-        .insert({ company_id: companyId, name: `${seq.name} (copia)`, status: "draft", brand_id: seq.brand_id, description: seq.description })
+        .insert({ company_id: companyId, name: `${seq.name} (copia)`, status: "draft", brand_id: seq.brand_id, description: seq.description, track_opens: seq.track_opens ?? false, plain_text_only: seq.plain_text_only ?? false })
         .select("id").single();
       if (error) throw error;
-      const { data: origSteps } = await db.from(T_STEP).select("*").eq("sequence_id", seq.id).order("step_order");
+      const { data: origSteps, error: oErr } = await db.from(T_STEP).select("*").eq("sequence_id", seq.id).order("step_order");
+      if (oErr) throw oErr;
       if (origSteps?.length) {
-        const rows = origSteps.map((s: Step) => ({
-          sequence_id: created.id, step_order: s.step_order, channel: s.channel,
-          delay_days: s.delay_days, delay_hours: s.delay_hours, subject: s.subject, body: s.body,
-        }));
+        // Anche tipo di nodo, condizioni, collegamenti e modelli WhatsApp: prima la
+        // copia di un flusso a nodi perdeva i rami e diventava una sequenza lineare.
+        const rows = copiaPassi(origSteps as PassoCompleto[], created.id, () => crypto.randomUUID());
         const { error: sErr } = await db.from(T_STEP).insert(rows);
-        if (sErr) throw sErr;
+        if (sErr) { await db.from(T_SEQ).delete().eq("id", created.id); throw sErr; }
       }
+      return created.id as string;
     },
-    onSuccess: () => { toast.success("Sequenza duplicata"); invalidate(); },
+    onSuccess: (id) => { toast.success("Sequenza duplicata, in bozza"); setFiltroStato("tutte"); setExpanded(id); invalidate(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore"),
   });
 
@@ -218,7 +250,7 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
         .insert({ company_id: companyId, name: tpl.name, status: "draft" }).select("id").single();
       if (error) throw error;
       const rows = tpl.steps.map((s, i) => ({
-        sequence_id: created.id, step_order: i, channel: s.channel,
+        sequence_id: created.id, step_order: i + 1, channel: s.channel,
         delay_days: s.delay_days, delay_hours: 0, subject: s.subject ?? null, body: s.body,
       }));
       const { error: sErr } = await db.from(T_STEP).insert(rows);
@@ -247,7 +279,7 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
         .select("id").single();
       if (cErr) throw cErr;
       const rows = steps.map((s, i) => ({
-        sequence_id: created.id, step_order: i, channel: "email",
+        sequence_id: created.id, step_order: i + 1, channel: "email",
         delay_days: Number(s.delay_days) || 0, delay_hours: 0,
         subject: s.subject ?? null, body: s.body ?? "",
       }));
@@ -272,24 +304,56 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
   }
   if (q.error) return <Card><CardContent className="flex items-center gap-2 p-4 text-sm text-red-600"><AlertTriangle className="h-4 w-4" /> Errore: {q.error instanceof Error ? q.error.message : "imprevisto"}</CardContent></Card>;
 
-  const sequences = q.data?.sequences ?? [];
+  const campagne = new Map((riepilogo.data ?? []).map((c) => [c.sequence_id, c]));
+  const idRiprese = new Set(riprese.data ?? []);
+  const tutte = riepilogo.data
+    ? ordinaSequenze(q.data?.sequences ?? [], new Map([...campagne].map(([id, c]) => [id, c.iscritti])), idRiprese)
+    : q.data?.sequences ?? [];
+  const perStato = contaPerStato(tutte);
+  const sequences = filtraSequenze(tutte, filtroStato, cerca);
   const stepsBySeq = new Map<string, Step[]>();
   for (const s of q.data?.steps ?? []) {
     const arr = stepsBySeq.get(s.sequence_id) ?? [];
     arr.push(s); stepsBySeq.set(s.sequence_id, arr);
   }
+  const brandDi = (id: string | null) => brands.data?.find((b) => b.id === id)?.name ?? null;
+
+  /** Cambi che toccano chi è già nel flusso: brand (il mittente cambia a metà conversazione) e archiviazione. */
+  function chiediBrand(seq: Seq, brandId: string | null) {
+    const c = campagne.get(seq.id);
+    if (!c || c.iscritti - c.completati - c.fermati <= 0) return setBrand.mutate({ id: seq.id, brandId });
+    const n = (c.iscritti - c.completati - c.fermati).toLocaleString("it-IT");
+    setConferma(brandId
+      ? { titolo: `Cambiare il brand di «${seq.name}»?`, etichetta: "Cambia brand", azione: () => setBrand.mutate({ id: seq.id, brandId }),
+          testo: `${n} contatti sono a metà sequenza: le prossime email partiranno da ${brandDi(brandId) ?? "un altro brand"}, con mittente e firma diversi da quelli che hanno già ricevuto.` }
+      : { titolo: `Togliere il brand a «${seq.name}»?`, etichetta: "Togli brand", azione: () => setBrand.mutate({ id: seq.id, brandId: null }),
+          testo: `${n} contatti sono a metà sequenza: senza brand non c'è una casella da cui spedire, e le loro email restano ferme.` });
+  }
+  function chiediStato(seq: Seq, status: string) {
+    if (status === seq.status) return;
+    if (status === "active") return setLaunchSeq(seq);
+    const c = campagne.get(seq.id);
+    const inCoda = c?.messaggi_programmati ?? 0;
+    if ((status === "archived" || status === "draft") && inCoda > 0) {
+      return setConferma({
+        titolo: `«${seq.name}»: ${STATUS_LABEL[status]}?`, etichetta: STATUS_LABEL[status],
+        testo: `Ha ${inCoda.toLocaleString("it-IT")} email in coda e ${(c?.iscritti ?? 0).toLocaleString("it-IT")} iscritti. Per fermarla e riprenderla poi, scegli «In pausa».`,
+        azione: () => setStatus.mutate({ id: seq.id, status }),
+      });
+    }
+    setStatus.mutate({ id: seq.id, status });
+  }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Cadenze multi-step: il contatto entra e riceve lo step giusto ogni giorno.</p>
+        <p className="text-sm text-muted-foreground">Il contatto entra e riceve ogni email al giorno previsto, finché non risponde.</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => { setAiOpen((v) => !v); setTemplateOpen(false); setCreating(false); }}><Sparkles className="h-3.5 w-3.5" /> Genera con AI</Button>
           <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => { setTemplateOpen((v) => !v); setAiOpen(false); setCreating(false); }}><LayoutTemplate className="h-3.5 w-3.5" /> Da template</Button>
           <Button size="sm" className="h-8 gap-1" onClick={() => { setCreating((v) => !v); setTemplateOpen(false); setAiOpen(false); }}><Plus className="h-3.5 w-3.5" /> Nuova sequenza</Button>
         </div>
       </div>
-
       {aiOpen && (
         <Card className="border-primary/25 bg-primary/[0.04]"><CardContent className="space-y-2 p-4">
           <div className="flex items-end gap-2">
@@ -340,7 +404,7 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
         </CardContent></Card>
       )}
 
-      {sequences.length === 0 && !creating && (
+      {tutte.length === 0 && !creating && (
         <Card className="rounded-xl border-dashed">
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
             <div className="rounded-2xl bg-primary/10 p-3.5 text-primary"><ListPlus className="h-6 w-6" /></div>
@@ -356,11 +420,35 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
         </Card>
       )}
 
+      {tutte.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+            <div role="group" aria-label="Filtra per stato" className="-mx-1 flex min-w-0 gap-0.5 overflow-x-auto px-1">
+              {(["tutte", "active", "paused", "draft", "archived"] as const).filter((k) => k === "tutte" || perStato[k] > 0).map((k) => (
+                <button key={k} type="button" aria-pressed={filtroStato === k} onClick={() => setFiltroStato(k)}
+                  className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors ${filtroStato === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+                  {k === "tutte" ? "Tutte" : k === "active" ? "Attive" : k === "paused" ? "In pausa" : k === "draft" ? "Bozze" : "Archiviate"}
+                  <span className="ml-1 tabular-nums opacity-75">{perStato[k]}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative ml-auto w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca una sequenza…" aria-label="Cerca una sequenza" className="h-8 pl-7 text-xs" />
+            </div>
+          </div>
+          <div className={`hidden ${GRIGLIA} border-b bg-muted/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground lg:grid`}>
+            <span /><span>Sequenza</span><span>Brand</span>
+            <span className="text-right">Iscritti</span><span className="text-right">Contattati</span><span className="text-right">Risposte</span>
+            <span className="text-right">Tasso</span><span className="text-right">In coda</span><span>Stato</span><span className="sr-only">Azioni</span>
+          </div>
+          {sequences.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">Nessuna sequenza con questo filtro.</p>}
+          <div className="divide-y">
       {sequences.map((seq) => {
         const steps = stepsBySeq.get(seq.id) ?? [];
         const isOpen = expanded === seq.id;
         return (
-          <Card key={seq.id} className={`overflow-hidden rounded-xl transition-shadow ${isOpen ? "shadow-md ring-1 ring-border" : "hover:shadow-sm"}`}>
+          <div key={seq.id} className={isOpen ? "bg-muted/20" : undefined}>
             <SequenceHeader
               seq={seq}
               steps={steps}
@@ -368,38 +456,42 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
               onToggle={() => setExpanded(isOpen ? null : seq.id)}
               onRename={(name) => renameSeq.mutate({ id: seq.id, name })}
               brands={brands.data ?? []}
-              onSetBrand={(brandId) => setBrand.mutate({ id: seq.id, brandId })}
-              onSetStatus={(status) => {
-                if (status === "active" && seq.status !== "active") setLaunchSeq(seq);
-                else if (status !== seq.status) setStatus.mutate({ id: seq.id, status });
-              }}
+              onSetBrand={(brandId) => chiediBrand(seq, brandId)}
+              onSetStatus={(status) => chiediStato(seq, status)}
               onOpenFlow={() => setFlowSeq(seq)}
               onDuplicate={() => dupSeq.mutate(seq)}
-              onDelete={() => delSeq.mutate(seq.id)}
+              onDelete={() => setDaEliminare(seq)}
+              campagna={campagne.get(seq.id)}
+              ripresa={idRiprese.has(seq.id)}
               dupPending={dupSeq.isPending}
               companyId={companyId}
               onEnrolled={invalidate}
             />
             {isOpen && (
-              <CardContent className="space-y-3 border-t bg-muted/30 pt-4">
-                <TrackOpensToggle
-                  checked={seq.track_opens === true}
-                  pending={setTrackOpens.isPending}
-                  onChange={(value) => setTrackOpens.mutate({ id: seq.id, value })}
-                />
-                <PlainTextToggle
-                  checked={seq.plain_text_only === true}
-                  pending={setPlainText.isPending}
-                  onChange={(value) => setPlainText.mutate({ id: seq.id, value })}
-                />
-                <OutreachSequenceStats sequenceId={seq.id} />
+              <div className="space-y-3 border-t bg-muted/30 px-3 py-3 sm:px-4">
+                <div className="grid gap-2 md:grid-cols-2">
+                  <TrackOpensToggle
+                    checked={seq.track_opens === true}
+                    pending={setTrackOpens.isPending}
+                    onChange={(value) => setTrackOpens.mutate({ id: seq.id, value })}
+                  />
+                  <PlainTextToggle
+                    checked={seq.plain_text_only === true}
+                    pending={setPlainText.isPending}
+                    onChange={(value) => setPlainText.mutate({ id: seq.id, value })}
+                  />
+                </div>
+                <OutreachSequenceStats sequenceId={seq.id} campagna={campagne.get(seq.id)} />
                 <OutreachAbzPanel sequenceId={seq.id} steps={steps} onApplied={invalidate} />
-                <SequenceSteps companyId={companyId} sequenceId={seq.id} steps={steps} onChange={invalidate} db={db} />
-              </CardContent>
+                <SequenceSteps companyId={companyId} sequenceId={seq.id} steps={steps} onChange={invalidate} db={db} campagna={campagne.get(seq.id)} />
+              </div>
             )}
-          </Card>
+          </div>
         );
       })}
+          </div>
+        </Card>
+      )}
 
       {flowSeq && (
         <OutreachSequenceFlowBuilder
@@ -410,6 +502,38 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
           trackOpens={flowSeq.track_opens === true}
         />
       )}
+      <AlertDialog open={!!daEliminare} onOpenChange={(open) => { if (!open && !delSeq.isPending) setDaEliminare(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminare «{daEliminare?.name}»?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {daEliminare && <DettaglioEliminazione campagna={campagne.get(daEliminare.id)} letto={riepilogo.isSuccess} />}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={delSeq.isPending}>Annulla</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={delSeq.isPending}
+              onClick={(e) => { e.preventDefault(); if (daEliminare) delSeq.mutate(daEliminare.id); }}
+            >
+              {delSeq.isPending ? "Elimino…" : "Elimina sequenza"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!conferma} onOpenChange={(open) => { if (!open) setConferma(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{conferma?.titolo}</AlertDialogTitle>
+            <AlertDialogDescription>{conferma?.testo}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { conferma?.azione(); setConferma(null); }}>{conferma?.etichetta}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {launchSeq && <OutreachLaunchPreview
         companyId={companyId} sequenceId={launchSeq.id} sequenceName={launchSeq.name} resume={launchSeq.status === "paused"}
         onClose={() => setLaunchSeq(null)} onLaunched={() => {
@@ -422,14 +546,29 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
   );
 }
 
+/** Cosa se ne va con la sequenza: il database cancella a cascata iscrizioni, coda e storico degli invii. */
+function DettaglioEliminazione({ campagna, letto }: { campagna: CampagnaRiepilogo | undefined; letto: boolean }) {
+  if (letto && (!campagna || campagna.iscritti === 0)) return <>Non ha contatti iscritti. L'eliminazione è definitiva.</>;
+  const n = (v: number) => v.toLocaleString("it-IT");
+  return (
+    <>
+      {campagna
+        ? <>Si cancellano {n(campagna.iscritti)} iscrizioni, {n(campagna.messaggi_programmati)} email in coda e lo storico di {n(campagna.messaggi_inviati)} email inviate.</>
+        : <>Si cancellano iscrizioni, email in coda e storico degli invii.</>}
+      {" "}Le risposte ricevute restano in Posta. Non si può annullare: per fermarla e conservare i dati scegli «In pausa» o «Archiviata».
+    </>
+  );
+}
+
 /**
  * Header sequenza ridisegnato: nome editabile inline, badge stato, conteggio step
  * e mini-timeline; toolbar ordinata (Brand · Arruola · stato · Builder visuale ·
  * duplica · elimina). Mantiene tutte le azioni originali invariate.
  */
 function SequenceHeader({
-  seq, steps, isOpen, onToggle, onRename, brands, onSetBrand, onSetStatus, onOpenFlow, onDuplicate, onDelete, dupPending, companyId, onEnrolled,
+  seq, steps, isOpen, onToggle, onRename, brands, onSetBrand, onSetStatus, onOpenFlow, onDuplicate, onDelete, dupPending, companyId, onEnrolled, campagna, ripresa,
 }: {
+  campagna: CampagnaRiepilogo | undefined; ripresa: boolean;
   seq: Seq; steps: Step[]; isOpen: boolean; onToggle: () => void; onRename: (name: string) => void;
   brands: { id: string; name: string }[]; onSetBrand: (brandId: string | null) => void; onSetStatus: (status: string) => void;
   onOpenFlow: () => void; onDuplicate: () => void; onDelete: () => void; dupPending: boolean;
@@ -450,52 +589,67 @@ function SequenceHeader({
   }
 
   const ordered = [...steps].sort((a, b) => a.step_order - b.step_order);
+  const c = campagna;
+  const n = (v: number | undefined) => (v == null ? "—" : v.toLocaleString("it-IT"));
+  const tasso = c && c.contattati > 0 ? `${((c.risposte / c.contattati) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : "—";
+  const numeri: [string, string, string][] = [
+    ["Iscritti", n(c?.iscritti), ""], ["Contattati", n(c?.contattati), ""],
+    ["Risposte", n(c?.risposte), c?.risposte ? "text-emerald-700 dark:text-emerald-400" : ""],
+    ["Tasso", tasso, ""], ["In coda", n(c?.messaggi_programmati), ""],
+  ];
 
   return (
-    <div className="flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <button className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={onToggle} aria-label={isOpen ? "Comprimi" : "Espandi"}>
-          {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-        </button>
-        <div className="min-w-0 flex-1">
-          {editing ? (
-            <div className="flex items-center gap-1">
-              <Input
-                autoFocus value={name} onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") cancelEdit(); }}
-                onBlur={commit}
-                className="h-8 max-w-[280px] text-sm font-semibold"
-              />
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-emerald-600" onMouseDown={(e) => e.preventDefault()} onClick={commit}><Check className="h-3.5 w-3.5" /></Button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <button className="group flex items-center gap-1.5 text-left" onClick={openEdit} title="Rinomina sequenza">
-                <span className="truncate text-base font-semibold">{seq.name}</span>
-                <Pencil className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-              </button>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground" title={`Stato: ${STATUS_LABEL[seq.status] ?? seq.status}`}>
-                <span className={`h-2 w-2 rounded-full ${STATUS_DOT[seq.status] ?? STATUS_DOT.draft}`} />
-                {STATUS_LABEL[seq.status] ?? seq.status}
-              </span>
-              <span className="text-muted-foreground/40">·</span>
-              <span className="text-xs text-muted-foreground">{steps.length} {steps.length === 1 ? "step" : "step"}</span>
-              {ordered.length > 0 && <ChannelMix steps={ordered} />}
-            </div>
-          )}
-          {/* Numeri vivi anche a card CHIUSA: prima per vedere iscritti/risposte
-              bisognava espandere ogni sequenza (i dati vivevano solo dentro). */}
-          {!isOpen && !editing && <OutreachSequenceStats sequenceId={seq.id} compact />}
-        </div>
+    <div className={`px-3 py-2 lg:grid ${GRIGLIA} max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-2 max-lg:gap-y-1.5`}>
+      <button className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={onToggle} aria-expanded={isOpen} aria-label={isOpen ? `Chiudi ${seq.name}` : `Apri ${seq.name}`}>
+        {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+      </button>
+      <div className="min-w-0 max-lg:basis-[calc(100%-2.75rem)]">
+        {editing ? (
+          <div className="flex items-center gap-1">
+            <Input
+              autoFocus value={name} onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") cancelEdit(); }}
+              onBlur={commit} aria-label="Nome della sequenza"
+              className="h-7 max-w-[320px] text-sm font-semibold"
+            />
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-emerald-600" onMouseDown={(e) => e.preventDefault()} onClick={commit} aria-label="Salva il nome"><Check className="h-3.5 w-3.5" /></Button>
+          </div>
+        ) : (
+          <div className="group/nome flex min-w-0 items-center gap-2">
+            <button className="flex min-w-0 items-center gap-1.5 text-left" onClick={onToggle} onDoubleClick={openEdit} title={`${seq.name} · ${steps.length} ${steps.length === 1 ? "passo" : "passi"}`}>
+              <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[seq.status] ?? STATUS_DOT.draft}`} aria-hidden="true" />
+              <span className="truncate text-sm font-semibold">{seq.name}</span>
+            </button>
+            <button type="button" onClick={openEdit} className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover/nome:opacity-100" aria-label={`Rinomina ${seq.name}`}>
+              <Pencil className="h-3 w-3" />
+            </button>
+            <span className="shrink-0 text-[11px] text-muted-foreground lg:max-2xl:hidden">{steps.length} {steps.length === 1 ? "passo" : "passi"}</span>
+            {ordered.length > 0 && <span className="hidden 2xl:contents"><ChannelMix steps={ordered} /></span>}
+            {ripresa && <span className="shrink-0 rounded bg-muted px-1.5 text-[10px] text-muted-foreground" title="Si riempie da sola con chi non ha risposto alla sequenza d'origine">ripresa</span>}
+          </div>
+        )}
+        {!c?.iscritti && !ripresa && !editing && <OutreachSequenceRiga campagna={campagna} ripresa={ripresa} />}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-        <Select value={seq.brand_id || "none"} onValueChange={(v) => onSetBrand(v === "none" ? null : v)}>
-          <SelectTrigger className="h-8 w-[120px] text-xs" title="Brand: il pool di domini da cui spedisce questa sequenza"><SelectValue placeholder="Brand" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">— brand —</SelectItem>
-            {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+      <Select value={seq.brand_id || "none"} onValueChange={(v) => onSetBrand(v === "none" ? null : v)}>
+        <SelectTrigger className={`h-7 w-full px-2 text-[11px] max-lg:order-last max-lg:w-36 ${seq.brand_id ? "" : "border-amber-400 text-amber-700"}`} title="Brand: le caselle da cui spedisce questa sequenza" aria-label={`Brand di ${seq.name}`}><SelectValue placeholder="Brand" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">— nessun brand —</SelectItem>
+          {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      {numeri.map(([etichetta, valore, colore]) => (
+        <span key={etichetta} className={`text-right text-xs tabular-nums max-lg:order-1 max-lg:basis-auto max-lg:text-left max-lg:text-[11px] max-lg:text-muted-foreground ${colore}`}>
+          <span className="lg:hidden">{etichetta} </span>{valore}
+        </span>
+      ))}
+      <Select value={seq.status} onValueChange={onSetStatus}>
+        <SelectTrigger className="h-7 w-full text-xs max-lg:order-last max-lg:w-28" aria-label={`Stato di ${seq.name}`}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="draft">Bozza</SelectItem><SelectItem value="active">{seq.status === "paused" ? "Riprendi" : "Attiva"}</SelectItem>
+          <SelectItem value="paused">In pausa</SelectItem><SelectItem value="archived">Archiviata</SelectItem>
+        </SelectContent>
+      </Select>
+      <div className="flex shrink-0 items-center justify-end gap-0.5 max-lg:order-last max-lg:ml-auto">
         <OutreachEnrollDialog
           companyId={companyId}
           sequenceId={seq.id}
@@ -504,16 +658,9 @@ function SequenceHeader({
           emailStepCount={steps.filter((s) => s.channel === "email").length}
           onEnrolled={onEnrolled}
         />
-        <Select value={seq.status} onValueChange={onSetStatus}>
-          <SelectTrigger className="h-8 w-[104px] text-xs"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="draft">Bozza</SelectItem><SelectItem value="active">{seq.status === "paused" ? "Riprendi" : "Attiva"}</SelectItem>
-            <SelectItem value="paused">In pausa</SelectItem><SelectItem value="archived">Archiviata</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" title="Apri il builder visuale a nodi (flussi if/then)" onClick={onOpenFlow}><Network className="h-3.5 w-3.5" /> Builder visuale</Button>
-        <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Duplica sequenza" disabled={dupPending} onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /></Button>
-        <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-destructive" title="Elimina sequenza" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Builder visuale (flussi a nodi)" aria-label={`Builder visuale di ${seq.name}`} onClick={onOpenFlow}><Network className="h-3.5 w-3.5" /></Button>
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Duplica sequenza" disabled={dupPending} onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /></Button>
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" title="Elimina sequenza" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
       </div>
     </div>
   );
@@ -646,8 +793,8 @@ function draftFromStep(s: Step): StepDraft {
   };
 }
 
-function SequenceSteps({ sequenceId, steps, onChange, db }: {
-  companyId: string; sequenceId: string; steps: Step[]; onChange: () => void;
+function SequenceSteps({ sequenceId, steps, onChange, db, campagna }: {
+  companyId: string; sequenceId: string; steps: Step[]; onChange: () => void; campagna?: CampagnaRiepilogo;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any;
 }) {
@@ -656,21 +803,30 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [daTogliere, setDaTogliere] = useState<Step | null>(null);
   const ordered = [...steps].sort((a, b) => a.step_order - b.step_order);
+  // Il motore manda «il primo passo con numero più alto di quello già spedito»:
+  // scambiare due passi con contatti a metà strada fa rispedire email già inviate.
+  const iscritti = campagna?.iscritti ?? 0;
+  const bloccoOrdine = iscritti > 0
+    ? `Con ${iscritti.toLocaleString("it-IT")} iscritti l'ordine non si cambia: chi è a metà riceverebbe di nuovo email già spedite. Duplica la sequenza per riordinarla.`
+    : undefined;
+  const inCoda = campagna?.messaggi_programmati ?? 0;
 
   async function saveExisting(id: string, draft: StepDraft) {
     if (!draft.body.trim()) { toast.error("Il corpo del messaggio è obbligatorio"); return; }
     setBusyId(id);
     try {
-      const { error } = await db.from(T_STEP).update({
+      const { data: salvati, error } = await db.from(T_STEP).update({
         channel: draft.channel,
         delay_days: Number(draft.delay_days) || 0,
         delay_hours: Number(draft.delay_hours) || 0,
         subject: draft.channel === "email" ? (draft.subject || null) : null,
         body: draft.body,
-      }).eq("id", id);
+      }).eq("id", id).select("id");
       if (error) throw error;
-      toast.success("Step aggiornato");
+      if (!salvati?.length) throw new Error("Passo non salvato: non risulta modificabile.");
+      toast.success(inCoda > 0 ? "Passo aggiornato. Le email già in coda partono col testo di prima." : "Passo aggiornato");
       setEditingId(null);
       onChange();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Errore"); } finally { setBusyId(null); }
@@ -721,6 +877,7 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
   // Riordina scambiando lo step_order con il vicino. UNIQUE(sequence_id, step_order):
   // si passa da un valore temporaneo alto per non collidere durante lo swap.
   async function move(index: number, dir: -1 | 1) {
+    if (bloccoOrdine) { toast.error(bloccoOrdine); return; }
     const a = ordered[index];
     const b = ordered[index + dir];
     if (!a || !b) return;
@@ -756,7 +913,7 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step della cadenza</span>
-        {ordered.length > 0 && <span className="text-[10px] text-muted-foreground">{ordered.length} step · clicca una card per modificare</span>}
+        {ordered.length > 0 && <span className="text-[10px] text-muted-foreground">{bloccoOrdine ? "Ordine bloccato: ci sono contatti a metà sequenza" : `${ordered.length} step · clicca una card per modificare`}</span>}
       </div>
 
       {ordered.length === 0 && !adding ? (
@@ -775,9 +932,9 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
           {ordered.length > 0 && <TimelineStartCap label={delayLabel(ordered[0].delay_days, ordered[0].delay_hours)} />}
           {ordered.length > 0 && (
             <WaitConnector
-              deltaDays={ordered[0].delay_days}
-              deltaHours={ordered[0].delay_hours}
-              onEditDelay={(d, h) => saveDelay(ordered[0].id, d, h)}
+              deltaDays={attesaTra(null, ordered[0]).giorni}
+              deltaHours={attesaTra(null, ordered[0]).ore}
+              onEditDelay={(d, h) => { const x = ritardoDopo(null, d, h); void saveDelay(ordered[0].id, x.delay_days, x.delay_hours); }}
             />
           )}
 
@@ -788,9 +945,10 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
               <div key={s.id}>
                 {i > 0 && (
                   <WaitConnector
-                    deltaDays={Math.max(0, s.delay_days - (prev?.delay_days ?? 0))}
-                    deltaHours={Math.max(0, (s.delay_hours ?? 0) - (prev?.delay_hours ?? 0))}
-                    onEditDelay={(d, h) => saveDelay(s.id, (prev?.delay_days ?? 0) + d, (prev?.delay_hours ?? 0) + h)}
+                    // Come il motore: differenza in ore totali (1g 20h → 2g 2h sono 6 ore, non «1 giorno»).
+                    deltaDays={attesaTra(prev, s).giorni}
+                    deltaHours={attesaTra(prev, s).ore}
+                    onEditDelay={(d, h) => { const x = ritardoDopo(prev, d, h); void saveDelay(s.id, x.delay_days, x.delay_hours); }}
                   />
                 )}
                 {editingId === s.id ? (
@@ -801,6 +959,9 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
                       onSave={(d) => saveExisting(s.id, d)}
                       onCancel={() => setEditingId(null)}
                       title={`Modifica step ${i + 1}`}
+                      touch={touchDelPasso(ordered, i)}
+                      precedente={prev}
+                      inCoda={inCoda}
                     />
                   </div>
                 ) : (
@@ -812,9 +973,10 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
                     isLast={isLast && !adding}
                     onEdit={() => { setAdding(false); setEditingId(s.id); }}
                     onDuplicate={() => duplicateStep(s)}
-                    onDelete={() => delStep(s.id)}
+                    onDelete={() => setDaTogliere(s)}
                     onMoveUp={() => move(i, -1)}
                     onMoveDown={() => move(i, 1)}
+                    bloccoOrdine={bloccoOrdine}
                   />
                 )}
               </div>
@@ -829,6 +991,8 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
                 onSave={addNew}
                 onCancel={() => setAdding(false)}
                 title={`Nuovo step ${ordered.length + 1}`}
+                touch={touchDelPasso([...ordered, { channel: "email" }], ordered.length)}
+                precedente={ordered[ordered.length - 1]}
               />
             </div>
           ) : ordered.length > 0 ? (
@@ -840,6 +1004,24 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
           ) : null}
         </div>
       )}
+      <AlertDialog open={!!daTogliere} onOpenChange={(open) => { if (!open) setDaTogliere(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Togliere il passo {daTogliere ? ordered.indexOf(daTogliere) + 1 : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {daTogliere?.subject ? <>«{daTogliere.subject}». </> : null}
+              {iscritti > 0
+                ? <>Chi non l'ha ancora ricevuto passa direttamente al successivo. Le email di questo passo già in coda partono comunque.</>
+                : <>Il testo va perso: non si può recuperare.</>}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (daTogliere) void delStep(daTogliere.id); setDaTogliere(null); }}>Togli il passo</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -851,9 +1033,11 @@ function SequenceSteps({ sequenceId, steps, onChange, db }: {
  * Stato locale: il salvataggio è demandato al chiamante (insert vs update).
  */
 function StepEditor({
-  initial, busy, onSave, onCancel, title,
+  initial, busy, onSave, onCancel, title, touch = 1, precedente, inCoda = 0,
 }: {
   initial: StepDraft; busy: boolean; onSave: (draft: StepDraft) => void; onCancel: () => void; title: string;
+  /** Numero dell'email nella sequenza: il linter del motore lo usa per i link. */
+  touch?: number; precedente?: Step; inCoda?: number;
 }) {
   const [channel, setChannel] = useState(initial.channel);
   const [delayDays, setDelayDays] = useState(initial.delay_days);
@@ -938,8 +1122,17 @@ function StepEditor({
         <DelayStepper label="Ore" value={delayHours} onChange={setDelayHours} onBump={(d) => bumpDelay("hours", d)} max={23} />
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Per step <strong>WhatsApp</strong> o <strong>SMS</strong> usa il <strong>Builder visuale</strong> della sequenza.
+        Giorni e ore si contano <strong>dall'iscrizione</strong>, non dal passo prima. Per WhatsApp o SMS usa il <strong>Builder visuale</strong>.
       </p>
+      {(() => {
+        const avviso = avvisoRitardo(precedente, { delay_days: Number(delayDays) || 0, delay_hours: Number(delayHours) || 0 });
+        return avviso ? <p role="alert" className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{avviso}</p> : null;
+      })()}
+      {inCoda > 0 && (
+        <p className="text-[11px] text-muted-foreground">
+          Le {inCoda.toLocaleString("it-IT")} email già in coda hanno il testo di quando sono state programmate: la modifica vale da qui in avanti.
+        </p>
+      )}
 
       {channel === "email" && (
         <div className="space-y-1">
@@ -982,7 +1175,7 @@ function StepEditor({
       )}
 
       {/* Linter deliverability live: mostra il rischio spam mentre scrivi */}
-      {channel === "email" && <QualityMeter subject={subject} body={body} />}
+      {channel === "email" && <QualityMeter subject={subject} body={body} touch={touch} />}
 
       {showPreview && body.trim() && (
         <div className="space-y-1.5">
