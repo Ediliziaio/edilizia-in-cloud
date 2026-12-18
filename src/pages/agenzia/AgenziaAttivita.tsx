@@ -7,13 +7,16 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Attesa, CAMPO, Errore, FILTRO, NessunCliente, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { AVVISO, Attesa, BENE, CAMPO, Errore, FILTRO, NessunCliente, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
+import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
+import { daVerificareOggi } from "@/lib/agenzia/segnalazioni";
+import { verificaAttivita } from "@/lib/agenzia/seguito";
 import { useSEO } from "@/hooks/useSEO";
 import { RIPETIZIONI, gruppiAttivita, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
-import { dataBreve, giornoIso } from "@/lib/periodoReport";
+import { dataBreve, giornoIso, intervalloPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
 interface Bozza { id: string | null; company_id: string; titolo: string; note: string; scadenza: string; ripete: AttivitaAgenzia["ripete"]; assegnata_a: string; persona: string | null }
@@ -66,6 +69,13 @@ export default function AgenziaAttivita() {
   const conferma = useConfirm();
   const [modifica, setModifica] = useState<Bozza | null>(null);
   const clienti = useMemo(() => schede.data ?? [], [schede.data]);
+  // Il valore di oggi per le attività nate da una segnalazione: le stesse regole della panoramica, sul mese in corso.
+  const mese = intervalloPeriodo("mese");
+  const numeri = useClientiAgenzia(mese.dal, mese.al);
+  const adesso = useMemo(() => {
+    const visti = (numeri.data ?? []).filter((c) => c.livello === "completo");
+    return { segnalazioni: daVerificareOggi(visti), visti: new Set(visti.map((c) => c.company_id)) };
+  }, [numeri.data]);
 
   const referente = (id: string) => clienti.find((c) => c.company_id === id)?.referente_id ?? "";
   const vuota = (per: string, titolo: string, note = "", scadenza = ""): Bozza => ({ id: null, company_id: per, titolo, note, scadenza, ripete: "mai", assegnata_a: referente(per), persona: null });
@@ -110,6 +120,14 @@ export default function AgenziaAttivita() {
                   <p className={cn("break-words text-sm font-medium", a.fatta_il && "text-muted-foreground line-through")}>{a.titolo}</p>
                   <p className="break-words text-xs text-muted-foreground">{[a.azienda, a.persona ?? "non assegnata", a.fatta_il ? `fatta il ${dataBreve(giornoIso(new Date(a.fatta_il)))}` : a.scadenza ? `entro il ${dataBreve(a.scadenza)}` : null].filter(Boolean).join(" · ")}
                     {a.ripete !== "mai" && <span className="ml-1.5 inline-flex items-center gap-1"><Repeat aria-hidden="true" className="size-3" />{a.ripete === "mese" ? "ogni mese" : "ogni settimana"}</span>}</p>
+                  {(() => {
+                    const v = verificaAttivita(a, adesso.segnalazioni, adesso.visti);
+                    return v && <dl className={cn("mt-1.5 grid gap-x-3 gap-y-0.5 rounded-md border-l-2 py-1 pl-2.5 text-xs sm:grid-cols-[auto_minmax(0,1fr)]", v.risolto ? "border-emerald-600" : "border-amber-500")}>
+                      {v.allora && <><dt className="text-muted-foreground">Allora</dt><dd className="break-words">{v.allora}</dd></>}
+                      <dt className="text-muted-foreground">Oggi</dt>
+                      <dd className={cn("break-words", v.risolto ? BENE : AVVISO)}>{v.risolto ? "La segnalazione non scatta più: se è risolto, segnala l'attività come fatta" : v.oggi}</dd>
+                    </dl>;
+                  })()}
                   {a.note && <p className="mt-1 whitespace-pre-wrap break-words text-xs">{a.note}</p>}
                 </div>
                 <div className="flex shrink-0">

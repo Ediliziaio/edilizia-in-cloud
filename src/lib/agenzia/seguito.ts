@@ -61,3 +61,29 @@ export function ordinaPerSeguito(voci: readonly Segnalazione[], attivita: readon
   const fatte = new Set(voci.filter((s) => inCarico(s, attivita, oggi)).map((s) => s.id));
   return [...voci.filter((s) => !fatte.has(s.id)), ...voci.filter((s) => fatte.has(s.id))];
 }
+
+/** Il tipo di problema di un'attività nata da una segnalazione, dal suo titolo. Null per le attività scritte a mano. */
+export function tipoDaAttivita(a: Pick<AttivitaAgenzia, "titolo">): string | null {
+  const t = a.titolo.trim().toLocaleLowerCase("it");
+  return Object.entries(TITOLI).find(([, titolo]) => titolo.toLocaleLowerCase("it") === t)?.[0] ?? null;
+}
+
+/** Il valore di allora, dalla prima riga degli appunti scritti da «Crea attività». */
+export function valoreIniziale(note: string | null): string | null {
+  const m = note?.match(/^Visto il ([^:]+): (.+?)\.?$/m);
+  return m ? `il ${m[1]}: ${m[2]}` : null;
+}
+
+export interface Verifica { tipo: string; allora: string | null; oggi: string | null; risolto: boolean }
+
+/**
+ * Valore iniziale, valore aggiornato e risultato (§8): per un'attività aperta nata da una segnalazione,
+ * la segnalazione dello stesso tipo e cliente calcolata adesso. Se oggi non scatta più, il problema
+ * sembra risolto: lo si dice, e l'attività si chiude a mano (può essere sparito per altri motivi).
+ */
+export function verificaAttivita(a: AttivitaAgenzia, adesso: readonly Segnalazione[], clientiVisti: ReadonlySet<string>): Verifica | null {
+  const tipo = tipoDaAttivita(a);
+  if (!tipo || a.fatta_il !== null || !clientiVisti.has(a.company_id)) return null;
+  const s = adesso.find((x) => x.company_id === a.company_id && tipoProblema(x) === tipo);
+  return { tipo, allora: valoreIniziale(a.note), oggi: s ? `${s.osservato}${s.confronto ? ` (${s.confronto})` : ""}` : null, risolto: !s };
+}

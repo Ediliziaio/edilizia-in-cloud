@@ -63,3 +63,33 @@ describe("dalla segnalazione all'attività", () => {
     expect(ordinaPerSeguito([a, b, c], [], oggi).map((s) => s.id)).toEqual([a.id, b.id, c.id]);
   });
 });
+
+import { tipoDaAttivita, valoreIniziale, verificaAttivita } from "@/lib/agenzia/seguito";
+
+describe("valore iniziale, valore di oggi e risultato", () => {
+  const visti = new Set(["az1"]);
+  const nata = att({ note: noteSeguito(seg(), oggi) });
+
+  it("riconosce le attività nate da una segnalazione, non quelle scritte a mano", () => {
+    expect(tipoDaAttivita(nata)).toBe("senza-risposta");
+    expect(tipoDaAttivita(att({ titolo: "Report mensile" }))).toBeNull();
+  });
+
+  it("il valore di allora viene dalla prima riga degli appunti", () => {
+    expect(valoreIniziale(nata.note)).toBe("il 17/12/2026: 12 lead su 40 senza un tentativo registrato");
+    expect(valoreIniziale("Appunti miei")).toBeNull();
+  });
+
+  it("se la segnalazione c'è ancora, mostra il valore di oggi", () => {
+    const v = verificaAttivita(nata, [seg({ osservato: "3 lead su 45 senza un tentativo registrato" })], visti);
+    expect(v).toMatchObject({ risolto: false, oggi: "3 lead su 45 senza un tentativo registrato" });
+  });
+
+  it("se non scatta più, dice che sembra risolto; un cliente non visto non si giudica", () => {
+    expect(verificaAttivita(nata, [], visti)?.risolto).toBe(true);
+    expect(verificaAttivita(nata, [], new Set())).toBeNull();
+    expect(verificaAttivita({ ...nata, fatta_il: "2026-12-18T09:00:00Z" }, [], visti)).toBeNull();
+    // Stesso tipo ma altro cliente: non conta.
+    expect(verificaAttivita(nata, [seg({ id: "az2:senza-risposta", company_id: "az2" })], visti)?.risolto).toBe(true);
+  });
+});
