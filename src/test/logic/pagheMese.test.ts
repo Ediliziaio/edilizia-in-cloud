@@ -114,6 +114,14 @@ async function prova(
     await expect(
       rpc("leggi", {}, "00000000-0000-0000-0000-000000000002"),
     ).rejects.toThrow("Accesso negato");
+    await db.exec(`update hr_cedolini set scadenza_id=gen_random_uuid() where stato='emesso';
+    insert into scadenze select scadenza_id,company_id,'da_pagare',0,netto,null from hr_cedolini where stato='emesso';
+    insert into scadenze values(gen_random_uuid(),auth.uid(),'parziale',5,10,null)`);
+    const scadenze = async () =>
+      (await db.query("select * from scadenze order by id")).rows;
+    const registri = async () =>
+      (await db.query("select * from contabilita_righe order by riga")).rows;
+    const iniziali = await scadenze();
     const genera = async () =>
       (await db.query("select generatore_test(auth.uid(),2026) n")).rows[0];
     expect(await genera()).toEqual({ n: 1 });
@@ -209,7 +217,12 @@ async function prova(
     insert into contabilita_conti(codice) values('13.12');update f24_versamenti set scadenza_id=auth.uid();
     insert into contabilita_scritture(company_id,origine,origine_id) values(auth.uid(),'prima_nota',auth.uid());
     insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select auth.uid(),s.id,c.id,0,459.32 from contabilita_scritture s cross join contabilita_conti c where c.codice='13.12' and s.origine='prima_nota'`);
+      const prima = await registri();
+      const primaScad = await scadenze();
       const report = await rpc("anteprima", input);
+      await rpc("anteprima", input);
+      expect(await registri()).toEqual(prima);
+      expect(await scadenze()).toEqual(primaScad);
       expect(report).toMatchObject({
         scarto: 120000,
         residuoCxx: 219,
@@ -219,6 +232,8 @@ async function prova(
       await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow(
         "Netti",
       );
+      expect(await registri()).toEqual(prima);
+      expect(await scadenze()).toEqual(primaScad);
       expect((await rpc()).versione.id).toBe(versione.id);
       return;
     }
@@ -245,11 +260,22 @@ async function prova(
       "alter table contabilita_scritture drop constraint prova_errore",
     );
     const result = await rpc("conferma", next);
+    const dopo = await registri();
     expect(await genera()).toEqual({ n: 0 });
     await expect(rpc("conferma", next)).rejects.toThrow("cambiato");
     expect(
       (await rpc("conferma", { ...next, versione: (await rpc()).versione })).id,
     ).toBe(result.id);
+    expect(await registri()).toEqual(dopo);
+    expect(await scadenze()).toEqual(iniziali);
+    expect(
+      (
+        await db.query(
+          "select conto_id from contabilita_righe where scrittura_id<>$1 group by conto_id having sum(dare-avere)<>0",
+          [result.id],
+        )
+      ).rows,
+    ).toEqual([]);
     expect(
       (await db.query("select count(*)::int n from contabilita_scritture"))
         .rows[0],

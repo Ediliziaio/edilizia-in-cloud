@@ -92,7 +92,7 @@ export function PrimaNotaMese({
   const [fonte, F] = useState("");
   const [msg, M] = useState("");
   const [busy, B] = useState(false);
-  const [doc, D] = useState<Doc>();
+  const [doc, D] = useState<Doc | null>();
   const [f24, A] = useState<string>();
   const [map, S] = useState<Record<string, string>>({});
   const [motivo, R] = useState<string>();
@@ -151,7 +151,7 @@ export function PrimaNotaMese({
       }
     },
   });
-  const file = doc ?? s?.bozza;
+  const file = doc === undefined ? s?.bozza : doc;
   const valid = s?.f24.filter((x) => x.ok) ?? [];
   const id = f24 ?? s?.bozza?.f24 ?? (valid.length === 1 ? valid[0].id : "");
   const input = {
@@ -595,12 +595,21 @@ export function PrimaNotaMese({
         ))}
       {vista === "Confronto PDF" && !changed && (
         <>
-          {!attivo && (
-            <p className="rounded-lg bg-blue-50 text-blue-900 p-3">
-              Simulazione · Puoi confrontare il PDF con i cedolini e l’F24 senza
-              cambiare la fonte né registrare movimenti.
+          <div className="rounded-lg bg-blue-50 text-blue-950 p-3 space-y-1">
+            <strong>Importa la prima nota mensile del consulente</strong>
+            <p>
+              Usa il PDF STPRIM generale completo del mese. Il caricamento apre
+              solo una simulazione. Un riepilogo libero Dare/Avere non è un file
+              STPRIM.
             </p>
-          )}
+            {!attivo && (
+              <p>
+                {s.solaLettura
+                  ? "Assistenza in sola lettura."
+                  : "Per registrare serve la fonte Consulente. Prima confronta gli importi."}
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-3">
             <label>
               Prima nota PDF (STPRIM){" "}
@@ -611,7 +620,11 @@ export function PrimaNotaMese({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
-                  if (f) void run(() => read(f));
+                  if (f) {
+                    D(null);
+                    S({});
+                    void run(() => read(f));
+                  }
                 }}
               />
             </label>
@@ -635,6 +648,106 @@ export function PrimaNotaMese({
           {pre.isFetching && <p>Controllo del prospetto…</p>}
           {file && p && (
             <>
+              <section className="rounded-lg border p-3 space-y-2">
+                <strong>Effetti della conferma · simulazione</strong>
+                <p>
+                  {s.versione.id
+                    ? "Una sostituzione storna la scrittura n. " +
+                      s.numero +
+                      " e registra il prospetto. La vecchia scrittura resta nello storico."
+                    : "La prima conferma crea la scrittura del mese."}{" "}
+                  Lo stesso PDF già registrato con gli stessi conti non aggiunge
+                  una seconda scrittura attiva.
+                </p>
+                <p>
+                  Scadenzario invariato ·{" "}
+                  {s.diagnosi
+                    ? s.diagnosi.totale -
+                      s.diagnosi.mancanti +
+                      " scadenze stipendiali collegate. "
+                    : ""}
+                  Il PDF non genera stipendi, F24 o pagamenti. Eventuali
+                  scadenze mancanti vanno verificate separatamente.
+                </p>
+                <button
+                  type="button"
+                  className="text-primary underline"
+                  onClick={() => V("Scadenze e banca")}
+                >
+                  Controlla scadenze e pagamenti
+                </button>
+                <details className="border-t pt-2">
+                  <summary className="cursor-pointer font-medium">
+                    Impatto sui mastrini ·{" "}
+                    {missing
+                      ? missing + " voci da assegnare"
+                      : "confronto per conto"}
+                  </summary>
+                  <p className="my-2 text-xs text-muted-foreground">
+                    Solo la scrittura paghe del mese. Importi positivi in Dare,
+                    negativi in Avere. I pagamenti e gli altri movimenti restano
+                    esclusi.
+                  </p>
+                  {missing > 0 && (
+                    <p className="mb-2 text-orange-800">
+                      Simulazione parziale. Assegna i conti nella proposta per
+                      completare il confronto.
+                    </p>
+                  )}
+                  {s.versione.id && !s.invertite?.length ? (
+                    <p>Scrittura di partenza non disponibile.</p>
+                  ) : (
+                    <div className="overflow-auto">
+                      <table className="w-full text-right tabular-nums [&_td]:p-2 [&_th]:p-2">
+                        <thead className="bg-muted">
+                          <tr>
+                            <th className="text-left">Conto</th>
+                            <th>Attuale</th>
+                            <th>Proposta</th>
+                            <th>Variazione</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Array.from(
+                            new Set([
+                              ...(s.invertite ?? []).map((v) => v.conto_id),
+                              ...rows.map((r) => mappa[r.key]),
+                            ]),
+                          ).map((cid) => {
+                            const c = accounts.find((a) => a.id === cid);
+                            const prima = (s.invertite ?? [])
+                              .filter((v) => v.conto_id === cid)
+                              .reduce(
+                                (a, v) =>
+                                  a +
+                                  Math.round(v.avere * 100) -
+                                  Math.round(v.dare * 100),
+                                0,
+                              );
+                            const dopo = rows
+                              .filter((r) => mappa[r.key] === cid)
+                              .reduce((a, r) => a + r.cent, 0);
+                            return (
+                              <tr key={cid} className="border-t">
+                                <td className="text-left">
+                                  {!cid
+                                    ? "Da assegnare"
+                                    : c
+                                      ? c.codice + " · " + c.descrizione
+                                      : "Conto non disponibile"}
+                                </td>
+                                <td>{euro(prima)}</td>
+                                <td>{euro(dopo)}</td>
+                                <td>{cid ? euro(dopo - prima) : "—"}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </details>
+              </section>
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   ["Netto del PDF", file.nota.netto],
