@@ -18,6 +18,7 @@ import {
 } from "@/hooks/accountant/useAccountantPortalData";
 import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 import { CreateAziendaDialog } from "@/components/accountant/CreateAziendaDialog";
+import { IngressiStudio } from "@/components/accountant/area/IngressiStudio";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { ACCESS_MODE_OPTIONS } from "@/lib/commercialista/livelliAccesso";
@@ -332,6 +333,7 @@ export default function AccountantClients() {
           </nav>}
         </section>
         {importi && <p className="text-xs text-muted-foreground">Vendite e acquisti: imponibile delle fatture dal 1° gennaio a oggi. Non è il risultato dell’azienda.</p>}
+        <IngressiStudio />
     </div>
   );
 }

@@ -31,6 +31,16 @@ const report = new Map<string, R>();
 const disattivati = new Set<unknown>();
 // Messaggi con le imprese: Edil Nord ha scritto e lo studio non ha ancora letto.
 const ore = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+// Clienti in arrivo: una richiesta in attesa, una collegata, un'azienda creata dallo studio con l'invito non partito.
+const giorniFa = (g: number) => new Date(Date.now() - g * 86_400_000).toISOString();
+const richiesteCollegamento: R[] = [
+  { id: "rc1", partita_iva: "04455667788", messaggio: "Seguiamo la vostra contabilità dal 2024", chiesta_da: "Giulia Esempio", creata_il: giorniFa(3), scade_il: giorniFa(-27), stato: "in_attesa", company_id: null, azienda: null },
+  { id: "rc2", partita_iva: "01234567890", messaggio: null, chiesta_da: "Giulia Esempio", creata_il: giorniFa(20), scade_il: giorniFa(-10), stato: "collegata", company_id: "az-1", azienda: "Impianti Demo Srl" },
+];
+const preseInCarico: R[] = [
+  { company_id: "az-3", azienda: "Coperture Campione Srl", email_titolare: "titolare@coperture.it", creata_il: giorniFa(2), invito_esito: "errore", invito_il: giorniFa(2),
+    invito_errore: "Casella del destinatario piena", tentativi: 1, titolare_attivo: false, delega_confermata_il: null, livello: "operational" },
+];
 const messaggi: R[] = [
   { id: "m1", company_id: "az-0", da_studio: true, autore: "demo", testo: "Buongiorno, ci mandate gli estratti conto di novembre? Manca la banca principale.", creato_il: ore(50), letto_il: ore(30) },
   { id: "m2", company_id: "az-0", da_studio: false, autore: null, nome: "Paolo Rossi", testo: "Ve li carichiamo domani. La carta aziendale serve anche quella?", creato_il: ore(3), letto_il: null },
@@ -123,6 +133,15 @@ export const areaStudioFinta: Record<string, (a: Record<string, string>) => unkn
     return revisione;
   },
   // Report al titolare: nessuno salvato all'inizio.
+  studio_richieste_collegamento: () => richiesteCollegamento.map((r) => ({ ...r })),
+  studio_prese_in_carico: () => preseInCarico.map((r) => ({ ...r })),
+  studio_chiedi_collegamento: (a) => {
+    const piva = String(a.p_partita_iva).replace(/\D/g, "");
+    if (!richiesteCollegamento.some((r) => r.partita_iva === piva && r.stato === "in_attesa"))
+      richiesteCollegamento.unshift({ id: `rc${prossimo++}`, partita_iva: piva, messaggio: a.p_messaggio, chiesta_da: "Giulia Esempio", creata_il: new Date().toISOString(), scade_il: giorniFa(-30), stato: "in_attesa", company_id: null, azienda: null });
+    return "Richiesta registrata. Se l’impresa usa Edilizia in Cloud, il suo amministratore la trova nelle impostazioni e decide il livello; qui la vedi «in attesa» finché non risponde.";
+  },
+  studio_annulla_collegamento: (a) => { const r = richiesteCollegamento.find((x) => x.id === a.p_richiesta); if (r) r.stato = "annullata"; return null; },
   studio_messaggi_cliente: (a) => messaggi.filter((m) => m.company_id === a.p_azienda)
     .map((m) => ({ id: m.id, da_studio: m.da_studio, autore: m.da_studio ? nomeDi(m.autore) ?? "Ex collega" : m.nome, mio: m.autore === "demo", testo: m.testo, creato_il: m.creato_il, letto_il: m.letto_il })),
   studio_scrivi_messaggio: (a) => { messaggi.push({ id: `m${prossimo++}`, company_id: a.p_azienda, da_studio: true, autore: "demo", testo: String(a.p_testo).trim(), creato_il: new Date().toISOString(), letto_il: null }); return "ok"; },

@@ -94,6 +94,21 @@ export function useMessaggiDaLeggere() {
   return { ...q, assente: funzioneAssente(q.error) };
 }
 
+/** Percorsi d'ingresso (proposta 20291218110000): richieste di collegamento e aziende create dallo studio. */
+export interface RichiestaCollegamento { id: string; partita_iva: string; messaggio: string | null; chiesta_da: string; creata_il: string; scade_il: string;
+  stato: "in_attesa" | "collegata" | "scaduta" | "annullata"; company_id: string | null; azienda: string | null }
+export interface PresaInCarico { company_id: string; azienda: string; email_titolare: string | null; creata_il: string;
+  invito_esito: "senza_email" | "inviato" | "utente_esistente" | "errore" | "utente_altra_azienda"; invito_il: string | null; invito_errore: string | null;
+  tentativi: number; titolare_attivo: boolean; delega_confermata_il: string | null; livello: string }
+export function useRichiesteCollegamento() {
+  const q = useLettura<RichiestaCollegamento>("studio_richieste_collegamento", {});
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+export function usePreseInCarico() {
+  const q = useLettura<PresaInCarico>("studio_prese_in_carico", {});
+  return { ...q, assente: funzioneAssente(q.error) };
+}
+
 /** Team: sostituzioni e carico di lavoro di ognuno (proposta 20291217140000). */
 export interface Sostituzione { id: string; assente: string; sostituto: string; dal: string; al: string; motivo: string | null; creata_da: string | null; creata_il: string }
 export interface CaricoCollega { user_id: string; clienti: number; attivita_aperte: number; attivita_in_ritardo: number; controlli_aperti: number }
@@ -135,7 +150,7 @@ export const useScadutiCliente = (azienda: string | undefined) => useLettura<Rig
 /** Una scrittura dello studio: rilegge le pagine dell'area e dice a parole cosa non è andato. */
 export function useAzioneStudio(nome: "studio_assegna_clienti" | "studio_nota_cliente" | "studio_segna_scadenze" | "studio_crea_attivita" | "studio_elimina_attivita" | "studio_salva_chiusura" | "studio_salva_controllo" | "studio_revisione_sollecitata" | "studio_perimetro_cliente" | "studio_report_salva" | "studio_report_consegnato"
   | "studio_crea_sostituzione" | "studio_annulla_sostituzione" | "studio_passa_lavoro" | "studio_disattiva_collega"
-  | "studio_scrivi_messaggio" | "studio_messaggi_letti") {
+  | "studio_scrivi_messaggio" | "studio_messaggi_letti" | "studio_chiedi_collegamento" | "studio_annulla_collegamento") {
   const qc = useQueryClient();
   const { data: firm } = useAccountantFirm();
   return useMutation({

@@ -246,12 +246,62 @@ Prima la scheda cliente aveva una sola «Nota dello studio». Non diceva chi la 
   - anteprima su computer e telefono (375 px, nessuno scorrimento laterale).
 - Da verificare dopo l'applicazione: le funzioni vere, e il pannello dell'impresa nel gestionale (l'anteprima non ha le impostazioni dell'azienda).
 
+### Come entrano i clienti: i tre percorsi e il cambio di studio (18/12)
+
+Prima:
+- l'invito dall'impresa funzionava, ma lo studio non sceglieva il referente quando accettava;
+- lo studio non poteva chiedere di collegare un'impresa già cliente;
+- `create-accountant-company` aveva cinque difetti:
+  - un nuovo tentativo creava una seconda azienda;
+  - una partita IVA già usata produceva un doppione;
+  - se il collegamento allo studio falliva, l'azienda restava senza nessuno;
+  - un invito non partito spariva senza traccia;
+  - la delega operativa piena non la confermava mai il titolare.
+
+1. **L'impresa invita lo studio.** Il flusso resta quello di prima. Appena lo studio accetta dalla posta, compare «Chi segue i clienti appena accettati»: titolare e amministratori assegnano il referente, gli altri non vedono la scelta. Il referente lo vede anche l'impresa (sezione dei messaggi).
+2. **Lo studio chiede il collegamento** (elenco clienti → «Clienti in arrivo», per partita IVA):
+   - la risposta è la stessa che l'impresa esista o no;
+   - un rifiuto resta «in attesa» fino alla scadenza (30 giorni), poi diventa «scaduta», come una richiesta che nessuno ha visto;
+   - una sola richiesta aperta per partita IVA, al massimo 20 al giorno per studio;
+   - la richiesta la vede ogni azienda con quella partita IVA: in produzione una partita IVA è già usata da due aziende. Il collegamento va a chi accetta;
+   - l'amministratore dell'impresa sceglie il livello e accetta, oppure rifiuta.
+3. **Lo studio crea l'azienda** (`supabase/functions/create-accountant-company/creaAzienda.ts`):
+   - la finestra tiene la stessa chiave a ogni tentativo, quindi ripremere «Crea» ritrova l'azienda e rifà solo l'invito che non era partito;
+   - una partita IVA già in uso non crea niente. Se l'impresa è già cliente dello studio, la risposta lo dice; altrimenti nasce una richiesta di collegamento. Resta noto allo studio solo che quella partita IVA non si può usare per un'azienda nuova;
+   - se il collegamento allo studio fallisce, l'azienda si ritira;
+   - l'invito ha un esito: consegnato, titolare già registrato, senza email, non partito (col motivo), email di un'altra azienda. Un utente di un'altra azienda non viene mai strappato;
+   - «Clienti in arrivo» mostra le quattro fasi separate (azienda creata, invito, titolare attivo, delega confermata), con «Rifai l'invito»;
+   - al primo accesso il titolare trova «Studi che aspettano una tua decisione»: conferma la delega scegliendo il livello, oppure la revoca dall'elenco.
+   - Senza la proposta SQL la funzione crea come prima: la chiave si ritrova nell'audit dello studio.
+   - Resta da decidere: il settore dell'azienda nasce fisso a «serramenti», come prima.
+4. **Cambio di studio.**
+   - I dati dello studio (clienti, attività, revisione, note, messaggi) sono legati allo studio: quello entrante non li vede, e le note non passano.
+   - Con la delega revocata, le attività del vecchio studio restano ferme e invisibili. Il nuovo studio entra con una delega nuova, per invito o richiesta.
+   - Un difetto trovato in produzione: `studio_decidi_richiesta` non guarda lo stato della delega, quindi l'impresa poteva approvare la proposta di uno studio revocato. Con la proposta, un trigger fa scadere le proposte in attesa quando la delega smette di essere attiva (al 18/12 i casi aperti erano zero).
+
+- SQL: `docs/sql-proposte/20291218110000_studio_percorsi_ingresso.sql`, **non applicato**. Contiene:
+  - le tabelle `studio_richieste_collegamento` e `studio_prese_in_carico`, chiuse a tutti;
+  - otto funzioni, tutte con REVOKE da PUBLIC/anon e GRANT ad authenticated:
+    - per lo studio: `studio_chiedi_collegamento`, `studio_richieste_collegamento`, `studio_annulla_collegamento`, `studio_prese_in_carico`;
+    - per l'impresa: `azienda_richieste_studio`, `azienda_rispondi_studio`, `azienda_deleghe_da_confermare`, `azienda_conferma_delega`;
+  - il trigger sulla delega.
+- Verificato:
+  - 8 prove sull'SQL vero (`src/test/security/studioPercorsiIngresso.test.ts`);
+  - 8 prove della creazione sul database finto (`src/test/security/creaAziendaStudio.test.ts`). La prova a vuoto, togliendo chiave e ritiro, fallisce dove deve;
+  - 5 prove dell'interfaccia (`src/test/ui/studioPercorsiIngresso.test.tsx`);
+  - le 220 prove dello studio e le prove delle impostazioni;
+  - anteprima su computer e telefono.
+- Rossi preesistenti, non toccati: `dizionariComeJson` (esAR, esPE) e `impostazioniAffidabili`, che conta 47 voci di menu invece di 45.
+- Da verificare dopo l'applicazione:
+  - le funzioni vere;
+  - l'invio reale dell'invito;
+  - il pannello dell'impresa nel gestionale.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
 - nella revisione: lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
 - nel report per il titolare: incassi, liquidità e margini (servono letture dello studio sulle definizioni canoniche) e la consegna dentro l'app all'impresa;
-- nel team: i tre percorsi di onboarding (studio nuovo, impresa che invita lo studio, cambio di studio);
 - il programma partner;
 - il pilota.
 
@@ -287,4 +337,4 @@ Prima la scheda cliente aveva una sola «Nota dello studio». Non diceva chi la 
    - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
 3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
 4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
-5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql`, poi `20291218100000_studio_messaggi_impresa.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).
+5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql`, poi `20291218100000_studio_messaggi_impresa.sql`, poi `20291218110000_studio_percorsi_ingresso.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).

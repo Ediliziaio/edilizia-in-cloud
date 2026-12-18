@@ -13,6 +13,8 @@ vi.mock("@/components/settings/AccessGovernancePanel", () => ({ AccessGovernance
 vi.mock("@/components/settings/PermissionTemplatesManager", () => ({ PermissionTemplatesManager: () => <p>Template contenuto</p> }));
 vi.mock("@/components/settings/AccountantAccessTab", () => ({ AccountantAccessTab: () => <p>Commercialista contenuto</p> }));
 vi.mock("@/components/settings/AccountantChangeRequestsQueue", () => ({ AccountantChangeRequestsQueue: () => <p>Richieste commercialista</p> }));
+vi.mock("@/components/settings/StudioCheTiSegue", () => ({ StudioCheTiSegue: (): null => null }));
+vi.mock("@/components/settings/RichiesteDegliStudi", () => ({ RichiesteDegliStudi: (): null => null }));
 vi.mock("@/pages/azienda/Employees", () => ({ default: () => <p>Dipendenti contenuto</p> }));
 vi.mock("@/pages/azienda/settings/SettingsTeams", () => ({ default: () => <p>Team contenuto</p> }));
 function Location() { return <output data-testid="url">{useLocation().search}</output>; }
