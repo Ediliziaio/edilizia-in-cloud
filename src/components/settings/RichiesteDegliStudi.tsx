@@ -17,7 +17,10 @@ import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 
 interface DaConfermare { firm_id: string; studio: string; livello: string; creata_il: string; creata_da: string }
-interface Richiesta { id: string; firm_id: string; studio: string; chiesta_da: string; messaggio: string | null; creata_il: string; scade_il: string }
+interface Richiesta {
+  id: string; firm_id: string; studio: string; ragione_sociale?: string | null; partita_iva?: string | null; email?: string | null;
+  chiesta_da: string; messaggio: string | null; creata_il: string; scade_il: string;
+}
 
 const assente = (e: unknown) => ["PGRST202", "42883"].includes(String((e as { code?: string } | null)?.code ?? ""));
 async function chiama<T>(nome: string, argomenti: Record<string, unknown>) {
@@ -35,6 +38,13 @@ export function RichiesteDegliStudi({ onCambio }: { onCambio?: () => void }) {
   const etichetta = (l: string) => l === "operational" ? t("Operativo") : l === "approval_required" ? t("Con approvazione") : t("Solo lettura");
   const giorno = (iso: string) => new Intl.DateTimeFormat(intlCampo(), { dateStyle: "short" }).format(new Date(iso));
   const [scelte, setScelte] = useState<Record<string, string>>({});
+  // «Accetta» apre i dati dell'azienda: prima si legge cosa vedrà lo studio, poi si conferma.
+  const [daConfermareAccetta, setDaConfermareAccetta] = useState<string | null>(null);
+  const cosaVedra = (l: string) => l === "operational"
+    ? t("Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà registrare direttamente in contabilità, IVA, banca, prima nota e scadenze.")
+    : l === "approval_required"
+      ? t("Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà proporre modifiche che valgono solo se le approvi.")
+      : t("Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, senza poter cambiare niente.");
 
   const conferme = useQuery({ queryKey: ["azienda", "deleghe-da-confermare", azienda], enabled: !!azienda, retry: retryAuthorizedRead,
     queryFn: () => chiama<DaConfermare[]>("azienda_deleghe_da_confermare", { p_azienda: azienda }) });
@@ -82,13 +92,29 @@ export function RichiesteDegliStudi({ onCambio }: { onCambio?: () => void }) {
         {inArrivo.map((r) => (
           <div key={`r-${r.id}`} className="space-y-2 rounded-lg border p-3 text-sm">
             <p>{t("{studio} ({persona}) chiede di seguire la contabilità della tua azienda.", { studio: r.studio, persona: r.chiesta_da })}</p>
+            <p className="text-xs text-muted-foreground">
+              {[r.ragione_sociale && r.ragione_sociale !== r.studio ? r.ragione_sociale : null, r.partita_iva ? t("P.IVA {piva}", { piva: r.partita_iva }) : t("Partita IVA non indicata"), r.email]
+                .filter(Boolean).join(" · ")}
+            </p>
             {r.messaggio && <p className="whitespace-pre-wrap rounded bg-muted px-2 py-1">{r.messaggio}</p>}
             <div className="flex flex-wrap items-center gap-2">
               {scegli(`r-${r.id}`, "approval_required", r.studio)}
-              <Button size="sm" disabled={rispondi.isPending} onClick={() => rispondi.mutate({ id: r.id, accetta: true, livello: sceltaDi(`r-${r.id}`, "approval_required") })}>{t("Accetta")}</Button>
+              <Button size="sm" disabled={rispondi.isPending} aria-expanded={daConfermareAccetta === r.id} onClick={() => setDaConfermareAccetta(r.id)}>{t("Accetta")}</Button>
               <Button size="sm" variant="outline" disabled={rispondi.isPending} onClick={() => rispondi.mutate({ id: r.id, accetta: false, livello: null })}>{t("Rifiuta")}</Button>
               <span className="text-xs text-muted-foreground">{t("Scade il {giorno}", { giorno: giorno(r.scade_il) })}</span>
             </div>
+            {daConfermareAccetta === r.id && (
+              <div role="group" aria-label={t("Conferma l’accesso di {studio}", { studio: r.studio })} className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+                <p>{t("Con il livello «{livello}» {studio}:", { livello: etichetta(sceltaDi(`r-${r.id}`, "approval_required")), studio: r.studio })} {cosaVedra(sceltaDi(`r-${r.id}`, "approval_required"))}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" disabled={rispondi.isPending}
+                    onClick={() => rispondi.mutate({ id: r.id, accetta: true, livello: sceltaDi(`r-${r.id}`, "approval_required") }, { onSettled: () => setDaConfermareAccetta(null) })}>
+                    {t("Conferma l’accesso")}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setDaConfermareAccetta(null)}>{t("Annulla")}</Button>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </CardContent>

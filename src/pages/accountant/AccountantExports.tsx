@@ -6,7 +6,8 @@ import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { ElencoClienti } from "@/components/accountant/area/ElencoClienti";
 import { Barra, FiltroPersona, riquadro, Scelta, StatoLettura } from "@/components/accountant/area/comuni";
 import { useSEO } from "@/hooks/useSEO";
-import { useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { registraEsportazione, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useAccountantFirm } from "@/hooks/accountant/useAccountantPortalData";
 import { useFiltriIndirizzo } from "@/hooks/accountant/useFiltriIndirizzo";
 import { codiceUltimoMese, periodiChiusura, periodoDaCodice } from "@/lib/commercialista/chiusuraPeriodo";
 import { seguitoDa } from "@/lib/commercialista/clientiStudio";
@@ -20,6 +21,7 @@ export default function AccountantExports() {
   useSEO({ title: "Scarica documenti", noindex: true });
   const { valore, cambia } = useFiltriIndirizzo();
   const elenco = useStudioClienti(), colleghi = useStudioColleghi();
+  const { data: firm } = useAccountantFirm();
   const { mesi, trimestri, anni } = periodiChiusura();
   const periodo = periodoDaCodice(valore("periodo")) ?? periodoDaCodice(codiceUltimoMese())!;
   const [scelti, setScelti] = useState<ReadonlySet<string>>(() => new Set(valore("cliente") ? [valore("cliente")] : []));
@@ -47,6 +49,11 @@ export default function AccountantExports() {
         a.download = `studio-documenti-${periodo.codice}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+        // Chi ha scaricato cosa, e di chi: una riga per azienda nel registro dello studio.
+        // Gli esiti portano il nome del cliente: due clienti omonimi contano entrambi (meglio una riga in più che una in meno).
+        const nomiUsciti = new Set(esiti.filter((e) => e.stato === "ok" || e.stato === "avviso").map((e) => e.cliente));
+        const uscite = da.filter((c) => nomiUsciti.has(c.nome)).map((c) => c.company_id);
+        if (firm?.id) void registraEsportazione(firm.id, uscite, periodo.dal, periodo.al, [...cosa]);
       }
       const no = esiti.filter((e) => e.stato === "errore").length;
       setEsito({ esiti, periodo: periodo.label, messaggio: !blob ? "Nessun file da scaricare per questa scelta." : no ? `File scaricato, ma ${no === 1 ? "un documento non è uscito" : `${no} documenti non sono usciti`}.` : "File scaricato." });

@@ -74436,5 +74436,13 @@ const dizionario: Dizionario = {
   // Creazione dall'area studio, 18/12/2026.
   "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Cet e-mail a déjà un compte : par sécurité, il n’a pas été lié à l’entreprise sans son accord.",
   "Scegli il settore dell'azienda": "Choisissez le secteur de l’entreprise",
+  // Richieste degli studi: conferma dell'accesso, 18/12/2026.
+  "Con il livello «{livello}» {studio}:": "Avec le niveau « {livello} », {studio} :",
+  "Conferma l’accesso": "Confirmer l’accès",
+  "Conferma l’accesso di {studio}": "Confirmer l’accès de {studio}",
+  "Partita IVA non indicata": "Numéro de TVA non indiqué",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà proporre modifiche che valgono solo se le approvi.": "Il verra factures, banque, journal, échéances, coûts et salariés, et pourra proposer des modifications qui ne valent que si vous les approuvez.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà registrare direttamente in contabilità, IVA, banca, prima nota e scadenze.": "Il verra factures, banque, journal, échéances, coûts et salariés, et pourra enregistrer directement en comptabilité, TVA, banque, journal et échéances.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, senza poter cambiare niente.": "Il verra factures, banque, journal, échéances, coûts et salariés, sans pouvoir rien modifier.",
 };
 export default dizionario;

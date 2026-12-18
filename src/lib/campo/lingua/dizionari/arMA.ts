@@ -74436,5 +74436,13 @@ const dizionario: Dizionario = {
   // Creazione dall'area studio, 18/12/2026.
   "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "هاد الإيميل عندو حساب من قبل: باش نكونو فالأمان ما تربطش بالشركة بلا الموافقة ديالو.",
   "Scegli il settore dell'azienda": "ختار القطاع ديال الشركة",
+  // Richieste degli studi: conferma dell'accesso, 18/12/2026.
+  "Con il livello «{livello}» {studio}:": "بالمستوى «{livello}» {studio}:",
+  "Conferma l’accesso": "أكد الدخول",
+  "Conferma l’accesso di {studio}": "أكد الدخول ديال {studio}",
+  "Partita IVA non indicata": "رقم الضريبة ما مكتوبش",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà proporre modifiche che valgono solo se le approvi.": "غادي يشوف الفواتير، البنك، الدفتر، الآجال، المصاريف والخدامة، ويقدر يقترح تعديلات ما كتصلاحش حتى توافق عليها.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà registrare direttamente in contabilità, IVA, banca, prima nota e scadenze.": "غادي يشوف الفواتير، البنك، الدفتر، الآجال، المصاريف والخدامة، ويقدر يسجل نيشان فالمحاسبة، الضريبة، البنك، الدفتر والآجال.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, senza poter cambiare niente.": "غادي يشوف الفواتير، البنك، الدفتر، الآجال، المصاريف والخدامة، بلا ما يقدر يبدل والو.",
 };
 export default dizionario;

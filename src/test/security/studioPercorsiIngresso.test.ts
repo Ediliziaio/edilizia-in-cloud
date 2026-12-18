@@ -30,7 +30,9 @@ beforeAll(async () => {
     select p_azienda is not null and exists (select 1 from public.profiles p join public.user_roles r on r.user_id = p.id and r.role = 'company_admin'
       where p.id = auth.uid() and not coalesce(p.is_blocked, false) and p.company_id = p_azienda) $f$;
   create table companies(id uuid primary key, name text, vat_number text);
-  create table accountant_firms(id uuid primary key, status text, name text, brand_name text);
+  create table accountant_firms(id uuid primary key, status text, name text, brand_name text, vat_number text, email text);
+  create table accountant_audit_log(id uuid primary key default gen_random_uuid(), firm_id uuid, company_id uuid not null, user_id uuid not null,
+    action text not null, resource_type text, resource_id uuid, metadata jsonb, created_at timestamptz default now());
   create table accountant_firm_members(firm_id uuid, user_id uuid, role text, status text);
   create table accountant_company_access(id uuid primary key default gen_random_uuid(), firm_id uuid, company_id uuid, status text, access_mode text,
     permissions jsonb default '{}', granted_by uuid, accepted_by uuid, accepted_at timestamptz, revoked_at timestamptz, revoked_by uuid, unique (firm_id, company_id));
@@ -42,14 +44,14 @@ beforeAll(async () => {
   insert into profiles(id,first_name,last_name,company_id) values('${TITOLARE}','Anna','Verdi',null),('${COLLEGA}','Marco','Testa',null),('${LETTORE}','Sara','L',null),
    ('${AMM_ALFA}','Paolo','Rossi','${ALFA}'),('${DIPENDENTE}','Dino','D','${ALFA}'),('${AMM_BETA}','Bea','B','${BETA}'),('${AMM_GAMMA}','Gino','G','${GAMMA}'),('${AMM_NUOVA}','Nadia','N','${NUOVA}');
   insert into user_roles values('${AMM_ALFA}','company_admin'),('${DIPENDENTE}','employee'),('${AMM_BETA}','company_admin'),('${AMM_GAMMA}','company_admin'),('${AMM_NUOVA}','company_admin');
-  insert into accountant_firms values('${STUDIO}','active','Studio Bianchi','Bianchi & Associati'),('${ALTRO}','active','Altro studio',null);
+  insert into accountant_firms(id,status,name,brand_name,vat_number,email) values('${STUDIO}','active','Studio Bianchi','Bianchi & Associati','09876543210','studio@bianchi.it'),('${ALTRO}','active','Altro studio',null,null,null);
   insert into accountant_firm_members values('${STUDIO}','${TITOLARE}','owner','active'),('${STUDIO}','${COLLEGA}','collaborator','active'),('${STUDIO}','${LETTORE}','viewer','active');
   `);
   for (const f of ["20291216180000_area_studio_commercialista", "20291218100000_studio_messaggi_impresa", "20291218110000_studio_percorsi_ingresso", "20291218110000_studio_percorsi_ingresso"])
     await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
 }, 60_000);
 afterAll(() => db?.close());
-beforeEach(() => db.exec(`reset role; truncate studio_richieste_collegamento, studio_prese_in_carico, accountant_company_access, accountant_change_requests;
+beforeEach(() => db.exec(`reset role; truncate studio_richieste_collegamento, studio_prese_in_carico, accountant_company_access, accountant_change_requests, accountant_audit_log;
   update auth.users set last_sign_in_at = null;`));
 
 async function come<T = Riga>(utente: string, sql: string, valori: unknown[] = []) {
@@ -67,8 +69,13 @@ describe("lo studio chiede il collegamento a un'impresa già cliente", () => {
     const esiste = await chiedi(` it ${PIVA_ALFA} `), nonEsiste = await chiedi(PIVA_NESSUNO);
     expect(esiste).toBe(nonEsiste);
     const [r] = await inArrivo(AMM_ALFA, ALFA);
-    expect(r).toMatchObject({ studio: "Bianchi & Associati", chiesta_da: "Anna Verdi" });
+    // Oltre al nome scelto dallo studio, l'impresa vede ragione sociale, partita IVA ed email per riconoscerlo.
+    expect(r).toMatchObject({ studio: "Bianchi & Associati", ragione_sociale: "Studio Bianchi", partita_iva: "09876543210", email: "studio@bianchi.it", chiesta_da: "Anna Verdi" });
     expect(await come(AMM_ALFA, "select azienda_rispondi_studio($1,$2,false,null) r", [ALFA, r.id])).toEqual([{ r: "rifiutata" }]);
+    // Dopo il rifiuto lo stesso studio non la ripropone fino alla scadenza, e la risposta non lo rivela.
+    expect(await chiedi(PIVA_ALFA)).toBe(esiste);
+    expect(await inArrivo(AMM_ALFA, ALFA)).toEqual([]);
+    expect((await diretto<{ action: string }>("select action from accountant_audit_log")).rows).toEqual([{ action: "company.rifiuta_collegamento_studio" }]);
     expect(await stati()).toEqual(expect.arrayContaining([[PIVA_ALFA, "in_attesa", null], [PIVA_NESSUNO, "in_attesa", null]]));
     await db.exec("reset role; update studio_richieste_collegamento set scade_il = now() - interval '1 day'");
     expect((await stati()).map((s) => s[1])).toEqual(["scaduta", "scaduta"]);
@@ -79,6 +86,8 @@ describe("lo studio chiede il collegamento a un'impresa già cliente", () => {
     const [r] = await inArrivo(AMM_ALFA, ALFA);
     await expect(come(AMM_ALFA, "select azienda_rispondi_studio($1,$2,true,'tutto')", [ALFA, r.id])).rejects.toThrow(/livello/);
     await come(AMM_ALFA, "select azienda_rispondi_studio($1,$2,true,'approval_required')", [ALFA, r.id]);
+    expect((await diretto<Riga>("select action, metadata from accountant_audit_log")).rows)
+      .toEqual([{ action: "company.accetta_collegamento_studio", metadata: { livello: "approval_required" } }]);
     const [a] = (await diretto<Riga>(`select status, access_mode, permissions->>'write_actions' w, accepted_by from accountant_company_access where firm_id='${STUDIO}' and company_id='${ALFA}'`)).rows;
     expect(a).toEqual({ status: "active", access_mode: "approval_required", w: "false", accepted_by: AMM_ALFA });
     expect(await stati()).toEqual([[PIVA_ALFA, "collegata", ALFA]]);
@@ -135,6 +144,8 @@ describe("azienda creata dallo studio", () => {
     expect(await come(AMM_NUOVA, "select studio, livello, creata_da from azienda_deleghe_da_confermare($1)", [NUOVA])).toEqual([{ studio: "Bianchi & Associati", livello: "operational", creata_da: "Anna Verdi" }]);
     await expect(come(AMM_ALFA, "select azienda_conferma_delega($1,$2,'read_only')", [NUOVA, STUDIO])).rejects.toThrow(/amministratore dell'azienda/);
     await come(AMM_NUOVA, "select azienda_conferma_delega($1,$2,'read_only')", [NUOVA, STUDIO]);
+    expect((await diretto<Riga>("select action, metadata from accountant_audit_log where company_id = '" + NUOVA + "'")).rows)
+      .toEqual([{ action: "company.conferma_delega_studio", metadata: { livello_prima: "operational", livello_dopo: "read_only" } }]);
     expect(await fasi()).toMatchObject({ livello: "read_only" });
     expect((await fasi()).delega_confermata_il).not.toBeNull();
     expect((await diretto<Riga>(`select permissions->>'write_actions' w from accountant_company_access where company_id='${NUOVA}'`)).rows).toEqual([{ w: "false" }]);

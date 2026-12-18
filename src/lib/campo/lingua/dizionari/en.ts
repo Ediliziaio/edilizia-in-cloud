@@ -74436,5 +74436,13 @@ const dizionario: Dizionario = {
   // Creazione dall'area studio, 18/12/2026.
   "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "That email already has an account: for safety it was not linked to the company without their consent.",
   "Scegli il settore dell'azienda": "Choose the company’s sector",
+  // Richieste degli studi: conferma dell'accesso, 18/12/2026.
+  "Con il livello «{livello}» {studio}:": "With the “{livello}” level, {studio}:",
+  "Conferma l’accesso": "Confirm access",
+  "Conferma l’accesso di {studio}": "Confirm access for {studio}",
+  "Partita IVA non indicata": "VAT number not given",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà proporre modifiche che valgono solo se le approvi.": "It will see invoices, bank, journal, deadlines, costs and employees, and can propose changes that only apply if you approve them.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà registrare direttamente in contabilità, IVA, banca, prima nota e scadenze.": "It will see invoices, bank, journal, deadlines, costs and employees, and can record directly in accounts, VAT, bank, journal and deadlines.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, senza poter cambiare niente.": "It will see invoices, bank, journal, deadlines, costs and employees, without being able to change anything.",
 };
 export default dizionario;

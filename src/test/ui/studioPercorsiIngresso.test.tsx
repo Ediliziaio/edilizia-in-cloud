@@ -34,7 +34,7 @@ beforeEach(() => {
       invito_errore: "Casella piena", tentativi: 1, titolare_attivo: false, delega_confermata_il: null, livello: "operational" }],
     studio_chiedi_collegamento: "Richiesta registrata.",
     azienda_deleghe_da_confermare: [{ firm_id: "f1", studio: "Studio Bianchi", livello: "operational", creata_il: "2026-12-16T09:00:00Z", creata_da: "Anna Verdi" }],
-    azienda_richieste_studio: [{ id: "q1", firm_id: "f2", studio: "Studio Neri", chiesta_da: "Marco", messaggio: "Seguiamo la vostra contabilità", creata_il: "2026-12-15T09:00:00Z", scade_il: "2027-01-14T09:00:00Z" }],
+    azienda_richieste_studio: [{ id: "q1", firm_id: "f2", studio: "Studio Neri", ragione_sociale: "Neri Associati Srl", partita_iva: "09876543210", email: "studio@neri.it", chiesta_da: "Marco", messaggio: "Seguiamo la vostra contabilità", creata_il: "2026-12-15T09:00:00Z", scade_il: "2027-01-14T09:00:00Z" }],
     azienda_rispondi_studio: "accettata",
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? null, error: null }; });
@@ -89,7 +89,12 @@ it("l'impresa conferma la delega con un altro livello e accetta una richiesta co
   fireEvent.click(screen.getByRole("button", { name: "Conferma la delega" }));
   await waitFor(() => expect(chiamate("azienda_conferma_delega")).toEqual([{ p_azienda: "az", p_studio: "f1", p_livello: "read_only" }]));
   expect(screen.getByText("Seguiamo la vostra contabilità")).toBeTruthy();
+  expect(screen.getByText("Neri Associati Srl · P.IVA 09876543210 · studio@neri.it")).toBeTruthy();
+  // «Accetta» non apre i dati: prima dice cosa vedrà lo studio, poi si conferma.
   fireEvent.click(screen.getByRole("button", { name: "Accetta" }));
+  expect(chiamate("azienda_rispondi_studio")).toEqual([]);
+  expect(within(screen.getByRole("group", { name: "Conferma l’accesso di Studio Neri" })).getByText(/potrà proporre modifiche che valgono solo se le approvi/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Conferma l’accesso" }));
   await waitFor(() => expect(chiamate("azienda_rispondi_studio")).toEqual([{ p_azienda: "az", p_richiesta: "q1", p_accetta: true, p_livello: "approval_required" }]));
   await waitFor(() => expect(cambio).toHaveBeenCalledTimes(2));
 });

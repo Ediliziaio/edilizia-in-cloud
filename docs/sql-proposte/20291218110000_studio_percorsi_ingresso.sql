@@ -118,6 +118,12 @@ BEGIN
        WHERE r.firm_id = p_studio AND r.creata_il > now() - interval '1 day') >= 20 THEN
     RAISE EXCEPTION 'Oggi lo studio ha già mandato 20 richieste: riprova domani.' USING ERRCODE = '54000';
   END IF;
+  -- Dopo un rifiuto, niente richiesta nuova dello stesso studio per la stessa partita IVA fino alla scadenza della
+  -- rifiutata: la risposta resta la stessa (lo studio non deve capire che è stata rifiutata).
+  IF EXISTS (SELECT 1 FROM public.studio_richieste_collegamento r
+              WHERE r.firm_id = p_studio AND r.partita_iva = v_piva AND r.stato = 'rifiutata' AND r.scade_il > now()) THEN
+    RETURN v_risposta;
+  END IF;
   -- Una sola aperta per partita IVA: ripeterla aggiorna il messaggio e la scadenza, non ne crea un'altra.
   UPDATE public.studio_richieste_collegamento r
      SET messaggio = coalesce(v_msg, r.messaggio), scade_il = greatest(r.scade_il, now() + interval '30 days')
@@ -189,14 +195,17 @@ $function$;
 -- ─── Lato impresa ──────────────────────────────────────────────────────────
 -- Le richieste che riguardano questa azienda: la partita IVA è la sua, lo studio è attivo e non è già collegato.
 CREATE OR REPLACE FUNCTION public.azienda_richieste_studio(p_azienda uuid)
-RETURNS TABLE (id uuid, firm_id uuid, studio text, chiesta_da text, messaggio text, creata_il timestamptz, scade_il timestamptz)
+-- Oltre al nome (che lo studio sceglie da sé) l'impresa vede la ragione sociale, la partita IVA e l'email dello studio:
+-- deve poter riconoscere chi le chiede i dati prima di aprirglieli.
+RETURNS TABLE (id uuid, firm_id uuid, studio text, ragione_sociale text, partita_iva text, email text, chiesta_da text,
+               messaggio text, creata_il timestamptz, scade_il timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
 AS $function$
 BEGIN
   PERFORM private.azienda_solo_amministratore(p_azienda);
   RETURN QUERY
-  SELECT r.id, r.firm_id, coalesce(nullif(btrim(f.brand_name), ''), f.name), coalesce(private.studio_nome(r.chiesta_da), 'Lo studio'),
-         r.messaggio, r.creata_il, r.scade_il
+  SELECT r.id, r.firm_id, coalesce(nullif(btrim(f.brand_name), ''), f.name), f.name, f.vat_number, f.email,
+         coalesce(private.studio_nome(r.chiesta_da), 'Lo studio'), r.messaggio, r.creata_il, r.scade_il
     FROM public.studio_richieste_collegamento r
     JOIN public.accountant_firms f ON f.id = r.firm_id AND f.status = 'active'
     JOIN public.companies c ON c.id = p_azienda
@@ -225,6 +234,8 @@ BEGIN
   IF NOT coalesce(p_accetta, false) THEN
     UPDATE public.studio_richieste_collegamento SET stato = 'rifiutata', company_id = p_azienda, decisa_da = auth.uid(), decisa_il = now()
      WHERE id = v_r.id;
+    INSERT INTO public.accountant_audit_log(firm_id, company_id, user_id, action, resource_type, resource_id, metadata)
+    VALUES (v_r.firm_id, p_azienda, auth.uid(), 'company.rifiuta_collegamento_studio', 'studio_richieste_collegamento', v_r.id, '{}'::jsonb);
     RETURN 'rifiutata';
   END IF;
   IF p_livello IS NULL OR p_livello NOT IN ('read_only', 'operational', 'approval_required') THEN
@@ -244,6 +255,9 @@ BEGIN
   UPDATE public.studio_richieste_collegamento
      SET stato = 'accettata', company_id = p_azienda, livello = p_livello, decisa_da = auth.uid(), decisa_il = now()
    WHERE id = v_r.id;
+  INSERT INTO public.accountant_audit_log(firm_id, company_id, user_id, action, resource_type, resource_id, metadata)
+  VALUES (v_r.firm_id, p_azienda, auth.uid(), 'company.accetta_collegamento_studio', 'studio_richieste_collegamento', v_r.id,
+          jsonb_build_object('livello', p_livello));
   RETURN 'accettata';
 END;
 $function$;
@@ -268,6 +282,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.azienda_conferma_delega(p_azienda uuid, p_studio uuid, p_livello text)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO ''
 AS $function$
+DECLARE v_prima text;
 BEGIN
   PERFORM private.azienda_solo_amministratore(p_azienda);
   IF p_livello IS NULL OR p_livello NOT IN ('read_only', 'operational', 'approval_required') THEN
@@ -278,9 +293,13 @@ BEGIN
      AND EXISTS (SELECT 1 FROM public.accountant_company_access a
                   WHERE a.firm_id = p_studio AND a.company_id = p_azienda AND a.status = 'active');
   IF NOT FOUND THEN RAISE EXCEPTION 'Non c’è una delega da confermare per questo studio.' USING ERRCODE = '22023'; END IF;
+  SELECT a.access_mode INTO v_prima FROM public.accountant_company_access a WHERE a.firm_id = p_studio AND a.company_id = p_azienda;
   UPDATE public.accountant_company_access a
      SET access_mode = p_livello, permissions = a.permissions || jsonb_build_object('write_actions', p_livello = 'operational')
    WHERE a.firm_id = p_studio AND a.company_id = p_azienda;
+  INSERT INTO public.accountant_audit_log(firm_id, company_id, user_id, action, resource_type, metadata)
+  VALUES (p_studio, p_azienda, auth.uid(), 'company.conferma_delega_studio', 'accountant_company_access',
+          jsonb_build_object('livello_prima', v_prima, 'livello_dopo', p_livello));
 END;
 $function$;
 

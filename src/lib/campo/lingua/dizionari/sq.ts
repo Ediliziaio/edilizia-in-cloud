@@ -74718,5 +74718,13 @@ const dizionario: Dizionario = {
   // Creazione dall'area studio, 18/12/2026.
   "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Ai email ka tashmë një llogari: për siguri nuk u lidh me kompaninë pa pëlqimin e tij.",
   "Scegli il settore dell'azienda": "Zgjidh sektorin e kompanisë",
+  // Richieste degli studi: conferma dell'accesso, 18/12/2026.
+  "Con il livello «{livello}» {studio}:": "Me nivelin «{livello}» {studio}:",
+  "Conferma l’accesso": "Konfirmo aksesin",
+  "Conferma l’accesso di {studio}": "Konfirmo aksesin e {studio}",
+  "Partita IVA non indicata": "Numri i TVSH-së nuk është dhënë",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà proporre modifiche che valgono solo se le approvi.": "Do të shohë faturat, bankën, librin e arkës, afatet, kostot dhe punonjësit, dhe do të mund të propozojë ndryshime që vlejnë vetëm nëse i miraton.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà registrare direttamente in contabilità, IVA, banca, prima nota e scadenze.": "Do të shohë faturat, bankën, librin e arkës, afatet, kostot dhe punonjësit, dhe do të mund të regjistrojë drejtpërdrejt në kontabilitet, TVSH, bankë, libër dhe afate.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, senza poter cambiare niente.": "Do të shohë faturat, bankën, librin e arkës, afatet, kostot dhe punonjësit, pa mundur të ndryshojë asgjë.",
 };
 export default dizionario;

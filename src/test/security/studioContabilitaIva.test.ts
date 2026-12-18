@@ -37,6 +37,8 @@ beforeAll(async () => {
   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid', true), '')::uuid$$;
   create table bloccati(id uuid);
   create table ruoli(user_id uuid, company_id uuid, admin boolean);
+  create table accountant_firms(id uuid primary key, status text);
+  insert into accountant_firms values('${STUDIO}','active');
   create table accountant_firm_members(firm_id uuid, user_id uuid, status text);
   create table accountant_company_access(firm_id uuid, company_id uuid, status text, access_mode text);
   insert into accountant_firm_members values('${STUDIO}','${CONTABILE}','active'),('${STUDIO}','${USCITO}','suspended');
@@ -145,6 +147,9 @@ end$$;
   await db.exec("begin;" + readFileSync(SQL, "utf8") + "commit;");
   // Idempotente: rilanciarla non deve cambiare né rompere niente.
   await db.exec("begin;" + readFileSync(SQL, "utf8") + "commit;");
+  // La proposta 20291218140000 ridefinisce le aziende delegate guardando anche lo stato dello studio.
+  const sicurezza = readFileSync("docs/sql-proposte/20291218140000_studio_sicurezza_regole.sql", "utf8");
+  await db.exec(sicurezza.slice(sicurezza.indexOf("-- 4. Le aziende delegate"), sicurezza.indexOf("-- 5. Concludere")));
 }, 60_000);
 afterAll(() => db?.close());
 beforeEach(() => db.exec(`reset role; alter table f24_entries disable trigger all; alter table fiscal_reports disable trigger all;
@@ -229,6 +234,16 @@ describe("chi resta fuori", () => {
     for (const [u, a] of casi) await controlla(u, a);
     await db.exec(`reset role; insert into bloccati values('${CONTABILE}')`);
     await controlla(CONTABILE, OPERATIVA);
+  });
+  it("uno studio sospeso non vede più niente, nemmeno con la delega attiva (proposta 20291218140000)", async () => {
+    await db.exec(`reset role; update accountant_firms set status = 'suspended'`);
+    try {
+      expect(await val(CONTABILE, `contabilita_puo_leggere('${OPERATIVA}')`)).toBe(false);
+      for (const t of LETTE) expect(await come(CONTABILE, `select 1 as r from ${t} where company_id='${OPERATIVA}'`), t).toEqual([]);
+      await expect(val(CONTABILE, `liquidazioni_iva_anno('${OPERATIVA}',2026)`)).rejects.toThrow(/Accesso negato|permessi correnti/);
+    } finally {
+      await db.exec(`reset role; update accountant_firms set status = 'active'`);
+    }
   });
   it("le funzioni nuove sono chiuse ad anon", async () => {
     await db.exec("reset role");

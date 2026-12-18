@@ -74738,5 +74738,13 @@ const dizionario: Dizionario = {
   // Creazione dall'area studio, 18/12/2026.
   "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Acel email are deja un cont: din motive de siguranță nu a fost legat de firmă fără acordul său.",
   "Scegli il settore dell'azienda": "Alege sectorul firmei",
+  // Richieste degli studi: conferma dell'accesso, 18/12/2026.
+  "Con il livello «{livello}» {studio}:": "Cu nivelul «{livello}» {studio}:",
+  "Conferma l’accesso": "Confirmă accesul",
+  "Conferma l’accesso di {studio}": "Confirmă accesul pentru {studio}",
+  "Partita IVA non indicata": "Cod fiscal (P.IVA) neindicat",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà proporre modifiche che valgono solo se le approvi.": "Va vedea facturi, bancă, registrul de casă, scadențe, costuri și angajați și va putea propune modificări care contează doar dacă le aprobi.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, e potrà registrare direttamente in contabilità, IVA, banca, prima nota e scadenze.": "Va vedea facturi, bancă, registrul de casă, scadențe, costuri și angajați și va putea înregistra direct în contabilitate, TVA, bancă, registru și scadențe.",
+  "Vedrà fatture, banca, prima nota, scadenze, costi e dipendenti, senza poter cambiare niente.": "Va vedea facturi, bancă, registrul de casă, scadențe, costuri și angajați, fără să poată schimba nimic.",
 };
 export default dizionario;

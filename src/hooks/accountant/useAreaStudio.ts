@@ -21,6 +21,19 @@ async function chiama<T>(nome: string, argomenti: Record<string, unknown>): Prom
   return data as T;
 }
 
+/**
+ * Lascia nel registro dello studio una riga per ogni azienda esportata (proposta 20291218140000). Non blocca mai il file:
+ * se la funzione non c'è ancora o la scrittura fallisce, l'esportazione resta valida e l'errore finisce in console.
+ */
+export async function registraEsportazione(studio: string, aziende: string[], dal: string, al: string, cosa: string[]) {
+  if (!aziende.length) return;
+  try {
+    await chiama("studio_registra_esportazione", { p_studio: studio, p_aziende: aziende, p_dal: dal, p_al: al, p_cosa: cosa });
+  } catch (e) {
+    console.warn("Registro dell'esportazione non scritto", e);
+  }
+}
+
 function useLettura<T>(nome: string, argomenti: Record<string, unknown>, attiva = true) {
   const { user } = useAuth();
   const { data: firm } = useAccountantFirm();
