@@ -626,7 +626,7 @@ export default function CreateCompany() {
                         </SelectContent>
                       </Select>
                       <p className="text-xs text-muted-foreground">
-                        I piani gratis partono senza scadenza; gli altri con la prova del piano, o col pagamento al primo accesso se il piano non ne ha.
+                        La prova gratuita di un mese scade automaticamente, senza carta né rinnovo. Gli altri piani gratuiti non scadono. Per i piani a pagamento senza prova, il pagamento è richiesto al primo accesso.
                       </p>
                     </div>
 
@@ -1089,6 +1089,7 @@ export default function CreateCompany() {
                     if (selectedPlanId === "none") return "Senza piano: prova di 14 giorni";
                     const p = (plans as Array<{ id: string; name: string; slug: string; trial_days: number | null; price_monthly: number | null }>).find((x) => x.id === selectedPlanId);
                     if (!p) return "Piano selezionato";
+                    if (p.slug === "prova-mese") return "Un mese gratis dalla creazione, senza carta né rinnovo automatico";
                     if (p.slug === "scopri" || Number(p.price_monthly ?? 0) === 0) return `${p.name}: gratis, senza scadenza`;
                     return p.trial_days ? `${p.name}: prova di ${p.trial_days} giorni` : `${p.name}: senza prova, il pagamento si attiva al primo accesso`;
                   })()}
