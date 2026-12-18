@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { FREE_PLAN_ID } from "../../../shared/freemium";
+import { FREE_PLAN_ID, MONTH_TRIAL_ID } from "../../../shared/freemium";
 import { planBlock } from "../../../supabase/functions/_shared/freePlan";
 import { statoAttivazione } from "@/hooks/useBillingActivationGate";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
@@ -107,4 +107,10 @@ it("l'upgrade richiede pagamento e corrispondenza di prezzo, cliente, abbonament
     );
   }
   expect(verifiedFreeUpgrade(session, sub, "other")).toBe(false);
+});
+
+it("la prova mensile esclude la banca e permette lo SdI", async () => {
+  const db = mockDb({ subscription_plan_id: MONTH_TRIAL_ID });
+  expect(await planBlock(db, "azienda", "bank_psd2")).toMatchObject({ feature: "bank_psd2" });
+  expect(await planBlock(db, "azienda", "sdi_live")).toBeNull();
 });
