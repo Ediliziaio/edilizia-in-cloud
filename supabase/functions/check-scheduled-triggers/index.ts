@@ -4,6 +4,7 @@ import { getCorsHeaders, secureHeaders, errorResponse, jsonResponse } from "../_
 import { requireAuth, requireCompanyAccess, requireInternalSecret } from "../_shared/auth.ts";
 import { romaVersoUtc } from "../_shared/appuntamentiPubblici.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
+import { arretratoDaSaltare } from "../_shared/automationGuards.ts";
 
 /**
  * 2026-05-27 SECURITY FIX: prima accettava QUALSIASI Bearer senza validare.
@@ -428,6 +429,8 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             if (error) throw error;
             for (const opp of opportunities ?? []) {
               if (!opp.contact_id) continue;
+              // Niente arretrato alla prima accensione (18/12/2026): conta solo ciò che va in ritardo da quando l'automazione è accesa.
+              if (arretratoDaSaltare(cfg, flow.config_json, opp.updated_at, days)) continue;
               if (await emitForTrigger(supabase, flow.company_id, "opportunity_stale", opp.contact_id, "contact", {
                 opportunity_id: opp.id, pipeline_id: opp.pipeline_id, stage_id: opp.stage_id, stale_days: days,
                 _automation_occurrence: opp.id + ":" + opp.updated_at,
@@ -454,6 +457,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             for (const order of overdueOrders || []) {
               const st = String(order.status || "").toLowerCase();
               if (["completato", "consegnato", "chiuso", "annullato", "completed", "delivered", "closed", "cancelled"].includes(st)) continue;
+              if (arretratoDaSaltare(cfg, flow.config_json, order.expected_date, giorniTolleranza)) continue;
               const giorni = Math.max(0, Math.floor((Date.now() - new Date(order.expected_date).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "order_overdue", order.id, "order", {
                 order_id: order.id, order_code: order.order_code, description: order.description,
@@ -483,6 +487,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             if (overdueError) throw overdueError;
 
             for (const task of overdueTasks || []) {
+              if (arretratoDaSaltare(cfg, flow.config_json, task.due_date, 1)) continue;
               const giorni = Math.max(0, Math.floor((Date.now() - new Date(task.due_date).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "task_overdue", task.id, "task", {
                 task_id: task.id, title: task.title, assigned_to: task.assigned_to, due_date: task.due_date, giorni_ritardo: giorni,
@@ -552,6 +557,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
               if (!avvisoScadenza(inv, scheduledRomeDate())) continue;
               const st = String(inv.status || "").toLowerCase();
               if (["paid", "pagata", "cancelled", "canceled", "annullata", "draft", "bozza", "credited"].includes(st)) continue;
+              if (arretratoDaSaltare(cfg, flow.config_json, inv.due_date, giorni)) continue;
               const giorniScaduta = Math.max(0, Math.floor((Date.now() - new Date(inv.due_date).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "invoice_overdue", inv.id, "invoice", {
                 invoice_id: inv.id, invoice_number: inv.invoice_number, total: inv.total,
@@ -609,6 +615,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             if (responseReadError) throw responseReadError;
 
             for (const q of senzaRisposta || []) {
+              if (arretratoDaSaltare(cfg, flow.config_json, q.sent_at, giorniAttesa)) continue;
               const giorniDaInvio = Math.max(0, Math.floor((Date.now() - new Date(q.sent_at).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "quote_unanswered", q.id, "quote", {
                 preventivo_id: q.id, quote_number: q.quote_number, total: q.total,
@@ -727,6 +734,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             if (ticketsError) throw ticketsError;
 
             for (const t of stale || []) {
+              if (arretratoDaSaltare(cfg, flow.config_json, t.last_message_at ?? t.created_at, oreSla / 24)) continue;
               const oreApertura = Math.max(0, Math.floor((Date.now() - new Date(t.created_at).getTime()) / 3600000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "ticket_unanswered", t.id, "ticket", {
                 ticket_id: t.id, subject: t.subject, customer_id: t.customer_id,
@@ -787,6 +795,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
               const st = String(o.status || "").toLowerCase();
               if (["completato", "consegnato", "chiuso", "annullato", "completed", "delivered", "closed", "cancelled"].includes(st)) continue;
               const giorni = Math.max(0, Math.floor((Date.now() - new Date(o.work_end_date).getTime()) / 86400000));
+              if (arretratoDaSaltare(cfg, flow.config_json, o.work_end_date, giorniTolleranza + 1)) continue;
               const emitted = await emitForTrigger(supabase, flow.company_id, "site_overdue", o.id, "order", {
                 cantiere_id: o.id, nome: o.order_code || o.description, giorni_ritardo: giorni, responsabile_id: o.assigned_to,
               });

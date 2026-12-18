@@ -157,6 +157,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
         ],
         helpText: 'Se impostato, il trigger scatta solo per contatti da questa fonte',
       },
+      { id: 'da_importazione', label: 'Parte anche per gli elementi importati', type: 'select', required: false, defaultValue: 'no', options: [{ value: 'no', label: 'No: solo quelli inseriti uno a uno' }, { value: 'si', label: 'Sì: anche quelli importati da file' }], helpText: 'Un\'importazione crea centinaia di elementi insieme: con «No» non parte un\'automazione per ogni riga. Se il campo è vuoto (automazioni fatte prima di questa scelta) gli importati entrano, come prima.' },
     ],
   },
   {
@@ -300,6 +301,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'valore_minimo', label: 'Solo opportunità con valore superiore a (€)', type: 'number', required: false, placeholder: 'Es: 1000', helpText: 'Lascia vuoto per qualsiasi valore' },
       { id: 'pipeline_id', label: 'Solo in questa pipeline (opzionale)', type: 'pipeline_select', required: false },
       { id: 'fonte_filtro', label: 'Solo con questa fonte (opzionale)', type: 'text', required: false, placeholder: 'Es: outreach_email', helpText: 'La fonte contiene questo testo: outreach_email per le risposte alle email a freddo.' },
+      { id: 'da_importazione', label: 'Parte anche per gli elementi importati', type: 'select', required: false, defaultValue: 'no', options: [{ value: 'no', label: 'No: solo quelli inseriti uno a uno' }, { value: 'si', label: 'Sì: anche quelli importati da file' }], helpText: 'Un\'importazione crea centinaia di elementi insieme: con «No» non parte un\'automazione per ogni riga. Se il campo è vuoto (automazioni fatte prima di questa scelta) gli importati entrano, come prima.' },
     ],
   },
   {
@@ -374,6 +376,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'stale_days', label: 'Giorni senza attività', type: 'number', required: false, defaultValue: 30, helpText: 'Scatta se l\'opportunità aperta non viene aggiornata da almeno N giorni' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -626,6 +629,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_tolleranza', label: 'Giorni di tolleranza dopo la scadenza', type: 'number', required: true, defaultValue: 1, min: 0, max: 30 },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -668,6 +672,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_dopo_scadenza', label: 'Scatta dopo N giorni dalla scadenza', type: 'number', required: true, defaultValue: 3, min: 1, max: 90 },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
   {
@@ -818,6 +823,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_senza_risposta', label: 'Giorni dall\'invio senza risposta', type: 'number', required: true, defaultValue: 5, min: 1, max: 60, helpText: 'Scatta una volta sola per preventivo, quando dall\'invio sono passati almeno N giorni senza accettazione né rifiuto' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -942,6 +948,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'ore_sla', label: 'SLA: ore massime senza risposta', type: 'number', required: true, defaultValue: 24, min: 1, max: 168, helpText: 'Es: 24 = scatta se il ticket è ancora aperto dopo 24h' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -1407,6 +1414,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_tolleranza', label: 'Giorni di tolleranza', type: 'number', required: true, defaultValue: 0, min: 0, max: 30 },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
 
@@ -1472,7 +1480,9 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'task.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
       { id: 'task.giorni_ritardo', label: 'Giorni di ritardo', type: 'number' },
     ],
-    configSchema: [],
+    configSchema: [
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
+    ],
   },
 
   // ═══ SCHEDULATI / MANUALI ═══
@@ -1810,6 +1820,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       // tutte le email che lo usano. Prima qui c'era un campo `template` con
       // una sola opzione vuota: nessuno lo popolava e il motore non lo leggeva.
       { id: 'modello_id', label: 'Modello salvato', type: 'select', required: false, options: [{ value: '', label: 'Nessun modello (scrivo il testo qui)' }], helpText: "Se scegli un modello, oggetto e testo arrivano da lì a ogni invio." },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1824,6 +1835,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       // scritto nelle ultime 24 ore. Il motore rilegge il modello a ogni invio.
       { id: 'modello_whatsapp', label: 'Modello approvato da Meta', type: 'whatsapp_template_select', required: false },
       { id: 'messaggio', label: 'Testo messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: "Ciao {{contatto.first_name}}, ti confermiamo l'appuntamento di...", helpText: 'Solo senza modello: parte se il cliente ha scritto nelle ultime 24 ore.' },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1855,6 +1867,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       { id: 'finalita', label: 'Finalità', type: 'select', required: true, options: [{value:'marketing',label:'Marketing (consenso registrato obbligatorio)'},{value:'transactional',label:'Comunicazione operativa richiesta'}], defaultValue:'marketing' },
       { id: 'finestra_inizio', label: 'Invia dalle (ora italiana)', type: 'text', required: true, placeholder:'08:00', defaultValue:'08:00' },
       { id: 'finestra_fine', label: 'Invia fino alle (ora italiana)', type: 'text', required: true, placeholder:'20:00', defaultValue:'20:00' },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {
@@ -1866,6 +1879,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'numero', label: 'Numero di telefono', type: 'text', required: true, supportsVariables: true, placeholder: '{{contatto.phone}}' },
       { id: 'testo', label: 'Testo SMS (max 160 caratteri)', type: 'textarea', required: true, supportsVariables: true },
+      { id: 'solo_con_consenso', label: 'Solo a chi ha dato il consenso marketing', type: 'boolean', required: false, helpText: 'Se acceso, il messaggio parte solo verso i contatti con il consenso alle comunicazioni commerciali registrato. Per gli altri il passo si ferma e resta scritto nel registro.' },
     ],
   },
   {

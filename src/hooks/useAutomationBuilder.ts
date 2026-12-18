@@ -498,7 +498,12 @@ export function useAutomationBuilder(flowId: string | undefined) {
       }
       const currentFlow = queryClient.getQueryData<AutomationFlow>(queryKeys.automations.flow(flowId)) ?? flow;
       const newVersion = newStatus === "published" ? currentFlow.version + 1 : currentFlow.version;
-      await updateFlowMutation.mutateAsync({ status: newStatus, version: newVersion });
+      // «Accesa dal» (18/12/2026): i controlli a tempo contano solo ciò che succede da qui in poi,
+      // così un'automazione appena accesa non parte per tutto l'arretrato (vedi automationGuards).
+      const accensione = newStatus === "published"
+        ? { config_json: { ...((currentFlow.config_json ?? {}) as Record<string, unknown>), attivo_dal: new Date().toISOString() } }
+        : {};
+      await updateFlowMutation.mutateAsync({ status: newStatus, version: newVersion, ...accensione });
       toast.success(newStatus === "published" ? "Automazione pubblicata" : "Automazione in bozza");
     } catch (err: any) {
       toast.error("Errore aggiornamento stato", { description: err.message });

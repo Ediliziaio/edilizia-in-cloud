@@ -1,0 +1,308 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  accesaDal, allungaCatena, arretratoDaSaltare, canaleVersoPersona, catenaBloccata, CATENA_MASSIMA, consensoMancante,
+  dimenticaPiani, eventoImportato, inviiAllaPersona, leggiPiano, moduloDellEvento, ORIGINE_IMPORTAZIONE, pianoConsente,
+  ripetizioneEccessiva, saltaPerImportazione, TETTO_PERSONA_GIORNO, tettoPersona, valutaTetto, vieneDaImportazione,
+} from "../../../supabase/functions/_shared/automationGuards";
+import { TRIGGER_MAP, ACTION_MAP, seedConfigDefaults } from "@/lib/flow-node-catalog";
+
+/**
+ * Le protezioni del motore (18/12/2026). Ogni blocco è una simulazione: si dà alla regola
+ * la situazione che in produzione farebbe danno e si guarda cosa decide.
+ * Il motore vero (process-automation) gira su Deno contro il database e qui non parte:
+ * l'ultimo blocco controlla che le regole siano davvero agganciate nel suo codice.
+ */
+
+// Un database finto: risponde con le righe date, tabella per tabella, e ricorda i filtri.
+function dbFinto(tabelle: Record<string, unknown[] | Error>) {
+  const chiamate: Array<{ tabella: string; filtri: Record<string, unknown> }> = [];
+  return {
+    chiamate,
+    from(tabella: string) {
+      const filtri: Record<string, unknown> = {};
+      const esito = () => {
+        chiamate.push({ tabella, filtri });
+        const r = tabelle[tabella];
+        return r instanceof Error ? { data: null, error: r } : { data: r ?? [], error: null };
+      };
+      const q: Record<string, unknown> = {
+        select: () => q, order: () => q, limit: () => q, gte: () => q,
+        eq: (k: string, v: unknown) => { filtri[k] = v; return q; },
+        in: (k: string, v: unknown) => { filtri[k] = v; return q; },
+        maybeSingle: async () => { const e = esito(); return { data: Array.isArray(e.data) ? e.data[0] ?? null : null, error: e.error }; },
+        then: (ok: (v: unknown) => unknown) => Promise.resolve(esito()).then(ok),
+      };
+      return q;
+    },
+  };
+}
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+describe("1 · un'importazione non fa partire un'automazione per ogni riga", () => {
+  it("simulazione: 500 contatti importati, trigger nuovo → nessuna partenza; inserito a mano → parte", async () => {
+    const trigger = seedConfigDefaults("contatto_creato");
+    expect(trigger.da_importazione).toBe("no");
+    let partenze = 0;
+    for (let i = 0; i < 500; i++) {
+      // L'importazione scrive la fonte «importazione» sul contatto: il motore lo vede subito.
+      const importato = await vieneDaImportazione(dbFinto({}), "contact_created", ID(i), { source: "importazione" });
+      const payload = importato ? { _origine: ORIGINE_IMPORTAZIONE } : {};
+      if (!saltaPerImportazione(trigger, payload)) partenze++;
+    }
+    expect(partenze).toBe(0);
+    const aMano = await vieneDaImportazione(dbFinto({ importazioni_registro_creati: [] }), "contact_created", ID(999), { source: "manuale" });
+    expect(aMano).toBe(false);
+    expect(saltaPerImportazione(trigger, {})).toBe(false);
+  });
+
+  it("il file con una colonna «fonte» sua: decide il registro delle importazioni", async () => {
+    const db = dbFinto({ importazioni_registro_creati: [{ registro_id: ID(1) }] });
+    expect(await vieneDaImportazione(db, "contact_created", ID(7), { source: "fiera" })).toBe(true);
+    expect(db.chiamate[0].filtri).toMatchObject({ tipo: "contatto", elemento_id: ID(7) });
+  });
+
+  it("l'opportunità importata si cerca con il SUO id, non con quello del contatto iscritto", async () => {
+    const db = dbFinto({ importazioni_registro_creati: [{ registro_id: ID(1) }] });
+    expect(await vieneDaImportazione(db, "opportunity_created", ID(7), { opportunity_id: ID(8) })).toBe(true);
+    expect(db.chiamate[0].filtri).toMatchObject({ tipo: "opportunita", elemento_id: ID(8) });
+  });
+
+  it("un'automazione fatta prima della scelta non cambia: gli importati entrano come sempre", () => {
+    expect(saltaPerImportazione({}, { _origine: ORIGINE_IMPORTAZIONE })).toBe(false);
+    expect(saltaPerImportazione({ da_importazione: "si" }, { _origine: ORIGINE_IMPORTAZIONE })).toBe(false);
+  });
+
+  it("gli altri eventi non si guardano nemmeno, e un registro illeggibile non ferma niente", async () => {
+    const db = dbFinto({});
+    expect(await vieneDaImportazione(db, "order_created", ID(1), {})).toBe(false);
+    expect(db.chiamate).toHaveLength(0);
+    expect(await vieneDaImportazione(dbFinto({ importazioni_registro_creati: new Error("giù") }), "contact_created", ID(1), {})).toBe(false);
+    expect(eventoImportato(null)).toBe(false);
+  });
+
+  it("la scelta c'è sui due trigger che un'importazione può far scattare in massa", () => {
+    for (const id of ["contatto_creato", "opportunita_creata"]) {
+      expect(TRIGGER_MAP[id].configSchema.find((f) => f.id === "da_importazione")?.defaultValue, id).toBe("no");
+    }
+  });
+});
+
+describe("2 · tetto di messaggi alla stessa persona", () => {
+  const adesso = new Date("2026-12-18T12:00:00Z");
+  const oreFa = (h: number) => new Date(adesso.getTime() - h * 3600_000).toISOString();
+
+  it("simulazione: tre automazioni scrivono alla stessa persona; oltre il tetto il messaggio aspetta, non si perde", () => {
+    const tetto = TETTO_PERSONA_GIORNO.whatsapp;
+    const partiti: string[] = [];
+    let rinviati = 0;
+    for (let i = 0; i < tetto + 3; i++) {
+      const esito = valutaTetto(partiti, tetto, adesso);
+      if (esito.oltre) rinviati++; else partiti.push(oreFa(i * 0.1));
+    }
+    expect(partiti).toHaveLength(tetto);
+    expect(rinviati).toBe(3);
+  });
+
+  it("dice fra quanto riprovare: quando il messaggio più vecchio esce dalle 24 ore", () => {
+    const invii = [oreFa(23), oreFa(5), oreFa(4), oreFa(3), oreFa(2), oreFa(1)];
+    const esito = valutaTetto(invii, 6, adesso);
+    expect(esito).toMatchObject({ oltre: true, inviati: 6, tetto: 6 });
+    expect(esito.riprovaTraMinuti).toBeGreaterThanOrEqual(60);
+    expect(esito.riprovaTraMinuti).toBeLessThanOrEqual(62);
+  });
+
+  it("i messaggi di ieri l'altro non contano, e con tetto 0 non c'è tetto", () => {
+    expect(valutaTetto([oreFa(30), oreFa(25), oreFa(1)], 2, adesso).oltre).toBe(false);
+    expect(valutaTetto(Array.from({ length: 50 }, () => oreFa(1)), 0, adesso).oltre).toBe(false);
+  });
+
+  it("il tetto si può cambiare sulla singola automazione, per tutti i canali o per uno", () => {
+    expect(tettoPersona({}, "email")).toBe(TETTO_PERSONA_GIORNO.email);
+    expect(tettoPersona({ tetto_persona_giorno: 2 }, "email")).toBe(2);
+    expect(tettoPersona({ tetto_persona_giorno: { whatsapp: 1 } }, "whatsapp")).toBe(1);
+    expect(tettoPersona({ tetto_persona_giorno: { whatsapp: 1 } }, "sms")).toBe(TETTO_PERSONA_GIORNO.sms);
+    expect(tettoPersona({ tetto_persona_giorno: "tanti" }, "sms")).toBe(TETTO_PERSONA_GIORNO.sms);
+  });
+
+  it("contano solo i messaggi alla persona, sul canale giusto; le notifiche al team no", async () => {
+    expect(canaleVersoPersona({ item_id: "invia_notifica_inapp" })).toBeNull();
+    expect(canaleVersoPersona({ item_id: "crea_task" })).toBeNull();
+    expect(canaleVersoPersona({ item_id: "invia_whatsapp_locale_azienda" })).toBe("whatsapp");
+    const db = dbFinto({
+      automation_enrollments: [{ id: "e1" }, { id: "e2" }],
+      automation_execution_log: [
+        { created_at: oreFa(1), input_json: { config: { item_id: "invia_whatsapp" } } },
+        { created_at: oreFa(2), input_json: { config: { item_id: "invia_email" } } },
+        { created_at: oreFa(3), input_json: { config: { item_id: "crea_task" } } },
+        { created_at: oreFa(4), input_json: { config: { action_type: "send_whatsapp" } } },
+      ],
+    });
+    expect(await inviiAllaPersona(db, "az", ID(1), "whatsapp", adesso)).toHaveLength(2);
+    expect(db.chiamate[1].filtri).toMatchObject({ company_id: "az", enrollment_id: ["e1", "e2"], status: "success", node_type: "action" });
+  });
+
+  it("se il registro non si legge il tetto non decide: il messaggio parte come prima", async () => {
+    expect(await inviiAllaPersona(dbFinto({ automation_enrollments: new Error("giù") }), "az", ID(1), "email", adesso)).toBeNull();
+    expect(await inviiAllaPersona(dbFinto({ automation_enrollments: [] }), "az", ID(1), "email", adesso)).toEqual([]);
+  });
+});
+
+describe("3 · consenso marketing", () => {
+  it("simulazione: invio «solo con consenso» a tre contatti → parte solo per chi l'ha dato", () => {
+    const passo = { item_id: "invia_email", solo_con_consenso: true };
+    const contatti = [{ marketing_consent: true }, { marketing_consent: false }, { marketing_consent: null }];
+    expect(contatti.map((c) => !consensoMancante(passo, c))).toEqual([true, false, false]);
+    expect(consensoMancante(passo, null)).toBe(true);
+  });
+
+  it("senza la scelta accesa il passo si comporta come sempre", () => {
+    expect(consensoMancante({ item_id: "invia_email" }, { marketing_consent: false })).toBe(false);
+  });
+
+  it("la scelta c'è su tutti gli invii alla persona", () => {
+    for (const id of ["invia_email", "invia_whatsapp", "invia_sms", "invia_whatsapp_locale_azienda"]) {
+      expect(ACTION_MAP[id].configSchema.find((f) => f.id === "solo_con_consenso")?.type, id).toBe("boolean");
+    }
+  });
+});
+
+describe("4 · catene e ripetizioni", () => {
+  it("simulazione: A iscrive in B, B iscrive in A → il giro si ferma al secondo passaggio da A", () => {
+    let payload: Record<string, unknown> = {};
+    const giro: string[] = [];
+    for (const flusso of ["A", "B", "A", "B", "A"]) {
+      if (catenaBloccata(payload, flusso)) break;
+      giro.push(flusso);
+      payload = { _catena: allungaCatena(payload, flusso) };
+    }
+    expect(giro).toEqual(["A", "B"]);
+  });
+
+  it("una catena di automazioni tutte diverse si ferma comunque alla lunghezza massima", () => {
+    let payload: Record<string, unknown> = {};
+    let passaggi = 0;
+    for (let i = 0; i < 20; i++) {
+      if (catenaBloccata(payload, `f${i}`)) break;
+      passaggi++;
+      payload = { _catena: allungaCatena(payload, `f${i}`) };
+    }
+    expect(passaggi).toBe(CATENA_MASSIMA);
+  });
+
+  it("simulazione: un'automazione che modifica ciò che la fa ripartire, una volta al minuto → fermata alla ventesima", () => {
+    const adesso = new Date("2026-12-18T12:00:00Z");
+    const partenze: string[] = [];
+    let partite = 0;
+    for (let minuto = 59; minuto >= 0; minuto--) {
+      if (ripetizioneEccessiva("contact_updated", partenze, adesso)) continue;
+      partenze.push(new Date(adesso.getTime() - minuto * 60_000).toISOString());
+      partite++;
+    }
+    expect(partite).toBe(20);
+  });
+
+  it("una chat non è un giro a vuoto: i messaggi ricevuti non si contano", () => {
+    const tante = Array.from({ length: 80 }, () => new Date().toISOString());
+    expect(ripetizioneEccessiva("whatsapp_message_received", tante)).toBe(false);
+    expect(ripetizioneEccessiva("contact_updated", tante)).toBe(true);
+    // Le partenze di ieri non contano.
+    expect(ripetizioneEccessiva("contact_updated", tante.map(() => "2020-01-01T00:00:00Z"))).toBe(false);
+  });
+});
+
+describe("5 · controlli a tempo senza arretrato", () => {
+  const acceso = { attivo_dal: "2026-12-18T09:00:00Z" };
+
+  it("simulazione: «fattura scaduta da 3 giorni» accesa oggi su 200 fatture vecchie e 2 nuove → partono le 2", () => {
+    const vecchie = Array.from({ length: 200 }, (_, i) => `2026-0${1 + (i % 9)}-10`);
+    const nuove = ["2026-12-15", "2026-12-17"]; // scadute da 3 giorni proprio oggi, o fra due giorni
+    const partono = [...vecchie, ...nuove].filter((scadenza) => !arretratoDaSaltare({}, acceso, scadenza, 3));
+    expect(partono).toEqual(nuove);
+  });
+
+  it("chi vuole recuperare l'arretrato lo dice sul trigger", () => {
+    expect(arretratoDaSaltare({ includi_arretrato: true }, acceso, "2026-01-10", 3)).toBe(false);
+  });
+
+  it("un'automazione accesa prima di questa regola non ha la data: non cambia niente", () => {
+    expect(accesaDal({})).toBeNull();
+    expect(arretratoDaSaltare({}, {}, "2020-01-01", 0)).toBe(false);
+    expect(arretratoDaSaltare({}, { operations_attivo_dal: "2026-12-18T09:00:00Z" }, "2026-01-10", 0)).toBe(true);
+  });
+
+  it("la scelta c'è sui sette controlli che guardano all'indietro", () => {
+    for (const id of ["opportunita_stale", "ordine_in_ritardo", "fattura_scaduta", "preventivo_senza_risposta", "ticket_senza_risposta", "cantiere_in_ritardo", "task_scaduto"]) {
+      expect(TRIGGER_MAP[id].configSchema.find((f) => f.id === "includi_arretrato")?.type, id).toBe("boolean");
+    }
+  });
+});
+
+describe("6 · piano e moduli", () => {
+  beforeEach(() => dimenticaPiani());
+
+  it("simulazione: piano senza Assistenza → gli eventi dei ticket non fanno partire niente, il resto sì", () => {
+    const piano = { status: "active", is_full_plan: false, included_modules: ["orders", "customers"] };
+    expect(pianoConsente(piano, "ticket_created").consentito).toBe(false);
+    expect(pianoConsente(piano, "order_created").consentito).toBe(true);
+    expect(pianoConsente(piano, "contact_created").consentito).toBe(true);
+    expect(moduloDellEvento("stock_below_minimum")).toBe("warehouse");
+    expect(moduloDellEvento("leave_requested")).toBe("employees");
+  });
+
+  it("azienda sospesa: niente automazioni; piano completo o non leggibile: tutto come prima", () => {
+    expect(pianoConsente({ status: "suspended", is_full_plan: true }, "contact_created").consentito).toBe(false);
+    expect(pianoConsente({ status: "active", is_full_plan: true, included_modules: [] }, "ticket_created").consentito).toBe(true);
+    expect(pianoConsente({ status: "active", included_modules: null }, "ticket_created").consentito).toBe(true);
+    expect(pianoConsente(null, "ticket_created").consentito).toBe(true);
+  });
+
+  it("il piano si legge una volta e si ricorda per cinque minuti; se non si legge non ferma niente", async () => {
+    const db = dbFinto({ companies: [{ status: "active", trial_ends_at: null, subscription_plans: { is_full_plan: false, included_modules: ["orders"] } }] });
+    const a = await leggiPiano(db, "az", 0);
+    await leggiPiano(db, "az", 60_000);
+    expect(a).toMatchObject({ status: "active", is_full_plan: false, included_modules: ["orders"] });
+    expect(db.chiamate).toHaveLength(1);
+    await leggiPiano(db, "az", 6 * 60_000);
+    expect(db.chiamate).toHaveLength(2);
+    expect(await leggiPiano(dbFinto({ companies: new Error("giù") }), "altra", 0)).toBeNull();
+  });
+});
+
+describe("le protezioni sono agganciate nel motore", () => {
+  const motore = readFileSync(resolve(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
+  const aTempo = readFileSync(resolve(__dirname, "../../../supabase/functions/check-scheduled-triggers/index.ts"), "utf8");
+  const editor = readFileSync(resolve(__dirname, "../../hooks/useAutomationBuilder.ts"), "utf8");
+
+  it("all'arrivo di un evento: piano, importazione, catena, ripetizioni", () => {
+    for (const pezzo of ["pianoConsente(await leggiPiano(", "await vieneDaImportazione(", "catenaBloccata(enrichedPayload, flow.id)", "ripetizioneEccessiva(String(canonicalEvent)", "saltaPerImportazione(candidate.config_json"]) {
+      expect(motore, pezzo).toContain(pezzo);
+    }
+  });
+
+  it("la catena viaggia con l'iscrizione, anche quando un'automazione ne iscrive un'altra", () => {
+    expect(motore).toContain("_catena: allungaCatena(enrichedPayload, flow.id)");
+    expect(motore).toContain("payload: { ...pPayload, _catena: catenaFinQui }");
+  });
+
+  it("prima di un invio: consenso e tetto per persona, PRIMA di prenotare il posto al minuto e la conferma", () => {
+    const consenso = motore.indexOf("consensoMancante(node.config_json, chi)");
+    const tetto = motore.indexOf("valutaTetto(invii, tetto)");
+    const freno = motore.indexOf('supabase.rpc("freno_invii_prenota"');
+    const conferma = motore.indexOf("claimOperationsApproval(supabase, item.company_id");
+    const esecuzione = motore.indexOf("result = protezioneEsito ? protezioneEsito");
+    expect(consenso).toBeGreaterThan(0);
+    expect(tetto).toBeGreaterThan(consenso);
+    expect(freno).toBeGreaterThan(tetto);
+    expect(conferma).toBeGreaterThan(freno);
+    expect(esecuzione).toBeGreaterThan(conferma);
+    expect(motore).toContain("if (!protezioneEsito && policyDecision.allowed && policyDecision.requiresApproval)");
+  });
+
+  it("i sette controlli a tempo saltano l'arretrato, e la pubblicazione timbra la data di accensione", () => {
+    expect(aTempo.match(/arretratoDaSaltare\(cfg, flow\.config_json/g)).toHaveLength(7);
+    expect(editor).toContain("attivo_dal: new Date().toISOString()");
+  });
+});

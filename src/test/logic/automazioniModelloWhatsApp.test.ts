@@ -65,7 +65,7 @@ describe("variabili del modello compilate dal contatto", () => {
 describe("builder: il passo WhatsApp col modello", () => {
   it("il passo ha il campo del modello, prima del testo", () => {
     const campi = getCatalogItem("invia_whatsapp")!.configSchema.map((f) => f.id);
-    expect(campi).toEqual(["numero", "modello_whatsapp", "messaggio"]);
+    expect(campi).toEqual(["numero", "modello_whatsapp", "messaggio", "solo_con_consenso"]);
     expect(getCatalogItem("invia_whatsapp")!.configSchema[1].type).toBe("whatsapp_template_select");
   });
 

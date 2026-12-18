@@ -18,6 +18,8 @@ import { romaVersoUtc } from "../../../supabase/functions/_shared/appuntamentiPu
 import { pickOpenWaNumber } from "../../../supabase/functions/_shared/openwaPickNumber";
 import { automationEmailDelayMs } from "../../../supabase/functions/_shared/automationEmail";
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../../../supabase/functions/_shared/frenoInvii";
+// Le protezioni vere (piano, importazioni, catene, tetto per persona, consenso): mai sostituite da finte.
+import * as protezioniMotore from "../../../supabase/functions/_shared/automationGuards";
 import { actionConfigErrors, conditionConfigErrors, delayConfigErrors } from "../../../supabase/functions/_shared/automationValidation";
 import { automationWebhookUrl } from "../../../supabase/functions/_shared/automationWebhook";
 import { automationNextContext } from "../../../supabase/functions/_shared/automationNextContext";
@@ -73,7 +75,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     markQueueItem: (...args: any[]) => load("markQueueItem")(...args),
     pauseCommercialEmailReview:(...args:any[])=>load("pauseCommercialEmailReview")(...args),
     failWaitingTransition: (...args: any[]) => load("failWaitingTransition")(...args),
-    canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno, confrontoConOggi, eOperatoreData, ...globals,
+    canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno, confrontoConOggi, eOperatoreData, ...protezioniMotore, ...globals,
   });
   if(name==="executeAction") return (...args:any[])=>{args[4]??={};args[4].id??="authorized-legacy-queue";return loaded(...args)};
   return loaded;
@@ -1391,4 +1393,111 @@ it.each(["off", "simulation", "approval", "stale", "locale", "automatic", "throt
     expect(queued).toContainEqual(expect.objectContaining({status:"pending",last_error:expect.stringContaining("Quota invii Operations OS non verificabile")}));
     expect(pauses).toHaveLength(0);
   }
+});
+
+// ── Protezioni del motore (18/12/2026): simulazioni sul codice vero di process-automation ──
+describe("protezioni del motore: simulazioni sul motore vero", () => {
+  const adessoIso = () => new Date().toISOString();
+  it("un contatto importato non fa partire l'automazione che esclude gli importati; uno inserito a mano sì", async () => {
+    const nuovo = [{ item_id: "contatto_creato", da_importazione: "no" }];
+    expect((await load("handleTrigger")(triggerDb(nuovo), { ...base, payload: { source: "importazione" } })).body.enrolled).toBe(0);
+    expect((await load("handleTrigger")(triggerDb(nuovo), { ...base, payload: { source: "sito_web" } })).body.enrolled).toBe(1);
+  });
+  it("il contatto importato con una fonte sua si riconosce dal registro delle importazioni", async () => {
+    const mock = db(q => {
+      if (q.table === "importazioni_registro_creati") return { data: [{ registro_id: "r" }], error: null };
+      if (q.table === "automation_flows") return { data: [{ id: "flow", version: 1 }], error: null };
+      if (q.table === "automation_nodes") return { data: [{ id: "trigger0", flow_id: "flow", config_json: { item_id: "contatto_creato", da_importazione: "no" } }], error: null };
+      if (q.table === "automation_enrollments") return { data: has(q, "insert") ? { id: "enrollment" } : [], error: null };
+      return { data: [], error: null };
+    });
+    expect((await load("handleTrigger")(mock, { ...base, payload: { source: "fiera" } })).body.enrolled).toBe(0);
+    expect(mock.calls.some(q => has(q, "insert") && q.table === "automation_enrollments")).toBe(false);
+  });
+  it("un'automazione fatta prima della scelta continua a partire anche per gli importati", async () => {
+    expect((await load("handleTrigger")(triggerDb([{ item_id: "contatto_creato" }]), { ...base, payload: { source: "importazione" } })).body.enrolled).toBe(1);
+  });
+  it("l'iscrizione porta con sé la catena, e un evento che ha già attraversato l'automazione non la fa ripartire", async () => {
+    const mock = triggerDb([{ item_id: "contatto_creato" }], [], [{ flow_id: "flow", from_node_id: "trigger0", to_node_id: "passo" }]);
+    await load("handleTrigger")(mock, base);
+    const accodato = mock.calls.find(q => q.table === "automation_queue")!.steps.find(s => s[0] === "insert")![1];
+    expect(accodato.context_json.payload._catena).toEqual(["flow"]);
+    expect((await load("handleTrigger")(triggerDb([{ item_id: "contatto_creato" }]), { ...base, payload: { _catena: ["altra", "flow"] } })).body.enrolled).toBe(0);
+  });
+  it.each([[19, 1], [20, 0]])("%i partenze nell'ultima ora sullo stesso elemento → iscritti: %i", async (partenze, attesi) => {
+    const gia = Array.from({ length: partenze }, () => ({ flow_id: "flow", status: "completed", created_at: adessoIso() }));
+    const mock = triggerDb([{ item_id: "contatto_creato", allow_re_enrollment: true }], gia);
+    expect((await load("handleTrigger")(mock, base)).body.enrolled).toBe(attesi);
+    const avviso = mock.calls.filter(q => q.table === "automation_execution_log" && has(q, "insert")).map(q => q.steps.find(s => s[0] === "insert")![1]);
+    expect(avviso.some((r: any) => /troppe volte/.test(String(r.error_message)))).toBe(attesi === 0);
+  });
+  it.each([
+    ["piano senza Assistenza", { status: "active", subscription_plans: { is_full_plan: false, included_modules: ["orders"] } }, 0],
+    ["piano con Assistenza", { status: "active", subscription_plans: { is_full_plan: false, included_modules: ["tickets"] } }, 1],
+    ["azienda sospesa", { status: "suspended", subscription_plans: { is_full_plan: true, included_modules: [] } }, 0],
+  ])("evento di un ticket, %s", async (_nome, azienda, attesi) => {
+    protezioniMotore.dimenticaPiani();
+    const mock = db(q => {
+      if (q.table === "companies") return { data: azienda, error: null };
+      if (q.table === "automation_flows") return { data: [{ id: "flow", version: 1 }], error: null };
+      if (q.table === "automation_nodes") return { data: [{ id: "trigger0", flow_id: "flow", config_json: { trigger_event: "ticket_created" } }], error: null };
+      if (q.table === "automation_enrollments") return { data: has(q, "insert") ? { id: "enrollment" } : [], error: null };
+      return { data: [], error: null };
+    });
+    expect((await load("handleTrigger")(mock, { ...base, trigger_event: "ticket_created", entity_type: "ticket" })).body.enrolled).toBe(attesi);
+    protezioniMotore.dimenticaPiani();
+  });
+
+  // Un passo di invio in coda, con il contatto e i messaggi già partiti che la prova decide.
+  async function eseguiInvio(passo: Record<string, unknown>, contatto: Record<string, unknown> | null, giaPartiti: number, flusso: Record<string, unknown> = {}) {
+    const item = { id: "queue", current_node_id: "passo", flow_id: "flow", enrollment_id: "enrollment", entity_id: id, entity_type: "contact", company_id: "company", context_json: {} };
+    const mock = db(q => {
+      if (q.table === "freno_invii_prenota") return { data: true, error: null };
+      if (has(q, "update") || has(q, "insert")) return { data: [{ id: "updated" }] };
+      if (q.table === "automation_queue") return { data: [item] };
+      if (q.table === "automation_flows") return { data: has(q, "in") ? [{ id: "flow", status: "published" }] : { config_json: flusso } };
+      if (q.table === "automation_enrollments") return has(q, "order") ? { data: [{ id: "enrollment" }, { id: "altra-automazione" }], error: null } : { data: { status: "active" } };
+      if (q.table === "automation_execution_log") return { data: Array.from({ length: giaPartiti }, () => ({ created_at: adessoIso(), input_json: { config: { item_id: passo.item_id } } })), error: null };
+      if (q.table === "marketing_contacts") return { data: contatto, error: null };
+      if (q.table === "automation_nodes") return { data: { id: "passo", node_type: "action", config_json: passo } };
+      return { data: null };
+    });
+    let eseguiti = 0;
+    await load("processQueue", { automationEmailDelayMs, prendiInCarico: async () => ({ presa: true }),
+      dentroLaFinestra: (date: Date) => date, executeNode: async () => { eseguiti++; return { success: true }; },
+      markQueueItem: async () => {}, queueNextNodes: async () => {} })(mock);
+    const scritture = mock.calls.filter(q => has(q, "update") || has(q, "insert")).map(q => ({ tabella: q.table, riga: q.steps.find(s => s[0] === "update" || s[0] === "insert")![1] }));
+    return { eseguiti, scritture, mock };
+  }
+  it("invio «solo con consenso»: parte per chi l'ha dato, si ferma (senza errore rosso) per chi no", async () => {
+    const passo = { item_id: "invia_whatsapp", solo_con_consenso: true };
+    expect((await eseguiInvio(passo, { marketing_consent: true }, 0)).eseguiti).toBe(1);
+    const senza = await eseguiInvio(passo, { marketing_consent: false }, 0);
+    expect(senza.eseguiti).toBe(0);
+    expect(senza.mock.calls.some(q => q.table === "freno_invii_prenota")).toBe(false);
+    expect(senza.scritture.find(s => s.tabella === "automation_execution_log")?.riga).toMatchObject({ status: "skipped", error_message: expect.stringContaining("consenso") });
+    expect(senza.scritture.find(s => s.tabella === "automation_enrollments")?.riga).toMatchObject({ status: "canceled" });
+  });
+  it("senza la scelta accesa il consenso non viene nemmeno letto", async () => {
+    const esito = await eseguiInvio({ item_id: "invia_whatsapp" }, { marketing_consent: false }, 0);
+    expect(esito.eseguiti).toBe(1);
+    expect(esito.mock.calls.some(q => q.table === "marketing_contacts")).toBe(false);
+  });
+  it("tetto per persona: il sesto WhatsApp del giorno parte, il settimo aspetta e non occupa un posto al minuto", async () => {
+    expect((await eseguiInvio({ item_id: "invia_whatsapp" }, null, 5)).eseguiti).toBe(1);
+    const oltre = await eseguiInvio({ item_id: "invia_whatsapp" }, null, 6);
+    expect(oltre.eseguiti).toBe(0);
+    expect(oltre.mock.calls.some(q => q.table === "freno_invii_prenota")).toBe(false);
+    expect(oltre.scritture.find(s => s.tabella === "automation_execution_log")?.riga).toMatchObject({ status: "skipped", output_json: { rinviato: "tetto_persona", inviati: 6, tetto: 6 } });
+    const rimesso = oltre.scritture.find(s => s.tabella === "automation_queue" && s.riga.status === "pending")!.riga;
+    expect(new Date(rimesso.execute_at).getTime() - Date.now()).toBeGreaterThan(23 * 3600_000);
+    expect(oltre.scritture.some(s => s.tabella === "automation_enrollments" && ["failed", "canceled"].includes(s.riga.status))).toBe(false);
+  });
+  it("il tetto scelto sull'automazione vale al posto di quello generale, e 0 lo toglie", async () => {
+    expect((await eseguiInvio({ item_id: "invia_email" }, null, 2, { tetto_persona_giorno: 2 })).eseguiti).toBe(0);
+    expect((await eseguiInvio({ item_id: "invia_email" }, null, 40, { tetto_persona_giorno: 0 })).eseguiti).toBe(1);
+  });
+  it("una notifica al team non è un messaggio alla persona: nessun tetto", async () => {
+    expect((await eseguiInvio({ item_id: "invia_notifica_inapp" }, null, 50)).eseguiti).toBe(1);
+  });
 });
