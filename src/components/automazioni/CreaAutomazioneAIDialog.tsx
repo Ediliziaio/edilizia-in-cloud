@@ -221,7 +221,7 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
             {tr("Crea automazione con l'AI")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Descrivi cosa deve fare l'automazione. L'AI sceglie trigger e azioni dal catalogo e prepara una bozza che potrai rifinire nel builder.")}
+            {tr("Descrivi cosa deve fare l'automazione. L'AI sceglie da cosa parte e le azioni, e prepara una bozza che potrai rifinire.")}
           </DialogDescription>
         </DialogHeader>
 

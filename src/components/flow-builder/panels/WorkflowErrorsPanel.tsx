@@ -19,7 +19,7 @@ export function WorkflowErrorsPanel({ errors, readinessChecks = [] }: Props) {
   const erroriCount = errors.filter((e) => e.tipo === "errore").length;
   const avvisiCount = errors.filter((e) => e.tipo === "avviso").length;
   const checklist = readinessChecks.length > 0 ? readinessChecks : [
-    { label: t("Trigger configurato"), ok: erroriCount === 0 },
+    { label: t("Partenza scelta"), ok: erroriCount === 0 },
     { label: t("Step operativi presenti"), ok: erroriCount === 0 },
     { label: t("Nessun blocco prima della pubblicazione"), ok: erroriCount === 0 },
   ];

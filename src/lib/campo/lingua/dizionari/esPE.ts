@@ -3,6 +3,12 @@ import es from "./es";
 
 /** Spagnolo peruviano: lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli da cosa parte": "Agregar disparador",
+  "Scegli da cosa parte il flusso": "Agrega el primer disparador",
+  "Aggiungi un'altra partenza": "Agregar disparador paralelo",
+  "Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.": "Agrega un trigger o al menos una acción: el flujo está vacío.",
+  "Aggiungi almeno un'azione dopo la partenza.": "Agrega al menos una acción después del trigger.",
+  "Nessun filtro. Aggiungi una condizione per scegliere in quali casi il flusso parte.": "Ningún filtro configurado. Agrega una condición para filtrar cuándo se activa el trigger.",
   "{n} previsti": "{n} previstos",
   "usati {n}": "usados {n}",
   "Cerca fra i {n} materiali": "Busca entre los {n} materiales",

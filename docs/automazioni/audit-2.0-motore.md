@@ -702,3 +702,7 @@ finestra del flusso, arretrato alla prima accensione) convivono senza doppioni.
 
 **Provato**: i test mirati sulle automazioni, con le simulazioni dei punti 1–6. **Già rosso prima**: `frenoInvii.test.ts` (1).
 **Non provato**: database vero, editor a schermo, un giro intero della coda, build e controllo completo dei tipi.
+
+**Vista a schermo (18/12/2026, Demo Azienda 2, sola lettura)**: elenco, modelli pronti, editor, pannello del passo,
+scelta della partenza, elenco da telefono. I 27 segnali spenti non compaiono. Corretti: la parola trigger in una
+trentina di scritte (ora partenza) e i nomi interni sotto i modelli (cron settimanale, ora Ogni settimana).

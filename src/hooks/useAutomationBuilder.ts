@@ -238,8 +238,8 @@ export function useAutomationBuilder(flowId: string | undefined) {
     const hasPublishableStep = persistableNodes.some(n => PUBLISHABLE_NODE_TYPES.has(n.node_type));
     // Senza trigger il flusso è "ricevente": si pubblica se ha almeno uno step
     // (ci si entra dall'azione "Passa a un'altra automazione").
-    if (!hasTrigger && !hasPublishableStep) errors.push("Aggiungi un trigger o almeno un'azione: il flusso è vuoto.");
-    if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo il trigger.");
+    if (!hasTrigger && !hasPublishableStep) errors.push("Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.");
+    if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo la partenza.");
 
     const incompleteAction = persistableNodes.find(n => {
       if (n.node_type !== "action") return false;
@@ -262,7 +262,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       if (n.node_type === "delay") errors.push(...delayConfigErrors(config));
       if (n.node_type === "trigger") errors.push(...automationTriggerConfigErrors(config));
       const filters = getNodeConfig(n).trigger_filters ?? getNodeConfig(n).filters;
-      for (const message of filterErrors(filters as any)) errors.push(`${n.label || "Trigger"}: ${message}`);
+      for (const message of filterErrors(filters as any)) errors.push(`${n.label || "Partenza"}: ${message}`);
       if (n.node_type !== "action") continue;
       errors.push(...actionConfigErrors(config));
       const actionId = String(config.action_type ?? config.itemId ?? config.item_id ?? "");
@@ -294,7 +294,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       return false;
     }
     if (nodes.length === 0) {
-      toast("Bozza vuota", { description: "Aggiungi almeno un trigger per un flusso completo." });
+      toast("Bozza vuota", { description: "Scegli almeno da cosa parte il flusso." });
     }
     setIsSaving(true);
     saveInFlightRef.current = true;

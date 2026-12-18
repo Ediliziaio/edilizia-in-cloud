@@ -74,8 +74,8 @@ function validateAutomationForPublish(nodes: AutomationNodeRow[] | null | undefi
 
   // Senza trigger il flusso è "ricevente": si pubblica se ha almeno uno step
   // (ci si entra dall'azione "Passa a un'altra automazione").
-  if (!hasTrigger && !hasPublishableStep) errors.push("Aggiungi un trigger o almeno un'azione: il flusso è vuoto.");
-  if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo il trigger.");
+  if (!hasTrigger && !hasPublishableStep) errors.push("Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.");
+  if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo la partenza.");
 
   const incompleteAction = rows.find(n => {
     if (n.node_type !== "action") return false;
@@ -104,7 +104,7 @@ function nomeTrigger(nodo: AutomationNodeRow): string {
   const nome = nodo.label
     ?? (typeof nodo.config_json?.label === "string" ? nodo.config_json.label : null)
     ?? (id ? TRIGGER_MAP[id]?.label : null);
-  return nome?.trim() || "Trigger";
+  return nome?.trim() || "Partenza";
 }
 
 // Cosa fa un'azione, in una parola: [una, più di una]. Le altre azioni prendono

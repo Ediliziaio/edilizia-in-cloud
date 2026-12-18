@@ -630,7 +630,7 @@ function TagActionPanel({
         <p className="text-xs text-green-700 dark:text-green-400">
           {triggerProvidesContact
             ? tr("Agisce sul contatto che attiva il flusso.")
-            : tr("Agisce sul contatto iscritto al flusso dal trigger.")}
+            : tr("Agisce sul contatto che ha fatto partire il flusso.")}
         </p>
       </div>
 
@@ -1517,7 +1517,7 @@ function ConfigField({
           onClick={() => { onChange(AUTO_CONTACT_VAR); setOverrideAutoFill(false); }}
         >
           <RotateCcw className="h-3 w-3" />
-          {tr("Usa contatto dal trigger")}
+          {tr("Usa il contatto che ha fatto partire il flusso")}
         </button>
       )}
 

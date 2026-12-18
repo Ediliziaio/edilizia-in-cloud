@@ -1,3 +1,4 @@
+import { getCatalogItem } from "@/lib/flow-node-catalog";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useLayoutEffect, useRef, useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -284,7 +285,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                   {/* Una riga al posto del riquadro colorato «Trigger / Step: N nodi ·
                       N connessioni»: nodi e connessioni sono parole del builder. */}
                   <p className="truncate text-xs text-muted-foreground">
-                    {tr("Scatta con:")} {template.triggerTipo.replace(/_/g, ' ')} · {nodeCount} {tr("passaggi")}
+                    {tr("Scatta con:")} {tr(getCatalogItem(template.triggerTipo)?.label ?? template.triggerTipo.replace(/_/g, ' '))} · {nodeCount} {tr("passaggi")}
                   </p>
 
                   {/* Niente etichetta della categoria: è già il titolo del gruppo

@@ -163,7 +163,7 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
           </details>
           {scenarioError && <p role="alert" className="text-xs text-destructive">{scenarioError}</p>}
         </div>}
-        {!triggers.length && <p className="text-xs text-muted-foreground">{t("Il flusso non ha trigger: può ricevere iscrizioni da un’altra automazione.")}</p>}
+        {!triggers.length && <p className="text-xs text-muted-foreground">{t("Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.")}</p>}
         {!platform && contacts.length > 1 && !error && (
           <section className="space-y-2">
             <Button type="button" size="sm" variant="outline" aria-expanded={compare}

@@ -261,7 +261,7 @@ export function EnrollContactDialog({
         <div className="space-y-4 pt-1">
           {!triggerEvent && (
             <div className="rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
-              {t("Nessun trigger configurato — il flusso deve avere un trigger per poter iscrivere contatti.")}
+              {t("Nessuna partenza scelta — senza, il flusso non può far entrare contatti.")}
             </div>
           )}
           {triggerEvent&&!manualAllowed&&<p role="status" className="text-xs text-muted-foreground">{t("Questo flusso richiede un evento operativo reale. Non può essere avviato iscrivendo un contatto a mano.")}</p>}

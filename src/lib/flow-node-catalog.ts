@@ -1079,7 +1079,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'whatsapp_ricevuto',
     label: 'Messaggio WhatsApp ricevuto',
-    description: 'Evento di compatibilità WhatsApp dei flussi esistenti, compreso il pool Locale piattaforma. Per distinguere i canali aziendali usa i nuovi trigger Meta o Locale.',
+    description: 'Evento di compatibilità WhatsApp dei flussi esistenti, compreso il pool Locale piattaforma. Per distinguere i canali aziendali usa le nuove partenze Meta o Locale.',
     icon: 'MessageSquare',
     categoria: 'marketing',
     dbEvent: 'INSERT',
