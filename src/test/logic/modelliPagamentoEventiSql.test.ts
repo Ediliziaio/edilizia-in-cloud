@@ -2,6 +2,7 @@
 /**
  * I momenti d'incasso dei modelli di pagamento stanno in due posti: il codice (`rateEventi.ts`) e il database
  * (il vincolo di `payment_plan_template_rows` e l'elenco di `salva_modello_pagamento`). Qui si tengono uguali.
+ * Dal 18/12/2026 la definizione viva è nella migrazione che ha aggiunto importi e momenti del SAL.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -9,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { EVENTI_MODELLO } from "@/lib/orders/modelliPagamento";
 import { EVENTI_RATA } from "@/lib/orders/rateEventi";
 
-const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20281007170000_modelli_pagamento.sql"), "utf8").replace(/--.*$/gm, "");
+const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20291218120000_modelli_pagamento_importi_e_sal.sql"), "utf8").replace(/--.*$/gm, "");
 const elencoTra = (testo: string, inizio: string): string[] => {
   const da = testo.indexOf(inizio) + inizio.length;
   const a = testo.indexOf(")", da);
@@ -18,7 +19,7 @@ const elencoTra = (testo: string, inizio: string): string[] => {
 
 describe("momenti d'incasso dei modelli: codice e database dicono lo stesso", () => {
   it("il vincolo della tabella ammette tutti gli eventi tranne «stato commessa»", () => {
-    const vincolo = elencoTra(sql, "check (trigger_evento in (");
+    const vincolo = elencoTra(sql.replace(/\s+/g, " "), "check (trigger_evento in (");
     expect(vincolo.sort()).toEqual([...EVENTI_MODELLO].sort());
     expect(vincolo).not.toContain("stato_commessa");
   });
