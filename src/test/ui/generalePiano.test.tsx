@@ -248,6 +248,65 @@ describe("la scheda del piano economico", () => {
     expect(screen.getByText(/non ha una voce nel piano/)).toBeVisible();
   });
 
+  it("fatturato e pagato insieme: colonne, nomi nuovi, costi prima dei ricavi", () => {
+    const d = numeri("approvata");
+    const ricavo: RigaReale = { id: "r4", fonte: "fattura", rifId: "i1", orderId: "f1", data: "2026-10-25", tipo: "ricavo", chiave: "ricavi", categoria: null, descrizione: "Fattura 1 · Rossi", importo: 100_000, voceId: "v" };
+    d.piano = calcolaPianoEconomico({
+      oggi: "2026-10-30", generaleId: "G", voci, righe: [...righe, ricavo], incassi: [], figlie: [{ id: "f1", nome: "C-101 · A1", importo: 1_200_000 }],
+      pagamenti: [
+        { rigaId: "r1", fonte: "spesa", tipo: "costo", data: "2026-10-14", importo: 352_000 },
+        { rigaId: "r2", fonte: "oda", tipo: "costo", data: "2026-10-28", importo: 10_000 },
+        { rigaId: "r4", fonte: "fattura", tipo: "ricavo", data: "2026-10-29", importo: 25_000 },
+        { rigaId: "rogito:u9:f9", fonte: "rogito", tipo: "ricavo", data: "2026-10-01", importo: 15_000 },
+      ],
+    });
+    m.numeri = d;
+    disegna(false);
+    apriGruppi();
+    const tabella = screen.getByRole("table");
+    const teste = within(tabella).getAllByRole("columnheader").map((x) => x.textContent?.trim());
+    expect(teste).toEqual(expect.arrayContaining(["Previsto", "Fatturato", "Pagato", "Da pagare", "A finire", "Stima finale", "Differenza sul previsto"]));
+    expect(teste.indexOf("Fatturato")).toBeLessThan(teste.indexOf("Pagato"));
+    expect(teste.indexOf("Da pagare")).toBeLessThan(teste.indexOf("A finire"));
+    expect(screen.queryByText("Reale a oggi")).not.toBeInTheDocument();
+    expect(within(tabella).queryByText("Scostamento")).not.toBeInTheDocument();
+    // Costi: fatturati 396.000, pagati 362.000, da pagare 34.000.
+    const totaleCosti = within(tabella).getByText("Totale costi").closest("tr")!;
+    expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
+    expect(within(totaleCosti).getByText("362.000 €")).toBeVisible();
+    expect(within(totaleCosti).getByText("34.000 €")).toBeVisible();
+    // La differenza porta anche la percentuale sul previsto: +6.000 € su 1.550.000.
+    expect(totaleCosti).toHaveTextContent("+6.000 €+0,4%");
+    // Ricavi: le stesse colonne si leggono Incassato e Da incassare; le caparre hanno la loro riga.
+    const testaRicavi = within(tabella).getByText("Ricavi").closest("tr")!;
+    expect(testaRicavi).toHaveTextContent("Incassato");
+    expect(testaRicavi).toHaveTextContent("Da incassare");
+    expect(within(tabella).getByText("Caparre e acconti di unità non ancora rogitate").closest("tr")).toHaveTextContent("15.000 €");
+    const totaleRicavi = within(tabella).getByText("Totale ricavi").closest("tr")!;
+    expect(within(totaleRicavi).getByText("40.000 €")).toBeVisible();
+    expect(within(totaleRicavi).getByText("75.000 €")).toBeVisible();
+    // Prima i costi, poi i ricavi, poi il margine.
+    const righeTabella = within(tabella).getAllByRole("row").map((x) => x.textContent ?? "");
+    const posto = (testo: string) => righeTabella.findIndex((x) => x.includes(testo));
+    expect(posto("Totale costi")).toBeLessThan(posto("Totale ricavi"));
+    expect(posto("Totale ricavi")).toBeLessThan(posto("Margine"));
+    // In testa: le scritte piccole dicono fatturato e pagato; i costi vengono prima dei ricavi.
+    const indicatori = screen.getByLabelText("Indicatori del piano economico");
+    expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("Fatturati 396.000 € · pagati 362.000 €");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("Fatturati 100.000 € · incassati 40.000 €");
+    const caselle = indicatori.textContent ?? "";
+    expect(caselle.indexOf("Costi finali stimati")).toBeLessThan(caselle.indexOf("Ricavi stimati"));
+  });
+
+  it("se il pagato non arriva le sue colonne restano con la lineetta, il fatturato no", () => {
+    m.numeri = numeri("approvata");
+    disegna(false);
+    const totaleCosti = within(screen.getByRole("table")).getByText("Totale costi").closest("tr")!;
+    expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
+    expect(totaleCosti).not.toHaveTextContent("pagati");
+    expect(within(screen.getByLabelText("Indicatori del piano economico")).getByText("Costi finali stimati").parentElement).toHaveTextContent("Fatturati 396.000 €");
+  });
+
   it("una voce a zero confermato non segnala un mese mancante quando non ha movimenti o residui", () => {
     const d = numeri("approvata");
     d.voci = [...d.voci, voce({ id: "zero", descrizione: "Voce a zero confermato", importo: 0, mese: null })];

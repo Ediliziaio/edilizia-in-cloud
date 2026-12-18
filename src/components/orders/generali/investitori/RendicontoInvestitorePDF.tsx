@@ -146,7 +146,7 @@ function PianoEconomico({ piano, versione }: { piano: NonNullable<DatiRendiconto
           <Text key={j} style={{ fontSize: 8, fontFamily: "Helvetica-Bold", color: j === 4 ? C.orange : C.white, width: LARGHEZZE_PIANO[j], textAlign: j > 0 ? "right" : "left", paddingRight: j > 0 ? 4 : 0 }}>{v}</Text>
         ))}
       </View>
-      <Text style={s.nota}>Importi al netto dell'IVA. Reale: quanto già registrato. A finire: quanto resta da spendere o incassare secondo il piano. Stima finale = reale + a finire.</Text>
+      <Text style={s.nota}>Importi al netto dell'IVA. Fatturato: quanto già registrato. A finire: quanto resta da spendere o incassare secondo il piano. Stima finale = fatturato + a finire.</Text>
     </View>
   );
 }

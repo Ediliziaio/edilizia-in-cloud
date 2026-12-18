@@ -9,7 +9,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { formatCurrency } from "@/lib/formatters";
 import { categorieFiltro, totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
-import type { RigaConfronto, RigaReale, TotaliColonne } from "@/lib/orders/generali/pianoConti";
+import { daPagareDi, type RigaConfronto, type RigaReale, type TotaliColonne } from "@/lib/orders/generali/pianoConti";
 import { cercaNellOperazione } from "@/lib/orders/generali/registroOperazione";
 import { cn } from "@/lib/utils";
 import type { PropsScheda } from "../tipiScheda";
@@ -37,6 +37,8 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
   const { confronto } = piano;
   const vedeCosti = riepilogo.permessi.costi && n.reale?.permessi.costi !== false;
   const realeCompleto = n.reale?.permessi.costi !== false && n.reale?.permessi.importi !== false;
+  const vedeImporti = riepilogo.permessi.importi && n.reale?.permessi.importi !== false;
+  const pagatoNoto = piano.pagatoNoto !== false;
   const parziale = piano.budgetCompleto === false;
   const vista = parametri.get("vista-piano");
   const categorie = categorieFiltro(parametri.get("categorie-costo"));
@@ -85,14 +87,19 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
             {t("Voci di costo")} <ArrowDown className="size-3.5" aria-hidden="true" />
           </Button>
         </div>
-        <ValoriPiano valori={confronto.totali.costi} />
-        {!piano.chiusa && <dl className="mt-2 border-t pt-1"><Valore titolo={t("Da sostenere")} cifra={confronto.totali.costi.aFinire} /></dl>}
+        <ValoriPiano valori={confronto.totali.costi} pagatoNoto={pagatoNoto} />
+        {!piano.chiusa && <dl className="mt-2 border-t pt-1"><Valore titolo={t("A finire")} cifra={confronto.totali.costi.aFinire} /></dl>}
+      </div>}
+      {/* Costi, poi ricavi, poi margine: l'ordine della tabella grande (18/12/2026). */}
+      {vedeImporti && <div className="generale-panel min-w-0 p-3">
+        <h3 className="mb-1 text-sm font-semibold">{t("Ricavi")}</h3>
+        <ValoriPiano valori={confronto.totali.ricavi} ricavi pagatoNoto={pagatoNoto} />
       </div>}
       <div className="generale-panel min-w-0 border-blue-200 p-3 dark:border-blue-900">
         <h3 className="mb-1 text-sm font-semibold">{t("Margine")}</h3>
         <ValoriPiano valori={confronto.totali.margine} margine realeDisponibile={realeCompleto} />
         {!parziale && realeCompleto && !piano.chiusa && <dl className="mt-2 border-t pt-1">
-          <Valore titolo={t("Scostamento dal previsto")} cifra={confronto.totali.margine.scostamento} delta />
+          <Valore titolo={t("Differenza sul previsto")} cifra={confronto.totali.margine.scostamento} delta />
         </dl>}
       </div>
     </section>
@@ -128,12 +135,12 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
             onChange={e => scriviParametro("piano-cerca-costi", e.target.value)} />
         </div>
       </div>
-      <VociCostoMobile righe={righe} ricerca={cerca.trim()} />
+      <VociCostoMobile righe={righe} ricerca={cerca.trim()} pagatoNoto={pagatoNoto} />
     </section>}
   </div></AccessoCassa>;
 }
 
-function VociCostoMobile({ righe, ricerca }: { righe: RigaConfronto[]; ricerca: string }) {
+function VociCostoMobile({ righe, ricerca, pagatoNoto }: { righe: RigaConfronto[]; ricerca: string; pagatoNoto: boolean }) {
   const t = useT();
   const gruppi = gruppiPerCategoria(righe).map(({ categoria, righe }) => {
     const nome = nomeCategoria(categoria);
@@ -149,11 +156,12 @@ function VociCostoMobile({ righe, ricerca }: { righe: RigaConfronto[]; ricerca: 
     {ricerca ? <p role="status" className="px-3 py-1.5 text-xs text-muted-foreground">
       {numero === 0 ? t("Nessuna voce trovata.") : t(numero === 1 ? "{n} voce trovata" : "{n} voci trovate", { n: numero })}
     </p> : !numero && <p className="p-3 text-sm text-muted-foreground">{t("Nessun costo per questa selezione.")}</p>}
-    {gruppi.map(({ categoria, ...gruppo }) => <CategoriaCostoMobile key={`${categoria}:${ricerca}`} {...gruppo} ricercaAttiva={!!ricerca} />)}
+    {gruppi.map(({ categoria, ...gruppo }) => <CategoriaCostoMobile key={`${categoria}:${ricerca}`} {...gruppo} ricercaAttiva={!!ricerca} pagatoNoto={pagatoNoto} />)}
   </div>;
 }
 
-function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaAttiva }: {
+function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaAttiva, pagatoNoto }: {
+  pagatoNoto: boolean;
   nome: string;
   voci: { riga: RigaConfronto; movimenti: RigaReale[] }[];
   totale: TotaliColonne;
@@ -170,11 +178,11 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
       <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
     </summary>
     {aperta && <div className="border-t bg-muted/20 p-3">
-      {riepilogaCategoria && <ValoriPiano valori={totale} />}
+      {riepilogaCategoria && <ValoriPiano valori={totale} pagatoNoto={pagatoNoto} />}
       <ul aria-label={t("Voci di {nome}", { nome: t(nome) })} className={cn("space-y-2", riepilogaCategoria && "mt-2")}>
         {voci.slice(0, limite).map(({ riga, movimenti }) => <li key={riga.chiave} className="space-y-1 rounded-md border bg-card px-2.5 py-1.5">
           <p className="break-words text-sm font-medium">{riga.etichetta}</p>
-          <ValoriPiano valori={riga} />
+          <ValoriPiano valori={riga} pagatoNoto={pagatoNoto} />
           {movimenti.length > 0 && <MovimentiCostoMobile movimenti={movimenti} filtrati={movimenti.length !== riga.righe.length} />}
         </li>)}
       </ul>
@@ -199,6 +207,11 @@ function MovimentiCostoMobile({ movimenti, filtrati }: { movimenti: RigaReale[];
           <span className="break-words">{m.descrizione}</span>
           <span className="font-medium tabular-nums">{formatCurrency(m.importo)}</span>
           {m.data && <time dateTime={m.data} className="text-muted-foreground">{dataBreve(m.data)}</time>}
+          {m.pagato !== undefined && <span className="col-start-2 text-right text-muted-foreground">
+            {daPagareDi(m.importo, m.pagato) < 0.005
+              ? t("Pagato")
+              : t("Da pagare {importo}", { importo: formatCurrency(daPagareDi(m.importo, m.pagato)) })}
+          </span>}
         </li>)}
       </ul>
       {movimenti.length > limite && <Button type="button" size="sm" variant="outline" className="my-1 h-10"
@@ -207,15 +220,20 @@ function MovimentiCostoMobile({ movimenti, filtrati }: { movimenti: RigaReale[];
   </details>;
 }
 
-function ValoriPiano({ valori, margine = false, realeDisponibile = true }: {
-  valori: Pick<TotaliColonne, "previsto" | "reale" | "stima">;
+function ValoriPiano({ valori, margine = false, ricavi = false, realeDisponibile = true, pagatoNoto = true }: {
+  valori: Pick<TotaliColonne, "previsto" | "reale" | "stima" | "pagato" | "daPagare">;
   margine?: boolean;
+  /** Sui ricavi il pagato si legge «Incassato» e il da pagare «Da incassare». */
+  ricavi?: boolean;
   realeDisponibile?: boolean;
+  pagatoNoto?: boolean;
 }) {
   const t = useT();
   return <dl className="divide-y">
     <Valore titolo={t("Previsto")} cifra={valori.previsto} />
-    <Valore titolo={margine ? t("A oggi") : t("Registrato")} cifra={realeDisponibile ? valori.reale : null} />
+    <Valore titolo={margine ? t("A oggi") : t("Fatturato")} cifra={realeDisponibile ? valori.reale : null} />
+    {!margine && <Valore titolo={ricavi ? t("Incassato") : t("Pagato")} cifra={realeDisponibile && pagatoNoto ? valori.pagato : null} />}
+    {!margine && <Valore titolo={ricavi ? t("Da incassare") : t("Da pagare")} cifra={realeDisponibile && pagatoNoto ? valori.daPagare : null} />}
     <Valore titolo={t("Stima finale")} cifra={realeDisponibile ? valori.stima : null} principale />
   </dl>;
 }

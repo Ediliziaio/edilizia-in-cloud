@@ -4,7 +4,7 @@
 // commessa_generale_piano_reale e, se il modulo Unità c'è già, unita_immobiliari.
 import { prezzoCorrente } from "./unita";
 import { isCategoriaPiano, type TipoVoce } from "@/lib/orders/generali/pianoCategorie";
-import type { DatiUnita, Incasso, RigaReale, ScadenzaIncassoPiano, VocePiano } from "@/lib/orders/generali/pianoConti";
+import type { DatiUnita, Incasso, PagamentoRiga, RigaReale, ScadenzaIncassoPiano, VocePiano } from "@/lib/orders/generali/pianoConti";
 import { closed as scadenzaChiusa } from "@/lib/finance/forecastLedger";
 import { MOVIMENTO_PREVISTO } from "./movimentiFonti";
 
@@ -138,6 +138,20 @@ export function leggiReale(data: unknown): RealePiano {
       .filter((r) => testo(r.chiave) && testo(r.etichetta))
       .map((r) => ({ chiave: r.chiave as string, etichetta: r.etichetta as string })),
   };
+}
+
+/** La risposta di `commessa_generale_piano_pagato`: quanto è pagato di ogni riga del reale. */
+export function leggiPagamenti(data: unknown): PagamentoRiga[] {
+  const d = (data && typeof data === "object" ? data : {}) as Riga;
+  return righe(d.pagamenti)
+    .filter((r) => testo(r.riga_id) && tipoVoce(r.tipo) && numero(r.importo) !== null)
+    .map((r) => ({
+      rigaId: r.riga_id as string,
+      fonte: testo(r.fonte) ?? "",
+      tipo: tipoVoce(r.tipo)!,
+      data: testo(r.data),
+      importo: numero(r.importo)!,
+    }));
 }
 
 export interface FatturaConScadenza {

@@ -346,7 +346,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     v.stato === "bozza"
       ? n.approvata
         ? tr("Stai rivedendo il piano: la versione {numero} approvata resta il riferimento finché non approvi questa.", { numero: n.approvata.numero })
-        : tr("In bozza puoi modificare le voci con la matita. Il reale deriva dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
+        : tr("In bozza puoi modificare le voci con la matita. Fatturato e pagato derivano dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
       : v.stato === "approvata"
         ? tr("Approvata: il previsto è bloccato. Puoi aggiornare l'a finire; per cambiare il previsto apri una nuova revisione.")
         : tr("Versione superata: si guarda soltanto.");
@@ -499,20 +499,28 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         {vista === "voci" && <>
           <section className="generale-indicators" aria-label={tr("Indicatori del piano economico")}>
             <Numero
-              etichetta={tr("Ricavi stimati")}
-              valore={riepilogo.permessi.importi ? euro(piano.confronto.totali.ricavi.stima) : tr("Riservato")}
-              nota={riepilogo.permessi.importi ? [tr("Imponibile"), tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) })].join(" · ") : undefined}
-            />
-            <Numero
               etichetta={tr("Costi finali stimati")}
               provvisorio={incompleto}
               valore={riepilogo.permessi.costi ? euro(piano.confronto.totali.costi.stima) : tr("Riservato")}
               nota={riepilogo.permessi.costi ? <>
                 {/* Il conto che prima stava in «Dal budget alla stima finale» (07/12/2026). */}
-                {tr("Registrati {reale} + a finire {aFinire}", { reale: euro(piano.confronto.totali.costi.reale), aFinire: euro(piano.confronto.totali.costi.aFinire) })}
+                {piano.pagatoNoto !== false
+                  ? tr("Fatturati {fatturato} · pagati {pagato}", { fatturato: euro(piano.confronto.totali.costi.reale), pagato: euro(piano.confronto.totali.costi.pagato) })
+                  : tr("Fatturati {importo}", { importo: euro(piano.confronto.totali.costi.reale) })}
+                <span aria-hidden="true"> · </span>{tr("a finire {importo}", { importo: euro(piano.confronto.totali.costi.aFinire) })}
                 <span aria-hidden="true"> · </span>{tr("budget {importo}", { importo: euro(piano.confronto.totali.costi.previsto) })}
                 {incompleto && <> <span aria-hidden="true">·</span> {tr(daStimare === 1 ? "{n} voce da stimare" : "{n} voci da stimare", { n: daStimare })}</>}
               </> : undefined}
+            />
+            <Numero
+              etichetta={tr("Ricavi stimati")}
+              valore={riepilogo.permessi.importi ? euro(piano.confronto.totali.ricavi.stima) : tr("Riservato")}
+              nota={riepilogo.permessi.importi ? [
+                piano.pagatoNoto !== false
+                  ? tr("Fatturati {fatturato} · incassati {pagato}", { fatturato: euro(piano.confronto.totali.ricavi.reale), pagato: euro(piano.confronto.totali.ricavi.pagato) })
+                  : tr("Fatturati {importo}", { importo: euro(piano.confronto.totali.ricavi.reale) }),
+                tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) }),
+              ].join(" · ") : undefined}
             />
             <Numero
               etichetta={tr("Margine stimato a fine lavori")}
@@ -566,10 +574,10 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             (!n.reale.permessi.costi || !n.reale.permessi.importi))) && (
           <section aria-label={tr("Cosa manca")} className="space-y-1.5">
             {n.reale && !n.reale.permessi.costi && (
-              <Avviso testo={tr("Non hai il permesso di vedere i costi: la colonna «Reale a oggi» dei costi resta vuota.")} />
+              <Avviso testo={tr("Non hai il permesso di vedere i costi: le colonne «Fatturato» e «Pagato» dei costi restano vuote.")} />
             )}
             {n.reale && !n.reale.permessi.importi && (
-              <Avviso testo={tr("Non hai il permesso di vedere gli importi delle commesse: le fatture emesse non compaiono nel reale.")} />
+              <Avviso testo={tr("Non hai il permesso di vedere gli importi delle commesse: le fatture emesse non compaiono nel fatturato.")} />
             )}
             {avvisiSenzaBudget.map((a) => (
               <Avviso key={a} testo={a} />
@@ -698,7 +706,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             onApriRighe={apriRighe}
           />
           <p className="mt-2 text-xs text-muted-foreground">
-            {tr("Importi al netto dell'IVA; l'IVA che non recuperi va nella voce «IVA non detraibile». Il reale viene dalle commesse dentro la generale e dalle spese portate sulla generale: consuntivo, ordini d'acquisto, fatture ricevute, fatture emesse. Caparre e acconti delle unità sono incassi: diventano ricavo con la fattura o con il rogito.")}
+            {tr("Importi al netto dell'IVA; l'IVA che non recuperi va nella voce «IVA non detraibile». Il fatturato viene dalle commesse dentro la generale e dalle spese portate sulla generale: consuntivo, ordini d'acquisto, fatture ricevute, fatture emesse. Caparre e acconti delle unità sono incassi: diventano ricavo con la fattura o con il rogito.")}
           </p>
           <StoricoBusinessPlan generaleId={g.id} versioneId={v.id} />
         </TabsContent>

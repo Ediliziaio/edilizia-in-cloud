@@ -144,7 +144,7 @@ export async function creaExcelDossier(d: DatiDossier): Promise<ArrayBuffer> {
 
   if (d.piano) {
     const ws = foglio("Piano economico");
-    const col: Colonna[] = [{ titolo: "Voce", larghezza: 34 }, ...["Previsto", "Reale", "A finire", "Stima finale", "Scostamento"].map((t) => ({ titolo: t, formato: "euro" as const }))];
+    const col: Colonna[] = [{ titolo: "Voce", larghezza: 34 }, ...["Previsto", "Fatturato", "A finire", "Stima finale", "Differenza sul previsto"].map((t) => ({ titolo: t, formato: "euro" as const }))];
     const righe = (x: RigaPianoDossier[]) => x.map((r) => [r.etichetta, r.previsto, r.reale, r.aFinire, r.stima, r.scostamento]);
     const tot = (nome: string, t: TotaliColonne) => [nome, t.previsto, t.reale, t.aFinire, t.stima, t.scostamento];
     if (d.piano.versione) ws.getCell("A3").value = d.piano.versione;

@@ -17,9 +17,9 @@ import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { useVariantiGenerale } from "@/hooks/useGeneraleVarianti";
 import { moduliDelModello } from "@/lib/orders/generali/moduli";
 import { variantiPerPiano } from "@/lib/orders/generali/varianti";
-import { calcolaPianoEconomico, type DatiUnita, type PianoCalcolato, type Scenario, type VocePiano } from "@/lib/orders/generali/pianoConti";
+import { calcolaPianoEconomico, type DatiUnita, type PagamentoRiga, type PianoCalcolato, type Scenario, type VocePiano } from "@/lib/orders/generali/pianoConti";
 import {
-  dataDaMese, leggiFotografie, leggiReale, leggiScadenzeIncasso, leggiUnita, leggiVersioni, leggiVoci,
+  dataDaMese, leggiFotografie, leggiPagamenti, leggiReale, leggiScadenzeIncasso, leggiUnita, leggiVersioni, leggiVoci,
   type FatturaConScadenza, type FotografiaPiano, type RataIncassoPiano, type RealePiano, type VersionePiano,
 } from "@/lib/orders/generali/pianoLettura";
 
@@ -32,6 +32,7 @@ export const chiaviPiano = {
   voci: (versioneId: string | null | undefined) => ["generale-piano-voci", versioneId] as const,
   reale: (generaleId: string | undefined, versioneId: string | null | undefined) => ["generale-piano-reale", generaleId, versioneId] as const,
   realeTutti: (generaleId: string | undefined) => ["generale-piano-reale", generaleId] as const,
+  pagato: (generaleId: string | undefined) => ["generale-piano-pagato", generaleId] as const,
   unita: (generaleId: string | undefined) => ["generale-piano-unita", generaleId] as const,
   fotografie: (generaleId: string | undefined) => ["generale-piano-fotografie", generaleId] as const,
 };
@@ -95,6 +96,24 @@ export function useRealePiano(generaleId: string | undefined, versioneId: string
       const { data, error } = await db.rpc("commessa_generale_piano_reale", { p_generale_id: generaleId, p_versione_id: versioneId ?? null });
       if (error) throw error;
       return leggiReale(data);
+    },
+  });
+}
+
+/**
+ * Quanto è pagato (costi) o incassato (ricavi) di ogni riga del reale. Se la lettura non riesce
+ * il piano resta in piedi col solo fatturato: le colonne del pagato mostrano «—».
+ */
+export function usePagatoPiano(generaleId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: chiaviPiano.pagato(generaleId),
+    enabled: !!generaleId && enabled,
+    staleTime: 60_000,
+    meta: { silent: true },
+    queryFn: async (): Promise<PagamentoRiga[]> => {
+      const { data, error } = await db.rpc("commessa_generale_piano_pagato", { p_generale_id: generaleId });
+      if (error) throw error;
+      return leggiPagamenti(data);
     },
   });
 }
@@ -219,6 +238,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   const voci = useVociPiano(inVista?.id);
   const approvate = useVociPiano(confrontaCon && confrontaCon.id !== inVista?.id ? confrontaCon.id : null);
   const reale = useRealePiano(generaleId, inVista?.id ?? null, attivo && versioni.isSuccess);
+  const pagato = usePagatoPiano(generaleId, attivo && versioni.isSuccess);
   const scadenze = useScadenzeIncassoPiano(effectiveCompany?.id, reale.data, attivo);
   const vive = useMemo(() => (riepilogo?.figlie ?? []).filter(f => !f.divisa), [riepilogo]);
   const figlieIds = useMemo(() => vive.map(f => f.id), [vive]);
@@ -239,6 +259,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
       voci: voci.data,
       approvate: approvateVoci,
       righe: reale.data.righe,
+      pagamenti: Array.isArray(pagato.data) ? pagato.data : null,
       incassi: reale.data.incassi,
       scadenzeIncasso: scadenze.data,
       immobiliare: conUnita,
@@ -249,7 +270,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
       varianti: conUnita ? variantiPerPiano(varianti.data) : null,
       chiusa: operazioneChiusa(riepilogo),
     });
-  }, [vive, datiInAttesa, datiInErrore, riepilogo, inVista, confrontaCon, voci.data, approvate.data, reale.data, scadenze.data, unita.data, criterio.data, opzioni.scenario, conUnita, varianti.data]);
+  }, [vive, datiInAttesa, datiInErrore, riepilogo, inVista, confrontaCon, voci.data, approvate.data, reale.data, pagato.data, scadenze.data, unita.data, criterio.data, opzioni.scenario, conUnita, varianti.data]);
 
   return {
     salvaRiparto: async (criteri: NonNullable<VersionePiano["criteri"]>) => {
@@ -263,6 +284,8 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
     voci: Array.isArray(voci.data) ? voci.data : [],
     reale: reale.data ?? null,
     unita: unita.data ?? null,
+    pagatoCaricamento: pagato.isLoading,
+    pagatoErrore: pagato.isError,
     scadenzeCaricamento: scadenze.isLoading,
     scadenzeErrore: scadenze.isError,
     rileggiScadenze: scadenze.refetch,
@@ -275,6 +298,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
       void versioni.refetch();
       void voci.refetch();
       void reale.refetch();
+      void pagato.refetch();
       if (varianti.isError) void varianti.refetch();
       if (unita.isError) void unita.refetch();
       if (approvate.isError) void approvate.refetch();
@@ -290,7 +314,10 @@ function useInvalidaPiano(generaleId: string) {
   return {
     versioni: () => qc.invalidateQueries({ queryKey: chiaviPiano.versioni(generaleId) }),
     voci: (versioneId: string | null) => qc.invalidateQueries({ queryKey: chiaviPiano.voci(versioneId) }),
-    reale: () => qc.invalidateQueries({ queryKey: chiaviPiano.realeTutti(generaleId) }),
+    reale: () => {
+      void qc.invalidateQueries({ queryKey: chiaviPiano.pagato(generaleId) });
+      return qc.invalidateQueries({ queryKey: chiaviPiano.realeTutti(generaleId) });
+    },
     fotografie: () => qc.invalidateQueries({ queryKey: chiaviPiano.fotografie(generaleId) }),
   };
 }
