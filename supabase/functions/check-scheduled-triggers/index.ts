@@ -104,6 +104,10 @@ function scheduledRomeDate(days = 0, now = new Date()): string {
   return day.toISOString().slice(0, 10);
 }
 
+// Quanto indietro guardano «fattura scaduta» e «ordine in ritardo» quando il flusso non dice
+// niente: un ritardo più vecchio è pregresso da guardare a mano, non un avviso automatico.
+const PREGRESSO_MAX_GIORNI = 60;
+
 // OS360 catalogue (07/12/2026): lower bound of the periodic checks. finestra_giorni (node) and
 // operations_attivo_dal (flow, stamped on publish): a delay counts only if it started from
 // activation onwards and within the last N days. Without either, unchanged behaviour.
@@ -443,12 +447,19 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             const giorniTolleranza = integerSetting(cfg.giorni_tolleranza, 1);
             const cutoffStr = scheduledRomeDate(-giorniTolleranza);
 
+            // Limite di data (18/12/2026): senza, alla prima attivazione partiva un avviso per ogni
+            // ordine in ritardo da sempre. Vale finestra_giorni o la data di attivazione del flusso;
+            // in mancanza di entrambe, gli ultimi PREGRESSO_MAX_GIORNI giorni.
+            const dalOrdini = periodicLowerBound(cfg, flow.config_json, giorniTolleranza)
+              ?? scheduledRomeDate(-(giorniTolleranza + PREGRESSO_MAX_GIORNI));
+
             const { data: overdueOrders, error: overdueError } = await supabase
               .from("orders")
               .select("id, description, order_code, status, customer_id, expected_date")
               .eq("company_id", flow.company_id)
               .not("expected_date", "is", null)
-              .lt("expected_date", cutoffStr);
+              .lt("expected_date", cutoffStr)
+              .gte("expected_date", dalOrdini);
             if (overdueError) throw overdueError;
 
             for (const order of overdueOrders || []) {
@@ -538,6 +549,10 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             // fattura_scaduta: fattura non pagata oltre N giorni dalla scadenza.
             const giorni = integerSetting(cfg.giorni_dopo_scadenza, 3);
             const cutoffStr = scheduledRomeDate(-giorni);
+            // Limite di data (18/12/2026): senza, un flusso appena attivato sollecitava ogni
+            // fattura scaduta da sempre (centinaia, anche di anni prima). Stessa regola di sopra.
+            const dalFatture = periodicLowerBound(cfg, flow.config_json, giorni)
+              ?? scheduledRomeDate(-(giorni + PREGRESSO_MAX_GIORNI));
 
             const { data: overdue, error: overdueError } = await supabase
               .from("invoices")
@@ -545,7 +560,8 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
               .is("deleted_at", null)
               .eq("company_id", flow.company_id)
               .not("due_date", "is", null)
-              .lte("due_date", cutoffStr);
+              .lte("due_date", cutoffStr)
+              .gte("due_date", dalFatture);
             if (overdueError) throw overdueError;
 
             for (const inv of overdue || []) {
