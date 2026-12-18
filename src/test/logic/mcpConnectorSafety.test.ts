@@ -1485,7 +1485,7 @@ describe("connector connection labels", () => {
     expect(statoCollegamentoAi("chatgpt", [{ ...grant, last_used_at: "2000-01-01" }], []).status).toBe("warning");
   });
   it("counts a used Claude key as a working connection and names a never-used one", () => {
-    const chiave = { name: "Assistente AI (operativo)", is_active: true, expires_at: null, last_used_at: null as string | null };
+    const chiave = { name: "Assistente AI (operativo)", is_active: true, expires_at: null as string | null, last_used_at: null as string | null };
     const mai = statoCollegamentoAi("claude", [], [chiave]);
     expect(mai.status).toBe("warning");
     expect(mai.detail).toContain("Chiave mai usata");
