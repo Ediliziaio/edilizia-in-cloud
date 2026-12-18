@@ -177,7 +177,8 @@ Legenda delle fonti:
   - 7 prove della logica (trimestre e anno prima, non calcolabile, fasce, copertura, ordine delle criticità, niente criticità da dati non letti);
   - 3 prove della pagina (proposte e salvataggio con gli argomenti esatti, consegna alla revisione e motivo obbligatorio, lettore e funzioni assenti);
   - anteprima con dati inventati su computer (salvataggio e consegna) e telefono (375 px, nessuno scorrimento laterale).
-- Da verificare: le funzioni vere dopo l'applicazione; la stampa vera su A4 (provata solo la pagina a schermo).
+- Da verificare: le funzioni vere dopo l'applicazione.
+- Stampa su A4 (18/12): provata attivando le regole `@media print` nell'anteprima, alla larghezza utile del foglio (190 mm). L'intestazione del report (studio, azienda, periodo, data di lettura) spariva: la regola globale di `src/index.css` nasconde ogni `<header>`. Ora ha `print:!flex`, e la guardia `src/test/logic/studioStampa.test.ts` pretende che ogni `header`, `aside` e `nav` dello studio dica cosa fare in stampa. Il report sta su un foglio, senza scorrimento laterale. Nella revisione e negli altri elenchi la fila dei gruppi stampa solo il gruppo scelto, come titolo.
 - Non fatto: la condivisione dentro l'app con l'impresa. Servono una pagina nel gestionale del cliente che mostri il report consegnato e il controllo dei diritti di chi lo apre (titolare o chi ha i permessi su contabilità). Oggi lo studio lo stampa o lo salva in PDF e lo manda lui.
 
 ### Team: carico, sostituzioni, passaggio del lavoro (17/12, seguito)
@@ -210,9 +211,13 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
   - 4 prove della sezione (carico e sostituzione, passaggio con gli argomenti esatti e pulsante spento finché non si sceglie, disattivazione verso «nessuno», creazione della sostituzione, collaboratore senza comandi, funzioni assenti);
   - le 122 prove dello studio esistenti, tutte verdi;
   - anteprima con dati inventati su computer (passaggio da Marco a Luca: 2 clienti, 1 attività, 1 controllo) e telefono (375 px, nessuno scorrimento laterale).
-- Da verificare dopo l'applicazione:
-  - le funzioni vere;
-  - che un collaboratore sospeso non entri più. Dipende dal difetto noto di `user_can_read_accountant_company`, che non riguarda lo studio ma le deleghe: la sospensione del membro è controllata da `studio_ruolo`, che accetta solo i membri attivi.
+- Collega sospeso (18/12):
+  - provato sull'SQL vero in un database isolato (`src/test/security/studioTeamSostituzioni.test.ts`, 10 prove). Dopo «Disattiva», ogni funzione dello studio gli risponde «Accesso negato», lui sparisce dal team, il suo lavoro aperto passa all'altro e le sue sostituzioni si chiudono;
+  - in produzione, letto senza modificare niente: `user_can_read_accountant_company` e `is_accountant_firm_member` accettano solo membri `active`, e nessuna regola o funzione legge `accountant_firm_members` senza guardare lo stato;
+  - nel browser, `useAccountantFirm` e `AuthContext` cercano solo membri attivi: chi è sospeso non trova più lo studio.
+  Il difetto noto di `user_can_read_accountant_company` riguarda le deleghe dell'azienda (invitate o sospese), non i membri dello studio.
+- Stampa del team: comandi e modulo d'invito non escono sul foglio; resta l'elenco con carico e sostituzioni.
+- Da verificare dopo l'applicazione: le funzioni vere.
 
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);

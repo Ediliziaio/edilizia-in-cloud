@@ -114,7 +114,7 @@ export function StudioSidebar({ firm, conti, onEsci }: { firm: AccountantFirmRow
         <SceltaCliente firm={firm} stretto={stretto} />
       </div>
       <SidebarContent>
-        <nav aria-label="Menu dello studio" className="flex flex-col gap-1">
+        <nav aria-label="Menu dello studio" className="flex flex-col gap-1 print:hidden">
           <SidebarGroup className="py-2"><SidebarGroupContent>{voci(VOCI_IN_ALTO)}</SidebarGroupContent></SidebarGroup>
           <div className="mx-4 mb-1 border-t border-sidebar-border/60" />
           {AREE_STUDIO.map((area) => {

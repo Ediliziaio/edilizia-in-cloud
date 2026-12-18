@@ -54,7 +54,7 @@ const FUNZIONI = ["cantieri_avanzati", "contabilita_fiscale", "documenti", "fatt
 const AZIENDA_APERTA: Record<string, unknown[]> = {
   companies: [{ id: "az-0", contabilita_generale_attiva: true }],
   accountant_firm_members: [["demo", "owner"], ["c2", "collaborator"], ["c3", "viewer"], ["c4", "collaborator"]].map(([user_id, role]) => ({ id: `m-${user_id}`, firm_id: "studio", user_id, role, status: "active" })),
-  profiles: [["demo", "Giulia", "Conti"], ["c2", "Marco", "Testa"], ["c3", "Sara", "Lettrice"]].map(([id, first_name, last_name]) => ({ id, first_name, last_name, email: `${first_name.toLowerCase()}@esempio.test` })),
+  profiles: [["demo", "Giulia", "Conti"], ["c2", "Marco", "Testa"], ["c3", "Sara", "Lettrice"], ["c4", "Luca", "Ferri"]].map(([id, first_name, last_name]) => ({ id, first_name, last_name, email: `${first_name.toLowerCase()}@esempio.test` })),
   accountant_company_access: [{ access_mode: "approval_required" }],
 };
 

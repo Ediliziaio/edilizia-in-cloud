@@ -325,7 +325,7 @@ export default function AccountantClients() {
               })}
             </ul>
           )}
-          {pagine > 1 && <nav aria-label="Pagine dell'elenco" className="flex items-center justify-between gap-2 border-t px-3 py-2 text-sm sm:px-4">
+          {pagine > 1 && <nav aria-label="Pagine dell'elenco" className="flex items-center print:hidden justify-between gap-2 border-t px-3 py-2 text-sm sm:px-4">
             <Button size="sm" variant="ghost" disabled={pagina <= 1} onClick={() => updateFilter("pagina", String(pagina - 1))}>Precedente</Button>
             <span className="text-muted-foreground">Pagina {pagina} di {pagine} · {filtered.length} aziende</span>
             <Button size="sm" variant="ghost" disabled={pagina >= pagine} onClick={() => updateFilter("pagina", String(pagina + 1))}>Successiva</Button>

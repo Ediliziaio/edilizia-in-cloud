@@ -54,7 +54,7 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
           <SidebarTrigger className="hidden md:flex" aria-label="Apri o comprimi il menu" />
           <Link to="/commercialista" className="flex min-w-0 items-center gap-2 md:hidden"><img src={logo} alt="" className="size-7 shrink-0 object-cover object-left" /><span className="truncate text-sm font-semibold">{firm.name}</span></Link>
           {qui && Icona && (
-            <nav aria-label="Percorso della pagina" className="hidden min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground md:flex">
+            <nav aria-label="Percorso della pagina" className="hidden min-w-0 print:hidden items-center gap-1.5 text-xs font-medium text-muted-foreground md:flex">
               <Icona aria-hidden="true" className="size-3.5 shrink-0" />
               {qui.area && <>{qui.area.label}<ChevronRight aria-hidden="true" className="size-3 shrink-0" /></>}
               {pathname.startsWith(`${qui.voce.to}/`) ? <><Link to={qui.voce.to} className="hover:text-foreground hover:underline">{qui.voce.label}</Link><ChevronRight aria-hidden="true" className="size-3 shrink-0" /><span className="text-foreground">Scheda</span></> : <span aria-current="page" className="text-foreground">{qui.voce.label}</span>}

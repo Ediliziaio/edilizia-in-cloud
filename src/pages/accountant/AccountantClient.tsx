@@ -143,7 +143,7 @@ export default function AccountantClient() {
               </section>
             </div>
 
-            <aside className="min-w-0 space-y-4">
+            <aside className="min-w-0 space-y-4 print:!block">
               <nav aria-labelledby="vai-a" className={cn(riquadro, "p-3 sm:p-4 print:hidden")}>
                 <h2 id="vai-a" className="text-sm font-semibold">Vai nell’azienda</h2>
                 <ul className="mt-2 grid grid-cols-2 gap-x-3 text-sm lg:grid-cols-1">{PAGINE_CLIENTE.map((p) => <li key={p.pagina}><Link className={cn(collegamento, "block py-1")} to={apri(p.pagina)}>{p.label}</Link></li>)}</ul>
