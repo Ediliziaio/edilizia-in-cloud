@@ -7,6 +7,7 @@ import { isCategoriaPiano, type TipoVoce } from "@/lib/orders/generali/pianoCate
 import type { DatiUnita, Incasso, PagamentoRiga, RigaReale, ScadenzaIncassoPiano, VocePiano } from "@/lib/orders/generali/pianoConti";
 import { closed as scadenzaChiusa } from "@/lib/finance/forecastLedger";
 import { MOVIMENTO_PREVISTO } from "./movimentiFonti";
+import { aliquotaValida, type IvaRiga } from "./pianoIva";
 
 export type StatoVersione = "bozza" | "approvata" | "superata";
 
@@ -90,7 +91,7 @@ export function leggiVersioni(data: unknown): VersionePiano[] {
 export function leggiVoci(data: unknown): VocePiano[] {
   return righe(data)
     .filter((r) => typeof r.id === "string" && tipoVoce(r.tipo) && isCategoriaPiano(r.categoria))
-    .map((r) => ({
+    .map((r): VocePiano => ({
       id: r.id as string,
       tipo: tipoVoce(r.tipo)!,
       categoria: r.categoria as VocePiano["categoria"],
@@ -104,7 +105,8 @@ export function leggiVoci(data: unknown): VocePiano[] {
       nota: testo(r.nota),
       ordine: numero(r.ordine) ?? 0,
       origineId: testo(r.origine_id),
-      stato: r.stato_voce === "provvisoria" || r.stato_voce === "definitiva" ? r.stato_voce : null,
+      stato: r.stato_voce === "provvisoria" ? "provvisoria" : r.stato_voce === "definitiva" ? "definitiva" : null,
+      aliquotaIva: aliquotaValida(r.aliquota_iva),
     }))
     .sort((a, b) => a.ordine - b.ordine);
 }
@@ -153,6 +155,15 @@ export function leggiPagamenti(data: unknown): PagamentoRiga[] {
       data: testo(r.data),
       importo: numero(r.importo)!,
     }));
+}
+
+/** La risposta di `commessa_generale_piano_iva`: l'IVA del fatturato, riga per riga. */
+export function leggiIva(data: unknown): IvaRiga[] {
+  const d = (data && typeof data === "object" ? data : {}) as Riga;
+  return righe(d.iva)
+    .filter((r) => testo(r.riga_id))
+    .map((r) => ({ rigaId: r.riga_id as string, iva: numero(r.iva), quota: numero(r.quota) }))
+    .filter((r) => r.iva !== null || r.quota !== null);
 }
 
 export interface FatturaConScadenza {

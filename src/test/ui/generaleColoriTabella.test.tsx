@@ -27,6 +27,12 @@ vi.mock("@/hooks/useCommesseGenerali", async (originale) => ({
   ...(await originale<object>()),
   useChiusuraGenerale: () => m.mutazione(),
 }));
+// La vista «Con IVA» resta spenta qui: la provano generaleIvaScheda.test.tsx e generalePianoIva.test.ts.
+vi.mock("@/hooks/useIvaPiano", () => ({
+  chiaveIvaPiano: (id: string | undefined) => ["generale-piano-iva", id],
+  useConIvaRicordato: (): [boolean, (v: boolean) => void] => [false, () => undefined],
+  usePianoInVista: (piano: unknown) => ({ piano, conIva: null as unknown, caricamento: false, errore: false, riprova: (): void => undefined }),
+}));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useGeneralePianoNumeri: () => m.numeri,
   useNuovaVersionePiano: () => m.mutazione(),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applicaPagamenti, calcolaPianoEconomico, confrontoVoci, daPagareDi,
-  type PagamentoRiga, type RigaReale, type VocePiano,
+  type Incasso, type PagamentoRiga, type RigaReale, type VocePiano,
 } from "@/lib/orders/generali/pianoConti";
 import { leggiPagamenti } from "@/lib/orders/generali/pianoLettura";
 import { totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
@@ -186,7 +186,7 @@ describe("pagato e da pagare nel confronto", () => {
 
 describe("il piano intero", () => {
   const base = {
-    oggi: "2026-12-18", generaleId: "g", incassi: [], figlie: [{ id: "f1", nome: "A1", importo: 0 }],
+    oggi: "2026-12-18", generaleId: "g", incassi: [] as Incasso[], figlie: [{ id: "f1", nome: "A1", importo: 0 }],
     voci: [voce({ id: "cos", descrizione: "Costruzione", importo: 500_000, mese: "2026-10", aFinire: 300_000 })],
     righe: [riga({ id: "a", importo: 100_000, voceId: "cos" })],
   };

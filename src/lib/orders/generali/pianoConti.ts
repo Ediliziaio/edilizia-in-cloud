@@ -46,6 +46,8 @@ export interface VocePiano {
   origineId: string | null;
   /** Segnata a mano: ancora provvisoria o definitiva; null/assente = non indicato (vedi coloriVoce.ts). */
   stato?: "provvisoria" | "definitiva" | null;
+  /** Aliquota IVA in percento; null = non indicata. Serve solo alla vista «Con IVA» (pianoIva.ts). */
+  aliquotaIva?: number | null;
 }
 
 export interface RigaReale {
@@ -167,6 +169,12 @@ export interface RigaConfronto {
   stima: number;
   scostamento: number;
   righe: RigaReale[];
+  /** Vista «Con IVA» (pianoIva.ts): la stessa riga senza IVA, su cui si decidono i colori. */
+  netto?: RigaConfronto;
+  /** Vista «Con IVA»: l'aliquota usata per previsto e a finire; null = non indicata. */
+  aliquota?: number | null;
+  /** Vista «Con IVA»: la voce ha importi da stimare ma nessuna aliquota, quindi lordo = netto. */
+  ivaMancante?: boolean;
 }
 
 export interface TotaliColonne {

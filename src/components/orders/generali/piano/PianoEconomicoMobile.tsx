@@ -19,6 +19,9 @@ import type { PropsScheda } from "../tipiScheda";
 import { dataBreve, euro, euroSegno, nomeMese, tonoScostamento } from "./formato";
 import { gruppiPerCategoria, nomeCategoria } from "./TabellaVoci";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useConIvaRicordato, usePianoInVista } from "@/hooks/useIvaPiano";
+import { ALIQUOTE_IVA, aliquotaProposta } from "@/lib/orders/generali/pianoIva";
+import { AliquotaVoceRiga, InterruttoreIva, NESSUNA_ALIQUOTA, ScrittaConIva, TestoDiCuiIva } from "./IvaPiano";
 
 const statiVersione = { bozza: "Bozza", approvata: "Approvata", superata: "Superata" };
 const PER_PAGINA = 10;
@@ -29,6 +32,9 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
   const [parametri, setParametri] = useSearchParams();
   const sezioneCosti = useRef<HTMLElement>(null);
   const n = useGeneralePianoNumeri(riepilogo, { versioneId: parametri.get("versione-piano"), preferenza: "bozza" });
+  // «Senza IVA / Con IVA», come sul computer: solo i numeri del piano, la cassa resta senza IVA.
+  const [conIva, setConIva] = useConIvaRicordato();
+  const ivaVista = usePianoInVista(n.piano, riepilogo.generale.id, conIva);
   if (!riepilogo.permessi.margini) return <p className="generale-panel p-4 text-sm">{t("Piano economico riservato a chi può vedere i margini.")}</p>;
   if (n.isError) return <div role="alert" className="generale-panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
     {t("Piano economico non disponibile.")}
@@ -38,7 +44,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
   if (n.isLoading || !n.piano || !n.inVista) return <Skeleton className="h-56 w-full rounded-xl" />;
 
   const { piano, inVista } = n;
-  const { confronto } = piano;
+  const { confronto } = ivaVista.piano ?? piano;
   const vedeCosti = riepilogo.permessi.costi && n.reale?.permessi.costi !== false;
   const realeCompleto = n.reale?.permessi.costi !== false && n.reale?.permessi.importi !== false;
   const vedeImporti = riepilogo.permessi.importi && n.reale?.permessi.importi !== false;
@@ -68,7 +74,15 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
     <header className="generale-panel space-y-2 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <h2 className="text-base font-semibold">{t("Piano economico")}</h2>
-        <span className="text-xs text-muted-foreground">{t("Importi al netto dell’IVA")}</span>
+        {ivaVista.conIva ? <ScrittaConIva /> : <span className="text-xs text-muted-foreground">{t("Importi al netto dell’IVA")}</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <InterruttoreIva conIva={conIva} onCambia={setConIva} />
+        {ivaVista.caricamento && <span role="status" className="text-xs text-muted-foreground">{t("Lettura dell'IVA dei documenti…")}</span>}
+        {ivaVista.errore && <span role="alert" className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {t("IVA non disponibile: importi senza IVA.")}
+          <button type="button" className="min-h-9 font-medium text-primary" onClick={ivaVista.riprova}>{t("Riprova")}</button>
+        </span>}
       </div>
       {n.versioni.length > 1 ? <UniformSelect aria-label={t("Versione del piano")} className="h-10 w-full min-w-0 text-sm"
         value={inVista.id} onChange={e => scriviParametro("versione-piano", e.target.value)}>
@@ -105,6 +119,9 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
         {!parziale && realeCompleto && !piano.chiusa && <dl className="mt-2 border-t pt-1">
           <Valore titolo={t("Differenza sul previsto")} cifra={confronto.totali.margine.scostamento} delta />
         </dl>}
+        {ivaVista.conIva && <p className="mt-1 text-xs text-muted-foreground">
+          <TestoDiCuiIva vendite={ivaVista.conIva.iva.vendite} acquisti={ivaVista.conIva.iva.acquisti} />
+        </p>}
       </div>
     </section>
 
@@ -140,7 +157,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
         </div>
       </div>
       <BarraColori className="border-b px-3 py-2" costi={righe} attivi={colori} onCambia={setColori} />
-      <VociCostoMobile key={colori.join()} righe={filtraPerColore(righe, colori)} ricerca={cerca.trim()} pagatoNoto={pagatoNoto} aperte={colori.length > 0}
+      <VociCostoMobile key={colori.join()} righe={filtraPerColore(righe, colori)} ricerca={cerca.trim()} pagatoNoto={pagatoNoto} aperte={colori.length > 0} conIva={!!ivaVista.conIva}
         stato={puoModificare && inVista.stato !== "superata" ? { generaleId: riepilogo.generale.id, versioneId: inVista.id } : null} />
     </section>}
   </div></AccessoCassa>;
@@ -149,7 +166,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
 /** Dove scrivere lo stato di una voce; null = sola lettura. */
 type DoveStato = { generaleId: string; versioneId: string } | null;
 
-function VociCostoMobile({ righe, ricerca, pagatoNoto, aperte, stato }: { righe: RigaConfronto[]; ricerca: string; pagatoNoto: boolean; aperte: boolean; stato: DoveStato }) {
+function VociCostoMobile({ righe, ricerca, pagatoNoto, aperte, stato, conIva }: { righe: RigaConfronto[]; ricerca: string; pagatoNoto: boolean; aperte: boolean; stato: DoveStato; conIva: boolean }) {
   const t = useT();
   const gruppi = gruppiPerCategoria(righe).map(({ categoria, righe }) => {
     const nome = nomeCategoria(categoria);
@@ -165,12 +182,13 @@ function VociCostoMobile({ righe, ricerca, pagatoNoto, aperte, stato }: { righe:
     {ricerca ? <p role="status" className="px-3 py-1.5 text-xs text-muted-foreground">
       {numero === 0 ? t("Nessuna voce trovata.") : t(numero === 1 ? "{n} voce trovata" : "{n} voci trovate", { n: numero })}
     </p> : !numero && <p className="p-3 text-sm text-muted-foreground">{t("Nessun costo per questa selezione.")}</p>}
-    {gruppi.map(({ categoria, ...gruppo }) => <CategoriaCostoMobile key={`${categoria}:${ricerca}`} {...gruppo} ricercaAttiva={!!ricerca || aperte} pagatoNoto={pagatoNoto} stato={stato} />)}
+    {gruppi.map(({ categoria, ...gruppo }) => <CategoriaCostoMobile key={`${categoria}:${ricerca}`} {...gruppo} ricercaAttiva={!!ricerca || aperte} pagatoNoto={pagatoNoto} stato={stato} conIva={conIva} />)}
   </div>;
 }
 
-function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaAttiva, pagatoNoto, stato }: {
+function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaAttiva, pagatoNoto, stato, conIva }: {
   pagatoNoto: boolean;
+  conIva: boolean;
   stato: DoveStato;
   nome: string;
   voci: { riga: RigaConfronto; movimenti: RigaReale[] }[];
@@ -197,6 +215,8 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
             {coloreVoce(riga) && <EtichettaColore colore={coloreVoce(riga)!} tipo={riga.tipo} />}
           </div>
           {stato && riga.voce && <StatoVoceMobile riga={riga} dove={stato} pagatoNoto={pagatoNoto} />}
+          {conIva && riga.voce && (stato ? <AliquotaMobile riga={riga} dove={stato} />
+            : <AliquotaVoceRiga r={riga} nome={riga.etichetta} modificabile={false} onSalva={() => undefined} />)}
           <ValoriPiano valori={riga} pagatoNoto={pagatoNoto} />
           {movimenti.length > 0 && <MovimentiCostoMobile movimenti={movimenti} filtrati={movimenti.length !== riga.righe.length} />}
         </li>)}
@@ -223,6 +243,28 @@ function StatoVoceMobile({ riga, dove, pagatoNoto }: { riga: RigaConfronto; dove
     </UniformSelect>
     {proponiDefinitiva(riga, pagatoNoto) && <Button type="button" size="sm" variant="outline" className="h-9 text-xs" disabled={modifica.isPending}
       onClick={() => salva("definitiva")}>{t("Segna definitiva")}</Button>}
+  </div>;
+}
+
+/** L'aliquota della voce da telefono, con l'interruttore «Con IVA» acceso. */
+function AliquotaMobile({ riga, dove }: { riga: RigaConfronto; dove: NonNullable<DoveStato> }) {
+  const t = useT();
+  const modifica = useModificaVoce(dove.generaleId, dove.versioneId);
+  const voce = riga.voce;
+  if (!voce) return null;
+  const aliquota = voce.aliquotaIva ?? null;
+  const proposta = aliquotaProposta(voce.categoria);
+  const salva = (a: number | null) => modifica.mutate({ id: voce.id, modifica: { aliquotaIva: a } }, { onError: (e) => toast.error(messaggioPiano(e, "la voce")) });
+  const scelte = aliquota !== null && !ALIQUOTE_IVA.includes(aliquota) ? [...ALIQUOTE_IVA, aliquota].sort((a, b) => a - b) : ALIQUOTE_IVA;
+  return <div className="flex flex-wrap items-center gap-2">
+    <UniformSelect aria-label={t("Aliquota IVA di {voce}", { voce: riga.etichetta })} className="h-9 w-auto min-w-0 text-xs" disabled={modifica.isPending}
+      value={aliquota === null ? NESSUNA_ALIQUOTA : String(aliquota)} onChange={e => salva(e.target.value === NESSUNA_ALIQUOTA ? null : Number(e.target.value))}>
+      <option value={NESSUNA_ALIQUOTA}>{t("IVA: non indicata")}</option>
+      {scelte.map(a => <option key={a} value={String(a)}>{t("IVA {aliquota}", { aliquota: `${String(a).replace(".", ",")}%` })}</option>)}
+    </UniformSelect>
+    {aliquota === null && proposta !== null && riga.ivaMancante && <Button type="button" size="sm" variant="outline" className="h-9 text-xs" disabled={modifica.isPending}
+      onClick={() => salva(proposta)}>{t("Usa {aliquota}", { aliquota: `${proposta}%` })}</Button>}
+    {riga.ivaMancante && <span className="text-[11px] text-amber-800 dark:text-amber-300">{t("Senza aliquota: lordo = netto")}</span>}
   </div>;
 }
 

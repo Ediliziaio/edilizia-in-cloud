@@ -32,6 +32,12 @@ vi.mock("@/hooks/useQuoteCostiComuni", () => ({
 }));
 
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
+// La vista «Con IVA» resta spenta qui: la provano generaleIvaScheda.test.tsx e generalePianoIva.test.ts.
+vi.mock("@/hooks/useIvaPiano", () => ({
+  chiaveIvaPiano: (id: string | undefined) => ["generale-piano-iva", id],
+  useConIvaRicordato: (): [boolean, (v: boolean) => void] => [false, () => undefined],
+  usePianoInVista: (piano: unknown) => ({ piano, conIva: null as unknown, caricamento: false, errore: false, riprova: (): void => undefined }),
+}));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useGeneralePianoNumeri: () => ({ piano: m.piano, voci: [] as never[], inVista: m.piano ? { stato: "bozza" } : null }),
   // Il confronto computo / business plan della scheda Progetto: qui nessuna versione del piano.

@@ -85,6 +85,8 @@ import { DA_STIMARE, stimaMancante } from "@/lib/orders/generali/budgetCompletez
 import { totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
 import { coloreVoce, filtraPerColore, type ColoreVoce } from "@/lib/orders/generali/coloriVoce";
 import { BarraColori, ContaColori, ScelteStato, StatoVoceRiga } from "./ColoriVoce";
+import { AliquotaVoceRiga, ScelteAliquota, ScrittaConIva, TestoDiCuiIva } from "./IvaPiano";
+import { lordoDi, nettoDaLordo } from "@/lib/orders/generali/pianoIva";
 import { CATEGORIE_UNITA, categoriaUnita, type CategoriaUnita } from "@/lib/orders/generali/unita";
 
 export interface PropsTabellaVoci {
@@ -102,6 +104,13 @@ export interface PropsTabellaVoci {
   figlie: FigliaGenerale[];
   categorieAzienda: CategoriaAzienda[];
   onApriRighe: (titolo: string, righe: RigaReale[]) => void;
+  /**
+   * Interruttore «Con IVA»: `piano` arriva già in lordo; le celle mostrano e accettano il lordo e
+   * salvano il netto. I colori restano decisi sul netto.
+   */
+  conIva?: boolean;
+  /** Con l'IVA: quanta ce n'è nella stima finale, sotto il margine. */
+  dicuiIva?: { vendite: number; acquisti: number } | null;
 }
 
 const nomeFiglia = (f: FigliaGenerale) =>
@@ -287,7 +296,9 @@ export function TabellaVoci(p: PropsTabellaVoci) {
       mesi: { testo: tr("Mesi"), className: "w-14", destra: true, aiuto: tr("Su quanti mesi si divide l'importo, in parti uguali.") },
       approvato: { testo: tr("Approvato"), destra: true, aiuto: tr("L'importo nella versione approvata, per confronto.") },
       previsto: { testo: tr("Previsto"), tono: "previsto", destra: true, aiuto: tr("L'importo scritto nel piano per questa voce.") },
-      reale: { testo: tr("Fatturato"), tono: "reale", destra: true, aiuto: tr("Costi e fatture già registrati sulla generale e sulle sue commesse, al netto dell'IVA. Tocca il numero per vedere le righe.") },
+      reale: { testo: tr("Fatturato"), tono: "reale", destra: true, aiuto: p.conIva
+        ? tr("Costi e fatture già registrati sulla generale e sulle sue commesse, con l'IVA dei documenti. Tocca il numero per vedere le righe.")
+        : tr("Costi e fatture già registrati sulla generale e sulle sue commesse, al netto dell'IVA. Tocca il numero per vedere le righe.") },
       pagato: { testo: tr("Pagato"), tono: "pagato", destra: true, aiuto: tr("Quanto del fatturato è già uscito dalla banca. Sui ricavi è l'incassato.") },
       da_pagare: { testo: tr("Da pagare"), tono: "daPagare", destra: true, aiuto: tr("Fatturato meno pagato: quello che resta da pagare. Sui ricavi è quanto resta da incassare.") },
       a_finire: { testo: tr("A finire"), tono: "aFinire", destra: true, aiuto: tr("Quello che deve ancora arrivare in fattura. Vuoto = previsto meno fatturato; scrivilo tu se sai che sarà diverso.") },
@@ -295,7 +306,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
       scostamento: { testo: tr("Differenza sul previsto"), destra: true, aiuto: tr("Stima finale meno previsto, in euro e in percentuale. Sui costi il più è una spesa in più, sui ricavi un guadagno in più.") },
     };
     return x;
-  }, [tr]);
+  }, [tr, p.conIva]);
   const forma = useMemo<ColonnaTabella[]>(() => [
     { chiave: "voce", etichetta: tr("Voce"), fissa: true, ancorata: "inizio" },
     { chiave: "mese", etichetta: tr("Mese") },
@@ -554,6 +565,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
     <TooltipProvider delayDuration={300}>
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <BarraColori costi={costiCategoria} ricavi={filtro.length ? [] : piano.confronto.ricavi} attivi={colori} onCambia={setColori} />
+        {p.conIva && <ScrittaConIva />}
         <div className="ml-auto max-sm:hidden"><SceltaColonne colonne={scelta} /></div>
       </div>
       <div className="relative">
@@ -604,11 +616,19 @@ export function TabellaVoci(p: PropsTabellaVoci) {
                 vis={vis}
                 forte
               />
+              {p.conIva && p.dicuiIva && (
+                <tr className="generale-iva-dicui">
+                  <td colSpan={scelta.colonne.length} className="px-3 pb-2 text-right">
+                    <TestoDiCuiIva vendite={p.dicuiIva.vendite} acquisti={p.dicuiIva.acquisti} />
+                  </td>
+                </tr>
+              )}
             </tfoot>
           )}
         </table>
         <p className="border-t px-3 py-1.5 text-[11px] leading-snug text-muted-foreground">
           {tr("Fatturato = già registrato · Pagato = già uscito o entrato in banca · A finire = deve ancora arrivare in fattura · Stima finale = fatturato + a finire")}
+          {p.conIva && <> · {tr("Con IVA: fatturato e pagato dai documenti; previsto e a finire con l'aliquota della voce (senza aliquota, uguali al netto). I colori si decidono sempre senza IVA.")}</>}
         </p>
         {piano.confronto.vociTolte.length > 0 && (
           <p className="border-t px-3 py-2 text-xs text-muted-foreground">
@@ -939,6 +959,10 @@ function RigaVoce({
     ...p.figlie.map((f) => ({ valore: f.id, nome: nomeFiglia(f) })),
   ];
   const agganciate = v.categorieCosto.length;
+  // Con l'IVA le celle mostrano e accettano il lordo; si salva sempre il netto.
+  const aliquota = v.aliquotaIva ?? null;
+  const lordo = (n: number) => (p.conIva ? lordoDi(n, aliquota) : n);
+  const netto = (n: number) => (p.conIva ? nettoDaLordo(n, aliquota) : n);
   // Spese registrate su una voce senza previsto: il budget non le copre ancora.
   const senzaPrevisto = v.tipo === "costo" && r.previsto < 0.005 && r.reale > 0.005;
   return (
@@ -966,6 +990,7 @@ function RigaVoce({
         )}
         </div>
         <StatoVoceRiga r={r} nome={nome} modificabile={p.aFinireModificabile} pagatoNoto={pagatoNoto} onSalva={(stato) => salva({ stato })} />
+        {p.conIva && <AliquotaVoceRiga r={r} nome={nome} modificabile={p.aFinireModificabile} onSalva={(aliquotaIva) => salva({ aliquotaIva })} />}
         </div>
         {/* Solo se la voce raccoglie il reale di una commessa sola: «Tutte» non si scrive. */}
         {conFiglie && v.figliaId && (
@@ -1033,10 +1058,10 @@ function RigaVoce({
         {p.modificabile ? (
           <>
             <CellaImporto
-              valore={stimaMancante(v) || v.importo === 0 ? null : v.importo}
+              valore={stimaMancante(v) || v.importo === 0 ? null : lordo(v.importo)}
               etichetta={tr("Previsto di {voce}", { voce: nome })}
               onSalva={(importo) => {
-                if (importo !== null) salva({ importo });
+                if (importo !== null) salva({ importo: netto(importo) });
               }}
             />
             {senzaPrevisto ? (
@@ -1048,7 +1073,7 @@ function RigaVoce({
         ) : (
           <>
             <span className="block px-1.5 text-right tabular-nums">
-              {stimaMancante(v) ? tr("Da stimare") : cifra(v.importo)}
+              {stimaMancante(v) ? tr("Da stimare") : cifra(lordo(v.importo))}
             </span>
             {senzaPrevisto && <span className="generale-plan-cell-note">{tr("senza previsto")}</span>}
           </>
@@ -1063,12 +1088,12 @@ function RigaVoce({
         {p.aFinireModificabile ? (
           <>
             <CellaImporto
-              valore={v.aFinire}
+              valore={v.aFinire === null ? null : lordo(v.aFinire)}
               vuotoPermesso
               suggerito={Math.abs(r.aFinire) < 0.005 ? undefined : r.aFinire}
               etichetta={tr("A finire di {voce}", { voce: nome })}
               className={TONI.aFinire.testo}
-              onSalva={(aFinire) => salva({ aFinire })}
+              onSalva={(aFinire) => salva({ aFinire: aFinire === null ? null : netto(aFinire) })}
             />
             {r.aFinireManuale && r.reale > 0 && r.aFinire > 0 && (
               <span className="block px-1 text-right text-[11px] leading-tight text-amber-800 dark:text-amber-300"
@@ -1153,6 +1178,14 @@ function RigaVoce({
                 <DropdownMenuSubTrigger>{tr("Stato della voce")}</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <ScelteStato valore={v.stato ?? null} onScegli={(stato) => salva({ stato })} />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+            {p.aFinireModificabile && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{tr("Aliquota IVA")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <ScelteAliquota valore={aliquota} categoria={v.categoria} onScegli={(aliquotaIva) => salva({ aliquotaIva })} />
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             )}

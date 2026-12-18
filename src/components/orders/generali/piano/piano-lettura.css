@@ -493,3 +493,68 @@
   background: linear-gradient(hsl(var(--c) / 0.08), hsl(var(--c) / 0.08)), hsl(var(--card));
   box-shadow: inset 3px 0 0 hsl(var(--c));
 }
+
+/* ── Vista «Con IVA» (IvaPiano.tsx) ─────────────────────────────────────── */
+.generale-iva-interruttore {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--muted) / 0.5);
+}
+.generale-iva-interruttore button {
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+.generale-iva-interruttore button[aria-pressed="true"] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.12);
+}
+.generale-iva-interruttore button:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 1px;
+}
+@media (max-width: 640px) {
+  .generale-iva-interruttore button { min-height: 36px; padding: 2px 14px; }
+}
+.generale-iva-scritta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: hsl(217 90% 55% / 0.12);
+  color: hsl(217 70% 35%);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dark .generale-iva-scritta { background: hsl(217 90% 60% / 0.18); color: hsl(217 90% 78%); }
+.generale-iva-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  color: hsl(var(--muted-foreground));
+  font-size: 10.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.generale-iva-pill[data-mancante] {
+  border-color: hsl(38 92% 50% / 0.6);
+  color: hsl(30 80% 32%);
+}
+.dark .generale-iva-pill[data-mancante] { color: hsl(38 92% 70%); }
+.generale-iva-dicui td {
+  padding-top: 0;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}

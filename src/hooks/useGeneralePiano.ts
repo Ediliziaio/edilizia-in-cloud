@@ -18,6 +18,7 @@ import { useVariantiGenerale } from "@/hooks/useGeneraleVarianti";
 import { moduliDelModello } from "@/lib/orders/generali/moduli";
 import { variantiPerPiano } from "@/lib/orders/generali/varianti";
 import { calcolaPianoEconomico, type DatiUnita, type PagamentoRiga, type PianoCalcolato, type Scenario, type VocePiano } from "@/lib/orders/generali/pianoConti";
+import { chiaveIvaPiano } from "./useIvaPiano";
 import {
   dataDaMese, leggiFotografie, leggiPagamenti, leggiReale, leggiScadenzeIncasso, leggiUnita, leggiVersioni, leggiVoci,
   type FatturaConScadenza, type FotografiaPiano, type RataIncassoPiano, type RealePiano, type VersionePiano,
@@ -33,11 +34,12 @@ export const chiaviPiano = {
   reale: (generaleId: string | undefined, versioneId: string | null | undefined) => ["generale-piano-reale", generaleId, versioneId] as const,
   realeTutti: (generaleId: string | undefined) => ["generale-piano-reale", generaleId] as const,
   pagato: (generaleId: string | undefined) => ["generale-piano-pagato", generaleId] as const,
+  iva: chiaveIvaPiano,
   unita: (generaleId: string | undefined) => ["generale-piano-unita", generaleId] as const,
   fotografie: (generaleId: string | undefined) => ["generale-piano-fotografie", generaleId] as const,
 };
 
-const COLONNE_VOCE = "id, tipo, categoria, descrizione, importo, mese, durata_mesi, figlia_id, categorie_costo, a_finire, nota, ordine, origine_id, stato_voce";
+const COLONNE_VOCE = "id, tipo, categoria, descrizione, importo, mese, durata_mesi, figlia_id, categorie_costo, a_finire, nota, ordine, origine_id, stato_voce, aliquota_iva";
 
 /** Il messaggio del database se è scritto per chi usa l'app; altrimenti uno generico. */
 export function messaggioPiano(e: unknown, cosa: string): string {
@@ -316,6 +318,7 @@ function useInvalidaPiano(generaleId: string) {
     voci: (versioneId: string | null) => qc.invalidateQueries({ queryKey: chiaviPiano.voci(versioneId) }),
     reale: () => {
       void qc.invalidateQueries({ queryKey: chiaviPiano.pagato(generaleId) });
+      void qc.invalidateQueries({ queryKey: chiaviPiano.iva(generaleId) });
       return qc.invalidateQueries({ queryKey: chiaviPiano.realeTutti(generaleId) });
     },
     fotografie: () => qc.invalidateQueries({ queryKey: chiaviPiano.fotografie(generaleId) }),
@@ -415,6 +418,8 @@ export type ModificaVoce = Partial<{
   nota: string | null;
   /** Provvisoria / definitiva / non indicato: si cambia anche sull'approvato, come l'a finire. */
   stato: "provvisoria" | "definitiva" | null;
+  /** Aliquota IVA in percento, null = non indicata: anche questa si cambia sull'approvato. */
+  aliquotaIva: number | null;
 }>;
 
 const CAMPI_DB: Record<keyof ModificaVoce, string> = {
@@ -429,6 +434,7 @@ const CAMPI_DB: Record<keyof ModificaVoce, string> = {
   aFinire: "a_finire",
   nota: "nota",
   stato: "stato_voce",
+  aliquotaIva: "aliquota_iva",
 };
 /** I campi che cambiano quale voce raccoglie il reale: dopo, il reale si rilegge. */
 const CAMPI_ABBINAMENTO: (keyof ModificaVoce)[] = ["tipo", "categoria", "figliaId", "categorieCosto"];
