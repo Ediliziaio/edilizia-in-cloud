@@ -93,8 +93,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
     ],
     localContext: {
       heading: "Edilizia a Milano: prezzario regionale, ZTL cantieri e requisiti del committente lombardo",
-      body: "Il prezzario Regione Lombardia è il riferimento più consultato d'Italia per opere edili: aggiornato dalla Regione Lombardia entro gennaio di ogni anno, include circa 28.000 voci suddivise in opere edili, impianti, urbanizzazioni e sicurezza. A Milano le complicazioni operative tipiche sono la logistica nelle Zone a Traffico Limitato (Area B e Area C), le richieste documentali stringenti dei general contractor (developer immobiliari, fondi, costruttori vetrina) e il costo della manodopera fra i più alti d'Italia. Il controllo margini per commessa è critico — un cantiere milanese che sfora del 5% può erodere l'intero utile aziendale dell'anno.",
-      prezzarioLink: "https://www.regione.lombardia.it/wps/portal/istituzionale/HP/DettaglioServizio/servizi-e-informazioni/Enti-e-Operatori/territorio/Edilizia-territorio/prezzario-opere-pubbliche-lombardia",
+      body: "Il prezzario regionale dei lavori pubblici della Lombardia pubblica voci per opere civili e di urbanizzazione, impianti e risorse elementari. L’edizione 2026 (LOM261) è stata approvata con D.G.R. XII/6071 del 27 aprile 2026 e pubblicata sul BURL n. 19 del 4 maggio 2026. A Milano le complicazioni operative tipiche sono la logistica nelle Zone a Traffico Limitato (Area B e Area C), le richieste documentali stringenti dei general contractor (developer immobiliari, fondi, costruttori vetrina) e il costo della manodopera fra i più alti d'Italia. Il controllo margini per commessa è critico — un cantiere milanese che sfora del 5% può erodere l'intero utile aziendale dell'anno.",
+      prezzarioLink: "https://www.regione.lombardia.it/infrastrutture-trasporti-e-mobilita/opere-pubbliche/prezzario-regionale-dei-lavori-pubblici/ser-prezzario-infr",
       prezzarioLabel: "Prezzario Regione Lombardia (sito ufficiale)",
     },
     localFaqs: [
@@ -103,8 +103,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
         a: "Edilizia in Cloud gestisce centralmente ordini fornitori e date di consegna programmate, così pianifichi le finestre di accesso ZTL/Area B/Area C dei mezzi senza confusione fra WhatsApp e Excel. Il calendario lavori mostra i conflitti potenziali fra cantieri attivi e ottimizza la rotazione delle squadre.",
       },
       {
-        q: "Il sistema importa il prezzario Regione Lombardia aggiornato 2026?",
-        a: "Sì. Il prezzario regionale Lombardia 2026 (versione di gennaio) è importabile in formato Excel ufficiale. Le voci restano indicizzate con codice, descrizione e prezzo: quando lavori a un nuovo preventivo Milano, cerchi 'intonaco premiscelato' o 'guaina ardesiata' e selezioni la voce esatta in pochi secondi.",
+        q: "Qual è l’edizione 2026 del prezzario Lombardia e dove si scarica?",
+        a: "La prima edizione 2026 si riconosce dal prefisso LOM261. La Regione rende disponibili i file PDF, XLS, HTML e XML. In caso di differenze tra formati, fa fede il PDF pubblicato. Il collegamento alla fonte ufficiale è nella sezione qui sopra.",
       },
       {
         q: "I miei committenti milanesi chiedono SAL puntuali e fatturazione elettronica: il software li gestisce?",
@@ -750,8 +750,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
     ],
     localContext: {
       heading: "Edilizia a Brescia: distretto siderurgico, Franciacorta vinicola e prezzario Regione Lombardia",
-      body: "Brescia è la seconda provincia industriale della Lombardia: distretto siderurgico e meccanico in Val Trompia, vinicolo in Franciacorta, alpino in Val Camonica e Val Sabbia. Le imprese edili bresciane lavorano molto su capannoni produttivi, ampliamenti aziendali e bonifiche di siti industriali dismessi (Caffaro), accanto al residenziale del lago di Garda con vincoli paesaggistici. Il prezzario di riferimento è quello della Regione Lombardia (lo stesso usato a Milano), aggiornato annualmente con oltre 28.000 voci.",
-      prezzarioLink: "https://www.regione.lombardia.it/wps/portal/istituzionale/HP/DettaglioServizio/servizi-e-informazioni/Enti-e-Operatori/territorio/Edilizia-territorio/prezzario-opere-pubbliche-lombardia",
+      body: "Brescia è la seconda provincia industriale della Lombardia: distretto siderurgico e meccanico in Val Trompia, vinicolo in Franciacorta, alpino in Val Camonica e Val Sabbia. Le imprese edili bresciane lavorano molto su capannoni produttivi, ampliamenti aziendali e bonifiche di siti industriali dismessi (Caffaro), accanto al residenziale del lago di Garda con vincoli paesaggistici. Il prezzario di riferimento è quello della Regione Lombardia (lo stesso usato a Milano); per codici e prezzi consulta l’edizione ufficiale pubblicata dalla Regione.",
+      prezzarioLink: "https://www.regione.lombardia.it/infrastrutture-trasporti-e-mobilita/opere-pubbliche/prezzario-regionale-dei-lavori-pubblici/ser-prezzario-infr",
       prezzarioLabel: "Prezzario Regione Lombardia (sito ufficiale)",
     },
     localFaqs: [
