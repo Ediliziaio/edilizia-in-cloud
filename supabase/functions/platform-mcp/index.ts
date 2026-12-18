@@ -44,6 +44,7 @@ import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assist
 import { AUTOMAZIONI_TOOLS } from "./automazioniTools.ts";
 import { CRM_AVANZATO_TOOLS } from "./crmAvanzatoTools.ts";
 import { RENDER_TOOLS } from "./renderTools.ts";
+import { PREVENTIVO_TOOLS } from "./preventivoTools.ts";
 import { CLIENTI_TOOLS, CAMPI_CLIENTE_COMMESSA, risolviCliente, pulisci, intestatarioPreventivo } from "./clientiTools.ts";
 import { MARKETING_VENDITA_TOOLS } from "./marketingVenditaTools.ts";
 import { type Attore, motivoNegato, destinazioneNegata, moduloStrumento, richiedeSessionePersonale } from "./permessiStrumenti.ts";
@@ -91,6 +92,7 @@ Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id p
 Clienti: quando l'utente nomina un cliente per una commessa passa il nome a crea_commessa nel parametro cliente: se è in anagrafica lo collega, se manca lo crea. Non fermarti a chiedere di crearlo dall'app. Se i nomi sono ambigui lo strumento elenca i candidati: chiedi quale e ripeti con cliente_id. Per i preventivi basta cliente_nome (meglio con email o telefono): il collegamento a cliente o contatto è automatico.
 Voci libere: in crea_preventivo e crea_preventivo_intervento una voce senza famiglia_id è una voce libera con descrizione e prezzo scelti dall'utente. Se il listino non ha la voce, non bloccarti: proponi la voce libera e chiedi il prezzo.
 File della chat: una planimetria caricata va trasformata in pianta con disegna_planimetria (file=percorso), un computo con importa_computo; caricato e basta, il file non compare nell'app. Render: foto caricata con tipo foto_render, poi genera_render dopo conferma del credito, poi stato_render.
+Preventivo classico fino in fondo: crea_preventivo → modifica_preventivo (sconto, note, validità, intestatario) → bozza_email_preventivo_classico oppure invia_preventivo_in_firma → quando il cliente ha firmato su carta, carica la scansione (tipo contratto_firmato) e usa accetta_preventivo_firmato → trasforma_preventivo_in_commessa. Senza documento firmato il preventivo non si accetta.
 Se l'azienda non ha il modulo Fotovoltaico (lo strumento risponde che non è disponibile), il preventivo fotovoltaico si fa con crea_preventivo a voci libere.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
@@ -765,7 +767,7 @@ const TOOLS_MANUALI: ToolDef[] = [
 
 // Tool scritti a mano + ponte verso il catalogo silvio_tool_* (silvioTools.ts)
 // + area superadmin (platformTools.ts, solo per i collegamenti di piattaforma).
-const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...MODELLI_VENDITA_TOOLS, ...COMPUTI_MCP, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...CLIENTI_TOOLS, ...RENDER_TOOLS, ...MARKETING_VENDITA_TOOLS, {
+const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...MODELLI_VENDITA_TOOLS, ...COMPUTI_MCP, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...CLIENTI_TOOLS, ...RENDER_TOOLS, ...PREVENTIVO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
   name: "stato_invio",
   description: "Verifica un'email accodata tramite outbound_id. queued = in attesa, failed = errore, sent = accettata dal provider (non prova di lettura o consegna).",
   scope: "email:read",

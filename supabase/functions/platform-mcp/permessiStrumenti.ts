@@ -256,6 +256,9 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   // dell'utente: valgono anche le regole sulle righe del database.
   voci_preventivo: { permessi: ["can_view_preventivi"] },
   modifica_voci_preventivo: { permessi: ["can_edit_preventivi"] },
+  modifica_preventivo: { permessi: ["can_edit_preventivi"] },
+  accetta_preventivo_firmato: { permessi: ["can_edit_preventivi"] },
+  bozza_email_preventivo_classico: { permessi: [POSTA, "can_edit_preventivi", "importi"] },
   anteprima_commessa_intervento: { permessi: ["can_edit_orders","can_edit_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   converti_commessa_intervento: { permessi: ["can_edit_orders","can_edit_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   trasforma_preventivo_in_commessa: { permessi: ["can_edit_orders", "can_edit_preventivi"] },
@@ -347,7 +350,7 @@ export function richiedeSessionePersonale(nome: string): boolean {
     "collega_ddt_ricezione","rettifica_quota_ricezione","ricevi_matricole_oda","collega_fattura_ricezione","registra_rientro_commessa","conferma_reso_fornitore",
     "crea_bozza_ordine_materiali","conferma_ingresso_ddt","crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
-    "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
+    "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo", "modifica_preventivo", "accetta_preventivo_firmato", "bozza_email_preventivo_classico",
     "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "genera_render", "crea_bozza_fattura",
     "emetti_fattura", "aggiorna_fase_commessa", "modifica_contatto",
     // Usano il token di chi ha collegato: in coda («Propone») fallirebbero sempre dopo l'approvazione.

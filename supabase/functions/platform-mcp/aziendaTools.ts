@@ -31,7 +31,7 @@ const URL_BASE = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 export const URL_APP = (Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com").replace(/\/$/, "");
 
 /** Chiamata a un'altra nostra funzione come servizio, per conto dell'utente (per_utente). */
-async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   const risposta = await fetch(`${URL_BASE}/functions/v1/${nome}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
@@ -61,21 +61,33 @@ export async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Recor
   return dati;
 }
 
-type TipoFile = "planimetria" | "computo" | "foto_render";
+type TipoFile = "planimetria" | "computo" | "foto_render" | "contratto_firmato";
 function tipoFile(v: unknown): TipoFile {
   const t = str(v);
-  return t === "computo" || t === "foto_render" ? t : "planimetria";
+  return t === "computo" || t === "foto_render" || t === "contratto_firmato" ? t : "planimetria";
+}
+
+/** La scansione del contratto firmato sta nella cartella del SUO preventivo: serve sapere quale. */
+async function preventivoDelContratto(admin: SupabaseClient, companyId: string, tipo: TipoFile, raw: unknown): Promise<string | null> {
+  if (tipo !== "contratto_firmato") return null;
+  if (!str(raw)) throw new ToolError("Per il contratto firmato indica il preventivo (numero o UUID) nel parametro «preventivo».");
+  return (await preventivoDa(admin, companyId, raw)).id;
 }
 
 /** Dove va un file portato dalla chat e cosa farne dopo: da solo, sullo storage, non compare nell'app. */
-function destinazioneFile(tipo: TipoFile, aziendaId: string, nome: string, estensione: string): { bucket: string; percorso: string; prossimo: string } {
+function destinazioneFile(tipo: TipoFile, aziendaId: string, nome: string, estensione: string, preventivoId: string | null = null): { bucket: string; percorso: string; prossimo: string } {
   const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
     : tipo === "foto_render" ? ["jpg", "jpeg", "png", "webp"]
+    : tipo === "contratto_firmato" ? ["pdf", "jpg", "jpeg", "png"]
     : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
   if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
   if (tipo === "computo") {
     return { bucket: "computi", percorso: `${aziendaId}/${Date.now()}-${nome}`,
       prossimo: "Usa importa_computo con questo percorso: da solo il file non compare nell'app." };
+  }
+  if (tipo === "contratto_firmato") {
+    return { bucket: "quote-pdfs", percorso: `${aziendaId}/contratti-carta/${preventivoId}/${Date.now()}-${nome}`,
+      prossimo: "Usa accetta_preventivo_firmato con scansione = questo percorso, la data della firma e il nome di chi ha firmato." };
   }
   if (tipo === "foto_render") {
     return { bucket: "stanza-originals", percorso: `${aziendaId}/${Date.now()}_original.${estensione === "jpeg" ? "jpg" : estensione}`,
@@ -112,7 +124,7 @@ export function clienteUtente(ctx: KeyCtx): SupabaseClient {
   });
 }
 
-async function preventivoDa(admin: SupabaseClient, companyId: string, raw: unknown) {
+export async function preventivoDa(admin: SupabaseClient, companyId: string, raw: unknown) {
   const testo = str(raw);
   if (!testo) throw new ToolError('Parametro "preventivo" obbligatorio (UUID o numero, es. OFF-2026-012)');
   const q = admin.from("quotes").select("id, quote_number, client_name, client_email, status, total").eq("company_id", companyId);
@@ -614,7 +626,8 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         company: { type: "string" },
-        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render" },
+        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render", "contratto_firmato"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render; contratto_firmato = scansione del preventivo firmato dal cliente (serve anche «preventivo»)" },
+        preventivo: { type: "string", description: "Solo per contratto_firmato: numero o UUID del preventivo firmato" },
         nome_file: { type: "string", description: "Nome del file con estensione, es. pianta.pdf" },
       },
       required: ["tipo", "nome_file"],
@@ -625,7 +638,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const tipo = tipoFile(args.tipo);
       const nome = (str(args.nome_file) ?? "file").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
       const estensione = nome.split(".").pop()?.toLowerCase() ?? "";
-      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione);
+      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione, await preventivoDelContratto(admin, az.id, tipo, args.preventivo));
       const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(percorso);
       if (error || !data?.token) throw new ToolError(`Link di caricamento non creato: ${error?.message ?? "nessun token"}`);
       const link = `${URL_APP}/carica-file?b=${bucket}&p=${encodeURIComponent(percorso)}&t=${encodeURIComponent(data.token)}&n=${encodeURIComponent(nome)}`;
@@ -653,7 +666,8 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         company: { type: "string" },
-        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render" },
+        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render", "contratto_firmato"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render; contratto_firmato = scansione del preventivo firmato dal cliente (serve anche «preventivo»)" },
+        preventivo: { type: "string", description: "Solo per contratto_firmato: numero o UUID del preventivo firmato" },
         file: {
           type: "object",
           description: "Il file allegato in chat",
@@ -680,7 +694,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const tipo = tipoFile(args.tipo);
       const nome = (str(file.file_name) ?? "file").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
       const estensione = nome.split(".").pop()?.toLowerCase() ?? "";
-      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione);
+      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione, await preventivoDelContratto(admin, az.id, tipo, args.preventivo));
       // Niente reindirizzamenti (il dominio controllato è quello vero), 60 secondi al massimo,
       // e la lettura si ferma a 50 MB anche se il server non dichiara la dimensione.
       const MASSIMO = 50 * 1024 * 1024;
