@@ -19,6 +19,28 @@ describe("un modello, due profondità", () => {
     expect(c.element_types[0].sections[0].fields.map((f) => f.key)).toEqual(["larghezza_foro"]);
     expect(c.header_schema[0].fields.map((f) => f.key)).toEqual(["piano"]);
   });
+  it("valgono anche i tipi di elemento interi, i campi dell'area e le foto «solo tecnico»", () => {
+    const s = {
+      ...schema,
+      general_required_photos: [{ key: "facciata", label: "Facciata" }, { key: "accessi", label: "Accessi", solo_tecnico: true }],
+      area_definition: {
+        label: "A", label_plural: "A",
+        fields: [{ key: "mq", label: "Mq", type: "dimension" }, { key: "quota", label: "Quota", type: "dimension", solo_tecnico: true }],
+        required_photos: [{ key: "panoramica", label: "Panoramica" }, { key: "schizzo", label: "Schizzo", solo_tecnico: true }],
+      },
+      element_types: [
+        { ...schema.element_types[0], required_photos: [{ key: "fronte", label: "Fronte" }, { key: "nodo", label: "Nodo", solo_tecnico: true }] },
+        { key: "rilievo_locale", label: "Rilievo", label_plural: "Rilievi", solo_tecnico: true, required_photos: [], sections: [{ key: "p", label: "P", fields: [{ key: "parete_a", label: "A", type: "dimension" }] }] },
+      ],
+    } as unknown as TemplateSchema;
+    const c = schemaPerTipo(s, "commerciale");
+    expect(c.element_types.map((t) => t.key)).toEqual(["infisso"]);
+    expect(c.element_types[0].required_photos.map((p) => p.key)).toEqual(["fronte"]);
+    expect(c.area_definition.fields.map((f) => f.key)).toEqual(["mq"]);
+    expect(c.area_definition.required_photos!.map((p) => p.key)).toEqual(["panoramica"]);
+    expect(c.general_required_photos.map((p) => p.key)).toEqual(["facciata"]);
+    expect(schemaPerTipo(s, "tecnico")).toBe(s);
+  });
   it("il tecnico, e il rilievo senza tipo, vedono tutto", () => {
     expect(schemaPerTipo(schema, "tecnico")).toBe(schema);
     expect(schemaPerTipo(schema, null)).toBe(schema);

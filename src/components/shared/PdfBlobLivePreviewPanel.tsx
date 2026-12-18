@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import { edileEditorDestinations, resolveEdileSectionPage, type SectionDestinationDocument } from "@/components/preventivi/pdf/sectionDestinations";
 import { resolvePdfDestination } from "@/lib/pdfDestination";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.5;
@@ -116,7 +117,7 @@ function disposePdfDocument(document: PdfDocumentHandle | null) {
  * c'è ed è completo, si scarica. Un errore così non deve restare a schermo come se fosse il PDF.
  */
 export function messaggioLeggibile(err: unknown): string {
-  const testo = err instanceof Error ? err.message : String(err ?? "");
+  const testo = testoGrezzoErrore(err, "");
   if (/dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(testo)) {
     return "L'anteprima non si vede qui. Il documento c'è: riprova, o scaricalo.";
   }

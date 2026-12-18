@@ -51,6 +51,8 @@ import { metri, riepilogoStanza, vincoliDellaStanza } from "../../../shared/rend
 import { svgPiantaStanza } from "../../../shared/render-planimetria/piantaStanza.ts";
 import type { PartenzaRender } from "../../../shared/render-planimetria/prompt.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RenderNelPreventivo, useIndicazioniDalPreventivo } from "@/components/bagni/RenderDalPreventivo";
+import { preventivoDelRender } from "@/lib/bagni/collegamentoBagno";
 
 type Passo = 1 | 2 | 3 | 4;
 
@@ -132,6 +134,18 @@ function EditorRenderStanza() {
     configIniziale.current = true;
     setConfig((c) => ({ ...c, tipo_stanza: tipoStanzaDaDestinazione(vincoli.locale.destinazione) }));
   }, [vincoli]);
+
+  // Aperto da un preventivo bagno (?bagno=<id>): prodotti e finiture del computo entrano una
+  // volta nelle note del render, dove restano correggibili; il risultato torna nel preventivo.
+  const bagnoId = preventivoDelRender(params);
+  const indicazioniBagno = useIndicazioniDalPreventivo(bagnoId, companyId);
+  const indicazioniMesse = useRef(false);
+  useEffect(() => {
+    const testo = indicazioniBagno.data;
+    if (!testo || indicazioniMesse.current) return;
+    indicazioniMesse.current = true;
+    setConfig((c) => (c.note_libere?.trim() ? c : { ...c, note_libere: testo }));
+  }, [indicazioniBagno.data]);
 
   const [sessione, setSessione] = useState<string | null>(null);
   const [inCorso, setInCorso] = useState(false);
@@ -536,6 +550,7 @@ function EditorRenderStanza() {
             </CardHeader>
             <CardContent className="max-md:p-0">
               {(materiali.pavimento || materiali.infissi) && <div className="mb-4 space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950"><p className="font-semibold">{t("Materiali dalla planimetria")}</p>{materiali.pavimento && <><p>{descrizionePavimento(materiali.pavimento)}</p><label className="flex items-center gap-2"><input type="checkbox" checked={eccezionePavimento} onChange={(e) => setEccezionePavimento(e.target.checked)} />{t("Usa un pavimento diverso solo per questo render")}</label></>}{materiali.infissi && <p>{t("Infissi {valore} · {nome}", { valore: String(PROFILI_PROGETTO[materiali.infissi.profilo] ?? ""), nome: String(COLORI_INFISSI_PROGETTO[materiali.infissi.colore].nome ?? "") })}</p>}<Link className="inline-block underline" to={tornaAllaPianta}>{t("Apri la planimetria")}</Link></div>}
+              {bagnoId && indicazioniBagno.data && <p className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{t("Prodotti e finiture del preventivo bagno sono già nelle note del render: correggile lì prima di generare.")}</p>}
               <StanzaConfigForm value={configEffettiva} onChange={setConfig} pavimentoBloccato={!!materiali.pavimento && !eccezionePavimento} companyId={companyId} />
               {partenza === "vista_3d" && fotogramma && config.tende.attivo && !fotogramma.metadati.aperture_visibili.some((a) => a.tipo === "finestra" || a.tipo === "portafinestra") && <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t("Le finestre sono fuori campo: le tende non saranno applicate a questa inquadratura. Porte e finestre restano quelle della pianta.")}</p>}
             </CardContent>
@@ -560,6 +575,7 @@ function EditorRenderStanza() {
             <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
             <p className="text-sm font-semibold text-green-800">{t("Render pronto. Salvalo nella galleria della stanza per ritrovarlo nella scheda della pianta.")}</p>
           </div>
+          {bagnoId && sessione && companyId && <RenderNelPreventivo progettoId={bagnoId} companyId={companyId} sessioneId={sessione} url={risultato} />}
           <Card className="overflow-hidden">
             <CardContent className="p-0">
               {anteprima ? <BeforeAfterSlider beforeUrl={anteprima} afterUrl={risultato} /> : <img src={risultato} alt={t("Render")} className="w-full" />}
