@@ -390,3 +390,106 @@
 .generale-plan-table .generale-plan-voce:hover > td:first-child {
   background: linear-gradient(hsl(var(--muted) / 0.3), hsl(var(--muted) / 0.3)), hsl(var(--card));
 }
+
+/* ── I colori delle voci: giallo provvisoria, arancione maggior spesa, verde definitiva ──
+   Il colore sta in --c; il testo in --t (più scuro in chiaro, più chiaro in scuro). */
+[data-colore="maggior_spesa"] { --c: 24 95% 53%; --t: 20 85% 30%; }
+[data-colore="provvisoria"] { --c: 46 96% 48%; --t: 38 85% 25%; }
+[data-colore="definitiva"] { --c: 152 62% 38%; --t: 156 70% 22%; }
+.dark [data-colore="maggior_spesa"] { --t: 28 95% 72%; }
+.dark [data-colore="provvisoria"] { --t: 48 95% 70%; }
+.dark [data-colore="definitiva"] { --t: 150 60% 68%; }
+
+.generale-plan-table tr.generale-plan-voce[data-colore] > td {
+  background: hsl(var(--c) / 0.09);
+}
+.generale-plan-table tr.generale-plan-voce[data-colore] > td:first-child {
+  background: linear-gradient(hsl(var(--c) / 0.09), hsl(var(--c) / 0.09)), hsl(var(--card));
+  box-shadow: inset 3px 0 0 hsl(var(--c));
+}
+.generale-plan-table tr.generale-plan-voce[data-colore]:hover > td {
+  background: hsl(var(--c) / 0.16);
+}
+.generale-plan-table tr.generale-plan-voce[data-colore]:hover > td:first-child {
+  background: linear-gradient(hsl(var(--c) / 0.16), hsl(var(--c) / 0.16)), hsl(var(--card));
+}
+.dark .generale-plan-table tr.generale-plan-voce[data-colore] > td {
+  background: hsl(var(--c) / 0.13);
+}
+.dark .generale-plan-table tr.generale-plan-voce[data-colore] > td:first-child {
+  background: linear-gradient(hsl(var(--c) / 0.13), hsl(var(--c) / 0.13)), hsl(var(--card));
+}
+
+.generale-colore-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid hsl(var(--c, var(--border)) / 0.5);
+  border-radius: 999px;
+  background: hsl(var(--c, var(--muted)) / 0.16);
+  color: hsl(var(--t, var(--muted-foreground)));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.generale-colore-pill[data-colore="nessuno"] {
+  border-style: dashed;
+  border-color: hsl(var(--border));
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+}
+.generale-colore-proposta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: hsl(156 70% 22%);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dark .generale-colore-proposta { color: hsl(150 60% 68%); }
+
+.generale-colori-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.generale-colore-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 1px solid hsl(var(--c) / 0.5);
+  border-radius: 999px;
+  background: hsl(var(--c) / 0.12);
+  color: hsl(var(--t));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.generale-colore-chip b { color: hsl(var(--foreground)); font-weight: 600; }
+.generale-colore-chip[aria-pressed="true"] {
+  background: hsl(var(--c) / 0.3);
+  box-shadow: 0 0 0 2px hsl(var(--c) / 0.55);
+}
+.generale-colore-chip:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .generale-colore-chip { min-height: 36px; }
+}
+.generale-voce-mobile[data-colore] {
+  border-color: hsl(var(--c) / 0.55);
+  background: linear-gradient(hsl(var(--c) / 0.08), hsl(var(--c) / 0.08)), hsl(var(--card));
+  box-shadow: inset 3px 0 0 hsl(var(--c));
+}

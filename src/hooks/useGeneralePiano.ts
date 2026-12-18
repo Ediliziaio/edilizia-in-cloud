@@ -37,7 +37,7 @@ export const chiaviPiano = {
   fotografie: (generaleId: string | undefined) => ["generale-piano-fotografie", generaleId] as const,
 };
 
-const COLONNE_VOCE = "id, tipo, categoria, descrizione, importo, mese, durata_mesi, figlia_id, categorie_costo, a_finire, nota, ordine, origine_id";
+const COLONNE_VOCE = "id, tipo, categoria, descrizione, importo, mese, durata_mesi, figlia_id, categorie_costo, a_finire, nota, ordine, origine_id, stato_voce";
 
 /** Il messaggio del database se è scritto per chi usa l'app; altrimenti uno generico. */
 export function messaggioPiano(e: unknown, cosa: string): string {
@@ -413,6 +413,8 @@ export type ModificaVoce = Partial<{
   categorieCosto: string[];
   aFinire: number | null;
   nota: string | null;
+  /** Provvisoria / definitiva / non indicato: si cambia anche sull'approvato, come l'a finire. */
+  stato: "provvisoria" | "definitiva" | null;
 }>;
 
 const CAMPI_DB: Record<keyof ModificaVoce, string> = {
@@ -426,6 +428,7 @@ const CAMPI_DB: Record<keyof ModificaVoce, string> = {
   categorieCosto: "categorie_costo",
   aFinire: "a_finire",
   nota: "nota",
+  stato: "stato_voce",
 };
 /** I campi che cambiano quale voce raccoglie il reale: dopo, il reale si rilegge. */
 const CAMPI_ABBINAMENTO: (keyof ModificaVoce)[] = ["tipo", "categoria", "figliaId", "categorieCosto"];

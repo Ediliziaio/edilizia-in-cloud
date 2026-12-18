@@ -44,6 +44,8 @@ export interface VocePiano {
   ordine: number;
   /** La voce dell'approvato da cui questa è copiata. */
   origineId: string | null;
+  /** Segnata a mano: ancora provvisoria o definitiva; null/assente = non indicato (vedi coloriVoce.ts). */
+  stato?: "provvisoria" | "definitiva" | null;
 }
 
 export interface RigaReale {

@@ -104,6 +104,7 @@ export function leggiVoci(data: unknown): VocePiano[] {
       nota: testo(r.nota),
       ordine: numero(r.ordine) ?? 0,
       origineId: testo(r.origine_id),
+      stato: r.stato_voce === "provvisoria" || r.stato_voce === "definitiva" ? r.stato_voce : null,
     }))
     .sort((a, b) => a.ordine - b.ordine);
 }

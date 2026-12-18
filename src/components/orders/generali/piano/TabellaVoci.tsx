@@ -83,6 +83,8 @@ import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { DA_STIMARE, stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
 import { totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
+import { coloreVoce, filtraPerColore, type ColoreVoce } from "@/lib/orders/generali/coloriVoce";
+import { BarraColori, ContaColori, ScelteStato, StatoVoceRiga } from "./ColoriVoce";
 import { CATEGORIE_UNITA, categoriaUnita, type CategoriaUnita } from "@/lib/orders/generali/unita";
 
 export interface PropsTabellaVoci {
@@ -327,6 +329,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
   // totali, e si apre da solo chi ha voci da stimare o uno scostamento: prima erano tutti aperti,
   // 115 righe e 435 campi per arrivare in fondo.
   const [aperti, setAperti] = useState<Record<string, boolean>>({});
+  const [colori, setColori] = useState<ColoreVoce[]>([]);
   // Gruppi in cui si vedono anche le voci senza importo.
   const [conVuote, setConVuote] = useState<Record<string, boolean>>({});
   // Altre colonne a destra (07/12/2026): su schermi stretti «Stima finale» restava tagliata e non
@@ -435,7 +438,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
         const chiave = `${tipo}:${g.categoria}`;
         // Un gruppo solo (i ricavi di un'operazione con poche vendite): niente intestazione.
         const conTesta = tutti.length > 1;
-        const aperto = !conTesta || (aperti[chiave] ?? gruppoDaGuardare(g));
+        const aperto = !conTesta || (aperti[chiave] ?? (colori.length > 0 || gruppoDaGuardare(g)));
         const vuoteVisibili = conVuote[chiave] ?? false;
         const riga = (r: RigaConfronto, vuota = false) => (
           <RigaVoce
@@ -511,7 +514,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           </td>
         </tr>
       )}
-      {tipo === "ricavo" && pagatoNoto && Math.abs(piano.confronto.anticipi ?? 0) > 0.005 && (
+      {tipo === "ricavo" && pagatoNoto && !colori.length && Math.abs(piano.confronto.anticipi ?? 0) > 0.005 && (
         <tr className="text-muted-foreground">
           {celleConEtichetta(vis, (colSpan) => (
             <td className="px-3 py-1.5 italic" colSpan={colSpan}>{tr("Caparre e acconti di unità non ancora rogitate")}</td>
@@ -525,8 +528,8 @@ export function TabellaVoci(p: PropsTabellaVoci) {
         pagatoNoto={pagatoNoto}
         etichetta={
           tipo === "ricavo"
-            ? tr("Totale ricavi")
-            : p.categorieFiltrate?.length
+            ? colori.length ? tr("Totale ricavi filtrati") : tr("Totale ricavi")
+            : p.categorieFiltrate?.length || colori.length
               ? tr("Totale costi filtrati")
               : tr("Totale costi")
         }
@@ -540,13 +543,18 @@ export function TabellaVoci(p: PropsTabellaVoci) {
   const pagatoNoto = piano.pagatoNoto !== false;
   const { totali } = piano.confronto;
   const filtro = p.categorieFiltrate ?? [];
-  const costi = filtro.length
+  const costiCategoria = filtro.length
     ? piano.confronto.costi.filter((r) => filtro.includes(r.categoria))
     : piano.confronto.costi;
+  // Il filtro per colore si somma a quello per categoria; coi colori scelti i gruppi si aprono.
+  const costi = filtraPerColore(costiCategoria, colori);
+  const ricavi = filtraPerColore(piano.confronto.ricavi, colori);
+  const filtrata = filtro.length > 0 || colori.length > 0;
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="mb-1.5 flex justify-end max-sm:hidden">
-        <SceltaColonne colonne={scelta} />
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <BarraColori costi={costiCategoria} ricavi={filtro.length ? [] : piano.confronto.ricavi} attivi={colori} onCambia={setColori} />
+        <div className="ml-auto max-sm:hidden"><SceltaColonne colonne={scelta} /></div>
       </div>
       <div className="relative">
       <div ref={scorrevole} onScroll={misura} className="generale-plan-table overflow-x-auto rounded-lg border bg-card" role="region" aria-label={tr("Voci del piano")} tabIndex={0}>
@@ -579,11 +587,11 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           {sezione(
             "costo",
             costi,
-            filtro.length ? totaliRigheFiltrate(costi) : totali.costi,
+            filtrata ? totaliRigheFiltrate(costi) : totali.costi,
           )}
           {!filtro.length &&
-            sezione("ricavo", piano.confronto.ricavi, totali.ricavi)}
-          {!filtro.length && (
+            sezione("ricavo", ricavi, colori.length ? totaliRigheFiltrate(ricavi) : totali.ricavi)}
+          {!filtrata && (
             <tfoot>
               <RigaTotale
                 etichetta={tr("Margine")}
@@ -727,6 +735,7 @@ function RigaGruppo({
             {gruppo.daStimare > 0 && (
               <span className="generale-plan-pill">{tr("{n} da stimare", { n: gruppo.daStimare })}</span>
             )}
+            {!aperto && <ContaColori righe={gruppo.righe} />}
           </button>
         </th>
       ), {
@@ -933,8 +942,10 @@ function RigaVoce({
   // Spese registrate su una voce senza previsto: il budget non le copre ancora.
   const senzaPrevisto = v.tipo === "costo" && r.previsto < 0.005 && r.reale > 0.005;
   return (
-    <tr className={cn("generale-plan-voce hover:bg-muted/30", vuota && "generale-plan-row--empty")}>
+    <tr className={cn("generale-plan-voce hover:bg-muted/30", vuota && "generale-plan-row--empty")} data-colore={coloreVoce(r) ?? undefined}>
       <td className="px-2 py-1">
+        <div className="flex items-center gap-1.5">
+        <div className="min-w-0 flex-1">
         {p.modificabile ? (
           <div className="flex items-center gap-1">
             <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0" disabled={modifica.isPending}
@@ -953,6 +964,9 @@ function RigaVoce({
         ) : (
           <span className="px-1.5" dir="auto">{nome}</span>
         )}
+        </div>
+        <StatoVoceRiga r={r} nome={nome} modificabile={p.aFinireModificabile} pagatoNoto={pagatoNoto} onSalva={(stato) => salva({ stato })} />
+        </div>
         {/* Solo se la voce raccoglie il reale di una commessa sola: «Tutte» non si scrive. */}
         {conFiglie && v.figliaId && (
           <p className="px-1.5 text-[11px] text-muted-foreground">
@@ -1133,6 +1147,14 @@ function RigaVoce({
                   ? tr(agganciate === 1 ? "{n} categoria di costo collegata…" : "{n} categorie di costo collegate…", { n: agganciate })
                   : tr("Aggancia categorie di costo…")}
               </DropdownMenuItem>
+            )}
+            {p.aFinireModificabile && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{tr("Stato della voce")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <ScelteStato valore={v.stato ?? null} onScegli={(stato) => salva({ stato })} />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             )}
             {p.aFinireModificabile && v.aFinire !== null && (
               <DropdownMenuItem onClick={() => salva({ aFinire: null })}>

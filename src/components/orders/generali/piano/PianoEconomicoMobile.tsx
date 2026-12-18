@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
+import { messaggioPiano, useGeneralePianoNumeri, useModificaVoce } from "@/hooks/useGeneralePiano";
+import { toast } from "sonner";
+import { coloreVoce, filtraPerColore, proponiDefinitiva, type ColoreVoce, type StatoVoce } from "@/lib/orders/generali/coloriVoce";
+import { BarraColori, ContaColori, EtichettaColore, NESSUNO_STATO } from "./ColoriVoce";
 import { formatCurrency } from "@/lib/formatters";
 import { categorieFiltro, totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
 import { daPagareDi, type RigaConfronto, type RigaReale, type TotaliColonne } from "@/lib/orders/generali/pianoConti";
@@ -20,8 +23,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const statiVersione = { bozza: "Bozza", approvata: "Approvata", superata: "Superata" };
 const PER_PAGINA = 10;
 
-export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
+export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) {
   const t = useT();
+  const [colori, setColori] = useState<ColoreVoce[]>([]);
   const [parametri, setParametri] = useSearchParams();
   const sezioneCosti = useRef<HTMLElement>(null);
   const n = useGeneralePianoNumeri(riepilogo, { versioneId: parametri.get("versione-piano"), preferenza: "bozza" });
@@ -135,12 +139,17 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
             onChange={e => scriviParametro("piano-cerca-costi", e.target.value)} />
         </div>
       </div>
-      <VociCostoMobile righe={righe} ricerca={cerca.trim()} pagatoNoto={pagatoNoto} />
+      <BarraColori className="border-b px-3 py-2" costi={righe} attivi={colori} onCambia={setColori} />
+      <VociCostoMobile key={colori.join()} righe={filtraPerColore(righe, colori)} ricerca={cerca.trim()} pagatoNoto={pagatoNoto} aperte={colori.length > 0}
+        stato={puoModificare && inVista.stato !== "superata" ? { generaleId: riepilogo.generale.id, versioneId: inVista.id } : null} />
     </section>}
   </div></AccessoCassa>;
 }
 
-function VociCostoMobile({ righe, ricerca, pagatoNoto }: { righe: RigaConfronto[]; ricerca: string; pagatoNoto: boolean }) {
+/** Dove scrivere lo stato di una voce; null = sola lettura. */
+type DoveStato = { generaleId: string; versioneId: string } | null;
+
+function VociCostoMobile({ righe, ricerca, pagatoNoto, aperte, stato }: { righe: RigaConfronto[]; ricerca: string; pagatoNoto: boolean; aperte: boolean; stato: DoveStato }) {
   const t = useT();
   const gruppi = gruppiPerCategoria(righe).map(({ categoria, righe }) => {
     const nome = nomeCategoria(categoria);
@@ -156,12 +165,13 @@ function VociCostoMobile({ righe, ricerca, pagatoNoto }: { righe: RigaConfronto[
     {ricerca ? <p role="status" className="px-3 py-1.5 text-xs text-muted-foreground">
       {numero === 0 ? t("Nessuna voce trovata.") : t(numero === 1 ? "{n} voce trovata" : "{n} voci trovate", { n: numero })}
     </p> : !numero && <p className="p-3 text-sm text-muted-foreground">{t("Nessun costo per questa selezione.")}</p>}
-    {gruppi.map(({ categoria, ...gruppo }) => <CategoriaCostoMobile key={`${categoria}:${ricerca}`} {...gruppo} ricercaAttiva={!!ricerca} pagatoNoto={pagatoNoto} />)}
+    {gruppi.map(({ categoria, ...gruppo }) => <CategoriaCostoMobile key={`${categoria}:${ricerca}`} {...gruppo} ricercaAttiva={!!ricerca || aperte} pagatoNoto={pagatoNoto} stato={stato} />)}
   </div>;
 }
 
-function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaAttiva, pagatoNoto }: {
+function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaAttiva, pagatoNoto, stato }: {
   pagatoNoto: boolean;
+  stato: DoveStato;
   nome: string;
   voci: { riga: RigaConfronto; movimenti: RigaReale[] }[];
   totale: TotaliColonne;
@@ -173,15 +183,20 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
   const [limite, setLimite] = useState(PER_PAGINA);
   return <details className="group" open={aperta} onToggle={e => setAperta(e.currentTarget.open)}>
     <summary className="grid min-h-12 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-2 px-3 py-2.5">
-      <span className="min-w-0 break-words text-sm font-medium">{t(nome)}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5 break-words text-sm font-medium">{t(nome)}{!aperta && <ContaColori righe={voci.map(v => v.riga)} />}</span>
       <span className="text-right text-sm tabular-nums">{euro(totale.stima)}<span className="block text-[11px] text-muted-foreground">{t("stima categoria")}</span></span>
       <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
     </summary>
     {aperta && <div className="border-t bg-muted/20 p-3">
       {riepilogaCategoria && <ValoriPiano valori={totale} pagatoNoto={pagatoNoto} />}
       <ul aria-label={t("Voci di {nome}", { nome: t(nome) })} className={cn("space-y-2", riepilogaCategoria && "mt-2")}>
-        {voci.slice(0, limite).map(({ riga, movimenti }) => <li key={riga.chiave} className="space-y-1 rounded-md border bg-card px-2.5 py-1.5">
-          <p className="break-words text-sm font-medium">{riga.etichetta}</p>
+        {voci.slice(0, limite).map(({ riga, movimenti }) => <li key={riga.chiave} data-colore={coloreVoce(riga) ?? undefined}
+          className="generale-voce-mobile space-y-1 rounded-md border bg-card px-2.5 py-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <p className="min-w-0 break-words text-sm font-medium">{riga.etichetta}</p>
+            {coloreVoce(riga) && <EtichettaColore colore={coloreVoce(riga)!} tipo={riga.tipo} />}
+          </div>
+          {stato && riga.voce && <StatoVoceMobile riga={riga} dove={stato} pagatoNoto={pagatoNoto} />}
           <ValoriPiano valori={riga} pagatoNoto={pagatoNoto} />
           {movimenti.length > 0 && <MovimentiCostoMobile movimenti={movimenti} filtrati={movimenti.length !== riga.righe.length} />}
         </li>)}
@@ -190,6 +205,25 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
         onClick={() => setLimite(n => n + PER_PAGINA)}>{t("Altre voci ({n})", { n: voci.length - limite })}</Button>}
     </div>}
   </details>;
+}
+
+/** Lo stato della voce da telefono: una tendina, e la proposta «definitiva» quando è tutta pagata. */
+function StatoVoceMobile({ riga, dove, pagatoNoto }: { riga: RigaConfronto; dove: NonNullable<DoveStato>; pagatoNoto: boolean }) {
+  const t = useT();
+  const modifica = useModificaVoce(dove.generaleId, dove.versioneId);
+  const voce = riga.voce;
+  if (!voce) return null;
+  const salva = (s: StatoVoce | null) => modifica.mutate({ id: voce.id, modifica: { stato: s } }, { onError: (e) => toast.error(messaggioPiano(e, "la voce")) });
+  return <div className="flex flex-wrap items-center gap-2">
+    <UniformSelect aria-label={t("Stato di {voce}", { voce: riga.etichetta })} className="h-9 w-auto min-w-0 text-xs" disabled={modifica.isPending}
+      value={voce.stato ?? NESSUNO_STATO} onChange={e => salva(e.target.value === NESSUNO_STATO ? null : e.target.value as StatoVoce)}>
+      <option value={NESSUNO_STATO}>{t("Stato: non indicato")}</option>
+      <option value="provvisoria">{t("Provvisoria")}</option>
+      <option value="definitiva">{t("Definitiva")}</option>
+    </UniformSelect>
+    {proponiDefinitiva(riga, pagatoNoto) && <Button type="button" size="sm" variant="outline" className="h-9 text-xs" disabled={modifica.isPending}
+      onClick={() => salva("definitiva")}>{t("Segna definitiva")}</Button>}
+  </div>;
 }
 
 function MovimentiCostoMobile({ movimenti, filtrati }: { movimenti: RigaReale[]; filtrati: boolean }) {
