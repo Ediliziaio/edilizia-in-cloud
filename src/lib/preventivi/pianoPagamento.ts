@@ -182,13 +182,27 @@ export function terminePiano(rata: Pick<RataPreventivo, "termineGiorni" | "termi
   return testoTermine(giorni, rata.termineFineMese === true);
 }
 
-/** Un modello di pagamento dell'azienda diventa il piano di questo preventivo (copiato, non collegato). */
-export function pianoDaModello(modello: Pick<ModelloPagamento, "righe">): PianoPagamento {
-  const righe: RataPreventivo[] = modello.righe.slice(0, MAX_RATE_PIANO).map((r: RataModello) => ({
+/**
+ * Un modello di pagamento dell'azienda diventa il piano di questo preventivo (copiato, non collegato).
+ * Dal 18/12/2026 il modello ha anche importi fissi, rate a misura e il saldo «il resto». Questo piano
+ * ragiona in percentuali: un importo fisso diventa la sua percentuale del totale del preventivo (se il
+ * totale si sa), una rata a misura resta a misura, «il resto» è quello che manca a 100.
+ */
+export function pianoDaModello(modello: Pick<ModelloPagamento, "righe">, totale = 0): PianoPagamento {
+  const scelte = modello.righe.slice(0, MAX_RATE_PIANO);
+  const base = Math.max(0, Number(totale) || 0);
+  const percentuale = (r: RataModello): number => {
+    if (r.base === "importo") return base > 0 ? arrotonda2(limita(((Number(r.importo) || 0) / base) * 100, 0, 100)) : 0;
+    if (r.base === "misura" || r.base === "resto") return 0;
+    return arrotonda2(limita(Number(r.percent) || 0, 0, 100));
+  };
+  const fisse = arrotonda2(scelte.reduce((s, r) => s + percentuale(r), 0));
+  const righe: RataPreventivo[] = scelte.map((r: RataModello) => ({
     nome: r.nome,
-    percent: arrotonda2(limita(Number(r.percent) || 0, 0, 100)),
+    percent: r.base === "resto" ? arrotonda2(Math.max(0, 100 - fisse)) : percentuale(r),
     evento: (EVENTI_VALIDI.has(r.evento) ? r.evento : "data_fissa") as EventoRataPreventivo,
     numero: r.evento === "sal_numero" ? (r.numero ?? 1) : null,
+    ...(r.base === "misura" ? { aMisura: true } : {}),
   }));
   const modo: ModoPagamento = righe.some((r) => r.evento === "sal_numero") ? "sal" : "rate";
   return { modo, righe, note: null };

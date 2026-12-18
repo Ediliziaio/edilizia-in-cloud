@@ -56,6 +56,15 @@ export function metodiPagamento(piano: unknown): string[] {
   return [...new Set(visti)];
 }
 
+/** Almeno una rata con la scadenza dentro il periodo (capi compresi; un capo vuoto non limita). */
+export function scadeNelPeriodo(piano: unknown, dal: string, al: string): boolean {
+  return rate(piano).some((r) => {
+    if (typeof r.scadenza !== "string" || r.scadenza.length < 10) return false;
+    const d = r.scadenza.slice(0, 10);
+    return (!dal || d >= dal) && (!al || d <= al);
+  });
+}
+
 /** La prima scadenza da oggi in poi; se sono tutte passate, l'ultima. Senza date: null. */
 export function prossimaScadenza(piano: unknown, oggi: string): string | null {
   const date = rate(piano).map((r) => r.scadenza).filter((d): d is string => typeof d === "string" && d.length >= 10).map((d) => d.slice(0, 10)).sort();

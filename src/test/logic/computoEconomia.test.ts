@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bozzaVuota, voceVuota, bozzaComputoSchema } from "@/lib/computo/editorNativo";
 import { testoPianoPagamenti } from "@/lib/computo/pianoPagamentiPdf";
-import { analizzaEconomia, eventoPerCommessa, giornoIncasso, pianiPredefiniti } from "@/lib/computo/economiaComputo";
+import { analizzaEconomia, eventoPerCommessa, giornoIncasso, pianiPredefiniti, rateDaModelloPagamento } from "@/lib/computo/economiaComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
 import { generaComputoPdf } from "@/lib/computo/esportaComputo";
 import { vociDaBozza } from "@/lib/computo/editorNativo";
@@ -167,5 +167,35 @@ describe("pagamenti concordati senza acconto obbligatorio", () => {
   it("consente solo condizioni libere senza rate o anticipo",()=>{
     const b={...base(),pagamenti:"Nessun acconto. Importi e termini concordati prima del SAL."};
     expect(analizzaEconomia(b).errorePiano).toBe("");expect(analizzaEconomia(b).rate).toEqual([]);
+  });
+});
+
+describe("dal modello di pagamento dell'azienda al computo (18/12/2026)", () => {
+  it("arrivano interi: importo fisso, a misura, al X% dei lavori, la fase, il collaudo", () => {
+    const rate = rateDaModelloPagamento([
+      { nome: "Acconto", percent: 0, base: "importo", importo: 5000, evento: "firma_contratto" },
+      { nome: "SAL 1", percent: 0, base: "misura", evento: "sal_numero", numero: 1 },
+      { nome: "Metà", percent: 0, base: "misura", evento: "sal_percentuale", soglia: 50 },
+      { nome: "Strutture", percent: 10, evento: "fase_completata", fase: "Strutture" },
+      { nome: "Saldo", percent: 10, evento: "collaudo" },
+    ]);
+    expect(rate.map(r => [r.base, r.evento])).toEqual([
+      ["importo", "firma_contratto"], ["avanzamento", "sal_numero"], ["avanzamento", "sal_percentuale"],
+      ["percentuale", "fase_completata"], ["percentuale", "collaudo"],
+    ]);
+    expect(rate[0].importo).toBe("5000");
+    expect(rate[1].numero).toBe(1);
+    expect(rate[2].soglia).toBe(50);
+    expect(rate[3].fasi).toEqual(["Strutture"]);
+  });
+
+  it("il saldo «il resto» diventa la percentuale che manca, contando gli importi se il totale si sa", () => {
+    const righe = [
+      { nome: "Acconto", percent: 20, evento: "firma_contratto" },
+      { nome: "Rata", percent: 0, base: "importo", importo: 3000, evento: "inizio_lavori" },
+      { nome: "Saldo", percent: 0, base: "resto", evento: "fine_lavori" },
+    ];
+    expect(rateDaModelloPagamento(righe).at(-1)!.percentuale).toBe("80");
+    expect(rateDaModelloPagamento(righe, 30000).at(-1)!.percentuale).toBe("70");
   });
 });

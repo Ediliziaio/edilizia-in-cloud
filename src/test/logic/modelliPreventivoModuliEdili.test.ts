@@ -122,7 +122,8 @@ describe.each(MODULI_CON_MODELLI)("%s: il modello dell'intervento", (modulo) => 
       expect(wizard).toContain(`await sincronizzaModelliAzienda(companyId)`);
     }
     expect(wizard).toContain(`upsertMut.mutateAsync(await createInput())`);
-    expect(wizard).toContain(`<StepImmobile form={form} onChange={onChange} model={model} />`);
+    // Il bagno passa anche il rilievo del sopralluogo: conta che il modello arrivi al passo.
+    expect(wizard).toMatch(/<StepImmobile form=\{form\} onChange=\{onChange\} model=\{model\}[^>]*\/>/);
     expect(wizard).toMatch(/<StepComputo[\s\S]*?model=\{model\}/);
     const progetto = leggi(`src/hooks/use${H}Progetto.ts`);
     expect(progetto).toContain("delete campi.modello_snapshot;");

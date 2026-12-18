@@ -17,7 +17,9 @@ import { useModelliPagamento } from "@/hooks/useModelliPagamento";
 import { rateDaModelloPagamento, type Rata } from "@/lib/computo/economiaComputo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export default function ComputoModelliPagamento({ onScegli }: {
+export default function ComputoModelliPagamento({ onScegli, totaleCliente = null }: {
+  /** Il totale che paga il cliente, se si sa: serve a tradurre «il resto» quando il modello ha importi fissi. */
+  totaleCliente?: number | null;
   /** Le rate del modello scelto, col suo nome: chi riceve decide se chiedere conferma prima di sostituire. */
   onScegli: (nome: string, rate: Rata[]) => void;
 }) {
@@ -34,7 +36,7 @@ export default function ComputoModelliPagamento({ onScegli }: {
         <Select value={scelto} onValueChange={id => {
           setScelto(id);
           const m = modelli.find(x => x.id === id);
-          if (m) onScegli(m.nome, rateDaModelloPagamento(m.righe));
+          if (m) onScegli(m.nome, rateDaModelloPagamento(m.righe, totaleCliente));
         }}>
           <SelectTrigger id="computo-modello-pagamento" className="h-8 text-xs"><SelectValue placeholder={t("Parti da un modello di pagamento")} /></SelectTrigger>
           <SelectContent>{modelli.map(m => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}</SelectContent>

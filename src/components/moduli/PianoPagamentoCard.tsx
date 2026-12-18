@@ -83,7 +83,7 @@ export function PianoPagamentoCard({ piano: raw, onChange, totale, testoDelModel
             </Button>
           ))}
           {modelli.length > 0 && (
-            <Select value={modelloScelto} onValueChange={(v) => { setModelloScelto(v); const m = modelli.find((x) => x.id === v); if (m) scrivi(pianoDaModello(m)); }}>
+            <Select value={modelloScelto} onValueChange={(v) => { setModelloScelto(v); const m = modelli.find((x) => x.id === v); if (m) scrivi(pianoDaModello(m, totale)); }}>
               <SelectTrigger className="h-8 w-auto min-w-[11rem] text-xs" aria-label={tr("Parti da un modello di pagamento")}><SelectValue placeholder={tr("Da un modello…")} /></SelectTrigger>
               <SelectContent>{modelli.map((m) => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}</SelectContent>
             </Select>

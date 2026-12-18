@@ -373,7 +373,7 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
     scope: "quotes:write",
     conferma: true,
     description:
-      "Crea la bozza nativa con il modello scelto da catalogo_modelli_vendita, la copia aziendale se presente e le voci reali. Conferma cliente, indirizzo, modello, IVA e prezzi netti. Nessuna detrazione automatica. Per serramenti specifica tipologia, pezzi interi e misure in mm. Per il fotovoltaico usa lo strumento dedicato. Per ritrovare articoli usa lista_listino, per aggiungerli carica_voce_listino, poi passa famiglia_id.",
+      "Crea la bozza nativa con il modello scelto da catalogo_modelli_vendita, la copia aziendale se presente e le voci reali. Conferma cliente, indirizzo, modello, IVA e prezzi netti. Nessuna detrazione automatica. Per i serramenti ogni infisso vuole tipologia, pezzi interi e misure in mm; posa, smaltimento, trasporto e altre voci libere si aggiungono senza tipologia. Una voce senza famiglia_id è libera: descrizione e prezzo li decide l'utente. Per il fotovoltaico usa lo strumento dedicato. Per ritrovare articoli usa lista_listino, per aggiungerli carica_voce_listino, poi passa famiglia_id.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -454,7 +454,11 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
         throw new ToolError(
           error?.code === "P0001"
             ? error.message
-            : "Salvataggio non verificato. Controlla la bozza nel gestionale.",
+            : error?.code === "42501"
+              ? "Bozza NON creata: non hai i permessi per questo preventivatore (servono «Preventivi» e «Opportunità» in modifica). Chiedi a un amministratore."
+              : error
+                ? "Bozza NON creata per un errore del gestionale. Riprova; se si ripete, crea la bozza dall'app."
+                : "Salvataggio non verificato. Controlla la bozza nel gestionale.",
         );
       }
       return {
