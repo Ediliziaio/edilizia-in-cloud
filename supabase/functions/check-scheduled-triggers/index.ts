@@ -422,15 +422,30 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
           case "opportunity_stale": {
             const days = integerSetting(cfg.stale_days, 30);
-            const { data: opportunities, error } = await supabase.from("marketing_opportunities")
-              .select("id, contact_id, pipeline_id, stage_id, updated_at").eq("company_id", flow.company_id)
-              .eq("status", "open").is("deleted_at", null).lt("updated_at", new Date(Date.now() - days * 86400000).toISOString());
+            const cutoff = new Date(Date.now() - days * 86400000).toISOString();
+            // conta_da = "attivita": i giorni partono dall'ultimo contatto col cliente o
+            // dall'ultimo cambio di fase. Il valore di sempre ("modifica") guarda
+            // updated_at, che si azzera a ogni ritocco (un tag, una nota): resta il
+            // predefinito per non cambiare i flussi già pubblicati.
+            const daAttivita = cfg.conta_da === "attivita";
+            let query = supabase.from("marketing_opportunities")
+              .select("id, contact_id, pipeline_id, stage_id, updated_at, created_at, last_activity_at, stage_changed_at")
+              .eq("company_id", flow.company_id).eq("status", "open").is("deleted_at", null);
+            query = daAttivita
+              ? query.lt("created_at", cutoff)
+                .or(`last_activity_at.lt.${cutoff},last_activity_at.is.null`)
+                .or(`stage_changed_at.lt.${cutoff},stage_changed_at.is.null`)
+              : query.lt("updated_at", cutoff);
+            const { data: opportunities, error } = await query;
             if (error) throw error;
             for (const opp of opportunities ?? []) {
               if (!opp.contact_id) continue;
+              const riferimento = daAttivita
+                ? [opp.last_activity_at, opp.stage_changed_at, opp.created_at].filter(Boolean).sort().pop()
+                : opp.updated_at;
               if (await emitForTrigger(supabase, flow.company_id, "opportunity_stale", opp.contact_id, "contact", {
                 opportunity_id: opp.id, pipeline_id: opp.pipeline_id, stage_id: opp.stage_id, stale_days: days,
-                _automation_occurrence: opp.id + ":" + opp.updated_at,
+                _automation_occurrence: opp.id + ":" + riferimento,
               })) results.opportunity_stale++;
             }
             break;
@@ -717,12 +732,14 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
             // NB: .lte esclude i NULL → un ticket MAI risposto (last_message_at
             // null) non scattava mai: fallback su created_at. Esclusi anche i
-            // ticket chiusi (prima solo 'risolto' → i chiusi rifiravano l'SLA).
+            // ticket chiusi (prima solo 'risolto' → i chiusi rifiravano l'SLA):
+            // tutti gli stati che l'assistenza considera chiusi (TICKET_STATI_CHIUSI),
+            // quindi anche annullato e preventivo rifiutato.
             const { data: stale, error: ticketsError } = await supabase
               .from("tickets")
               .select("id, subject, customer_id, assigned_to, created_at, last_message_at, status")
               .eq("company_id", flow.company_id)
-              .not("status", "in", "(risolto,chiuso,closed,resolved)")
+              .not("status", "in", "(risolto,chiuso,annullato,preventivo_rifiutato,closed,resolved)")
               .or(`last_message_at.lte.${cutoff},and(last_message_at.is.null,created_at.lte.${cutoff})`);
             if (ticketsError) throw ticketsError;
 

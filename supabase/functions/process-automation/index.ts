@@ -77,7 +77,7 @@ import { resolveAutomationRecord, loadAutomationCustomFields, automationEntityTy
 import { EMAIL_PREFIX_TYPES, EMAIL_RECORD_FIELDS, emailTokens, escapeEmailValue, emailContentEmpty, emailAddressList, automationEmailDelayMs, normalizeAutomationEmailConfig } from "../_shared/automationEmail.ts";
 import { authorizeAutomationTrigger } from "../_shared/automationTriggerAccess.ts";
 import { readAutomationCustomField, resolveAutomationCustomConfig, writeAutomationCustomField } from "../_shared/automationCustomFields.ts";
-import { AUTOMATION_NATIVE_FIELDS, customFieldId } from "../_shared/automationFieldContract.ts";
+import { AUTOMATION_NATIVE_FIELDS, automationNativeField, customFieldId } from "../_shared/automationFieldContract.ts";
 interface AutomationNode {
   id: string;
   flow_id: string;
@@ -2153,7 +2153,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     }
 
     case "update_field": {
-      const field = ncfg.field_name || ncfg.campo;
+      const field = automationNativeField(String(ncfg.tabella ?? "contacts"), ncfg.field_name || ncfg.campo);
       const value = ncfg.field_value ?? ncfg.valore;
       if (!field) return { success: false, error: "No field_name configured" };
       if (customFieldId(field)) {

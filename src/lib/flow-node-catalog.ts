@@ -372,6 +372,10 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'stale_days', label: 'Giorni senza attività', type: 'number', required: false, defaultValue: 30, helpText: 'Scatta se l\'opportunità aperta non viene aggiornata da almeno N giorni' },
+      { id: 'conta_da', label: 'I giorni si contano da', type: 'select', required: false, defaultValue: 'modifica', helpText: 'Con «ultimo contatto» un tag o una nota non azzerano il conteggio.', options: [
+        { value: 'modifica', label: 'Ultima modifica della scheda' },
+        { value: 'attivita', label: 'Ultimo contatto col cliente o cambio di fase' },
+      ]},
     ],
   },
 
@@ -844,7 +848,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     configSchema: [
       { id: 'priorita_filtro', label: 'Solo ticket con priorità', type: 'select', required: false, options: [
         { value: '', label: 'Qualsiasi priorità' }, { value: 'urgente', label: 'Urgente 🔴' },
-        { value: 'alta', label: 'Alta 🟠' }, { value: 'media', label: 'Media 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
+        { value: 'alta', label: 'Alta 🟠' }, { value: 'media', label: 'Normale 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
       ]},
     ],
   },
@@ -864,9 +868,12 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ticket.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
     ],
     configSchema: [
+      // Gli stessi stati dell'assistenza (TICKET_STATI in src/types/tickets.ts), nello stesso ordine.
       { id: 'stato_a', label: 'Quando passa allo stato', type: 'select', required: true, options: [
-        { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'in_attesa_cliente', label: 'In attesa risposta cliente' },
-        { value: 'risolto', label: 'Risolto ✅' }, { value: 'chiuso', label: 'Chiuso' },
+        { value: 'aperto', label: 'Aperto' }, { value: 'sopralluogo', label: 'Sopralluogo da fare' }, { value: 'preventivo_da_approvare', label: 'Preventivo da approvare' }, { value: 'preventivo_rifiutato', label: 'Preventivo rifiutato' }, { value: 'in_attesa_cliente', label: 'In attesa del cliente' }, { value: 'in_attesa', label: 'In attesa' }, { value: 'in_attesa_merce', label: 'In attesa merce' }, { value: 'reclamo_fornitore', label: 'Reclamo al fornitore' }, { value: 'programmato', label: 'Programmato' }, { value: 'da_riprogrammare', label: 'Da riprogrammare' }, { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'risolto', label: 'Risolto ✅' }, { value: 'da_fatturare', label: 'Da fatturare' }, { value: 'chiuso', label: 'Chiuso' }, { value: 'annullato', label: 'Annullato' },
+      ]},
+      { id: 'stato_da', label: 'Solo se prima era', type: 'select', required: false, helpText: 'Facoltativo. Esempio: da «Risolto» ad «Aperto» riconosce un ticket riaperto.', options: [
+        { value: '', label: 'Qualsiasi stato' }, { value: 'aperto', label: 'Aperto' }, { value: 'sopralluogo', label: 'Sopralluogo da fare' }, { value: 'preventivo_da_approvare', label: 'Preventivo da approvare' }, { value: 'preventivo_rifiutato', label: 'Preventivo rifiutato' }, { value: 'in_attesa_cliente', label: 'In attesa del cliente' }, { value: 'in_attesa', label: 'In attesa' }, { value: 'in_attesa_merce', label: 'In attesa merce' }, { value: 'reclamo_fornitore', label: 'Reclamo al fornitore' }, { value: 'programmato', label: 'Programmato' }, { value: 'da_riprogrammare', label: 'Da riprogrammare' }, { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'risolto', label: 'Risolto ✅' }, { value: 'da_fatturare', label: 'Da fatturare' }, { value: 'chiuso', label: 'Chiuso' }, { value: 'annullato', label: 'Annullato' },
       ]},
     ],
   },

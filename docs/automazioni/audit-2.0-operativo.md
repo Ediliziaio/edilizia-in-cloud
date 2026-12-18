@@ -326,10 +326,10 @@ Tutti gli eventi finiscono in `automation_trigger_events`; l'esecutore li traduc
 Da confermare con una prova prima di correggere.
 
 1. **`ferie_richiesta`** non parte sulle richieste vere e porta nel flusso il tipo di assenza (malattia, infortunio).
-2. **Filtro priorità di `ticket_creato`**: offre «media», i valori reali usano «normale» → non scatta mai (`flow-node-catalog.ts` ~riga 843).
-3. **`ticket_senza_risposta`** scatta anche su ticket annullati o con preventivo rifiutato (`check-scheduled-triggers` ~riga 722).
-4. **`aggiorna_campo` sulla descrizione del ticket** fallisce: `automationFieldContract.ts:18` ammette `description`, la colonna è `descrizione`.
-5. **`opportunita_stale`** misura su `updated_at`: basta un tag per azzerare i giorni di fermo.
+2. ~~Filtro priorità di `ticket_creato`~~ — **falso allarme**: verificato che il filtro tratta «media» e «normale» come la stessa cosa (`_shared/automationFilters.ts`). Cambiata solo l'etichetta in «Normale».
+3. **`ticket_senza_risposta`** scattava anche su ticket annullati o con preventivo rifiutato. **Corretto in locale.**
+4. **`aggiorna_campo` sulla descrizione del ticket** falliva: il campo ammesso era `description`, la colonna è `descrizione`. **Corretto in locale** (i flussi già salvati continuano a funzionare).
+5. **`opportunita_stale`** misura su `updated_at`: basta un tag per azzerare i giorni di fermo. **Aggiunta in locale la scelta «I giorni si contano da»**: ultima modifica (come oggi, predefinito) oppure ultimo contatto col cliente o cambio di fase.
 6. **`marketing_consent` non è controllato** prima degli invii; nessun tetto di messaggi per contatto.
 7. **`alert-manutenzione`**: senza controllo di accesso e senza protezione dai doppioni. Oggi nessun orario la chiama; da ritirare o far passare da `pianifica_visita`.
 8. **Appuntamenti senza contatto**: nessun trigger parte.
@@ -337,6 +337,8 @@ Da confermare con una prova prima di correggere.
 10. **`cantiere_fase_completata`**: il dato porta `phase_name`, il catalogo promette `fase.nome` (variabile forse vuota).
 11. **`site_overdue` / `order_work_completed`** leggono il testo `orders.status` invece dello stato vero della commessa.
 12. **Cron `meta-ads-automation-runner-hourly`** punta a una funzione assente dal repository.
+
+**Correzioni fatte in locale dopo l'analisi (18/12/2026, non pubblicate, non provate su flussi veri):** punti 3, 4, 5 qui sopra; il filtro di `ticket_stato_cambiato` ora offre tutti i 15 stati e un nuovo «Solo se prima era» per riconoscere il ticket riaperto. Controllate la sintassi dei file e, con una prova a mano, il filtro «da stato»; la suite di test non è stata lanciata (in questa copia mancano le dipendenze).
 
 ## 11. Elenco finale per priorità
 

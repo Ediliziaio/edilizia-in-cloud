@@ -44,6 +44,7 @@ const fieldLabels: Record<string, string> = {
   value: "Valore",
   subject: "Oggetto",
   description: "Descrizione",
+  descrizione: "Descrizione",
   priority: "Priorità",
   title: "Titolo",
   due_date: "Scadenza",

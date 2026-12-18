@@ -192,6 +192,13 @@ export function matchesAutomationTriggerConfig(tcfg: Record<string, any>, payloa
       const got = [ep?.status, ep?.status_name, ep?.new_status, ep?.current_status_id].map(normStato);
       if (!got.includes(want)) return false;
     }
+    // Stato di partenza (facoltativo): serve a riconoscere un ticket riaperto
+    // (da «risolto» ad «aperto»). L'evento porta già lo stato precedente.
+    if (typeof tcfg.stato_da === "string" && tcfg.stato_da !== "") {
+      const normStato = (s: unknown) => String(s ?? "").toLowerCase().trim().replace(/\s+/g, "_");
+      const from = [ep?.old_status, ep?.old_status_name].map(normStato);
+      if (!from.includes(normStato(tcfg.stato_da))) return false;
+    }
     // Priorità (ticket_creato / task_creato): prima ignorata.
     if (typeof tcfg.priorita_filtro === "string" && tcfg.priorita_filtro !== "") {
       const priorities: Record<string, string> = { urgente: "urgent", alta: "high", media: "medium", normale: "medium", normal: "medium", bassa: "low" };
