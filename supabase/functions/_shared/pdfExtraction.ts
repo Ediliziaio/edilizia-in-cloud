@@ -101,6 +101,8 @@ export async function extractPdfWithCoverage(bytes: ArrayBuffer, options: {
       imageOps: [pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject, pdfjs.OPS.paintImageMaskXObject,
         pdfjs.OPS.paintImageXObjectRepeat, pdfjs.OPS.paintImageMaskXObjectRepeat, pdfjs.OPS.paintInlineImageXObjectGroup].filter(Number.isFinite),
       transformOp: pdfjs.OPS.transform, saveOp: pdfjs.OPS.save, restoreOp: pdfjs.OPS.restore,
+      pathOps: { disegna: pdfjs.OPS.constructPath, muovi: pdfjs.OPS.moveTo, linea: pdfjs.OPS.lineTo, curva: pdfjs.OPS.curveTo,
+        curva2: pdfjs.OPS.curveTo2, curva3: pdfjs.OPS.curveTo3, rettangolo: pdfjs.OPS.rectangle },
       ocrPage: async page => {
         source ??= await pdfLib.PDFDocument.load(bytes);
         const one = await pdfLib.PDFDocument.create();

@@ -62138,7 +62138,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "فتح PSC",
   "Impossibile aprire la pagina del PSC": "مش قادرين نفتح صفحة PSC",
   "Lettura del PSC": "قراءة PSC",
-  "Lettura integrale del PSC": "القراءة الكاملة لـ PSC",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "تقدم قراءة PSC",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} من {totale} صفحات اتفحصت · {lette} اتقرت",
@@ -74610,5 +74609,14 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "استخدم PNG أو JPG أو WEBP أو HEIC أو PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} ملف · PNG، JPG، WEBP، HEIC أو PDF · أقصى 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG أو JPG أو WEBP أو HEIC أو PDF · أقصى حد 20 MB",
+  "Lettura delle pagine del PSC": "قراءة صفحات PSC",
+  "Lettura completa delle pagine del PSC": "القراءة الكاملة لصفحات PSC",
+  " · {n} da guardare sull’originale": " · {n} لازم تتشاف على الأصل",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "فيه صفحات أغلبها رسم: النص المقروء مش كفاية. افتحها على الأصل.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "الصفحة دي أغلبها رسم: بص عليها في الأصل.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "الصفحات اللي اتحللت: {usate}؛ اللي ما اتحللتش: {escluse}.",
+  "Analizzate le pagine {usate}.": "الصفحات اللي اتحللت: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "اتحلل جزء منها بس: {parziali}.",
+  "Controlla queste pagine sull’originale.": "راجع الصفحات دي على الأصل.",
 };
 export default dizionario;

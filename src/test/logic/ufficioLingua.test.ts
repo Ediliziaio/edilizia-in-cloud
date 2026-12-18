@@ -2735,6 +2735,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/sicurezza/VerificaItpImpresa.tsx",
     "src/components/sicurezza/pos/AnteprimaBozzaPos.tsx",
     "src/components/sicurezza/pos/ConfrontoFontiPos.tsx",
+    "src/components/sicurezza/pos/CoperturaPscPos.tsx",
     "src/components/sicurezza/pos/CopiaFirmataPos.tsx",
     "src/components/sicurezza/pos/CosaManca.tsx",
     "src/components/sicurezza/pos/DocumentiMezzoSchedaPos.tsx",

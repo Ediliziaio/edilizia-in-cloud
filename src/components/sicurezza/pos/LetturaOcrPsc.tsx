@@ -41,6 +41,7 @@ function RisultatiOcrPsc({ companyId, posId, fonte, totale, attiva, apri }: Cont
     </div>
     {stato ? <p role="status" className="text-xs text-muted-foreground">{stato}</p> : <>
       <p className="text-xs text-muted-foreground">{risultato?.metodo === "ocr" ? t("Trascrizione OCR da confrontare con l’originale") : t("Testo presente nel PDF")}</p>
+      {risultato?.da_guardare && <p className="text-xs text-amber-800">{t("Questa pagina contiene soprattutto un disegno: guardala sull’originale.")}</p>}
       <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2.5 text-sm">{risultato?.testo}</div>
     </>}
   </div>;
@@ -59,6 +60,10 @@ export function LetturaOcrPsc({ companyId, posId, fonte, salva, ro = false, onPr
   const riprova = l?.stato === "parziale" || l?.stato === "errore";
   const etichetta = avvia.isPending ? t("Avvio della lettura") : l?.stato === "pronta" ? t("Lettura pronta") : l?.stato === "parziale" ? t("Lettura parziale")
     : l?.stato === "errore" ? t("Lettura interrotta") : l?.totale ? t("Analisi delle pagine") : l?.stato === "in_lettura" ? t("Apertura del PSC") : t("In coda");
+  const daGuardare = l?.da_guardare ?? [];
+  const daControllare = [...new Set([...(l?.illeggibili ?? []), ...daGuardare])].sort((a, b) => a - b);
+  // Le letture salvate prima del controllo sui disegni si aprono, ma non si dicono complete.
+  const completa = !attiva && l?.stato === "pronta" && l.disegni_controllati === true && !daControllare.length;
   const percent = l?.totale ? 100 * l.esaminate / l.totale : undefined;
   const apri = (pagina?: number) => {
     void apriFileRiservato(fonte.archivio === "sicurezza_documenti" ? "sicurezza-documenti" : "fascicoli-cantiere", fonte.file_path, pagina)
@@ -69,7 +74,7 @@ export function LetturaOcrPsc({ companyId, posId, fonte, salva, ro = false, onPr
       <div className="flex items-start gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><FileSearch className="size-4" aria-hidden /></span>
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold">{t("Lettura integrale del PSC")}</h3>
+          <h3 className="text-sm font-semibold">{completa ? t("Lettura completa delle pagine del PSC") : t("Lettura delle pagine del PSC")}</h3>
           <p className="truncate text-xs text-muted-foreground">{t("{titolo} · Rev. {revisione}", { titolo: String(fonte.titolo ?? ""), revisione: String(fonte.revisione ?? "") })}</p>
         </div>
       </div>
@@ -78,14 +83,16 @@ export function LetturaOcrPsc({ companyId, posId, fonte, salva, ro = false, onPr
         {t("{n} di {totale} pagine esaminate · {lette} lette", { n: l.esaminate, totale: l.totale, lette: l.letto })}
         {l.bianche > 0 && t(" · {bianche} bianche", { bianche: String(l.bianche ?? "") })}
         {l.illeggibili.length > 0 && t(" · {n} illeggibili", { n: l.illeggibili.length })}
+        {daGuardare.length > 0 && t(" · {n} da guardare sull’originale", { n: daGuardare.length })}
       </p>}
       {attiva && l && <p className="text-xs text-muted-foreground">{t("Puoi chiudere o cambiare pagina. La lettura continua e la ritrovi qui.")}</p>}
       {!l && !attiva && !ro && <p className="text-xs text-muted-foreground">{t("Analizza il documento in background. Le pagine scansionate possono usare crediti AI.")}</p>}
       {errore && <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="size-3.5 shrink-0" />{errore}</p>}
-      {!!l?.illeggibili.length && <details className="text-xs">
+      {!!daControllare.length && <details className="text-xs">
         <summary className="cursor-pointer font-medium">{t("Pagine da controllare")}</summary>
+        {!!daGuardare.length && <p className="mt-1.5 text-muted-foreground">{t("Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.")}</p>}
         <div className="mt-2 flex max-h-32 flex-wrap gap-1 overflow-auto">
-          {l.illeggibili.map(p => <Button key={p} type="button" variant="outline" size="sm" className="h-7" onClick={() => apri(p)}>{t("Pagina {n}", { n: String(p ?? "") })}</Button>)}
+          {daControllare.map(p => <Button key={p} type="button" variant="outline" size="sm" className="h-7" onClick={() => apri(p)}>{t("Pagina {n}", { n: String(p ?? "") })}</Button>)}
         </div>
       </details>}
       <div className="flex flex-wrap gap-2">

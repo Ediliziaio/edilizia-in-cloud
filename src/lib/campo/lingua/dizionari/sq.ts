@@ -62233,7 +62233,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "Hapja e PSC-së",
   "Impossibile aprire la pagina del PSC": "Faqja e PSC-së nuk mund të hapet",
   "Lettura del PSC": "Leximi i PSC-së",
-  "Lettura integrale del PSC": "Leximi i plotë i PSC-së",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "Progresi i leximit të PSC-së",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} nga {totale} faqe të shqyrtuara · {lette} të lexuara",
@@ -74892,5 +74891,14 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Përdor PNG, JPG, WEBP, HEIC ose PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} skedarë · PNG, JPG, WEBP, HEIC ose PDF · maks. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC ose PDF · max 20 MB",
+  "Lettura delle pagine del PSC": "Leximi i faqeve të PSC-së",
+  "Lettura completa delle pagine del PSC": "Leximi i plotë i faqeve të PSC-së",
+  " · {n} da guardare sull’originale": " · {n} për t’u parë në origjinal",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "Disa faqe përmbajnë kryesisht një vizatim: teksti i lexuar nuk mjafton. Hapi në origjinal.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "Kjo faqe përmban kryesisht një vizatim: shikoje në origjinal.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "Faqet e analizuara: {usate}; të paanalizuara: {escluse}.",
+  "Analizzate le pagine {usate}.": "Faqet e analizuara: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "Të analizuara vetëm pjesërisht: {parziali}.",
+  "Controlla queste pagine sull’originale.": "Kontrollo këto faqe në origjinal.",
 };
 export default dizionario;

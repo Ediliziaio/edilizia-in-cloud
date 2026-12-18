@@ -62138,7 +62138,6 @@ const dizionario: Dizionario = {
   "Apertura del PSC": "Öffnen des SiGe-Plans",
   "Impossibile aprire la pagina del PSC": "Die Seite des SiGe-Plans kann nicht geöffnet werden",
   "Lettura del PSC": "Lesen des SiGe-Plans",
-  "Lettura integrale del PSC": "Vollständiges Lesen des SiGe-Plans",
   "{titolo} · Rev. {revisione}": "{titolo} · Rev. {revisione}",
   "Avanzamento lettura PSC": "Fortschritt beim Lesen des SiGe-Plans",
   "{n} di {totale} pagine esaminate · {lette} lette": "{n} von {totale} Seiten geprüft · {lette} gelesen",
@@ -74610,5 +74609,14 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Nutz PNG, JPG, WEBP, HEIC oder PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} Dateien · PNG, JPG, WEBP, HEIC oder PDF · max. 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC oder PDF · max 20 MB",
+  "Lettura delle pagine del PSC": "Lesen der Seiten des SiGe-Plans",
+  "Lettura completa delle pagine del PSC": "Vollständiges Lesen der Seiten des SiGe-Plans",
+  " · {n} da guardare sull’originale": " · {n} am Original anzusehen",
+  "Alcune pagine contengono soprattutto un disegno: il testo letto non basta. Aprile sull’originale.": "Einige Seiten enthalten vor allem eine Zeichnung: Der gelesene Text reicht nicht aus. Öffne sie im Original.",
+  "Questa pagina contiene soprattutto un disegno: guardala sull’originale.": "Diese Seite enthält vor allem eine Zeichnung: Sieh sie dir im Original an.",
+  "Analizzate le pagine {usate}; non analizzate: {escluse}.": "Ausgewertete Seiten: {usate}; nicht ausgewertet: {escluse}.",
+  "Analizzate le pagine {usate}.": "Ausgewertete Seiten: {usate}.",
+  "Analizzate solo in parte: {parziali}.": "Nur teilweise ausgewertet: {parziali}.",
+  "Controlla queste pagine sull’originale.": "Prüfe diese Seiten am Original.",
 };
 export default dizionario;

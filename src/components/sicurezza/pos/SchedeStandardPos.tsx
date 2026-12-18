@@ -1,3 +1,4 @@
+import { CoperturaPscPos } from "./CoperturaPscPos";
 import { useRef, useState } from "react";
 import { BookOpen, Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -146,7 +147,7 @@ export function RiferimentiSchedaPos({ fonti, superato = false, usaPrescrizione,
   const standard = SCHEDE_STANDARD_POS.find(s => s.id === fonti.standard?.id);
   const fontiStandard = standard ? [FONTI_SCHEDE_POS.modello, FONTI_SCHEDE_POS[standard.fonte]] : [];
   const formatta = new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 4 });
-  if (!standard && !fonti.computo && !fonti.psc) return null;
+  if (!standard && !fonti.computo && !fonti.psc && !fonti.copertura_psc) return null;
   return (
     <details className="rounded-md border bg-background p-2.5 text-xs" open={superato || undefined}>
       <summary className="cursor-pointer font-semibold">{t("Fonti della scheda")}</summary>
@@ -190,6 +191,7 @@ export function RiferimentiSchedaPos({ fonti, superato = false, usaPrescrizione,
         </ul>
         {superato && rimuoviPsc && <Button type="button" size="sm" variant="outline" className="h-auto py-1 text-xs" onClick={rimuoviPsc}>{t("Rimuovi gli estratti superati")}</Button>}
       </div>}
+      {fonti.copertura_psc && <div className="mt-2 text-muted-foreground"><CoperturaPscPos copertura={fonti.copertura_psc} /></div>}
     </details>
   );
 }

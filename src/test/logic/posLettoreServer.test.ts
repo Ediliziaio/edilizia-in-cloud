@@ -15,7 +15,7 @@ vi.mock("../../../supabase/functions/_shared/aiRouter.ts", () => ({
 }));
 const psc = vi.hoisted(() => ({ pagine: [] as { pagina: number; testo: string }[] }));
 vi.mock("../../../supabase/functions/_shared/posOcrPsc.ts", () => ({
-  estrattiOcrPsc: vi.fn(async () => ({ fonte: { pagine: psc.pagine, letturaIntegrale: true }, avviso: "Lettura PSC: 3/3 pagine esaminate, 0 illeggibili." })),
+  estrattiOcrPsc: vi.fn(async () => ({ fonte: { pagine: psc.pagine, daArchivio: true }, avviso: "Lettura PSC: 3/3 pagine esaminate, 0 illeggibili." })),
 }));
 vi.mock("../../../supabase/functions/_shared/posAiFonti.ts", () => ({ pscPerAiPos: vi.fn(async () => ({ fonte: null })) }));
 vi.mock("../../../supabase/functions/_shared/pdfExtraction.ts", () => ({
