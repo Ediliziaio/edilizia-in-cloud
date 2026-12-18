@@ -31,7 +31,8 @@ describe("dalla segnalazione all'attività", () => {
     const n = noteSeguito(seg(), oggi);
     expect(n).toContain("12 lead su 40 senza un tentativo registrato");
     expect(n).toContain("Prima escludere: chiamate fatte fuori dal CRM");
-    expect(n).toContain("Chi: Call center");
+    expect(n).toContain("Chi: il referente del cliente (intervento: Call center)");
+    expect(noteSeguito(seg(), oggi, "Marta Rossi")).toContain("Chi: Marta Rossi (intervento: Call center)");
     expect(n).toMatch(/ricontrollare lo stesso numero/);
   });
 

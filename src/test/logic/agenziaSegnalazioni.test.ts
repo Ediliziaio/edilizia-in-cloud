@@ -23,7 +23,8 @@ describe("Da verificare oggi", () => {
   it("lead senza risposta: casi, confronto e azione", () => {
     const [s] = segnalazioniCliente(cliente({ ferme: 18, ore_primo_contatto: 30 }));
     expect(s).toMatchObject({ grave: true, casi: 18, responsabile: "Call center" });
-    expect(s.osservato).toBe("18 lead su 40 senza un tentativo registrato");
+    expect(s.osservato).toBe("18 lead degli ultimi 30 giorni senza un tentativo registrato");
+    expect(s.confronto).toBe("Mediana del primo contatto: 30 ore");
     expect(s.pagina).toContain("stato=senza_risposta");
   });
   it("un calo su base piccola non è un giudizio di rendimento", () => {

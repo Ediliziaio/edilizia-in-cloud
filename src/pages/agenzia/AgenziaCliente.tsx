@@ -12,11 +12,11 @@ import { ReportCliente } from "@/components/agenzia/ReportCliente";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useClientiAgenzia, useStoricoCliente } from "@/hooks/agenzia/useAgenzia";
 import { confrontoStorico, giorniFra, periodiPrecedenti, periodoIntero, valoriDa } from "@/lib/agenzia/storico";
-import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
+import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia, useSpesaGiorni } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
 import { creaCsv, dataBreve, giornoIso } from "@/lib/periodoReport";
-import { PERIODI_REPORT, intervalloReport, leggiPeriodoReport, periodoChiuso } from "@/lib/agenzia/periodo";
+import { PERIODI_REPORT, intervalloReport, leggiPeriodoReport, periodoChiuso, tipoPeriodoReport } from "@/lib/agenzia/periodo";
 
 export default function AgenziaCliente() {
   const { companyId = "" } = useParams<{ companyId: string }>();
@@ -28,6 +28,7 @@ export default function AgenziaCliente() {
   const clienti = (data ?? []).filter((c) => c.livello === "completo");
   const cliente = clienti.find((c) => c.company_id === companyId);
   const dati = useDatiReport(companyId, dal, al, !!cliente);
+  const spesaGiorni = useSpesaGiorni(companyId, dal, al, cliente?.livello === "completo");
   const salvati = useReportSalvati(companyId, !!cliente);
   const precedenti = useMemo(() => periodiPrecedenti(periodo, dal), [periodo, dal]);
   const storicoLetto = useStoricoCliente(cliente ? companyId : "", precedenti);
@@ -53,7 +54,9 @@ export default function AgenziaCliente() {
 
   async function salva() {
     const inviato = commento;
-    const r = await scrivi<string>("agenzia_report_salva", { p_azienda: companyId, p_dal: dal, p_al: al, p_commento: inviato });
+    const base = { p_azienda: companyId, p_dal: dal, p_al: al, p_commento: inviato };
+    // Col periodo il mese in corso resta un report solo; il database di prima non lo conosce.
+    const r = await scrivi<string>("agenzia_report_salva", { ...base, p_periodo: tipoPeriodoReport(periodo) }, base);
     if (!r.ok) return;
     toast.success(`Report di ${nomePeriodo(dal, al)} salvato`, { action: { label: "Apri", onClick: () => navigate(`/agenzia/report/${r.esito}`) } });
   }
@@ -74,7 +77,7 @@ export default function AgenziaCliente() {
       </section>
 
       {dati.isError ? <Errore errore={dati.error} riprova={dati.refetch} /> : !dati.data?.cliente ? <Attesa>Caricamento dei numeri…</Attesa>
-        : <ReportCliente dati={dati.data} dal={dal} al={al} marchio={marchio} commento={commento} storico={storico} />}
+        : <ReportCliente dati={dati.data} dal={dal} al={al} marchio={marchio} commento={commento} storico={storico} spesaGiorni={spesaGiorni.data ?? null} />}
     </div>
   );
 }

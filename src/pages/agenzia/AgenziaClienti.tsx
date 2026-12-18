@@ -19,7 +19,7 @@ import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks
 import { useSEO } from "@/hooks/useSEO";
 import { avanzamento, passoMese } from "@/lib/agenzia/lavoro";
 import { avvisiCliente, costoLeadTotale, indici, leadDiTutti, totali, type AvvisoAgenzia } from "@/lib/agenzia/riepilogo";
-import { datiInsufficienti, segnalazioniCliente, type Segnalazione } from "@/lib/agenzia/segnalazioni";
+import { contestoDaSchede, datiInsufficienti, segnalazioniCliente, type Segnalazione } from "@/lib/agenzia/segnalazioni";
 import { linkSeguito, ordinaPerSeguito, seguitoAperto } from "@/lib/agenzia/seguito";
 import { VISTE, inVista, leggiVista } from "@/lib/agenzia/viste";
 import { formatCount, formatCurrency } from "@/lib/formatters";
@@ -65,13 +65,15 @@ export default function AgenziaClienti() {
     const peso = { attenzione: (c: RigaCliente) => c.avvisi.reduce((t, a) => t + (a.grave ? 10 : 1), 0), lead: (c: RigaCliente) => c.lead, spesa: (c: RigaCliente) => c.ix.spesa, valore: (c: RigaCliente) => c.valore_vendite,
       vendite: (c: RigaCliente) => c.vendite, appuntamenti: (c: RigaCliente) => c.appuntamenti, solito: (c: RigaCliente) => (c.solito?.lead.scarto === null || !c.solito ? -1e9 : -c.solito.lead.scarto), costo: (c: RigaCliente) => c.ix.cpl ?? -1, lenti: (c: RigaCliente) => c.ore_primo_contatto ?? -1, nome: () => 0 }[ordine];
     const perCliente = new Map((schede.data ?? []).map((s) => [s.company_id, s]));
+    // Le soglie col costo per lead del mese scelto; su un trimestre non c'è un obiettivo che valga.
+    const contesto = passoMese(dal, al) ? contestoDaSchede(schede.data) : contestoDaSchede([]);
     return (data ?? []).map((c) => {
       const scheda = perCliente.get(c.company_id);
       // Gli obiettivi sono mensili: su un trimestre non c'è niente da giudicare.
       const misure = scheda && passoMese(dal, al) && c.livello === "completo" ? avanzamento(c, scheda, dal, al) : [];
       const fuori = misure.filter((m) => m.esito === "fuori" || m.esito === "attenzione");
-      const avvisi = [...avvisiCliente(c), ...fuori.map((m) => ({ testo: `${m.titolo}: ${m.testo.charAt(0).toLowerCase()}${m.testo.slice(1)}`, grave: m.esito === "fuori", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}` }))];
-      const daVerificare: Segnalazione[] = [...segnalazioniCliente(c), ...fuori.map((m) => ({
+      const avvisi = [...avvisiCliente(c, contesto(c)), ...fuori.map((m) => ({ testo: `${m.titolo}: ${m.testo.charAt(0).toLowerCase()}${m.testo.slice(1)}`, grave: m.esito === "fuori", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}` }))];
+      const daVerificare: Segnalazione[] = [...segnalazioniCliente(c, contesto(c)), ...fuori.map((m) => ({
         id: `${c.company_id}:obiettivo:${m.chiave}`, company_id: c.company_id, cliente: c.nome, tipo: "rendimento" as const, grave: m.esito === "fuori",
         priorita: m.esito === "fuori" ? 300 : 120, titolo: `Obiettivo ${m.titolo.toLowerCase()}`, osservato: m.testo, confronto: null as string | null,
         spiegazione: "Il mese non sta andando come concordato", escludere: "Mese ancora all'inizio: il dato può recuperare",
@@ -129,11 +131,11 @@ export default function AgenziaClienti() {
 
         <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4">
           <LeadAlGiorno serie={serie} />
-          <DaVerificare voci={daFare}
+          <DaVerificare voci={daFare} referente={schede.error ? undefined : (seg) => (schede.data ?? []).find((s) => s.company_id === seg.company_id)?.referente ?? null}
             apri={(seg, testo, stile) => avviso({ company_id: seg.company_id } as RigaCliente, { testo: seg.titolo, grave: seg.grave, pagina: seg.pagina }, testo, stile)}
             seguito={attivita.error ? undefined : (seg) => {
               const aperta = seguitoAperto(seg, attivita.data ?? []);
-              if (!aperta) return <Link to={linkSeguito(seg)} className="inline-flex items-center font-medium text-primary underline-offset-2 hover:underline max-lg:min-h-10" aria-label={`Crea un'attività per ${seg.titolo}, ${seg.cliente}`}>Crea attività</Link>;
+              if (!aperta) return <Link to={linkSeguito(seg, new Date(), "", (schede.data ?? []).find((s) => s.company_id === seg.company_id)?.referente ?? null)} className="inline-flex items-center font-medium text-primary underline-offset-2 hover:underline max-lg:min-h-10" aria-label={`Crea un'attività per ${seg.titolo}, ${seg.cliente}`}>Crea attività</Link>;
               const ritardo = aperta.scadenza !== null && aperta.scadenza < oggi;
               return <Link to={`/agenzia/attivita?cliente=${aperta.company_id}`} className={cn("inline-flex items-center underline-offset-2 hover:underline max-lg:min-h-10", ritardo ? GRAVE : "text-muted-foreground")}>
                 {ritardo ? `Attività in ritardo: era per il ${dataBreve(aperta.scadenza ?? "")}${aperta.persona ? `, ${aperta.persona}` : ""}`

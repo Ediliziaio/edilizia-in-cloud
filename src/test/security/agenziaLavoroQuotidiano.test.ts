@@ -55,7 +55,7 @@ beforeAll(async () => {
   await db.exec(funzione("20290323123000_sales_os_stati_e_probabilita.sql", "vendite_opportunita", "\n$function$;"));
   // Solo la parte agenzia del file comune: quella dello studio vuole tabelle che qui non servono.
   const comune = readFileSync("supabase/migrations/20291216170000_quadro_studio_e_agenzia.sql", "utf8");
-  const nuovo = readFileSync("docs/sql-proposte/20291216171000_agenzia_lavoro_quotidiano.sql", "utf8");
+  const nuovo = readFileSync("supabase/migrations/20291217190000_agenzia_lavoro_quotidiano.sql", "utf8");
   await db.exec(comune.slice(comune.indexOf("-- ─── Agenzia:")).split("\n").filter((r) => !/^(REVOKE|GRANT).*studio_/.test(r)).join("\n"));
   await db.exec(nuovo);
   await db.exec(nuovo); // idempotente

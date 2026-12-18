@@ -49,6 +49,17 @@ export function perche(l: LeadAgenzia, adesso = Date.now()): string {
 // ─── Campagne ───────────────────────────────────────────────────────────────
 export interface CampagnaClienti extends CampagnaAgenzia {
   company_id: string; azienda: string; canale: string; notorieta: boolean; lead_prec: number; spesa_prec: number | null; ultima_spesa: string | null;
+  /** Totali di tutte le righe, anche oltre le 1.000 mostrate (proposta 20291221100000). Assenti prima. */
+  righe_totali?: number | string | null; lead_totali?: number | string | null; vendite_totali?: number | string | null; valore_totale?: number | string | null; spesa_totale?: number | string | null;
+}
+
+/**
+ * Quante righe ci sono davvero quando il server ne manda meno (attività e report oltre 500,
+ * campagne oltre 1.000): null se l'elenco è intero o il database non dice il totale.
+ */
+export function righeOltre(righe: readonly { totale?: number | string | null; righe_totali?: number | string | null }[] | undefined): number | null {
+  const n = Number(righe?.[0]?.totale ?? righe?.[0]?.righe_totali);
+  return righe && Number.isFinite(n) && n > righe.length ? n : null;
 }
 export interface Segnale { testo: string; grave: boolean }
 export const costoLead = (spesa: number | null, lead: number) => (spesa && spesa > 0 && lead > 0 ? spesa / lead : null);
@@ -144,7 +155,7 @@ export function avanzamento(c: Numeri, o: Obiettivi, dal: string, al: string): M
 // ─── Report ─────────────────────────────────────────────────────────────────
 export interface Imbuto { lead: number; contattati: number; appuntamenti: number; preventivi: number; vendite: number; persi: number }
 export interface DatiReport { cliente: ClienteAgenzia; prima: ClienteAgenzia; imbuto: Imbuto; imbuto_prima: Imbuto; campagne: CampagnaAgenzia[]; obiettivi: Obiettivi | null; /** I report salvati prima di questa sezione non ce l’hanno. */ commerciale?: DatiCommerciale }
-export interface ReportSalvato { id: string; company_id: string; azienda: string; dal: string; al: string; commento: string; salvato_il: string; salvato_da: string | null; lead: number; vendite: number; valore: number }
+export interface ReportSalvato { id: string; company_id: string; azienda: string; dal: string; al: string; commento: string; salvato_il: string; salvato_da: string | null; lead: number; vendite: number; valore: number; periodo?: string; totale?: number }
 export interface Marchio { nome: string; contatti: string | null; logo: string | null; salvato: boolean }
 
 export function passiImbuto(adesso: Imbuto, prima: Imbuto) {
@@ -175,6 +186,16 @@ export function nomePeriodo(dal: string, al: string): string {
 export interface AttivitaAgenzia {
   id: string; company_id: string; azienda: string; titolo: string; note: string | null; scadenza: string | null; ripete: "mai" | "settimana" | "mese";
   assegnata_a: string | null; persona: string | null; creata_il: string; fatta_il: string | null;
+  /** Dalla proposta 20291221100000: chi l'ha chiusa davvero, la segnalazione da cui è nata, quante sono in tutto. */
+  fatta_da?: string | null; chi_ha_fatto?: string | null; segnalazione?: string | null; totale?: number;
+}
+
+/** La mia agenzia (agenzia_io): l'identità vera, mai dedotta dall'azienda di casa. */
+export interface IoAgenzia {
+  agenzia: { id: string; nome: string } | null;
+  ruolo?: "titolare" | "membro";
+  membri?: { id: string; nome: string; email: string | null; ruolo: "titolare" | "membro"; io: boolean }[];
+  clienti?: { company_id: string; nome: string; delegato: boolean; posso_delegare: boolean }[];
 }
 export interface PersonaAgenzia { id: string; nome: string; io: boolean; aziende: string[] }
 export const RIPETIZIONI = [{ value: "mai", label: "Una volta sola" }, { value: "settimana", label: "Ogni settimana" }, { value: "mese", label: "Ogni mese" }] as const;
@@ -189,6 +210,9 @@ export function gruppiAttivita(attivita: AttivitaAgenzia[], oggi = new Date()) {
 /** Indirizzo che apre il modulo già compilato. */
 /** `resta`: il cliente scelto in alto, se c'è, così non si perde passando alle attività. */
 /** `extra`: appunti e scadenza già scritti, per chi arriva da una segnalazione. */
-export const linkAttivita = (companyId: string, titolo: string, resta = "", extra: { note?: string; entro?: string } = {}) => `/agenzia/attivita?${new URLSearchParams({
+export const linkAttivita = (companyId: string, titolo: string, resta = "", extra: { note?: string; entro?: string; segnalazione?: string } = {}) => `/agenzia/attivita?${new URLSearchParams({
   nuova: "1", per: companyId, titolo: titolo.slice(0, 200), ...(resta ? { cliente: resta } : {}),
-  ...(extra.note ? { note: extra.note.slice(0, 4000) } : {}), ...(extra.entro && /^\d{4}-\d{2}-\d{2}$/.test(extra.entro) ? { entro: extra.entro } : {}) })}`;
+  ...(extra.note ? { note: extra.note.slice(0, 4000) } : {}), ...(extra.entro && /^\d{4}-\d{2}-\d{2}$/.test(extra.entro) ? { entro: extra.entro } : {}),
+  ...(extra.segnalazione && SEGNALAZIONE.test(extra.segnalazione) ? { seg: extra.segnalazione } : {}) })}`;
+/** Il tipo di problema di una segnalazione («senza-risposta»): lo stesso CHECK della colonna sul database. */
+export const SEGNALAZIONE = /^[a-z][a-z-]{1,40}$/;

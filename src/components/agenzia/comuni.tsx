@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Download, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PillolaVariazione } from "@/components/charts/grafici/comune";
 import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { OperationalSummary } from "@/components/shared/OperationalSummary";
@@ -27,6 +28,7 @@ export function NessunCliente() {
     <div className="rounded-xl border bg-card p-5 text-sm">
       <p className="font-medium">Nessun cliente con i numeri aperti</p>
       <p className="mt-1 text-muted-foreground">Il cliente ti collega da Impostazioni → Persone → Da altre aziende, con la tua email, e ti dà i permessi di Marketing.</p>
+      <p className="mt-1 text-muted-foreground">Se fai parte di un'agenzia, il cliente compare qui quando ha delegato l'agenzia: lo vedi in <Link to="/agenzia/team" className="underline underline-offset-2">Team</Link>.</p>
     </div>
   );
 }
@@ -67,6 +69,14 @@ export function Riquadro({ titolo, conto, destra, nota, children, className }: {
   );
 }
 export const Vuoto = ({ children }: { children: ReactNode }) => <p className="p-5 text-sm text-muted-foreground">{children}</p>;
+
+/** L'elenco che arriva dal server è tagliato: lo si dice, con quante righe mancano e cosa resta giusto. */
+export function Tagliato({ mostrate, totale, cosa, nota }: { mostrate: number; totale: number | null; cosa: string; nota?: string }) {
+  if (totale === null) return null;
+  return <p role="status" className={cn("rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs dark:border-amber-500/40 dark:bg-amber-950/30", AVVISO)}>
+    Qui ci sono {mostrate.toLocaleString("it-IT")} {cosa} su {totale.toLocaleString("it-IT")}.{nota ? ` ${nota}` : ""}
+  </p>;
+}
 
 /** Linguette con il conto accanto, come le viste del gestionale. La prima è sempre «tutti». */
 export function Pillole({ etichetta, voci, scelta, onChange }: { etichetta: string; voci: { value: string; label: string; n?: number }[]; scelta: string; onChange: (v: string) => void }) {

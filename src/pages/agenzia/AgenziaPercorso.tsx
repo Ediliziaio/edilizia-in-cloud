@@ -16,7 +16,7 @@ import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { usePercorso } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import {
-  FINESTRE, conversioneClienti, euroKpi, indiciPercorso, passi, percentuale, percorsoDaRiga, rapporto, sommaPercorsi, testoPercentuale, volte,
+  FINESTRE, conversioneClienti, euroKpi, indiciPercorso, passi, percentuale, percorsoDaRiga, rapporto, sommaPercorsi, conQualita, sommaNota, testoPercentuale, volte,
   type ModoPercorso, type Rapporto, type RigaPercorso, perCanale } from "@/lib/agenzia/kpi";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { creaCsv, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
@@ -70,11 +70,11 @@ export default function AgenziaPercorso() {
   const righe: Riga[] = useMemo(() => (data?.righe ?? []).map((r, i) => ({ ...r, id: r.chiave ?? `senza-${i}` })), [data]);
   const totale = useMemo(() => {
     const { totale: t } = sommaPercorsi(righe.map(percorsoDaRiga));
-    return { ...t, clienti: righe.reduce((s, r) => s + r.clienti, 0) };
+    return { ...t, clienti: righe.reduce((s, r) => s + r.clienti, 0), valoreRiservato: righe.some((r) => r.valore_ordini === null) };
   }, [righe]);
   const ix = indiciPercorso(totale);
   const canali: Riga[] = useMemo(() => perCanale(righe).map((r) => ({ ...r, id: `canale-${r.canale ?? "nd"}` })), [righe]);
-  const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0);
+  const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0), qualita = conQualita(righe);
   const vinte = righe.reduce((s, r) => s + r.vinte, 0), valoreVinte = righe.reduce((s, r) => s + Number(r.valore_vinte), 0);
   const [spiega, setSpiega] = useState<{ riga: RigaPercorso; titolo: string; totale: boolean } | null>(null);
   // Il totale come una riga sola: somme delle campagne, mai medie.
@@ -83,7 +83,8 @@ export default function AgenziaPercorso() {
     for (const r of righe) {
       if (r.spesa !== null) t.spesa = Number(t.spesa ?? 0) + Number(r.spesa);
       for (const k of ["lead", "contattati", "fissati", "svolti", "senza_esito", "preventivi", "ordini", "clienti", "vinte"] as const) t[k] += r[k];
-      t.valore_ordini += Number(r.valore_ordini); t.valore_vinte += Number(r.valore_vinte);
+      for (const k of ["persi", "non_qualificati", "assenze"] as const) if (r[k] !== undefined) t[k] = (t[k] ?? 0) + Number(r[k]);
+      t.valore_ordini = sommaNota(t.valore_ordini, r.valore_ordini); t.valore_vinte += Number(r.valore_vinte);
     }
     return t;
   }, [righe]);
@@ -98,18 +99,26 @@ export default function AgenziaPercorso() {
     { titolo: "Svolti", numero: true, ordina: (r) => r.svolti, cella: (r) => <Quota r={rapporto(r.svolti, r.fissati)} /> },
     { titolo: "Preventivi", numero: true, ordina: (r) => r.preventivi, cella: (r) => <Quota r={indiciPercorso(percorsoDaRiga(r)).preventivoDopoSvolto} /> },
     { titolo: "Ordini", numero: true, ordina: (r) => r.ordini, cella: (r) => formatCount(r.ordini) },
-    { titolo: "Valore ordini", numero: true, ordina: (r) => Number(r.valore_ordini) || null, cella: (r) => euro(Number(r.valore_ordini)) },
+    { titolo: "Valore ordini", numero: true, ordina: (r) => Number(r.valore_ordini) || null, cella: (r) => (r.valore_ordini === null ? <span className="text-xs text-muted-foreground">n.d. · non condiviso</span> : euro(Number(r.valore_ordini))) },
     { titolo: "Costo per lead", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).cpl.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).cpl).replace("n.d. · nessuna spesa registrata", "—") },
     { titolo: "Costo per svolto", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).costoSvolto.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).costoSvolto).replace(/^n\.d\..*$/, "—") },
     { titolo: "Costo per ordine", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).costoOrdine.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).costoOrdine).replace(/^n\.d\..*$/, "—") },
     { titolo: "Lead → cliente", numero: true, ordina: (r) => conversioneClienti(r).valore, cella: (r) => <Quota r={conversioneClienti(r)} /> },
     { titolo: "Ritorno", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).ritorno.valore, cella: (r) => volte(indiciPercorso(percorsoDaRiga(r)).ritorno).replace(/^n\.d\..*$/, "—") },
+    // Qualità dei lead: quanti si sono persi, quanti non erano in target, quante volte non si sono presentati.
+    ...(qualita ? [
+      { titolo: "Persi", numero: true, ordina: (r: Riga) => r.persi ?? 0, cella: (r: Riga) => <Quota r={rapporto(r.persi ?? 0, r.lead)} /> },
+      { titolo: "Non in target", numero: true, ordina: (r: Riga) => r.non_qualificati ?? 0, cella: (r: Riga) => formatCount(r.non_qualificati ?? 0) },
+      { titolo: "Assenze", numero: true, ordina: (r: Riga) => r.assenze ?? 0, cella: (r: Riga) => formatCount(r.assenze ?? 0) },
+    ] satisfies Colonna<Riga>[] : []),
   ];
 
   function esporta() {
     scaricaCsv(`percorso-${modo}-${dal}-${al}.csv`, creaCsv(
-      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte"],
-      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte]),
+      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte",
+        ...(qualita ? ["Persi", "Non in target", "Assenze"] : [])],
+      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte,
+        ...(qualita ? [r.persi ?? 0, r.non_qualificati ?? 0, r.assenze ?? 0] : [])]),
     ));
   }
 
@@ -139,7 +148,8 @@ export default function AgenziaPercorso() {
           <OperationalSummaryMetric label={<SpiegaKpi voce="cpl">Costo per lead</SpiegaKpi>} value={euroKpi(ix.cpl)} hint="Spesa / lead del CRM, non il dato di Meta o Google" />
           <OperationalSummaryMetric label="Appuntamenti svolti" value={formatCount(totale.svolti ?? 0)} hint={`Costo per svolto ${euroKpi(ix.costoSvolto)}`} />
           <OperationalSummaryMetric label="Ordini" value={formatCount(totale.ordini ?? 0)} hint={`Costo per ordine ${euroKpi(ix.costoOrdine)}`} />
-          <OperationalSummaryMetric label="Valore ordini" value={totale.valore ? formatCurrency(totale.valore) : "—"} hint={`Ritorno ${volte(ix.ritorno)}`} />
+          <OperationalSummaryMetric label="Valore ordini" value={rigaTotale.valore_ordini === null ? "n.d. · dato non condiviso" : totale.valore ? formatCurrency(totale.valore) : "—"}
+            hint={rigaTotale.valore_ordini === null ? "Il cliente non ti ha dato «Venduto e importi»" : `Ritorno ${volte(ix.ritorno)}`} />
           <OperationalSummaryMetric label={<SpiegaKpi voce="conversione">Lead → cliente</SpiegaKpi>} value={percentuale(conversioneClienti(totale))} hint={testoPercentuale(conversioneClienti(totale))} />
           <OperationalSummaryMetric label="Opportunità vinte" value={formatCount(vinte)} hint={valoreVinte ? formatCurrency(valoreVinte) : "Valore delle opportunità, non ordini"} />
         </Fascia>

@@ -9,6 +9,7 @@
  * - un collegamento in errore viene prima di ogni giudizio sui numeri: i numeri potrebbero mancare;
  * - nessuna segnalazione dipende solo da un dato assente.
  */
+import { giornoIso } from "@/lib/periodoReport";
 import { indici, type ClienteAgenzia } from "./riepilogo";
 
 export const SOGLIE = {
@@ -17,7 +18,39 @@ export const SOGLIE = {
   senzaRispostaGrave: 5,
   orePrimoContatto: 24,
   giorniSenzaLead: 7,
+  /** «Spesa senza lead»: almeno il doppio di un costo per lead normale, mai sotto questa cifra… */
+  spesaSenzaLeadMinima: 30,
+  /** …e dopo almeno questi giorni di periodo: il primo del mese 8 € senza lead sono normali. */
+  giorniSpesaSenzaLead: 3,
+  /** Costo per lead di riferimento se il cliente non ne ha né un obiettivo né uno solito. */
+  cplRiferimento: 25,
 } as const;
+
+/** Il contesto del cliente per le soglie: il suo costo per lead obiettivo o solito. */
+export interface ContestoSegnalazioni { cplObiettivo?: number | null; cplSolito?: number | null; oggi?: Date }
+
+/** Il contesto di ogni cliente dalle schede degli obiettivi: il costo per lead che ci si è dati. */
+export function contestoDaSchede(schede: readonly { company_id: string; costo_lead: number | null }[] | undefined) {
+  const per = new Map((schede ?? []).map((s) => [s.company_id, s.costo_lead] as const));
+  return (c: Pick<ClienteAgenzia, "company_id">): ContestoSegnalazioni => ({ cplObiettivo: per.get(c.company_id) ?? null });
+}
+
+/** Quanta spesa senza nessun lead fa scattare l'allarme: come per le campagne (segnaliCampagna). */
+export const sogliaSpesaSenzaLead = (ctx: ContestoSegnalazioni = {}) =>
+  Math.max(SOGLIE.spesaSenzaLeadMinima, 2 * (ctx.cplObiettivo ?? ctx.cplSolito ?? SOGLIE.cplRiferimento));
+
+/** I giorni del periodo già passati, dalla serie dei lead (che copre tutto il periodo, anche i giorni futuri). */
+export function giorniPassati(c: Pick<ClienteAgenzia, "lead_giorni">, oggi = new Date()) {
+  const o = giornoIso(oggi);
+  return c.lead_giorni.filter((g) => g.giorno <= o).length;
+}
+
+/** Spesa attiva senza lead, con le soglie: non il primo giorno, non per pochi euro. */
+export function spesaSenzaLead(c: ClienteAgenzia, ctx: ContestoSegnalazioni = {}) {
+  const { spesa } = indici(c);
+  return spesa > 0 && c.lead === 0 && spesa >= sogliaSpesaSenzaLead(ctx)
+    && (c.lead_giorni.length === 0 || giorniPassati(c, ctx.oggi) >= SOGLIE.giorniSpesaSenzaLead);
+}
 
 export type Responsabile = "Integrazioni" | "Agenzia" | "Call center" | "Direzione vendite" | "Referente CRM";
 export type TipoSegnalazione = "dati" | "operativo" | "rendimento";
@@ -47,7 +80,7 @@ export const STATI_META: Record<string, string> = { expired: "scaduto", error: "
 const fmt = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 0 });
 const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
-export function segnalazioniCliente(c: ClienteAgenzia): Segnalazione[] {
+export function segnalazioniCliente(c: ClienteAgenzia, ctx: ContestoSegnalazioni = {}): Segnalazione[] {
   if (c.livello !== "completo") return [];
   const out: Segnalazione[] = [];
   const { spesa } = indici(c);
@@ -60,7 +93,7 @@ export function segnalazioniCliente(c: ClienteAgenzia): Segnalazione[] {
       escludere: "Prima di giudicare lead e spesa del periodo, verificare da quando i dati sono fermi",
       responsabile: "Integrazioni", azione: "Far ricollegare Meta al titolare del cliente", pagina: "/agenzia/collegamenti", casi: null });
   }
-  if (spesa > 0 && c.lead === 0) {
+  if (spesaSenzaLead(c, ctx)) {
     out.push({ ...base, id: `${c.company_id}:spesa-senza-lead`, tipo: "dati", grave: true, priorita: 900 + spesa / 10,
       titolo: "Spesa attiva, nessun lead nel CRM", osservato: `${euro(spesa)} spesi, 0 lead nel periodo`, confronto: c.lead_prec > 0 ? `${fmt(c.lead_prec)} lead nel periodo prima` : null,
       spiegazione: "Moduli scollegati o lead che non arrivano nel CRM",
@@ -70,14 +103,14 @@ export function segnalazioniCliente(c: ClienteAgenzia): Segnalazione[] {
   if (c.ferme > 0) {
     const grave = c.ferme >= SOGLIE.senzaRispostaGrave;
     out.push({ ...base, id: `${c.company_id}:senza-risposta`, tipo: "operativo", grave, priorita: (grave ? 500 : 200) + c.ferme * 10,
-      titolo: `${fmt(c.ferme)} lead senza risposta`, osservato: `${fmt(c.ferme)} lead su ${fmt(c.lead)} senza un tentativo registrato`,
-      confronto: c.ore_primo_contatto !== null ? `Tempo medio al primo contatto: ${fmt(c.ore_primo_contatto)} ore` : null,
+      titolo: `${fmt(c.ferme)} lead senza risposta`, osservato: `${fmt(c.ferme)} lead degli ultimi 30 giorni senza un tentativo registrato`,
+      confronto: c.ore_primo_contatto !== null ? `Mediana del primo contatto: ${fmt(c.ore_primo_contatto)} ore` : null,
       spiegazione: "Lead non assegnati o carico del call center",
       escludere: "Chiamate fatte ma non registrate nel CRM (sincronizzazione del centralino)",
       responsabile: "Call center", azione: "Assegnare i lead scoperti e ricontrollare domani quanti restano", pagina: `/agenzia/lead?cliente=${c.company_id}&stato=senza_risposta`, casi: c.ferme });
   } else if (c.ore_primo_contatto !== null && c.ore_primo_contatto > SOGLIE.orePrimoContatto && c.lead >= SOGLIE.baseMinima) {
     out.push({ ...base, id: `${c.company_id}:lenti`, tipo: "operativo", grave: false, priorita: 150 + c.ore_primo_contatto,
-      titolo: "Primo contatto lento", osservato: `${fmt(c.ore_primo_contatto)} ore in media dal lead al primo tentativo`, confronto: `Soglia: ${SOGLIE.orePrimoContatto} ore`,
+      titolo: "Primo contatto lento", osservato: `${fmt(c.ore_primo_contatto)} ore di mediana dal lead al primo tentativo`, confronto: `Soglia: ${SOGLIE.orePrimoContatto} ore`,
       spiegazione: "Lead che arrivano fuori orario o senza assegnatario",
       escludere: "Lead arrivati nel fine settimana; tentativi registrati in ritardo",
       responsabile: "Call center", azione: "Vedere fascia oraria e assegnatario dei lead lenti", pagina: `/agenzia/lead?cliente=${c.company_id}`, casi: null });
@@ -101,8 +134,8 @@ export function segnalazioniCliente(c: ClienteAgenzia): Segnalazione[] {
 }
 
 /** Tutte le segnalazioni del portafoglio, prima le più urgenti. Gli avvisi dello stesso cliente restano vicini a parità. */
-export function daVerificareOggi(clienti: ClienteAgenzia[]): Segnalazione[] {
-  return clienti.flatMap(segnalazioniCliente).sort((a, b) => Number(b.grave) - Number(a.grave) || b.priorita - a.priorita || a.cliente.localeCompare(b.cliente, "it"));
+export function daVerificareOggi(clienti: ClienteAgenzia[], contesto: (c: ClienteAgenzia) => ContestoSegnalazioni = () => ({})): Segnalazione[] {
+  return clienti.flatMap((c) => segnalazioniCliente(c, contesto(c))).sort((a, b) => Number(b.grave) - Number(a.grave) || b.priorita - a.priorita || a.cliente.localeCompare(b.cliente, "it"));
 }
 
 /** I clienti su cui un giudizio non è possibile: pochi lead e nessuna spesa. Si dice, non si giudica. */
