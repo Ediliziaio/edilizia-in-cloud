@@ -4,7 +4,7 @@ import { alberoComputo, numeroVoce, tariffaVoce, type NodoComputo, type VoceComp
 import { formatEuro } from "./computoStrutturato";
 import { coloriCopertina, creaTema } from "@/components/preventivi/pdf/temaDocumento";
 import { AVVERTENZA_DETRAZIONE } from "./detrazioneComputo";
-import { calcolaIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, righeIvaDocumento } from "./ivaComputo";
 import { calcolaSconto, oneriSicurezza } from "./scontoComputo";
 import { testoPianoPagamenti } from "./pianoPagamentiPdf";
 import { disegnaCronoprogramma } from "./stampaCronoprogramma";
@@ -561,7 +561,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     const sconto = calcolaSconto(totale, i.sconto, oneriSicurezza(voci));
     const fiscale = calcolaIvaComputo(haImporti ? totale - sconto.importo : null, i);
     const noto = fiscale.totale != null;
-    ensure((noto ? 110 : 75) + (sconto.importo > 0 ? 38 : 0));
+    ensure((noto ? 91 + 19 * Math.max(1, fiscale.righeIva.length) : 75) + (sconto.importo > 0 ? 38 : 0));
     const xTotali = right - Math.min(width, 300);
     if (sconto.importo > 0 && haImporti) {
       font(9); doc.text("Totale dei lavori", xTotali, y); doc.text(money(totale), right, y, { align: "right" }); y += 18;
@@ -570,8 +570,8 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     }
     if (noto) {
       font(9); doc.text("Imponibile", xTotali, y); doc.text(money(fiscale.imponibile), right, y, { align: "right" }); y += 18;
-      const etichettaIva = fiscale.modalita === "non-applicabile" ? "IVA non applicabile" : `IVA ${num(fiscale.aliquota)}%`;
-      doc.text(etichettaIva, xTotali, y); doc.text(money(fiscale.iva), right, y, { align: "right" }); y += 19;
+      const righeIva: [string, number | null][] = fiscale.modalita === "non-applicabile" ? [["IVA non applicabile", fiscale.iva]] : righeIvaDocumento(fiscale, n => num(n));
+      for (const [etichetta, importo] of righeIva) { doc.text(etichetta, xTotali, y); doc.text(money(importo), right, y, { align: "right" }); y += 19; }
     }
     ensure(46); y += 3; doc.setFillColor("#F1F4F7"); doc.rect(xTotali - 8, y - 5, right - xTotali + 8, 31, "F");
     const etichettaTotale = noto ? (fiscale.modalita === "non-applicabile" ? "TOTALE PREVENTIVO" : "TOTALE IVA INCLUSA") : "TOTALE IMPONIBILE";

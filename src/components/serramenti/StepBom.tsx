@@ -9,7 +9,7 @@
  * preventivo: vedi ComplementiFinestra e lib/serramenti/complementiFinestra.
  */
 import { toast } from "sonner";
-import { DisegnoDellaRiga } from "@/components/serramenti/AnteprimaDisegnoFamiglia";
+import { DisegnoDellaRiga, MiniaturaDisegnoRiga } from "@/components/serramenti/AnteprimaDisegnoFamiglia";
 import { AiSerramentiDraftLauncher } from './AiSerramentiDraftLauncher';
 import { useAuth } from '@/contexts/AuthContext';
 import { consentiPreventivoConversazionale } from '@/lib/preventivi/quoteRollout';
@@ -78,7 +78,7 @@ import { misuraDaTesto, quantitaDaTesto } from "@/lib/serramenti/righePreventivo
 import { ATTESA_MISURA_MS, CampoNumeroVivo } from "@/components/serramenti/CampoNumeroVivo";
 import { salvaPoiSincronizza } from "@/lib/serramenti/salvataggioSequenziale";
 import { preferenzeDaRiga } from "@/lib/serramenti/pickerListino";
-import { conAssiVisibili, normalizzaSelezione } from "@/lib/serramenti/assiCondizionati";
+import { conAssiVisibili, normalizzaSelezione, codiciVisibili } from "@/lib/serramenti/assiCondizionati";
 import { ComplementiFinestra, ComplementiSuTutteLeFinestre, EliminaComplementoDialog } from "./ComplementiFinestra";
 import { useComplementiFinestre } from "./useComplementiFinestre";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -223,6 +223,7 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
       {
         tipologia: "finestra_2ante",
         tipologia_label: item.family_nome,
+        ambiente: item.ambiente ?? null,
         // Materiale: NON forzato qui. La riga da listino legge il materiale
         // dalla scheda tecnica della family (custom_field_values.materiale_profilo)
         // -> evitiamo l'inconsistenza "header dice Alluminio ma scheda dice PVC".
@@ -273,6 +274,8 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
     quantita: number;
     prezzo_unitario: number;
     isOmaggio: boolean;
+    ambiente?: string | null;
+    poiUnAltra?: boolean;
   }) => {
     const q = form.mode === "corpo" ? 1 : Math.max(1, form.quantita || 1);
     const prezzo = form.isOmaggio ? 0 : form.prezzo_unitario;
@@ -292,9 +295,12 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
         prezzo_totale: prezzo * q,
         position: serramenti.length,
         note: noteParts.join(" · ") || null,
+        ambiente: form.ambiente?.trim() || null,
       },
       {
         onSuccess: (created) => {
+          // «Aggiungi e un'altra»: il popup resta aperto e la riga nuova non si apre sotto.
+          if (form.poiUnAltra) return;
           setExpanded(created.id);
           setManualDialogOpen(false);
         },
@@ -502,6 +508,7 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
               );
             })}
             </div>
+            <RiepilogoComposizione serramenti={serramenti} />
           </>
         )}
 
@@ -662,6 +669,29 @@ export function StepBom({ progettoId, detail, modelId }: Props) {
   );
 }
 
+// ─── Riepilogo della composizione ────────────────────────────────────────────
+
+/** Sotto le righe: quante posizioni e pezzi, quanti m², la somma e quante righe aspettano ancora il prezzo. */
+function RiepilogoComposizione({ serramenti }: { serramenti: SrSerramentoRow[] }) {
+  const tr = useT();
+  const pezzi = serramenti.reduce((n, s) => n + (s.quantita ?? 1), 0);
+  const mq = serramenti.reduce((n, s) => n + (s.metri_quadri ?? calcolaM2(s.larghezza_mm ?? 0, s.altezza_mm ?? 0, s.quantita ?? 1)), 0);
+  const somma = serramenti.reduce((n, s) => n + (s.prezzo_totale ?? 0), 0);
+  const senzaPrezzo = serramenti.filter((s) => !s.prezzo_totale && !s.note?.startsWith("🎁 OMAGGIO")).length;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700" role="status">
+      <span>{tr(serramenti.length === 1 ? "{n} posizione" : "{n} posizioni", { n: serramenti.length })} · {tr(pezzi === 1 ? "{n} pezzo" : "{n} pezzi", { n: pezzi })}</span>
+      {mq > 0 && <span className="tabular-nums">{formatNumero(mq, 2)} m²</span>}
+      {senzaPrezzo > 0 && (
+        <span className="rounded border border-amber-200 bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+          {tr(senzaPrezzo === 1 ? "{n} riga senza prezzo" : "{n} righe senza prezzo", { n: senzaPrezzo })}
+        </span>
+      )}
+      <span className="ml-auto font-semibold tabular-nums text-slate-900">{tr("Somma delle righe")} {formatEuro(somma)}</span>
+    </div>
+  );
+}
+
 // ─── Bulk action manodopera (toggle massivo posa inclusa/esclusa) ────────────
 
 /**
@@ -783,20 +813,27 @@ export function BulkAssiActions({
   // Telefono: il blocco parte chiuso (una riga), se no copre mezza pagina prima delle righe.
   const isMobile = useIsMobile();
   const [apertoSulTelefono, setApertoSulTelefono] = useState(false);
-  const aperto = !isMobile || apertoSulTelefono;
+  // Computer: con tante variabili (colori, vetro, tapparella, cassonetto…) le tendine coprivano mezza pagina prima
+  // delle righe. Oltre sei parte chiuso; aperto o chiuso a mano, resta così la prossima volta (in questo browser).
+  const [sceltaSulComputer, setSceltaSulComputer] = useState<boolean | null>(() => {
+    try { const v = localStorage.getItem("sr_stesse_scelte_aperto"); return v === null ? null : v === "1"; } catch { return null; }
+  });
   const assi = useMemo(() => {
-    const usate = new Set(serramenti.map((s) => s.family_id).filter(Boolean) as string[]);
-    if (usate.size === 0) return [];
+    const perId = new Map(famiglie.map((f) => [f.id, f]));
     const perCodice = new Map<
       string,
-      { nome: string; righe: number; valori: Map<string, { label: string; voci: string[] }> }
+      { nome: string; righe: number; valori: Map<string, { label: string; voci: string[] }>; adesso: Set<string>; interni: Set<string>; esterni: Set<string> }
     >();
-    for (const f of famiglie) {
-      if (!usate.has(f.id)) continue;
-      const quante = serramenti.filter((s) => s.family_id === f.id).length;
+    for (const s of serramenti) {
+      const f = s.family_id ? perId.get(s.family_id) : undefined;
+      if (!f) continue;
+      // Solo le variabili che su questa riga si vedono: con «Senza monoblocco» cassonetto, tapparella e zanzariera
+      // non si chiedono, e una tendina di gruppo per loro non cambierebbe niente.
+      const visibili = codiciVisibili(f.axes, s.valori_assi);
       for (const asse of f.axes) {
-        const voce = perCodice.get(asse.codice) ?? { nome: asse.nome, righe: 0, valori: new Map() };
-        voce.righe += quante;
+        if (!visibili.has(asse.codice)) continue;
+        const voce = perCodice.get(asse.codice) ?? { nome: asse.nome, righe: 0, valori: new Map(), adesso: new Set<string>(), interni: new Set<string>(), esterni: new Set<string>() };
+        voce.righe += 1;
         for (const v of asse.values) {
           if (!v.attivo) continue;
           const presente = voce.valori.get(v.valore);
@@ -806,9 +843,15 @@ export function BulkAssiActions({
             voci: pulisciVoci([...(presente?.voci ?? []), ...vociDi(v)]),
           });
         }
+        // Cosa ha adesso questa riga: si legge nella tendina chiusa («Bianco», oppure «valori diversi»).
+        const scelto = asse.values.find((v) => v.id === s.valori_assi?.[asse.codice]);
+        voce.adesso.add(scelto ? testoScelta(scelto.label, s.scelte_assi?.[asse.codice] ?? null) : "");
+        voce.interni.add((s.colore_interno ?? "").trim());
+        voce.esterni.add((s.colore_esterno ?? "").trim());
         perCodice.set(asse.codice, voce);
       }
     }
+    const unico = (valori: Set<string>) => (valori.size === 1 ? [...valori][0] : null);
     // Una variabile che tocca una riga sola non merita un'azione di gruppo.
     return [...perCodice.entries()]
       .filter(([, v]) => v.righe >= 2 && (v.valori.size > 1 || [...v.valori.values()].some((x) => x.voci.length > 0)))
@@ -816,6 +859,10 @@ export function BulkAssiActions({
         codice,
         nome: v.nome,
         valori: [...v.valori.entries()].map(([valore, x]) => ({ valore, label: x.label, voci: x.voci })),
+        // null = le righe hanno valori diversi; "" = nessuna ha ancora scelto.
+        adesso: unico(v.adesso),
+        adessoInterno: unico(v.interni),
+        adessoEsterno: unico(v.esterni),
       }));
   }, [serramenti, famiglie]);
   // Le tendine: una per variabile, e per «Colore» due, interno ed esterno (le righe hanno due colori, non uno).
@@ -832,24 +879,35 @@ export function BulkAssiActions({
 
   if (serramenti.length < 2 || assi.length === 0) return null;
 
+  const aperto = isMobile ? apertoSulTelefono : (sceltaSulComputer ?? tendine.length <= 8);
+  const cambiaAperto = () => {
+    if (isMobile) { setApertoSulTelefono((v) => !v); return; }
+    try { localStorage.setItem("sr_stesse_scelte_aperto", aperto ? "0" : "1"); } catch { /* vale per questa visita */ }
+    setSceltaSulComputer(!aperto);
+  };
+
   return (
     <div className="rounded-md border border-blue-200 bg-blue-50/50 p-2.5 mb-3">
-      {isMobile ? (
-        <button
-          type="button"
-          onClick={() => setApertoSulTelefono((v) => !v)}
-          aria-expanded={apertoSulTelefono}
-          className="tap-compact flex w-full items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-blue-800"
-        >
+      <button
+        type="button"
+        onClick={cambiaAperto}
+        aria-expanded={aperto}
+        className={"tap-compact flex w-full items-center justify-between gap-2 font-semibold uppercase tracking-wide text-blue-800 " + (isMobile ? "text-[11px]" : "text-[10px]") + (aperto && !isMobile ? " mb-2" : "")}
+      >
+        <span>
           {t("Stesse scelte per tutte le {n} righe", { n: serramenti.length })}
-          <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${apertoSulTelefono ? "rotate-180" : ""}`} />
-        </button>
-      ) : (
-        <div className="text-[10px] uppercase tracking-wide text-blue-800 font-semibold mb-2">{t("Stesse scelte per tutte le {n} righe", { n: serramenti.length })}</div>
-      )}
+          {!aperto && !isMobile && <span className="ml-2 font-normal normal-case tracking-normal text-blue-700">{t("colori, vetro, apertura… in un colpo solo")}</span>}
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aperto ? "rotate-180" : ""}`} />
+      </button>
       {aperto && (
-      <div className="flex flex-wrap items-end gap-2 max-md:mt-2 max-md:grid max-md:grid-cols-2">
+      <>
+      <p className="mb-2 text-[11px] leading-snug text-slate-600 max-md:mt-2">{t("Ogni tendina mostra cosa hanno adesso le righe. Cambiala e la scelta vale per tutte, col prezzo ricalcolato.")}</p>
+      <div className="grid grid-cols-2 items-end gap-x-2 gap-y-2.5 md:grid-cols-3 lg:grid-cols-4">
         {tendine.map(({ chiave, nome, asse, lato }) => {
+          // Cosa c'è adesso sulle righe: uguale per tutte, diverso, o ancora da scegliere.
+          const adesso = lato === "interno" ? asse.adessoInterno : lato === "esterno" ? asse.adessoEsterno : asse.adesso;
+          const diversi = adesso === null;
           const codiceScelto = sceltiGruppo[chiave] ?? "";
           const [tipoScelto, indiceValore, indiceVoce] = codiceScelto.split(":");
           const valoreScelto = codiceScelto ? asse.valori[Number(indiceValore)] : undefined;
@@ -857,8 +915,11 @@ export function BulkAssiActions({
             ? testoScelta(valoreScelto.label, tipoScelto === "o" ? valoreScelto.voci[Number(indiceVoce)] : null)
             : undefined;
           return (
-            <div key={chiave} className="space-y-1 min-w-[160px] max-md:min-w-0">
-              <Label className="text-[10px] text-slate-700">{nome}</Label>
+            <div key={chiave} className="min-w-0 space-y-1">
+              <Label className="flex items-center gap-1 text-[10px] text-slate-700">
+                <span className="truncate">{nome}</span>
+                {diversi && !codiceScelto && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />}
+              </Label>
               <Select
                 value={codiceScelto}
                 onValueChange={(codice) => {
@@ -871,8 +932,12 @@ export function BulkAssiActions({
                   else onApplica(asse.codice, voce.valore, scelta);
                 }}
               >
-                <SelectTrigger aria-label={nome} className="h-8 text-xs bg-white">
-                  <SelectValue placeholder={t("applica a tutte…")}>{testoChiuso}</SelectValue>
+                <SelectTrigger
+                  aria-label={nome}
+                  title={diversi ? t("Le righe hanno valori diversi: scegline uno per tutte") : undefined}
+                  className={"h-8 bg-white text-xs [&>span]:truncate " + (diversi ? "border-amber-300 data-[placeholder]:italic data-[placeholder]:text-amber-700" : adesso ? "data-[placeholder]:text-slate-900" : "")}
+                >
+                  <SelectValue placeholder={diversi ? t("valori diversi") : adesso || t("da scegliere…")}>{testoChiuso}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {asse.valori.map((voce, a) =>
@@ -900,6 +965,7 @@ export function BulkAssiActions({
           );
         })}
       </div>
+      </>
       )}
     </div>
   );
@@ -978,6 +1044,8 @@ export function SerramentoRow({
   // ListinoPickerDialog (src/lib/serramenti/pricing.ts), che ne aveva bisogno
   // per non bloccare "Aggiungi al preventivo" su questi stessi prodotti.
   const isListinoManualPrice = listinoSenzaPrezzoDiVendita(family);
+  // Riga dove il prezzo lo scrive l'utente e non c'è ancora (un omaggio a zero è voluto, non mancante).
+  const prezzoDaScrivere = (isListinoManualPrice || !family) && !Number(s.prezzo_unitario) && !/OMAGGIO/.test(s.note ?? "");
 
   // Carico griglia listino della family per ricalcolo prezzo on-the-fly su
   // modifica L/A/Q. enabled solo se family esiste con modalità griglia.
@@ -1439,6 +1507,14 @@ export function SerramentoRow({
     [familyWithAxes, s.valori_assi, s.scelte_assi, s.larghezza_mm, s.altezza_mm, s.colore_interno, s.colore_esterno, s.disegno_config],
   );
 
+  // Sotto il nome, a riga chiusa: come si apre e di che colore è, senza doverla aprire.
+  const sintesiScelte = [
+    anteprimaDisegno?.tipo === "serramento" ? anteprimaDisegno.aperturaNome : null,
+    s.colore_interno && s.colore_esterno && s.colore_interno !== s.colore_esterno
+      ? tr("{interno} dentro, {esterno} fuori", { interno: s.colore_interno, esterno: s.colore_esterno })
+      : (s.colore_interno ?? s.colore_esterno),
+  ].filter(Boolean).join(" · ");
+
   return (
     <Card className="border-orange-100">
       <CardHeader className="p-3 hover:bg-orange-50/30">
@@ -1452,6 +1528,10 @@ export function SerramentoRow({
             <span className="h-6 w-6 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[11px] font-bold shrink-0">
               {index + 1}
             </span>
+            {/* Chiusa, la riga si riconosce dal suo disegno: aperta, il disegno grande è già sotto. */}
+            {!expanded && anteprimaDisegno && (
+              <MiniaturaDisegnoRiga disegno={anteprimaDisegno} className="-my-1 h-11 w-11 shrink-0 rounded border border-slate-200 bg-white" />
+            )}
             <span className="min-w-[190px] flex-1 max-md:min-w-0 max-md:basis-[calc(100%-2rem)] max-md:text-[13px] max-md:leading-snug">
               {/* Breadcrumb: Macrocategoria > Articolo. La macro viene
                   visualizzata in stile pillola/uppercase per gerarchia. */}
@@ -1463,6 +1543,13 @@ export function SerramentoRow({
               {tipoLabel}
               {matLabel && <span className="text-muted-foreground font-normal"> · {matLabel}</span>}
               {s.serie && <span className="text-muted-foreground font-normal"> · {s.serie}</span>}
+              {(s.ambiente || sintesiScelte) && (
+                <span className="mt-0.5 block text-[11px] font-normal leading-snug text-muted-foreground">
+                  {s.ambiente && <span className="font-medium text-slate-700">{s.ambiente}</span>}
+                  {s.ambiente && sintesiScelte ? " · " : ""}
+                  {sintesiScelte}
+                </span>
+              )}
             </span>
             <span className="text-xs font-normal text-muted-foreground">
               ×{s.quantita}
@@ -1633,17 +1720,20 @@ export function SerramentoRow({
               Uw…) non si modificano qui ma in Listino → Articolo. */}
           {!s.fornitura_listino && isFromListino && macroId && family && Object.keys(family.custom_field_values ?? {}).length > 0 && (
             <div className="order-4 col-span-12">
-              <div className="rounded-md border border-orange-100 bg-orange-50/40 p-2.5">
-                <div className="text-[10px] uppercase tracking-wide text-orange-600 font-semibold mb-1.5 flex items-center gap-1">
-                  <Sparkles className="h-3 w-3" />
-                  {tr("Caratteristiche da listino")}
-                </div>
-                <DynamicFieldsRenderer
-                  macroId={macroId}
-                  values={family.custom_field_values ?? {}}
-                  mode="display"
-                />
-              </div>
+              <DynamicFieldsRenderer
+                macroId={macroId}
+                values={family.custom_field_values ?? {}}
+                mode="display"
+                intorno={(caratteristiche) => (
+                  <div className="rounded-md border border-orange-100 bg-orange-50/40 p-2.5">
+                    <div className="text-[10px] uppercase tracking-wide text-orange-600 font-semibold mb-1.5 flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" />
+                      {tr("Caratteristiche da listino")}
+                    </div>
+                    {caratteristiche}
+                  </div>
+                )}
+              />
             </div>
           )}
 
@@ -1670,7 +1760,7 @@ export function SerramentoRow({
                   {tr("Variabili Prodotto")}
                 </div>
                 {catalogoNonValido && <p role="alert" className="mb-2 text-xs text-amber-800">{tr("Catalogo colori non valido. Il prezzo salvato resta invariato: correggi il listino prima di ricalcolarlo.")}</p>}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="grid grid-flow-row-dense grid-cols-1 gap-2 md:grid-cols-2">
                   {familyWithAxes.axes
                     .slice()
                     // Prima l'apertura, poi gli altri nell'ordine del listino.
@@ -1680,8 +1770,9 @@ export function SerramentoRow({
                       // listino). Il prezzo segue la fascia salvata sulla riga, che cambia solo toccando una tendina.
                       if (asseColore && colori && axis.codice === CODICE_ASSE_COLORE) {
                         return (
+                          // I due colori sempre uno accanto all'altro, su una riga loro.
+                          <div key={axis.id} className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:col-span-2">
                           <SceltaColoriDentroFuori
-                            key={axis.id}
                             asse={axis}
                             catalogo={catalogoColori}
                             colori={colori}
@@ -1693,6 +1784,7 @@ export function SerramentoRow({
                             onScrivi={handleColoreScritto}
                             onElenco={handleColoreElenco}
                           />
+                          </div>
                         );
                       }
                       const currentId = (s.valori_assi ?? {})[axis.codice] ?? "";
@@ -1828,7 +1920,7 @@ export function SerramentoRow({
               <p className="text-[10px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1">
                 {isListinoManualPrice ? (
                   <>
-                    <span className="font-semibold">{tr("Prezzo manuale:")}</span> {tr("questo articolo nasce dal listino, ma il prezzo vendita si inserisce sul preventivo. Le misure restano descrittive e non aggiornano l'importo.")}
+                    <span className="font-semibold">{tr("Prezzo manuale:")}</span> {tr("il listino non ha una tariffa per questo articolo: il prezzo a pezzo lo scrivi tu. Cambiare le misure non lo modifica.")}
                   </>
                 ) : (
                   <>
@@ -1928,9 +2020,13 @@ export function SerramentoRow({
               type="number"
               step="0.01"
               key={`P-${s.id}-${s.prezzo_unitario ?? ""}`}
-              defaultValue={s.prezzo_unitario ?? ""}
+              // Prezzo manuale ancora da scrivere: campo vuoto ed evidenziato, non uno «0» che sembra un prezzo.
+              defaultValue={prezzoDaScrivere ? "" : s.prezzo_unitario ?? ""}
+              placeholder={prezzoDaScrivere ? tr("es. 850") : undefined}
+              aria-label={isManualCorpo ? tr("Importo vendita totale (€)") : isListinoManualPrice ? tr("Prezzo vendita (€)") : tr("Prezzo unitario (€)")}
               onBlur={(e) => {
                 if (isFromListino && !isListinoManualPrice) return; // read-only per listino automatico
+                if (!e.target.value && !Number(s.prezzo_unitario)) return; // vuoto era, vuoto resta
                 const nextPrice = e.target.value ? Number(e.target.value) : null;
                 if (isManualCorpo) {
                   onPatch({ prezzo_unitario: nextPrice, quantita: 1 });
@@ -1942,12 +2038,20 @@ export function SerramentoRow({
               tabIndex={isFromListino && !isListinoManualPrice ? -1 : undefined}
               className={
                 "h-9 text-xs " +
-                (isFromListino && !isListinoManualPrice ? "bg-slate-50 cursor-not-allowed text-slate-700" : "")
+                (isFromListino && !isListinoManualPrice ? "bg-slate-50 cursor-not-allowed text-slate-700" : "") +
+                (prezzoDaScrivere ? " border-amber-400 bg-amber-50/60 placeholder:text-amber-700/70" : "")
               }
               title={isFromListino && !isListinoManualPrice
                 ? tr("Calcolato automaticamente dalla griglia del listino in base a larghezza/altezza/quantita'.")
                 : ""}
             />
+            {prezzoDaScrivere ? (
+              <p className="mt-1 text-[10px] font-medium text-amber-800">{tr("Manca il prezzo: scrivilo qui.")}</p>
+            ) : !isManualCorpo && Number(s.prezzo_unitario) > 0 && Number(s.quantita) > 1 ? (
+              <p className="mt-1 text-right text-[10px] text-slate-600">
+                {tr("Totale riga")} <span className="font-semibold tabular-nums text-slate-900">{formatEuro(Number(s.prezzo_unitario) * Number(s.quantita))}</span>
+              </p>
+            ) : null}
           </div>
 
           {/* TOGGLE "INCLUDI MANODOPERA" — visibile SOLO se la family ha
@@ -2120,6 +2224,8 @@ function ManualAddDialog({
     quantita: number;
     prezzo_unitario: number;
     isOmaggio: boolean;
+    ambiente?: string | null;
+    poiUnAltra?: boolean;
   }) => void;
   submitting: boolean;
 }) {
@@ -2136,6 +2242,10 @@ function ManualAddDialog({
   // Viene concatenato nelle note della riga BOM dopo "🎁 OMAGGIO" cosi'
   // l'utente puo' rileggerle e il PDF puo' stamparle.
   const [condizioniRegalo, setCondizioniRegalo] = useState("");
+  const [ambiente, setAmbiente] = useState("");
+  // Quante voci sono state aggiunte di fila senza chiudere il popup.
+  const [aggiunte, setAggiunte] = useState(0);
+  const campoNome = useRef<HTMLInputElement>(null);
 
   // Reset form alla chiusura del dialog (evita pre-fill con valori vecchi
   // al prossimo apri).
@@ -2148,14 +2258,18 @@ function ManualAddDialog({
       setPrezzo("");
       setIsOmaggio(false);
       setCondizioniRegalo("");
+      setAmbiente("");
+      setAggiunte(0);
     }
   }, [open]);
 
   const quantitaValida = mode === "corpo" || Number(quantita) > 0;
   const isValid = nome.trim().length > 0 && quantitaValida;
 
-  const handleSubmit = () => {
-    if (!isValid) return;
+  const pezzi = mode === "corpo" ? 1 : Math.max(1, Number(quantita) || 1);
+  const totale = isOmaggio ? 0 : (Number(prezzo) || 0) * pezzi;
+  const handleSubmit = (poiUnAltra = false) => {
+    if (!isValid || submitting) return;
     // Se omaggio + condizioni: prepend "Condizioni: <testo>" alla
     // descrizione cosi' arriva fino alle note (vedi handleManualSubmit
     // che concatena descrizione dopo "🎁 OMAGGIO").
@@ -2169,12 +2283,20 @@ function ManualAddDialog({
       quantita: mode === "corpo" ? 1 : Math.max(1, Number(quantita) || 1),
       prezzo_unitario: isOmaggio ? 0 : (Number(prezzo) || 0),
       isOmaggio,
+      ambiente: mode === "corpo" ? null : ambiente,
+      poiUnAltra,
     });
+    if (poiUnAltra) {
+      // Stesso tipo di voce e stesso ambiente, il resto pulito: pronta la prossima.
+      setNome(""); setDescrizione(""); setQuantita("1"); setPrezzo(""); setIsOmaggio(false); setCondizioniRegalo("");
+      setAggiunte((n) => n + 1);
+      campoNome.current?.focus();
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto sm:max-w-md md:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Plus className="h-4 w-4 text-orange-600" />
@@ -2185,7 +2307,8 @@ function ManualAddDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-[1.25fr_1fr] md:gap-5">
+          <div className="space-y-3">
           <div>
             <Label className="text-xs mb-1.5 block font-semibold">{t("Come vuoi quotare questa voce?")}</Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2240,8 +2363,22 @@ function ManualAddDialog({
               placeholder={mode === "corpo" ? t("Es. Fornitura e posa serramenti a corpo") : t("Es. Davanzale in marmo, Sopralluogo extra...")}
               className="h-9"
               autoFocus
+              ref={campoNome}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSubmit(); } }}
             />
           </div>
+
+          {mode === "prodotto" && (
+            <div>
+              <Label className="text-xs">{t("Ambiente (opzionale)")}</Label>
+              <Input
+                value={ambiente}
+                onChange={(e) => setAmbiente(e.target.value)}
+                placeholder={t("Soggiorno, cucina, camera…")}
+                className="h-9"
+              />
+            </div>
+          )}
 
           <div>
             <Label className="text-xs">{t("Descrizione (opzionale)")}</Label>
@@ -2249,12 +2386,15 @@ function ManualAddDialog({
               value={descrizione}
               onChange={(e) => setDescrizione(e.target.value)}
               placeholder={t("Dettagli aggiuntivi che compariranno nelle note")}
-              rows={2}
+              rows={3}
               className="text-xs"
             />
           </div>
+          </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-3 md:rounded-lg md:border md:border-slate-200 md:bg-slate-50/60 md:p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 max-md:hidden">{t("Quantità e prezzo")}</p>
+          <div className="grid grid-cols-2 gap-3">
             {mode === "prodotto" ? (
               <div>
                 <Label className="text-xs flex items-center h-4">{t("Quantità *")}</Label>
@@ -2263,7 +2403,7 @@ function ManualAddDialog({
                   min={1}
                   value={quantita}
                   onChange={(e) => setQuantita(e.target.value)}
-                  className="h-9"
+                  className="h-9 bg-white"
                 />
               </div>
             ) : (
@@ -2287,10 +2427,23 @@ function ManualAddDialog({
                 onChange={(e) => setPrezzo(e.target.value)}
                 disabled={isOmaggio}
                 placeholder="0,00"
-                className={"h-9 " + (isOmaggio ? "bg-emerald-50 text-emerald-800" : "")}
+                className={"h-9 " + (isOmaggio ? "bg-emerald-50 text-emerald-800" : "bg-white")}
               />
             </div>
           </div>
+
+          {/* Il conto fatto, prima di aggiungere: «3 × € 80,00 = € 240,00». */}
+          {!isOmaggio && totale > 0 && (
+            <div className="flex items-center justify-between rounded-md border border-orange-200 bg-white px-3 py-2.5 text-xs">
+              <span className="text-slate-600">
+                {mode === "prodotto" && pezzi > 1 ? `${pezzi} × ${formatEuro(Number(prezzo) || 0)}` : t("Totale voce")}
+              </span>
+              <span className="text-sm font-bold tabular-nums text-slate-900">{formatEuro(totale)}</span>
+            </div>
+          )}
+          {!isOmaggio && totale === 0 && (
+            <p className="text-[11px] text-slate-500">{t("Senza prezzo la voce si aggiunge lo stesso: resta segnata «Prezzo da impostare» finché non lo scrivi.")}</p>
+          )}
 
           {mode === "corpo" && !isOmaggio && (
             <div className="rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-900 leading-relaxed">
@@ -2332,23 +2485,31 @@ function ManualAddDialog({
               </div>
             )}
           </div>
+          </div>
         </div>
 
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center">
           {/* Hint contestuale: spiega all'utente perche' il bottone "Aggiungi"
               e' disabled. Senza, l'utente cliccca senza capire. */}
-          {!isValid && (
-            <p className="text-[11px] text-amber-700 flex-1 text-left">
+          {!isValid ? (
+            <p className={"flex-1 text-left text-[11px] " + (nome.trim().length === 0 ? "text-slate-500" : "text-amber-700")}>
               {nome.trim().length === 0
                 ? t("Inserisci almeno il nome della voce.")
                 : t("Quantita' deve essere almeno 1.")}
             </p>
-          )}
+          ) : aggiunte > 0 ? (
+            <p className="flex-1 text-left text-[11px] font-medium text-emerald-700">
+              {aggiunte === 1 ? t("1 voce aggiunta") : t("{n} voci aggiunte", { n: aggiunte })}
+            </p>
+          ) : <span className="flex-1" />}
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={submitting} className="w-full sm:w-auto">
-            {t("Annulla")}
+            {aggiunte > 0 ? t("Chiudi") : t("Annulla")}
+          </Button>
+          <Button variant="outline" onClick={() => handleSubmit(true)} disabled={!isValid || submitting} className="w-full sm:w-auto">
+            {t("Aggiungi e un'altra")}
           </Button>
           <Button
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={!isValid || submitting}
             className="w-full gap-1 bg-orange-500 hover:bg-orange-600 sm:w-auto"
           >

@@ -18,11 +18,16 @@ const { db } = vi.hoisted(() => ({ db: { scritture: [] as Array<Record<string, u
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => ({
-      update: (patch: Record<string, unknown>) => ({
-        eq: async () => { db.scritture.push(patch); Object.assign(db.riga, patch); return { error: null as null }; },
-      }),
-    }),
+    from: (tabella: string) => {
+      // Prima di salvare si legge la riga e si guarda se il cliente ha già un'offerta (qui no: `quotes` è vuota).
+      const lettura = { eq: () => lettura, maybeSingle: async () => ({ data: tabella === "quotes" ? null : { ...db.riga }, error: null as null }) };
+      return {
+        select: () => lettura,
+        update: (patch: Record<string, unknown>) => ({
+          eq: () => { db.scritture.push(patch); Object.assign(db.riga, patch); return { select: () => lettura }; },
+        }),
+      };
+    },
   },
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }) }));

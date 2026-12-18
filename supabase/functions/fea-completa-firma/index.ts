@@ -136,6 +136,15 @@ Deno.serve(async (req: Request) => {
           : "Questo lavoro extra non è più da firmare: l'impresa l'ha annullato o modificato. Chiedile il link nuovo.");
       }
     }
+    // Preventivo modificato dopo l'invio: torna in bozza finché l'impresa non lo rimanda. Col vecchio
+    // link il cliente firmerebbe il PDF superato e la commessa nascerebbe dalle voci nuove.
+    if (sigReq.quote_id) {
+      const { data: q } = await supabaseAdmin.from("quotes")
+        .select("status").eq("id", sigReq.quote_id).eq("company_id", sigReq.company_id).maybeSingle();
+      if (q?.status === "bozza") {
+        return errore(409, "L'impresa sta aggiornando questo preventivo: chiedile il link nuovo prima di firmare.");
+      }
+    }
     if (!(await controllaSessioneFirma(sigReq, sessione_firma))) {
       return new Response(JSON.stringify({ error: "Il tempo per firmare è scaduto: richiedi un nuovo codice.", code: "sessione_scaduta" }), {
         status: 401, headers: { ...corsH, "Content-Type": "application/json" },

@@ -12,7 +12,7 @@
 import { calcolaVoce, datiFiscaliBozza, vociDaBozza, type BozzaComputo } from "./editorNativo";
 import { analizzaEconomia, eventoPerCommessa, testoQuando, testoTermine } from "./economiaComputo";
 import { calcolaSconto } from "./scontoComputo";
-import { calcolaIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, quoteIvaComputo } from "./ivaComputo";
 import { calcolaDetrazione } from "./detrazioneComputo";
 import { nomeCointestatario } from "@/lib/preventivatore/cointestatario";
 import { rigaDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
@@ -96,7 +96,7 @@ export function intestazioneDocumentoComputo(bozza: BozzaComputo, c: ContestoDoc
     datiFiscaliCommittente: bozza.mostraDatiCliente === false ? null : rigaDatiFiscali(datiFiscaliBozza(bozza)),
     stato: "Bozza - non ancora inviata", senzaPrezzi, presentazione, azienda: c.azienda, dettagliAzienda: c.dettagliAzienda, datiAzienda: c.datiAzienda, colore: c.colore,
     datiCliente: { codiceFiscale: bozza.clienteCodiceFiscale, partitaIva: bozza.clientePartitaIva, email: bozza.clienteEmail, telefono: bozza.clienteTelefono, indirizzo: bozza.indirizzo, sdi: bozza.clienteSdi },
-    numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota,
+    numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota, ivaQuote: quoteIvaComputo(bozza),
     indirizzoIntervento: bozza.mostraDatiCliente === false ? "" : bozza.indirizzo,
     nascondiCliente: bozza.mostraDatiCliente === false, condizioni: bozza.mostraCondizioni === false ? "" : bozza.condizioni,
     // Fino al 29/10/2026 era sempre «editoriale»: scegliere «Computo dettagliato» dava lo stesso documento del preventivo cliente.

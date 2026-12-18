@@ -31,6 +31,8 @@ const voceSchema = z.object({
   numero: z.string().max(20).default(""),
   /** Costo unitario stimato dell'impresa: per i margini del passo Economia, mai nel PDF. */
   costo: z.string().max(40).default(""),
+  /** Aliquota IVA di questa voce, se diversa da quella del preventivo (18/12/2026). */
+  iva: z.string().max(10).optional(),
   /** Voce opzionale: si propone al cliente ma resta fuori dal totale (sezione a parte nel PDF). */
   opzionale: z.boolean().default(false),
   /**

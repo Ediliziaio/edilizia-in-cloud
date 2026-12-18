@@ -884,7 +884,8 @@ export function CopertinaDocumento({ tema, dati, bookmark, data, nota, avviso, c
     { etichetta: "Preparato per", valore: dati.cliente },
     { etichetta: "Cantiere", valore: dati.cantiere || "—" },
     { etichetta: "Riferimento", valore: dati.codice ?? "—" },
-    { etichetta: "Data", valore: data ?? oggi() },
+    // `data=""` è chiesto apposta: la copia «senza data» (per ora solo dai Serramenti) non stampa la casella.
+    ...(data === "" ? [] : [{ etichetta: "Data", valore: data ?? oggi() }]),
   ];
 
   return (
