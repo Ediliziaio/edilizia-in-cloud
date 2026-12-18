@@ -9,7 +9,8 @@
  * compilato la volta prima si riconosce (`compilati`) e si aggiorna; il resto diventa una
  * domanda («tieni il mio» / «usa la pianta»).
  */
-import type { FieldDefinition } from "@/types/surveys";
+import type { ElementTypeDefinition, FieldDefinition } from "@/types/surveys";
+import { prospettiDelLocale } from "@/lib/planimetrie/prospettoInterno";
 import type { Apertura, Elemento, Locale, Planimetria, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import { apertureDelLocale, areaPoligono, perimetroPoligono, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
 
@@ -22,7 +23,13 @@ export interface AperturaBagno {
   altezzaCm: number;
   davanzaleCm: number;
   stimata: boolean;
+  /** La parete del locale su cui sta («A» = quella con la porta, poi in senso orario) e la distanza dallo spigolo sinistro, guardandola da dentro. */
+  parete?: string;
+  distanzaSpigoloCm?: number;
 }
+
+/** Una parete del locale, con la lettera del rilievo: A è quella con la porta, le altre seguono in senso orario. */
+export interface PareteBagno { lettera: string; lunghezzaCm: number; obliqua: boolean }
 
 export interface ElementoBagno { tipo: string; etichetta: string; larghezzaCm: number; profonditaCm: number }
 
@@ -38,8 +45,12 @@ export interface MisureBagno {
   profonditaM: number;
   aperture: AperturaBagno[];
   elementi: ElementoBagno[];
+  /** Le pareti nell'ordine del rilievo. Assenti se il contorno non si lascia dividere in pareti. */
+  pareti?: PareteBagno[];
+  /** Altezza del rivestimento scritta sulla pianta (`finiture.rivestimento.altezza`), se c'è. */
+  rivestimentoAltezzaCm?: number | null;
   /** Le misure che la lettura ha stimato e nessuno ha ancora confermato. */
-  stimate: { contorno: boolean; altezza: boolean };
+  stimate: { contorno: boolean; altezza: boolean; rivestimento?: boolean };
 }
 
 /** Il collegamento salvato nell'area: quale pianta, quale stanza, cosa ha compilato. */
@@ -55,10 +66,13 @@ export interface PiantaDellArea {
   compilati: Record<string, unknown>;
   /** «Tieni il mio»: il valore della pianta che il tecnico ha già rifiutato per quel campo. Se la pianta cambia, si richiede. */
   tenuti?: Record<string, unknown>;
+  /** Lo stesso per i campi degli elementi dell'ambiente («Rilievo del locale», «Rivestimenti»…), per chiave `elemento.campo`. */
+  compilatiElementi?: Record<string, unknown>;
+  tenutiElementi?: Record<string, unknown>;
 }
 
 const due = (n: number) => Math.round(n * 100) / 100;
-const uno = (n: number) => Math.round(n * 10) / 10;
+const uno = (n: number) => Math.round(n * 10) / 10 + 0;
 const stimata = (o: { origine: string; origineMisure?: Record<string, string | undefined> }, campo: string) =>
   (o.origineMisure?.[campo] ?? o.origine) === "stimata";
 
@@ -97,10 +111,21 @@ export function misureDelLocale(doc: Planimetria, preferito?: { livelloId?: stri
   if (!trovato || trovato.locale.contorno.length < 3) return null;
   const { livelloId, locale, stato } = trovato;
   const xs = locale.contorno.map((p) => p.x), ys = locale.contorno.map((p) => p.y);
-  const aperture = apertureDelLocale(locale, stato).filter((a) => a.stato !== "da_demolire").map((a): AperturaBagno => ({
-    tipo: a.tipo, larghezzaCm: Math.round(a.larghezza), altezzaCm: Math.round(a.altezza), davanzaleCm: Math.round(a.davanzale),
-    stimata: stimata(a, "larghezza"),
-  }));
+  // Le pareti come le numera il prospetto: A è quella con la porta, poi in senso orario; `u` parte dallo spigolo sinistro.
+  let prospetti: ReturnType<typeof prospettiDelLocale> = [];
+  try { prospetti = prospettiDelLocale(locale, stato, { soloPuntiEspliciti: true }); } catch { /* contorno che non si divide in pareti: restano le sole misure */ }
+  const sullaParete = (id: string) => prospetti
+    .flatMap((p) => p.aperture.filter((a) => a.id === id).map((a) => ({ parete: p.parete.lettera, da: a.u1, tratto: a.u2 - a.u1 })))
+    .sort((a, b) => b.tratto - a.tratto)[0];
+  const aperture = apertureDelLocale(locale, stato).filter((a) => a.stato !== "da_demolire").map((a): AperturaBagno => {
+    const dove = sullaParete(a.id);
+    return {
+      tipo: a.tipo, larghezzaCm: uno(a.larghezza), altezzaCm: uno(a.altezza), davanzaleCm: uno(a.davanzale),
+      stimata: stimata(a, "larghezza"),
+      ...(dove ? { parete: dove.parete, distanzaSpigoloCm: uno(Math.max(0, dove.da)) } : {}),
+    };
+  });
+  const rivestimento = locale.finiture?.rivestimento;
   const elementi = stato.elementi
     .filter((e) => e.stato !== "da_demolire" && (e.localeId ? e.localeId === locale.id : puntoNelPoligono(e.posizione, locale.contorno)))
     .map((e): ElementoBagno => ({ tipo: e.tipo, etichetta: etichettaElemento(e), larghezzaCm: Math.round(e.larghezza), profonditaCm: Math.round(e.profondita) }));
@@ -112,7 +137,9 @@ export function misureDelLocale(doc: Planimetria, preferito?: { livelloId?: stri
     larghezzaM: due((Math.max(...xs) - Math.min(...xs)) / 100),
     profonditaM: due((Math.max(...ys) - Math.min(...ys)) / 100),
     aperture, elementi,
-    stimate: { contorno: stimata(locale, "contorno"), altezza: stimata(locale, "altezza") },
+    ...(prospetti.length ? { pareti: prospetti.map((p): PareteBagno => ({ lettera: p.parete.lettera, lunghezzaCm: uno(p.parete.lunghezza), obliqua: p.parete.obliqua })) } : {}),
+    rivestimentoAltezzaCm: rivestimento && rivestimento.altezza > 0 ? uno(rivestimento.altezza) : null,
+    stimate: { contorno: stimata(locale, "contorno"), altezza: stimata(locale, "altezza"), ...(rivestimento?.origine === "stimata" ? { rivestimento: true } : {}) },
   };
 }
 
@@ -196,7 +223,22 @@ const uguali = (a: unknown, b: unknown) => {
   return a === b;
 };
 
-export interface ConflittoCampo { key: string; label: string; attuale: unknown; proposto: unknown }
+export interface ConflittoCampo {
+  key: string; label: string; attuale: unknown; proposto: unknown;
+  /** Il tipo di elemento dell'ambiente a cui appartiene il campo; assente = campo dell'ambiente. */
+  elemento?: string;
+}
+
+/**
+ * La regola, una sola per ambiente ed elementi: `tenuto` = il tecnico ha già detto «tieni il mio»
+ * a questo valore; `uguale` = c'è già; `conflitto` = scritto a mano e diverso; `scrivi` = vuoto,
+ * oppure compilato dalla pianta la volta prima e mai toccato.
+ */
+function esitoCampo(key: string, attuale: unknown, valore: unknown, compilatiPrima: Record<string, unknown>, tenuti: Record<string, unknown>): "tenuto" | "uguale" | "conflitto" | "scrivi" {
+  if (uguali(tenuti[key], valore)) return "tenuto";
+  if (uguali(attuale, valore)) return "uguale";
+  return !vuoto(attuale) && !(key in compilatiPrima && uguali(attuale, compilatiPrima[key])) ? "conflitto" : "scrivi";
+}
 
 /**
  * Cosa scrivere nell'area dopo una lettura. `patch` sono i campi vuoti (o compilati dalla
@@ -211,13 +253,153 @@ export function campiAreaDallaPianta(misure: MisureBagno, campi: FieldDefinition
   const compilati: Record<string, unknown> = {};
   for (const { key, label, valore } of valoriAreaDallaPianta(misure, campi)) {
     const attuale = dati[key];
-    if (uguali(tenuti[key], valore)) continue;
-    if (uguali(attuale, valore)) { if (key in compilatiPrima) compilati[key] = valore; continue; }
-    const mio = !vuoto(attuale) && !(key in compilatiPrima && uguali(attuale, compilatiPrima[key]));
-    if (mio) conflitti.push({ key, label, attuale, proposto: valore });
-    else { patch[key] = valore; compilati[key] = valore; }
+    const esito = esitoCampo(key, attuale, valore, compilatiPrima, tenuti);
+    if (esito === "uguale" && key in compilatiPrima) compilati[key] = valore;
+    else if (esito === "conflitto") conflitti.push({ key, label, attuale, proposto: valore });
+    else if (esito === "scrivi") { patch[key] = valore; compilati[key] = valore; }
   }
   return { patch, conflitti, compilati };
+}
+
+// ─── Pianta → elementi dell'ambiente («Rilievo del locale», «Rivestimenti»…) ─
+
+/** Il tipo di elemento come lo descrive il modello del sopralluogo: bastano chiave, nome e campi. */
+export type TipoElementoModello = Pick<ElementTypeDefinition, "key" | "label" | "sections">;
+/** Un elemento salvato nell'ambiente (`survey_elements`). */
+export interface ElementoDelRilievo { id?: string; element_type: string; values?: Record<string, unknown> | null }
+
+export interface ValoreElemento {
+  /** Tipo di elemento del modello («rilievo_locale», «rivestimenti»…). */
+  elemento: string;
+  etichettaElemento: string;
+  key: string;
+  label: string;
+  valore: unknown;
+  /** Viene da una misura che la lettura ha stimato: va confermata sul posto. */
+  stimato: boolean;
+}
+
+/** La chiave con cui il collegamento ricorda un campo di un elemento. */
+export const chiaveElemento = (elemento: string, key: string) => `${elemento}.${key}`;
+
+/** Più fine di `nellUnita`: un vano da 83,5 cm resta 83,5 nel rilievo tecnico. */
+function nellUnitaFine(valoreCm: number, campo: FieldDefinition): number {
+  return campo.unit === "mm" ? Math.round(valoreCm * 10) : campo.unit === "m" || campo.unit === "ml" ? due(valoreCm / 100) : uno(valoreCm);
+}
+
+const ELEMENTO_RILIEVO = "rilievo_locale";
+const ELEMENTO_RIVESTIMENTI = "rivestimenti";
+const ELEMENTO_OPERE = "opere_murarie";
+/** L'altezza del rivestimento che c'è adesso: nel modello bagno sta in «Opere murarie e finiture», in cm. */
+const CHIAVI_RIVESTIMENTO_ELEMENTO = ["rivestimento_altezza_attuale", "altezza_rivestimento", "altezza_piastrelle", "h_piastrelle", "rivestimento_altezza"];
+
+/**
+ * I valori che la pianta propone per gli elementi dell'ambiente, già nell'unità di ogni campo.
+ * Si propone solo la chiave che il modello ha davvero: un modello senza «Rilievo del locale»
+ * non riceve niente. Parete A è quella con la porta, le altre in senso orario; le distanze
+ * sono dallo spigolo sinistro guardando la parete.
+ */
+export function valoriElementiDallaPianta(misure: MisureBagno, tipi: ReadonlyArray<TipoElementoModello>): ValoreElemento[] {
+  const campiDi = new Map(tipi.map((t) => [t.key, piatti((t.sections ?? []).flatMap((s) => s.fields ?? []))] as const));
+  /** Il campo nel tipo indicato, altrimenti nel primo tipo del modello che ha quella chiave. */
+  const trova = (key: string, preferito: string) => {
+    for (const tipo of [...tipi.filter((t) => t.key === preferito), ...tipi.filter((t) => t.key !== preferito)]) {
+      const campo = campiDi.get(tipo.key)?.find((c) => c.key === key);
+      if (campo) return { tipo, campo };
+    }
+    return null;
+  };
+  const out: ValoreElemento[] = [];
+  const metti = (preferito: string, key: string, valore: (campo: FieldDefinition) => unknown, stimato: boolean) => {
+    const trovato = trova(key, preferito);
+    if (!trovato) return;
+    const v = valore(trovato.campo);
+    if (v === null || v === undefined || v === "" || (typeof v === "number" && !(Number.isFinite(v) && v > 0))) return;
+    // Una scelta fuori dalle opzioni del modello (parete «E» dove ci sono solo A–D) non si scrive.
+    const opzioni = trovato.campo.options;
+    if (opzioni?.length && typeof v === "string" && !opzioni.some((o) => o.value === v)) return;
+    out.push({ elemento: trovato.tipo.key, etichettaElemento: trovato.tipo.label, key, label: trovato.campo.label, valore: v, stimato });
+  };
+
+  const pareti = misure.pareti ?? [];
+  const dritte = pareti.every((p) => !p.obliqua);
+  const contorno = misure.stimate.contorno;
+  if (pareti.length >= 3) metti(ELEMENTO_RILIEVO, "forma_locale", () => (pareti.length === 4 && dritte ? "rettangolare" : pareti.length === 6 && dritte ? "a_l" : "irregolare"), contorno);
+  for (const p of pareti.slice(0, 4)) metti(ELEMENTO_RILIEVO, `parete_${p.lettera.toLowerCase()}_lunghezza`, (c) => nellUnitaFine(p.lunghezzaCm, c), contorno);
+  if (pareti.length > 4) metti(ELEMENTO_RILIEVO, "altre_pareti", () => pareti.slice(4).map((p) => `${p.lettera} ${String(p.lunghezzaCm).replace(".", ",")}`).join(" · "), contorno);
+  metti(ELEMENTO_RILIEVO, "altezza_locale", (c) => nellUnitaFine(misure.altezzaM * 100, c), misure.stimate.altezza);
+
+  const porta = misure.aperture.find((a) => a.tipo === "porta" && a.parete === "A") ?? misure.aperture.find((a) => a.tipo === "porta");
+  if (porta) {
+    metti(ELEMENTO_RILIEVO, "porta_larghezza", (c) => nellUnitaFine(porta.larghezzaCm, c), porta.stimata);
+    metti(ELEMENTO_RILIEVO, "porta_altezza", (c) => nellUnitaFine(porta.altezzaCm, c), porta.stimata);
+    // La distanza vale solo se la porta sta davvero sulla parete A: è da lì che il modello la misura.
+    if (porta.parete === "A" && porta.distanzaSpigoloCm !== undefined) metti(ELEMENTO_RILIEVO, "porta_distanza_spigolo", (c) => nellUnitaFine(porta.distanzaSpigoloCm!, c), porta.stimata);
+  }
+  const finestra = misure.aperture.filter((a) => a.tipo === "finestra" || a.tipo === "portafinestra").sort((a, b) => b.larghezzaCm - a.larghezzaCm)[0];
+  if (finestra) {
+    metti(ELEMENTO_RILIEVO, "finestra_presente", () => true, finestra.stimata);
+    if (finestra.parete) metti(ELEMENTO_RILIEVO, "fin_parete", () => finestra.parete, finestra.stimata);
+    metti(ELEMENTO_RILIEVO, "fin_larghezza", (c) => nellUnitaFine(finestra.larghezzaCm, c), finestra.stimata);
+    metti(ELEMENTO_RILIEVO, "fin_altezza", (c) => nellUnitaFine(finestra.altezzaCm, c), finestra.stimata);
+    metti(ELEMENTO_RILIEVO, "fin_altezza_davanzale", (c) => nellUnitaFine(finestra.davanzaleCm, c), finestra.stimata);
+    if (finestra.parete && finestra.distanzaSpigoloCm !== undefined) metti(ELEMENTO_RILIEVO, "fin_distanza_spigolo", (c) => nellUnitaFine(finestra.distanzaSpigoloCm!, c), finestra.stimata);
+  }
+
+  // Rivestimenti: il pavimento è la superficie; le pareti sono perimetro × altezza, tolte porte e finestre.
+  const hRivestimento = misure.rivestimentoAltezzaCm && misure.rivestimentoAltezzaCm > 0 ? misure.rivestimentoAltezzaCm : null;
+  const rivStimato = contorno || !!misure.stimate.rivestimento;
+  metti(ELEMENTO_RIVESTIMENTI, "pavimento_mq", () => misure.superficieMq, contorno);
+  metti(ELEMENTO_RIVESTIMENTI, "pareti_mq_totali", () => mqRivestimento(misure.perimetroMl, misure.altezzaM, misure.aperture).nettoMq, contorno || misure.stimate.altezza);
+  if (hRivestimento) {
+    // Senza un'altezza scritta sulla pianta i metri quadri da rivestire non si inventano: restano al tecnico.
+    metti(ELEMENTO_RIVESTIMENTI, "pareti_mq_rivestire", () => mqRivestimento(misure.perimetroMl, Math.min(hRivestimento / 100, misure.altezzaM), misure.aperture).nettoMq, rivStimato);
+    const chiave = CHIAVI_RIVESTIMENTO_ELEMENTO.find((k) => trova(k, ELEMENTO_OPERE));
+    if (chiave) metti(ELEMENTO_OPERE, chiave, (c) => nellUnitaFine(hRivestimento, c), !!misure.stimate.rivestimento);
+  }
+  return out;
+}
+
+export interface ScritturaElemento {
+  /** Tipo di elemento del modello. */
+  elemento: string;
+  /** L'elemento dell'ambiente da aggiornare; null = non c'è ancora e va creato. */
+  elementoId: string | null;
+  patch: Record<string, unknown>;
+}
+
+/**
+ * Cosa scrivere negli elementi dell'ambiente dopo una lettura, con la stessa regola dei campi
+ * dell'ambiente: si scrive il campo vuoto (o compilato dalla pianta e mai toccato), un valore
+ * scritto a mano e diverso è un conflitto. `forza` sono i campi per cui il tecnico ha scelto
+ * «Usa la pianta». Le chiavi di `compilatiPrima`, `tenuti`, `forza` e `compilati` sono `elemento.campo`.
+ */
+export function campiElementiDallaPianta(
+  misure: MisureBagno, tipi: ReadonlyArray<TipoElementoModello>, elementi: ReadonlyArray<ElementoDelRilievo>,
+  compilatiPrima: Record<string, unknown> = {}, tenuti: Record<string, unknown> = {}, forza: Record<string, unknown> = {},
+): { scritture: ScritturaElemento[]; conflitti: ConflittoCampo[]; compilati: Record<string, unknown>; campi: number; stimati: number } {
+  const scritture = new Map<string, ScritturaElemento>();
+  const conflitti: ConflittoCampo[] = [];
+  const compilati: Record<string, unknown> = {};
+  let campi = 0, stimati = 0;
+  for (const v of valoriElementiDallaPianta(misure, tipi)) {
+    const chiave = chiaveElemento(v.elemento, v.key);
+    // Più elementi dello stesso tipo nello stesso ambiente: vale il primo.
+    const elemento = elementi.find((e) => e.element_type === v.elemento);
+    const attuale = elemento?.values?.[v.key];
+    const esito = chiave in forza && !uguali(attuale, v.valore) ? "scrivi" : esitoCampo(chiave, attuale, v.valore, compilatiPrima, tenuti);
+    if (esito === "uguale" && (chiave in compilatiPrima || chiave in forza)) compilati[chiave] = v.valore;
+    else if (esito === "conflitto") conflitti.push({ key: v.key, elemento: v.elemento, label: `${v.etichettaElemento} · ${v.label}`, attuale, proposto: v.valore });
+    else if (esito === "scrivi") {
+      const s = scritture.get(v.elemento) ?? { elemento: v.elemento, elementoId: elemento?.id ?? null, patch: {} };
+      s.patch[v.key] = v.valore;
+      scritture.set(v.elemento, s);
+      compilati[chiave] = v.valore;
+      campi += 1;
+      if (v.stimato) stimati += 1;
+    }
+  }
+  return { scritture: [...scritture.values()], conflitti, compilati, campi, stimati };
 }
 
 /** Legge il collegamento salvato nell'area; null se l'area non ha una pianta. */
@@ -232,13 +414,19 @@ export function piantaDellArea(areaData: Record<string, unknown> | null | undefi
     superficieMq: numero(r.superficieMq), larghezzaM: numero(r.larghezzaM), profonditaM: numero(r.profonditaM), altezzaM: numero(r.altezzaM),
     compilati: r.compilati && typeof r.compilati === "object" ? r.compilati as Record<string, unknown> : {},
     tenuti: r.tenuti && typeof r.tenuti === "object" ? r.tenuti as Record<string, unknown> : {},
+    compilatiElementi: r.compilatiElementi && typeof r.compilatiElementi === "object" ? r.compilatiElementi as Record<string, unknown> : {},
+    tenutiElementi: r.tenutiElementi && typeof r.tenutiElementi === "object" ? r.tenutiElementi as Record<string, unknown> : {},
   };
 }
 
 /** Il collegamento da salvare nell'area dopo una lettura o una conferma. */
-export function collegamentoArea(planimetriaId: string, misure: MisureBagno, compilati: Record<string, unknown>, tenuti: Record<string, unknown> = {}): PiantaDellArea {
+export function collegamentoArea(planimetriaId: string, misure: MisureBagno, compilati: Record<string, unknown>, tenuti: Record<string, unknown> = {},
+  elementi?: { compilati?: Record<string, unknown>; tenuti?: Record<string, unknown> }): PiantaDellArea {
+  const pieno = (r?: Record<string, unknown>) => !!r && Object.keys(r).length > 0;
   return { tenuti, id: planimetriaId, livelloId: misure.livelloId, localeId: misure.localeId, superficieMq: misure.superficieMq,
-    larghezzaM: misure.larghezzaM, profonditaM: misure.profonditaM, altezzaM: misure.altezzaM, compilati };
+    larghezzaM: misure.larghezzaM, profonditaM: misure.profonditaM, altezzaM: misure.altezzaM, compilati,
+    ...(pieno(elementi?.compilati) ? { compilatiElementi: elementi!.compilati } : {}),
+    ...(pieno(elementi?.tenuti) ? { tenutiElementi: elementi!.tenuti } : {}) };
 }
 
 // ─── Sopralluogo / pianta → preventivatore bagni ─────────────────────────────
@@ -266,6 +454,9 @@ export interface RilievoPerBagno {
   area?: { name: string; notes?: string | null; area_data?: Record<string, unknown> | null } | null;
   numeroAree?: number;
   campi?: FieldDefinition[];
+  /** Gli elementi dell'ambiente scelto («Rilievo del locale», «Rivestimenti»…) e i loro tipi nel modello. */
+  elementi?: ReadonlyArray<ElementoDelRilievo>;
+  tipi?: ReadonlyArray<TipoElementoModello>;
 }
 
 const numeroDa = (v: unknown) => {
@@ -273,24 +464,56 @@ const numeroDa = (v: unknown) => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** I dati del locale per il wizard: prima la pianta, poi i campi dell'area scritti a mano. */
+/** In metri un'altezza scritta in un campo: l'unità del campo se c'è, altrimenti sopra 10 sono centimetri. */
+const altezzaInMetri = (n: number, unita?: string) => due(unita === "m" || unita === "ml" ? n : unita === "mm" ? n / 1000 : unita === "cm" ? n / 100 : n > 10 ? n / 100 : n);
+
+/**
+ * Superficie e perimetro dalle pareti scritte nel «Rilievo del locale» (cm). Rettangolare:
+ * bastano A e B (C e D, se mancano, sono le opposte). Altre forme: solo il perimetro, e solo
+ * se ci sono tutte e quattro le pareti e nessuna «altra parete» scritta a parole.
+ */
+function localeDalleParetiScritte(valore: (key: string) => unknown): { superficieMq: number | null; perimetroMl: number | null } {
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((l) => numeroDa(valore(`parete_${l}_lunghezza`)));
+  const forma = valore("forma_locale");
+  const vicini = (x: number, y: number) => Math.abs(x - y) <= 1;
+  if (a === null || b === null) return { superficieMq: null, perimetroMl: null };
+  if (forma === "rettangolare" || (vuoto(forma) && c !== null && d !== null && vicini(a, c) && vicini(b, d)))
+    return { superficieMq: due(a * b / 10_000), perimetroMl: due((a + b + (c ?? a) + (d ?? b)) / 100) };
+  if (c === null || d === null || !vuoto(valore("altre_pareti"))) return { superficieMq: null, perimetroMl: null };
+  return { superficieMq: null, perimetroMl: due((a + b + c + d) / 100) };
+}
+
+/**
+ * I dati del locale per il wizard. Superficie e perimetro: la pianta, poi quello che è scritto
+ * nel sopralluogo (ambiente, «Rivestimenti», pareti del «Rilievo del locale»). Altezza del
+ * rivestimento: quella scritta nel sopralluogo (ambiente o elementi), poi quella scritta sulla
+ * pianta, poi il valore di serie.
+ */
 export function datiBagnoDalRilievo(rilievo: RilievoPerBagno, misure: MisureBagno | null): DatiBagnoDalRilievo {
   const dati = rilievo.area?.area_data ?? {};
   const tutti = piatti(rilievo.campi ?? []);
+  const elementi = rilievo.elementi ?? [];
+  const campiElemento = (tipo: string) => piatti((rilievo.tipi?.find((t) => t.key === tipo)?.sections ?? []).flatMap((s) => s.fields ?? []));
+  /** Il primo elemento dell'ambiente che ha quel campo compilato. */
+  const scrittoNegliElementi = (key: string) => elementi.find((e) => !vuoto(e.values?.[key]));
+  const valoreElemento = (key: string) => scrittoNegliElementi(key)?.values?.[key];
   const scritto = (concetto: Concetto) => CHIAVI[concetto].map((k) => numeroDa(dati[k])).find((n) => n !== null) ?? null;
-  // «H piastrelle» del modello bagno, se c'è: in cm o in metri secondo l'unità del campo.
+  // «H piastrelle»: nell'ambiente (modelli di prima) o in un elemento (modello nuovo: «Altezza rivestimento», cm).
   const chiaveRivestimento = ["altezza_rivestimento", "altezza_piastrelle", "h_piastrelle", "rivestimento_altezza"].find((k) => numeroDa(dati[k]) !== null);
-  const rivestimento = chiaveRivestimento ? (() => {
-    const n = numeroDa(dati[chiaveRivestimento])!;
-    const unita = tutti.find((c) => c.key === chiaveRivestimento)?.unit;
-    return due(unita === "m" ? n : unita === "mm" ? n / 1000 : n > 10 ? n / 100 : n);
-  })() : null;
+  const chiaveRivestimentoElemento = CHIAVI_RIVESTIMENTO_ELEMENTO.find((k) => numeroDa(valoreElemento(k)) !== null);
+  const rivestimento = chiaveRivestimento
+    ? altezzaInMetri(numeroDa(dati[chiaveRivestimento])!, tutti.find((c) => c.key === chiaveRivestimento)?.unit)
+    : chiaveRivestimentoElemento
+      ? altezzaInMetri(numeroDa(valoreElemento(chiaveRivestimentoElemento))!, campiElemento(scrittoNegliElementi(chiaveRivestimentoElemento)!.element_type).find((c) => c.key === chiaveRivestimentoElemento)?.unit)
+      : null;
+  const daPianta = misure?.rivestimentoAltezzaCm && misure.rivestimentoAltezzaCm > 0 ? due(Math.min(misure.rivestimentoAltezzaCm / 100, misure.altezzaM)) : null;
+  const pareti = localeDalleParetiScritte(valoreElemento);
   const via = [rilievo.survey.address, rilievo.survey.address_number].map((s) => s?.trim()).filter(Boolean).join(" ");
   const note = [rilievo.area?.notes, rilievo.survey.notes].map((s) => s?.trim()).filter(Boolean).join("\n");
   return {
-    immobile_superficie_mq: misure?.superficieMq ?? scritto("superficie"),
-    perimetro_ml: misure?.perimetroMl ?? scritto("perimetro"),
-    altezza_rivestimento_m: rivestimento ?? (misure ? Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : null),
+    immobile_superficie_mq: misure?.superficieMq ?? scritto("superficie") ?? numeroDa(valoreElemento("pavimento_mq")) ?? pareti.superficieMq,
+    perimetro_ml: misure?.perimetroMl ?? scritto("perimetro") ?? pareti.perimetroMl,
+    altezza_rivestimento_m: rivestimento ?? daPianta ?? (misure ? Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : null),
     numero_bagni: Math.max(1, rilievo.numeroAree ?? 1),
     note: note ? note.slice(0, 4000) : null,
     cantiere_indirizzo: via || null,
