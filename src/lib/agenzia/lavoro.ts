@@ -49,6 +49,17 @@ export function perche(l: LeadAgenzia, adesso = Date.now()): string {
 // ─── Campagne ───────────────────────────────────────────────────────────────
 export interface CampagnaClienti extends CampagnaAgenzia {
   company_id: string; azienda: string; canale: string; notorieta: boolean; lead_prec: number; spesa_prec: number | null; ultima_spesa: string | null;
+  /** Totali di tutte le righe, anche oltre le 1.000 mostrate (proposta 20291221100000). Assenti prima. */
+  righe_totali?: number | string | null; lead_totali?: number | string | null; vendite_totali?: number | string | null; valore_totale?: number | string | null; spesa_totale?: number | string | null;
+}
+
+/**
+ * Quante righe ci sono davvero quando il server ne manda meno (attività e report oltre 500,
+ * campagne oltre 1.000): null se l'elenco è intero o il database non dice il totale.
+ */
+export function righeOltre(righe: readonly { totale?: number | string | null; righe_totali?: number | string | null }[] | undefined): number | null {
+  const n = Number(righe?.[0]?.totale ?? righe?.[0]?.righe_totali);
+  return righe && Number.isFinite(n) && n > righe.length ? n : null;
 }
 export interface Segnale { testo: string; grave: boolean }
 export const costoLead = (spesa: number | null, lead: number) => (spesa && spesa > 0 && lead > 0 ? spesa / lead : null);

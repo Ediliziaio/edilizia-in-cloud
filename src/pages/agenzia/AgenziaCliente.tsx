@@ -16,7 +16,7 @@ import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia } from "@
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
 import { creaCsv, dataBreve, giornoIso } from "@/lib/periodoReport";
-import { PERIODI_REPORT, intervalloReport, leggiPeriodoReport, periodoChiuso } from "@/lib/agenzia/periodo";
+import { PERIODI_REPORT, intervalloReport, leggiPeriodoReport, periodoChiuso, tipoPeriodoReport } from "@/lib/agenzia/periodo";
 
 export default function AgenziaCliente() {
   const { companyId = "" } = useParams<{ companyId: string }>();
@@ -53,7 +53,9 @@ export default function AgenziaCliente() {
 
   async function salva() {
     const inviato = commento;
-    const r = await scrivi<string>("agenzia_report_salva", { p_azienda: companyId, p_dal: dal, p_al: al, p_commento: inviato });
+    const base = { p_azienda: companyId, p_dal: dal, p_al: al, p_commento: inviato };
+    // Col periodo il mese in corso resta un report solo; il database di prima non lo conosce.
+    const r = await scrivi<string>("agenzia_report_salva", { ...base, p_periodo: tipoPeriodoReport(periodo) }, base);
     if (!r.ok) return;
     toast.success(`Report di ${nomePeriodo(dal, al)} salvato`, { action: { label: "Apri", onClick: () => navigate(`/agenzia/report/${r.esito}`) } });
   }

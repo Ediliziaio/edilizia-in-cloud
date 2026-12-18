@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AVVISO, Attesa, ConVariazione, Errore, Fascia, Esporta, FILTRO, GRAVE, Periodo, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { AVVISO, Attesa, ConVariazione, Errore, Fascia, Esporta, FILTRO, GRAVE, Periodo, Pillole, Riquadro, Tagliato, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -12,7 +12,7 @@ import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useCampagneClienti, useSchedeClienti } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
-import { CANALI, costoLead, linkAttivita, mediaPerCliente, nomeCanale, segnaliCampagna, type CampagnaClienti } from "@/lib/agenzia/lavoro";
+import { CANALI, costoLead, linkAttivita, mediaPerCliente, nomeCanale, righeOltre, segnaliCampagna, type CampagnaClienti } from "@/lib/agenzia/lavoro";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { creaCsv, dataBreve, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,14 @@ export default function AgenziaCampagne() {
   const daGuardare = scelte.filter((c) => c.segnali.length > 0).length;
   const peso = { spesa: (c: (typeof tutte)[number]) => c.spesa ?? 0, lead: (c: (typeof tutte)[number]) => c.lead, costo: (c: (typeof tutte)[number]) => c.cpl ?? 0, valore: (c: (typeof tutte)[number]) => c.valore }[ordine];
   const visibili = scelte.filter((c) => !soloGuai || c.segnali.length > 0).sort((a, b) => peso(b) - peso(a) || a.campagna.localeCompare(b.campagna, "it"));
-  const tot = somma(scelte), totale = clienti.reduce((t, c) => t + c.spesa, 0);
+  const oltre = righeOltre(data), senzaFiltri = !cliente && !canale;
+  // Elenco tagliato e nessun filtro: spesa, lead, vendite e venduto in alto sono quelli di tutte le campagne, dal server.
+  const tot = (() => {
+    const t = somma(scelte), r = data?.[0];
+    if (oltre === null || !senzaFiltri || !r) return t;
+    return { ...t, spesa: Number(r.spesa_totale) || 0, lead: Number(r.lead_totali) || 0, vendite: Number(r.vendite_totali) || 0, valore: Number(r.valore_totale) || 0 };
+  })();
+  const totale = clienti.reduce((t, c) => t + c.spesa, 0);
 
   type Campagna = (typeof tutte)[number]; type Cliente = (typeof clienti)[number];
   const colonneClienti: Colonna<Cliente>[] = [
@@ -98,6 +105,7 @@ export default function AgenziaCampagne() {
           <OperationalSummaryMetric label="Vendite da questi lead" value={formatCount(tot.vendite)} hint={tot.valore > 0 ? formatCurrency(tot.valore) : undefined} />
         </Fascia>
 
+        <Tagliato mostrate={data.length} totale={oltre} cosa="campagne, quelle con più spesa," nota={senzaFiltri ? "Spesa, lead e vendite in alto contano tutte; costo per lead, elenco e confronto solo quelle mostrate." : "I numeri qui sotto contano solo quelle mostrate."} />
         {!cliente && clienti.length > 1 && <Riquadro titolo="Confronto tra clienti" conto={String(clienti.length)}><Elenco etichetta="Confronto tra clienti" righe={clienti} colonne={colonneClienti} chiave={(c) => c.id} /></Riquadro>}
 
         <div className="flex flex-wrap items-center justify-between gap-2">

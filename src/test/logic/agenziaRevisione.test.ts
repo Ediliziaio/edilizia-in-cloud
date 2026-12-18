@@ -3,7 +3,9 @@
  * attività riconosciuta dalla segnalazione salvata (B12), venduto su base piccola (B11).
  */
 import { describe, expect, it } from "vitest";
-import type { AttivitaAgenzia } from "@/lib/agenzia/lavoro";
+import { righeOltre, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
+import { conQualita, perCanale, type RigaPercorso } from "@/lib/agenzia/kpi";
+import { tipoPeriodoReport } from "@/lib/agenzia/periodo";
 import { avvisiCliente, type ClienteAgenzia } from "@/lib/agenzia/riepilogo";
 import { contestoDaSchede, segnalazioniCliente, sogliaSpesaSenzaLead } from "@/lib/agenzia/segnalazioni";
 import { linkSeguito, seguitoAperto, tipoDaAttivita } from "@/lib/agenzia/seguito";
@@ -69,5 +71,39 @@ describe("B11: il venduto rispetto al solito", () => {
   it("con abbastanza vendite sì", () => {
     const prima = [v(), v(), v()].map((valori) => ({ valori, giorni: 30 }));
     expect(confrontoStorico(v({ valore: 40000 }), 30, prima).find((x) => x.chiave === "valore")!.scarto).toBeCloseTo(-0.2);
+  });
+});
+
+describe("C13: elenchi tagliati dal server", () => {
+  it("il totale vale solo se supera le righe arrivate", () => {
+    expect(righeOltre([{ totale: 731 }, { totale: 731 }])).toBe(731);
+    expect(righeOltre([{ totale: "2" }, { totale: "2" }])).toBeNull();
+    expect(righeOltre([{ righe_totali: "1500" }])).toBe(1500);
+    expect(righeOltre([{}])).toBeNull();
+    expect(righeOltre([])).toBeNull();
+    expect(righeOltre(undefined)).toBeNull();
+  });
+});
+
+describe("C14: un report per periodo, non uno al giorno", () => {
+  it("in corso e chiuso dello stesso tipo hanno la stessa chiave di tipo", () => {
+    expect(tipoPeriodoReport("mese")).toBe("mese");
+    expect(tipoPeriodoReport("mese-scorso")).toBe("mese");
+    expect(tipoPeriodoReport("settimana-scorsa")).toBe("settimana");
+    expect(tipoPeriodoReport("trimestre-scorso")).toBe("trimestre");
+    expect(tipoPeriodoReport("anno")).toBe("anno");
+  });
+});
+
+describe("D19: qualità dei lead per canale", () => {
+  const riga = (p: Partial<RigaPercorso>): RigaPercorso => ({ chiave: "x", campagna: "x", canale: "meta", spesa: 0, lead: 0, contattati: 0, fissati: 0, svolti: 0, senza_esito: 0, preventivi: 0, ordini: 0, clienti: 0, valore_ordini: 0, vinte: 0, valore_vinte: 0, ...p });
+  it("persi, non in target e assenze si sommano quando il database li dà", () => {
+    const [g] = perCanale([riga({ chiave: "a", lead: 10, persi: 3, non_qualificati: 1, assenze: 2 }), riga({ chiave: "b", lead: 5, persi: 1, non_qualificati: 0, assenze: 0 })]);
+    expect(g).toMatchObject({ persi: 4, non_qualificati: 1, assenze: 2 });
+    expect(conQualita([riga({ persi: 0 })])).toBe(true);
+  });
+  it("senza i tre numeri le colonne non compaiono", () => {
+    expect(conQualita([riga({})])).toBe(false);
+    expect(perCanale([riga({ lead: 3 })])[0].persi).toBeUndefined();
   });
 });

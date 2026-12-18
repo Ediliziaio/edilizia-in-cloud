@@ -6,13 +6,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { Attesa, Errore, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { Attesa, Errore, Riquadro, Tagliato, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useMarchio, useReportSalvati, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
-import { nomePeriodo, type Marchio, type ReportSalvato } from "@/lib/agenzia/lavoro";
+import { nomePeriodo, righeOltre, type Marchio, type ReportSalvato } from "@/lib/agenzia/lavoro";
 import { preparaLogo } from "@/lib/agenzia/logo";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { dataBreve, giornoIso, intervalloPeriodo } from "@/lib/periodoReport";
@@ -88,6 +88,7 @@ export default function AgenziaReport() {
         {mancano.length > 0 && <Riquadro titolo={`Da preparare per ${nomePeriodo(scorso.dal, scorso.al)}`} conto={String(mancano.length)}>
           <ul className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">{mancano.map((s) => <li key={s.company_id} className="bg-card"><Link to={`/agenzia/clienti/${s.company_id}?periodo=mese-scorso`} className="flex h-full items-center gap-2.5 p-3 text-[13px] font-medium hover:bg-muted/60 sm:px-4"><LogoCliente nome={s.azienda} /><span className="min-w-0 flex-1 break-words">{s.azienda}</span><FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Link></li>)}</ul>
         </Riquadro>}
+        <Tagliato mostrate={data.length} totale={righeOltre(data)} cosa="report, i più recenti," nota="Quelli più vecchi si aprono dalla scheda del cliente." />
         <Riquadro titolo="Storico" conto={String(visibili.length)}>
           {visibili.length === 0 ? <Vuoto>Nessun report salvato. Apri il report di un cliente e premi «Salva nello storico».</Vuoto> : <Elenco etichetta="Storico dei report" righe={visibili} colonne={colonne} chiave={(r) => r.id} />}
         </Riquadro>

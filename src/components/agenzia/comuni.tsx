@@ -70,6 +70,14 @@ export function Riquadro({ titolo, conto, destra, nota, children, className }: {
 }
 export const Vuoto = ({ children }: { children: ReactNode }) => <p className="p-5 text-sm text-muted-foreground">{children}</p>;
 
+/** L'elenco che arriva dal server è tagliato: lo si dice, con quante righe mancano e cosa resta giusto. */
+export function Tagliato({ mostrate, totale, cosa, nota }: { mostrate: number; totale: number | null; cosa: string; nota?: string }) {
+  if (totale === null) return null;
+  return <p role="status" className={cn("rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs dark:border-amber-500/40 dark:bg-amber-950/30", AVVISO)}>
+    Qui ci sono {mostrate.toLocaleString("it-IT")} {cosa} su {totale.toLocaleString("it-IT")}.{nota ? ` ${nota}` : ""}
+  </p>;
+}
+
 /** Linguette con il conto accanto, come le viste del gestionale. La prima è sempre «tutti». */
 export function Pillole({ etichetta, voci, scelta, onChange }: { etichetta: string; voci: { value: string; label: string; n?: number }[]; scelta: string; onChange: (v: string) => void }) {
   return (

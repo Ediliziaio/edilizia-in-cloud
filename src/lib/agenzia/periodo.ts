@@ -23,3 +23,12 @@ export function intervalloReport(periodo: PeriodoAgenzia, oggi = new Date()): { 
 
 /** Un periodo chiuso non cambia più: il commento salvato vale solo per le stesse date esatte. */
 export const periodoChiuso = (p: PeriodoAgenzia) => p.endsWith("scorso") || p.endsWith("scorsa");
+
+/**
+ * Il tipo di periodo con cui il report si salva: il mese in corso risalvato ogni giorno resta un
+ * report solo (chiave: inizio e tipo), non uno per giorno. «altro» per date libere.
+ */
+export function tipoPeriodoReport(p: PeriodoAgenzia): "settimana" | "mese" | "trimestre" | "anno" | "altro" {
+  const base = p.replace(/-scors[oa]$/, "");
+  return base === "settimana" || base === "mese" || base === "trimestre" || base === "anno" ? base : "altro";
+}

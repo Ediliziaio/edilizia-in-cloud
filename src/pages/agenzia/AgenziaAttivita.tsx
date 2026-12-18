@@ -7,7 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { AVVISO, Attesa, BENE, CAMPO, Errore, FILTRO, NessunCliente, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { AVVISO, Attesa, BENE, CAMPO, Errore, FILTRO, NessunCliente, Pillole, Riquadro, Tagliato, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
@@ -15,7 +15,7 @@ import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { contestoDaSchede, daVerificareOggi } from "@/lib/agenzia/segnalazioni";
 import { verificaAttivita } from "@/lib/agenzia/seguito";
 import { useSEO } from "@/hooks/useSEO";
-import { RIPETIZIONI, SEGNALAZIONE, gruppiAttivita, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
+import { RIPETIZIONI, SEGNALAZIONE, gruppiAttivita, righeOltre, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
 import { dataBreve, giornoIso, intervalloPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +109,7 @@ export default function AgenziaAttivita() {
         <select aria-label="Persona" className={FILTRO} value={persona} onChange={(e) => cambia({ persona: e.target.value })}><option value="">Tutte le persone</option>{(persone.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.io ? "Le mie" : p.nome}</option>)}<option value="nessuno">Non assegnate</option></select>
         <span className="text-xs text-muted-foreground">Restano fra voi: il cliente non le vede.</span>
       </div>
+      {data && <Tagliato mostrate={data.length} totale={righeOltre(data)} cosa={fatte ? "attività fatte, le più recenti," : "attività aperte, dalla scadenza più vicina,"} nota="Filtra per persona per vedere le altre." />}
       {error ? <Errore errore={error} riprova={refetch} /> : isPending || schede.isPending ? <Attesa>Caricamento delle attività…</Attesa>
         : clienti.length === 0 && !schede.error ? <NessunCliente />
         : gruppi.length === 0 ? <div className="rounded-xl border bg-card"><Vuoto>{fatte ? "Nessuna attività fatta con questi filtri." : data.length === 0 ? "Niente da fare. Le attività si creano da qui, dai lead e dalle campagne." : "Niente da fare con questi filtri."}</Vuoto></div>
