@@ -84,5 +84,5 @@ describe("errori e letture lunghe", () => {
     const righe = await leggiTutte<{ i: number }>("studio_scadenze", { p_studio: "x" });
     expect(righe).toHaveLength(2 * PAGINA_STUDIO + 7);
     expect(pagine).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
-  });
+  }, 30_000); // il primo import del gancio carica mezza applicazione
 });

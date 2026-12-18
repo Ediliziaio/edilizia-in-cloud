@@ -1,5 +1,6 @@
 /** Scadenzario dello studio: unisce date calcolate, dati dell'azienda e ciò che ha segnato lo studio. Modulo puro. */
 import { calendarioFiscale } from "./quadroStudio";
+import { daModello } from "./modelliAdempimenti";
 import { contieneParole, seguitoDa, type ClienteStudio, type Io } from "./clientiStudio";
 import { giornoIso } from "@/lib/periodoReport";
 
@@ -88,7 +89,8 @@ export function unisciScadenze(clienti: ClienteStudio[], righe: RigaScadenza[], 
     const dati = { id: r.id, assegnata_a: r.assegnata_a, incaricato: r.assegnata_a ?? c?.responsabile ?? null, nota: r.nota, chiusa_da: r.chiusa_da, chiusa_il: r.chiusa_il };
     if (base) Object.assign(base, dati, base.statoDaAzienda ? {} : { stato: r.stato });
     else aggiungi({ ...dati, chiave: r.chiave, company_id: r.company_id, titolo: r.titolo, scadenza: r.scadenza, stato: r.stato,
-      tipo: (r.chiave?.split(":")[0] as TipoScadenza | undefined) ?? "attivita", superata: r.chiave !== null });
+      // Le scadenze dei modelli dell'anno sono lavoro dello studio, e non «superate» perché il calendario non le calcola.
+      tipo: daModello(r.chiave) ? "attivita" : (r.chiave?.split(":")[0] as TipoScadenza | undefined) ?? "attivita", superata: r.chiave !== null && !daModello(r.chiave) });
   }
   return [...voci.values()].filter((v) => v.scadenza >= dal || (v.scadenza >= vistaDal && eAperta(v) && scritte.has(v.k))).sort((a, b) => a.scadenza.localeCompare(b.scadenza) || a.titolo.localeCompare(b.titolo, "it") || a.cliente.localeCompare(b.cliente, "it"));
 }

@@ -1,11 +1,12 @@
 /** /commercialista/scadenzario — tutte le scadenze di tutti i clienti: stato, incaricato, attività dello studio. */
 import { useMemo, useState } from "react";
-import { CalendarClock, Download, Plus, Printer } from "lucide-react";
+import { CalendarClock, CalendarPlus, Download, Plus, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { ElencoScadenze } from "@/components/accountant/area/ElencoScadenze";
 import { NuovaAttivita } from "@/components/accountant/area/NuovaAttivita";
+import { AdempimentiModello } from "@/components/accountant/area/AdempimentiModello";
 import { CercaStudio, FiltroPersona, Gruppi, riquadro, Scelta, StatoLettura, rigaFiltri } from "@/components/accountant/area/comuni";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useSEO } from "@/hooks/useSEO";
@@ -24,7 +25,7 @@ export default function AccountantDeadlines() {
   const q = useScadenzarioStudio(giorniDa(oggi, -GIORNI_INDIETRO), al);
   const colleghi = useStudioColleghi();
   const segna = useAzioneStudio("studio_segna_scadenze");
-  const [nuova, setNuova] = useState(false);
+  const [nuova, setNuova] = useState(false), [modelli, setModelli] = useState(false);
   const [scelte, setScelte] = useState<ReadonlySet<string>>(new Set());
 
   const filtri = { cerca: valore("q"), cliente: valore("cliente"), chi: valore("chi"), tipo: valore("tipo"), stato: valore("stato"), io: colleghi.miei, oggi };
@@ -53,8 +54,10 @@ export default function AccountantDeadlines() {
         <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="outline" className="gap-1.5" disabled={!voci.length} onClick={esporta}><Download aria-hidden="true" className="size-4" /> Excel</Button>
           <Button variant="outline" className="gap-1.5" disabled={!voci.length} onClick={() => window.print()}><Printer aria-hidden="true" className="size-4" /> Stampa</Button>
+          {colleghi.puoScrivere && <Button variant="outline" className="gap-1.5" disabled={!q.clienti.length} onClick={() => setModelli(true)}><CalendarPlus aria-hidden="true" className="size-4" /> Adempimenti dell’anno</Button>}
           {colleghi.puoScrivere && <Button className="gap-1.5" disabled={!q.clienti.length} onClick={() => setNuova(true)}><Plus aria-hidden="true" className="size-4" /> Nuova attività</Button>}
         </div>} />
+      {modelli && <AdempimentiModello onChiudi={() => setModelli(false)} clienti={q.clienti} iniziali={valore("cliente") ? [valore("cliente")] : []} oggi={oggi} />}
       {nuova && <NuovaAttivita onChiudi={() => setNuova(false)} clienti={q.clienti} colleghi={colleghi.incaricabili} iniziali={valore("cliente") ? [valore("cliente")] : []} data={oggi} />}
       <StatoLettura q={q}>
         <div className={rigaFiltri}>
