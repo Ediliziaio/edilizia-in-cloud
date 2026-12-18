@@ -19,7 +19,7 @@ const casi = [
 
 describe("regole e soglie scritte", () => {
   it("ogni segnalazione ha la sua regola, e l'attività che nasce è quella scritta", () => {
-    const tipi = new Set(casi.flatMap(segnalazioniCliente).map(tipoProblema));
+    const tipi = new Set(casi.flatMap((c) => segnalazioniCliente(c)).map(tipoProblema));
     expect([...tipi].sort()).toEqual(["calo-lead", "fermo", "lenti", "meta", "senza-risposta", "spesa-senza-lead"]);
     for (const t of tipi) {
       const r = REGOLE.find((x) => x.id === t);
