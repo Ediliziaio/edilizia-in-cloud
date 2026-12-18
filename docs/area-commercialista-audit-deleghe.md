@@ -316,6 +316,47 @@ Prima il sollecito della revisione usciva dall'app solo per copia e incolla, qui
 - il programma partner;
 - il pilota.
 
+### Revisione indipendente del 18/12: cosa era vero e cosa è cambiato
+
+Ogni voce del revisore è stata prima verificata nel codice o nel database (sola lettura).
+
+**Vere e corrette**
+- `create-accountant-company`: il registro scriveva colonne inesistenti (`actor_user_id`, `entity_*`) e non registrava
+  niente; un utente esistente veniva agganciato all'azienda senza consenso e col nome sovrascritto; lo studio non era
+  verificato (sospeso, utente bloccato, studio «a caso» fra due); il 409 rivelava se la partita IVA era sulla piattaforma
+  e la richiesta saltava il tetto di 20 al giorno. Ora: colonne vere, nessun aggancio senza consenso, studio scelto e
+  verificato, risposta neutra con richiesta di collegamento (che passa dal tetto: 54000 → 429), settore scelto.
+- Lettura dello studio con deleghe invitate o sospese, e senza guardare lo stato dello studio
+  (`user_can_read_accountant_company`, `user_can_write_accountant_company`, `can_accountant_access_company`,
+  `private.studio_aziende_delegate`): proposta `20291218140000`.
+- `accountant_firms`: lo studio poteva cambiarsi lo stato (la REVOKE era solo un commento, e citava `address`, che non
+  esiste). Una REVOKE per colonna romperebbe la pagina admin, che scrive `status` dal browser: trigger.
+- `studio_salva_controllo`: «non applicabile» e la riapertura di un controllo verificato erano di chiunque.
+- Richieste degli studi: l'impresa ora vede ragione sociale, P.IVA ed email; «Accetta» chiede conferma dicendo cosa vedrà
+  lo studio; dopo un rifiuto lo stesso studio non ripropone fino alla scadenza.
+- Registro: esportazioni, accettazione/rifiuto e conferma della delega.
+- Backup: il lavoro dello studio (tranne i messaggi con l'impresa) fuori dal backup dell'azienda.
+- Scadenzario: le scadenze scritte e aperte sparivano dopo 45 giorni; le feste nazionali non spostavano le date; la chiave
+  sulla data confondeva due adempimenti dello stesso giorno (e si sarebbe rotta spostando le date). Ora chiave sul periodo,
+  con le chiavi vecchie ancora riconosciute.
+- Letture oltre 1000 righe troncate in silenzio: ora a pagine. `erroreStudio` spiega il 54000.
+- Colleghi disattivati: si riattivano dal Team (proposta `20291218150000`). «Letto» sui messaggi solo da chi segue il
+  cliente o da titolari e amministratori; campanella dell'altra parte a ogni messaggio.
+- Adempimenti dell'anno per cliente (ritenute, CU, dichiarazione IVA, 770, INAIL, INPS fissi, imposte, diritto camerale,
+  bilancio) dallo Scadenzario, senza doppioni.
+
+**Non vere, o vere solo in parte**
+- La «gemella» `private.commercial_rls_rpc_1269385` esiste in produzione ma nessuno la chiama: codice morto, non un rischio.
+- Correzione di una mia affermazione precedente: `studio_decidi_richiesta` la delega la controlla, ma solo per i tipi
+  `proposta` e `commessa_descrizione` (la proposta `20291217100000` aggiunge `fattura_riparto`).
+
+**Restano da fare**
+- Il collegamento di un utente che ha già un account (serve un flusso di consenso: oggi non si collega e lo si dice).
+- Richiesta di documenti all'impresa con voci da spuntare; nello stesso zip prima nota, giornale, mastrini, LIPE e F24;
+  data di fine della delega (non c'è la colonna: serve schema e controllo nelle funzioni di lettura).
+- Le notifiche all'impresa vanno ai suoi amministratori principali, non a chi è amministratore tramite
+  `multi_company_access`.
+
 ## 5. File di questo lotto
 
 - `src/lib/commercialista/ripartoProposta.ts`: logica pura del riparto ed esito delle richieste.
@@ -330,22 +371,26 @@ Prima il sollecito della revisione usciva dall'app solo per copia e incolla, qui
 
 ## 6. SQL da applicare (in ordine, ognuno con la sua prova)
 
-1. `20291217100000_studio_proposta_riparto.sql`: riparto e decisione.
-   - In coda, commentata, la restrizione delle colonne di `accountant_firms`: la lista va confrontata con `AccountantSettings.tsx` prima di attivarla.
-2. Lettura solo con delega attiva e studio attivo. Il difetto è già gestito a parte; questa è la correzione suggerita dall'audit:
+Tutto in `docs/sql-proposte/`, nessuno applicato. Ognuno con `apply_migration` e il riallineamento della versione
+(CLAUDE.md), fuori orario per quelli che toccano funzioni usate dalle regole.
 
-   ```sql
-   CREATE OR REPLACE FUNCTION public.user_can_read_accountant_company(p_company_id uuid)
-   RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-     SELECT auth.uid() IS NOT NULL AND EXISTS (
-       SELECT 1 FROM public.accountant_company_access aca
-       JOIN public.accountant_firm_members fm ON fm.firm_id = aca.firm_id AND fm.user_id = auth.uid() AND fm.status = 'active'
-       JOIN public.accountant_firms f ON f.id = aca.firm_id AND f.status = 'active'
-       WHERE aca.company_id = p_company_id AND aca.status = 'active');
-   $$;
-   ```
+1. `20291216180000_area_studio_commercialista.sql`
+2. `20291216190000_studio_contabilita_e_iva.sql`
+3. `20291216200000_studio_prima_nota_e_importate.sql`
+4. `20291216205000_studio_scadenze_costi_e_file.sql`
+5. `20291217100000_studio_proposta_riparto.sql` (la restrizione commentata di `accountant_firms` NON va attivata: la sostituisce il trigger della 12)
+6. `20291217110000_studio_movimenti_da_riconciliare.sql`
+7. `20291217120000_studio_revisione_mese.sql`
+8. `20291217130000_studio_report_titolare.sql`
+9. `20291217140000_studio_team_sostituzioni.sql`
+10. `20291218100000_studio_messaggi_impresa.sql`
+11. `20291218110000_studio_percorsi_ingresso.sql`
+12. `20291218140000_studio_sicurezza_regole.sql`: lettura e scrittura con delega e studio attivi, trigger su `accountant_firms`, controlli conclusi, registro delle esportazioni, backup. Prova: `studioSicurezzaRegole.test.ts`.
+13. `20291218150000_studio_team_e_messaggi.sql`: riattivazione, «letto», campanella. Prova: `studioTeamMessaggi.test.ts`.
 
-   - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
-3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
-4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
-5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql`, poi `20291218100000_studio_messaggi_impresa.sql`, poi `20291218110000_studio_percorsi_ingresso.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).
+Dopo la 12, la funzione `create-accountant-company` (che chiama `studio_chiedi_collegamento` della 11) va pubblicata con un
+push su `main`: prima di quel push la 11 deve essere applicata, altrimenti la P.IVA già presente risponde 409 senza richiesta.
+
+Restano aperti, dall'audit iniziale:
+- Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
+- Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.

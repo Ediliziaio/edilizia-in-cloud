@@ -33,7 +33,7 @@ beforeAll(async () => {
   create table companies(id uuid primary key, name text);
   create table accountant_firms(id uuid primary key, status text, name text, contract_status text default 'signed', dpa_status text default 'signed', owner_user_id uuid);
   create table accountant_firm_members(firm_id uuid, user_id uuid, role text, status text);
-  create table accountant_company_access(firm_id uuid, company_id uuid, status text, access_mode text default 'read_only');
+  create table accountant_company_access(firm_id uuid, company_id uuid, status text, access_mode text default 'read_only', permissions jsonb default '{}');
   create table accountant_audit_log(id uuid primary key default gen_random_uuid(), firm_id uuid, company_id uuid not null, user_id uuid not null,
     action text not null, resource_type text, resource_id uuid, metadata jsonb, created_at timestamptz default now());
   create function admin_backup_esclusioni() returns table(tabella text, motivo text) language sql stable set search_path to 'public' as $function$
@@ -90,7 +90,10 @@ describe("lettura e scrittura dello studio", () => {
 
   it("uno studio sospeso non legge e non scrive più niente, nemmeno dalle funzioni della contabilità", async () => {
     expect((await delegate(COLLEGA)).sort()).toEqual([ATTIVA, OPERATIVA].sort());
+    const accede = async () => (await come<{ r: boolean }>(COLLEGA, "select can_accountant_access_company($1) r", [ATTIVA]))[0].r;
+    expect(await accede()).toBe(true);
     await diretto(`update accountant_firms set status = 'suspended'`);
+    expect(await accede()).toBe(false);
     expect(await legge(COLLEGA, ATTIVA)).toBe(false);
     expect(await scrive(COLLEGA, OPERATIVA)).toBe(false);
     expect(await delegate(COLLEGA)).toEqual([]);

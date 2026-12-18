@@ -8,7 +8,7 @@
 --    invitata leggeva ancora fatture, banca, prima nota, dipendenti e costi (39 regole la usano). Ora: delega attiva,
 --    membro attivo, studio attivo. Al 18/12 in produzione c'è una sola delega ed è attiva: nessuno perde niente.
 --    La posta degli inviti dello studio non passa da qui (studio_elenca_deleghe è SECURITY DEFINER).
--- 2. user_can_write_accountant_company: in più, lo studio attivo.
+-- 2. user_can_write_accountant_company e can_accountant_access_company (2 regole al 18/12): in più, lo studio attivo.
 -- 3. accountant_firms: il REVOKE/GRANT per colonna della proposta 20291217100000 era solo in un commento (e citava
 --    `address`, che non esiste, dimenticando `fiscal_code`). Una REVOKE per colonna romperebbe la pagina admin degli
 --    studi, che cambia `status` dal browser come super admin con lo stesso ruolo `authenticated`: qui un trigger
@@ -58,6 +58,26 @@ AS $function$
      WHERE aca.company_id = p_company_id
        AND aca.status = 'active'
        AND aca.access_mode = 'operational'
+  );
+$function$;
+
+-- Corpo identico a produzione (letto il 18/12/2026), più lo studio attivo.
+CREATE OR REPLACE FUNCTION public.can_accountant_access_company(p_company_id uuid, p_permission text DEFAULT NULL::text)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.accountant_company_access aca
+    JOIN public.accountant_firm_members afm ON afm.firm_id = aca.firm_id
+    JOIN public.accountant_firms f ON f.id = aca.firm_id AND f.status = 'active'
+    WHERE aca.company_id = p_company_id
+      AND aca.status = 'active'
+      AND afm.user_id = auth.uid()
+      AND afm.status = 'active'
+      AND (
+        p_permission IS NULL
+        OR COALESCE((aca.permissions ->> p_permission)::boolean, false)
+      )
   );
 $function$;
 
