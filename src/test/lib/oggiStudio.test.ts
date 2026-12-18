@@ -35,7 +35,7 @@ describe("Oggi del cruscotto dello studio", () => {
   it("distingue aziende e operazioni, senza contare due volte la stessa azienda", () => {
     const righe = aziendeOggi({ ...base, scadenze: [voce("alfa", "2026-12-10"), voce("alfa", "2026-12-11"), voce("beta", "2026-12-12")], inAttesa: [{ company_id: "alfa" }, { company_id: "alfa" }] });
     const conti = Object.fromEntries(contaOggi(righe).map((c) => [c.value, [c.aziende, c.operazioni]]));
-    expect(conti).toEqual({ scadute: [2, 3], documenti: [0, 0], banca: [0, 0], riaperta: [0, 0], attesa: [1, 2] });
+    expect(conti).toEqual({ scadute: [2, 3], messaggi: [0, 0], documenti: [0, 0], banca: [0, 0], riaperta: [0, 0], attesa: [1, 2] });
     expect(righe.find((r) => r.company_id === "alfa")!.operazioni).toBe(4);
   });
 
