@@ -14,7 +14,7 @@ import {
   CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { Skeleton } from "@/components/ui/skeleton";
-import { euro, euroSegno, nomeMese, tonoScostamento } from "@/components/orders/generali/piano/formato";
+import { euro, euroSegno, nomeMese } from "@/components/orders/generali/piano/formato";
 import { useFotografieGenerale, useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
@@ -37,6 +37,10 @@ type Traduci = ReturnType<typeof useT>;
 interface PropsPunto { cx?: number; cy?: number; payload?: PuntoUtile }
 
 /** Il punto di una fotografia: pieno, ben visibile anche quando è l'unico. */
+/** Rosso e verde leggibili anche nel tema scuro, dove il rosso «destructive» è cupo su fondo scuro. */
+const ROSSO = "text-red-600 dark:text-red-400";
+const tonoUtile = (n: number) => (Math.abs(n) < 0.5 ? "text-muted-foreground" : n > 0 ? "text-emerald-700 dark:text-emerald-400" : ROSSO);
+
 function PuntoChiuso({ cx, cy, payload }: PropsPunto) {
   if (cx == null || cy == null || payload?.stimato == null) return null;
   return <circle cx={cx} cy={cy} r={4.5} fill={COLORE_STIMATO} stroke="hsl(var(--card))" strokeWidth={1.5} />;
@@ -64,11 +68,11 @@ function Fumetto({ active, payload, t, conImporti }: {
       </p>
       {utile !== null ? (
         <>
-          {riga(t("Utile stimato"), euro(utile), cn("font-semibold", utile < 0 && "text-destructive"))}
+          {riga(t("Utile stimato"), euro(utile), cn("font-semibold", utile < 0 && ROSSO))}
           {conImporti && riga(t("Ricavi"), euro(p.ricavi))}
           {conImporti && riga(t("Costi"), euro(p.costi))}
           {riga(t("Utile previsto"), euro(p.previsto))}
-          {p.differenza !== null && riga(t("Differenza sul previsto"), euroSegno(p.differenza), tonoScostamento(p.differenza, "margine"))}
+          {p.differenza !== null && riga(t("Differenza sul previsto"), euroSegno(p.differenza), tonoUtile(p.differenza))}
         </>
       ) : (
         <>
@@ -125,6 +129,9 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
   const [basso, alto] = [Math.min(0, ...valori), Math.max(0, ...valori)];
   const oggiInBasso = alto > basso && (utile - basso) / (alto - basso) > 0.5;
   const meseOggi = oggi.slice(0, 7);
+  // Vicino al bordo sinistro la scritta sta a destra della linea, o copre lo zero dell'asse.
+  const posOggi = serie.punti.findIndex((p) => p.mese === meseOggi);
+  const latoOggi = posOggi >= 0 && posOggi < serie.punti.length * 0.25 ? "Left" : "Right";
   const apriAndamento = () => {
     const dopo = new URLSearchParams(parametri);
     dopo.set("scheda", "piano");
@@ -144,10 +151,10 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
           <span>
             {ultimo.stato === "in_corso" ? t("Stimato a oggi") : t("Stimato a {mese}", { mese: nomeMese(ultimo.mese) })}{" "}
-            <strong className={cn("text-sm tabular-nums text-foreground", utile < 0 && "text-destructive")}>{euro(utile)}</strong>
+            <strong className={cn("text-sm tabular-nums text-foreground", utile < 0 && ROSSO)}>{euro(utile)}</strong>
           </span>
           {ultimo.differenza !== null && Math.abs(ultimo.differenza) >= 1 && (
-            <span className={cn("tabular-nums", tonoScostamento(ultimo.differenza, "margine"))}>
+            <span className={cn("tabular-nums", tonoUtile(ultimo.differenza))}>
               {t("{importo} sul previsto", { importo: euroSegno(ultimo.differenza) })}
             </span>
           )}
@@ -166,7 +173,7 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
             <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" />
             {serie.punti.some((p) => p.mese === meseOggi) && (
               <ReferenceLine x={meseOggi} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.45} strokeDasharray="2 3"
-                label={{ value: t("oggi"), position: oggiInBasso ? "insideBottomRight" : "insideTopRight", fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                label={{ value: t("oggi"), position: oggiInBasso ? `insideBottom${latoOggi}` : `insideTop${latoOggi}`, fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
             )}
             <Tooltip content={<Fumetto t={t} conImporti={conImporti} />} cursor={{ stroke: "hsl(var(--border))" }} />
             <Line dataKey="previsto" type="stepAfter" stroke={COLORE_PREVISTO} strokeDasharray="5 4" strokeWidth={1.5}

@@ -75378,7 +75378,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "Sin tipo: bruto = neto",
   "mese in corso, provvisorio": "mes en curso, provisional",
   "Utile stimato": "Beneficio estimado",
-  "Differenza sul previsto": "Diferencia sobre lo previsto",
   "Il punto arriva a fine mese.": "El punto llega a fin de mes.",
   "Mese senza rilevazione.": "Mes sin registro.",
   "Prima della prima rilevazione.": "Antes del primer registro.",

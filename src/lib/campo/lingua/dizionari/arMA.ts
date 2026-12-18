@@ -75378,7 +75378,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "بلا نسبة: الخام = الصافي",
   "mese in corso, provvisorio": "الشهر الجاري، مؤقت",
   "Utile stimato": "الربح المقدّر",
-  "Differenza sul previsto": "الفرق على المتوقع",
   "Il punto arriva a fine mese.": "النقطة كتبان فآخر الشهر.",
   "Mese senza rilevazione.": "شهر بلا تسجيل.",
   "Prima della prima rilevazione.": "قبل أول تسجيل.",

@@ -75378,7 +75378,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "Sans taux : brut = net",
   "mese in corso, provvisorio": "mois en cours, provisoire",
   "Utile stimato": "Bénéfice estimé",
-  "Differenza sul previsto": "Écart sur le prévu",
   "Il punto arriva a fine mese.": "Le point arrive à la fin du mois.",
   "Mese senza rilevazione.": "Mois sans relevé.",
   "Prima della prima rilevazione.": "Avant le premier relevé.",

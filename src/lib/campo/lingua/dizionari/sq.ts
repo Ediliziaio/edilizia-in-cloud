@@ -75655,7 +75655,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "Pa normë: bruto = neto",
   "mese in corso, provvisorio": "muaji në vazhdim, i përkohshëm",
   "Utile stimato": "Fitimi i vlerësuar",
-  "Differenza sul previsto": "Diferenca nga parashikimi",
   "Il punto arriva a fine mese.": "Pika vjen në fund të muajit.",
   "Mese senza rilevazione.": "Muaj pa regjistrim.",
   "Prima della prima rilevazione.": "Para regjistrimit të parë.",

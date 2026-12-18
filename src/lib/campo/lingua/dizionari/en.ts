@@ -75378,7 +75378,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "No rate: gross = net",
   "mese in corso, provvisorio": "current month, provisional",
   "Utile stimato": "Estimated profit",
-  "Differenza sul previsto": "Difference from forecast",
   "Il punto arriva a fine mese.": "The point arrives at month end.",
   "Mese senza rilevazione.": "Month with no reading.",
   "Prima della prima rilevazione.": "Before the first reading.",

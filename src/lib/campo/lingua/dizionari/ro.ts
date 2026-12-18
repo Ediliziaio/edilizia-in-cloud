@@ -75675,7 +75675,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "Fără cotă: brut = net",
   "mese in corso, provvisorio": "luna în curs, provizoriu",
   "Utile stimato": "Profit estimat",
-  "Differenza sul previsto": "Diferență față de prevăzut",
   "Il punto arriva a fine mese.": "Punctul apare la sfârșitul lunii.",
   "Mese senza rilevazione.": "Lună fără înregistrare.",
   "Prima della prima rilevazione.": "Înainte de prima înregistrare.",

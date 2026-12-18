@@ -75378,7 +75378,6 @@ const dizionario: Dizionario = {
   "Senza aliquota: lordo = netto": "Ohne Satz: brutto = netto",
   "mese in corso, provvisorio": "laufender Monat, vorläufig",
   "Utile stimato": "Geschätzter Gewinn",
-  "Differenza sul previsto": "Abweichung vom Plan",
   "Il punto arriva a fine mese.": "Der Punkt kommt am Monatsende.",
   "Mese senza rilevazione.": "Monat ohne Erfassung.",
   "Prima della prima rilevazione.": "Vor der ersten Erfassung.",
