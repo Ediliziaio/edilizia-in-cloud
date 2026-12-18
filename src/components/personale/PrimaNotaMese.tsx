@@ -1,3 +1,4 @@
+import { ControlloStipendi } from "./ControlloStipendi";
 import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -409,6 +410,7 @@ export function PrimaNotaMese({
           ))}
         </details>
       )}
+      <ControlloStipendi company={company} anno={anno} mese={mese} />
       {s.diagnosi && (
         <section className="grid gap-2 sm:grid-cols-3">
           {[
