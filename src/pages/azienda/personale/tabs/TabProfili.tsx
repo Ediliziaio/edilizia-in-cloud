@@ -333,12 +333,12 @@ function ProfiloRigaMobile({ profilo: p, scad, onClick, utenti, app }: { app?: A
         {p.nome?.[0]}{p.cognome?.[0]}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 truncate text-[13px] font-semibold leading-tight">
+        <div className="flex items-center gap-1.5 truncate text-[13px] font-semibold leading-tight">
           {p.nome} {p.cognome}
           {p.lavora_in_cantiere ? <StatoAppOperaio accesso={app} /> : accessoPiattaforma(p, utenti)?.stato === "entra" && (
             <KeyRound className="h-3 w-3 shrink-0 text-emerald-600" aria-label={t("Entra nel gestionale")} />
           )}
-        </p>
+        </div>
         <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
           {[p.mansione, p.reparto, !p.attivo ? "Cessato" : null].filter(Boolean).join(" · ") || (CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto)}
         </p>
