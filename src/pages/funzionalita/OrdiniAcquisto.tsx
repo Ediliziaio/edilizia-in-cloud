@@ -396,7 +396,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       q: "Posso gestire fornitori con condizioni diverse (sconti, dilazioni)?",
-      a: "Sì. Per ogni fornitore configuri sconti standard, sconti per volume, condizioni pagamento (30/60/90 gg), modalità di consegna, IVA applicata, eventuali ritenute reverse charge edilizia art. 17 ter. Il PO applica automaticamente le condizioni corrette.",
+      a: "Sì. Puoi registrare condizioni come sconti, termini di pagamento e modalità di consegna. Per l’IVA verifica il trattamento applicabile alla singola operazione: il reverse charge non è una ritenuta e non si applica automaticamente a tutti gli ordini.",
     },
     {
       q: "La riconciliazione automatica DDT/fattura come funziona?",
@@ -404,7 +404,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       q: "Funziona anche per subappalti edili (non solo materiali)?",
-      a: "Sì. Gli ordini di subappalto sono gestiti come PO speciali con riferimento a SAL e ritenute art. 17 ter reverse charge edilizia. Tracking lavori subappaltatore, fatture passive subappalto riconciliate automaticamente. Modulo subappalti dedicato disponibile.",
+      a: "Sì. Puoi gestire gli ordini di subappalto e collegarli ai SAL. L’eventuale applicazione del reverse charge dipende dal tipo di operazione e va verificata in fatturazione.",
     },
     {
       q: "Posso vedere lo storico prezzi di un articolo nel tempo?",
@@ -427,7 +427,7 @@ const config: FunzionalitaPageConfig = {
     { to: "/funzionalita/firma-elettronica", title: "Firma Elettronica", text: "PO firmati eIDAS con valore legale e marca temporale." },
     { to: "/funzionalita/margini-cantiere", title: "Margini Cantiere", text: "Costi reali da PO/fatture per analisi margine progetto." },
     { to: "/funzionalita/scadenzario", title: "Scadenzario", text: "Scadenze pagamento fornitori popolate da PO e fatture passive." },
-    { to: "/funzionalita/gestione-subappalti", title: "Gestione Subappalti", text: "Ordini di subappalto con SAL e reverse charge art. 17 ter." },
+    { to: "/funzionalita/gestione-subappalti", title: "Gestione Subappalti", text: "Ordini di subappalto e SAL." },
     { to: "/per/imprese-edili", title: "Software per Imprese di Costruzione", text: "Tutta la piattaforma orientata alle imprese edili italiane." },
     { to: "/prezzi", title: "Prezzi e Piani", text: "Ordini Acquisto inclusi nei piani Professionista e Impresa AI." },
   ],
