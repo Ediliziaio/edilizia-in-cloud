@@ -91,6 +91,8 @@ export interface Percorso {
   preventivi?: number | null;
   ordini: number | null;
   valore: number | null;
+  /** Il valore manca perché chi legge non ha il diritto «Venduto e importi», non perché non c'è. */
+  valoreRiservato?: boolean;
 }
 
 const CAMPI = ["spesa", "lead", "validi", "contattati", "qualificati", "fissati", "svolti", "preventivi", "ordini", "valore"] as const;
@@ -133,14 +135,14 @@ export function indiciPercorso(p: Percorso): IndiciPercorso {
     costoSvolto: costoPer(p.spesa, n(p.svolti)),
     costoOrdine: costoPer(p.spesa, p.ordini),
     conversione: rapporto(p.ordini, p.lead),
-    ritorno: ritorno(p.valore, p.spesa),
+    ritorno: p.valoreRiservato ? { valore: null, numeratore: null, denominatore: p.spesa, motivo: "riservato" } : ritorno(p.valore, p.spesa),
     contattabilita: rapporto(n(p.contattati), n(p.validi)),
     qualifica: rapporto(n(p.qualificati), n(p.contattati)),
     fissaggio: rapporto(n(p.fissati), n(p.qualificati)),
     presenza: rapporto(n(p.svolti), n(p.fissati)),
     preventivoDopoSvolto: rapporto(n(p.preventivi), n(p.svolti)),
     chiusuraPreventivi: rapporto(p.ordini, n(p.preventivi)),
-    ticketMedio: rapporto(p.valore, p.ordini),
+    ticketMedio: p.valoreRiservato ? { valore: null, numeratore: null, denominatore: p.ordini, motivo: "riservato" } : rapporto(p.valore, p.ordini),
   };
 }
 
@@ -169,11 +171,17 @@ export const FINESTRE = [30, 60, 90, 180] as const;
 export interface RigaPercorso {
   chiave: string | null; campagna: string; canale: string | null; spesa: number | null;
   lead: number; contattati: number; fissati: number; svolti: number; senza_esito: number;
-  preventivi: number; ordini: number; clienti: number; valore_ordini: number; vinte: number; valore_vinte: number;
+  /** Nullo per chi non ha il diritto «Venduto e importi» sul cliente (orders.total_amount è protetto). */
+  preventivi: number; ordini: number; clienti: number; valore_ordini: number | null; vinte: number; valore_vinte: number;
 }
 export interface DatiPercorso {
   modo: ModoPercorso; finestra: number; osservato_il: string; lead: number; maturi: number | null; ordini_scollegati: number; righe: RigaPercorso[];
+  /** false: gli importi degli ordini non sono condivisi con chi legge. Assente sui database di prima. */
+  importi_ordini?: boolean;
 }
+
+/** Somma che resta nulla se uno dei due non si conosce: un totale non mescola chi dà il dato e chi no. */
+export const sommaNota = (a: number | null, b: number | null) => (a === null || b === null ? null : Number(a) + Number(b));
 
 /**
  * Una riga del database come percorso. Spesa assente = nessuna spesa (0): i costi unitari
@@ -182,7 +190,7 @@ export interface DatiPercorso {
  */
 export function percorsoDaRiga(r: RigaPercorso): Percorso & { clienti: number } {
   return { spesa: Number(r.spesa ?? 0), lead: r.lead, validi: null, contattati: r.contattati, qualificati: null, fissati: r.fissati, svolti: r.svolti,
-    preventivi: r.preventivi, ordini: r.ordini, valore: Number(r.valore_ordini), clienti: r.clienti };
+    preventivi: r.preventivi, ordini: r.ordini, valore: r.valore_ordini === null ? null : Number(r.valore_ordini), valoreRiservato: r.valore_ordini === null, clienti: r.clienti };
 }
 
 /** Conversione lead → cliente sulle persone (lead con almeno un ordine), non sugli ordini. */
@@ -206,7 +214,7 @@ export function perCanale(righe: readonly RigaPercorso[]): RigaPercorso[] {
     if (!g) { gruppi.set(k, { ...r, chiave: k || null, campagna: k, spesa: r.spesa === null ? null : Number(r.spesa) }); continue; }
     g.spesa = g.spesa === null && r.spesa === null ? null : Number(g.spesa ?? 0) + Number(r.spesa ?? 0);
     for (const c of ["lead", "contattati", "fissati", "svolti", "senza_esito", "preventivi", "ordini", "clienti", "vinte"] as const) g[c] += r[c];
-    g.valore_ordini = Number(g.valore_ordini) + Number(r.valore_ordini);
+    g.valore_ordini = sommaNota(g.valore_ordini, r.valore_ordini);
     g.valore_vinte = Number(g.valore_vinte) + Number(r.valore_vinte);
   }
   return [...gruppi.values()].sort((a, b) => b.lead - a.lead || Number(b.spesa ?? 0) - Number(a.spesa ?? 0));

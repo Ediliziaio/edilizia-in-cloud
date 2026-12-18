@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Download, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PillolaVariazione } from "@/components/charts/grafici/comune";
 import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { OperationalSummary } from "@/components/shared/OperationalSummary";
@@ -27,6 +28,7 @@ export function NessunCliente() {
     <div className="rounded-xl border bg-card p-5 text-sm">
       <p className="font-medium">Nessun cliente con i numeri aperti</p>
       <p className="mt-1 text-muted-foreground">Il cliente ti collega da Impostazioni → Persone → Da altre aziende, con la tua email, e ti dà i permessi di Marketing.</p>
+      <p className="mt-1 text-muted-foreground">Se fai parte di un'agenzia, il cliente compare qui quando ha delegato l'agenzia: lo vedi in <Link to="/agenzia/team" className="underline underline-offset-2">Team</Link>.</p>
     </div>
   );
 }

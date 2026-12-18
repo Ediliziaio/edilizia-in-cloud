@@ -90,6 +90,9 @@ export function risposteAgenzia(clienti: (dal: string, al: string) => Riga[]): R
       { chiave: null, campagna: "Senza campagna", canale: "sito", spesa: null, lead: 6, contattati: 5, fissati: 2, svolti: 1, senza_esito: 0, preventivi: 1, ordini: 0, clienti: 0, valore_ordini: 0, vinte: 0, valore_vinte: 0 },
     ] }),
     agenzia_lead: lead, agenzia_campagne_clienti: campagne, agenzia_commerciale: () => commerciale(), agenzia_collegamenti: collegamenti, agenzia_schede: () => schede.map((s) => ({ ...s })), agenzia_persone: () => PERSONE, agenzia_report_dati: dati, agenzia_marchio: () => [marchio],
+    agenzia_io: () => ({ agenzia: { id: "ag-1", nome: "Studio Esempio Marketing" }, ruolo: "titolare",
+      membri: [{ id: "demo", nome: "Giulia Esempio", email: "giulia@esempio.it", ruolo: "titolare", io: true }, { id: "p2", nome: "Marco Prova", email: "marco@esempio.it", ruolo: "membro", io: false }],
+      clienti: AZIENDE.map((x, i) => ({ company_id: x.company_id, nome: x.nome, delegato: i !== 1, posso_delegare: i === 1 })) }),
     agenzia_scheda_salva: (a) => { Object.assign(schede.find((s) => s.company_id === a.p_azienda)!, { obiettivo_mese: a.p_mese, lead: a.p_lead, costo_lead: a.p_costo_lead, budget: a.p_budget, vendite: a.p_vendite, referente_id: a.p_referente, referente: persona(a.p_referente), note: a.p_note || null }); },
     agenzia_attivita_elenco: (a) => attivita.filter((t) => (t.fatta_il !== null) === !!a.p_fatte).map((t) => ({ ...t })),
     agenzia_attivita_salva: (a) => {

@@ -16,13 +16,16 @@ export interface RigaTeam extends Conteggi {
   urgenze: number;
 }
 
-function conta(attivita: readonly AttivitaAgenzia[], oggi: string, da7: string): Conteggi {
+/** Le aperte contano per chi le ha assegnate; le fatte per chi le ha chiuse, quando il database lo dice. */
+const chiHaFatto = (a: AttivitaAgenzia) => (a.fatta_da !== undefined ? a.fatta_da : a.assegnata_a);
+
+function conta(attivita: readonly AttivitaAgenzia[], fatte: readonly AttivitaAgenzia[], oggi: string, da7: string): Conteggi {
   const aperte = attivita.filter((a) => a.fatta_il === null);
   return {
     aperte: aperte.length,
     ritardo: aperte.filter((a) => a.scadenza !== null && a.scadenza < oggi).length,
     oggi: aperte.filter((a) => a.scadenza === oggi).length,
-    fatte7: attivita.filter((a) => a.fatta_il !== null && giornoIso(new Date(a.fatta_il)) >= da7).length,
+    fatte7: fatte.filter((a) => a.fatta_il !== null && giornoIso(new Date(a.fatta_il)) >= da7).length,
   };
 }
 
@@ -33,10 +36,10 @@ export function caricoTeam(persone: readonly PersonaAgenzia[], schede: readonly 
     const seguiti = schede.filter((s) => s.referente_id === p.id).map((s) => ({ company_id: s.company_id, azienda: s.azienda }));
     const ids = new Set(seguiti.map((s) => s.company_id));
     return { id: p.id, nome: p.nome, io: p.io, seguiti, accessibili: p.aziende.length,
-      ...conta(attivita.filter((a) => a.assegnata_a === p.id), oggi, da7),
+      ...conta(attivita.filter((a) => a.assegnata_a === p.id), attivita.filter((a) => chiHaFatto(a) === p.id), oggi, da7),
       urgenze: gravi.filter((s) => ids.has(s.company_id)).length };
   });
   const senzaReferente = schede.filter((s) => !s.referente_id).map((s) => ({ company_id: s.company_id, azienda: s.azienda, urgenze: gravi.filter((g) => g.company_id === s.company_id).length }))
     .sort((a, b) => b.urgenze - a.urgenze || a.azienda.localeCompare(b.azienda, "it"));
-  return { righe, senzaReferente, nonAssegnate: conta(attivita.filter((a) => !a.assegnata_a), oggi, da7) };
+  return { righe, senzaReferente, nonAssegnate: conta(attivita.filter((a) => !a.assegnata_a), attivita.filter((a) => !chiHaFatto(a)), oggi, da7) };
 }

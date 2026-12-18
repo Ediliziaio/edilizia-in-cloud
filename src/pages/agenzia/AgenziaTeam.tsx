@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { UsersRound } from "lucide-react";
 import { AVVISO, Attesa, Errore, Fascia, GRAVE, NessunCliente, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
 import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
+import { LaMiaAgenzia } from "@/components/agenzia/LaMiaAgenzia";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks/agenzia/useLavoroAgenzia";
@@ -53,7 +54,7 @@ export default function AgenziaTeam() {
             <OperationalSummaryMetric label="Clienti senza referente" value={formatCount(carico.senzaReferente.length)} tone={carico.senzaReferente.length > 0 ? "amber" : undefined} />
             <OperationalSummaryMetric label="Attività di nessuno" value={formatCount(carico.nonAssegnate.aperte)} hint={carico.nonAssegnate.ritardo ? `${formatCount(carico.nonAssegnate.ritardo)} in ritardo` : undefined} />
           </Fascia>
-          <Riquadro titolo="Chi fa cosa" conto={String(carico.righe.length)} nota="Le urgenze sono le segnalazioni urgenti del mese sui clienti di cui la persona è referente. Le attività contano per chi le ha assegnate, non per chi le ha create.">
+          <Riquadro titolo="Chi fa cosa" conto={String(carico.righe.length)} nota="Le urgenze sono le segnalazioni urgenti del mese sui clienti di cui la persona è referente. Le attività aperte contano per chi le ha assegnate; le fatte per chi le ha chiuse.">
             {carico.righe.length === 0 ? <Vuoto>Nessuna persona nell'agenzia.</Vuoto> : <Elenco etichetta="Carico del team" righe={carico.righe} colonne={colonne} chiave={(r) => r.id} />}
           </Riquadro>
           <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
@@ -69,6 +70,7 @@ export default function AgenziaTeam() {
           </div>
           {numeri.error && <p className="text-xs text-muted-foreground">Le urgenze non si sono caricate: le altre colonne sono complete.</p>}
         </>}
+      <LaMiaAgenzia />
     </div>
   );
 }

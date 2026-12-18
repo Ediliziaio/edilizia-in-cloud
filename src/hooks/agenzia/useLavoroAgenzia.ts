@@ -6,13 +6,29 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import type { Collegamento, DatiCommerciale } from "@/lib/agenzia/commerciale";
 import type { DatiPercorso, ModoPercorso } from "@/lib/agenzia/kpi";
-import type { AttivitaAgenzia, CampagnaClienti, DatiReport, Marchio, PaginaLead, PersonaAgenzia, ReportSalvato, SchedaCliente } from "@/lib/agenzia/lavoro";
+import type { AttivitaAgenzia, CampagnaClienti, DatiReport, IoAgenzia, Marchio, PaginaLead, PersonaAgenzia, ReportSalvato, SchedaCliente } from "@/lib/agenzia/lavoro";
 
 // Le funzioni agenzia_* non sono ancora nei tipi generati dal database.
 async function chiama<T>(funzione: string, argomenti: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.rpc(funzione as never, argomenti as never);
   if (error) throw error;
   return data as T;
+}
+
+/** La funzione non c'è (ancora) su questo database: PostgREST risponde PGRST202. */
+export const funzioneAssente = (e: unknown) => (e as { code?: string } | null)?.code === "PGRST202";
+
+/**
+ * Prima con gli argomenti nuovi; se il database ha ancora la firma vecchia (proposta SQL non
+ * applicata), di nuovo con quelli vecchi. Così la pagina funziona prima e dopo.
+ */
+export async function chiamaConRipiego<T>(funzione: string, argomenti: Record<string, unknown>, ripiego?: Record<string, unknown>): Promise<T> {
+  try {
+    return await chiama<T>(funzione, argomenti);
+  } catch (e) {
+    if (ripiego && funzioneAssente(e)) return chiama<T>(funzione, ripiego);
+    throw e;
+  }
 }
 function useLettura<T>(chiave: unknown[], funzione: string, argomenti: Record<string, unknown> = {}, opzioni: { attivo?: boolean; tieni?: boolean } = {}) {
   const { user } = useAuth();
@@ -37,6 +53,7 @@ export const useAttivitaAgenzia = (fatte = false) => useLettura<AttivitaAgenzia[
 export const useDatiReport = (azienda: string, dal: string, al: string, attivo: boolean) => useLettura<DatiReport>([azienda, dal, al], "agenzia_report_dati", { p_azienda: azienda, p_dal: dal, p_al: al }, { attivo });
 export const useReportSalvati = (azienda: string | null, attivo = true) => useLettura<ReportSalvato[]>([azienda], "agenzia_report_elenco", { p_azienda: azienda }, { attivo });
 export const useReportSalvato = (id: string) => useLettura<{ id: string; company_id: string; dal: string; al: string; commento: string; salvato_il: string; dati: DatiReport }>([id], "agenzia_report_apri", { p_id: id });
+export const useIoAgenzia = () => useLettura<IoAgenzia>([], "agenzia_io");
 export function useMarchio() {
   const q = useLettura<Marchio[]>([], "agenzia_marchio");
   return { ...q, marchio: q.data?.[0] ?? null };
@@ -46,12 +63,12 @@ export function useMarchio() {
 export function useScriviAgenzia() {
   const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: ({ funzione, argomenti }: { funzione: string; argomenti: Record<string, unknown> }) => chiama<unknown>(funzione, argomenti),
+    mutationFn: ({ funzione, argomenti, ripiego }: { funzione: string; argomenti: Record<string, unknown>; ripiego?: Record<string, unknown> }) => chiamaConRipiego<unknown>(funzione, argomenti, ripiego),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["agenzia"] }),
   });
-  async function scrivi<T = unknown>(funzione: string, argomenti: Record<string, unknown>): Promise<{ ok: true; esito: T } | { ok: false }> {
+  async function scrivi<T = unknown>(funzione: string, argomenti: Record<string, unknown>, ripiego?: Record<string, unknown>): Promise<{ ok: true; esito: T } | { ok: false }> {
     try {
-      return { ok: true, esito: (await m.mutateAsync({ funzione, argomenti })) as T };
+      return { ok: true, esito: (await m.mutateAsync({ funzione, argomenti, ripiego })) as T };
     } catch (e) {
       const codice = (e as { code?: string } | null)?.code;
       toast.error(codice === "PGRST202" ? "Questa funzione non è ancora attiva su questo ambiente." : messaggioErrore(e, "Non salvato. Riprova."));
