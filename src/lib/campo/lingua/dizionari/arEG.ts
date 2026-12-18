@@ -74770,5 +74770,13 @@ const dizionario: Dizionario = {
   "obliqua": "مائل",
   "Pianta con le lettere delle pareti": "مخطط مع حروف الجدران",
   "Vista generale": "عرض عام",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "مين يقدر يبعت لسيلفيو صور وأذون تسليم وتقارير، وبأي صلاحيات. ده ينطبق كمان على اللي معندوش حساب.",
+  "Costo orario di {nome}: {valore}": "تكلفة الساعة لـ {nome}: {valore}",
+  "Elenco del personale": "قائمة الموظفين",
+  "Il numero si scrive nella scheda della persona.": "الرقم بيتكتب في ملف الشخص.",
+  "Senza costo orario": "من غير تكلفة ساعة",
+  "WhatsApp operativo": "واتساب التشغيل",
+  "WhatsApp operativo di {nome}: {stato}": "واتساب التشغيل لـ {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "واتساب التشغيل · {nome}",
 };
 export default dizionario;

@@ -5,6 +5,7 @@
  * permesso «Operai» e restituiscono solo i campi che servono ai cantieri: le
  * tabelle del Personale (IBAN, PIN, contatti privati) restano chiuse.
  */
+import { chiaveCostiOrariPersone } from "@/hooks/useCostiOrariPersone";
 import type { LivelloMagazzinoCampo } from "../../shared/campo-magazzino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -600,6 +601,7 @@ export function useSalvaCostoPersona(profiloId: string) {
     onSuccess: ({ saved, companyId: savedCompany, profiloId: savedProfile }) => {
       qc.setQueryData(["personale", "costo", savedProfile, savedCompany], saved);
       qc.invalidateQueries({ queryKey: chiavePersoneSenzaCosto(savedCompany) });
+      qc.invalidateQueries({ queryKey: chiaveCostiOrariPersone(savedCompany) });
       qc.invalidateQueries({ predicate: ({ queryKey: k }) =>
         (k[0] === "employees_active" && k[1] === savedCompany) ||
         (k[0] === "assignment-hourly-cost" && k[1] === savedCompany) ||

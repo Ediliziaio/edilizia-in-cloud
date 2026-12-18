@@ -75068,5 +75068,13 @@ const dizionario: Dizionario = {
   "obliqua": "oblic",
   "Pianta con le lettere delle pareti": "Plan cu literele pereților",
   "Vista generale": "Vedere generală",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "Cine poate trimite lui Silvio poze, avize și rapoarte, și cu ce permisiuni. Este valabil și pentru cine nu are cont.",
+  "Costo orario di {nome}: {valore}": "Cost pe oră pentru {nome}: {valore}",
+  "Elenco del personale": "Lista personalului",
+  "Il numero si scrive nella scheda della persona.": "Numărul se scrie în fișa persoanei.",
+  "Senza costo orario": "Fără cost pe oră",
+  "WhatsApp operativo": "WhatsApp operativ",
+  "WhatsApp operativo di {nome}: {stato}": "WhatsApp operativ pentru {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "WhatsApp operativ · {nome}",
 };
 export default dizionario;

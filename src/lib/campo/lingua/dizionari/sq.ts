@@ -75048,5 +75048,13 @@ const dizionario: Dizionario = {
   "obliqua": "i pjerrët",
   "Pianta con le lettere delle pareti": "Planimetri me shkronjat e mureve",
   "Vista generale": "Pamje e përgjithshme",
+  "Chi può mandare a Silvio foto, bolle e rapportini, e con quali permessi. Vale anche per chi non ha un account.": "Kush mund t'i dërgojë Silvios foto, fletëdorëzime dhe raporte, dhe me cilat leje. Vlen edhe për ata që nuk kanë llogari.",
+  "Costo orario di {nome}: {valore}": "Kosto për orë e {nome}: {valore}",
+  "Elenco del personale": "Lista e personelit",
+  "Il numero si scrive nella scheda della persona.": "Numri shkruhet në skedën e personit.",
+  "Senza costo orario": "Pa kosto për orë",
+  "WhatsApp operativo": "WhatsApp operativ",
+  "WhatsApp operativo di {nome}: {stato}": "WhatsApp operativ i {nome}: {stato}",
+  "WhatsApp operativo · {nome}": "WhatsApp operativ · {nome}",
 };
 export default dizionario;

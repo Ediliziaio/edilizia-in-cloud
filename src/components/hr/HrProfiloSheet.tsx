@@ -51,6 +51,8 @@ interface Props {
   profilo: HrProfilo | null;
   allProfili: HrProfilo[];
   onApriProfilo?: (persona: HrProfilo) => void;
+  /** Aprendo dalla colonna «Costo orario» la scheda parte già dal costo. */
+  apriSuCosto?: boolean;
 }
 
 const TIPO_CONTRATTO_OPTIONS = [
@@ -81,7 +83,7 @@ export function HrProfiloSheet(props: Props) {
   </Dialog>;
 }
 
-function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo }: Props) {
+function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto }: Props) {
   const t = useT();
   const updateMutation = useUpdateHrProfilo();
   const createMutation = useCreateHrProfilo();
@@ -133,7 +135,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     : undefined;
 
   // Torna sempre alla scheda anagrafica quando si apre un profilo diverso.
-  useEffect(() => { if (open) setTab("anagrafica"); }, [open, profilo?.id]);
+  useEffect(() => { if (open) setTab(apriSuCosto ? "contratto" : "anagrafica"); }, [open, profilo?.id, apriSuCosto]);
 
   const descendantIds = useMemo(() => {
     if (!profilo?.id) return new Set<string>();
@@ -386,7 +388,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       </p>
                     )}
                     {isEditing && profilo && (
-                      <details className="mt-3 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
+                      <details open={apriSuCosto || undefined} className="mt-3 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
                         <CostoPersonaHr key={profilo.id} profiloId={profilo.id} />
                       </details>
                     )}
