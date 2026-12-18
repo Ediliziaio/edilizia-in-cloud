@@ -1,4 +1,5 @@
 /** Letture dei numeri marketing di un cliente dell'agenzia. Modulo puro. */
+import { spesaSenzaLead, type ContestoSegnalazioni } from "./segnalazioni";
 export type LivelloAgenzia = "completo" | "limitato" | "senza_permesso";
 
 export interface ClienteAgenzia {
@@ -58,12 +59,12 @@ export function leadDiTutti(clienti: ClienteAgenzia[]): { giorno: string; lead: 
 export interface AvvisoAgenzia { testo: string; grave: boolean; pagina: string }
 
 /** Cosa guardare prima, con la pagina dell'azienda in cui si sistema. */
-export function avvisiCliente(c: ClienteAgenzia): AvvisoAgenzia[] {
+export function avvisiCliente(c: ClienteAgenzia, ctx: ContestoSegnalazioni = {}): AvvisoAgenzia[] {
   if (c.livello !== "completo") return [];
   const out: AvvisoAgenzia[] = [];
-  const { spesa } = indici(c);
   if (c.meta_stato && c.meta_stato !== "connected") out.push({ testo: "Collegamento Meta da rifare", grave: true, pagina: "/azienda/marketing/pubblicita" });
-  if (spesa > 0 && c.lead === 0) out.push({ testo: "Spesa attiva, nessun lead nel periodo", grave: true, pagina: "/azienda/marketing/pubblicita" });
+  // Stesse soglie di «Da verificare oggi»: non il primo giorno, non per pochi euro.
+  if (spesaSenzaLead(c, ctx)) out.push({ testo: "Spesa attiva, nessun lead nel periodo", grave: true, pagina: "/azienda/marketing/pubblicita" });
   if (c.ferme > 0) out.push({ testo: `${c.ferme} lead senza risposta`, grave: c.ferme >= 5, pagina: `/agenzia/lead?cliente=${c.company_id}&stato=senza_risposta` });
   if (c.giorni_senza_lead !== null && c.giorni_senza_lead >= 7) out.push({ testo: `Nessun lead da ${c.giorni_senza_lead} giorni`, grave: false, pagina: "/azienda/marketing" });
   if (c.lead_prec >= 10 && c.lead < c.lead_prec * 0.7) out.push({ testo: `Lead in calo: ${c.lead} contro ${c.lead_prec}`, grave: false, pagina: "/azienda/marketing/reportistica" });

@@ -9,7 +9,7 @@ import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
-import { daVerificareOggi } from "@/lib/agenzia/segnalazioni";
+import { contestoDaSchede, daVerificareOggi } from "@/lib/agenzia/segnalazioni";
 import { caricoTeam, type RigaTeam } from "@/lib/agenzia/team";
 import { formatCount } from "@/lib/formatters";
 import { intervalloPeriodo } from "@/lib/periodoReport";
@@ -25,7 +25,7 @@ export default function AgenziaTeam() {
   const aperte = useAttivitaAgenzia(false), fatte = useAttivitaAgenzia(true);
   const numeri = useClientiAgenzia(mese.dal, mese.al);
   const carico = useMemo(() => caricoTeam(persone.data ?? [], schede.data ?? [], [...(aperte.data ?? []), ...(fatte.data ?? [])],
-    daVerificareOggi((numeri.data ?? []).filter((c) => c.livello === "completo"))), [persone.data, schede.data, aperte.data, fatte.data, numeri.data]);
+    daVerificareOggi((numeri.data ?? []).filter((c) => c.livello === "completo"), contestoDaSchede(schede.data))), [persone.data, schede.data, aperte.data, fatte.data, numeri.data]);
 
   const errore = persone.error ?? schede.error ?? aperte.error;
   const attesa = persone.isPending || schede.isPending || aperte.isPending;

@@ -16,7 +16,7 @@ import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { usePercorso } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import {
-  FINESTRE, conversioneClienti, euroKpi, indiciPercorso, passi, percentuale, percorsoDaRiga, rapporto, sommaPercorsi, sommaNota, testoPercentuale, volte,
+  FINESTRE, conversioneClienti, euroKpi, indiciPercorso, passi, percentuale, percorsoDaRiga, rapporto, sommaPercorsi, conQualita, sommaNota, testoPercentuale, volte,
   type ModoPercorso, type Rapporto, type RigaPercorso, perCanale } from "@/lib/agenzia/kpi";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { creaCsv, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
@@ -74,7 +74,7 @@ export default function AgenziaPercorso() {
   }, [righe]);
   const ix = indiciPercorso(totale);
   const canali: Riga[] = useMemo(() => perCanale(righe).map((r) => ({ ...r, id: `canale-${r.canale ?? "nd"}` })), [righe]);
-  const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0);
+  const senzaEsito = righe.reduce((s, r) => s + r.senza_esito, 0), qualita = conQualita(righe);
   const vinte = righe.reduce((s, r) => s + r.vinte, 0), valoreVinte = righe.reduce((s, r) => s + Number(r.valore_vinte), 0);
   const [spiega, setSpiega] = useState<{ riga: RigaPercorso; titolo: string; totale: boolean } | null>(null);
   // Il totale come una riga sola: somme delle campagne, mai medie.
@@ -83,6 +83,7 @@ export default function AgenziaPercorso() {
     for (const r of righe) {
       if (r.spesa !== null) t.spesa = Number(t.spesa ?? 0) + Number(r.spesa);
       for (const k of ["lead", "contattati", "fissati", "svolti", "senza_esito", "preventivi", "ordini", "clienti", "vinte"] as const) t[k] += r[k];
+      for (const k of ["persi", "non_qualificati", "assenze"] as const) if (r[k] !== undefined) t[k] = (t[k] ?? 0) + Number(r[k]);
       t.valore_ordini = sommaNota(t.valore_ordini, r.valore_ordini); t.valore_vinte += Number(r.valore_vinte);
     }
     return t;
@@ -104,12 +105,20 @@ export default function AgenziaPercorso() {
     { titolo: "Costo per ordine", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).costoOrdine.valore, cella: (r) => euroKpi(indiciPercorso(percorsoDaRiga(r)).costoOrdine).replace(/^n\.d\..*$/, "—") },
     { titolo: "Lead → cliente", numero: true, ordina: (r) => conversioneClienti(r).valore, cella: (r) => <Quota r={conversioneClienti(r)} /> },
     { titolo: "Ritorno", numero: true, ordina: (r) => indiciPercorso(percorsoDaRiga(r)).ritorno.valore, cella: (r) => volte(indiciPercorso(percorsoDaRiga(r)).ritorno).replace(/^n\.d\..*$/, "—") },
+    // Qualità dei lead: quanti si sono persi, quanti non erano in target, quante volte non si sono presentati.
+    ...(qualita ? [
+      { titolo: "Persi", numero: true, ordina: (r: Riga) => r.persi ?? 0, cella: (r: Riga) => <Quota r={rapporto(r.persi ?? 0, r.lead)} /> },
+      { titolo: "Non in target", numero: true, ordina: (r: Riga) => r.non_qualificati ?? 0, cella: (r: Riga) => formatCount(r.non_qualificati ?? 0) },
+      { titolo: "Assenze", numero: true, ordina: (r: Riga) => r.assenze ?? 0, cella: (r: Riga) => formatCount(r.assenze ?? 0) },
+    ] satisfies Colonna<Riga>[] : []),
   ];
 
   function esporta() {
     scaricaCsv(`percorso-${modo}-${dal}-${al}.csv`, creaCsv(
-      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte"],
-      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte]),
+      ["Campagna", "Canale", "Spesa", "Lead", "Contattati", "Appuntamenti fissati", "Appuntamenti svolti", "Senza esito", "Preventivi", "Ordini", "Lead diventati clienti", "Valore ordini", "Opportunità vinte", "Valore vinte",
+        ...(qualita ? ["Persi", "Non in target", "Assenze"] : [])],
+      righe.map((r) => [r.campagna, r.canale, r.spesa, r.lead, r.contattati, r.fissati, r.svolti, r.senza_esito, r.preventivi, r.ordini, r.clienti, r.valore_ordini, r.vinte, r.valore_vinte,
+        ...(qualita ? [r.persi ?? 0, r.non_qualificati ?? 0, r.assenze ?? 0] : [])]),
     ));
   }
 

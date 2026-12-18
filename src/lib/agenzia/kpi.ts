@@ -160,8 +160,8 @@ export const DIZIONARIO_KPI: Record<string, VoceKpi> = {
   chiusura: { nome: "Tasso di chiusura", formula: "Vinte / (vinte + perse) nel periodo. Le aperte non contano, e si dice quante sono", origine: "Opportunità del CRM", periodo: "Data di chiusura", esclusioni: "Scartate" },
   conversione: { nome: "Conversione lead → cliente", formula: "Lead unici con almeno una vendita / lead unici acquisiti nel periodo (coorte)", origine: "CRM", periodo: "Data di arrivo del lead; la vendita può arrivare dopo", esclusioni: "Coorti non ancora mature: il numero può solo salire" },
   venduto: { nome: "Venduto", formula: "Somma del valore delle opportunità vinte nel periodo", origine: "Opportunità del CRM (marketing_opportunities)", periodo: "Data in cui è stata vinta", esclusioni: "Opportunità cestinate. Non è fatturato né incassato" },
-  senzaRisposta: { nome: "Lead senza risposta", formula: "Lead del periodo senza un tentativo registrato da 48 ore, o che hanno scritto e aspettano da 24", origine: "Attività e opportunità del CRM", periodo: "Lead arrivati nel periodo, stato di adesso", esclusioni: "Messaggi e note automatici non contano come risposta" },
-  primoContatto: { nome: "Tempo al primo contatto", formula: "Ore dall'arrivo del lead alla prima azione umana registrata (chiamata, messaggio, cambio fase)", origine: "Attività del CRM", periodo: "Lead arrivati nel periodo", esclusioni: "Messaggi automatici. I lead senza ancora un tentativo si contano a parte" },
+  senzaRisposta: { nome: "Lead senza risposta", formula: "Lead senza un tentativo registrato da 48 ore, o che hanno scritto e aspettano da 24", origine: "Attività e opportunità del CRM", periodo: "Lead arrivati negli ultimi 30 giorni, stato di adesso, qualunque sia il periodo scelto", esclusioni: "Messaggi e note automatici non contano come risposta" },
+  primoContatto: { nome: "Tempo al primo contatto", formula: "Mediana delle ore dall'arrivo del lead alla prima azione di una persona (chiamata, messaggio, cambio fase): metà dei lead è stata contattata prima", origine: "Attività del CRM", periodo: "Lead arrivati nel periodo", esclusioni: "Messaggi automatici. I lead senza ancora un tentativo si contano a parte" },
 };
 
 // ─── Percorso di un cliente (RPC agenzia_percorso) ────────────────────────
@@ -173,7 +173,12 @@ export interface RigaPercorso {
   lead: number; contattati: number; fissati: number; svolti: number; senza_esito: number;
   /** Nullo per chi non ha il diritto «Venduto e importi» sul cliente (orders.total_amount è protetto). */
   preventivi: number; ordini: number; clienti: number; valore_ordini: number | null; vinte: number; valore_vinte: number;
+  /** Qualità dei lead (proposta 20291221110000): persi, non in target, appuntamenti a cui non si sono presentati. Assenti prima. */
+  persi?: number; non_qualificati?: number; assenze?: number;
 }
+
+/** I tre numeri della qualità dei lead esistono solo se il database li dà. */
+export const conQualita = (righe: readonly RigaPercorso[]) => righe.some((r) => r.persi !== undefined);
 export interface DatiPercorso {
   modo: ModoPercorso; finestra: number; osservato_il: string; lead: number; maturi: number | null; ordini_scollegati: number; righe: RigaPercorso[];
   /** false: gli importi degli ordini non sono condivisi con chi legge. Assente sui database di prima. */
@@ -214,6 +219,7 @@ export function perCanale(righe: readonly RigaPercorso[]): RigaPercorso[] {
     if (!g) { gruppi.set(k, { ...r, chiave: k || null, campagna: k, spesa: r.spesa === null ? null : Number(r.spesa) }); continue; }
     g.spesa = g.spesa === null && r.spesa === null ? null : Number(g.spesa ?? 0) + Number(r.spesa ?? 0);
     for (const c of ["lead", "contattati", "fissati", "svolti", "senza_esito", "preventivi", "ordini", "clienti", "vinte"] as const) g[c] += r[c];
+    for (const c of ["persi", "non_qualificati", "assenze"] as const) if (r[c] !== undefined) g[c] = (g[c] ?? 0) + Number(r[c]);
     g.valore_ordini = sommaNota(g.valore_ordini, r.valore_ordini);
     g.valore_vinte = Number(g.valore_vinte) + Number(r.valore_vinte);
   }

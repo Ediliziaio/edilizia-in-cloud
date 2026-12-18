@@ -60,7 +60,8 @@ export function confrontoStorico(adesso: Valori, giorniAdesso: number, prima: { 
   const giorniPrima = prima.reduce((t, p) => t + p.giorni, 0);
   const perGiorni = (k: Chiave) => (prima.reduce((t, p) => t + p.valori[k], 0) / giorniPrima) * giorniAdesso;
   const righe: RigaStorico[] = NOMI.map(([k, nome, euro]) => {
-    const solito = perGiorni(k), contabile = euro ? solito > 0 : solito >= BASE_MINIMA;
+    // Il venduto dipende da quante vendite ci sono: tre vendite in tre mesi fanno un «−60%» che non dice niente.
+    const solito = perGiorni(k), contabile = k === "valore" ? solito > 0 && perGiorni("vendite") >= BASE_MINIMA : euro ? solito > 0 : solito >= BASE_MINIMA;
     return { chiave: k, nome, euro, adesso: adesso[k], solito, menoEMeglio: false,
       scarto: contabile ? adesso[k] / solito - 1 : null,
       nota: contabile ? null : solito === 0 ? "Niente prima" : "Base piccola" };

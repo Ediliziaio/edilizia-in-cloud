@@ -12,14 +12,14 @@ import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
-import { daVerificareOggi } from "@/lib/agenzia/segnalazioni";
+import { contestoDaSchede, daVerificareOggi } from "@/lib/agenzia/segnalazioni";
 import { verificaAttivita } from "@/lib/agenzia/seguito";
 import { useSEO } from "@/hooks/useSEO";
-import { RIPETIZIONI, gruppiAttivita, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
+import { RIPETIZIONI, SEGNALAZIONE, gruppiAttivita, type AttivitaAgenzia } from "@/lib/agenzia/lavoro";
 import { dataBreve, giornoIso, intervalloPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
-interface Bozza { id: string | null; company_id: string; titolo: string; note: string; scadenza: string; ripete: AttivitaAgenzia["ripete"]; assegnata_a: string; persona: string | null }
+interface Bozza { id: string | null; company_id: string; titolo: string; note: string; scadenza: string; ripete: AttivitaAgenzia["ripete"]; assegnata_a: string; persona: string | null; segnalazione?: string | null }
 type Clienti = { company_id: string; azienda: string; referente_id: string | null }[];
 
 function Modulo({ iniziale, clienti, chiudi }: { iniziale: Bozza; clienti: Clienti; chiudi: () => void }) {
@@ -33,7 +33,9 @@ function Modulo({ iniziale, clienti, chiudi }: { iniziale: Bozza; clienti: Clien
     if (!v.titolo.trim()) return setErrore("Scrivi cosa c’è da fare.");
     if (!v.company_id) return setErrore("Scegli il cliente.");
     if (v.ripete !== "mai" && !v.scadenza) return setErrore("Per ripeterla serve una scadenza da cui partire.");
-    const r = await scrivi("agenzia_attivita_salva", { p_id: v.id, p_azienda: v.company_id, p_titolo: v.titolo, p_note: v.note, p_scadenza: v.scadenza || null, p_ripete: v.ripete, p_assegnata: v.assegnata_a || null });
+    const argomenti = { p_id: v.id, p_azienda: v.company_id, p_titolo: v.titolo, p_note: v.note, p_scadenza: v.scadenza || null, p_ripete: v.ripete, p_assegnata: v.assegnata_a || null };
+    // Con la segnalazione la stessa non nasce due volte; un database senza la proposta 20291221100000 la ignora.
+    const r = !v.id && v.segnalazione ? await scrivi("agenzia_attivita_salva", { ...argomenti, p_segnalazione: v.segnalazione }, argomenti) : await scrivi("agenzia_attivita_salva", argomenti);
     if (r.ok) chiudi();
   }
   return (
@@ -74,15 +76,15 @@ export default function AgenziaAttivita() {
   const numeri = useClientiAgenzia(mese.dal, mese.al);
   const adesso = useMemo(() => {
     const visti = (numeri.data ?? []).filter((c) => c.livello === "completo");
-    return { segnalazioni: daVerificareOggi(visti), visti: new Set(visti.map((c) => c.company_id)) };
-  }, [numeri.data]);
+    return { segnalazioni: daVerificareOggi(visti, contestoDaSchede(schede.data)), visti: new Set(visti.map((c) => c.company_id)) };
+  }, [numeri.data, schede.data]);
 
   const referente = (id: string) => clienti.find((c) => c.company_id === id)?.referente_id ?? "";
-  const vuota = (per: string, titolo: string, note = "", scadenza = ""): Bozza => ({ id: null, company_id: per, titolo, note, scadenza, ripete: "mai", assegnata_a: referente(per), persona: null });
+  const vuota = (per: string, titolo: string, note = "", scadenza = "", segnalazione: string | null = null): Bozza => ({ id: null, company_id: per, titolo, note, scadenza, ripete: "mai", assegnata_a: referente(per), persona: null, segnalazione });
   // Da un lead o da una campagna si arriva col modulo già compilato: si apre quando si sa chi segue il cliente.
-  const daLink = leggi("nuova") === "1" && schede.data ? vuota(clienti.some((c) => c.company_id === leggi("per")) ? leggi("per") : "", leggi("titolo"), leggi("note"), /^\d{4}-\d{2}-\d{2}$/.test(leggi("entro")) ? leggi("entro") : "") : null;
+  const daLink = leggi("nuova") === "1" && schede.data ? vuota(clienti.some((c) => c.company_id === leggi("per")) ? leggi("per") : "", leggi("titolo"), leggi("note"), /^\d{4}-\d{2}-\d{2}$/.test(leggi("entro")) ? leggi("entro") : "", SEGNALAZIONE.test(leggi("seg")) ? leggi("seg") : null) : null;
   const bozza = modifica ?? daLink;
-  const chiudi = () => { setModifica(null); if (leggi("nuova")) cambia({ nuova: "", per: "", titolo: "", note: "", entro: "" }); };
+  const chiudi = () => { setModifica(null); if (leggi("nuova")) cambia({ nuova: "", per: "", titolo: "", note: "", entro: "", seg: "" }); };
 
   const scelte = (data ?? []).filter((a) => (!cliente || a.company_id === cliente) && (!persona || (persona === "nessuno" ? !a.assegnata_a : a.assegnata_a === persona)));
   const gruppi = fatte ? (scelte.length ? [{ titolo: "Fatte", righe: scelte }] : []) : gruppiAttivita(scelte);

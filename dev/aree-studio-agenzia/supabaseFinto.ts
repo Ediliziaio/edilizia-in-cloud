@@ -37,6 +37,8 @@ const risposte: Record<string, (a: Record<string, string>) => unknown> = {
     { company_id: "az-2", da_lavorare: 3, con_proposta: 0, importo: 812, piu_vecchio: "2026-12-01" },
   ],
   agenzia_riepilogo_clienti: (a) => clienti(a.p_dal, a.p_al).map((c) => ({ ...c, ferme: contaSenzaRisposta(c.company_id, a.p_dal, a.p_al) })),
+  agenzia_storico: (a) => (a.p_periodi as unknown as { dal: string; al: string }[]).flatMap((i) =>
+    clienti(i.dal, i.al).filter((c) => !a.p_azienda || c.company_id === a.p_azienda).map((c) => ({ ...c, dal: i.dal, al: i.al }))),
   agenzia_campagne_cliente: () => [
     { chiave: "1", campagna: "Ristrutturazione chiavi in mano — Romagna — modulo istantaneo", lead: 31, vendite: 3, valore: 42000, spesa: 1240.5 },
     { chiave: "2", campagna: "Cappotto termico", lead: 14, vendite: 1, valore: 18500, spesa: 600 },

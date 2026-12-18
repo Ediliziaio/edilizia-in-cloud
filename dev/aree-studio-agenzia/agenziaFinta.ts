@@ -85,9 +85,9 @@ export function risposteAgenzia(clienti: (dal: string, al: string) => Riga[]): R
   return {
     // Percorso: i numeri del collaudo §11 del master prompt (Meta · Offerta A, Google · Ricerca B), più una campagna senza spesa.
     agenzia_percorso: (a) => ({ modo: a.p_modo, finestra: a.p_finestra, osservato_il: new Date().toISOString(), lead: 206, maturi: a.p_modo === "coorte" ? 180 : null, ordini_scollegati: 3, righe: [
-      { chiave: "m-a", campagna: "Meta · Offerta A", canale: "meta", spesa: 3000, lead: 150, contattati: 90, fissati: 45, svolti: 30, senza_esito: 4, preventivi: 20, ordini: 3, clienti: 3, valore_ordini: 24000, vinte: 3, valore_vinte: 24000 },
-      { chiave: "g-b", campagna: "Google · Ricerca B", canale: "google", spesa: 2000, lead: 50, contattati: 40, fissati: 25, svolti: 20, senza_esito: 1, preventivi: 15, ordini: 5, clienti: 5, valore_ordini: 45000, vinte: 5, valore_vinte: 45000 },
-      { chiave: null, campagna: "Senza campagna", canale: "sito", spesa: null, lead: 6, contattati: 5, fissati: 2, svolti: 1, senza_esito: 0, preventivi: 1, ordini: 0, clienti: 0, valore_ordini: 0, vinte: 0, valore_vinte: 0 },
+      { chiave: "m-a", campagna: "Meta · Offerta A", canale: "meta", spesa: 3000, lead: 150, contattati: 90, fissati: 45, svolti: 30, senza_esito: 4, preventivi: 20, ordini: 3, clienti: 3, valore_ordini: 24000, vinte: 3, valore_vinte: 24000, persi: 41, non_qualificati: 6, assenze: 5 },
+      { chiave: "g-b", campagna: "Google · Ricerca B", canale: "google", spesa: 2000, lead: 50, contattati: 40, fissati: 25, svolti: 20, senza_esito: 1, preventivi: 15, ordini: 5, clienti: 5, valore_ordini: 45000, vinte: 5, valore_vinte: 45000, persi: 9, non_qualificati: 1, assenze: 2 },
+      { chiave: null, campagna: "Senza campagna", canale: "sito", spesa: null, lead: 6, contattati: 5, fissati: 2, svolti: 1, senza_esito: 0, preventivi: 1, ordini: 0, clienti: 0, valore_ordini: 0, vinte: 0, valore_vinte: 0, persi: 1, non_qualificati: 0, assenze: 0 },
     ] }),
     agenzia_lead: lead, agenzia_campagne_clienti: campagne, agenzia_commerciale: () => commerciale(), agenzia_collegamenti: collegamenti, agenzia_schede: () => schede.map((s) => ({ ...s })), agenzia_persone: () => PERSONE, agenzia_report_dati: dati, agenzia_marchio: () => [marchio],
     agenzia_io: () => ({ agenzia: { id: "ag-1", nome: "Studio Esempio Marketing" }, ruolo: "titolare",

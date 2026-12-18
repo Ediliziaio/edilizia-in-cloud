@@ -4,8 +4,9 @@
  * escludere, chi interviene, quando ricontrollare. La stessa segnalazione non chiede una seconda
  * attività finché la prima è aperta e non scaduta: si dice che è già in corso e scende in fondo.
  *
- * Il riconoscimento usa un titolo fisso per tipo di problema, non il titolo della segnalazione,
- * che contiene numeri («12 lead senza risposta») e cambierebbe da un giorno all'altro.
+ * Il riconoscimento usa la segnalazione salvata sull'attività (colonna `segnalazione`, proposta
+ * 20291221100000, con un indice unico sulle aperte). Le attività di prima non la hanno: per quelle
+ * resta il titolo fisso per tipo di problema, che il titolo ritoccato a mano però non riconosce.
  */
 import { giornoIso, dataBreve } from "@/lib/periodoReport";
 import { linkAttivita, type AttivitaAgenzia } from "./lavoro";
@@ -30,24 +31,26 @@ export function giornoVerifica(s: Pick<Segnalazione, "grave">, oggi = new Date()
   return giornoIso(new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + (s.grave ? 1 : 3)));
 }
 
-export function noteSeguito(s: Segnalazione, oggi = new Date()) {
+export function noteSeguito(s: Segnalazione, oggi = new Date(), referente: string | null = null) {
   const verifica = giornoVerifica(s, oggi);
   return [
     `Visto il ${dataBreve(giornoIso(oggi))}: ${s.osservato}${s.confronto ? ` (${s.confronto})` : ""}.`,
     `Possibile causa: ${s.spiegazione}.`,
     `Prima escludere: ${s.escludere}.`,
-    `Cosa fare: ${s.azione}. Chi: ${s.responsabile}.`,
+    `Cosa fare: ${s.azione}. Chi: ${referente ?? "il referente del cliente"} (intervento: ${s.responsabile}).`,
     `Il ${dataBreve(verifica)} ricontrollare lo stesso numero e scrivere qui il valore aggiornato.`,
   ].join("\n");
 }
 
-export const linkSeguito = (s: Segnalazione, oggi = new Date(), resta = "") =>
-  linkAttivita(s.company_id, titoloSeguito(s), resta, { note: noteSeguito(s, oggi), entro: giornoVerifica(s, oggi) });
+export const linkSeguito = (s: Segnalazione, oggi = new Date(), resta = "", referente: string | null = null) =>
+  linkAttivita(s.company_id, titoloSeguito(s), resta, { note: noteSeguito(s, oggi, referente), entro: giornoVerifica(s, oggi), segnalazione: tipoProblema(s) });
 
 /** L'attività da fare già aperta per questa segnalazione, se c'è. */
 export function seguitoAperto(s: Segnalazione, attivita: readonly AttivitaAgenzia[]): AttivitaAgenzia | null {
-  const titolo = titoloSeguito(s).trim().toLocaleLowerCase("it");
-  return attivita.find((a) => a.fatta_il === null && a.company_id === s.company_id && a.titolo.trim().toLocaleLowerCase("it") === titolo) ?? null;
+  const tipo = tipoProblema(s), titolo = titoloSeguito(s).trim().toLocaleLowerCase("it");
+  const aperte = attivita.filter((a) => a.fatta_il === null && a.company_id === s.company_id);
+  return aperte.find((a) => a.segnalazione === tipo)
+    ?? aperte.find((a) => !a.segnalazione && a.titolo.trim().toLocaleLowerCase("it") === titolo) ?? null;
 }
 
 /** In carico: c'è un'attività aperta e la sua scadenza non è passata. Una in ritardo non copre niente. */
@@ -63,7 +66,8 @@ export function ordinaPerSeguito(voci: readonly Segnalazione[], attivita: readon
 }
 
 /** Il tipo di problema di un'attività nata da una segnalazione, dal suo titolo. Null per le attività scritte a mano. */
-export function tipoDaAttivita(a: Pick<AttivitaAgenzia, "titolo">): string | null {
+export function tipoDaAttivita(a: Pick<AttivitaAgenzia, "titolo" | "segnalazione">): string | null {
+  if (a.segnalazione) return a.segnalazione;
   const t = a.titolo.trim().toLocaleLowerCase("it");
   return Object.entries(TITOLI).find(([, titolo]) => titolo.toLocaleLowerCase("it") === t)?.[0] ?? null;
 }

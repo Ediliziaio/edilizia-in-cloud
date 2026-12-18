@@ -199,6 +199,9 @@ export function gruppiAttivita(attivita: AttivitaAgenzia[], oggi = new Date()) {
 /** Indirizzo che apre il modulo già compilato. */
 /** `resta`: il cliente scelto in alto, se c'è, così non si perde passando alle attività. */
 /** `extra`: appunti e scadenza già scritti, per chi arriva da una segnalazione. */
-export const linkAttivita = (companyId: string, titolo: string, resta = "", extra: { note?: string; entro?: string } = {}) => `/agenzia/attivita?${new URLSearchParams({
+export const linkAttivita = (companyId: string, titolo: string, resta = "", extra: { note?: string; entro?: string; segnalazione?: string } = {}) => `/agenzia/attivita?${new URLSearchParams({
   nuova: "1", per: companyId, titolo: titolo.slice(0, 200), ...(resta ? { cliente: resta } : {}),
-  ...(extra.note ? { note: extra.note.slice(0, 4000) } : {}), ...(extra.entro && /^\d{4}-\d{2}-\d{2}$/.test(extra.entro) ? { entro: extra.entro } : {}) })}`;
+  ...(extra.note ? { note: extra.note.slice(0, 4000) } : {}), ...(extra.entro && /^\d{4}-\d{2}-\d{2}$/.test(extra.entro) ? { entro: extra.entro } : {}),
+  ...(extra.segnalazione && SEGNALAZIONE.test(extra.segnalazione) ? { seg: extra.segnalazione } : {}) })}`;
+/** Il tipo di problema di una segnalazione («senza-risposta»): lo stesso CHECK della colonna sul database. */
+export const SEGNALAZIONE = /^[a-z][a-z-]{1,40}$/;
