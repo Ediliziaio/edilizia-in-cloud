@@ -779,7 +779,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
 
   const hasContent = (allFolders && allFolders.length > 0) || (allFlows && allFlows.length > 0);
   const inErrore = flowsError || foldersError;
-  const messaggioErrore = (flowsQueryError as Error | null)?.message || (foldersQueryError as Error | null)?.message || t("Impossibile caricare le automazioni.");
+  const erroreElenco = (flowsQueryError as Error | null)?.message || (foldersQueryError as Error | null)?.message || t("Impossibile caricare le automazioni.");
   const inAggiornamento = flowsFetching || foldersFetching;
   const riprova = () => {
     void refetchFlows();
@@ -808,7 +808,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-destructive" />
         <h3 className="font-semibold">{t("Automazioni non caricate")}</h3>
         <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
-          {messaggioErrore}
+          {erroreElenco}
         </p>
         <Button
           variant="outline"
@@ -1010,7 +1010,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       {inErrore && (
         <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{t("Elenco non aggiornato: {errore}", { errore: messaggioErrore })}</span>
+          <span className="min-w-0 flex-1 truncate">{t("Elenco non aggiornato: {errore}", { errore: erroreElenco })}</span>
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" disabled={inAggiornamento} onClick={riprova}>
             <RefreshCw className={cn("mr-1 h-3 w-3", inAggiornamento && "animate-spin")} />
             {t("Riprova")}

@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 // Deployment checkpoint: include bank-target write-back after the conflict guard CI passes.
 // billing-payment-push — Write-back del PAGAMENTO verso il gestionale esterno.
 // Quando l'utente segna una fattura "pagata" in app, registra il pagamento su
@@ -153,6 +154,9 @@ Deno.serve(async (req) => {
     if (inv.external_provider !== "fattureincloud" || !inv.external_id) {
       return json({ skipped: true, reason: "Fattura non sincronizzata da Fatture in Cloud" });
     }
+
+    const blocked = await planBlock(supabase, inv.company_id, "billing_external");
+    if (blocked) return json(blocked, 403);
 
     const { data: integ } = await supabase
       .from("billing_integrations").select("*")

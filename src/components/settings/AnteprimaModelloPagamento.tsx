@@ -4,9 +4,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/formatters";
 import {
+  baseRata,
+  controllaPiano,
+  quandoRataModello,
+  quantoRata,
   rateDaModello,
-  quandoRata,
-  sommaPercentuali,
   type ModelloPagamento,
 } from "@/lib/orders/modelliPagamento";
 import { totaleAnteprimaPagamento } from "@/lib/orders/totaleAnteprimaPagamento";
@@ -23,14 +25,25 @@ export default function AnteprimaModelloPagamento({
   const id = useId();
   const [totale, setTotale] = useState("10000");
   const importo = totaleAnteprimaPagamento(totale);
-  const percentualiValide =
+  // Ogni rata ha il suo numero (percentuale o importo) e il piano sta in piedi: allora si fanno i conti.
+  const pianoValido =
     modello.righe.length > 0 &&
-    modello.righe.every((r) => r.percent > 0 && r.percent <= 100) &&
-    Math.abs(sommaPercentuali(modello.righe) - 100) <= 0.01;
+    modello.righe.every((r) => {
+      const base = baseRata(r.base);
+      if (base === "percentuale") return r.percent > 0 && r.percent <= 100;
+      if (base === "importo") return Number(r.importo) > 0;
+      return true;
+    }) &&
+    controllaPiano(modello.righe) === null;
   const rate =
-    importo !== null && percentualiValide
+    importo !== null && pianoValido
       ? rateDaModello(modello, importo)
       : [];
+  // Con importi fissi il piano dipende dal totale: se le rate fisse lo superano, lo si dice.
+  const sforato =
+    importo !== null &&
+    rate.length > 0 &&
+    rate.reduce((s, r) => s + r.amount, 0) - importo > 0.004;
   return (
     <section
       aria-label={bozza ? t("Anteprima della bozza") : t("Anteprima del modello")}
@@ -73,21 +86,21 @@ export default function AnteprimaModelloPagamento({
         <p role="status" className="text-xs text-amber-800">
           {t("Inserisci un importo positivo, con al massimo due decimali.")}
         </p>
-      ) : !percentualiValide ? (
+      ) : !pianoValido ? (
         <p role="status" className="text-xs text-amber-800">
-          {t("Completa le percentuali fino al 100% per vedere gli importi.")}
+          {t("Completa il piano (percentuali, importi e saldo) per vedere gli importi.")}
         </p>
       ) : (
         <>
           <div
             role="img"
-            aria-label={t("Ripartizione del totale: {quote}", { quote: modello.righe.map((r) => `${r.percent}%`).join(", ") })}
+            aria-label={t("Ripartizione del totale: {quote}", { quote: rate.map((r) => formatCurrency(r.amount)).join(", ") })}
             className="flex h-2 overflow-hidden rounded-full bg-muted"
           >
-            {modello.righe.map((r, i) => (
+            {rate.map((r, i) => (
               <span
                 key={i}
-                style={{ width: `${r.percent}%` }}
+                style={{ width: `${importo ? Math.min(100, (r.amount / importo) * 100) : 0}%` }}
                 className={
                   i === modello.righe.length - 1
                     ? "bg-emerald-500"
@@ -115,10 +128,9 @@ export default function AnteprimaModelloPagamento({
                     </strong>
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {r.percent}% ·{" "}
-                    {quandoRata(
-                      modello.righe[i].evento,
-                      modello.righe[i].numero,
+                    {quantoRata(modello.righe[i])} · {quandoRataModello(modello.righe[i])}
+                    {r.importo_da_misurare && (
+                      <span className="ml-1 text-amber-700">· {t("previsione")}</span>
                     )}
                   </p>
                   <p className="mt-1 text-[11px] text-muted-foreground">
@@ -131,6 +143,11 @@ export default function AnteprimaModelloPagamento({
               </li>
             ))}
           </ol>
+          {sforato && (
+            <p role="status" className="text-xs text-amber-800">
+              {t("Con questo totale gli importi fissi superano il totale: il saldo resta a zero.")}
+            </p>
+          )}
           <p className="flex justify-between gap-3 border-t pt-3 text-sm">
             <span>{t("Totale IVA inclusa")}</span>
             <strong className="tabular-nums">
@@ -140,7 +157,7 @@ export default function AnteprimaModelloPagamento({
         </>
       )}
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        {t("Importi di esempio. Le date effettive si definiscono nella commessa; il saldo include gli eventuali arrotondamenti.")}
+        {t("Importi di esempio. Le date effettive si definiscono nella commessa; il saldo include gli eventuali arrotondamenti. Le rate a misura si dividono quello che le rate fisse lasciano: è una previsione.")}
       </p>
     </section>
   );

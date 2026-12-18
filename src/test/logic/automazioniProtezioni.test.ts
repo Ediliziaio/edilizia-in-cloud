@@ -32,7 +32,7 @@ function dbFinto(tabelle: Record<string, unknown[] | Error>) {
       const esito = () => {
         chiamate.push({ tabella, filtri });
         const r = tabelle[tabella];
-        return r instanceof Error ? { data: null, error: r } : { data: r ?? [], error: null };
+        return r instanceof Error ? { data: null as unknown[] | null, error: r } : { data: r ?? [], error: null };
       };
       const q: Record<string, unknown> = {
         select: () => q, order: () => q, limit: () => q, gte: () => q,
@@ -508,7 +508,7 @@ describe("agganci dei moduli economici e operativi", () => {
   });
 
   it("simulazione: passo verso il cliente senza contatto → saltato e si prosegue; gli altri errori restano", async () => {
-    const nessuno = async () => null, esiste = async () => ({ id: "c1", phone: null });
+    const nessuno = async (): Promise<null> => null, esiste = async () => ({ id: "c1", phone: null as string | null });
     const whatsapp = { item_id: "invia_whatsapp" }, email = { item_id: "invia_email" };
     for (const error of ERRORI_SENZA_CONTATTO) {
       const esito = { success: false, error };
@@ -525,5 +525,13 @@ describe("agganci dei moduli economici e operativi", () => {
     const altro = { success: false, error: "Il servizio WhatsApp non risponde" };
     expect(await saltaSeSenzaContatto(altro, "order", whatsapp, nessuno)).toBe(altro);
     expect(motore).toContain("await saltaSeSenzaContatto(result, item.entity_type, node.config_json");
+  });
+});
+
+describe("elenco automazioni: gli avvisi di errore", () => {
+  it("nessun nome locale copre la funzione che scrive il messaggio", () => {
+    const pagina = readFileSync(resolve(process.cwd(), "src/components/marketing/automations/AutomationFlowsList.tsx"), "utf8");
+    expect(pagina).toContain("description: messaggioErrore(err)");
+    expect(pagina).not.toMatch(/(const|let)\s+messaggioErrore\b/);
   });
 });

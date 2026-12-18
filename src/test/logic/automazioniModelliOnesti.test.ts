@@ -64,7 +64,7 @@ describe("solleciti: prima di ogni passo si ricontrolla il documento", () => {
       return q;
     },
   });
-  const fattura = { invoice_number: "12", status: "sent", document_type: "invoice", due_date: "2026-12-01", total: 1000, paid_amount: 0, client_company_name: "Rossi", client_email: null };
+  const fattura = { invoice_number: "12", status: "sent", document_type: "invoice", due_date: "2026-12-01", total: 1000, paid_amount: 0, client_company_name: "Rossi", client_email: null as string | null };
   const passo = { entity_type: "invoice", entity_id: "f", company_id: "c", context_json: { payload: { giorni_scaduta: 3 } } };
   const oggi = "2026-12-18";
 
