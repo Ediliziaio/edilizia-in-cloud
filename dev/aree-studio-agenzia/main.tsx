@@ -33,6 +33,7 @@ import AgenziaReportSalvato from "@/pages/agenzia/AgenziaReportSalvato";
 import AgenziaAttivita from "@/pages/agenzia/AgenziaAttivita";
 import AgenziaPercorso from "@/pages/agenzia/AgenziaPercorso";
 import AgenziaRegole from "@/pages/agenzia/AgenziaRegole";
+import AgenziaTeam from "@/pages/agenzia/AgenziaTeam";
 
 // A parte, perché si porta dietro tutto il gestionale.
 const CompanyLayout = lazy(() => import("@/components/layouts/CompanyLayout").then((m) => ({ default: m.CompanyLayout })));
@@ -65,6 +66,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="commerciale" element={<AgenziaCommerciale />} />
           <Route path="percorso" element={<AgenziaPercorso />} />
           <Route path="regole" element={<AgenziaRegole />} />
+          <Route path="team" element={<AgenziaTeam />} />
           <Route path="collegamenti" element={<AgenziaCollegamenti />} />
           <Route path="obiettivi" element={<AgenziaObiettivi />} />
           <Route path="report" element={<AgenziaReport />} />
