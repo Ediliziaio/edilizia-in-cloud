@@ -377,6 +377,10 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'stale_days', label: 'Giorni senza attività', type: 'number', required: false, defaultValue: 30, helpText: 'Scatta se l\'opportunità aperta non viene aggiornata da almeno N giorni' },
+      { id: 'conta_da', label: 'I giorni si contano da', type: 'select', required: false, defaultValue: 'modifica', helpText: 'Con «ultimo contatto» un tag o una nota non azzerano il conteggio.', options: [
+        { value: 'modifica', label: 'Ultima modifica della scheda' },
+        { value: 'attivita', label: 'Ultimo contatto col cliente o cambio di fase' },
+      ]},
       { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
@@ -907,7 +911,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     configSchema: [
       { id: 'priorita_filtro', label: 'Solo ticket con priorità', type: 'select', required: false, options: [
         { value: '', label: 'Qualsiasi priorità' }, { value: 'urgente', label: 'Urgente 🔴' },
-        { value: 'alta', label: 'Alta 🟠' }, { value: 'media', label: 'Media 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
+        { value: 'alta', label: 'Alta 🟠' }, { value: 'media', label: 'Normale 🟡' }, { value: 'bassa', label: 'Bassa 🟢' },
       ]},
     ],
   },
@@ -927,9 +931,12 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'ticket.assigned_to', label: 'Assegnato a (user ID)', type: 'uuid' },
     ],
     configSchema: [
+      // Gli stessi stati dell'assistenza (TICKET_STATI in src/types/tickets.ts), nello stesso ordine.
       { id: 'stato_a', label: 'Quando passa allo stato', type: 'select', required: true, options: [
-        { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'in_attesa_cliente', label: 'In attesa risposta cliente' },
-        { value: 'risolto', label: 'Risolto ✅' }, { value: 'chiuso', label: 'Chiuso' },
+        { value: 'aperto', label: 'Aperto' }, { value: 'sopralluogo', label: 'Sopralluogo da fare' }, { value: 'preventivo_da_approvare', label: 'Preventivo da approvare' }, { value: 'preventivo_rifiutato', label: 'Preventivo rifiutato' }, { value: 'in_attesa_cliente', label: 'In attesa del cliente' }, { value: 'in_attesa', label: 'In attesa' }, { value: 'in_attesa_merce', label: 'In attesa merce' }, { value: 'reclamo_fornitore', label: 'Reclamo al fornitore' }, { value: 'programmato', label: 'Programmato' }, { value: 'da_riprogrammare', label: 'Da riprogrammare' }, { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'risolto', label: 'Risolto ✅' }, { value: 'da_fatturare', label: 'Da fatturare' }, { value: 'chiuso', label: 'Chiuso' }, { value: 'annullato', label: 'Annullato' },
+      ]},
+      { id: 'stato_da', label: 'Solo se prima era', type: 'select', required: false, helpText: 'Facoltativo. Esempio: da «Risolto» ad «Aperto» riconosce un ticket riaperto.', options: [
+        { value: '', label: 'Qualsiasi stato' }, { value: 'aperto', label: 'Aperto' }, { value: 'sopralluogo', label: 'Sopralluogo da fare' }, { value: 'preventivo_da_approvare', label: 'Preventivo da approvare' }, { value: 'preventivo_rifiutato', label: 'Preventivo rifiutato' }, { value: 'in_attesa_cliente', label: 'In attesa del cliente' }, { value: 'in_attesa', label: 'In attesa' }, { value: 'in_attesa_merce', label: 'In attesa merce' }, { value: 'reclamo_fornitore', label: 'Reclamo al fornitore' }, { value: 'programmato', label: 'Programmato' }, { value: 'da_riprogrammare', label: 'Da riprogrammare' }, { value: 'in_lavorazione', label: 'In lavorazione' }, { value: 'risolto', label: 'Risolto ✅' }, { value: 'da_fatturare', label: 'Da fatturare' }, { value: 'chiuso', label: 'Chiuso' }, { value: 'annullato', label: 'Annullato' },
       ]},
     ],
   },
@@ -1240,6 +1247,64 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
   },
   {
+    id: 'documento_azienda_in_scadenza',
+    label: "Documento dell'azienda in scadenza",
+    description: "Scatta quando un documento dell'azienda (certificazione, polizza, iscrizione…) sta per scadere o è scaduto — emesso dal controllo scadenze giornaliero, una volta per documento",
+    icon: 'FileWarning',
+    categoria: 'generale',
+    dbEvent: 'SCHEDULED',
+    outputVariables: [
+      { id: 'documento.titolo', label: 'Documento', type: 'string', example: 'Attestazione SOA' },
+      { id: 'documento.categoria', label: 'Categoria', type: 'string', example: 'Appalti pubblici' },
+      { id: 'documento.ente', label: 'Ente', type: 'string' },
+      { id: 'documento.numero', label: 'Numero', type: 'string' },
+      { id: 'documento.scadenza', label: 'Data scadenza', type: 'string', example: '28/11/2026' },
+      { id: 'documento.giorni_rimanenti', label: 'Giorni rimanenti', type: 'number' },
+    ],
+    configSchema: [
+      { id: 'categoria_documento', label: 'Categoria', type: 'select', required: false, defaultValue: 'tutte', options: [
+        { value: 'tutte', label: 'Tutti i documenti' },
+        { value: 'certificazioni', label: 'Certificazioni' },
+        { value: 'appalti_pubblici', label: 'Appalti pubblici' },
+        { value: 'assicurazioni', label: 'Assicurazioni' },
+        { value: 'ambiente_rifiuti', label: 'Ambiente e rifiuti' },
+        { value: 'sedi_utenze', label: 'Sedi e utenze' },
+        { value: 'sicurezza', label: 'Sicurezza' },
+        { value: 'altro', label: 'Altro' },
+      ], helpText: "Il preavviso è quello impostato sul documento in Impostazioni → Documenti dell'azienda." },
+    ],
+  },
+  {
+    id: 'scadenza_sicurezza',
+    label: 'Scadenza della sicurezza di cantiere',
+    description: 'Scatta quando un documento o un adempimento della sicurezza (POS, DURC di una ditta, formazione, verifiche…) sta per scadere o è scaduto — emesso dal controllo scadenze giornaliero, una volta per scadenza',
+    icon: 'AlertTriangle',
+    categoria: 'cantieri',
+    dbEvent: 'SCHEDULED',
+    outputVariables: [
+      { id: 'scadenza.cosa', label: 'Cosa scade', type: 'string', example: 'DURC · Edil Rossi' },
+      { id: 'scadenza.data', label: 'Data scadenza', type: 'string', example: '28/11/2026' },
+      { id: 'scadenza.giorni_rimanenti', label: 'Giorni rimanenti', type: 'number' },
+      { id: 'scadenza.ditta', label: 'Ditta', type: 'string' },
+      { id: 'cantiere.codice', label: 'Codice cantiere', type: 'string' },
+      { id: 'cantiere.cliente', label: 'Cliente', type: 'string' },
+    ],
+    configSchema: [
+      { id: 'categoria_documento', label: 'Tipo', type: 'select', required: false, defaultValue: 'tutte', options: [
+        { value: 'tutte', label: 'Tutte le scadenze' },
+        { value: 'durc', label: 'DURC' },
+        { value: 'pos_ditte', label: 'POS delle ditte' },
+        { value: 'idoneita_tecnica', label: 'Idoneità tecnico-professionale' },
+        { value: 'formazione', label: 'Formazione' },
+        { value: 'corso_formazione', label: 'Corso di formazione' },
+        { value: 'visita_medica', label: 'Visita medica' },
+        { value: 'verifiche_attrezzature', label: 'Verifica di attrezzature' },
+        { value: 'patente_crediti', label: 'Patente a crediti' },
+        { value: 'altro', label: 'Altro' },
+      ], helpText: 'Con il cantiere il flusso parte sulla commessa; una scadenza non legata a un cantiere parte sull\'azienda.' },
+    ],
+  },
+  {
     id: 'ferie_richiesta',
     label: 'Richiesta ferie/permesso inviata',
     description: 'Un dipendente ha inviato una richiesta di ferie o permesso',
@@ -1251,8 +1316,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
         { value: '', label: 'Tutti i tipi' },
         { value: 'ferie', label: 'Ferie' },
         { value: 'permesso', label: 'Permesso' },
-        { value: 'malattia', label: 'Malattia' },
-      ] },
+      ], helpText: 'Il tipo di assenza è un dato personale: nei flussi non entrano malattia e infortunio.' },
     ],
     outputVariables: [
       { id: 'richiesta.id', label: 'ID Richiesta', type: 'uuid' },

@@ -15,11 +15,14 @@ export const AUTOMATION_NATIVE_FIELDS: Record<string, string[]> = {
     "source",
   ],
   opportunities: ["name", "notes", "value"],
-  tickets: ["subject", "description", "priority"],
+  tickets: ["subject", "descrizione", "priority"],
   tasks: ["title", "notes", "priority", "due_date"],
   orders: ["description", "internal_notes"],
   invoices: ["notes"],
 };
+/** Sui ticket la colonna è `descrizione`: i flussi salvati prima usavano `description`, che non esiste. */
+export const automationNativeField = (table: string, field: string) =>
+  table === "tickets" && field === "description" ? "descrizione" : field;
 export const AUTOMATION_ENTITY_TYPES: Record<string, string> = {
   contacts: "contact",
   opportunities: "opportunity",

@@ -52,6 +52,8 @@ const TRIGGER_ICON_MAP: Record<string, LucideIcon> = {
   conversazione_ai_terminata: Mic,
   appuntamento_prenotato_da_ai: CalendarCheck,
   task_scaduto: AlertTriangle,
+  documento_azienda_in_scadenza: FileWarning,
+  scadenza_sicurezza: AlertTriangle,
   cron: Clock,
   webhook_in: Webhook,
   compleanno_cliente: Star,
