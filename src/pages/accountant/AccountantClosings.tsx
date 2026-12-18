@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDot, CircleSlash, ClipboardCheck, Copy, Download, Eye, Hourglass, Printer, RotateCcw, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDot, CircleSlash, ClipboardCheck, Copy, Download, Eye, Hourglass, Printer, RotateCcw, Send, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { Barra, CercaStudio, FiltroPersona, Gruppi, riquadro, Scelta, StatoLettura, rigaFiltri } from "@/components/accountant/area/comuni";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useSEO } from "@/hooks/useSEO";
-import { useAzioneStudio, useChiusure, useMovimentiDaRiconciliare, usePerimetroClienti, useRevisione, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
+import { useAzioneStudio, useChiusure, useMessaggiCliente, useMovimentiDaRiconciliare, usePerimetroClienti, useRevisione, useScadenzarioStudio, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
 import { useFiltriIndirizzo } from "@/hooks/accountant/useFiltriIndirizzo";
 import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 import { cambiatoDopo, codiceUltimoMese, periodiChiusura, periodoDaCodice, type PeriodoChiusura, type RigaChiusura, type SituazioneChiusura } from "@/lib/commercialista/chiusuraPeriodo";
@@ -129,7 +129,7 @@ function Cliente({ r, righe, esclusi, altri, cliente, responsabile, periodo, col
   r: RigaChiusura; righe: RigaRevisione[]; esclusi: RigaPerimetro[]; altri: AltriNumeri; cliente: ClienteStudio; responsabile?: string; periodo: PeriodoChiusura;
   colleghi: CollegaStudio[]; io?: CollegaStudio; puoScrivere: boolean; attiva: boolean; returnTo: string; apertoSubito: boolean;
 }) {
-  const salva = useAzioneStudio("studio_salva_chiusura"), sollecita = useAzioneStudio("studio_revisione_sollecitata");
+  const salva = useAzioneStudio("studio_salva_chiusura"), sollecita = useAzioneStudio("studio_revisione_sollecitata"), scrivi = useAzioneStudio("studio_scrivi_messaggio");
   const [nota, setNota] = useState(r.nota ?? "");
   const [aperto, setAperto] = useState(apertoSubito);
   const [vediSollecito, setVediSollecito] = useState(false);
@@ -149,6 +149,16 @@ function Cliente({ r, righe, esclusi, altri, cliente, responsabile, periodo, col
     catch { toast.error("Non riesco a copiare: seleziona il testo e copialo a mano"); }
   };
   const inviato = () => sollecita.mutate({ p_azienda: r.company_id, p_dal: periodo.dal, p_al: periodo.al }, { onSuccess: () => { toast.success("Sollecito segnato"); setVediSollecito(false); } });
+  // Il sollecito parte anche come messaggio dentro l'app (proposta 20291218100000): l'impresa lo trova nelle impostazioni, e la
+  // risposta torna nella scheda del cliente. Lo stesso testo già mandato e non ancora letto non si rimanda: sarebbe un doppione.
+  const messaggi = useMessaggiCliente(vediSollecito ? r.company_id : undefined);
+  const giaMandato = messaggi.data?.filter((m) => m.da_studio && m.testo === sollecito).sort((x, y) => y.creato_il.localeCompare(x.creato_il))[0];
+  const nonLetto = !!giaMandato && !giaMandato.letto_il;
+  const mandaAllImpresa = () => scrivi.mutate({ p_azienda: r.company_id, p_testo: sollecito }, {
+    onSuccess: () => sollecita.mutate({ p_azienda: r.company_id, p_dal: periodo.dal, p_al: periodo.al }, {
+      onSuccess: () => { toast.success(`Sollecito mandato a ${cliente.nome}: la risposta arriva nella scheda del cliente`); setVediSollecito(false); },
+    }),
+  });
   const riassunto = [`${a.fatti} di ${a.totale} conclusi`, ...STATI_CONTROLLO.filter((s) => s.value === "attesa_impresa" || s.value === "da_verificare").flatMap((s) => {
     const n = controlli.filter((c) => c.stato === s.value).length; return n ? [`${n} ${s.label.toLowerCase()}`] : [];
   }), ...(controlli.some((c) => c.riaperto.length) ? [`${controlli.filter((c) => c.riaperto.length).length} riaperti`] : [])].join(" · ");
@@ -204,10 +214,18 @@ function Cliente({ r, righe, esclusi, altri, cliente, responsabile, periodo, col
               </div>
               {vediSollecito && <>
                 <Textarea readOnly aria-label={`Sollecito per ${cliente.nome}`} value={sollecito} rows={sollecito.split("\n").length} className="bg-background text-sm" onFocus={(e) => e.currentTarget.select()} />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!messaggi.assente && messaggi.isSuccess && (
+                    <Button size="sm" className="h-9 gap-1.5" disabled={nonLetto || scrivi.isPending || sollecita.isPending} onClick={mandaAllImpresa}>
+                      <Send aria-hidden="true" className="size-4" />Manda all’impresa
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={copia}><Copy aria-hidden="true" className="size-4" />Copia</Button>
-                  <Button size="sm" className="h-9" disabled={sollecita.isPending} onClick={inviato}>Segna come inviato</Button>
+                  <Button size="sm" variant="outline" className="h-9" disabled={sollecita.isPending} onClick={inviato}>Segna come inviato</Button>
+                  {nonLetto && <span className="text-xs text-muted-foreground">Già mandato il {dataBreve(giaMandato!.creato_il)} e non ancora letto: non lo rimando.</span>}
+                  {giaMandato?.letto_il && <span className="text-xs text-muted-foreground">Lo stesso testo è stato letto il {dataBreve(giaMandato.letto_il)}.</span>}
                 </div>
+                <p className="text-xs text-muted-foreground">«Segna come inviato» se l’hai mandato per email o al telefono.</p>
               </>}
             </div>
           )}

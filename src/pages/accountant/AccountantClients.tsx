@@ -18,6 +18,7 @@ import {
 } from "@/hooks/accountant/useAccountantPortalData";
 import { buildCommercialistaCompanyUrl } from "@/lib/commercialistaImpersonation";
 import { CreateAziendaDialog } from "@/components/accountant/CreateAziendaDialog";
+import { IngressiStudio } from "@/components/accountant/area/IngressiStudio";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
 import { ACCESS_MODE_OPTIONS } from "@/lib/commercialista/livelliAccesso";
@@ -325,13 +326,14 @@ export default function AccountantClients() {
               })}
             </ul>
           )}
-          {pagine > 1 && <nav aria-label="Pagine dell'elenco" className="flex items-center justify-between gap-2 border-t px-3 py-2 text-sm sm:px-4">
+          {pagine > 1 && <nav aria-label="Pagine dell'elenco" className="flex items-center print:hidden justify-between gap-2 border-t px-3 py-2 text-sm sm:px-4">
             <Button size="sm" variant="ghost" disabled={pagina <= 1} onClick={() => updateFilter("pagina", String(pagina - 1))}>Precedente</Button>
             <span className="text-muted-foreground">Pagina {pagina} di {pagine} · {filtered.length} aziende</span>
             <Button size="sm" variant="ghost" disabled={pagina >= pagine} onClick={() => updateFilter("pagina", String(pagina + 1))}>Successiva</Button>
           </nav>}
         </section>
         {importi && <p className="text-xs text-muted-foreground">Vendite e acquisti: imponibile delle fatture dal 1° gennaio a oggi. Non è il risultato dell’azienda.</p>}
+        <IngressiStudio />
     </div>
   );
 }

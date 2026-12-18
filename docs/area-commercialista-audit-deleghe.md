@@ -177,7 +177,8 @@ Legenda delle fonti:
   - 7 prove della logica (trimestre e anno prima, non calcolabile, fasce, copertura, ordine delle criticità, niente criticità da dati non letti);
   - 3 prove della pagina (proposte e salvataggio con gli argomenti esatti, consegna alla revisione e motivo obbligatorio, lettore e funzioni assenti);
   - anteprima con dati inventati su computer (salvataggio e consegna) e telefono (375 px, nessuno scorrimento laterale).
-- Da verificare: le funzioni vere dopo l'applicazione; la stampa vera su A4 (provata solo la pagina a schermo).
+- Da verificare: le funzioni vere dopo l'applicazione.
+- Stampa su A4 (18/12): provata attivando le regole `@media print` nell'anteprima, alla larghezza utile del foglio (190 mm). L'intestazione del report (studio, azienda, periodo, data di lettura) spariva: la regola globale di `src/index.css` nasconde ogni `<header>`. Ora ha `print:!flex`, e la guardia `src/test/logic/studioStampa.test.ts` pretende che ogni `header`, `aside` e `nav` dello studio dica cosa fare in stampa. Il report sta su un foglio, senza scorrimento laterale. Nella revisione e negli altri elenchi la fila dei gruppi stampa solo il gruppo scelto, come titolo.
 - Non fatto: la condivisione dentro l'app con l'impresa. Servono una pagina nel gestionale del cliente che mostri il report consegnato e il controllo dei diritti di chi lo apre (titolare o chi ha i permessi su contabilità). Oggi lo studio lo stampa o lo salva in PDF e lo manda lui.
 
 ### Team: carico, sostituzioni, passaggio del lavoro (17/12, seguito)
@@ -210,16 +211,108 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
   - 4 prove della sezione (carico e sostituzione, passaggio con gli argomenti esatti e pulsante spento finché non si sceglie, disattivazione verso «nessuno», creazione della sostituzione, collaboratore senza comandi, funzioni assenti);
   - le 122 prove dello studio esistenti, tutte verdi;
   - anteprima con dati inventati su computer (passaggio da Marco a Luca: 2 clienti, 1 attività, 1 controllo) e telefono (375 px, nessuno scorrimento laterale).
+- Collega sospeso (18/12):
+  - provato sull'SQL vero in un database isolato (`src/test/security/studioTeamSostituzioni.test.ts`, 10 prove). Dopo «Disattiva», ogni funzione dello studio gli risponde «Accesso negato», lui sparisce dal team, il suo lavoro aperto passa all'altro e le sue sostituzioni si chiudono;
+  - in produzione, letto senza modificare niente: `user_can_read_accountant_company` e `is_accountant_firm_member` accettano solo membri `active`, e nessuna regola o funzione legge `accountant_firm_members` senza guardare lo stato;
+  - nel browser, `useAccountantFirm` e `AuthContext` cercano solo membri attivi: chi è sospeso non trova più lo studio.
+  Il difetto noto di `user_can_read_accountant_company` riguarda le deleghe dell'azienda (invitate o sospese), non i membri dello studio.
+- Stampa del team: comandi e modulo d'invito non escono sul foglio; resta l'elenco con carico e sostituzioni.
+- Da verificare dopo l'applicazione: le funzioni vere.
+
+### Note interne e messaggi con l'impresa (18/12)
+
+Prima la scheda cliente aveva una sola «Nota dello studio». Non diceva chi la legge, e niente permetteva di scrivere all'impresa. Adesso le due cose sono separate:
+- **Nota interna** (scheda cliente): resta `studio_clienti.nota` e dichiara «Solo per lo studio: l'impresa non la vede». Lo stesso vale per le note delle attività e per i motivi della revisione. Nessuna funzione del lato impresa le legge, e una prova lo controlla.
+- **Messaggi con l'impresa** (scheda cliente, sezione `#messaggi`):
+  - conversazione con autore, ora e «letto / non ancora letto»;
+  - aprire la scheda segna letti i messaggi dell'impresa;
+  - scrive solo chi nello studio può operare; il lettore consulta e basta.
+- **«Oggi»**: categoria nuova «Messaggi dell'impresa», con l'inizio dell'ultimo messaggio e il collegamento «Leggi e rispondi», che porta alla sezione dopo che la scheda ha finito di caricarsi.
+- **Lato impresa** (Impostazioni → Persone → Commercialista, solo per l'amministratore, in otto lingue), per ogni studio con delega attiva:
+  - il nome dello studio e il livello;
+  - le persone dello studio, con «Ti segue» (il responsabile, o il sostituto di oggi) e «Può operare» oppure «Consulta e basta»;
+  - la conversazione, con i messaggi da leggere.
+  Il database ricontrolla con `e_amministratore_di`: un dipendente, un utente bloccato o un commercialista ricevono un rifiuto.
+- Finché le funzioni non ci sono: la sezione dello studio lo dice; dal lato impresa non compare niente; «Oggi» non mostra la categoria.
+- SQL: `docs/sql-proposte/20291218100000_studio_messaggi_impresa.sql`, **non applicato**. Contiene:
+  - la tabella `studio_messaggi`, chiusa a tutti;
+  - quattro funzioni dello studio: `studio_messaggi_cliente`, `studio_scrivi_messaggio`, `studio_messaggi_letti`, `studio_messaggi_da_leggere`;
+  - quattro dell'impresa: `azienda_studi`, `azienda_messaggi_studio`, `azienda_scrivi_allo_studio`, `azienda_messaggi_letti`.
+  Tutte hanno REVOKE da PUBLIC/anon e GRANT ad authenticated, e accettano solo deleghe e studi attivi.
+- Verificato:
+  - 8 prove sull'SQL vero in un database isolato (`src/test/security/studioMessaggiImpresa.test.ts`): conversazione e letture; il lettore; messaggi vuoti o troppo lunghi; chi può leggere dal lato impresa; delega non attiva; tabella illeggibile; anon; «chi opera», che non riporta mai la nota interna;
+  - 5 prove dell'interfaccia (`src/test/ui/studioMessaggiImpresa.test.tsx`);
+  - le 187 prove dello studio, tutte verdi, compresa quella della lingua;
+  - anteprima su computer e telefono (375 px, nessuno scorrimento laterale).
+- Da verificare dopo l'applicazione: le funzioni vere, e il pannello dell'impresa nel gestionale (l'anteprima non ha le impostazioni dell'azienda).
+
+### Come entrano i clienti: i tre percorsi e il cambio di studio (18/12)
+
+Prima:
+- l'invito dall'impresa funzionava, ma lo studio non sceglieva il referente quando accettava;
+- lo studio non poteva chiedere di collegare un'impresa già cliente;
+- `create-accountant-company` aveva cinque difetti:
+  - un nuovo tentativo creava una seconda azienda;
+  - una partita IVA già usata produceva un doppione;
+  - se il collegamento allo studio falliva, l'azienda restava senza nessuno;
+  - un invito non partito spariva senza traccia;
+  - la delega operativa piena non la confermava mai il titolare.
+
+1. **L'impresa invita lo studio.** Il flusso resta quello di prima. Appena lo studio accetta dalla posta, compare «Chi segue i clienti appena accettati»: titolare e amministratori assegnano il referente, gli altri non vedono la scelta. Il referente lo vede anche l'impresa (sezione dei messaggi).
+2. **Lo studio chiede il collegamento** (elenco clienti → «Clienti in arrivo», per partita IVA):
+   - la risposta è la stessa che l'impresa esista o no;
+   - un rifiuto resta «in attesa» fino alla scadenza (30 giorni), poi diventa «scaduta», come una richiesta che nessuno ha visto;
+   - una sola richiesta aperta per partita IVA, al massimo 20 al giorno per studio;
+   - la richiesta la vede ogni azienda con quella partita IVA: in produzione una partita IVA è già usata da due aziende. Il collegamento va a chi accetta;
+   - l'amministratore dell'impresa sceglie il livello e accetta, oppure rifiuta.
+3. **Lo studio crea l'azienda** (`supabase/functions/create-accountant-company/creaAzienda.ts`):
+   - la finestra tiene la stessa chiave a ogni tentativo, quindi ripremere «Crea» ritrova l'azienda e rifà solo l'invito che non era partito;
+   - una partita IVA già in uso non crea niente. Se l'impresa è già cliente dello studio, la risposta lo dice; altrimenti nasce una richiesta di collegamento. Resta noto allo studio solo che quella partita IVA non si può usare per un'azienda nuova;
+   - se il collegamento allo studio fallisce, l'azienda si ritira;
+   - l'invito ha un esito: consegnato, titolare già registrato, senza email, non partito (col motivo), email di un'altra azienda. Un utente di un'altra azienda non viene mai strappato;
+   - «Clienti in arrivo» mostra le quattro fasi separate (azienda creata, invito, titolare attivo, delega confermata), con «Rifai l'invito»;
+   - al primo accesso il titolare trova «Studi che aspettano una tua decisione»: conferma la delega scegliendo il livello, oppure la revoca dall'elenco.
+   - Senza la proposta SQL la funzione crea come prima: la chiave si ritrova nell'audit dello studio.
+   - Resta da decidere: il settore dell'azienda nasce fisso a «serramenti», come prima.
+4. **Cambio di studio.**
+   - I dati dello studio (clienti, attività, revisione, note, messaggi) sono legati allo studio: quello entrante non li vede, e le note non passano.
+   - Con la delega revocata, le attività del vecchio studio restano ferme e invisibili. Il nuovo studio entra con una delega nuova, per invito o richiesta.
+   - Un difetto trovato in produzione: `studio_decidi_richiesta` non guarda lo stato della delega, quindi l'impresa poteva approvare la proposta di uno studio revocato. Con la proposta, un trigger fa scadere le proposte in attesa quando la delega smette di essere attiva (al 18/12 i casi aperti erano zero).
+
+- SQL: `docs/sql-proposte/20291218110000_studio_percorsi_ingresso.sql`, **non applicato**. Contiene:
+  - le tabelle `studio_richieste_collegamento` e `studio_prese_in_carico`, chiuse a tutti;
+  - otto funzioni, tutte con REVOKE da PUBLIC/anon e GRANT ad authenticated:
+    - per lo studio: `studio_chiedi_collegamento`, `studio_richieste_collegamento`, `studio_annulla_collegamento`, `studio_prese_in_carico`;
+    - per l'impresa: `azienda_richieste_studio`, `azienda_rispondi_studio`, `azienda_deleghe_da_confermare`, `azienda_conferma_delega`;
+  - il trigger sulla delega.
+- Verificato:
+  - 8 prove sull'SQL vero (`src/test/security/studioPercorsiIngresso.test.ts`);
+  - 8 prove della creazione sul database finto (`src/test/security/creaAziendaStudio.test.ts`). La prova a vuoto, togliendo chiave e ritiro, fallisce dove deve;
+  - 5 prove dell'interfaccia (`src/test/ui/studioPercorsiIngresso.test.tsx`);
+  - le 220 prove dello studio e le prove delle impostazioni;
+  - anteprima su computer e telefono.
+- Rossi preesistenti, non toccati: `dizionariComeJson` (esAR, esPE) e `impostazioniAffidabili`, che conta 47 voci di menu invece di 45.
 - Da verificare dopo l'applicazione:
   - le funzioni vere;
-  - che un collaboratore sospeso non entri più. Dipende dal difetto noto di `user_can_read_accountant_company`, che non riguarda lo studio ma le deleghe: la sospensione del membro è controllata da `studio_ruolo`, che accetta solo i membri attivi.
+  - l'invio reale dell'invito;
+  - il pannello dell'impresa nel gestionale.
+
+### Il sollecito parte dentro l'app (18/12)
+
+Prima il sollecito della revisione usciva dall'app solo per copia e incolla, quindi la risposta dell'impresa finiva fuori, nell'email o al telefono.
+- Ora «Manda all'impresa» lo scrive come messaggio. L'impresa lo trova in Impostazioni → Commercialista, la risposta torna nella scheda del cliente e nel cruscotto Oggi («Messaggi dell'impresa»), e il sollecito risulta segnato.
+- Lo stesso testo già mandato e non ancora letto non si rimanda: il pulsante si spegne e la pagina dice quando è partito (master prompt: «evitare duplicati»).
+- «Copia» e «Segna come inviato» restano per chi lo manda per email o al telefono.
+- Senza la proposta `20291218100000` il pulsante non compare.
+- Verificato:
+  - una prova della pagina (`src/test/ui/areaStudioPagine.test.tsx`), che diventa rossa togliendo il blocco del doppione;
+  - anteprima.
 
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
 - nella revisione: lo storico di ogni cambio di stato, i costi senza commessa e i riparti incompleti (controllo di gestione);
 - nel report per il titolare: incassi, liquidità e margini (servono letture dello studio sulle definizioni canoniche) e la consegna dentro l'app all'impresa;
-- nel team: separare le note interne dai commenti condivisi con l'impresa, mostrare all'impresa chi la segue, i tre percorsi di onboarding (studio nuovo, impresa che invita lo studio, cambio di studio);
 - il programma partner;
 - il pilota.
 
@@ -255,4 +348,4 @@ Pagina Team, sezione «Lavoro e sostituzioni» (`src/components/accountant/area/
    - Stesso join su `accountant_firms.status` in `user_can_write_accountant_company` e `can_accountant_access_company`.
 3. Le quattro tabelle scrivibili con «Solo lettura»: nelle loro regole `ALL`, separare la scrittura dalla lettura e richiedere per la scrittura un accesso aziendale vero o `user_can_write_accountant_company`, invece del solo `user_can_access_company`. Da scrivere e provare con un insert vero, impersonando lo studio.
 4. Registro attività dal server: un trigger AFTER sulle tabelle scrivibili dallo studio, e togliere l'INSERT ad `authenticated`.
-5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).
+5. `20291217110000_studio_movimenti_da_riconciliare.sql`, poi `20291217120000_studio_revisione_mese.sql`, poi `20291217130000_studio_report_titolare.sql`, poi `20291217140000_studio_team_sostituzioni.sql`, poi `20291218100000_studio_messaggi_impresa.sql`, poi `20291218110000_studio_percorsi_ingresso.sql` (tutti dopo `20291216180000_area_studio_commercialista.sql`).

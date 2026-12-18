@@ -61,7 +61,8 @@ export function InvitiTeamStudio({ studioId }: { studioId: string }) {
 
   if (stato.isError) return <p role="alert" className="text-sm">{t("Impossibile caricare gli inviti.")} <Button size="sm" variant="outline" onClick={() => void stato.refetch()}>{t("Riprova")}</Button></p>;
   if (!stato.data?.puoInvitare) return null;
-  return <Card>
+  // In stampa il modulo d'invito non serve: il foglio è l'elenco del team.
+  return <Card className="print:hidden">
     <CardHeader><CardTitle className="flex items-center gap-2 text-base"><MailPlus className="size-4" /> {t("Invita collaboratore")}</CardTitle></CardHeader>
     <CardContent className="space-y-4">
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => {

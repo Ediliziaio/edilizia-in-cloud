@@ -41,7 +41,7 @@ beforeEach(() => {
     studio_scadenze: ["a", "b"].map((company_id): Record<string, unknown> => ({ origine: "studio", id: `s-${company_id}`, company_id, chiave: null, titolo: "Estratti conto", scadenza: oggi, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null })),
     studio_chiusura_periodo: [chiusura("a", { bozze: 2 }), chiusura("b")], studio_cliente_scaduti: [{ id: "x", verso: "entrata", descrizione: "Fattura 41", scadenza: "2026-01-10", residuo: 50, quante: 80, totale: 4000 }], studio_cliente_andamento: [],
     studio_movimenti_da_riconciliare: [{ company_id: "b", da_lavorare: 4, con_proposta: 1, importo: 900, piu_vecchio: "2026-11-02" }],
-    studio_revisione_controlli: [], studio_perimetro_clienti: [],
+    studio_revisione_controlli: [], studio_perimetro_clienti: [], studio_messaggi_cliente: [], studio_messaggi_da_leggere: [], studio_richieste_collegamento: [], studio_prese_in_carico: [],
   };
   finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? 1, error: null }; });
 });
@@ -138,6 +138,25 @@ it("revisione: un solo sollecito per impresa con ciò che si aspetta, segnato qu
   await waitFor(() => expect(chiamate("studio_revisione_sollecitata")).toEqual([{ p_studio: "studio", p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30" }]));
 });
 
+it("revisione: il sollecito parte come messaggio all'impresa, e lo stesso testo non letto non si rimanda", async () => {
+  const attesa: Record<string, unknown> = { company_id: "a", controllo: "f24", stato: "attesa_impresa", assegnato_a: null, motivo: "Manca la delega F24 firmata", verificato_da: null, verificato_il: null, fonti: null, sollecitato_il: null, revisione: 1, aggiornato_da: null, aggiornato_il: null };
+  finto.risposte.studio_revisione_controlli = [attesa];
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  fireEvent.click(await alfa.findByRole("button", { name: "Sollecito all’impresa" }));
+  const testo = (alfa.getByLabelText("Sollecito per Impresa Alfa") as HTMLTextAreaElement).value;
+  fireEvent.click(await alfa.findByRole("button", { name: "Manda all’impresa" }));
+  await waitFor(() => expect(chiamate("studio_revisione_sollecitata")).toHaveLength(1));
+  expect(chiamate("studio_scrivi_messaggio")).toEqual([{ p_studio: "studio", p_azienda: "a", p_testo: testo }]);
+  cleanup();
+  finto.risposte.studio_messaggi_cliente = [{ id: "m9", da_studio: true, autore: "Anna", mio: true, testo, creato_il: "2026-12-10T09:00:00Z", letto_il: null }];
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const ancora = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  fireEvent.click(await ancora.findByRole("button", { name: "Sollecito all’impresa" }));
+  expect(((await ancora.findByRole("button", { name: "Manda all’impresa" })) as HTMLButtonElement).disabled).toBe(true);
+  expect(ancora.getByText("Già mandato il 10/12/2026 e non ancora letto: non lo rimando.")).toBeTruthy();
+});
+
 it("perimetro: il titolare toglie un controllo dall'incarico col motivo, e la revisione lo conta come non applicabile", async () => {
   apri("/commercialista/clienti/a");
   const incarico = within(await screen.findByRole("list", { name: "Controlli dell’incarico" }));
@@ -183,7 +202,7 @@ it("la scheda mostra solo le cose di quel cliente e dice quando l'elenco è tagl
   expect(await screen.findByText(/^1 in attesa/)).toBeTruthy();
   expect(await screen.findByText(/più vecchi. su 80/)).toBeTruthy();
   expect(await screen.findByRole("link", { name: /fattura scartata dallo SdI/ })).toBeTruthy();
-  expect(((await screen.findByRole("textbox", { name: "Nota dello studio" })) as HTMLTextAreaElement).value).toBe("Nota interna");
+  expect(((await screen.findByRole("textbox", { name: "Nota interna dello studio" })) as HTMLTextAreaElement).value).toBe("Nota interna");
 });
 
 it("senza delega attiva la scheda non chiede i dati dell'azienda", async () => {

@@ -135,14 +135,14 @@ export function CaricoTeam() {
                     </dl>
                   )}
                   {comanda && c.ruolo !== "viewer" && (
-                    <div className="flex flex-wrap gap-1 md:justify-end">
+                    <div className="flex flex-wrap gap-1 print:hidden md:justify-end">
                       {!c.sono_io && <Button size="sm" variant={aperto === "sostituzione" ? "secondary" : "ghost"} aria-expanded={aperto === "sostituzione"} onClick={() => apri(c.user_id, "sostituzione")}>Sostituzione</Button>}
                       <Button size="sm" variant={aperto === "passa" ? "secondary" : "ghost"} aria-expanded={aperto === "passa"} onClick={() => apri(c.user_id, "passa")}>Passa il lavoro</Button>
                       {puoDisattivare(io, c) && <Button size="sm" variant={aperto === "disattiva" ? "secondary" : "ghost"} className="text-red-700 dark:text-red-300" aria-expanded={aperto === "disattiva"} onClick={() => apri(c.user_id, "disattiva")}>Disattiva</Button>}
                     </div>
                   )}
                   {comanda && c.ruolo === "viewer" && puoDisattivare(io, c) && (
-                    <div className="flex md:justify-end"><Button size="sm" variant={aperto === "disattiva" ? "secondary" : "ghost"} className="text-red-700 dark:text-red-300" aria-expanded={aperto === "disattiva"} onClick={() => apri(c.user_id, "disattiva")}>Disattiva</Button></div>
+                    <div className="flex print:hidden md:justify-end"><Button size="sm" variant={aperto === "disattiva" ? "secondary" : "ghost"} className="text-red-700 dark:text-red-300" aria-expanded={aperto === "disattiva"} onClick={() => apri(c.user_id, "disattiva")}>Disattiva</Button></div>
                   )}
                 </div>
                 {aperto && (
@@ -166,7 +166,7 @@ export function CaricoTeam() {
                     <span><b className="font-medium">{nomi.get(s.sostituto) ?? "Ex collega"}</b> sostituisce <b className="font-medium">{nomi.get(s.assente) ?? "ex collega"}</b></span>
                     <span className="tabular-nums">dal {dataBreve(s.dal)} al {dataBreve(s.al)}</span>
                     <span className="text-xs text-muted-foreground">{finita ? "finita" : inCorso ? "in corso" : "programmata"}{s.motivo ? ` · ${s.motivo}` : ""}{s.creata_da ? ` · decisa da ${s.creata_da}` : ""}</span>
-                    {comanda && !finita && <Button size="sm" variant="ghost" className="h-7 px-2" aria-label={`Annulla la sostituzione di ${nomi.get(s.assente) ?? "ex collega"}`} disabled={annulla.isPending} onClick={() => annulla.mutate({ p_id: s.id }, { onSuccess: () => toast.success("Sostituzione annullata") })}>Annulla</Button>}
+                    {comanda && !finita && <Button size="sm" variant="ghost" className="h-7 px-2 print:hidden" aria-label={`Annulla la sostituzione di ${nomi.get(s.assente) ?? "ex collega"}`} disabled={annulla.isPending} onClick={() => annulla.mutate({ p_id: s.id }, { onSuccess: () => toast.success("Sostituzione annullata") })}>Annulla</Button>}
                   </li>
                 );
               })}

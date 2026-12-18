@@ -218,7 +218,7 @@ export default function AccountantReport() {
           <StatoLettura q={andamento}>
             {nonLetti.length > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-300 print:hidden">Non letti: {nonLetti.join(", ")}. Il report li mostra come mancanti, non come zero.</p>}
             <article aria-label={`Report di ${periodo.label} per ${cliente.nome}`} className={cn(riquadro, "space-y-5 p-4 sm:p-6 print:border-0 print:p-0")}>
-              <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+              <header className="print:!flex flex flex-wrap items-start justify-between gap-3 border-b pb-3">
                 <div className="min-w-0">
                   <p className="text-xs uppercase text-muted-foreground">{firm?.brand_name || firm?.name}</p>
                   <h2 className="text-xl font-semibold">{cliente.nome}</h2>

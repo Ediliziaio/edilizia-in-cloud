@@ -39,7 +39,7 @@ export function OggiStudio({ righe, letture, categoria, onCategoria, returnTo }:
         <h2 id="oggi-titolo" className="text-base font-semibold">Oggi</h2>
         <p className="text-xs text-muted-foreground">{caricamento ? "Sto leggendo i clienti…" : `${tanti(righe.length, "azienda chiede", "aziende chiedono")} attenzione · ${tanti(righe.reduce((s, r) => s + r.operazioni, 0), "operazione", "operazioni")}${mancano.length ? " (incompleto)" : ""}`}</p>
       </div>
-      <div role="group" aria-label="Perché sono qui" className={cn("grid gap-1.5 sm:grid-cols-2 sm:gap-3", conti.length > 4 ? "md:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
+      <div role="group" aria-label="Perché sono qui" className={cn("grid gap-1.5 sm:grid-cols-2 sm:gap-3", conti.length > 5 ? "md:grid-cols-3 xl:grid-cols-6" : conti.length > 4 ? "md:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
         {conti.map((c) => {
           const attivo = categoria === c.value, l = letture[c.value], ignoto = l.isError || l.isPending;
           return (

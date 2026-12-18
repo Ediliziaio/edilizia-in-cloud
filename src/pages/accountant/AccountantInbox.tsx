@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
+import { ReferenteNuoviClienti, type ClienteAccettato } from "@/components/accountant/area/ReferenteNuoviClienti";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -54,10 +55,14 @@ export default function AccountantInbox() {
   const rejectingId = rejectInvite.isPending ? rejectInvite.variables : undefined;
 
   const pendingInvites = companies.filter((c) => c.status === "invited");
+  // Accettati in questa visita: si sceglie subito chi li segue.
+  const [accettati, setAccettati] = useState<ClienteAccettato[]>([]);
 
   async function handleAccept(accessId: string, companyName?: string) {
     try {
       await acceptInvite.mutateAsync(accessId);
+      const accettato = companies.find((c) => c.id === accessId);
+      if (accettato) setAccettati((a) => [...a.filter((x) => x.company_id !== accettato.company_id), { company_id: accettato.company_id, nome: accettato.company?.name ?? "Azienda" }]);
       toast({
         title: "Invito accettato",
         description: companyName
@@ -90,6 +95,7 @@ export default function AccountantInbox() {
   return (
     <div className="space-y-5">
       <StudioPageHeader title="Inbox" icon={Bell} description="Inviti dalle aziende e notifiche dello studio." />
+      <ReferenteNuoviClienti clienti={accettati} onFatto={(id) => setAccettati((a) => a.filter((x) => x.company_id !== id))} />
 
       {/* Inviti pending */}
       <Card>
