@@ -231,10 +231,12 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       const surveyId = String(body.survey_id ?? "");
       const { data: survey } = await supabase.from("surveys").select("id").eq("id", surveyId).eq("company_id", companyId).maybeSingle();
       if (!survey) return rifiuto("sopralluogo", "Sopralluogo non trovato.", 404, cors);
-      const { data: aree, error } = await supabase.from("survey_areas").select("name, area_data, position").eq("survey_id", surveyId).order("position");
+      const { data: aree, error } = await supabase.from("survey_areas").select("id, name, area_data, position").eq("survey_id", surveyId).order("position");
       if (error) throw error;
+      // Il «Rilievo del locale» del modello bagno: con le pareti misurate il locale esce esatto, senza AI.
+      const { data: elementi } = await supabase.from("survey_elements").select("area_id, element_type, values").eq("survey_id", surveyId);
       try {
-        const g = planimetriaDaSopralluogo(stanzeDaAreeSopralluogo(aree ?? []), `sopralluogo:${surveyId}`);
+        const g = planimetriaDaSopralluogo(stanzeDaAreeSopralluogo(aree ?? [], elementi ?? []), `sopralluogo:${surveyId}`);
         return risposta(g, [], null, cors);
       } catch (e) {
         return rifiuto("sopralluogo_vuoto", (e as Error).message, 422, cors);
