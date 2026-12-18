@@ -525,7 +525,9 @@ export async function duplicaProgetto(
  */
 async function ritiraSeCambiaRiga(tabella: string, id: string, patch: object | null): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: riga } = await (supabase as any).from(tabella).select("*").eq("id", id).maybeSingle();
+  const { data: riga, error } = await (supabase as any).from(tabella).select("*").eq("id", id).maybeSingle();
+  // Senza questa lettura non si sa se l'offerta cambia: meglio non salvare che lasciare attivo il vecchio link.
+  if (error) throw new Error("Non riesco a controllare se il cliente ha già il preventivo: riprova.");
   const progetto = tabella === "sr_progetti" ? id : riga?.progetto_id;
   if (!riga?.company_id || !progetto || (patch && !cambiaCampi(riga, patch as Record<string, unknown>))) return;
   await ritiraOffertaSeCambia(riga.company_id, "sr", progetto, () => true);
