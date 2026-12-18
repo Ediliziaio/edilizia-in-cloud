@@ -33,7 +33,7 @@ export const MAPPA_DOPO_MIGRAZIONE: Record<string, string> = {
   lavorazione_in_ritardo: "site_subphase_overdue",
 };
 
-export const VOCI_DOPO_MIGRAZIONE: TriggerDefinition[] = [
+const VOCI: TriggerDefinition[] = [
   {
     id: "ferie_decisa", label: "Richiesta di ferie/permesso approvata o rifiutata",
     description: "Scatta quando l'ufficio approva o rifiuta una richiesta di ferie o permesso",
@@ -187,3 +187,8 @@ export const VOCI_DOPO_MIGRAZIONE: TriggerDefinition[] = [
     configSchema: [],
   },
 ];
+
+// Rientro per evento: questi segnali partono sulla commessa, sulla persona o sul mezzo, e lo stesso
+// elemento ne riceve più d'uno (il secondo rapportino della stessa commessa). Con `perEvento` il
+// punto di partenza nasce con «riparte a ogni evento» e un'automazione già conclusa riparte.
+export const VOCI_DOPO_MIGRAZIONE: TriggerDefinition[] = VOCI.map((v) => ({ ...v, perEvento: true }));

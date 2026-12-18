@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Simulazione locale della bozza supabase/migrations-pending/automazioni_economia_p1_eventi.sql.
+// Simulazione locale della bozza docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql.
 // Database vero (PGlite) con le tabelle ridotte all'osso: nessun database remoto, nessun invio.
 // Prova che ogni collegamento P1 emetta l'evento giusto, una volta sola, senza pregresso,
 // solo per le aziende che hanno flussi pubblicati, e che il catalogo combaci con la bozza.
@@ -10,7 +10,7 @@ import {
   ECONOMIA_TRIGGERS, ECONOMIA_TRIGGER_EVENT_MAP, gradinoDaEmettere, residuoScadenza, sogliaBudgetDaSegnalare,
 } from "@/lib/automations/economiaCatalog";
 
-const BOZZA = "supabase/migrations-pending/automazioni_economia_p1_eventi.sql";
+const BOZZA = "docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql";
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZ, MUTA, ALTRA] = [1, 2, 3].map(id); // AZ e ALTRA ascoltano, MUTA non ha flussi pubblicati
 const OGGI = "2026-12-18";

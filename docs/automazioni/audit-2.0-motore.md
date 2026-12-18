@@ -602,7 +602,7 @@ Una vista in sola lettura alimentata da un registro (nome, cosa fa, frequenza, i
 ### 18/12/2026 — secondo giro: messa in sicurezza del motore (proposta F) e componenti generici (B, C)
 
 Tutto in locale, niente pubblicato, database non toccato. Le modifiche al database sono solo bozze in
-`docs/automazioni/bozze-sql/` (fuori da `supabase/migrations/` di proposito).
+`docs/automazioni/bozze-database/` (fuori da `supabase/migrations/` di proposito).
 
 | Punto | Fatto | Dove | Vale per le automazioni già esistenti? |
 |---|---|---|---|
@@ -629,7 +629,7 @@ Tutto in locale, niente pubblicato, database non toccato. Le modifiche al databa
 
 **Non fatto, e perché:**
 - **Soglia con riarmo vero** (scatta sopra X, si riarma solo quando torna sotto Y): serve ricordare lo stato fra un controllo e l'altro, cioè una tabella nuova. Senza database non si può fare onestamente.
-- **La catena attraverso le modifiche ai dati** (un'automazione cambia un campo → nasce un evento → riparte): vedi `bozze-sql/04_…md`; oggi la ferma solo il tetto delle 20 partenze.
+- **La catena attraverso le modifiche ai dati** (un'automazione cambia un campo → nasce un evento → riparte): vedi `bozze-database/04_…md`; oggi la ferma solo il tetto delle 20 partenze.
 - **Importazioni che aggiornano** contatti esistenti (`contact_updated`): il registro segna solo i creati.
 - Traduzioni nelle altre lingue delle etichette nuove di catalogo, conteggi e situazioni.
 
@@ -667,7 +667,7 @@ senza unire il ramo).
    peggiora, margine in calo, soglia dei costi, costi avanti ai lavori, SAL non fatturato, costi non attribuiti,
    incasso scaduto, controllo acquisti (problema aperto / risolto). Con etichette, icone e dati in italiano.
 2. **Tipo «scadenza»**: il motore legge la tabella `scadenze` e da lì risale a contatto, commessa e fattura.
-   Il vincolo del database sulle iscrizioni va allargato: bozza `bozze-sql/05_tipo_scadenza_nelle_iscrizioni.sql`.
+   Il vincolo del database sulle iscrizioni va allargato: bozza `bozze-database/05_tipi_nuovi_nelle_iscrizioni.sql`.
 3. **Numeri del segnale nelle condizioni**: campo `segnale.<nome>` (soglia, margine, residuo, giorni, gradino…).
    Nell'editor compaiono da soli in cima all'elenco dei campi, in base al punto di partenza scelto.
 4. **Incasso scaduto**: prima di ogni passo il motore rilegge la scadenza. Pagata, annullata o sparita → l'automazione
@@ -681,3 +681,24 @@ anche senza le mie modifiche; `frenoInvii.test.ts` come sopra.
 dell'incasso è provato come regola, non dentro un giro intero della coda.
 **Non fatto**: la seconda lista della sottochat economia (18 segnali: fatture native, banca, solleciti, rate,
 varianti, ordini ai fornitori) e il tipo «documento fiscale», arrivati dopo la richiesta dei nove.
+
+### 18/12/2026 — quinto giro: i tre rami uniti, agganci completi, bozze in una cartella sola
+
+Uniti in locale `automazioni-audit-operativo` e `automazioni-audit-economia`. Le tre regole sul passato (60 giorni,
+finestra del flusso, arretrato alla prima accensione) convivono senza doppioni.
+
+1. **27 segnali economici** (9 + 18) nel motore e nel catalogo, costruiti da `economiaCatalog.ts`: una sola fonte.
+   Nell'editor restano **spenti** (`SEGNALI_ECONOMIA_ACCESI`), come i 13 operativi: il database non li emette ancora.
+   Prima di oggi i nove del quarto giro si potevano già scegliere, e un flusso costruito lì non sarebbe mai partito.
+2. **Oggetti nuovi che il motore sa leggere**: scadenza, fattura nativa, mezzo, rapportino, richiesta di ferie, verbale di collaudo.
+3. **Stesso debito, due segnali**: dentro la stessa automazione ne passa uno solo ogni tre giorni. Due automazioni
+   diverse, una per segnale, scriverebbero invece entrambe.
+4. **Rientro per evento**: per questi segnali il punto di partenza nasce con «riparte a ogni evento». Un'automazione
+   ancora in corso sullo stesso elemento non si sdoppia.
+5. **Filtro sul dato dell'evento** (`filtri_evento`): funziona nel motore, **non ha ancora i campi nell'editor**.
+6. **Passo verso il cliente senza contatto**: saltato con il motivo nel registro. Se il contatto c'è ma gli manca il
+   recapito resta un errore.
+7. **Bozze** tutte in `bozze-database/`, con ordine e istruzioni nel `LEGGIMI.md`. Nessuna applicata.
+
+**Provato**: i test mirati sulle automazioni, con le simulazioni dei punti 1–6. **Già rosso prima**: `frenoInvii.test.ts` (1).
+**Non provato**: database vero, editor a schermo, un giro intero della coda, build e controllo completo dei tipi.

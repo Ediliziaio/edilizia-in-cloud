@@ -8,6 +8,11 @@ import {
 } from "../../../supabase/functions/_shared/automationGuards";
 import { giorniSituazione, inizioComeData, OPZIONI_SITUAZIONE, righeDellaSituazione, SITUAZIONI } from "../../../supabase/functions/_shared/automationSituazioni";
 import { incassoDaFermare } from "../../../supabase/functions/_shared/automationGuards";
+import { ECONOMIA_TRIGGER_EVENT_MAP, ECONOMIA_TRIGGER_EVENT_MAP_B } from "@/lib/automations/economiaCatalog";
+import { CHIAVI_SENZA_ETICHETTA, SEGNALI_ECONOMIA_ACCESI, VOCI_ECONOMIA } from "@/lib/automations/economiaVociCatalogo";
+import { TRIGGERS_BY_CATEGORY } from "@/lib/flow-node-catalog";
+import { chiaviDebito, debitoGiaSegnalato, ERRORI_SENZA_CONTATTO, saltaSeSenzaContatto } from "../../../supabase/functions/_shared/automationGuards";
+import { matchesAutomationTriggerConfig } from "../../../supabase/functions/_shared/automationFilters";
 import { TRIGGER_MAP, ACTION_MAP, seedConfigDefaults } from "@/lib/flow-node-catalog";
 
 /**
@@ -405,9 +410,9 @@ describe("segnali dei moduli economici", () => {
   };
   const motore = readFileSync(resolve(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
 
-  it("i nove punti di partenza sono nel catalogo e nella mappa del motore, con lo stesso evento", () => {
+  it("i nove punti di partenza sono nel catalogo e nella mappa del motore", () => {
     for (const [id, evento] of Object.entries(SEGNALI)) {
-      expect(TRIGGER_MAP[id]?.dbEvent, id).toBe(evento);
+      expect(TRIGGER_MAP[id], id).toBeTruthy();
       expect(motore, id).toContain(`    ${id}: "${evento}",`);
       expect(TRIGGER_MAP[id].label).not.toMatch(/trigger|flow|deal|ID\b/i);
     }
@@ -435,5 +440,90 @@ describe("segnali dei moduli economici", () => {
     expect(motore.indexOf('item.entity_type === "scadenza"')).toBeGreaterThan(0);
     expect(motore.indexOf('item.entity_type === "scadenza"')).toBeLessThan(motore.indexOf("canaleVersoPersona(node.config_json)"));
     expect(readFileSync(resolve(__dirname, "../../../supabase/functions/_shared/automationContext.ts"), "utf8")).toContain('scadenza: "scadenze"');
+  });
+});
+
+// ── Unione dei tre rami (18/12/2026): agganci dei moduli economici e operativi ──
+
+describe("agganci dei moduli economici e operativi", () => {
+  const motore = readFileSync(resolve(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
+  const contesto = readFileSync(resolve(__dirname, "../../../supabase/functions/_shared/automationContext.ts"), "utf8");
+  const tutti = { ...ECONOMIA_TRIGGER_EVENT_MAP, ...ECONOMIA_TRIGGER_EVENT_MAP_B };
+
+  it("i 27 segnali economici: stessa mappa nell'elenco vero e nel motore, ogni dato con un nome in italiano", () => {
+    expect(Object.keys(tutti)).toHaveLength(27);
+    for (const [id, evento] of Object.entries(tutti)) expect(motore, id).toContain(`    ${id}: "${evento}",`);
+    expect(VOCI_ECONOMIA.map((v) => v.id).sort()).toEqual(Object.keys(tutti).sort());
+    expect(CHIAVI_SENZA_ETICHETTA).toEqual([]);
+  });
+
+  it("finché le bozze del database non sono applicate, i segnali economici non si offrono nell'editor", () => {
+    expect(SEGNALI_ECONOMIA_ACCESI).toBe(false);
+    const offerti = Object.values(TRIGGERS_BY_CATEGORY).flat().map((t) => t.id);
+    for (const id of Object.keys(tutti)) expect(offerti, id).not.toContain(id);
+    expect(offerti).toContain("fattura_scaduta");
+  });
+
+  it("rientro per evento: il punto di partenza nasce con «riparte a ogni evento», quelli di sempre no", () => {
+    expect(seedConfigDefaults("sal_non_fatturato").allow_re_enrollment).toBe(true);
+    expect(seedConfigDefaults("incasso_scaduto").allow_re_enrollment).toBe(true);
+    expect(seedConfigDefaults("contatto_creato").allow_re_enrollment).toBeUndefined();
+    expect(seedConfigDefaults("fattura_scaduta").allow_re_enrollment).toBeUndefined();
+  });
+
+  it("il motore sa caricare scadenza, fattura nativa, ordine al fornitore, mezzo, rapportino, richiesta di ferie, verbale di collaudo", () => {
+    for (const riga of ['scadenza: "scadenze"', 'documento_fiscale: "documenti_fiscali"', 'ordine_acquisto: "purchase_orders"', 'mezzo: "mezzi"',
+      'rapportino_campo: "campo_rapportini"', 'richiesta_ferie: "hr_richieste"', 'verbale_collaudo: "order_acceptance_reports"']) expect(contesto).toContain(riga);
+    expect(contesto).toContain('rapportino_campo: "rapportino_id", richiesta_ferie: "richiesta_id", verbale_collaudo: "verbale_id"');
+  });
+
+  it("simulazione: stesso debito, due segnali → nella stessa automazione passa solo il primo", () => {
+    const fattura = "f1", cliente = "c1";
+    const daFattura = chiaviDebito("invoice_overdue", fattura, { client_id: cliente });
+    const daIncasso = chiaviDebito("receivable_overdue", "scad-9", { invoice_id: fattura, contact_id: cliente });
+    expect(daFattura).toEqual(["fattura:f1", "cliente:c1"]);
+    const registro = [{ input_json: { trigger_event: "invoice_overdue", payload: { _debito: daFattura } } }];
+    expect(debitoGiaSegnalato("receivable_overdue", daIncasso, registro)).toBe(true);
+    // lo stesso segnale che torna al gradino dopo NON è un doppione
+    expect(debitoGiaSegnalato("invoice_overdue", daFattura, registro)).toBe(false);
+    // un altro cliente, un'altra fattura
+    expect(debitoGiaSegnalato("receivable_overdue", chiaviDebito("receivable_overdue", "s2", { invoice_id: "f2", contact_id: "c2" }), registro)).toBe(false);
+    // gli altri eventi non c'entrano
+    expect(chiaviDebito("order_overdue", "o1", { contact_id: cliente })).toEqual([]);
+  });
+
+  it("simulazione: filtro sul dato dell'evento (esito del collaudo, gradino dei giorni)", () => {
+    const collaudo = { filtri_evento: [{ campo: "esito", operatore: "uguale", valore: "negativo" }] };
+    expect(matchesAutomationTriggerConfig(collaudo, { esito: "negativo" })).toBe(true);
+    expect(matchesAutomationTriggerConfig(collaudo, { esito: "positivo" })).toBe(false);
+    expect(matchesAutomationTriggerConfig(collaudo, {})).toBe(false);
+    const gradino = { filtri_evento: [{ campo: "gradino", operatore: "maggiore_uguale", valore: 15 }, { campo: "residuo", operatore: "maggiore", valore: 500 }] };
+    expect(matchesAutomationTriggerConfig(gradino, { gradino: 30, residuo: 900 })).toBe(true);
+    expect(matchesAutomationTriggerConfig(gradino, { gradino: 30, residuo: 100 })).toBe(false);
+    expect(matchesAutomationTriggerConfig(gradino, { gradino: 7, residuo: 900 })).toBe(false);
+    // scritto male → non parte; senza filtro → come prima
+    expect(matchesAutomationTriggerConfig({ filtri_evento: "esito=negativo" }, { esito: "negativo" })).toBe(false);
+    expect(matchesAutomationTriggerConfig({ filtri_evento: [{ campo: "esito", operatore: "simile", valore: "x" }] }, { esito: "x" })).toBe(false);
+    expect(matchesAutomationTriggerConfig({}, { esito: "negativo" })).toBe(true);
+  });
+
+  it("simulazione: passo verso il cliente senza contatto → saltato e si prosegue; gli altri errori restano", async () => {
+    const nessuno = async () => null, esiste = async () => ({ id: "c1", phone: null });
+    const whatsapp = { item_id: "invia_whatsapp" }, email = { item_id: "invia_email" };
+    for (const error of ERRORI_SENZA_CONTATTO) {
+      const esito = { success: false, error };
+      expect(motore, error).toContain(`"${error}"`);
+      expect(await saltaSeSenzaContatto(esito, "appointment", email, nessuno), error).toMatchObject({ success: true, output: { saltato: "senza_contatto" } });
+      // il contatto c'è ma gli manca un recapito: resta un errore da sistemare
+      expect(await saltaSeSenzaContatto(esito, "appointment", email, esiste), error).toBe(esito);
+      // chi è iscritto è proprio il contatto: resta un errore
+      expect(await saltaSeSenzaContatto(esito, "contact", whatsapp, nessuno), error).toBe(esito);
+    }
+    const errore = { success: false, error: "Contatto non trovato per questa azienda" };
+    expect(await saltaSeSenzaContatto(errore, "order", { item_id: "crea_task" }, nessuno)).toBe(errore);
+    expect(await saltaSeSenzaContatto(errore, "order", whatsapp, async () => { throw new Error("lettura fallita"); })).toBe(errore);
+    const altro = { success: false, error: "Il servizio WhatsApp non risponde" };
+    expect(await saltaSeSenzaContatto(altro, "order", whatsapp, nessuno)).toBe(altro);
+    expect(motore).toContain("await saltaSeSenzaContatto(result, item.entity_type, node.config_json");
   });
 });

@@ -137,11 +137,28 @@ export function evaluateAutomationFilters(filters: FilterGroup | null | undefine
   };
   try { return evaluate(filters); } catch { return false; }
 }
+const FILTRI_EVENTO_OPERATORI: Record<string, string> = { uguale: "equals", diverso: "not_equals", contiene: "contains", vuoto: "is_empty",
+  non_vuoto: "is_not_empty", maggiore: "gt", minore: "lt", maggiore_uguale: "gte", minore_uguale: "lte" };
+
 export function matchesAutomationTriggerConfig(tcfg: Record<string, any>, payload: Record<string, any>, timeZone = "Europe/Rome"): boolean {
     if(tcfg.webhook_endpoint_id && tcfg.webhook_endpoint_id!==payload.webhook_endpoint_id)return false;
     if(tcfg.custom_field_id && tcfg.custom_field_id!==payload.custom_field_id)return false;
     if(tcfg.object_type && payload.custom_object_type && tcfg.object_type!==payload.custom_object_type)return false;
     if (automationTriggerConfigErrors(tcfg).length) return false;
+    // Filtro generico sul dato dell'evento (18/12/2026): `filtri_evento` = elenco di
+    // { campo, operatore, valore } letti dal contenuto dell'evento (es. esito del collaudo,
+    // tipo di guasto, gradino dei giorni). Tutte le righe devono valere. Un elenco scritto male
+    // non fa partire niente: meglio fermo che a caso.
+    if (tcfg.filtri_evento != null) {
+      if (!Array.isArray(tcfg.filtri_evento)) return false;
+      for (const riga of tcfg.filtri_evento) {
+        const campo = String(riga?.campo ?? "").trim();
+        if (!campo) return false;
+        const operatore = FILTRI_EVENTO_OPERATORI[String(riga?.operatore ?? "uguale")];
+        if (!operatore) return false;
+        if (!evaluateAutomationFilters({ conditions: [{ field: campo, operator: operatore, value: riga?.valore }] } as FilterGroup, { [campo]: payload?.[campo] })) return false;
+      }
+    }
     // Check if trigger filters match (basic evaluation).
     // Il flow-builder salva i filtri in `trigger_filters`; supportiamo anche `filters`.
     const filters = tcfg.trigger_filters ?? tcfg.filters;

@@ -354,7 +354,7 @@ Niente è stato applicato al database, pubblicato o spedito. Prove e limiti: `do
 | Filtro ferie: tolta «Malattia» dall'editor | catalogo | test |
 | Corretto un mio errore del primo giro: la correzione sul campo «descrizione» del ticket faceva fallire 5 test esistenti (`automationRuntime`) | test | 424 test verdi |
 
-**In bozza, da applicare al database** (`docs/automazioni/bozze-migrazioni/20291219100000_automazioni_eventi_operativi.sql`, fuori da `supabase/migrations` di proposito):
+**In bozza, da applicare al database** (`docs/automazioni/bozze-database/20291219100000_automazioni_eventi_operativi.sql`, fuori da `supabase/migrations` di proposito):
 
 | Punto | Evento | Scatta quando |
 |---|---|---|
@@ -370,7 +370,7 @@ Niente è stato applicato al database, pubblicato o spedito. Prove e limiti: `do
 | Lavorazioni | `site_subphase_overdue` | parte l'avviso di ritardo di una lavorazione, una volta per ritardo |
 | Iscrizioni | tipo `mezzo` ammesso | la regola esistente viene conservata e allargata |
 
-Le voci di catalogo corrispondenti (13) sono pronte in `docs/automazioni/bozze-migrazioni/voci-catalogo-dopo-migrazione.ts`: si accendono insieme alla migrazione, non prima, perché il test `automationCatalog` vieta le voci il cui evento non è emesso da nessuno.
+Le voci di catalogo corrispondenti (13) sono pronte in `docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione.ts`: si accendono insieme alla migrazione, non prima, perché il test `automationCatalog` vieta le voci il cui evento non è emesso da nessuno.
 
 **Ordine per andare online:** 1) provare la bozza sul database vero in transazione annullata; 2) `apply_migration` e riallineo della versione; 3) copiare il file in `supabase/migrations`; 4) copiare voci e mappa nel catalogo e nel motore; 5) push.
 

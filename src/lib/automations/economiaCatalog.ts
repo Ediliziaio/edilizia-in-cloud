@@ -3,7 +3,7 @@
  *
  * NON è un secondo motore e non è ancora collegato al costruttore dei flussi: è l'elenco,
  * verificabile dai test, degli eventi che la bozza
- * `supabase/migrations-pending/automazioni_economia_p1_eventi.sql` emette verso la coda
+ * `docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql` emette verso la coda
  * `automation_trigger_events`. Il motore generico (catalogo `flow-node-catalog.ts`, mappa
  * id → evento in `process-automation`, tipi di entità ammessi) si aggancia leggendo questo file.
  *
@@ -148,7 +148,7 @@ export function sogliaBudgetDaSegnalare(consumoPerc: number, giaAvvisate: readon
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Seconda parte: supabase/migrations-pending/automazioni_economia_p1b_fatture_banca_solleciti.sql
+// Seconda parte: docs/automazioni/bozze-database/automazioni_economia_p1b_fatture_banca_solleciti.sql
 // ─────────────────────────────────────────────────────────────────────────────
 const FATTURA = ["documento_id", "numero", "tipo", "stato", "data_emissione", "data_scadenza", "totale_documento",
   "totale_da_pagare", "importo_pagato", "residuo", "order_id", "anagrafica_id"] as const;

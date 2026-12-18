@@ -12,11 +12,16 @@ const TABLES: Record<string, string> = {
   sal_subappaltatore: "sal_subappaltatori", costo_aziendale: "company_costs", salesperson: "salespeople",
   external_team: "external_teams", piano_manutenzione: "piani_manutenzione",
   // 18/12/2026: le scadenze di incasso e pagamento (segnale «incasso scaduto»).
-  scadenza: "scadenze",
+  scadenza: "scadenze", documento_fiscale: "documenti_fiscali",
+  // Operativo: mezzo, rapportino di cantiere, richiesta di ferie/permesso, verbale di collaudo.
+  // («rapportino» da solo resta quello di intervento dell'assistenza.)
+  mezzo: "mezzi", rapportino_campo: "campo_rapportini", richiesta_ferie: "hr_richieste", verbale_collaudo: "order_acceptance_reports",
   // 07/12/2026: the real table is warehouse_movements (with the wrong name every load was discarded).
   warehouse:"warehouse_stock",stock_movement:"warehouse_movements",
   quote_sr:"sr_progetti",quote_fv:"fv_progetti",quote_bgn:"bgn_progetti",quote_rst:"rst_progetti",quote_tet:"tet_progetti",quote_clm:"clm_progetti",quote_idr:"idr_progetti",quote_ele:"ele_progetti",quote_pav:"pav_progetti",quote_pis:"pis_progetti",
 };
+
+const CHIAVE_NELL_EVENTO: Record<string, string> = { rapportino_campo: "rapportino_id", richiesta_ferie: "richiesta_id", verbale_collaudo: "verbale_id", documento_fiscale: "documento_id" };
 
 /** Oggetti che nascono dentro una commessa: dall'ordine si prende il più recente. */
 const LEGATI_ALLA_COMMESSA = new Set([
@@ -153,7 +158,8 @@ export async function resolveAutomationRecord(db: any, target: string, entityId:
     if (target === "invoice") return byId("invoice", sourceRecord.invoice_id);
     return resolveAutomationRecord(db, target, sourceRecord.invoice_id, companyId, { entity_type: "invoice" });
   }
-  const eventLinkedId = queue?.context_json?.payload?.[`${target}_id`];
+  // Gli eventi operativi chiamano la chiave col nome corto (rapportino_id, richiesta_id, verbale_id).
+  const eventLinkedId = queue?.context_json?.payload?.[CHIAVE_NELL_EVENTO[target] ?? `${target}_id`];
   if (eventLinkedId && target !== "contact") return byId(target, eventLinkedId);
   if (target === "contact") {
     if (sourceRecord.contact_id) return byId("contact", sourceRecord.contact_id);

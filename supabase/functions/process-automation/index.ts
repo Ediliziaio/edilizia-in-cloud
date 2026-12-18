@@ -20,7 +20,7 @@ import { solariaWaitTimeoutDays, isSolariaCompat, solariaTimeoutValid, solariaRe
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../_shared/frenoInvii.ts";
 import {
   allungaCatena, canaleVersoPersona, catenaBloccata, catenaDi, consensoMancante, inviiAllaPersona, leggiPiano,
-  incassoDaFermare, MOTIVO_INCASSO_SALDATO, MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
+  chiaviDebito, debitoGiaSegnalato, incassoDaFermare, MOTIVO_INCASSO_SALDATO, saltaSeSenzaContatto, MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
   saltaPerImportazione, tettoPersona, valutaTetto, vieneDaImportazione,
 } from "../_shared/automationGuards.ts";
 import { calcolaConteggi } from "../_shared/automationConteggi.ts";
@@ -402,6 +402,25 @@ async function handleTrigger(supabase: any, body: any) {
     incasso_scaduto: "receivable_overdue",
     controllo_acquisti_eccezione: "operations_exception_opened",
     controllo_acquisti_risolto: "operations_exception_closed",
+    // Seconda parte dei moduli economici: fatture, banca, solleciti, rate, varianti, ordini ai fornitori.
+    fattura_nativa_emessa: "fiscal_document_issued",
+    fattura_nativa_incassata: "fiscal_document_paid",
+    fattura_nativa_incasso_parziale: "fiscal_document_partially_paid",
+    fattura_nativa_scartata: "fiscal_document_rejected",
+    fattura_nativa_scaduta: "fiscal_document_overdue",
+    banca_saldo_sotto_soglia: "bank_balance_below",
+    banca_uscita_importante: "bank_large_debit",
+    banca_movimenti_non_riconciliati: "bank_unreconciled_transactions",
+    banca_collegamento_in_scadenza: "bank_connection_expiring",
+    sollecito_passo_dovuto: "dunning_step_due",
+    sollecito_da_fermare: "dunning_stopped",
+    rata_incassata: "order_installment_paid",
+    rata_non_fatturata: "order_installment_not_invoiced",
+    variante_approvata: "change_order_approved",
+    variante_rifiutata: "change_order_rejected",
+    tesoreria_esito_deciso: "treasury_outcome_decided",
+    ordine_fornitore_senza_conferma: "purchase_order_unconfirmed",
+    ordine_fornitore_in_ritardo: "purchase_order_late",
     // Eventi già emessi (registro chiamate, agente vocale) rimasti senza voce di catalogo.
     chiamata_registrata: "call_registered",
     conversazione_ai_terminata: "ai_conversation_ended",
@@ -504,6 +523,17 @@ async function handleTrigger(supabase: any, body: any) {
     break;
     }
     if (!matchingTrigger) continue;
+    // Stesso debito, due segnali (18/12/2026): «fattura scaduta» e «incasso scaduto» parlano dello
+    // stesso cliente. Se questa automazione è già partita per quel debito con l'ALTRO segnale negli
+    // ultimi giorni, non riparte: niente doppio sollecito.
+    const debito = chiaviDebito(String(canonicalEvent), String(entity_id), enrichedPayload);
+    if (debito.length) {
+      const { data: partenze } = await supabase.from("automation_execution_log").select("input_json")
+        .eq("flow_id", flow.id).eq("company_id", company_id).eq("node_type", "trigger").eq("status", "success")
+        .gte("created_at", new Date(Date.now() - 3 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(200);
+      if (debitoGiaSegnalato(String(canonicalEvent), debito, partenze ?? [])) continue;
+      enrichedPayload = { ...enrichedPayload, _debito: debito };
+    }
     // La catena viaggia con l'iscrizione (copia: il contenuto dell'evento è comune agli altri flussi).
     enrichedPayload = { ...enrichedPayload, _catena: allungaCatena(enrichedPayload, flow.id) };
 
@@ -1120,6 +1150,10 @@ async function processQueue(supabase: any) {
         result = protezioneEsito ? protezioneEsito : policyDecision.allowed
           ? await executeNode(supabase, node, item)
           : { success: false, operationsPolicyBlocked: true, error: policyDecision.reason };
+        // Passo verso il cliente senza destinatario (es. appuntamento senza contatto, commessa senza
+        // cliente collegato): si salta e si va avanti, con il motivo scritto nel registro.
+        result = await saltaSeSenzaContatto(result, item.entity_type, node.config_json,
+          () => resolveAutomationRecord(supabase, "contact", item.entity_id, item.company_id, item));
       } catch (error) {
         if (!approvalToken) throw error;
         result = { success: false, error: error instanceof Error ? error.message : String(error) };

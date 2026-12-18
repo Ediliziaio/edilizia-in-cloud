@@ -145,6 +145,63 @@ export function consensoMancante(nodeConfig: Record<string, unknown> | null | un
   return passoChiedeConsenso(nodeConfig) && contatto?.marketing_consent !== true;
 }
 
+// ── Stesso debito, due segnali ──
+// «Fattura scaduta» (vecchia e nativa) e «incasso scaduto» possono riguardare lo stesso cliente e
+// la stessa fattura. Dentro la stessa automazione ne passa uno solo per debito ogni tre giorni.
+const EVENTI_DEBITO = new Set(["invoice_overdue", "fiscal_document_overdue", "receivable_overdue", "PLATFORM_INVOICE_OVERDUE"]);
+
+/** Le chiavi con cui riconoscere lo stesso debito da segnali diversi (fattura, documento, cliente). */
+export function chiaviDebito(evento: string, entityId: string, payload: Record<string, unknown> | null | undefined): string[] {
+  if (!EVENTI_DEBITO.has(evento)) return [];
+  const p = payload ?? {};
+  const chiavi: string[] = [];
+  const metti = (tipo: string, v: unknown) => { if (typeof v === "string" && v) chiavi.push(`${tipo}:${v}`); };
+  metti("fattura", p.invoice_id ?? (evento === "invoice_overdue" ? entityId : null));
+  metti("documento", p.documento_id ?? (evento === "fiscal_document_overdue" ? entityId : null));
+  metti("cliente", p.contact_id ?? p.client_id ?? p.anagrafica_id ?? p.customer_id);
+  return [...new Set(chiavi)];
+}
+
+/** Vero se la stessa automazione è già partita per questo debito con un ALTRO segnale. */
+export function debitoGiaSegnalato(evento: string, chiavi: string[], partenze: Array<{ input_json?: Any }>): boolean {
+  if (!chiavi.length) return false;
+  return partenze.some((riga) => {
+    const input = riga?.input_json ?? {};
+    const altroEvento = String(input.trigger_event ?? "");
+    if (!altroEvento || altroEvento === evento || !EVENTI_DEBITO.has(altroEvento)) return false;
+    const sue = input.payload?._debito ?? input._debito;
+    return Array.isArray(sue) && sue.some((k) => chiavi.includes(k));
+  });
+}
+
+// ── Passo verso il cliente senza destinatario ──
+// Le frasi esatte con cui i passi di invio dicono «non so a chi scrivere» (un test controlla che
+// esistano ancora nel motore: se cambiano lì, vanno cambiate qui).
+export const ERRORI_SENZA_CONTATTO = [
+  "Contatto non trovato per questa azienda", "Contatto senza numero di telefono", "Contact has no email address",
+  "Il cliente della commessa non ha un indirizzo email", "Nessun indirizzo email a cui scrivere",
+];
+
+/** Vero se l'esito è un invio alla persona fallito per mancanza di destinatario: solo allora serve cercare il contatto. */
+export function forseSenzaContatto(esito: Any, entityType: unknown, nodeConfig: Record<string, unknown> | null | undefined): boolean {
+  if (!esito || esito.success !== false || esito.defer || esito.fermaIscrizione) return false;
+  if (String(entityType ?? "contact") === "contact" || !canaleVersoPersona(nodeConfig)) return false;
+  return ERRORI_SENZA_CONTATTO.includes(String(esito.error ?? ""));
+}
+
+/**
+ * Un invio alla persona che fallisce solo perché l'elemento non ha un contatto (appuntamento
+ * senza contatto, commessa senza cliente) non è un guasto: si salta e l'automazione prosegue.
+ * Se il contatto c'è ma gli manca il telefono o l'email, resta un errore: l'ufficio lo deve vedere.
+ */
+export async function saltaSeSenzaContatto(
+  esito: Any, entityType: unknown, nodeConfig: Record<string, unknown> | null | undefined, leggiContatto: () => Promise<unknown>,
+): Promise<Any> {
+  if (!forseSenzaContatto(esito, entityType, nodeConfig)) return esito;
+  try { if (await leggiContatto()) return esito; } catch { return esito; }
+  return { success: true, output: { saltato: "senza_contatto", motivo: "Passo saltato: questo elemento non ha un contatto a cui scrivere." } };
+}
+
 // ── Incasso scaduto: ricontrollo del residuo prima di ogni passo ──
 export const MOTIVO_INCASSO_SALDATO = "L'incasso risulta saldato o annullato: l'automazione si ferma qui.";
 const SCADENZE_CHIUSE = new Set(["pagata", "pagato", "paid", "incassata", "incassato", "saldata", "annullata", "annullato", "cancelled", "stornata"]);

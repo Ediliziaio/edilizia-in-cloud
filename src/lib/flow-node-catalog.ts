@@ -3,6 +3,7 @@
 // Self-contained — no dependency on automationBuilder.ts
 // OUTPUT VARIABLES ALIGNED TO REAL DB COLUMN NAMES
 import { OPZIONI_SITUAZIONE } from "../../supabase/functions/_shared/automationSituazioni";
+import { VOCI_ECONOMIA } from "./automations/economiaVociCatalogo";
 import { emailContentEmpty, normalizeAutomationEmailConfig } from "../../supabase/functions/_shared/automationEmail";
 
 // ─── Tipi base ──────────────────────────────────────────────────────────────
@@ -95,6 +96,10 @@ export interface TriggerDefinition {
     | 'PLATFORM_INVOICE_OVERDUE';
   outputVariables: VariableDefinition[];
   configSchema: ConfigFieldSchema[];
+  /** L'evento non è ancora emesso dal database: la voce non si offre nell'editor, il motore la conosce già. */
+  inArrivo?: boolean;
+  /** Parte a ogni evento, anche se per lo stesso elemento (commessa, azienda) è già partita e finita. */
+  perEvento?: boolean;
 }
 
 export interface ActionDefinition {
@@ -1247,7 +1252,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
   },
   {
-    id: 'documento_azienda_in_scadenza',
+    id: 'documento_azienda_in_scadenza', perEvento: true,
     label: "Documento dell'azienda in scadenza",
     description: "Scatta quando un documento dell'azienda (certificazione, polizza, iscrizione…) sta per scadere o è scaduto — emesso dal controllo scadenze giornaliero, una volta per documento",
     icon: 'FileWarning',
@@ -1275,7 +1280,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
   },
   {
-    id: 'scadenza_sicurezza',
+    id: 'scadenza_sicurezza', perEvento: true,
     label: 'Scadenza della sicurezza di cantiere',
     description: 'Scatta quando un documento o un adempimento della sicurezza (POS, DURC di una ditta, formazione, verifiche…) sta per scadere o è scaduto — emesso dal controllo scadenze giornaliero, una volta per scadenza',
     icon: 'AlertTriangle',
@@ -1551,187 +1556,9 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
 
   // ═══ SCHEDULATI / MANUALI ═══
-  // ── Moduli economici (18/12/2026): margini, costi, SAL, incassi, controllo acquisti ──
-  {
-    id: 'commessa_margine_sotto_soglia',
-    label: 'Il margine di una commessa peggiora',
-    description: 'Scatta quando il semaforo del margine passa da verde a giallo o rosso, o da giallo a rosso',
-    icon: 'TrendingDown',
-    categoria: 'ordini',
-    dbEvent: 'order_margin_alert',
-    outputVariables: [
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'order_code', label: 'Codice commessa', type: 'string' },
-      { id: 'margine', label: 'Margine (€)', type: 'number' },
-      { id: 'margine_perc', label: 'Margine (%)', type: 'number' },
-      { id: 'soglia_perc', label: 'Soglia del margine (%)', type: 'number' },
-      { id: 'semaforo', label: 'Semaforo adesso', type: 'string' },
-      { id: 'semaforo_prima', label: 'Semaforo prima', type: 'string' },
-      { id: 'causa', label: 'Cosa pesa di più', type: 'string' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'commessa_margine_in_calo',
-    label: 'Il margine di una commessa scende di 5 punti',
-    description: 'Scatta quando il margine perde 5 punti (o multipli) rispetto al valore più alto che aveva raggiunto',
-    icon: 'TrendingDown',
-    categoria: 'ordini',
-    dbEvent: 'order_margin_drop',
-    outputVariables: [
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'order_code', label: 'Codice commessa', type: 'string' },
-      { id: 'margine_perc', label: 'Margine (%)', type: 'number' },
-      { id: 'picco_perc', label: 'Margine più alto raggiunto (%)', type: 'number' },
-      { id: 'punti_persi', label: 'Punti di margine persi', type: 'number' },
-      { id: 'causa', label: 'Cosa pesa di più', type: 'string' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'commessa_budget_soglia',
-    label: 'I costi di una commessa raggiungono una soglia',
-    description: 'Scatta quando i costi sostenuti arrivano al 50, 75, 90 o 100% del costo previsto',
-    icon: 'Gauge',
-    categoria: 'ordini',
-    dbEvent: 'order_budget_threshold',
-    outputVariables: [
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'order_code', label: 'Codice commessa', type: 'string' },
-      { id: 'soglia', label: 'Soglia raggiunta (%)', type: 'number' },
-      { id: 'consumo_perc', label: 'Costo previsto già speso (%)', type: 'number' },
-      { id: 'costo_sostenuto', label: 'Costi sostenuti (€)', type: 'number' },
-      { id: 'costo_previsto', label: 'Costo previsto (€)', type: 'number' },
-      { id: 'avanzamento_perc', label: 'Avanzamento dei lavori (%)', type: 'number' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'commessa_costi_avanti_ai_lavori',
-    label: 'I costi corrono più dei lavori',
-    description: 'Scatta quando la parte di costo previsto già spesa supera l\'avanzamento dei lavori di almeno 15 punti',
-    icon: 'Gauge',
-    categoria: 'ordini',
-    dbEvent: 'order_cost_ahead_of_progress',
-    outputVariables: [
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'order_code', label: 'Codice commessa', type: 'string' },
-      { id: 'consumo_perc', label: 'Costo previsto già speso (%)', type: 'number' },
-      { id: 'avanzamento_perc', label: 'Avanzamento dei lavori (%)', type: 'number' },
-      { id: 'divario_punti', label: 'Punti di distanza fra costi e lavori', type: 'number' },
-      { id: 'costo_sostenuto', label: 'Costi sostenuti (€)', type: 'number' },
-      { id: 'costo_previsto', label: 'Costo previsto (€)', type: 'number' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'sal_non_fatturato',
-    label: 'Un SAL approvato non è ancora fatturato',
-    description: 'Scatta quando un SAL approvato o firmato resta senza fattura dopo 1, 7, 15 e 30 giorni',
-    icon: 'FileWarning',
-    categoria: 'fatturazione',
-    dbEvent: 'sal_not_invoiced',
-    outputVariables: [
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'order_code', label: 'Codice commessa', type: 'string' },
-      { id: 'sal_id', label: 'SAL (codice interno)', type: 'uuid' },
-      { id: 'numero_sal', label: 'Numero del SAL', type: 'string' },
-      { id: 'importo', label: 'Importo (€)', type: 'number' },
-      { id: 'stato', label: 'Stato', type: 'string' },
-      { id: 'dal', label: 'Da quando', type: 'date' },
-      { id: 'giorni', label: 'Giorni passati', type: 'number' },
-      { id: 'gradino', label: 'Gradino dei giorni', type: 'number' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'costi_non_attribuiti',
-    label: 'Ci sono costi non ancora attribuiti',
-    description: 'Una volta a settimana, solo se ci sono fatture dei fornitori ferme, persone senza costo orario o materiali usciti senza costo',
-    icon: 'ListChecks',
-    categoria: 'fatturazione',
-    dbEvent: 'unassigned_costs_digest',
-    outputVariables: [
-      { id: 'fatture_fornitori_ferme', label: 'Fatture dei fornitori ferme', type: 'number' },
-      { id: 'fatture_fornitori_importo', label: 'Importo delle fatture ferme (€)', type: 'number' },
-      { id: 'persone_senza_costo_orario', label: 'Persone senza costo orario', type: 'number' },
-      { id: 'commesse_con_materiali_senza_costo', label: 'Commesse con materiali senza costo', type: 'number' },
-      { id: 'movimenti_senza_costo', label: 'Uscite di materiale senza costo', type: 'number' },
-      { id: 'settimana', label: 'Settimana', type: 'string' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'incasso_scaduto',
-    label: 'Un incasso è scaduto',
-    description: 'Scatta quando un incasso ancora aperto supera 1, 7, 15, 30 e 60 giorni dalla data prevista. Prima di ogni passo l\'automazione ricontrolla: se nel frattempo è stato pagato, si ferma',
-    icon: 'AlarmClock',
-    categoria: 'fatturazione',
-    dbEvent: 'receivable_overdue',
-    outputVariables: [
-      { id: 'scadenza_id', label: 'Scadenza (codice interno)', type: 'uuid' },
-      { id: 'descrizione', label: 'Descrizione', type: 'string' },
-      { id: 'due_date', label: 'Data prevista', type: 'date' },
-      { id: 'importo', label: 'Importo (€)', type: 'number' },
-      { id: 'incassato', label: 'Già incassato (€)', type: 'number' },
-      { id: 'residuo', label: 'Ancora da incassare (€)', type: 'number' },
-      { id: 'giorni_scaduta', label: 'Giorni di ritardo', type: 'number' },
-      { id: 'gradino', label: 'Gradino dei giorni', type: 'number' },
-      { id: 'rata_numero', label: 'Numero della rata', type: 'number' },
-      { id: 'invoice_id', label: 'Fattura (codice interno)', type: 'uuid' },
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'contact_id', label: 'Contatto (codice interno)', type: 'uuid' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'controllo_acquisti_eccezione',
-    label: 'Il controllo acquisti segnala un problema',
-    description: 'Scatta quando una fattura del fornitore non torna con bolla e ordine, mancano bolle, o un materiale rischia di arrivare tardi',
-    icon: 'AlertTriangle',
-    categoria: 'ordini',
-    dbEvent: 'operations_exception_opened',
-    outputVariables: [
-      { id: 'eccezione_id', label: 'Segnalazione (codice interno)', type: 'uuid' },
-      { id: 'tipo', label: 'Tipo di problema', type: 'string' },
-      { id: 'origine_id', label: 'Documento di origine (codice interno)', type: 'uuid' },
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'titolo', label: 'Titolo', type: 'string' },
-      { id: 'scadenza', label: 'Da risolvere entro', type: 'date' },
-      { id: 'responsabile_id', label: 'Responsabile (codice interno)', type: 'uuid' },
-      { id: 'problemi', label: 'Problemi trovati', type: 'string' },
-      { id: 'motivo', label: 'Motivo', type: 'string' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
-  {
-    id: 'controllo_acquisti_risolto',
-    label: 'Un problema del controllo acquisti è stato risolto',
-    description: 'Scatta quando il problema segnalato viene chiuso',
-    icon: 'CheckCircle',
-    categoria: 'ordini',
-    dbEvent: 'operations_exception_closed',
-    outputVariables: [
-      { id: 'eccezione_id', label: 'Segnalazione (codice interno)', type: 'uuid' },
-      { id: 'tipo', label: 'Tipo di problema', type: 'string' },
-      { id: 'origine_id', label: 'Documento di origine (codice interno)', type: 'uuid' },
-      { id: 'order_id', label: 'Commessa (codice interno)', type: 'uuid' },
-      { id: 'titolo', label: 'Titolo', type: 'string' },
-      { id: 'scadenza', label: 'Da risolvere entro', type: 'date' },
-      { id: 'responsabile_id', label: 'Responsabile (codice interno)', type: 'uuid' },
-      { id: 'problemi', label: 'Problemi trovati', type: 'string' },
-    ],
-    // Segnale dei moduli economici: lo emette il database (bozza non ancora applicata).
-    configSchema: [],
-  },
+  // ── Moduli economici (18/12/2026): 27 segnali, costruiti da automations/economiaCatalog.ts. Spenti
+  //    nell'editor finché le bozze del database non sono applicate (vedi economiaVociCatalogo.ts). ──
+  ...VOCI_ECONOMIA,
   {
     id: 'situazione_che_dura',
     label: 'Una situazione che dura da troppo',
@@ -2724,7 +2551,8 @@ export const TRIGGER_MAP: Record<string, TriggerDefinition> =
 export const ACTION_MAP: Record<string, ActionDefinition> =
   Object.fromEntries(ACTION_CATALOG.map(a => [a.id, a]));
 
-export const TRIGGERS_BY_CATEGORY = TRIGGER_CATALOG.reduce((acc, t) => {
+// Le voci «in arrivo» non compaiono fra quelle da scegliere.
+export const TRIGGERS_BY_CATEGORY = TRIGGER_CATALOG.filter((t) => !t.inArrivo).reduce((acc, t) => {
   if (!acc[t.categoria]) acc[t.categoria] = [];
   acc[t.categoria].push(t);
   return acc;
@@ -2857,6 +2685,8 @@ export function seedConfigDefaults(itemId: string): Record<string, unknown> {
   for (const f of item?.configSchema ?? []) {
     if (f.defaultValue !== undefined) out[f.id] = f.defaultValue;
   }
+  // Rientro per evento: il motore e il database leggono già `allow_re_enrollment` sul nodo di partenza.
+  if (TRIGGER_MAP[itemId]?.perEvento) out.allow_re_enrollment = true;
   return out;
 }
 

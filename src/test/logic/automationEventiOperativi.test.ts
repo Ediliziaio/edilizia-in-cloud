@@ -5,7 +5,7 @@
  *  - ciò che è GIÀ nel codice (scadenze di azienda e sicurezza, filtro ferie senza
  *    malattia, filtro «prima era» sui ticket);
  *  - ciò che aspetta la migrazione in bozza: le voci stanno in
- *    docs/automazioni/bozze-migrazioni e qui si controlla che bozza SQL, mappa e
+ *    docs/automazioni/bozze-database e qui si controlla che bozza SQL, mappa e
  *    voci di catalogo si incastrino, così il giorno che si accendono non manca un pezzo.
  */
 import { describe, it, expect } from "vitest";
@@ -112,12 +112,12 @@ describe("ticket e opportunità (correzioni del 18/12)", () => {
   });
 });
 
-const PACCO = "docs/automazioni/bozze-migrazioni/voci-catalogo-dopo-migrazione.ts";
-const BOZZA = "docs/automazioni/bozze-migrazioni/20291219100000_automazioni_eventi_operativi.sql";
+const PACCO = "docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione.ts";
+const BOZZA = "docs/automazioni/bozze-database/20291219100000_automazioni_eventi_operativi.sql";
 
 describe.skipIf(!existsSync(join(ROOT, PACCO)))("voci in attesa della migrazione", async () => {
   const { VOCI_DOPO_MIGRAZIONE, MAPPA_DOPO_MIGRAZIONE } = existsSync(join(ROOT, PACCO))
-    ? await import("../../../docs/automazioni/bozze-migrazioni/voci-catalogo-dopo-migrazione")
+    ? await import("../../../docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione")
     : { VOCI_DOPO_MIGRAZIONE: [], MAPPA_DOPO_MIGRAZIONE: {} as Record<string, string> };
   const sql = existsSync(join(ROOT, BOZZA)) ? leggi(BOZZA) : "";
   const edge = leggi("supabase/functions/hr-check-scadenze/index.ts");

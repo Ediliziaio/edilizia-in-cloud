@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Simulazione locale della seconda bozza:
-// supabase/migrations-pending/automazioni_economia_p1b_fatture_banca_solleciti.sql
+// docs/automazioni/bozze-database/automazioni_economia_p1b_fatture_banca_solleciti.sql
 // (caricata dopo la prima). Database vero (PGlite), tabelle ridotte all'osso: nessun database
 // remoto, nessun invio. Fatture native, regole banca, scala dei solleciti, rate, varianti,
 // esiti di tesoreria, ordini al fornitore, e il limite di data sui due controlli periodici.
@@ -11,8 +11,8 @@ import {
   ECONOMIA_DATI_MANCANTI, ECONOMIA_TRIGGERS, ECONOMIA_TRIGGERS_B, ECONOMIA_TRIGGER_EVENT_MAP_B, passoSollecitoDovuto,
 } from "@/lib/automations/economiaCatalog";
 
-const PRIMA = "supabase/migrations-pending/automazioni_economia_p1_eventi.sql";
-const BOZZA = "supabase/migrations-pending/automazioni_economia_p1b_fatture_banca_solleciti.sql";
+const PRIMA = "docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql";
+const BOZZA = "docs/automazioni/bozze-database/automazioni_economia_p1b_fatture_banca_solleciti.sql";
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZ, MUTA] = [1, 2].map(id);
 const OGGI = "2026-12-18";
