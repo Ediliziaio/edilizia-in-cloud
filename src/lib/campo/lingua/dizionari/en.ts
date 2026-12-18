@@ -74633,5 +74633,11 @@ const dizionario: Dizionario = {
   "{n} a misura": "{n} measured",
   "il resto sul saldo": "the remainder on the balance",
   "Piano completo": "Plan complete",
+  // Fatture: periodo fra i filtri, numeri che seguono l'elenco, «Controlla le rate» (18/12/2026).
+  "con i filtri": "with filters",
+  "Togli il periodo": "Clear period",
+  "Controlla le rate": "Check instalments",
+  "Apri la fattura e correggi le rate: poi si può pagare.": "Open the invoice and fix the instalments: then it can be paid.",
+  "La somma delle rate non corrisponde al totale della fattura.": "The sum of the instalments does not match the invoice total.",
 };
 export default dizionario;

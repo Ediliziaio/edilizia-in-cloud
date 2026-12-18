@@ -74633,5 +74633,11 @@ const dizionario: Dizionario = {
   "{n} a misura": "{n} nach Aufmaß",
   "il resto sul saldo": "der Rest auf die Restzahlung",
   "Piano completo": "Plan vollständig",
+  // Fatture: periodo fra i filtri, numeri che seguono l'elenco, «Controlla le rate» (18/12/2026).
+  "con i filtri": "mit Filtern",
+  "Togli il periodo": "Zeitraum entfernen",
+  "Controlla le rate": "Raten prüfen",
+  "Apri la fattura e correggi le rate: poi si può pagare.": "Rechnung öffnen und Raten korrigieren: danach kann bezahlt werden.",
+  "La somma delle rate non corrisponde al totale della fattura.": "Die Summe der Raten stimmt nicht mit dem Rechnungsbetrag überein.",
 };
 export default dizionario;

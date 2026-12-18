@@ -74633,5 +74633,11 @@ const dizionario: Dizionario = {
   "{n} a misura": "{n} بالقياس",
   "il resto sul saldo": "الباقي على القسط الأخير",
   "Piano completo": "الخطة كاملة",
+  // Fatture: periodo fra i filtri, numeri che seguono l'elenco, «Controlla le rate» (18/12/2026).
+  "con i filtri": "مع الفلاتر",
+  "Togli il periodo": "إزالة الفترة",
+  "Controlla le rate": "راجع الأقساط",
+  "Apri la fattura e correggi le rate: poi si può pagare.": "افتح الفاتورة وصحّح الأقساط: بعدها يمكن الدفع.",
+  "La somma delle rate non corrisponde al totale della fattura.": "مجموع الأقساط لا يطابق إجمالي الفاتورة.",
 };
 export default dizionario;
