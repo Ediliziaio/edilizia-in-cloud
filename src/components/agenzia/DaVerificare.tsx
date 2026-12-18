@@ -1,6 +1,7 @@
 /** «Da verificare oggi»: le tre priorità per esteso, le altre a richiesta. */
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { Segnalazione } from "@/lib/agenzia/segnalazioni";
 import { cn } from "@/lib/utils";
 import { AVVISO, GRAVE, Riquadro, Vuoto } from "./comuni";
@@ -49,6 +50,7 @@ export function DaVerificare({ voci, apri, seguito, destra, nota }: {
           </button>
         )}
       </>}
+      <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground sm:px-4"><Link to="/agenzia/regole" className="underline-offset-2 hover:underline max-lg:inline-flex max-lg:min-h-9 max-lg:items-center">Come si decide cosa segnalare: regole e soglie</Link></p>
     </Riquadro>
   );
 }
