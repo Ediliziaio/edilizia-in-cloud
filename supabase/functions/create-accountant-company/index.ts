@@ -1,3 +1,4 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { gestisci } from "./creaAzienda.ts";
@@ -16,7 +17,12 @@ Deno.serve(async (req) => {
     const { userId, supabaseAdmin: admin } = await requireAuth(req, corsH);
     const body = await req.json().catch(() => ({}));
     const origine = Deno.env.get("SITE_URL") || "https://app.ediliziaincloud.com";
-    const r = await gestisci(admin, userId, body ?? {}, origine);
+    // La richiesta di collegamento passa dalla RPC col token di chi chiama: stessi controlli e stesso tetto della pagina.
+    const utente = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const r = await gestisci(admin, userId, body ?? {}, origine, utente);
     return jsonResponse(r.corpo, r.stato, corsH);
   } catch (e) {
     if (e instanceof Response) return e;

@@ -74433,5 +74433,8 @@ const dizionario: Dizionario = {
   "L'invito non è partito: puoi rifarlo dall'elenco clienti.": "Die Einladung ist nicht rausgegangen: Sie können sie in der Kundenliste erneut senden.",
   "Quell'email appartiene a un'altra azienda: l'invito non è partito.": "Diese E-Mail gehört zu einem anderen Unternehmen: Die Einladung ist nicht rausgegangen.",
   "Senza email del titolare la gestisci solo tu.": "Ohne E-Mail des Inhabers verwalten nur Sie sie.",
+  // Creazione dall'area studio, 18/12/2026.
+  "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Diese E-Mail hat bereits ein Konto: Aus Sicherheitsgründen wurde es ohne Zustimmung nicht mit dem Unternehmen verbunden.",
+  "Scegli il settore dell'azienda": "Branche des Unternehmens wählen",
 };
 export default dizionario;

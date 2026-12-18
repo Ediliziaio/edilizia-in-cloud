@@ -10,6 +10,17 @@
  * - Le fasi (creata, invito consegnato, titolare attivato, delega confermata) si registrano in
  *   `studio_prese_in_carico` (proposta 20291218110000). Finché quella tabella non c'è, la creazione funziona come
  *   prima: la chiave si ritrova nell'audit dello studio.
+ *
+ * ORDINE DI PUBBLICAZIONE: questa funzione va online al primo push, e la proposta SQL no. Per questo ogni lettura e
+ * scrittura su `studio_prese_in_carico` tollera la tabella assente, e la richiesta di collegamento passa dalla RPC
+ * `studio_chiedi_collegamento` (col suo tetto di 20 al giorno): senza la RPC la risposta lo dice e non si crea niente.
+ *
+ * Revisione del 18/12/2026:
+ * - il registro (`accountant_audit_log`) ha le colonne user_id / resource_type / resource_id e company_id obbligatorio:
+ *   prima si scriveva in actor_user_id / entity_*, ogni insert falliva in silenzio e la chiave non si ritrovava mai;
+ * - lo studio arriva nel corpo (`firm_id`) e il server lo verifica: studio attivo, utente titolare o amministratore
+ *   attivo e non bloccato. Senza `firm_id` vale solo se l'utente ha un unico studio che va bene;
+ * - un utente che ha già un account non viene agganciato all'azienda da solo, e il suo nome non si tocca.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,23 +30,43 @@ type Errore = { message?: string; code?: string } | null | undefined;
 export interface Corpo {
   modo?: "crea" | "invito";
   name?: unknown; vat_number?: unknown; fiscal_code?: unknown; admin_email?: unknown;
-  chiave?: unknown; company_id?: unknown;
+  chiave?: unknown; company_id?: unknown; firm_id?: unknown; sector?: unknown;
 }
 export interface Risposta { stato: number; corpo: Record<string, unknown> }
 export type EsitoInvito = "senza_email" | "inviato" | "utente_esistente" | "errore" | "utente_altra_azienda";
 
 const PERMESSI_PIENI = { finance: true, documents: true, management_control: true, jobs: true, requests: true, exports: true, write_actions: true };
+/** I settori che l'app conosce (enum company_sector, src/lib/companyUtils.ts): l'elenco è copiato qui perché la funzione non importa niente. */
+export const SETTORI = ["serramenti", "infissi", "bagni", "tetti", "fotovoltaico", "pittura", "ristrutturazioni", "altro"];
 const errore = (stato: number, messaggio: string, extra: Record<string, unknown> = {}): Risposta => ({ stato, corpo: { success: false, error: messaggio, ...extra } });
 
 export const pulisciPartitaIva = (v: unknown) => String(v ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/^IT/, "");
 const tabellaAssente = (e: Errore) => !!e && (e.code === "42P01" || e.code === "PGRST205" || /does not exist|could not find the table/i.test(e.message ?? ""));
 
-async function studioDi(admin: Admin, userId: string): Promise<string | null> {
-  const { data: mio } = await admin.from("accountant_firms").select("id").eq("owner_user_id", userId).neq("status", "archived").limit(1).maybeSingle();
-  if (mio) return mio.id as string;
-  const { data: m } = await admin.from("accountant_firm_members").select("firm_id")
-    .eq("user_id", userId).eq("status", "active").in("role", ["owner", "admin"]).limit(1).maybeSingle();
-  return (m?.firm_id as string | undefined) ?? null;
+/** Gli studi attivi in cui l'utente (non bloccato) è titolare o amministratore attivo. */
+async function studiAmmessi(admin: Admin, userId: string): Promise<string[]> {
+  const { data: profilo } = await admin.from("profiles").select("is_blocked").eq("id", userId).maybeSingle();
+  if (profilo?.is_blocked) return [];
+  const { data: propri } = await admin.from("accountant_firms").select("id").eq("owner_user_id", userId).eq("status", "active");
+  const { data: membri } = await admin.from("accountant_firm_members").select("firm_id")
+    .eq("user_id", userId).eq("status", "active").in("role", ["owner", "admin"]);
+  const candidati = [...new Set([...(propri ?? []).map((f: { id: string }) => f.id), ...(membri ?? []).map((m: { firm_id: string }) => m.firm_id)])];
+  if (!candidati.length) return [];
+  const { data: attivi } = await admin.from("accountant_firms").select("id").in("id", candidati).eq("status", "active");
+  return (attivi ?? []).map((f: { id: string }) => f.id);
+}
+
+/** Lo studio per cui si lavora: quello del corpo, se ammesso; senza, solo se è l'unico. */
+async function studioDi(admin: Admin, userId: string, richiesto: unknown): Promise<string | null> {
+  const ammessi = await studiAmmessi(admin, userId);
+  if (richiesto) return ammessi.includes(String(richiesto)) ? String(richiesto) : null;
+  return ammessi.length === 1 ? ammessi[0] : null;
+}
+
+/** Una riga del registro con le colonne vere; un errore si scrive nel log invece di sparire. */
+async function registra(admin: Admin, riga: { firm_id: string; company_id: string; user_id: string; action: string; resource_type: string; resource_id?: string | null; metadata: Record<string, unknown> }) {
+  const { error } = await admin.from("accountant_audit_log").insert(riga);
+  if (error) console.error(`create-accountant-company: registro non scritto (${riga.action})`, error.message);
 }
 
 async function delegaAttiva(admin: Admin, firmId: string, companyId: string) {
@@ -53,7 +84,10 @@ async function giaCreata(admin: Admin, firmId: string, chiave: string): Promise<
   return (a?.company_id as string | undefined) ?? null;
 }
 
-/** Invita il titolare e lo lega all'azienda. Non strappa mai un utente che appartiene a un'altra azienda. */
+/**
+ * Invita il titolare e lega all'azienda solo l'utente appena invitato. Chi ha già un account (di un'altra azienda o di
+ * nessuna) non viene agganciato senza il suo consenso: l'esito lo dice e lo studio sceglie un'altra strada.
+ */
 export async function invitaTitolare(admin: Admin, companyId: string, email: string, nome: string, origine: string): Promise<{ esito: EsitoInvito; errore?: string }> {
   if (!email) return { esito: "senza_email" };
   const { data: inv, error: invErr } = await admin.auth.admin.inviteUserByEmail(email, {
@@ -61,19 +95,23 @@ export async function invitaTitolare(admin: Admin, companyId: string, email: str
     redirectTo: `${origine}/reset-password`,
     data: { company_id: companyId, full_name: nome },
   });
-  let utente: string | null = (inv?.user?.id as string | undefined) ?? null;
-  let esito: EsitoInvito = "inviato";
+  const utente: string | null = (inv?.user?.id as string | undefined) ?? null;
   if (invErr || !utente) {
     const { data: prof } = await admin.from("profiles").select("id, company_id").eq("email", email).limit(1).maybeSingle();
     if (prof?.id && prof.company_id && prof.company_id !== companyId) return { esito: "utente_altra_azienda" };
-    if (!prof?.id) return { esito: "errore", errore: String(invErr?.message ?? "Invito non partito").slice(0, 500) };
-    utente = prof.id as string;
-    esito = "utente_esistente";
+    if (prof?.id && prof.company_id === companyId) return { esito: "utente_esistente" };
+    if (prof?.id) return { esito: "utente_esistente", errore: "Ha già un account: non è stato collegato all'azienda senza il suo consenso." };
+    return { esito: "errore", errore: String(invErr?.message ?? "Invito non partito").slice(0, 500) };
   }
-  await admin.from("profiles").upsert({ id: utente, company_id: companyId, email, first_name: nome }, { onConflict: "id" });
+  // L'utente appena invitato: il profilo può averlo già creato il trigger di auth, e allora il nome resta il suo.
+  const { data: prof } = await admin.from("profiles").select("id").eq("id", utente).maybeSingle();
+  const { error: pErr } = prof
+    ? await admin.from("profiles").update({ company_id: companyId }).eq("id", utente)
+    : await admin.from("profiles").insert({ id: utente, company_id: companyId, email, first_name: nome });
+  if (pErr) return { esito: "errore", errore: `Invito partito, profilo non collegato: ${pErr.message}`.slice(0, 500) };
   const { data: ruolo } = await admin.from("user_roles").select("id").eq("user_id", utente).eq("role", "company_admin").maybeSingle();
   if (!ruolo) await admin.from("user_roles").insert({ user_id: utente, role: "company_admin" });
-  return { esito };
+  return { esito: "inviato" };
 }
 
 async function registraInvito(admin: Admin, firmId: string, companyId: string, email: string, r: { esito: EsitoInvito; errore?: string }, nuovoTentativo: boolean) {
@@ -86,11 +124,15 @@ async function registraInvito(admin: Admin, firmId: string, companyId: string, e
   }).eq("firm_id", firmId).eq("company_id", companyId);
 }
 
-export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origine: string): Promise<Risposta> {
+/**
+ * `utente` è il client col token di chi chiama: la richiesta di collegamento passa dalla sua RPC, che applica gli
+ * stessi controlli e lo stesso tetto giornaliero della pagina «Clienti in arrivo».
+ */
+export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origine: string, utente: Admin = admin): Promise<Risposta> {
   const email = corpo.admin_email ? String(corpo.admin_email).trim().toLowerCase() : "";
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return errore(400, "Email del titolare non valida");
-  const firmId = await studioDi(admin, userId);
-  if (!firmId) return errore(403, "Nessuno studio attivo per questo utente (serve ruolo titolare o amministratore).");
+  const firmId = await studioDi(admin, userId, corpo.firm_id);
+  if (!firmId) return errore(403, "Nessuno studio attivo per questo utente (serve ruolo titolare o amministratore in uno studio attivo).");
 
   // ─── Rifare l'invito a un'azienda già creata dallo studio ───
   if (corpo.modo === "invito") {
@@ -113,6 +155,9 @@ export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origi
   const piva = pulisciPartitaIva(corpo.vat_number);
   if (piva && !/^\d{11}$/.test(piva)) return errore(400, "La partita IVA italiana ha 11 cifre");
   const cf = corpo.fiscal_code ? String(corpo.fiscal_code).trim() : null;
+  // Il settore lo sceglie lo studio; prima nasceva sempre «serramenti».
+  const settore = corpo.sector === undefined || corpo.sector === null || corpo.sector === "" ? "serramenti" : String(corpo.sector);
+  if (!SETTORI.includes(settore)) return errore(400, "Settore non valido");
 
   // ─── Stesso tentativo: l'azienda c'è già ───
   if (chiave) {
@@ -139,17 +184,17 @@ export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origi
       for (const c of uguali) {
         if (await delegaAttiva(admin, firmId, c.id)) return errore(409, "Questa impresa è già tra i tuoi clienti.", { codice: "gia_cliente", company_id: c.id });
       }
-      const { error: rErr } = await admin.from("studio_richieste_collegamento").insert({
-        firm_id: firmId, partita_iva: piva, chiesta_da: userId, messaggio: `Lo studio voleva creare «${nome}» con questa partita IVA.`,
+      // Dalla RPC: stessi controlli, stesso tetto di 20 al giorno, stessa risposta della pagina. Niente riga nel registro:
+      // il registro vuole un'azienda dello studio, e la richiesta stessa è la traccia.
+      const { error: rErr } = await utente.rpc("studio_chiedi_collegamento", {
+        p_studio: firmId, p_partita_iva: piva, p_messaggio: `Lo studio voleva creare «${nome}» con questa partita IVA.`,
       });
-      const richiesta = !rErr || rErr.code === "23505";
-      await admin.from("accountant_audit_log").insert({
-        firm_id: firmId, company_id: null, actor_user_id: userId, action: "company_create_vat_in_use", entity_type: "company",
-        metadata: { via: "accountant_portal", richiesta_collegamento: richiesta },
-      });
+      if (rErr?.code === "54000") return errore(429, String(rErr.message), { codice: "troppe_richieste" });
+      const richiesta = !rErr;
+      if (rErr && rErr.code !== "PGRST202" && rErr.code !== "42883") console.error("create-accountant-company: richiesta di collegamento non registrata", rErr.message);
       return errore(409, richiesta
-        ? "Con questa partita IVA non si può creare un'azienda nuova. Se l'impresa usa già Edilizia in Cloud, le abbiamo mandato la richiesta di collegamento: decide il suo amministratore."
-        : "Con questa partita IVA non si può creare un'azienda nuova.", { codice: "partita_iva_in_uso" });
+        ? "Con questa partita IVA non si può creare un'azienda nuova. Abbiamo registrato una richiesta di collegamento: la trovi in «Clienti in arrivo»."
+        : "Con questa partita IVA non si può creare un'azienda nuova. Puoi chiedere il collegamento da «Clienti in arrivo».", { codice: "partita_iva_in_uso" });
     }
   }
 
@@ -158,7 +203,7 @@ export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origi
     .eq("is_active", true).eq("is_full_plan", true).is("produttore_id", null).order("position", { ascending: true }).limit(1).maybeSingle();
   const prova = Number(piano?.trial_days ?? 31);
   const { data: az, error: cErr } = await admin.from("companies").insert({
-    name: nome, email: email || null, vat_number: piva || null, fiscal_code: cf, sector: "serramenti", status: "trial",
+    name: nome, email: email || null, vat_number: piva || null, fiscal_code: cf, sector: settore, status: "trial",
     trial_ends_at: new Date(Date.now() + prova * 86_400_000).toISOString(), subscription_plan_id: piano?.id ?? null, payment_method: "none",
   }).select("id").single();
   if (cErr || !az) return errore(500, `Azienda non creata: ${cErr?.message ?? "errore sconosciuto"}`);
@@ -183,9 +228,9 @@ export async function gestisci(admin: Admin, userId: string, corpo: Corpo, origi
   const r = await invitaTitolare(admin, companyId, email, nome, origine);
   await registraInvito(admin, firmId, companyId, email, r, false);
 
-  await admin.from("accountant_audit_log").insert({
-    firm_id: firmId, company_id: companyId, actor_user_id: userId, action: "company_created", entity_type: "company", entity_id: companyId,
-    metadata: { name: nome, via: "accountant_portal", invited: r.esito === "inviato", invito: r.esito, chiave: chiave || null },
+  await registra(admin, {
+    firm_id: firmId, company_id: companyId, user_id: userId, action: "company_created", resource_type: "company", resource_id: companyId,
+    metadata: { name: nome, via: "accountant_portal", invited: r.esito === "inviato", invito: r.esito, chiave: chiave || null, settore: settore },
   });
   return { stato: 200, corpo: { success: true, company_id: companyId, invito: r.esito, invited: r.esito === "inviato" } };
 }

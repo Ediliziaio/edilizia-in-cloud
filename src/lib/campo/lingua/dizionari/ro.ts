@@ -74735,5 +74735,8 @@ const dizionario: Dizionario = {
   "L'invito non è partito: puoi rifarlo dall'elenco clienti.": "Invitația nu a plecat: o poți retrimite din lista de clienți.",
   "Quell'email appartiene a un'altra azienda: l'invito non è partito.": "Acel email aparține altei firme: invitația nu a plecat.",
   "Senza email del titolare la gestisci solo tu.": "Fără emailul titularului, o gestionezi doar tu.",
+  // Creazione dall'area studio, 18/12/2026.
+  "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Acel email are deja un cont: din motive de siguranță nu a fost legat de firmă fără acordul său.",
+  "Scegli il settore dell'azienda": "Alege sectorul firmei",
 };
 export default dizionario;

@@ -74433,5 +74433,8 @@ const dizionario: Dizionario = {
   "L'invito non è partito: puoi rifarlo dall'elenco clienti.": "L’invitation n’est pas partie : vous pouvez la renvoyer depuis la liste des clients.",
   "Quell'email appartiene a un'altra azienda: l'invito non è partito.": "Cet e-mail appartient à une autre entreprise : l’invitation n’est pas partie.",
   "Senza email del titolare la gestisci solo tu.": "Sans l’e-mail du dirigeant, vous êtes seul à la gérer.",
+  // Creazione dall'area studio, 18/12/2026.
+  "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Cet e-mail a déjà un compte : par sécurité, il n’a pas été lié à l’entreprise sans son accord.",
+  "Scegli il settore dell'azienda": "Choisissez le secteur de l’entreprise",
 };
 export default dizionario;

@@ -74433,5 +74433,8 @@ const dizionario: Dizionario = {
   "L'invito non è partito: puoi rifarlo dall'elenco clienti.": "The invitation didn’t go out: you can resend it from the client list.",
   "Quell'email appartiene a un'altra azienda: l'invito non è partito.": "That email belongs to another company: the invitation didn’t go out.",
   "Senza email del titolare la gestisci solo tu.": "Without the owner’s email, only you manage it.",
+  // Creazione dall'area studio, 18/12/2026.
+  "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "That email already has an account: for safety it was not linked to the company without their consent.",
+  "Scegli il settore dell'azienda": "Choose the company’s sector",
 };
 export default dizionario;

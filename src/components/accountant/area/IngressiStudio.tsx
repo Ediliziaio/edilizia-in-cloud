@@ -25,14 +25,14 @@ const STATO_RICHIESTA: Record<string, { testo: string; tono: string }> = {
   annullata: { testo: "Annullata", tono: "text-muted-foreground" },
 };
 const INVITO: Record<PresaInCarico["invito_esito"], string> = {
-  inviato: "Invito consegnato", utente_esistente: "Titolare già registrato, collegato",
+  inviato: "Invito consegnato", utente_esistente: "Ha già un account: non collegato senza il suo consenso",
   senza_email: "Nessun invito: manca l’email", errore: "Invito non partito", utente_altra_azienda: "Email di un’altra azienda",
 };
 const LIVELLO: Record<string, string> = { operational: "Operativo", approval_required: "Con approvazione", read_only: "Solo lettura" };
 
 /** Le quattro fasi, in ordine: la prima che manca è quella da guardare. */
 function fasiPresa(p: PresaInCarico) {
-  const invitoOk = p.invito_esito === "inviato" || p.invito_esito === "utente_esistente";
+  const invitoOk = p.invito_esito === "inviato";
   return [
     { nome: "Azienda creata", fatto: true, nota: dataBreve(p.creata_il.slice(0, 10)) },
     { nome: "Invito", fatto: invitoOk, nota: INVITO[p.invito_esito] + (p.tentativi > 1 ? ` · ${p.tentativi} tentativi` : "") },
@@ -49,10 +49,10 @@ function RifaiInvito({ presa }: { presa: PresaInCarico }) {
   const manda = async () => {
     setInCorso(true);
     try {
-      const { data, error } = await supabase.functions.invoke("create-accountant-company", { body: { modo: "invito", company_id: presa.company_id, admin_email: email.trim().toLowerCase() } });
+      const { data, error } = await supabase.functions.invoke("create-accountant-company", { body: { modo: "invito", company_id: presa.company_id, admin_email: email.trim().toLowerCase(), firm_id: firm?.id } });
       const r = (error ? await (error as { context?: Response }).context?.json?.().catch((): null => null) : data) as { error?: string; invito?: string } | null;
       if (error || !r || r.error) throw new Error(r?.error ?? "Invito non partito");
-      toast[r.invito === "inviato" || r.invito === "utente_esistente" ? "success" : "warning"](`${presa.azienda}: ${INVITO[r.invito as PresaInCarico["invito_esito"]] ?? r.invito}`);
+      toast[r.invito === "inviato" ? "success" : "warning"](`${presa.azienda}: ${INVITO[r.invito as PresaInCarico["invito_esito"]] ?? r.invito}`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -133,7 +133,7 @@ export function IngressiStudio() {
                     </li>
                   ))}
                 </ol>
-                {titolare && !p.titolare_attivo && p.invito_esito !== "inviato" && p.invito_esito !== "utente_esistente" && <RifaiInvito presa={p} />}
+                {titolare && !p.titolare_attivo && p.invito_esito !== "inviato" && <RifaiInvito presa={p} />}
                 {p.invito_errore && <p className="mt-1 text-xs text-muted-foreground">Motivo: {p.invito_errore}</p>}
               </li>
             ))}

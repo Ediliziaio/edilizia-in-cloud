@@ -222,7 +222,10 @@ export class QueryFinta {
   }
 
   eq(colonna: string, valore: unknown): this {
-    this.condizioni.push((r) => (r[colonna] ?? null) === (valore ?? null) && valore !== null);
+    // «metadata->>chiave»: il campo di una colonna JSON, letto come testo (come in PostgREST).
+    const [col, campo] = colonna.split("->>");
+    const leggi = (r: Riga) => campo === undefined ? r[col] : (() => { const v = (r[col] as Record<string, unknown> | null)?.[campo]; return v === undefined || v === null ? null : String(v); })();
+    this.condizioni.push((r) => (leggi(r) ?? null) === (valore ?? null) && valore !== null);
     return this;
   }
 

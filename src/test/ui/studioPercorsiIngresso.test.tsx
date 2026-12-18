@@ -57,7 +57,7 @@ it("lo studio chiede il collegamento per partita IVA e vede le fasi dell'azienda
   expect(await screen.findByText("Richiesta registrata.")).toBeTruthy();
   finto.invoke.mockResolvedValueOnce({ data: { success: true, invito: "inviato" }, error: null });
   fireEvent.click(screen.getByRole("button", { name: "Rifai l’invito" }));
-  await waitFor(() => expect(finto.invoke).toHaveBeenCalledWith("create-accountant-company", { body: { modo: "invito", company_id: "c1", admin_email: "t@coperture.it" } }));
+  await waitFor(() => expect(finto.invoke).toHaveBeenCalledWith("create-accountant-company", { body: { modo: "invito", company_id: "c1", admin_email: "t@coperture.it", firm_id: "studio" } }));
 });
 
 it("chi non è titolare dello studio vede le richieste ma non chiede né rifà inviti; senza funzioni la sezione non c'è", async () => {
@@ -100,6 +100,8 @@ it("«Crea azienda» ritenta con la stessa chiave e una partita IVA in uso resta
     .mockResolvedValueOnce({ data: null, error: Object.assign(new Error("409"), { context: { json: async () => ({ success: false, codice: "partita_iva_in_uso", error: "Con questa partita IVA non si può creare un'azienda nuova." }) } }) });
   apri(<CreateAziendaDialog open onOpenChange={vi.fn()} firmId="studio" />);
   fireEvent.change(screen.getByLabelText("Nome azienda"), { target: { value: "Rossi" } });
+  expect((screen.getByRole("button", { name: "Crea azienda" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Settore"), { target: { value: "tetti" } });
   fireEvent.click(screen.getByRole("button", { name: "Crea azienda" }));
   await waitFor(() => expect(finto.invoke).toHaveBeenCalledTimes(1));
   fireEvent.click(await screen.findByRole("button", { name: "Crea azienda" }));
@@ -107,4 +109,5 @@ it("«Crea azienda» ritenta con la stessa chiave e una partita IVA in uso resta
   const chiavi = finto.invoke.mock.calls.map((c) => (c[1] as { body: { chiave: string } }).body.chiave);
   expect(chiavi[0]).toMatch(/^[0-9a-f-]{36}$/);
   expect(chiavi[1]).toBe(chiavi[0]);
+  expect(finto.invoke.mock.calls[0][1]).toMatchObject({ body: { firm_id: "studio", sector: "tetti" } });
 });

@@ -74715,5 +74715,8 @@ const dizionario: Dizionario = {
   "L'invito non è partito: puoi rifarlo dall'elenco clienti.": "Ftesa nuk u nis: mund ta ridërgosh nga lista e klientëve.",
   "Quell'email appartiene a un'altra azienda: l'invito non è partito.": "Ai email i përket një kompanie tjetër: ftesa nuk u nis.",
   "Senza email del titolare la gestisci solo tu.": "Pa emailin e pronarit, e menaxhon vetëm ti.",
+  // Creazione dall'area studio, 18/12/2026.
+  "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "Ai email ka tashmë një llogari: për siguri nuk u lidh me kompaninë pa pëlqimin e tij.",
+  "Scegli il settore dell'azienda": "Zgjidh sektorin e kompanisë",
 };
 export default dizionario;

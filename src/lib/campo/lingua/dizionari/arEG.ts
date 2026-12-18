@@ -74433,5 +74433,8 @@ const dizionario: Dizionario = {
   "L'invito non è partito: puoi rifarlo dall'elenco clienti.": "الدعوة مطلعتش: تقدر تعيدها من قايمة العملاء.",
   "Quell'email appartiene a un'altra azienda: l'invito non è partito.": "الإيميل ده تبع شركة تانية: الدعوة مطلعتش.",
   "Senza email del titolare la gestisci solo tu.": "من غير إيميل صاحب الشركة، إنت بس اللي بتديرها.",
+  // Creazione dall'area studio, 18/12/2026.
+  "Quell'email ha già un account: per sicurezza non è stata collegata all'azienda senza il suo consenso.": "الإيميل ده عنده حساب قبل كده: للأمان ما اتربطش بالشركة من غير موافقته.",
+  "Scegli il settore dell'azienda": "اختار قطاع الشركة",
 };
 export default dizionario;
