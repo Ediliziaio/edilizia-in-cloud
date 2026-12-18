@@ -74913,5 +74913,14 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "Folosește PNG, JPG, WEBP, HEIC sau PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} fișiere · PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG, JPG, WEBP, HEIC sau PDF · max 20 MB",
+  "Parete {lettera}": "Peretele {lettera}",
+  "{punto}: stato": "{punto}: stare",
+  "Togli {punto}": "Șterge {punto}",
+  "{punto}: parete": "{punto}: perete",
+  "Da sinistra (cm)": "Din stânga (cm)",
+  "{punto}: distanza dallo spigolo sinistro in cm": "{punto}: distanța de la colțul din stânga, în cm",
+  "{punto}: altezza dal pavimento in cm": "{punto}: înălțimea de la pardoseală, în cm",
+  "Aggiungi un punto": "Adaugă un punct",
+  "Da spostare": "De mutat",
 };
 export default dizionario;

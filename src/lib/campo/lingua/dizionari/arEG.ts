@@ -74611,5 +74611,14 @@ const dizionario: Dizionario = {
   "Usa PNG, JPG, WEBP, HEIC o PDF.": "استخدم PNG أو JPG أو WEBP أو HEIC أو PDF.",
   "{n} file · PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "{n} ملف · PNG، JPG، WEBP، HEIC أو PDF · أقصى 20 MB",
   "· PNG, JPG, WEBP, HEIC o PDF · max 20 MB": "· PNG أو JPG أو WEBP أو HEIC أو PDF · أقصى حد 20 MB",
+  "Parete {lettera}": "الحيطة {lettera}",
+  "{punto}: stato": "{punto}: الحالة",
+  "Togli {punto}": "شيل {punto}",
+  "{punto}: parete": "{punto}: الحيطة",
+  "Da sinistra (cm)": "من الشمال (سم)",
+  "{punto}: distanza dallo spigolo sinistro in cm": "{punto}: المسافة من الركن الشمال بالسنتي",
+  "{punto}: altezza dal pavimento in cm": "{punto}: الارتفاع من الأرضية بالسنتي",
+  "Aggiungi un punto": "ضيف نقطة",
+  "Da spostare": "محتاج يتنقل",
 };
 export default dizionario;

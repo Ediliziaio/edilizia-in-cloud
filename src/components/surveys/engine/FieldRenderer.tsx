@@ -2,7 +2,7 @@
  * FieldRenderer — renderizza UN campo del template basato su field.type
  *
  * Supporta: text, textarea, number, dimension, select, multiselect, boolean,
- * compound_boolean (con nested_fields), date, color, currency.
+ * compound_boolean (con nested_fields), date, color, currency, wall_points (PuntiPareteInput).
  *
  * Gestisce: show_if (visibility), required (validation), width (grid-12), help.
  */
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { PuntiPareteInput } from "./PuntiPareteInput";
 
 export interface FieldRendererProps {
   field: FieldDefinition;
@@ -43,7 +44,11 @@ export function FieldRenderer({ field, value, allValues, onChange, showErrors }:
   const visible = useMemo(() => isVisible(field.show_if, allValues), [field.show_if, allValues]);
   if (!visible) return null;
 
-  const widthClass = field.width ? WIDTH_TO_CLASS[field.width] : "col-span-12";
+  // Sul telefono ogni campo prende la riga; `mobile_width: 6` affianca due misure brevi (es. Parete A | Parete B).
+  const widthClass = cn(
+    field.width ? WIDTH_TO_CLASS[field.width] : "col-span-12",
+    field.mobile_width === 6 && "max-md:col-span-6",
+  );
   // Campo obbligatorio non compilato: vale anche per multiselect con array vuoto
   // (prima un multiselect required senza selezioni NON veniva segnalato).
   const hasError =
@@ -83,6 +88,9 @@ function FieldInput({
       return (
         <Input
           aria-label={etichetta}
+          type={field.input_mode ?? "text"}
+          inputMode={field.input_mode}
+          autoComplete={field.input_mode ? "off" : undefined}
           value={(value as string) ?? ""}
           onChange={(e) => onChange(field.key, e.target.value)}
           placeholder={segnaposto}
@@ -194,7 +202,8 @@ function FieldInput({
         : (Array.isArray(field.default_value) ? field.default_value : []);
       const arr = Array.isArray(arrSource) ? arrSource as string[] : [];
       return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        // Scelte corte (Parete A, Muffa, Scale…): due per riga anche sul telefono, metà dello scorrimento.
+        <div className={cn("grid sm:grid-cols-2 gap-1.5", opts.every((o) => o.label.length <= 14) ? "grid-cols-2" : "grid-cols-1")}>
           {opts.map((o) => {
             const checked = arr.includes(o.value);
             return (
@@ -274,6 +283,9 @@ function FieldInput({
         </div>
       );
     }
+
+    case "wall_points":
+      return <PuntiPareteInput field={field} value={value} onChange={(punti) => onChange(field.key, punti)} />;
 
     case "date":
       return (
