@@ -138,6 +138,25 @@ it("revisione: un solo sollecito per impresa con ciò che si aspetta, segnato qu
   await waitFor(() => expect(chiamate("studio_revisione_sollecitata")).toEqual([{ p_studio: "studio", p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30" }]));
 });
 
+it("revisione: il sollecito parte come messaggio all'impresa, e lo stesso testo non letto non si rimanda", async () => {
+  const attesa: Record<string, unknown> = { company_id: "a", controllo: "f24", stato: "attesa_impresa", assegnato_a: null, motivo: "Manca la delega F24 firmata", verificato_da: null, verificato_il: null, fonti: null, sollecitato_il: null, revisione: 1, aggiornato_da: null, aggiornato_il: null };
+  finto.risposte.studio_revisione_controlli = [attesa];
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  fireEvent.click(await alfa.findByRole("button", { name: "Sollecito all’impresa" }));
+  const testo = (alfa.getByLabelText("Sollecito per Impresa Alfa") as HTMLTextAreaElement).value;
+  fireEvent.click(await alfa.findByRole("button", { name: "Manda all’impresa" }));
+  await waitFor(() => expect(chiamate("studio_revisione_sollecitata")).toHaveLength(1));
+  expect(chiamate("studio_scrivi_messaggio")).toEqual([{ p_studio: "studio", p_azienda: "a", p_testo: testo }]);
+  cleanup();
+  finto.risposte.studio_messaggi_cliente = [{ id: "m9", da_studio: true, autore: "Anna", mio: true, testo, creato_il: "2026-12-10T09:00:00Z", letto_il: null }];
+  apri("/commercialista/chiusure?periodo=2026-11&cliente=a");
+  const ancora = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  fireEvent.click(await ancora.findByRole("button", { name: "Sollecito all’impresa" }));
+  expect(((await ancora.findByRole("button", { name: "Manda all’impresa" })) as HTMLButtonElement).disabled).toBe(true);
+  expect(ancora.getByText("Già mandato il 10/12/2026 e non ancora letto: non lo rimando.")).toBeTruthy();
+});
+
 it("perimetro: il titolare toglie un controllo dall'incarico col motivo, e la revisione lo conta come non applicabile", async () => {
   apri("/commercialista/clienti/a");
   const incarico = within(await screen.findByRole("list", { name: "Controlli dell’incarico" }));

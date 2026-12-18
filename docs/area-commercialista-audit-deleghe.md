@@ -297,6 +297,17 @@ Prima:
   - l'invio reale dell'invito;
   - il pannello dell'impresa nel gestionale.
 
+### Il sollecito parte dentro l'app (18/12)
+
+Prima il sollecito della revisione usciva dall'app solo per copia e incolla, quindi la risposta dell'impresa finiva fuori, nell'email o al telefono.
+- Ora «Manda all'impresa» lo scrive come messaggio. L'impresa lo trova in Impostazioni → Commercialista, la risposta torna nella scheda del cliente e nel cruscotto Oggi («Messaggi dell'impresa»), e il sollecito risulta segnato.
+- Lo stesso testo già mandato e non ancora letto non si rimanda: il pulsante si spegne e la pagina dice quando è partito (master prompt: «evitare duplicati»).
+- «Copia» e «Segna come inviato» restano per chi lo manda per email o al telefono.
+- Senza la proposta `20291218100000` il pulsante non compare.
+- Verificato:
+  - una prova della pagina (`src/test/ui/areaStudioPagine.test.tsx`), che diventa rossa togliendo il blocco del doppione;
+  - anteprima.
+
 **Solo proposto:**
 - la configurazione delle deleghe per area (le sette caselle di `permissions`: oggi il database non le applica, quindi offrirle sarebbe promettere un controllo che non c'è);
 - l'applicazione di `studio_movimenti_da_riconciliare` e di `studio_revisione_mese`, e la scadenza delle deleghe;
