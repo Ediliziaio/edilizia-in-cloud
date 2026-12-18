@@ -16,7 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const CONTENITORI = ["planimetrie", "computi"] as const;
+const CONTENITORI = ["planimetrie", "computi", "stanza-originals"] as const;
 const MASSIMO_MB = 50;
 
 export default function CaricaFile() {

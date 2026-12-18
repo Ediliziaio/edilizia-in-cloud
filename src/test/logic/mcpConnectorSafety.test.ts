@@ -20,7 +20,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "revisioniCantiere.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "clientiTools.ts", "aziendaTools.ts", "renderTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "revisioniCantiere.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -60,7 +60,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       let inserted: any = null, patch: any = null;
       const query: any = {
         eq(k: string, v: unknown) { filters[k] = v; return query; },
-        is() { return query; }, ilike() { return query; }, gte() { return query; }, lt() { return query; },
+        is() { return query; }, ilike() { return query; }, or() { return query; }, gte() { return query; }, lt() { return query; },
         range() { return query; }, in() { return query; }, order() { return query; }, limit() { return query; },
         select() { return query; }, gt() { return query; }, update(v:any) { if(table==="social_posts") patch=v; return query; },
         insert(v: any) { inserted = v; if(table==="tasks")(rows.tasks??=[]).push(v); if(table==="email_outbox")(rows.email_outbox??=[]).push(v); if (table === "api_usage_log") logs.push(v); return query; },
@@ -1193,9 +1193,62 @@ describe("Assistenti personali e modelli", () => {
     expect(s.calls.find(c=>c.name==="mcp_bozza_con_modello")?.args).toMatchObject({p_modello:ENTITY,p_company_id:COMPANY,p_dati:{p_items:[{family_id:ACTOR}]}});
   });
   it("non crea un classico quando è richiesto il fotovoltaico",async()=>{
-    const s=server();
+    // Chi ha il modulo Fotovoltaico (collegamento personale) viene mandato allo strumento giusto.
+    const s=server({staff:{can_edit_preventivi:true,can_view_preventivi:true}});
     expect((await s.call("crea_preventivo",{...input,titolo:"Impianto fotovoltaico"})).body.result.isError).toBe(true);
     expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
+  });
+  it("senza lo strumento fotovoltaico il preventivo FV si fa a voci libere",async()=>{
+    // Una chiave API non può usare crea_preventivo_fotovoltaico: il rimando era un vicolo cieco.
+    const s=server();
+    await s.call("crea_preventivo",{...input,titolo:"Impianto fotovoltaico"});
+    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(true);
+  });
+});
+
+describe("Clienti e render dall'assistente (18/12/2026)", () => {
+  const A="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", B="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const mario=(id:string)=>({id,company_id:COMPANY,first_name:"Mario",last_name:"Rossi",email:null as null,phone:null as null,is_business:false});
+  const testo=(r:{body:{result:{content:{text:string}[]}}})=>r.body.result.content[0].text;
+  it("trova il cliente in anagrafica e scarta chi non è un cliente",async()=>{
+    const s=server();
+    s.rows.profiles=[mario(A),mario(B)];
+    s.rows.user_roles=[{user_id:A,role:"customer"}];
+    const r=await s.call("cerca_clienti",{query:"Mario Rossi"});
+    if(r.body.result.isError) throw new Error(testo(r));
+    expect(r.body.result.isError).toBeFalsy();
+    expect(testo(r)).toContain(A);
+    expect(testo(r)).not.toContain(B);
+  });
+  it("con due clienti omonimi la commessa non parte: chiede quale",async()=>{
+    const s=server();
+    s.rows.profiles=[mario(A),mario(B)];
+    s.rows.user_roles=[{user_id:A,role:"customer"},{user_id:B,role:"customer"}];
+    s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
+    const r=await s.call("crea_commessa",{descrizione:"Rifacimento bagno",cliente:"Mario Rossi",request_id:REQUEST});
+    expect(r.body.result.isError).toBe(true);
+    expect(testo(r)).toContain(A);
+    expect(testo(r)).toContain(B);
+    expect(s.calls.some(c=>c.name==="create_order_atomic")).toBe(false);
+  });
+  it("il render non parte da una chiave e non compare a chi non ha il permesso",async()=>{
+    const chiave=server();
+    const r=await chiave.call("genera_render",{foto:COMPANY+"/1_original.jpg",note:"pareti chiare",confirmed:true,request_id:REQUEST});
+    expect(r.body.result.isError).toBe(true);
+    expect(chiave.calls.some(c=>c.name==="upload")).toBe(false);
+    const dipendente=server({staff:{can_edit_preventivi:true,can_view_preventivi:true}});
+    const nomi=(await dipendente.post({jsonrpc:"2.0",id:1,method:"tools/list"})).body.result.tools.map((t:{name:string})=>t.name);
+    expect(nomi).not.toContain("genera_render");
+    expect(nomi).not.toContain("stato_render");
+  });
+  it("gli errori del database arrivano in italiano, senza nomi interni",()=>{
+    const lib=readFileSync(resolve("supabase/functions/platform-mcp/lib.ts"),"utf8");
+    expect(lib).toContain("export function erroreLeggibile");
+    expect(readFileSync(resolve("supabase/functions/platform-mcp/index.ts"),"utf8")).toContain("friendly ? erroreLeggibile(message)");
+  });
+  it("il super admin lavora sull'azienda richiesta, non sulla propria",()=>{
+    const fonte=readFileSync(resolve("supabase/functions/platform-mcp/aziendaTools.ts"),"utf8");
+    expect(fonte).toContain('"x-azienda-scheda": ctx.aziendaScheda');
   });
 });
 
@@ -1239,7 +1292,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(214); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(218); // +2 clienti, +2 render (18/12/2026); +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);
@@ -1430,6 +1483,15 @@ describe("connector connection labels", () => {
     expect(statoCollegamentoAi("chatgpt", [grant], []).status).toBe("warning");
     expect(statoCollegamentoAi("chatgpt", [{ ...grant, last_used_at: new Date().toISOString() }], []).status).toBe("connected");
     expect(statoCollegamentoAi("chatgpt", [{ ...grant, last_used_at: "2000-01-01" }], []).status).toBe("warning");
+  });
+  it("counts a used Claude key as a working connection and names a never-used one", () => {
+    const chiave = { name: "Assistente AI (operativo)", is_active: true, expires_at: null, last_used_at: null as string | null };
+    const mai = statoCollegamentoAi("claude", [], [chiave]);
+    expect(mai.status).toBe("warning");
+    expect(mai.detail).toContain("Chiave mai usata");
+    expect(statoCollegamentoAi("claude", [], [{ ...chiave, last_used_at: new Date().toISOString() }]).status).toBe("connected");
+    // Le chiavi non contano per ChatGPT, che non sa usarle.
+    expect(statoCollegamentoAi("chatgpt", [], [{ ...chiave, last_used_at: new Date().toISOString() }]).status).toBe("disconnected");
   });
   it("records the application grant after OAuth success and before browser redirect", () => {
     const page = readFileSync(resolve("src/pages/oauth/OAuthConsent.tsx"), "utf8");

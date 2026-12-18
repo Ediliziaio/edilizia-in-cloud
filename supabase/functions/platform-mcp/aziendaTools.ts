@@ -24,6 +24,7 @@ import { type KeyCtx, type ToolDef, ToolError, resolveCompany, PLATFORM_COMPANY_
 import { SILVIO_TOOLS as STRUMENTI_SILVIO } from "../_shared/silvioTools.ts";
 import { planimetriaDaSopralluogo } from "../planimetria-genera/daSopralluogo.ts";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
+import { intestatarioPreventivo } from "./clientiTools.ts";
 
 const URL_BASE = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 // L'app sta sul sottodominio app.: il dominio del sito risponde 404 alle pagine interne.
@@ -60,6 +61,30 @@ export async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Recor
   return dati;
 }
 
+type TipoFile = "planimetria" | "computo" | "foto_render";
+function tipoFile(v: unknown): TipoFile {
+  const t = str(v);
+  return t === "computo" || t === "foto_render" ? t : "planimetria";
+}
+
+/** Dove va un file portato dalla chat e cosa farne dopo: da solo, sullo storage, non compare nell'app. */
+function destinazioneFile(tipo: TipoFile, aziendaId: string, nome: string, estensione: string): { bucket: string; percorso: string; prossimo: string } {
+  const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
+    : tipo === "foto_render" ? ["jpg", "jpeg", "png", "webp"]
+    : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
+  if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
+  if (tipo === "computo") {
+    return { bucket: "computi", percorso: `${aziendaId}/${Date.now()}-${nome}`,
+      prossimo: "Usa importa_computo con questo percorso: da solo il file non compare nell'app." };
+  }
+  if (tipo === "foto_render") {
+    return { bucket: "stanza-originals", percorso: `${aziendaId}/${Date.now()}_original.${estensione === "jpeg" ? "jpg" : estensione}`,
+      prossimo: "Usa genera_render con foto = questo percorso." };
+  }
+  return { bucket: "planimetrie", percorso: `${aziendaId}/assistente/${crypto.randomUUID()}-${nome}`,
+    prossimo: "Usa disegna_planimetria con file = questo percorso: crea la pianta nel modulo Planimetrie e allega il file. Da solo il file non compare nell'app." };
+}
+
 /** Messaggio per chi non ha un token utente in questa chiamata: a livello "proponi" il token
  *  originale non si conserva fino all'esecuzione approvata (sarebbe un segreto in chiaro), quindi
  *  qui l'assenza non vuol dire "stai usando una chiave API" ma "questo strumento non è disponibile
@@ -78,7 +103,11 @@ export function clienteUtente(ctx: KeyCtx): SupabaseClient {
     throw new ToolError(messaggioTokenUtenteMancante(ctx));
   }
   return createClient(URL_BASE, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
-    global: { headers: { Authorization: `Bearer ${ctx.tokenUtente}` } },
+    // «x-azienda-scheda»: l'azienda su cui lavora la chiamata. Senza, un super admin che
+    // lavora su un'azienda cliente restava sulla propria e ogni regola sulle righe lo
+    // respingeva. Il database accetta l'header solo se l'utente può davvero arrivarci
+    // (get_effective_company_id): per chi lavora sulla sua azienda non cambia niente.
+    global: { headers: { Authorization: `Bearer ${ctx.tokenUtente}`, ...(ctx.aziendaScheda ? { "x-azienda-scheda": ctx.aziendaScheda } : {}) } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -261,7 +290,10 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const da = num(args.offset) ?? 0;
       const {data,error} = await q.order("id").range(da,da+49);
       if (error) throw new ToolError(error.message);
-      return {componenti:data, prossimo_offset:data?.length===50 ? da+50 : null};
+      return {componenti:data, prossimo_offset:data?.length===50 ? da+50 : null,
+        ...(!data?.length && da===0 ? {nota: cerca || str(args.categoria)
+          ? "Nessun componente con questi filtri: riprova senza filtri."
+          : "Il catalogo FV dell'azienda è vuoto. Chiedi all'utente marca, modello, potenza e prezzo dei componenti e salvali con crea_componente_fotovoltaico, poi crea il preventivo."} : {})};
     },
   },
   {
@@ -402,7 +434,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "crea_preventivo",
-    description: "Solo offerte classiche. Per i modelli specializzati usa catalogo_modelli_vendita e lo strumento indicato. Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
+    description: "Solo offerte classiche. Per i modelli specializzati usa catalogo_modelli_vendita e lo strumento indicato. Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Le voci possono essere del listino (famiglia_id) oppure LIBERE, con descrizione e prezzo decisi dall'utente. Il preventivo viene collegato al cliente in anagrafica o al contatto del CRM (cercato per email, telefono o nome; creato se manca): non serve crearlo prima. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
     scope: "quotes:write",
     inputSchema: {
       type: "object",
@@ -410,6 +442,8 @@ export const AZIENDA_TOOLS: ToolDef[] = [
         company: { type: "string" },
         modello_id: { type: "string", format: "uuid", description: "ID da modelli_preventivo. Se richiesto non sostituirlo con il predefinito." },
         cliente_nome: { type: "string" }, cliente_email: { type: "string" }, cliente_telefono: { type: "string" },
+        cliente_id: { type: "string", description: "Id del cliente da cerca_clienti (facoltativo)" },
+        contatto_id: { type: "string", description: "Id del contatto CRM da cerca_contatti (facoltativo)" },
         cliente_indirizzo: { type: "string" }, titolo: { type: "string" }, descrizione: { type: "string" },
         tipo_lavoro: { type: "string" }, indirizzo_lavori: { type: "string" },
         validita_giorni: { type: "integer", minimum: 1, maximum: 365 },
@@ -423,8 +457,11 @@ export const AZIENDA_TOOLS: ToolDef[] = [
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
       const voci = (Array.isArray(args.voci) ? args.voci : []) as Record<string, unknown>[];
-      if ([args.tipo_lavoro,args.titolo].some(v=>/\b(?:fotovoltaic[oaie]|fv)\b/i.test(String(v)))) {
-        throw new ToolError("Per il modello Fotovoltaico usa crea_preventivo_fotovoltaico.");
+      // Il rimando al modulo Fotovoltaico vale solo per chi quel modulo lo ha:
+      // un'azienda senza modulo deve poter fare il suo preventivo FV a voci libere.
+      if (ctx.attore?.moduli?.has("modulo_fotovoltaico_attivo")
+        && [args.tipo_lavoro,args.titolo].some(v=>/\b(?:fotovoltaic[oaie]|fv)\b/i.test(String(v)))) {
+        throw new ToolError("Questa azienda ha il modulo Fotovoltaico: usa crea_preventivo_fotovoltaico (catalogo_fotovoltaico per i componenti).");
       }
       if (voci.some(v=>v.famiglia_id) && !ctx.attore?.admin && !ctx.attore?.permessi?.can_view_settings_pricing) {
         throw new ToolError("Non hai accesso al listino.");
@@ -447,7 +484,27 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       });
       if (error) throw new ToolError(error.message === "Quote permission denied" ? "Non hai il permesso di creare preventivi." : error.message);
       const esito = (data ?? {}) as Record<string, unknown>;
-      return { azienda: az.name, ...esito, apri: esito.quote_id ? `${URL_APP}/azienda/marketing/preventivi/${esito.quote_id}` : null };
+      // Il legame col cliente o col contatto: senza, la commessa che nasce dal
+      // preventivo resta senza intestatario. Un legame mancato non butta via la bozza.
+      let intestatario: string | null = null;
+      if (typeof esito.quote_id === "string") {
+        try {
+          const a = await intestatarioPreventivo(admin, az.id, {
+            cliente_id: str(args.cliente_id), contatto_id: str(args.contatto_id),
+            nome: str(args.cliente_nome) ?? "", email: str(args.cliente_email), telefono: str(args.cliente_telefono),
+          });
+          intestatario = a.nota;
+          if (a.customer_id || a.contact_id) {
+            const { error: errLegame } = await admin.from("quotes")
+              .update({ customer_id: a.customer_id, contact_id: a.contact_id } as never)
+              .eq("id", esito.quote_id).eq("company_id", az.id);
+            if (errLegame) intestatario = "Bozza salvata, ma non collegata al cliente: collegala dalla scheda del preventivo.";
+          }
+        } catch (e) {
+          intestatario = `Bozza salvata, ma non collegata: ${e instanceof ToolError ? e.message : "collegala dalla scheda del preventivo."}`;
+        }
+      }
+      return { azienda: az.name, ...esito, ...(intestatario ? { intestatario } : {}), apri: esito.quote_id ? `${URL_APP}/azienda/marketing/preventivi/${esito.quote_id}` : null };
     },
   },
   {
@@ -557,7 +614,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         company: { type: "string" },
-        tipo: { type: "string", enum: ["planimetria", "computo"] },
+        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render" },
         nome_file: { type: "string", description: "Nome del file con estensione, es. pianta.pdf" },
       },
       required: ["tipo", "nome_file"],
@@ -565,19 +622,15 @@ export const AZIENDA_TOOLS: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
-      const tipo = str(args.tipo) === "computo" ? "computo" : "planimetria";
+      const tipo = tipoFile(args.tipo);
       const nome = (str(args.nome_file) ?? "file").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
       const estensione = nome.split(".").pop()?.toLowerCase() ?? "";
-      const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
-        : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
-      if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
-      const bucket = tipo === "computo" ? "computi" : "planimetrie";
-      const percorso = tipo === "computo" ? `${az.id}/${Date.now()}-${nome}` : `${az.id}/assistente/${crypto.randomUUID()}-${nome}`;
+      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione);
       const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(percorso);
       if (error || !data?.token) throw new ToolError(`Link di caricamento non creato: ${error?.message ?? "nessun token"}`);
       const link = `${URL_APP}/carica-file?b=${bucket}&p=${encodeURIComponent(percorso)}&t=${encodeURIComponent(data.token)}&n=${encodeURIComponent(nome)}`;
       return {
-        percorso, bucket, valido_per: "2 ore",
+        percorso, bucket, valido_per: "2 ore", dopo_il_caricamento: prossimo,
         // Claude.ai: il file allegato sta nella sandbox dell'esecuzione del codice; da lì si carica con curl
         // (il dominio di Supabase va tra i domini consentiti dell'esecuzione del codice).
         caricamento_diretto: {
@@ -593,14 +646,14 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   {
     // ChatGPT: con «openai/fileParams» il file allegato in chat arriva come link temporaneo da scaricare.
     name: "carica_file_dalla_chat",
-    description: "Porta in Edilizia in Cloud un file che l'utente ha allegato in questa chat (planimetria o computo). Passa il file nel parametro «file». Poi leggi_file_caricato o importa_computo con il percorso restituito.",
+    description: "Porta in Edilizia in Cloud un file che l'utente ha allegato in questa chat (planimetria, computo o foto per un render). Passa il file nel parametro «file». Poi, col percorso restituito: disegna_planimetria (file=…) per la pianta, importa_computo per il computo, genera_render per la foto; leggi_file_caricato per leggere un PDF.",
     scope: "quotes:write",
     meta: { "openai/fileParams": ["file"] },
     inputSchema: {
       type: "object",
       properties: {
         company: { type: "string" },
-        tipo: { type: "string", enum: ["planimetria", "computo"] },
+        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render" },
         file: {
           type: "object",
           description: "Il file allegato in chat",
@@ -624,12 +677,10 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       if (url.protocol !== "https:" || !/(^|\.)(oaiusercontent\.com|openai\.com|chatgpt\.com)$/i.test(url.hostname)) {
         throw new ToolError("Indirizzo del file non ammesso.");
       }
-      const tipo = str(args.tipo) === "computo" ? "computo" : "planimetria";
+      const tipo = tipoFile(args.tipo);
       const nome = (str(file.file_name) ?? "file").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
       const estensione = nome.split(".").pop()?.toLowerCase() ?? "";
-      const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
-        : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
-      if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
+      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione);
       // Niente reindirizzamenti (il dominio controllato è quello vero), 60 secondi al massimo,
       // e la lettura si ferma a 50 MB anche se il server non dichiara la dimensione.
       const MASSIMO = 50 * 1024 * 1024;
@@ -650,13 +701,11 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const byte = new Uint8Array(totale);
       let posizione = 0;
       for (const pezzo of pezzi) { byte.set(pezzo, posizione); posizione += pezzo.byteLength; }
-      const bucket = tipo === "computo" ? "computi" : "planimetrie";
-      const percorso = tipo === "computo" ? `${az.id}/${Date.now()}-${nome}` : `${az.id}/assistente/${crypto.randomUUID()}-${nome}`;
       const { error } = await admin.storage.from(bucket).upload(percorso, byte, {
         contentType: str(file.mime_type) ?? risposta.headers.get("content-type") ?? undefined,
       });
       if (error) throw new ToolError(`File non salvato: ${error.message}`);
-      return { caricato: true, percorso, bucket, nome, dimensione_kb: Math.round(byte.byteLength / 1024) };
+      return { caricato: true, percorso, bucket, nome, dimensione_kb: Math.round(byte.byteLength / 1024), prossimo_passo: prossimo };
     },
   },
   {
@@ -917,6 +966,17 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       const p = await preventivoDa(admin, az.id, args.preventivo);
       const { data: righe, error } = await admin.from("quote_items").select("*").eq("quote_id", p.id).eq("company_id", az.id).order("sort_order");
       if (error) throw new ToolError(error.message);
+      // L'IVA delle voci nuove è quella del preventivo, non un 22 fisso; e un
+      // preventivo già firmato o diventato commessa è un contratto: non si ritocca da qui.
+      const { data: testata } = await admin.from("quotes").select("status").eq("id", p.id).eq("company_id", az.id).maybeSingle();
+      const statoPreventivo = String((testata as { status?: string } | null)?.status ?? "");
+      if (["accettata", "convertita", "firmata"].includes(statoPreventivo)) {
+        throw new ToolError(`Il preventivo è «${statoPreventivo}»: è già un contratto e le voci non si cambiano da qui. Per un lavoro in più usa una variante dalla commessa, oppure duplica il preventivo dall'app.`);
+      }
+      // Il preventivo non ha un'aliquota di testata: vale quella più usata dalle sue voci.
+      const conteggio = new Map<number, number>();
+      for (const r of righe ?? []) { const a = num(r.vat_rate); if (a != null) conteggio.set(a, (conteggio.get(a) ?? 0) + 1); }
+      const ivaPreventivo = [...conteggio.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 22;
       const corrisponde = (r: Record<string, unknown>, chiave: string) => r.id === chiave || String(r.name ?? "").toLowerCase() === chiave.toLowerCase();
       const togli = ((args.togli ?? []) as string[]).map((t) => String(t));
       const cambia = (args.cambia ?? []) as Record<string, unknown>[];
@@ -951,9 +1011,9 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         items.push({
           client_temp_id: crypto.randomUUID(), parent_temp_id: null, item_type: str(v.tipo) ?? "other", name: str(v.nome),
           description: str(v.descrizione), quantity: num(v.quantita), unit_price: num(v.prezzo_unitario), discount_percent: 0,
-          vat_rate: num(v.iva) ?? 22, unit_of_measure: str(v.unita) ?? "pz", article_template_id: null, item_category: null,
+          vat_rate: num(v.iva) ?? ivaPreventivo, unit_of_measure: str(v.unita) ?? "pz", article_template_id: null, item_category: null,
           tariffa_id: null, prezzo_acquisto: 0, mostra_nel_pdf: true, is_optional: false, misura_x: null, misura_y: null,
-          family_id: null, axis_selections: null, supplier_catalog_id: null, supplier_product_line_id: null, computo_voce_id: null,
+          family_id: str(v.famiglia_id), axis_selections: null, supplier_catalog_id: null, supplier_product_line_id: null, computo_voce_id: null,
           analisi_riga_id: null,
         });
       }
@@ -980,7 +1040,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
   },
   {
     name: "disegna_planimetria",
-    description: "Disegna una planimetria nel modulo Planimetrie: dalle stanze con i mq (gratis) oppure da una descrizione a parole (1 credito render). Può collegarla a un preventivo o a una commessa.",
+    description: "Crea una planimetria nel modulo Planimetrie: dalle stanze con i mq (gratis), da una descrizione a parole (1 credito render) oppure da un FILE caricato dalla chat con link_caricamento o carica_file_dalla_chat (PDF o immagine fino a 15 MB, 1 credito render: la pianta viene ridisegnata e il file resta allegato come sorgente). Può collegarla a un preventivo o a una commessa. Prima di usare un credito dillo all'utente.",
     scope: "quotes:write",
     inputSchema: {
       type: "object",
@@ -988,6 +1048,8 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         company: { type: "string" }, titolo: { type: "string" },
         stanze: { type: "array", items: { type: "object", properties: { nome: { type: "string" }, mq: { type: "number" }, altezza: { type: "number" } }, required: ["nome", "mq"] } },
         descrizione: { type: "string", description: "In alternativa alle stanze: «trilocale 75 mq, bagno 2x2,5…»" },
+        file: { type: "string", description: "In alternativa: il percorso restituito da link_caricamento o carica_file_dalla_chat (tipo planimetria)" },
+        nota_file: { type: "string", description: "Indicazioni per leggere il file: scala, piano, cosa ignorare" },
         preventivo: { type: "string" }, commessa: { type: "string" },
       },
       required: ["titolo"],
@@ -998,7 +1060,28 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       const stanze = Array.isArray(args.stanze) ? args.stanze as Record<string, unknown>[] : [];
       let documento: unknown;
       let origine: string;
-      if (stanze.length) {
+      const file = str(args.file);
+      let sorgente: { percorso: string; nome: string; formato: string; mime: string } | null = null;
+      if (file) {
+        // Il file caricato dalla chat restava sullo storage senza comparire da nessuna parte:
+        // qui diventa una pianta del modulo Planimetrie, con il file allegato come sorgente.
+        if (!file.startsWith(`${az.id}/`) || file.includes("..")) throw new ToolError("File non valido: usa il percorso restituito da link_caricamento.");
+        const nome = file.split("/").pop() ?? "planimetria";
+        const est = (nome.split(".").pop() ?? "").toLowerCase();
+        const mime = ({ pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" } as Record<string, string>)[est];
+        if (!mime) {
+          throw new ToolError(est === "dwg" || est === "dxf"
+            ? "I file DWG e DXF si importano dall'app: Planimetrie → Nuova → Importa DWG/DXF (il file è già caricato). Da qui si leggono PDF e immagini: se puoi, esporta la tavola in PDF."
+            : "Da qui si leggono PDF e immagini (JPG, PNG, WEBP).");
+        }
+        const esito = await funzioneComeUtente(ctx, "planimetria-genera", {
+          company_id: az.id, ingresso: "documento", file_path: file, mime, ...(str(args.nota_file) ? { nota: str(args.nota_file) } : {}),
+        });
+        if (esito.success === false || !esito.planimetria) throw new ToolError(String(esito.messaggio ?? "Pianta non letta dal file: prova con un PDF più nitido o descrivi le stanze."));
+        documento = esito.planimetria;
+        origine = mime === "application/pdf" ? "ai_pdf" : "ai_foto";
+        sorgente = { percorso: file, nome, formato: est === "jpeg" ? "jpg" : est, mime };
+      } else if (stanze.length) {
         try {
           documento = planimetriaDaSopralluogo(stanze.map((s) => ({ nome: str(s.nome) ?? "Locale", superficie_mq: num(s.mq), altezza_m: num(s.altezza) })), "assistente AI").planimetria;
         } catch (e) { throw new ToolError(e instanceof Error ? e.message : "Stanze non valide"); }
@@ -1009,7 +1092,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         documento = esito.planimetria;
         origine = "ai_testo";
       } else {
-        throw new ToolError("Servono le stanze con i mq oppure una descrizione.");
+        throw new ToolError("Servono le stanze con i mq, una descrizione oppure un file caricato.");
       }
       const preventivo = str(args.preventivo) ? await preventivoDa(admin, az.id, args.preventivo) : null;
       const commessa = str(args.commessa) ? await commessaDa(admin, az.id, args.commessa) : null;
@@ -1019,7 +1102,22 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         p_nota: "Creata dall'assistente AI", p_quote_id: preventivo?.id ?? null, p_order_id: commessa?.id ?? null,
       });
       if (error) throw new ToolError(error.message);
-      return { planimetria_id: data, apri: `${URL_APP}/azienda/planimetrie/${data}`, origine };
+      // Il file di partenza va sotto la cartella della pianta (lo chiede il vincolo
+      // di planimetrie_file) e si registra come sorgente: così si ritrova nell'app.
+      let allegato: string | null = null;
+      if (sorgente && typeof data === "string") {
+        const destinazione = `${az.id}/${data}/sorgente-${sorgente.nome}`.slice(0, 400);
+        const { error: errCopia } = await admin.storage.from("planimetrie").copy(sorgente.percorso, destinazione);
+        if (!errCopia) {
+          const { error: errRiga } = await admin.from("planimetrie_file").insert({
+            company_id: az.id, planimetria_id: data, ruolo: "sorgente", formato: sorgente.formato,
+            file_name: sorgente.nome.slice(0, 200), mime_type: sorgente.mime, storage_path: destinazione, created_by: ctx.created_by,
+          } as never);
+          if (!errRiga) { allegato = "File originale allegato alla pianta."; await admin.storage.from("planimetrie").remove([sorgente.percorso]); }
+        }
+        allegato ??= "Pianta creata; il file originale non è stato allegato (resta caricato).";
+      }
+      return { planimetria_id: data, apri: `${URL_APP}/azienda/planimetrie/${data}`, origine, ...(allegato ? { file: allegato } : {}) };
     },
   },
   {

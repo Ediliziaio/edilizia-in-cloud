@@ -34,7 +34,7 @@ export function moduloStrumento(nome: string): string | undefined {
   if (["anteprima_commessa_intervento","converti_commessa_intervento"].includes(nome)) return "preventivi_crm";
   if (["modelli_computo","voci_modello_computo"].includes(nome)) return "preventivi_analisi_costi";
   if (nome.endsWith("_fotovoltaico")) return "modulo_fotovoltaico_attivo";
-  if (nome === "disegna_planimetria") return "render_ai";
+  if (["disegna_planimetria", "genera_render", "stato_render"].includes(nome)) return "render_ai";
   if (nome.endsWith("_whatsapp")) return "whatsapp";
   if (nome === "bozza_email_campagna") return "email_marketing";
   if (["rapporto_vendite","riepilogo_campagne","performance_canali"].includes(nome)) return "marketing_reporting";
@@ -108,6 +108,9 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   riepilogo_commesse: { permessi: ["can_view_orders", "importi"], ampio: true },
   flusso_commessa: { permessi: ["can_view_orders"], ampio: true },
   crea_commessa: { permessi: ["can_edit_orders"] },
+  // Clienti dell'anagrafica: come create-customer, li crea chi modifica clienti o commesse.
+  cerca_clienti: { permessi: [["can_view_customers", "can_view_orders"]], ampio: true },
+  crea_cliente: { permessi: [["can_edit_customers", "can_edit_orders"]] },
   // Filtrano già per utente nel database (can_see_order).
   commesse_generali: { permessi: ["can_view_orders"] },
   commessa_generale: { permessi: ["can_view_orders"] },
@@ -271,6 +274,8 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   invia_whatsapp: { permessi: ["can_view_marketing_whatsapp"] },
   blocca_slot_calendario: { permessi: [CALENDARIO] },
   // File dall'assistente
+  genera_render: { permessi: ["can_view_render_ai"] },
+  stato_render: { permessi: ["can_view_render_ai"] },
   link_caricamento: { permessi: [["can_edit_preventivi", "can_edit_orders"]] },
   carica_file_dalla_chat: { permessi: [["can_edit_preventivi", "can_edit_orders"]] },
   leggi_file_caricato: { permessi: [["can_edit_preventivi", "can_edit_orders"]] },
@@ -319,7 +324,9 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   const filtrato = ["calendario_cantieri_personale", "materiali_validati_acquisti", "guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
     "email_conversazioni", "leggi_email", "rispondi_email"].includes(nome);
   if ((regola.ampio || !filtrato) && (p.only_assigned === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
-    return "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";
+    return scrive
+      ? "Il tuo accesso è limitato a ciò che ti è assegnato: questa azione dall'assistente non è disponibile, falla dall'app."
+      : "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";
   }
   if (nome.includes("preventivo") && nome !== "modelli_preventivo" && !vero(p, "importi")) {
     return "Non hai il permesso di consultare gli importi.";
@@ -341,8 +348,10 @@ export function richiedeSessionePersonale(nome: string): boolean {
     "crea_bozza_ordine_materiali","conferma_ingresso_ddt","crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
     "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
-    "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
+    "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "genera_render", "crea_bozza_fattura",
     "emetti_fattura", "aggiorna_fase_commessa", "modifica_contatto",
+    // Usano il token di chi ha collegato: in coda («Propone») fallirebbero sempre dopo l'approvazione.
+    "iscrivi_contatto", "rimuovi_contatto",
   ].includes(nome);
 }
 

@@ -454,7 +454,11 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
         throw new ToolError(
           error?.code === "P0001"
             ? error.message
-            : "Salvataggio non verificato. Controlla la bozza nel gestionale.",
+            : error?.code === "42501"
+              ? "Bozza NON creata: non hai i permessi per questo preventivatore (servono «Preventivi» e «Opportunità» in modifica). Chiedi a un amministratore."
+              : error
+                ? "Bozza NON creata per un errore del gestionale. Riprova; se si ripete, crea la bozza dall'app."
+                : "Salvataggio non verificato. Controlla la bozza nel gestionale.",
         );
       }
       return {
