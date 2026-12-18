@@ -1,3 +1,4 @@
+import { isMonthTrial, upgradeMessages } from "../../../../shared/freemium";
 import { ItalaPlatformConnection } from "@/components/billing/ItalaPlatformConnection";
 import { MassiveImportPanel } from "@/components/billing/MassiveImportPanel";
 import { StoricoGiaRegistrato } from "@/components/billing/StoricoGiaRegistrato";
@@ -327,6 +328,9 @@ export default function SettingsBilling() {
         </TabsContent>
 
         <TabsContent value="integrations" className="space-y-4 mt-4">
+          {isMonthTrial(effectiveCompany) ? (
+            <Alert><AlertDescription>{t(upgradeMessages.billing_external)}</AlertDescription></Alert>
+          ) : <>
           {/* Itala è la via consigliata (un collegamento, nessuna chiave). I provider
               diretti stanno sotto, a scomparsa, per chi ha già un altro gestionale.
               Collegamento e recupero dello storico restano due percorsi distinti. */}
@@ -686,6 +690,7 @@ export default function SettingsBilling() {
               )}
             </div>
           </details>
+          </>}
         </TabsContent>
       </Tabs>
     </div>
