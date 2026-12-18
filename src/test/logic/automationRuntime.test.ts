@@ -1546,3 +1546,22 @@ describe("condizioni con conteggi e somme: simulazioni sul motore vero", () => {
     expect(mock.calls.some(q => ["quotes", "marketing_opportunities", "tasks", "automation_execution_log"].includes(q.table))).toBe(false);
   });
 });
+
+// ── Numeri del segnale nelle condizioni (18/12/2026): simulazioni sul motore vero ──
+describe("condizioni sui numeri del segnale", () => {
+  const segnale = { entity_type: "scadenza", context_json: { payload: { residuo: 1200, giorni_scaduta: 15, gradino: 15, soglia: 90 } } };
+  const cond = (campo: string, operatore: string, valore: unknown) => ({ item_id: "condition_multi", operatore_logico: "AND", condizioni: [{ campo, operatore, valore }] });
+  it.each([
+    ["segnale.residuo", "maggiore", 1000, "yes"], ["segnale.residuo", "maggiore", 5000, "no"],
+    ["segnale.gradino", "uguale", 15, "yes"], ["segnale.giorni_scaduta", "minore", 7, "no"], ["segnale.soglia", "maggiore_uguale", 90, "yes"],
+  ])("%s %s %s → ramo %s", async (campo, operatore, valore, ramo) => {
+    const mock = db(() => ({ data: null, error: null }));
+    const esito = await load("executeCondition")(mock, cond(campo, operatore, valore), "44444444-4444-4444-8444-444444444444", "company", segnale);
+    expect(esito).toMatchObject({ success: true, branch: ramo });
+    expect(mock.calls).toHaveLength(0);
+  });
+  it("un numero che il segnale non porta non fa passare la condizione", async () => {
+    const esito = await load("executeCondition")(db(() => ({ data: null, error: null })), cond("segnale.margine_perc", "minore", 10), "44444444-4444-4444-8444-444444444444", "company", segnale);
+    expect(esito.branch).toBe("no");
+  });
+});

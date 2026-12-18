@@ -7,6 +7,7 @@ import {
   ripetizioneEccessiva, saltaPerImportazione, TETTO_PERSONA_GIORNO, tettoPersona, valutaTetto, vieneDaImportazione,
 } from "../../../supabase/functions/_shared/automationGuards";
 import { giorniSituazione, inizioComeData, OPZIONI_SITUAZIONE, righeDellaSituazione, SITUAZIONI } from "../../../supabase/functions/_shared/automationSituazioni";
+import { incassoDaFermare } from "../../../supabase/functions/_shared/automationGuards";
 import { TRIGGER_MAP, ACTION_MAP, seedConfigDefaults } from "@/lib/flow-node-catalog";
 
 /**
@@ -390,5 +391,49 @@ describe("una situazione che dura da troppo", () => {
     expect(aTempo).toContain('case "situation_lasting": {');
     expect(aTempo).toContain("_automation_occurrence: `${cfg.situazione}:${riga.entityId}:${riga.inizio}`");
     expect(motore).toContain('situazione_che_dura: "situation_lasting"');
+  });
+});
+
+// ── Moduli economici: nove segnali agganciati, numeri nelle condizioni, ricontrollo dell'incasso ──
+
+describe("segnali dei moduli economici", () => {
+  const SEGNALI: Record<string, string> = {
+    commessa_margine_sotto_soglia: "order_margin_alert", commessa_margine_in_calo: "order_margin_drop",
+    commessa_budget_soglia: "order_budget_threshold", commessa_costi_avanti_ai_lavori: "order_cost_ahead_of_progress",
+    sal_non_fatturato: "sal_not_invoiced", costi_non_attribuiti: "unassigned_costs_digest", incasso_scaduto: "receivable_overdue",
+    controllo_acquisti_eccezione: "operations_exception_opened", controllo_acquisti_risolto: "operations_exception_closed",
+  };
+  const motore = readFileSync(resolve(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
+
+  it("i nove punti di partenza sono nel catalogo e nella mappa del motore, con lo stesso evento", () => {
+    for (const [id, evento] of Object.entries(SEGNALI)) {
+      expect(TRIGGER_MAP[id]?.dbEvent, id).toBe(evento);
+      expect(motore, id).toContain(`    ${id}: "${evento}",`);
+      expect(TRIGGER_MAP[id].label).not.toMatch(/trigger|flow|deal|ID\b/i);
+    }
+  });
+
+  it("i numeri del segnale sono dichiarati come numeri, così l'editor li offre nelle condizioni", () => {
+    const numeri = (id: string) => TRIGGER_MAP[id].outputVariables.filter((v) => v.type === "number").map((v) => v.id);
+    expect(numeri("incasso_scaduto")).toEqual(expect.arrayContaining(["residuo", "giorni_scaduta", "gradino", "importo"]));
+    expect(numeri("commessa_budget_soglia")).toEqual(expect.arrayContaining(["soglia", "consumo_perc"]));
+    expect(numeri("commessa_margine_sotto_soglia")).toEqual(expect.arrayContaining(["margine_perc", "soglia_perc"]));
+  });
+
+  it("simulazione: incasso ancora aperto → si prosegue; saldato, annullato o sparito → ci si ferma; illeggibile → si riprova", () => {
+    expect(incassoDaFermare({ amount: 1000, paid_amount: 400, status: "aperta" })).toBe("aperto");
+    expect(incassoDaFermare({ amount: 1000, paid_amount: 1000, status: "aperta" })).toBe("saldato");
+    expect(incassoDaFermare({ amount: 1000, paid_amount: 1000.004, status: "aperta" })).toBe("saldato");
+    expect(incassoDaFermare({ amount: 1000, paid_amount: 0, status: "Pagata" })).toBe("saldato");
+    expect(incassoDaFermare({ amount: 1000, paid_amount: 0, status: "annullata" })).toBe("saldato");
+    expect(incassoDaFermare(null)).toBe("saldato");
+    expect(incassoDaFermare(null, { message: "giù" })).toBe("illeggibile");
+    expect(incassoDaFermare({ amount: null, paid_amount: 0, status: "aperta" })).toBe("illeggibile");
+  });
+
+  it("il motore ricontrolla la scadenza prima delle protezioni sui messaggi, e legge le scadenze dalla tabella giusta", () => {
+    expect(motore.indexOf('item.entity_type === "scadenza"')).toBeGreaterThan(0);
+    expect(motore.indexOf('item.entity_type === "scadenza"')).toBeLessThan(motore.indexOf("canaleVersoPersona(node.config_json)"));
+    expect(readFileSync(resolve(__dirname, "../../../supabase/functions/_shared/automationContext.ts"), "utf8")).toContain('scadenza: "scadenze"');
   });
 });

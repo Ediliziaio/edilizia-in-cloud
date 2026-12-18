@@ -5,7 +5,7 @@ import {
   ListTodo, ClipboardCheck, Mail, MessageSquare, Phone, Mic, Bell, Send,
   Tag, DollarSign, CheckSquare, Edit, UserMinus, Webhook, ArrowRight,
   StopCircle, RefreshCw, Zap, Star, StickyNote, GitBranch, Flag, Shuffle,
-  Hourglass, BellRing, FileWarning, TrendingUp, type LucideIcon,
+  Hourglass, BellRing, FileWarning, TrendingUp, TrendingDown, Gauge, ListChecks, AlarmClock, type LucideIcon,
 } from "lucide-react";
 
 /** Map trigger catalog IDs → Lucide icons */
@@ -41,6 +41,13 @@ const TRIGGER_ICON_MAP: Record<string, LucideIcon> = {
   task_completato: ClipboardCheck,
   task_riaperto: RotateCcw,
   situazione_che_dura: Hourglass,
+  commessa_margine_sotto_soglia: TrendingDown,
+  commessa_margine_in_calo: TrendingDown,
+  commessa_budget_soglia: Gauge,
+  commessa_costi_avanti_ai_lavori: Gauge,
+  sal_non_fatturato: FileWarning,
+  costi_non_attribuiti: ListChecks,
+  incasso_scaduto: AlarmClock,
   chiamata_registrata: Phone,
   conversazione_ai_terminata: Mic,
   appuntamento_prenotato_da_ai: CalendarCheck,

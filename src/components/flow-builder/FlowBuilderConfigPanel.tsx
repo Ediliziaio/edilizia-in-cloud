@@ -157,6 +157,15 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   // Schedulati
   cron_giornaliero: "system",
   situazione_che_dura: "system",
+  commessa_margine_sotto_soglia: "order",
+  commessa_margine_in_calo: "order",
+  commessa_budget_soglia: "order",
+  commessa_costi_avanti_ai_lavori: "order",
+  sal_non_fatturato: "order",
+  costi_non_attribuiti: "system",
+  incasso_scaduto: "system",
+  controllo_acquisti_eccezione: "order",
+  controllo_acquisti_risolto: "order",
   cron_settimanale: "system",
   cron_mensile: "system",
   manuale: "system",
@@ -340,7 +349,7 @@ export function FlowBuilderConfigPanel({
             <DelayConfigPanel config={nodeData} onChange={handleChange} onPatch={handlePatch} />
           )}
           {(itemId === "condition_se" || itemId === "condition_multi") && (
-            <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory ?? undefined} />
+            <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory ?? undefined} triggerItemId={triggerItemId} />
           )}
           {(itemId === "crea_task" || itemId === "aggiorna_task") && (
             <TaskConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} />

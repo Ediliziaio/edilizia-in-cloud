@@ -16,3 +16,4 @@ si possono chiudere.
 | `02_accesa_dal_per_tutte.sql` | La data di accensione la scrive il database a ogni pubblicazione | Le automazioni pubblicate dalla galleria dei modelli o dalla pianificazione in blocco non hanno la data (si comportano come prima: recuperano l'arretrato) |
 | `03_indici_tetto_persona.sql` | Velocità del conteggio dei messaggi per persona | Niente di funzionale: solo lentezza se i registri crescono molto |
 | `04_catena_dagli_eventi_del_database.md` | La catena passa anche attraverso gli eventi nati da una modifica fatta da un'automazione | Un giro A → modifica → evento → A non porta la catena: lo ferma solo il tetto delle 20 partenze all'ora |
+| `05_tipo_scadenza_nelle_iscrizioni.sql` | Il database accetta l'iscrizione di una scadenza (segnale «incasso scaduto») | Le automazioni sugli incassi scaduti non riescono a iscrivere niente |

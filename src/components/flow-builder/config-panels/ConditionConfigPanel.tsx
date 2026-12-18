@@ -10,6 +10,7 @@ import { CUSTOM_TRIGGER_OBJECTS,customFieldId,customFilterType } from "../../../
 import { ConditionValueInput } from "@/components/marketing/automations/ConditionValueInput";
 import { conditionOperatorAliases } from "../../../../supabase/functions/_shared/automationValidation";
 import { OPERATORI_DATA } from "../../../../supabase/functions/_shared/condizioniData";
+import { TRIGGER_MAP } from "@/lib/flow-node-catalog";
 import { CAMPI_CONTEGGIO } from "../../../../supabase/functions/_shared/automationConteggi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -69,9 +70,15 @@ interface ConditionConfigPanelProps {
   onChange: (field: string, value: any) => void;
   companyId?: string;
   triggerCategory?: string;
+  /** Il punto di partenza: i suoi numeri (soglia, residuo, giorni…) si possono usare nelle condizioni. */
+  triggerItemId?: string;
 }
 
-export function ConditionConfigPanel({ config, onChange, companyId, triggerCategory }: ConditionConfigPanelProps) {
+export function ConditionConfigPanel({ config, onChange, companyId, triggerCategory, triggerItemId }: ConditionConfigPanelProps) {
+  // I numeri arrivati con l'evento (campi senza punto nel nome): nel motore si leggono come `segnale.<nome>`.
+  const campiSegnale = (triggerItemId ? TRIGGER_MAP[triggerItemId]?.outputVariables ?? [] : [])
+    .filter((v) => v.type === "number" && !v.id.includes("."))
+    .map((v) => ({ value: `segnale.${v.id}`, label: v.label }));
   const t = useT();
   const scope=String(config.custom_object_type??CUSTOM_TRIGGER_OBJECTS[triggerCategory??""]??"contact");
   const {data:customFields=[],isError}=useAutomationFieldDefinitions(companyId,scope);
@@ -145,7 +152,8 @@ export function ConditionConfigPanel({ config, onChange, companyId, triggerCateg
                 <SelectValue placeholder={t("Seleziona campo...")} />
               </SelectTrigger>
               <SelectContent>
-                {cond.campo&&!CAMPI.some(c=>c.value===cond.campo)&&!customFields.some(f=>f.id===customFieldId(cond.campo))&&<SelectItem value={cond.campo} disabled>{t("Campo non disponibile")}</SelectItem>}
+                {cond.campo&&!CAMPI.some(c=>c.value===cond.campo)&&!campiSegnale.some(c=>c.value===cond.campo)&&!customFields.some(f=>f.id===customFieldId(cond.campo))&&<SelectItem value={cond.campo} disabled>{t("Campo non disponibile")}</SelectItem>}
+                {campiSegnale.map(c => <SelectItem key={c.value} value={c.value}>{t(c.label)}</SelectItem>)}
                 {CAMPI.map(c => <SelectItem key={c.value} value={c.value}>{t(c.label)}</SelectItem>)}
                 {customFields.filter(f=>f.field_type!=="file").map(f=><SelectItem key={f.id} value={`custom_field.${f.id}`}>{t("{name} · personalizzato", { name: String(f.name ?? "") })}</SelectItem>)}
               </SelectContent>

@@ -145,6 +145,21 @@ export function consensoMancante(nodeConfig: Record<string, unknown> | null | un
   return passoChiedeConsenso(nodeConfig) && contatto?.marketing_consent !== true;
 }
 
+// ── Incasso scaduto: ricontrollo del residuo prima di ogni passo ──
+export const MOTIVO_INCASSO_SALDATO = "L'incasso risulta saldato o annullato: l'automazione si ferma qui.";
+const SCADENZE_CHIUSE = new Set(["pagata", "pagato", "paid", "incassata", "incassato", "saldata", "annullata", "annullato", "cancelled", "stornata"]);
+
+/** Cosa fare di un passo su una scadenza: proseguire, fermarsi (saldata/sparita) o riprovare (lettura fallita). */
+export function incassoDaFermare(scadenza: Any, errore?: unknown): "aperto" | "saldato" | "illeggibile" {
+  if (errore) return "illeggibile";
+  if (!scadenza) return "saldato";
+  if (SCADENZE_CHIUSE.has(String(scadenza.status ?? "").toLowerCase())) return "saldato";
+  if (scadenza.amount == null || scadenza.amount === "") return "illeggibile";
+  const importo = Number(scadenza.amount), incassato = Number(scadenza.paid_amount ?? 0);
+  if (!Number.isFinite(importo)) return "illeggibile";
+  return Math.round((importo - (Number.isFinite(incassato) ? incassato : 0)) * 100) / 100 <= 0 ? "saldato" : "aperto";
+}
+
 export const MOTIVO_SENZA_CONSENSO = "il contatto non ha dato il consenso a ricevere comunicazioni commerciali";
 
 // ─────────────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ import { solariaWaitTimeoutDays, isSolariaCompat, solariaTimeoutValid, solariaRe
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../_shared/frenoInvii.ts";
 import {
   allungaCatena, canaleVersoPersona, catenaBloccata, catenaDi, consensoMancante, inviiAllaPersona, leggiPiano,
-  MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
+  incassoDaFermare, MOTIVO_INCASSO_SALDATO, MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
   saltaPerImportazione, tettoPersona, valutaTetto, vieneDaImportazione,
 } from "../_shared/automationGuards.ts";
 import { calcolaConteggi } from "../_shared/automationConteggi.ts";
@@ -390,6 +390,16 @@ async function handleTrigger(supabase: any, body: any) {
     task_completato: "task_completed",
     task_riaperto: "task_reopened",
     situazione_che_dura: "situation_lasting", // SCHEDULED
+    // Moduli economici (18/12/2026): segnali emessi dal database.
+    commessa_margine_sotto_soglia: "order_margin_alert",
+    commessa_margine_in_calo: "order_margin_drop",
+    commessa_budget_soglia: "order_budget_threshold",
+    commessa_costi_avanti_ai_lavori: "order_cost_ahead_of_progress",
+    sal_non_fatturato: "sal_not_invoiced",
+    costi_non_attribuiti: "unassigned_costs_digest",
+    incasso_scaduto: "receivable_overdue",
+    controllo_acquisti_eccezione: "operations_exception_opened",
+    controllo_acquisti_risolto: "operations_exception_closed",
     // Eventi già emessi (registro chiamate, agente vocale) rimasti senza voce di catalogo.
     chiamata_registrata: "call_registered",
     conversazione_ai_terminata: "ai_conversation_ended",
@@ -1027,10 +1037,21 @@ async function processQueue(supabase: any) {
           continue;
         }
 
+        // Incasso scaduto (18/12/2026): prima di OGNI passo si rilegge la scadenza. Se nel frattempo
+        // è stata pagata, annullata o non c'è più, l'automazione si ferma: niente solleciti a chi ha pagato.
+        if (item.entity_type === "scadenza" && node.node_type === "action") {
+          const { data: scadenza, error: scadErr } = await supabase.from("scadenze")
+            .select("amount, paid_amount, status").eq("id", item.entity_id).eq("company_id", item.company_id).maybeSingle();
+          const esitoIncasso = incassoDaFermare(scadenza, scadErr);
+          if (esitoIncasso === "saldato") protezioneEsito = { success: false, error: MOTIVO_INCASSO_SALDATO, fermaIscrizione: MOTIVO_INCASSO_SALDATO, output: { saltato: "incasso_saldato" } };
+          // Se non si riesce a leggere non si sollecita alla cieca: si riprova fra un quarto d'ora.
+          else if (esitoIncasso === "illeggibile") protezioneEsito = { success: false, defer: true, deferMinutes: 15, output: { rinviato: "incasso_non_verificabile" } };
+        }
+
         // Consenso e tetto per persona (18/12/2026). Valgono per i messaggi alla persona iscritta
         // (contatto), non per le notifiche al team né per i documenti di una commessa.
         const canalePersona = (item.entity_type ?? "contact") === "contact" ? canaleVersoPersona(node.config_json) : null;
-        if (canalePersona && passoChiedeConsenso(node.config_json)) {
+        if (!protezioneEsito && canalePersona && passoChiedeConsenso(node.config_json)) {
           const { data: chi, error: chiErr } = await supabase.from("marketing_contacts")
             .select("marketing_consent").eq("id", item.entity_id).eq("company_id", item.company_id).maybeSingle();
           // Il consenso che non si riesce a leggere non è un consenso: il passo non parte.
@@ -1615,7 +1636,9 @@ async function executeCondition(supabase: any, cfg: Record<string, any>, entityI
   cache.conteggio = conteggi.valori;
   const load = async (prefix: string) => {
     if (prefix in cache) return cache[prefix];
-    const row = prefix === "calendario" ? calendarioDelGiorno(romeGiorno(new Date()))
+    // segnale.* → i numeri arrivati con l'evento (soglia, margine, residuo, giorni…).
+    const row = prefix === "segnale" ? (queueItem?.context_json?.payload ?? {})
+      : prefix === "calendario" ? calendarioDelGiorno(romeGiorno(new Date()))
       : await resolveAutomationRecord(supabase, prefix, entityId, companyId, queueItem);
     cache[prefix] = row;
     return row;

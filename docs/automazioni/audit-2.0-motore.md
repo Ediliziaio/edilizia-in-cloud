@@ -657,3 +657,27 @@ l'accesso e la password non la inserisce l'assistente. L'impaginazione è stata 
 non guardando lo schermo: va guardata una volta da Florin.
 **Non fatto**: affiancare i campi corti su due colonne e ripensare il telefono — senza vedere la pagina sarebbe
 alla cieca. Il titolo resta «Flussi di lavoro» mentre la scheda dice «Le mie automazioni».
+
+### 18/12/2026 — quarto giro: aggancio dei segnali dei moduli economici
+
+Richieste della sottochat `auto-economia` (elenco letto da `eic-audit-economia/src/lib/automations/economiaCatalog.ts`,
+senza unire il ramo).
+
+1. **Nove punti di partenza nuovi** nel catalogo (93 in tutto) e nella mappa nome → evento del motore: margine che
+   peggiora, margine in calo, soglia dei costi, costi avanti ai lavori, SAL non fatturato, costi non attribuiti,
+   incasso scaduto, controllo acquisti (problema aperto / risolto). Con etichette, icone e dati in italiano.
+2. **Tipo «scadenza»**: il motore legge la tabella `scadenze` e da lì risale a contatto, commessa e fattura.
+   Il vincolo del database sulle iscrizioni va allargato: bozza `bozze-sql/05_tipo_scadenza_nelle_iscrizioni.sql`.
+3. **Numeri del segnale nelle condizioni**: campo `segnale.<nome>` (soglia, margine, residuo, giorni, gradino…).
+   Nell'editor compaiono da soli in cima all'elenco dei campi, in base al punto di partenza scelto.
+4. **Incasso scaduto**: prima di ogni passo il motore rilegge la scadenza. Pagata, annullata o sparita → l'automazione
+   si ferma; lettura non riuscita → riprova dopo 15 minuti, non sollecita alla cieca.
+
+**Provato**: 34 file di test, 957 prove verdi su 958. Simulazioni nuove: i nove segnali allineati fra catalogo e
+motore, sei condizioni sui numeri del segnale sul codice vero del motore, otto casi del ricontrollo dell'incasso.
+**Già rosso prima**: `campiSistemaRisoluzione.test.ts` (1 prova: il database finto del test non ha `rpc`) — fallisce
+anche senza le mie modifiche; `frenoInvii.test.ts` come sopra.
+**Non provato**: nessun segnale è mai arrivato davvero, perché la bozza che li emette non è applicata. Il ricontrollo
+dell'incasso è provato come regola, non dentro un giro intero della coda.
+**Non fatto**: la seconda lista della sottochat economia (18 segnali: fatture native, banca, solleciti, rate,
+varianti, ordini ai fornitori) e il tipo «documento fiscale», arrivati dopo la richiesta dei nove.
