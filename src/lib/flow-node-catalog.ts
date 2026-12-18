@@ -634,7 +634,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_tolleranza', label: 'Giorni di tolleranza dopo la scadenza', type: 'number', required: true, defaultValue: 1, min: 0, max: 30 },
-      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo i ritardi nuovi. Acceso: alla prima esecuzione parte anche per quelli già aperti, ma mai più vecchi di 60 giorni.' },
     ],
   },
 
@@ -677,7 +677,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'giorni_dopo_scadenza', label: 'Scatta dopo N giorni dalla scadenza', type: 'number', required: true, defaultValue: 3, min: 1, max: 90 },
-      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
+      { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo i ritardi nuovi. Acceso: alla prima esecuzione parte anche per quelli già aperti, ma mai più vecchi di 60 giorni.' },
     ],
   },
   {
