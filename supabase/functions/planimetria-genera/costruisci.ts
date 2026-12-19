@@ -526,7 +526,18 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   // Pareti dentro un locale scritte sullo schizzo: il divisorio fra doccia e vasca, un gradino.
   // Si aggiungono come tramezzi (o muretti, se hanno un'altezza): il contorno del locale resta quello.
   for (const mt of r.muretti ?? []) {
-    const p1 = su(conv(mt.da)), p2 = su(conv(mt.a));
+    // Un capo appoggiato alla faccia di un muro va fino al suo asse: altrimenti il muretto resta «staccato».
+    const aggancia = (p: Punto): Punto => {
+      for (const m of muri) {
+        const dx = m.p2.x - m.p1.x, dy = m.p2.y - m.p1.y, l2 = dx * dx + dy * dy;
+        if (!l2) continue;
+        const t = Math.max(0, Math.min(1, ((p.x - m.p1.x) * dx + (p.y - m.p1.y) * dy) / l2));
+        const q = { x: m.p1.x + t * dx, y: m.p1.y + t * dy };
+        if (Math.hypot(p.x - q.x, p.y - q.y) <= m.spessore / 2 + 3) return { x: arr(q.x), y: arr(q.y) };
+      }
+      return p;
+    };
+    const p1 = aggancia(su(conv(mt.da))), p2 = aggancia(su(conv(mt.a)));
     if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 5) continue;
     const altezza = mt.altezza_m !== null ? arr(mt.altezza_m * 100) : altezzaMuri;
     muri.push({
