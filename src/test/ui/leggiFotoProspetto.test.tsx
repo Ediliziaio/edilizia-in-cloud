@@ -75,5 +75,7 @@ describe("«Leggi la foto del prospetto»", () => {
     await waitFor(() => expect(avvisi.error).toHaveBeenCalledWith("Nella foto non si riconosce un prospetto. Il credito è stato rimborsato."));
     expect(onAggiungi).not.toHaveBeenCalled();
     expect(screen.queryByText(/Aggiungi/)).toBeNull();
+    // Il motivo resta scritto sotto il pulsante, non solo nell'avviso che sparisce.
+    expect(screen.getByRole("alert")).toHaveTextContent("Nella foto non si riconosce un prospetto. Il credito è stato rimborsato.");
   });
 });

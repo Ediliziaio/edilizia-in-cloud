@@ -35,13 +35,17 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
   const [inCorso, setInCorso] = useState(false);
   const [letto, setLetto] = useState<{ lettura: LetturaProspetto; esito: EsitoDaProspetto; parete: string } | null>(null);
   const [scelti, setScelti] = useState<Set<string>>(new Set());
+  // Il motivo di una lettura fallita resta scritto sotto il pulsante: l'avviso a comparsa sparisce in pochi secondi.
+  const [errore, setErrore] = useState<{ testo: string; parete: string } | null>(null);
 
   const leggi = async (foto: File | undefined) => {
     if (!foto || inCorso) return;
     setInCorso(true);
+    setErrore(null);
+    const fallita = (testo: string) => { toast.error(testo); setErrore({ testo, parete: parete.lettera }); };
     try {
       const pronta = await preparaImmagine(foto);
-      if (!pronta) { toast.error(t("Serve una foto (JPG o PNG) del prospetto.")); return; }
+      if (!pronta) { fallita(t("Serve una foto (JPG o PNG) del prospetto.")); return; }
       const { data, error } = await supabase.functions.invoke("planimetria-genera", {
         body: { company_id: companyId, ingresso: "prospetto", mime: pronta.mime, file_base64: await inBase64(pronta.file), larghezza: pronta.larghezza, altezza: pronta.altezza },
       });
@@ -51,7 +55,7 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
       const r = corpo as { success?: boolean; prospetto?: unknown; messaggio?: string; stato_credito?: string } | null;
       if (!r?.success || !r.prospetto) {
         const credito = r?.stato_credito === "rimborsato" ? t("Il credito è stato rimborsato.") : r?.stato_credito === "non_addebitato" ? t("Nessun credito è stato addebitato.") : "";
-        toast.error(`${r?.messaggio ?? t("La foto non è stata letta.")} ${credito}`.trim());
+        fallita(`${r?.messaggio ?? t("La foto non è stata letta.")} ${credito}`.trim());
         return;
       }
       const lettura = leggiLetturaProspetto(r.prospetto);
@@ -59,7 +63,7 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
       setLetto({ lettura, esito, parete: parete.lettera });
       setScelti(new Set(esito.proposte.filter(x => !x.giaPresente).map(x => x.elemento.id)));
     } catch (e) {
-      toast.error(messaggioErrore(e, t("La foto non è stata letta.")));
+      fallita(messaggioErrore(e, t("La foto non è stata letta.")));
     } finally {
       setInCorso(false);
       if (file.current) file.current.value = "";
@@ -87,6 +91,7 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
         {inCorso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
         {inCorso ? t("Leggo le quote del foglio…") : t("Leggi la foto del prospetto di questa parete")}
       </Button>
+      {errore && errore.parete === parete.lettera && !inCorso && <p role="alert" className="text-xs text-destructive">{errore.testo}</p>}
       {mostra && (
         <div className="space-y-1.5 rounded-md border p-2">
           <p className="text-xs font-medium">{mostra.lettura.titolo ?? t("Prospetto letto")} · {t("parete")} {parete.lettera}</p>
