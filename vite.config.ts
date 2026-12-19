@@ -568,7 +568,14 @@ export default defineConfig(({ command, mode }) => {
         // a bad deploy. The poisoned cache entries break the module graph for
         // any chunk that imports them. Merging into "vendor-dates" forces a new
         // URL that has never been poisoned.
-        manualChunks(id) {
+        manualChunks(id, api) {
+          // Il plugin viteNamedImports risolve i singoli SVG. Raggruppiamo solo
+          // le icone importate dal sito, senza trascinare il catalogo Lucide.
+          if (id.includes("/lucide-react/dist/esm/icons/") && api?.getModuleInfo) {
+            const consumers = api.getModuleInfo(id)?.importers ?? [];
+            if (consumers.some(file => file.endsWith("/landing/LandingNavbar.tsx"))) return "icone-menu";
+            if (consumers.some(file => file.includes("/src/components/landing/"))) return "icone-sito";
+          }
           // ROOT CAUSE FIX (Apple reject 2.1a, iPad): le librerie che chiamano
           // React.forwardRef/createContext AL MOMENTO DELL'EVAL del modulo NON
           // devono stare in un chunk manuale separato da react: la separazione

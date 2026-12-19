@@ -1,3 +1,4 @@
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 import { useRef } from "react";
 import { marketingVisuals, type MarketingVisualTheme } from "@/lib/marketing/visuals";
 import HeroRete from "@/components/landing/HeroRete";
@@ -8,7 +9,7 @@ const CSS = `
 .mv-card { transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1); transform: perspective(1100px) rotateX(var(--mv-rx, 0deg)) rotateY(var(--mv-ry, 0deg)); }
 @keyframes mv-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 .mv-dot { animation: mv-dot 1.2s ease-in-out infinite; }
-@media (max-width: 767px), (prefers-reduced-motion: reduce) { .mv-img, .mv-dot { animation: none; } .mv-card { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mv-img, .mv-dot { animation: none; } .mv-card { transform: none; } }
 `;
 
 /**
@@ -29,6 +30,7 @@ export default function MarketingVisual({ theme, image, className = "", priority
   const visual = image ?? marketingVisuals[theme ?? "operations"];
   const cardRef = useRef<HTMLDivElement>(null);
 
+  useAnimazioneVisibile(cardRef);
   const inclina = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse") return;
     const el = cardRef.current;

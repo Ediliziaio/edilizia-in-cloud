@@ -1,5 +1,5 @@
-import { sitoStatico } from "./mobile";
-import { useEffect, useState } from "react";
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, ClipboardList, HardHat, Clock, Package, Receipt, TrendingUp } from "lucide-react";
 
@@ -128,16 +128,18 @@ function FiloCommessa({ selected, onPick }: { selected: number; onPick: (i: numb
 
 export default function SolutionSection() {
   const [selected, setSelected] = useState(0);
+  const scena = useRef<HTMLElement>(null);
+  const inVista = useAnimazioneVisibile(scena);
   const [auto, setAuto] = useState(true);
   const step = steps[selected];
   const Icon = step.icon;
 
   // Finché nessuno sceglie una tappa, la commessa avanza da sola.
   useEffect(() => {
-    if (!auto || sitoStatico()) return;
+    if (!auto || !inVista) return;
     const id = window.setInterval(() => setSelected((v) => (v + 1) % steps.length), 4200);
     return () => window.clearInterval(id);
-  }, [auto]);
+  }, [inVista, auto]);
 
   const pick = (i: number) => {
     setAuto(false);
@@ -145,7 +147,7 @@ export default function SolutionSection() {
   };
 
   return (
-    <section id="come-funziona" aria-labelledby="commessa-flow-title" className="scroll-mt-20 bg-white px-5 py-16 text-[#111111] md:py-24">
+    <section ref={scena} id="come-funziona" aria-labelledby="commessa-flow-title" className="scroll-mt-20 bg-white px-5 py-16 text-[#111111] md:py-24">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto mb-10 max-w-3xl text-center">
           <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-eic-orange-dark">Una commessa, dall’inizio alla fine</p>

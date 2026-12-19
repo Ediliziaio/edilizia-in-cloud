@@ -1,6 +1,6 @@
 import { sitoStatico } from "./mobile";
 import { marketingMessages } from "@/lib/marketing/messages";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 // GSAP + ScrollTrigger ora lazy: PageSpeed desktop flaggava 90KB di
 // JS + 2.7s di Script Evaluation per animazioni decorative non critiche
 // al LCP (testo "Aumenta margini..."). L'effetto è eseguito dopo il primo
@@ -34,6 +34,13 @@ const microBadges = [
 ];
 
 export default function HeroSection() {
+  // WebKit avvia il download di img quando React non l'ha ancora inserita
+  // in picture. Riusa la foto già scelta nel prerender, anche sui tablet.
+  const [fallback] = useState(() => {
+    const src = typeof document !== "undefined" &&
+      document.querySelector<HTMLImageElement>("#pagina-preparata img[data-foto-cantiere]")?.currentSrc;
+    return src || "/hero/cantiere-768.webp";
+  });
   const sectionRef = useRef<HTMLElement>(null);
   const backgroundRef = useRef<HTMLImageElement>(null);
 
@@ -124,13 +131,14 @@ export default function HeroSection() {
           srcSet="/hero/cantiere-480.webp 480w, /hero/cantiere-768.webp 768w, /hero/cantiere-1024.webp 1024w, /hero/cantiere-1440.webp 1440w, /hero/cantiere-1920.webp 1920w"
           sizes="100vw"
         />
-        {/* WebKit può scaricare il fallback prima di inserire img in picture.
-            Teniamo le varianti desktop esclusivamente nella source. */}
-        <img
-          ref={backgroundRef}
+        <source
           sizes="100vw"
           srcSet="/hero/cantiere-480.webp 480w, /hero/cantiere-768.webp 768w"
-          src="/hero/cantiere-768.webp"
+        />
+        <img
+          data-foto-cantiere=""
+          ref={backgroundRef}
+          src={fallback}
           alt="Cantiere edile italiano gestito con Edilizia in Cloud"
           {...{ fetchpriority: "high" }}
           loading="eager"
