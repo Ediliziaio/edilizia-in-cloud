@@ -154,7 +154,7 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
     }
     if (r.finestra) {
       const f = r.finestra, t = tratto(f.parete, f.larghezza_cm, f.distanza_cm);
-      const sistema = f.apertura === "vasistas" ? "vasistas" : f.apertura === "anta_ribalta" ? "anta_ribalta" : f.apertura === "scorrevole" ? "scorrevole" : f.apertura === "fissa" ? "fissa" : undefined;
+      const sistema = f.apertura === "vasistas" ? "vasistas" : f.apertura === "anta_ribalta" ? "anta_ribalta" : f.apertura === "scorrevole" ? "scorrevole" : f.apertura === "fissa" || f.apertura === "fisso" ? "fisso" as const : f.apertura?.startsWith("battente") || f.apertura === "due_ante" ? "battente" as const : undefined;
       risposta.aperture.push({
         tipo: "finestra", ...t, altezza_m: f.altezza_cm ? f.altezza_cm / 100 : null, davanzale_m: f.davanzale_cm ? f.davanzale_cm / 100 : null,
         ...(f.apertura === "due_ante" ? { ante: 2 } : {}), ...(sistema ? { sistema } : {}),

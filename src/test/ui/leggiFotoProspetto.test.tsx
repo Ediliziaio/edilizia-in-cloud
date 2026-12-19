@@ -18,12 +18,12 @@ const lette = { distanza: true, quota: true };
 const prospetto = {
   leggibile: true, titolo: "Prospetto parete lavabo", rotazione_foto: 0,
   parete: { larghezza_cm: 232.5, altezza_cm: 270, altezza_rivestimento_cm: 225, misure_lette: { larghezza: true, altezza: false, altezza_rivestimento: true } },
-  elementi: [{ tipo: "wc", etichetta: null, da_spigolo: "destra", distanza_cm: 20, quota_base_cm: 0, larghezza_cm: 35, altezza_cm: 45, misure_lette: { distanza: false, quota_base: false, larghezza: false, altezza: false } }],
+  elementi: [{ tipo: "wc", etichetta: null as string | null, da_spigolo: "destra", distanza_cm: 20, quota_base_cm: 0, larghezza_cm: 35, altezza_cm: 45, misure_lette: { distanza: false, quota_base: false, larghezza: false, altezza: false } }],
   punti: [
-    { tipo: "scarico", serve: "lavabo", da_spigolo: "destra", distanza_cm: 113, quota_cm: 48, interasse_cm: null, misure_lette: lette, nota: "H48" },
-    { tipo: "presa", serve: null, da_spigolo: "sinistra", distanza_cm: 39, quota_cm: 110, interasse_cm: null, misure_lette: { distanza: false, quota: true }, nota: null },
+    { tipo: "scarico", serve: "lavabo", da_spigolo: "destra", distanza_cm: 113, quota_cm: 48, interasse_cm: null as number | null, misure_lette: lette, nota: "H48" },
+    { tipo: "presa", serve: null, da_spigolo: "sinistra", distanza_cm: 39, quota_cm: 110, interasse_cm: null as number | null, misure_lette: { distanza: false, quota: true }, nota: null },
   ],
-  avvisi: ["Controlla la quota della presa."], dubbi: [],
+  avvisi: ["Controlla la quota della presa."], dubbi: [] as string[],
 };
 
 function apri() {
