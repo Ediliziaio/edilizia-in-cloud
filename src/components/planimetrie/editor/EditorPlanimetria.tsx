@@ -2812,7 +2812,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           </Button>
         </div>}
         <div ref={contenitoreRef} id={idPianta2D} hidden={piantaNascosta}
-          className="relative min-h-[280px] min-w-0 flex-1 lg:min-h-0" style={{ cursor: cursore }}>
+          className="relative min-h-[280px] min-w-0 flex-1 lg:min-h-[420px]" style={{ cursor: cursore }}>
           {!piantaNascosta && <>
           <TelaPlanimetria
             ref={svgRef}
