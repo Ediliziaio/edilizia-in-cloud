@@ -53,6 +53,157 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261219-reso-materiale-fornitore-qa",
+  "slug": "reso-materiale-fornitore-commessa-gestionale-edile",
+  "title": "Reso parziale al fornitore: cosa controllare nel gestionale edile",
+  "excerpt": "Sei pezzi partono dal cantiere, quattro sono accettati. Prova come il gestionale separa quantità, credito del fornitore e costo della commessa.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "reso materiale fornitore",
+    "gestionale edile",
+    "gestione commesse edili",
+    "controllo costi di cantiere"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/reso-materiale-fornitore-commessa-gestionale-edile.jpg",
+  "publishedAt": "2026-12-19",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Per gestire un reso parziale di materiale nel gestionale edile, separa tre fatti: quanto è uscito dal cantiere, quanto il fornitore ha accettato e quanto risulta effettivamente riconosciuto nei documenti. Se mandi indietro sei pezzi e ne vengono riconosciuti solo quattro, i due in sospeso non spariscono. Allo stesso modo, un credito confermato non è un versamento in banca. La prova migliore in una demo è partire dalla stessa riga di acquisto e ritrovare tutti e tre i passaggi nel magazzino, nella commessa e nella posizione del fornitore, senza contare due volte lo stesso importo."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/reso-materiale-fornitore-commessa-gestionale-edile.jpg",
+      "alt": "Staffe di acciaio accantonate accanto a una scatola aperta sul banco di imballaggio.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un reso o un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il problema si vede quando arrivano risposte diverse alla stessa domanda. Il magazzino dice che quei pezzi non ci sono più, l’ufficio acquisti sa che il fornitore ne contesta una parte e la contabilità vede ancora il documento originario. Nessuno dei tre sta necessariamente sbagliando. Stanno parlando di date e fatti diversi. Un riepilogo utile rende evidente questa differenza senza obbligare l’ufficio a ricostruire tutta la storia dalle email o a chiamare chi ha caricato il materiale."
+    },
+    {
+      "type": "section",
+      "body": "Questa verifica serve quando il materiale è già stato consegnato e una parte rientra al fornitore. Non è il caso di una quantità mai ricevuta, né di un trasferimento verso un altro cantiere della stessa impresa. Nel primo caso l’errore va cercato nella consegna iniziale, nel secondo cambia la destinazione interna. Il reso al fornitore apre invece un passaggio di accettazione o contestazione con una controparte. La guida riguarda il controllo operativo in un ambiente dimostrativo, non la scelta delle registrazioni fiscali o del metodo di valorizzazione."
+    },
+    {
+      "type": "section",
+      "body": "Crea una commessa dimostrativa, un ordine e una consegna associata. Scegli un articolo riconoscibile e usa una sola unità di misura, per esempio pezzi. Nel report di prova annota la riga dell’ordine, il documento di arrivo, il luogo della consegna e l’identificativo della riga della fattura già acquisita. Se un contabile e un magazziniere possono raggiungere la stessa riga da due viste diverse, per entrambi diventa più facile distinguere il fatto documentato da quello soltanto atteso.",
+      "heading": "Parti da una riga di acquisto, non da un numero isolato"
+    },
+    {
+      "type": "section",
+      "body": "Non usare il codice articolo da solo come collegamento. Lo stesso pezzo può essere entrato in più giorni, avere prezzi diversi o essere stato imputato a commesse diverse. Anche lo stesso numero di documento può comparire presso fornitori differenti. In demo puoi creare volontariamente una seconda riga uguale per descrizione ma con un’altra destinazione: chi registra il reso deve vedere per quale acquisto lo sta facendo. Se per scegliere è costretto a fidarsi dell’ordine della lista, la prova non ha chiuso il dubbio."
+    },
+    {
+      "type": "section",
+      "body": "La [guida al DDT di cantiere](/blog/ddt-cantiere-digitale/) spiega come leggere la provenienza di una consegna. Per un reso il passaggio in più è conservare quella provenienza anche dopo la partenza, insieme al riferimento usato per il riconoscimento del fornitore. Chiedi di aprire il movimento di uscita e risalire al ricevimento, senza cercare una seconda volta a mano. Poi parti dal dato del fornitore e prova il percorso inverso. Le due viste non devono per forza avere lo stesso aspetto, ma devono portare alla stessa storia."
+    },
+    {
+      "type": "section",
+      "body": "Anche la documentazione di [Microsoft Business Central sui resi di acquisto](https://learn.microsoft.com/en-us/dynamics365/business-central/purchasing-how-process-purchase-returns-cancellations) mostra un collegamento al movimento originario e distingue i documenti del reso. La [documentazione Odoo su note di credito e rimborsi](https://www.odoo.com/documentation/18.0/applications/finance/accounting/customer_invoices/credit_notes.html) distingue il documento dalla gestione del movimento o del pagamento. Sono esempi di progettazione applicativa, non indicazioni fiscali italiane né descrizioni di ciò che un altro gestionale promette di fare automaticamente."
+    },
+    {
+      "type": "section",
+      "body": "Al momento della partenza registra quanti pezzi sono usciti, da quale luogo e con quale riferimento. Chi organizza il prossimo lavoro deve sapere quanti beni ha ancora a disposizione, a prescindere dal fatto che il fornitore abbia già risposto. Se il programma espone soltanto una quantità totale senza una colonna o uno stato per ciò che è in rientro, chiedi come il capo cantiere distingue la disponibilità reale da quella teorica.",
+      "heading": "Segui le quantità in tre momenti diversi"
+    },
+    {
+      "type": "section",
+      "body": "Quando arriva la risposta del fornitore, non sovrascrivere quello che era partito. Associa la risposta, separa i pezzi riconosciuti da quelli da chiarire e lascia visibile la data della conferma. La contestazione non rende di nuovo disponibili i pezzi: occorre prima sapere dove si trovano. Il ticket può essere aperto anche se la parte accettata prosegue. Una risposta che riconosce quattro unità non costituisce da sola né prova di restituzione dei restanti due né ragione per chiudere l’intero caso."
+    },
+    {
+      "type": "section",
+      "body": "Infine, quando arriva il documento economico, collega ciò che è effettivamente riconosciuto. Mantieni distinta una differenza negli importi da una differenza nelle quantità. Un fornitore può accettare gli stessi quattro pezzi attesi e indicare una riduzione inferiore per una trattenuta esplicitata. Oppure l’importo coincide con l’attesa, ma il documento si riferisce a un’altra consegna. Il totale uguale non è sufficiente se il riferimento non coincide. Nella demo prova entrambe le cose: confermare la corrispondenza e segnalare quella che manca."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo quotidiano migliora se ognuno vede soltanto ciò che deve decidere. Il magazzino deve poter dire quali materiali rimangono utilizzabili oggi. L’ufficio acquisti deve sapere cosa manca per chiudere il confronto. Chi segue la commessa deve leggere il costo riconosciuto e separarlo dagli importi ancora incerti. Per la parte contabile serve anche distinguere l’apertura di un credito dal momento in cui viene effettivamente compensato o incassato. Non è utile pretendere che un’unica spunta dichiari completati tutti questi passaggi."
+    },
+    {
+      "type": "section",
+      "body": "Supponi che una commessa riceva ventiquattro staffe da trentacinque euro l’una, per un importo originario di ottocentoquaranta euro. Il calcolo è intenzionalmente al netto dell’IVA per leggere soltanto il perimetro operativo della demo. Non applicarlo a un documento fiscale. Durante il lavoro scopri che sei pezzi non servono e li spedisci al fornitore. Al momento della spedizione puoi confermare che nel cantiere restano diciotto pezzi; non puoi ancora scalare duecentodieci euro dal debito documentato come se il fornitore li avesse già riconosciuti.",
+      "heading": "Un caso fittizio: sei pezzi partiti, quattro riconosciuti"
+    },
+    {
+      "type": "section",
+      "body": "Il fornitore conferma quattro pezzi e lascia due unità in verifica. Se le quattro fossero riconosciute integralmente alla base dell’acquisto, varrebbero centoquaranta euro. Il documento effettivamente acquisito indica invece centoventisei euro, perché espone una trattenuta di quattordici euro che l’ufficio deve poter vedere. Nel confronto non aggiungere centoquaranta a centoventisei e non detrarre due volte la trattenuta. Il riferimento economico confermato per questa fattura, nell’esempio, è ottocentoquaranta meno centoventisei, cioè settecentoquattordici euro. Il credito è documentato, non necessariamente già regolato."
+    },
+    {
+      "type": "section",
+      "body": "Nel foglio di prova tieni scritte due domande separate. Per la quantità: diciotto pezzi in cantiere, quattro accettati dal fornitore e due in sospeso, per un totale di ventiquattro tracciati. Per l’importo: ottocentoquaranta originari, centoventisei riconosciuti, settecentoquattordici al netto della correzione documentata. I settanta euro teorici dei due pezzi ancora in verifica non sono un credito acquisito. Se domani arriva una risposta diversa, aggiornerai lo stato di quei due pezzi, senza cancellare la fotografia utilizzata per prendere la decisione di oggi."
+    },
+    {
+      "type": "section",
+      "body": "Ora introduci un trasporto di ventiquattro euro fatturato separatamente all’impresa. Se nel tuo prospetto di esempio lo addebiti alla stessa commessa, il confronto operativo tra i documenti comprende anche quella voce: settecentoquattordici più ventiquattro fa settecentotrentotto euro. Non scrivere settecentotrentotto come saldo dovuto al fornitore del materiale se l’addebito appartiene al vettore. E non dividere quel totale per i diciotto pezzi rimasti per ottenere un nuovo valore unitario senza sapere come l’impresa tratta il materiale rientrato, eventuali scorte e spese. Sono domande diverse, anche se sul tavolo ci sono gli stessi documenti."
+    },
+    {
+      "type": "section",
+      "body": "Ecco un errore che il test dovrebbe far emergere subito: il report toglie automaticamente duecentodieci euro quando escono i sei pezzi e poi toglie centoventisei euro quando entra il documento. Risultato, cinquecentoquattro euro invece di settecentoquattordici per la parte confermata. La differenza è l’intero valore teorico dei pezzi spediti, sottratto una volta di troppo. Un sistema può anche esporre una stima già al movimento, ma deve consentire di capire se il documento successivo la sostituisce oppure se il report somma due effetti che descrivono lo stesso fatto."
+    },
+    {
+      "type": "section",
+      "body": "La prima è la consegna sostitutiva. Il fornitore potrebbe proporre di inviare due pezzi in cambio, anziché riconoscere altro importo. Chiedi di registrare una risposta di questo tipo nel caso dimostrativo. Finché il sostitutivo non arriva, la squadra non ha due pezzi in più. Quando arriva, l’ufficio deve poter collegare entrata e sostituzione allo stesso caso, senza inventare un acquisto aggiuntivo o accreditarne il valore. La prova è riuscita se la previsione delle disponibilità e il saldo documentato non cambiano per il solo fatto che qualcuno ha scritto «in sostituzione».",
+      "heading": "Fai due prove che il riepilogo da solo non mostra"
+    },
+    {
+      "type": "section",
+      "body": "La seconda è la riapertura dello stesso documento. Carica lo stesso artefatto di test da due percorsi che usereste davvero, per esempio da una casella condivisa e dall’archivio documentale, oppure prova a selezionarlo due volte se uno dei percorsi non è disponibile. Senza toccare dati reali, controlla cosa segnala il sistema prima di registrarlo. Non basta che il programma rifiuti lo stesso nome di file: una rinomina non crea un nuovo credito. Viceversa una rettifica con riferimento distinto non dovrebbe sparire solo perché ha un importo identico."
+    },
+    {
+      "type": "section",
+      "body": "Salva i risultati attesi prima della prova. Dopo aver riaperto il documento, le quattro unità riconosciute devono restare quattro e centoventisei deve comparire una volta. Se il sistema non può stabilire che è la stessa riga, l’esito utile è una richiesta di verifica senza effetti duplicati, non un’autocorrezione indovinata. Controlla inoltre che i due pezzi in sospeso si possano trovare a partire dal documento di uscita senza mescolarli con i due eventualmente promessi in sostituzione. Questa distinzione evita di considerare disponibile qualcosa che ancora non è rientrato fisicamente."
+    },
+    {
+      "type": "section",
+      "body": "Il titolare può aver bisogno di una vista sintetica, ma chi consulta la settimana successiva ha bisogno anche della data. Un report al giorno della partenza mostrerà i sei pezzi usciti; un report con la successiva conferma potrà aggiungere il documento da centoventisei euro. Chiedi di esportare due istanti dello stesso caso e confrontali. Se il riepilogo precedente cambia silenziosamente dopo l’acquisizione, non riesci più a ricostruire quale informazione avevi quando hai autorizzato un nuovo ordine o condiviso la previsione interna.",
+      "heading": "Usa la commessa per vedere l’incertezza, non per nasconderla"
+    },
+    {
+      "type": "section",
+      "body": "Distingui inoltre la porzione del lavoro già attribuita alla commessa da ciò che è rimasto a magazzino. Nel caso dimostrativo tutte le righe sono collegate allo stesso flusso per isolare il test. Nel caso reale, se una parte non era stata consumata sulla commessa o apparteneva a un’altra squadra, non spostare il costo sulla prima voce omonima che trovi. Conserva imputazione, collegamento di origine e stato del documento. L’obiettivo non è imporre un criterio di contabilizzazione, ma mettere a disposizione le evidenze necessarie per applicare quello concordato in azienda."
+    },
+    {
+      "type": "section",
+      "body": "La [guida per chiudere una commessa con costi ancora in arrivo](/blog/chiudere-commessa-edile-costi-tardivi-gestionale/) affronta il momento in cui rendere definitivo il risultato. Qui il passaggio è anteriore e più circoscritto: individuare che cosa è confermato mentre la singola operazione è ancora aperta. Se emerge un problema, non serve cambiare tutto il flusso documentale in un giorno. Basta rendere visibili i due pezzi irrisolti, il riferimento mancante o il motivo per cui l’importo riconosciuto è diverso da quello atteso."
+    },
+    {
+      "type": "section",
+      "body": "Chiedi di poter aprire quattro schermate o estrazioni: riga originaria di acquisto, uscita fisica, risposta del fornitore e documento acquisito. Scrivi accanto a ciascuna chi può verificare il dato e cosa non dimostra. Il movimento di uscita dimostra l’uscita, non l’accettazione definitiva; l’accettazione dimostra la parte riconosciuta in quantità, non necessariamente l’importo; il documento mostra l’importo registrato, non il suo regolamento. La prova riesce quando ogni passaggio è comprensibile anche a chi non ha assistito alla demo.",
+      "heading": "Come chiudere la demo con un esito utilizzabile"
+    },
+    {
+      "type": "section",
+      "body": "Prima di considerare l’esito chiuso, controlla come si riapre un singolo pezzo in sospeso, come si impedisce il doppio conteggio e come si ritrova la data della conferma. Se qualcosa non è disponibile nel percorso provato, scrivilo come limite, specificando se manca un dato, un collegamento o un controllo di processo. Evita di accettare promesse generiche sul fatto che tutti i documenti si aggiornano a vicenda. La [pagina sulla gestione commesse](/funzionalita/gestione-commesse/) aiuta a orientarsi tra ordini, magazzino e consuntivo; questa sequenza resta una prova da eseguire con la configurazione reale di chi la usa."
+    },
+    {
+      "type": "section",
+      "body": "Il segnale migliore è la semplicità del risultato finale: puoi contare diciotto pezzi disponibili, sapere chi deve chiarirne altri due e riconoscere una sola volta la rettifica effettiva. Se quei tre numeri si trovano senza richiamare la memoria del capocantiere, la demo ha messo alla prova un vero passaggio operativo. Se invece un unico stato «reso chiuso» li nasconde, rimanda la decisione su quel processo finché non hai in mano un prospetto leggibile e le verifiche di cui la tua squadra ha bisogno."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Un reso registrato equivale a una nota di credito?",
+      "a": "No. Il movimento descrive il materiale uscito. Il documento del fornitore chiarisce l’importo riconosciuto e rimane distinto dal regolamento effettivo."
+    },
+    {
+      "q": "Come si gestiscono i pezzi che il fornitore non ha ancora riconosciuto?",
+      "a": "Conservali nello stato di verifica con la quantità, il riferimento e la persona che segue il riscontro. Non considerarli disponibili in cantiere o già accreditati."
+    },
+    {
+      "q": "Come faccio a vedere se il reso è contato due volte?",
+      "a": "Associa movimento e riconoscimento allo stesso acquisto. Confronta il totale prima e dopo l’acquisizione e ripeti la prova con lo stesso documento. La rettifica confermata deve comparire una volta."
+    }
+  ]
+},
+{
   "id": "eic-20261218-rapportino-offline-qa",
   "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
   "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
