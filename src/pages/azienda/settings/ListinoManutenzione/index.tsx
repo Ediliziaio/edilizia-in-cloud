@@ -4,20 +4,19 @@
  *   - types.ts / constants.ts / presets.ts
  *   - hooks/useListinoData.ts
  *   - dialogs/{Impianto,Intervento,Listino,StandardListino}Dialog.tsx
- *   - sections/{Impianti,Interventi,Tariffe}Tab.tsx
+ *   - sections/GrigliaManutenzione.tsx
  *   - index.tsx (questo file)
  *
- * Montaggio: le tre parti (tipi di impianto, tipi di intervento, prezzi) sono schede della pagina «Manodopera e servizi»,
- * nella stessa fila della manodopera: /azienda/impostazioni/tariffe?tab=impianti | interventi | prezzi. Prima erano una
- * seconda fila di schede dentro la scheda «Manutenzione». `?tab=manutenzione` (l'indirizzo di prima) apre gli impianti;
- * la vecchia route /azienda/impostazioni/listino-manutenzione reindirizza lì. La fila di schede è della pagina
- * (SettingsTariffe): questo componente mostra la parte scelta (`scheda`) e non ha titoli suoi (il layout mette l'h1).
+ * Montaggio: una scheda «Manutenzione» della pagina «Manodopera e servizi» (/azienda/impostazioni/tariffe?tab=manutenzione),
+ * con una griglia sola: impianti nelle righe, interventi nelle colonne, il prezzo nell'incrocio (GrigliaManutenzione).
+ * Prima erano tre schede (Impianti, Interventi, Prezzi di manutenzione) e non si capiva che fossero la stessa cosa; i loro
+ * indirizzi (?tab=impianti|interventi|prezzi) aprono questa. I pulsanti stanno sulla riga delle schede (slotAzioni).
  * Permission: canViewSettingsPricing. Chi scrive: i prezzi li cambia l'amministratore o chi ha «Listino & Prezzi» in
  * modifica; i tipi di impianto e di intervento solo l'amministratore (policy del database).
  */
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Download, Layers3, Plus, ShieldAlert, Sparkles } from "lucide-react";
+import { ChevronDown, Download, FileSpreadsheet, Layers3, Plus, ShieldAlert, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -34,33 +33,17 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-import type { SchedaManutenzione } from "../SettingsTariffe/schede";
 import type { TipoImpianto, TipoIntervento, ListinoPrezzo } from "./types";
 import { useListinoData } from "./hooks/useListinoData";
 import { ImpiantoDialog } from "./dialogs/ImpiantoDialog";
 import { InterventoDialog } from "./dialogs/InterventoDialog";
 import { ListinoDialog } from "./dialogs/ListinoDialog";
 import { StandardListinoDialog } from "./dialogs/StandardListinoDialog";
-import { ImpiantiTab } from "./sections/ImpiantiTab";
-import { InterventiTab } from "./sections/InterventiTab";
-import { TariffeTab } from "./sections/TariffeTab";
+import { ImportaCsvDialog } from "./dialogs/ImportaCsvDialog";
+import { GrigliaManutenzione } from "./sections/GrigliaManutenzione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Il titolo della parte aperta, per chi usa il lettore di schermo (la fila di schede non è un titolo). */
-const TITOLO_SCHEDA: Record<SchedaManutenzione, string> = {
-  impianti: "Manutenzione: tipi di impianto",
-  interventi: "Manutenzione: tipi di intervento",
-  prezzi: "Manutenzione: prezzi",
-};
-
-/** Le parole che cambiano da una parte all'altra: il pulsante «Nuovo …» e cosa si scarica. */
-const NUOVO: Record<SchedaManutenzione, string> = { impianti: "Nuovo impianto", interventi: "Nuovo intervento", prezzi: "Nuovo prezzo" };
-const SCARICA: Record<SchedaManutenzione, string> = {
-  impianti: "Tutti i tipi di impianto", interventi: "Tutti i tipi di intervento", prezzi: "Tutti i prezzi di manutenzione",
-};
-
-export default function ListinoManutenzione({ scheda, slotAzioni }: {
-  scheda: SchedaManutenzione;
+export default function ListinoManutenzione({ slotAzioni }: {
   /** Dove mettere «Importa / Esporta» e «Nuovo …»: la riga delle schede, a destra, come per la manodopera. Senza, stanno in cima. */
   slotAzioni?: HTMLElement | null;
 }) {
@@ -79,7 +62,8 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
   const puoModificarePrezzi = scritturaAbilitata && (eAmministratore || permissions.canEditSettingsPricing);
   const puoModificareTipi = scritturaAbilitata && eAmministratore;
   const canView = eAmministratore || permissions.canEditSettingsPricing || permissions.canViewSettingsPricing;
-  const puoModificare = scheda === "prezzi" ? puoModificarePrezzi : puoModificareTipi;
+  // Una griglia sola: chi può cambiare i prezzi lavora nelle caselle, l'amministratore anche su righe e colonne.
+  const puoModificare = puoModificarePrezzi || puoModificareTipi;
 
   // Impianti state
   const [impiantoDialogOpen, setImpiantoDialogOpen] = useState(false);
@@ -95,12 +79,14 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
   const [listinoDialogOpen, setListinoDialogOpen] = useState(false);
   const [editingListino, setEditingListino] = useState<ListinoPrezzo | null>(null);
   const [deleteListinoId, setDeleteListinoId] = useState<string | null>(null);
+  const [incrocio, setIncrocio] = useState<{ impiantoId: string; interventoId: string } | undefined>(undefined);
 
   // Catalogo pronto (seed) state
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
+  const [importaCsvOpen, setImportaCsvOpen] = useState(false);
 
   const {
-    tipiImpianto, tipiIntervento, listino, toggleAttivoMutation,
+    tipiImpianto, tipiIntervento, listino, toggleAttivoMutation, importaDaCsv,
     loadingImpianti, loadingInterventi, loadingListino,
     deleteImpiantoMutation, deleteInterventoMutation, deleteListinoMutation,
     seedFromTemplate, creatingDemo,
@@ -130,26 +116,25 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
   }
 
   const esporta = () => {
-    const vuota = scheda === "impianti" ? tipiImpianto.length === 0 : scheda === "interventi" ? tipiIntervento.length === 0 : listino.length === 0;
+    const vuota = listino.length === 0;
     if (vuota) { toast.info(tr("Niente da esportare")); return; }
-    const csv = csvManutenzione(scheda, { tipiImpianto, tipiIntervento, listino });
+    const csv = csvManutenzione("prezzi", { tipiImpianto, tipiIntervento, listino });
     const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = nomeFileManutenzione(scheda);
+    a.download = nomeFileManutenzione("prezzi");
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
     toast.success(tr("CSV scaricato"));
   };
+  // L'amministratore parte da un impianto (le caselle dei prezzi si riempiono nella griglia); chi cambia solo i prezzi da un prezzo.
   const apriNuovo = () => {
-    if (scheda === "impianti") { setEditingImpianto(null); setImpiantoDialogOpen(true); }
-    else if (scheda === "interventi") { setEditingIntervento(null); setInterventoDialogOpen(true); }
-    else { setEditingListino(null); setListinoDialogOpen(true); }
+    if (puoModificareTipi) { setEditingImpianto(null); setImpiantoDialogOpen(true); }
+    else { setEditingListino(null); setIncrocio(undefined); setListinoDialogOpen(true); }
   };
-  // Un prezzo lega un impianto a un intervento: senza tutti e due non si può crearne uno.
-  const nuovoBloccato = scheda === "prezzi" && (tipiImpianto.length === 0 || tipiIntervento.length === 0);
+  const nuovoBloccato = !puoModificareTipi && (tipiImpianto.length === 0 || tipiIntervento.length === 0);
 
   /** Gli stessi pulsanti di «Manodopera e servizi», nello stesso posto: «Importa / Esporta» e «Nuovo …». */
   const azioni = (
@@ -162,19 +147,30 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
             className="border-orange-200 hover:bg-orange-50 hover:border-orange-300 hover:text-orange-700 dark:border-orange-900/50 dark:hover:bg-orange-950/40"
           >
             <Layers3 className="h-4 w-4 mr-1.5" aria-hidden />
-            {puoModificareTipi ? tr("Importa / Esporta") : tr("Esporta")}
+            {puoModificare ? tr("Importa / Esporta") : tr("Esporta")}
             <ChevronDown className="h-4 w-4 ml-1 opacity-60" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
-          {puoModificareTipi && (
+          {/* Importa chi può scrivere la parte aperta: i prezzi anche chi ha «Listino & Prezzi»; il catalogo pronto, che crea
+              anche impianti e interventi, solo l'amministratore. */}
+          {puoModificare && (
             <>
               <DropdownMenuLabel>{tr("Aggiungi in blocco")}</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => setTemplateDialogOpen(true)} disabled={creatingDemo} className="gap-2 cursor-pointer">
-                <Sparkles className="h-4 w-4 text-orange-500 shrink-0" aria-hidden />
+              {puoModificareTipi && (
+                <DropdownMenuItem onClick={() => setTemplateDialogOpen(true)} disabled={creatingDemo} className="gap-2 cursor-pointer">
+                  <Sparkles className="h-4 w-4 text-orange-500 shrink-0" aria-hidden />
+                  <div className="flex flex-col">
+                    <span>{creatingDemo ? tr("Importazione...") : tr("Importa un catalogo pronto")}</span>
+                    <span className="text-xs text-muted-foreground">{tr("Impianti, interventi e prezzi tipici del tuo settore")}</span>
+                  </div>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => setImportaCsvOpen(true)} className="gap-2 cursor-pointer">
+                <FileSpreadsheet className="h-4 w-4 text-orange-500 shrink-0" aria-hidden />
                 <div className="flex flex-col">
-                  <span>{creatingDemo ? tr("Importazione...") : tr("Importa un catalogo pronto")}</span>
-                  <span className="text-xs text-muted-foreground">{tr("Impianti, interventi e prezzi tipici del tuo settore")}</span>
+                  <span>{tr("Importa da CSV")}</span>
+                  <span className="text-xs text-muted-foreground">{tr("Lo stesso file di «Esporta in CSV», anche modificato")}</span>
                 </div>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -185,7 +181,7 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
             <Download className="h-4 w-4 text-orange-500 shrink-0" aria-hidden />
             <div className="flex flex-col">
               <span>{tr("Esporta in CSV")}</span>
-              <span className="text-xs text-muted-foreground">{tr(SCARICA[scheda])}</span>
+              <span className="text-xs text-muted-foreground">{tr("Tutti i prezzi, con impianto e intervento")}</span>
             </div>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -198,7 +194,7 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
           title={nuovoBloccato ? tr("Serve almeno un tipo di impianto e un tipo di intervento") : undefined}
           className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white shadow-sm"
         >
-          <Plus className="h-4 w-4 mr-1.5" aria-hidden />{tr(NUOVO[scheda])}
+          <Plus className="h-4 w-4 mr-1.5" aria-hidden />{puoModificareTipi ? tr("Nuovo impianto") : tr("Nuovo prezzo")}
         </Button>
       )}
     </>
@@ -207,7 +203,7 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
   // ─── Render ─────────────────────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      <h2 className="sr-only">{tr(TITOLO_SCHEDA[scheda])}</h2>
+      <h2 className="sr-only">{tr("Manutenzione")}</h2>
 
       {slotAzioni ? createPortal(azioni, slotAzioni) : <div className="flex justify-end gap-2">{azioni}</div>}
 
@@ -216,54 +212,26 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
           <AlertDescription>
             {permissions.solaLettura
               ? tr("Modalità sola lettura: puoi consultare il listino di manutenzione senza modificarlo o importare cataloghi.")
-              : scheda === "prezzi"
-              ? tr("Stai consultando i prezzi di manutenzione: li cambia chi ha il permesso «Listino & Prezzi» in modifica.")
-              : scheda === "impianti"
-              ? tr("Stai consultando i tipi di impianto: li cambia l'amministratore dell'azienda.")
-              : tr("Stai consultando i tipi di intervento: li cambia l'amministratore dell'azienda.")}
+              : tr("Stai consultando i prezzi di manutenzione: li cambia chi ha il permesso «Listino & Prezzi» in modifica.")}
           </AlertDescription>
         </Alert>
       )}
 
-      {scheda === "impianti" && (
-        <ImpiantiTab
-          tipiImpianto={tipiImpianto}
-          listino={listino}
-          loadingImpianti={loadingImpianti}
-          puoModificare={puoModificareTipi}
-          puoImportare={puoModificareTipi}
-          onToggleAttivo={(id, attivo) => toggleAttivoMutation.mutate({ tabella: "tipi_impianto", id, attivo })}
-          onEdit={(t) => { setEditingImpianto(t); setImpiantoDialogOpen(true); }}
-          onDelete={setDeleteImpiantoId}
-        />
-      )}
-
-      {scheda === "interventi" && (
-        <InterventiTab
-          tipiIntervento={tipiIntervento}
-          listino={listino}
-          loadingInterventi={loadingInterventi}
-          puoModificare={puoModificareTipi}
-          puoImportare={puoModificareTipi}
-          onToggleAttivo={(id, attivo) => toggleAttivoMutation.mutate({ tabella: "tipi_intervento", id, attivo })}
-          onEdit={(t) => { setEditingIntervento(t); setInterventoDialogOpen(true); }}
-          onDelete={setDeleteInterventoId}
-        />
-      )}
-
-      {scheda === "prezzi" && (
-        <TariffeTab
-          listino={listino}
-          loadingListino={loadingListino}
-          tipiImpianto={tipiImpianto}
-          tipiIntervento={tipiIntervento}
-          puoModificare={puoModificarePrezzi}
-          puoImportare={puoModificareTipi}
-          onToggleAttivo={(id, attivo) => toggleAttivoMutation.mutate({ tabella: "listino_prezzi", id, attivo })}
-          onEdit={(l) => { setEditingListino(l); setListinoDialogOpen(true); }}
-          onDelete={setDeleteListinoId}
-        />
-      )}
+      <GrigliaManutenzione
+        tipiImpianto={tipiImpianto}
+        tipiIntervento={tipiIntervento}
+        listino={listino}
+        loading={loadingImpianti || loadingInterventi || loadingListino}
+        puoModificareTipi={puoModificareTipi}
+        puoModificarePrezzi={puoModificarePrezzi}
+        onImpianto={(t) => { setEditingImpianto(t); setImpiantoDialogOpen(true); }}
+        onIntervento={(t) => { setEditingIntervento(t); setInterventoDialogOpen(true); }}
+        onPrezzo={(l, inc) => { setEditingListino(l); setIncrocio(inc); setListinoDialogOpen(true); }}
+        onToggle={(tabella, id, attivo) => toggleAttivoMutation.mutate({ tabella, id, attivo })}
+        onEliminaImpianto={setDeleteImpiantoId}
+        onEliminaIntervento={setDeleteInterventoId}
+        onCatalogo={() => setTemplateDialogOpen(true)}
+      />
 
       {/* ── Dialogs ── */}
       {impiantoDialogOpen && puoModificareTipi && (
@@ -290,7 +258,9 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
 
       {listinoDialogOpen && puoModificarePrezzi && (
         <ListinoDialog
-          key={editingListino?.id ?? "new-listino"}
+          key={editingListino?.id ?? `nuovo-${incrocio?.impiantoId ?? ""}-${incrocio?.interventoId ?? ""}`}
+          incrocio={incrocio}
+          onDelete={editingListino ? () => { setDeleteListinoId(editingListino.id); setListinoDialogOpen(false); } : undefined}
           open={listinoDialogOpen}
           onClose={() => setListinoDialogOpen(false)}
           editing={editingListino}
@@ -414,6 +384,17 @@ export default function ListinoManutenzione({ scheda, slotAzioni }: {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {importaCsvOpen && puoModificare && (
+        <ImportaCsvDialog
+          open={importaCsvOpen}
+          onClose={() => setImportaCsvOpen(false)}
+          scheda="prezzi"
+          dati={{ tipiImpianto, tipiIntervento, listino }}
+          puoCreareTipi={puoModificareTipi}
+          onImporta={importaDaCsv}
+        />
+      )}
 
       {/* ── Catalogo pronto ── */}
       {templateDialogOpen && puoModificareTipi && (

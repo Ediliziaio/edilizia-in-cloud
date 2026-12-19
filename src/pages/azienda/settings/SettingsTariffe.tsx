@@ -333,9 +333,9 @@ function RigaNumeri({
   // spazio. Il "tipo più usato" (vanity) è uscito; il conteggio per tipo vive
   // già nei tab gruppo. I bottoni (sotto soglia, completa le basi) sono i soli KPI azionabili.
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-2.5 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-card px-3 py-1.5 text-sm">
       <div className="flex items-baseline gap-1.5">
-        <span className="text-lg font-bold leading-none tabular-nums">{kpi.totali}</span>
+        <span className="text-base font-bold leading-none tabular-nums">{kpi.totali}</span>
         <span className="text-muted-foreground">{tr("voci")}</span>
         <span className="text-xs text-muted-foreground">
           · {kpi.attive} {tr("attive")}{kpi.archiviate > 0 ? tr(" · {archiviate} archiviate", { archiviate: String(kpi.archiviate ?? "") }) : ""}
@@ -346,7 +346,7 @@ function RigaNumeri({
           <div className="hidden h-4 w-px bg-border sm:block" aria-hidden />
           <div className="flex items-baseline gap-1.5">
             <span className="text-muted-foreground">{tr("Margine medio")}</span>
-            <span className={`text-lg font-bold leading-none tabular-nums ${kpi.countMarg > 0 ? margineSemaforo(kpi.margineMedio, soglia).text : "text-muted-foreground"}`}>
+            <span className={`text-base font-bold leading-none tabular-nums ${kpi.countMarg > 0 ? margineSemaforo(kpi.margineMedio, soglia).text : "text-muted-foreground"}`}>
               {kpi.countMarg > 0 ? `${kpi.margineMedio.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
             </span>
             {kpi.countMarg > 0 && (
@@ -360,7 +360,7 @@ function RigaNumeri({
           type="button"
           onClick={onShowSottoSoglia}
           title={tr("Filtra le voci con margine sotto la soglia minima del {soglia}%", { soglia: String(soglia ?? "") })}
-          className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-950/70"
+          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-950/70"
         >
           <AlertTriangle className="h-3 w-3" aria-hidden />
           {kpi.sottoSoglia} {tr("sotto soglia (")}{soglia}%)
@@ -371,23 +371,27 @@ function RigaNumeri({
           type="button"
           onClick={onRicalcola}
           title={tr("Voci «dal costo» il cui costo è cambiato: il prezzo non segue più il ricarico")}
-          className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-200"
+          className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-200"
         >
           {kpi.daAggiornare} {kpi.daAggiornare === 1 ? tr("prezzo da ricalcolare") : tr("prezzi da ricalcolare")} {tr("dal costo")}
         </button>
       )}
-      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
-      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
+      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
+      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
+      {/* Le basi da completare: un bottone come gli altri (prima una frase con un pulsante dentro, che andava a capo). */}
       {kpi.basi > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-blue-200 bg-blue-50/60 py-1 pl-2.5 pr-1 dark:border-blue-900/50 dark:bg-blue-950/30" title={spiegazioneBasi}>
-          <span className="text-xs">
-            {tr("Hai")} {kpi.basi} {kpi.basi === 1 ? tr("lavorazione standard") : tr("lavorazioni standard")} {tr("da personalizzare")}
-          </span>
+        <>
           <span id={idSpiegazioneBasi} className="sr-only">{spiegazioneBasi}</span>
-          <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" aria-describedby={idSpiegazioneBasi} onClick={onCompletaBasi}>
-            {tr("Completa le basi")}
-          </Button>
-        </div>
+          <button
+            type="button"
+            onClick={onCompletaBasi}
+            title={spiegazioneBasi}
+            aria-describedby={idSpiegazioneBasi}
+            className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200"
+          >
+            {kpi.basi === 1 ? tr("Completa 1 lavorazione standard") : tr("Completa {n} lavorazioni standard", { n: kpi.basi })}
+          </button>
+        </>
       )}
     </div>
   );
@@ -2564,14 +2568,11 @@ export default function SettingsTariffe() {
       <Tabs value={scheda} onValueChange={setScheda}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <TabsList
-            aria-label={tr("Manodopera e servizi, impianti, interventi e prezzi di manutenzione")}
+            aria-label={tr("Manodopera e servizi, manutenzione impianti")}
             className="h-auto w-full justify-start gap-1 overflow-x-auto sm:w-auto"
           >
             <TabsTrigger value="manodopera" className="shrink-0">{tr("Manodopera e servizi")}</TabsTrigger>
-            <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
-            <TabsTrigger value="impianti" className="shrink-0">{tr("Impianti")}</TabsTrigger>
-            <TabsTrigger value="interventi" className="shrink-0">{tr("Interventi")}</TabsTrigger>
-            <TabsTrigger value="prezzi" className="shrink-0">{tr("Prezzi di manutenzione")}</TabsTrigger>
+            <TabsTrigger value="manutenzione" className="shrink-0">{tr("Manutenzione impianti")}</TabsTrigger>
           </TabsList>
           {scheda === "manodopera" && (
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto [&>*]:max-sm:flex-1">
@@ -2699,7 +2700,7 @@ export default function SettingsTariffe() {
           che cambiava lo stesso filtro). */}
       <div className="space-y-2">
         <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-          <div className="relative flex-1 min-w-[180px]">
+          <div className="relative min-w-[120px] flex-1 md:!w-auto md:!flex-[1_1_140px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden />
             <Input
               value={search}
@@ -2714,7 +2715,7 @@ export default function SettingsTariffe() {
             attivi={[statoFilter !== "attive", verticalFilter !== "all", lavorazioneFilter !== "all", categoriaRegionaleFilter !== "all", squadraFilter !== "tutte", margineFilter !== "all"].filter(Boolean).length}
           >
           <Select value={statoFilter} onValueChange={(v) => setStatoFilter(v as StatoFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full md:w-[180px] max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2725,7 +2726,7 @@ export default function SettingsTariffe() {
             </SelectContent>
           </Select>
           <Select value={verticalFilter} onValueChange={(v) => setVerticalFilter(v as VerticalFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full md:w-[220px] max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
               <SelectValue placeholder={tr("Filtra per area")} />
             </SelectTrigger>
             <SelectContent>
@@ -2736,18 +2737,18 @@ export default function SettingsTariffe() {
               ))}
             </SelectContent>
           </Select>
-          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[230px] max-md:h-11">
+          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[162px] max-md:h-11">
             <option value="all">{tr("Tutte le lavorazioni")}</option>
             {/* Solo i gruppi che l'azienda usa: a un serramentista non servono le strutture. */}
             {GRUPPI_LAVORAZIONE.filter(g => g.id === lavorazioneFilter || tariffe.some(t => gruppoLavorazione(t) === g.id)).map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
           </UniformSelect>
-          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[250px] max-md:h-11">
+          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[140px] max-md:h-11">
             <option value="all">{tr("Tutti i capitoli")}</option>
             {[...new Set(tariffe.flatMap(t => capitoloDellaTariffa(t) ? [capitoloDellaTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
           </UniformSelect>}
           {squadre.length > 0 && (
             <Select value={squadraFilter} onValueChange={setSquadraFilter}>
-              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full md:w-[180px] max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
                 <SelectValue placeholder={tr("Listino")} />
               </SelectTrigger>
               <SelectContent>
@@ -2761,7 +2762,7 @@ export default function SettingsTariffe() {
           )}
           {isAdmin && (
             <Select value={margineFilter} onValueChange={(v) => setMargineFilter(v as MargineFilter)}>
-              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full md:w-[160px] max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
                 <SelectValue placeholder={tr("Redditività")} />
               </SelectTrigger>
               <SelectContent>
@@ -2994,7 +2995,7 @@ export default function SettingsTariffe() {
 
         {scheda !== "manodopera" && (
           <TabsContent value={scheda} className="mt-4">
-            <ListinoManutenzione scheda={scheda} slotAzioni={slotAzioni} />
+            <ListinoManutenzione slotAzioni={slotAzioni} />
           </TabsContent>
         )}
       </Tabs>

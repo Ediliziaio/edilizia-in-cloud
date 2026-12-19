@@ -1,32 +1,28 @@
 /**
- * Le schede di «Manodopera e servizi».
+ * Le schede di «Manodopera e servizi»: la manodopera e la manutenzione.
  *
- * Una sola fila: la manodopera e, accanto, le tre parti di Manutenzione (tipi di impianto, tipi di intervento, prezzi).
- * Prima erano due file una dentro l'altra («Manodopera e Servizi | Manutenzione», poi «Tipi Impianto | Tipi Intervento |
- * Tariffe»). La pagina e l'indirizzo sono gli stessi di sempre: `…/tariffe`, con `?tab=` per la scheda.
+ * La manutenzione è una griglia sola (impianti nelle righe, interventi nelle colonne, il prezzo nell'incrocio). Fino al
+ * 19/12/2026 erano tre schede, «Impianti», «Interventi», «Prezzi di manutenzione», e non si capiva che fossero la stessa
+ * cosa. La pagina e l'indirizzo sono gli stessi di sempre: `…/tariffe`, con `?tab=` per la scheda.
  */
 
-export type SchedaListino = "manodopera" | "impianti" | "interventi" | "prezzi";
-export type SchedaManutenzione = Exclude<SchedaListino, "manodopera">;
-
-export const SCHEDE_MANUTENZIONE: readonly SchedaManutenzione[] = ["impianti", "interventi", "prezzi"];
+export type SchedaListino = "manodopera" | "manutenzione";
+/** Le tre parti della manutenzione: restano come formati di file per Importa / Esporta CSV. */
+export type SchedaManutenzione = "impianti" | "interventi" | "prezzi";
 
 /**
  * `?tab=` → scheda aperta.
  * - niente, o `manodopera`: la manodopera;
- * - `impianti`, `interventi`, `prezzi`: la parte di Manutenzione col suo nome;
- * - `manutenzione`: l'indirizzo di prima (voce «Listino Manutenzione» della ricerca, vecchia pagina `listino-manutenzione`).
- *   Apre i tipi di impianto, che erano la prima scheda di Manutenzione.
+ * - `manutenzione`, e gli indirizzi delle tre schede di prima (`impianti`, `interventi`, `prezzi`): la manutenzione;
  * Un valore che non conosciamo apre la manodopera, come prima.
  */
 export function schedaDaParametro(tab: string | null | undefined): SchedaListino {
   switch (tab) {
+    case "manutenzione":
     case "impianti":
     case "interventi":
     case "prezzi":
-      return tab;
-    case "manutenzione":
-      return "impianti";
+      return "manutenzione";
     default:
       return "manodopera";
   }
