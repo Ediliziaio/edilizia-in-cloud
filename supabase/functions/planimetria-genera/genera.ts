@@ -45,7 +45,7 @@ export type ChiamaModello = (messaggi: Messaggio[], tentativo: number) => Promis
 export interface RichiestaGenerazione {
   ingresso: "documento" | "schizzo" | "descrizione" | "rilievo";
   /** data URL dell'immagine (png/jpeg/webp) oppure del PDF. */
-  file?: { dataUrl: string; mime: string; nome?: string; larghezza?: number | null; altezza?: number | null };
+  file?: { dataUrl: string; mime: string; nome?: string; larghezza?: number | null; altezza?: number | null; foglio?: { larghezza: number; altezza: number } | null };
   testo?: string;
   /** Un'indicazione dell'utente: «è il piano primo», «la cucina è a destra». */
   nota?: string;
@@ -164,7 +164,7 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
     const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : costruita;
     const g = req.ingresso === "documento" ? controllaScala(controllaSuperfici(conControlli)) : conControlli;
     g.generazione.avvisi.push(...catene.note);
-    const piccola = rilievo && req.file?.mime.startsWith("image/") ? avvisoFotoPiccola(dimensioniDaDataUrl(req.file.dataUrl), "foto dello schizzo") : null;
+    const piccola = rilievo && req.file?.mime.startsWith("image/") ? avvisoFotoPiccola(req.file.foglio ?? dimensioniDaDataUrl(req.file.dataUrl), "foto dello schizzo") : null;
     if (piccola) g.generazione.avvisi.unshift(piccola);
     if (pulita.scartati.length) g.generazione.avvisi.push(`Ho tolto dalle stanze ciò che sembrava un arredo: ${pulita.scartati.slice(0, 6).join(", ")}.`);
     if (pulita.rinominati.length) g.generazione.avvisi.push(`Ho dato un nome alle sigle del disegno: ${pulita.rinominati.slice(0, 6).join(", ")}. Controlla che siano giuste.`);

@@ -108,3 +108,18 @@ export function bagnoObliquo(): EsempioBagno {
   };
   return { locale, stato };
 }
+
+/**
+ * Bagno stretto con un risvolto da 22 cm nell'angolo della doccia (come gli schizzi dei bagni
+ * lunghi): la doccia tocca sia il risvolto sia la parete di fondo, ma gli attacchi vanno sul fondo.
+ */
+export function bagnoConRisvolto(): EsempioBagno {
+  const contorno = [{ x: 0, y: 0 }, { x: 150, y: 0 }, { x: 150, y: 380 }, { x: 10, y: 380 }, { x: 10, y: 358 }, { x: 0, y: 358 }];
+  const locale: Locale = { id: "bagno-r", nome: "Bagno", destinazione: "bagno", contorno, altezza: 280, origine: "rilevata" };
+  const stato: StatoPianta = {
+    muri: muriAttorno(contorno, 280), locali: [locale], quote: [], testi: [],
+    aperture: [apertura({ id: "porta-r", muroId: "m1", tipo: "porta", offset: 5 + 40, larghezza: 73, altezza: 210 })],
+    elementi: [elemento({ id: "doccia-r", tipo: "doccia", posizione: { x: 60, y: 330 }, larghezza: 100, profondita: 100, altezza: 200 })],
+  };
+  return { locale, stato };
+}

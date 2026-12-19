@@ -565,6 +565,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
         }
         richiesta.larghezza = pronta.larghezza;
         richiesta.altezza = pronta.altezza;
+        if (pronta.foglio) { richiesta.foglio_larghezza = pronta.foglio.larghezza; richiesta.foglio_altezza = pronta.foglio.altezza; }
         if (ingresso === "documento") {
           const { leggiRiscontriRaster } = await import("@/lib/planimetrie/rilevaAutoRaster");
           const riscontri = await leggiRiscontriRaster(pronta.file, true).catch((): null => null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bagnoAElle, bagnoObliquo, bagnoRettangolare } from "@/lib/planimetrie/esempiBagno";
+import { bagnoAElle, bagnoConRisvolto, bagnoObliquo, bagnoRettangolare } from "@/lib/planimetrie/esempiBagno";
 import {
   QUOTE_STANDARD, elementoDaPunto, paretiDelLocale, prospettiDelLocale, puntiFuoriParete, rispettoAllaParete, spostaSullaParete,
 } from "@/lib/planimetrie/prospettoInterno";
@@ -334,5 +334,16 @@ describe("disegni quotati", () => {
     const svg = disegnoInternoInSvg(d, 20);
     expect(svg.svg.startsWith("<svg")).toBe(true);
     expect(svg.larghezzaMm).toBeCloseTo((d.maxU - d.minU) / 2, 3);
+  });
+});
+
+describe("doccia in un angolo con un risvolto corto", () => {
+  it("gli attacchi vanno sulla parete lunga su cui poggia, non sul risvolto da 22 cm", () => {
+    const { locale, stato } = bagnoConRisvolto();
+    const prospetti = prospettiDelLocale(locale, stato);
+    const conAttacchi = prospetti.filter(p => p.punti.some(x => x.dedottoDa === "doccia-r"));
+    expect(conAttacchi).toHaveLength(1);
+    expect(conAttacchi[0].parete.lunghezza).toBeGreaterThan(100);
+    expect(prospetti.find(p => Math.abs(p.parete.lunghezza - 22) < 0.5)!.punti).toHaveLength(0);
   });
 });

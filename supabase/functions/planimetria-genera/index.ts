@@ -320,7 +320,10 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       }
       const b64 = base64(bytes);
       impronta += b64.slice(0, 4000) + b64.length;
-      richiesta.file = { dataUrl: `data:${mime};base64,${b64}`, mime, nome: richiesta.sorgentePath?.split("/").pop() ?? "pianta", larghezza, altezza };
+      // Il foglio dentro il quadrato coi margini bianchi: l'avviso «foto piccola» guarda questo, non il quadrato.
+      const fl = Number(body.foglio_larghezza), fa = Number(body.foglio_altezza);
+      const foglio = fl > 0 && fa > 0 ? { larghezza: Math.round(fl), altezza: Math.round(fa) } : null;
+      richiesta.file = { dataUrl: `data:${mime};base64,${b64}`, mime, nome: richiesta.sorgentePath?.split("/").pop() ?? "pianta", larghezza, altezza, foglio };
       if (ingresso === "documento" && mime.startsWith("image/")) {
         const auto = validaAutoRaster(body.auto_raster);
         if (auto.length) {

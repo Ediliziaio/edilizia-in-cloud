@@ -361,9 +361,17 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
     return { u1: Math.min(...c.map(q => q.u)), u2: Math.max(...c.map(q => q.u)), d1: Math.min(...c.map(q => q.d)), d2: Math.max(...c.map(q => q.d)) };
   }));
   const tocca = (m: { u1: number; u2: number; d1: number }, p: PareteLocale) => m.d1 <= SOGLIA_APPOGGIO && m.d1 > -40 && Math.min(m.u2, p.lunghezza) - Math.max(m.u1, 0) >= 2;
+  // A parità di distanza (entro 2 cm) vince la parete su cui il pezzo poggia per più lunghezza: una doccia
+  // in un angolo con un risvolto da 22 cm ha gli attacchi sulla parete lunga, non sul risvolto.
+  const contatto = (m: { u1: number; u2: number }, p: PareteLocale) => Math.min(m.u2, p.lunghezza) - Math.max(m.u1, 0);
   const appoggio = ingombri.map((_, i) => {
     let migliore = -1;
-    pareti.forEach((p, k) => { if (tocca(misure[i][k], p) && (migliore < 0 || misure[i][k].d1 < misure[i][migliore].d1 - 0.5)) migliore = k; });
+    pareti.forEach((p, k) => {
+      if (!tocca(misure[i][k], p)) return;
+      if (migliore < 0) { migliore = k; return; }
+      const d = misure[i][k].d1, dm = misure[i][migliore].d1;
+      if (d < dm - 2 || (Math.abs(d - dm) <= 2 && contatto(misure[i][k], p) > contatto(misure[i][migliore], pareti[migliore]) + 0.5)) migliore = k;
+    });
     return migliore;
   });
   // Ogni simbolo sta sulla parete più vicina; oltre la soglia è a soffitto o a pavimento.

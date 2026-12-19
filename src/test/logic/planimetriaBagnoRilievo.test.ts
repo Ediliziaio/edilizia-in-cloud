@@ -167,6 +167,9 @@ describe("rilievo di un bagno: i difetti della lettura", () => {
     if (piccola.ok) {
       expect(piccola.pianta.generazione.avvisi[0]).toMatch(/^Foto troppo piccola \(576 × 1024 px\).*Ricarica l'originale/);
     }
+    // squadrata coi margini bianchi (1024 × 1024): l'avviso dà le misure del foglio, non del quadrato
+    const squadrata = await generaPlanimetria({ ingresso: "schizzo", file: { dataUrl: pngDi(1024, 1024), mime: "image/png", foglio: { larghezza: 576, altezza: 1024 } } }, finto(bagno()));
+    if (squadrata.ok) expect(squadrata.pianta.generazione.avvisi[0]).toMatch(/^Foto troppo piccola \(576 × 1024 px\)/);
     // un documento (catastale, PDF rasterizzato) non è una foto di appunti a penna: nessun avviso
     const documento = await generaPlanimetria({ ingresso: "documento", file: { dataUrl: pngDi(576, 1024), mime: "image/png", larghezza: 576, altezza: 1024 } }, async () => ({ testo: JSON.stringify({ ...bagno(), sistema: "immagine", locali: [{ nome: "Bagno", destinazione: "bagno", contorno: [[100, 100], [400, 100], [400, 500], [100, 500]], superficie_scritta_mq: 4 }], aperture: [] }), modello: "finto" }));
     if (documento.ok) expect(documento.pianta.generazione.avvisi.join("\n")).not.toContain("Foto troppo piccola");
