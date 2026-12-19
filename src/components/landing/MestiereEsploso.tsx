@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * MestiereEsploso — l'oggetto del mestiere che si smonta in pezzi (vista esplosa),
  * per l'hero delle pagine «Per chi».
@@ -886,7 +887,7 @@ export default function MestiereEsploso({ mestiere, titolo, moduli }: { mestiere
   // finché chi guarda non ci mette il mouse o il dito.
   useEffect(() => {
     const el = rootRef.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || sitoStatico()) return;
     let t: number | undefined;
     let visibile = false;
     const ciclo = (apri: boolean, attesa: number) => {

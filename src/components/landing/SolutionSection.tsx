@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, ClipboardList, HardHat, Clock, Package, Receipt, TrendingUp } from "lucide-react";
@@ -133,7 +134,7 @@ export default function SolutionSection() {
 
   // Finché nessuno sceglie una tappa, la commessa avanza da sola.
   useEffect(() => {
-    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!auto || sitoStatico()) return;
     const id = window.setInterval(() => setSelected((v) => (v + 1) % steps.length), 4200);
     return () => window.clearInterval(id);
   }, [auto]);

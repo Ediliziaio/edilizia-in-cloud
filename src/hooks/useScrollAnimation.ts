@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { sitoStatico } from "@/components/landing/mobile";
+
 interface UseScrollAnimationOptions {
   threshold?: number;
   rootMargin?: string;
@@ -9,12 +11,12 @@ interface UseScrollAnimationOptions {
 export function useScrollAnimation(options: UseScrollAnimationOptions = {}) {
   const { threshold = 0.06, rootMargin = "0px 0px -40px 0px", triggerOnce = true } = options;
   const ref = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
+  const [isVisible, setIsVisible] = useState(() => triggerOnce && sitoStatico());
 
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    if (typeof IntersectionObserver === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (typeof IntersectionObserver === "undefined" || (triggerOnce && sitoStatico()) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       setIsVisible(true);
       return;
     }

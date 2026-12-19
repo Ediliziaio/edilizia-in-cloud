@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * SilvioCervello — il "cervello" della home, su fondo bianco.
  *
@@ -169,7 +170,7 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
 
   // Il movimento: palline che ondeggiano, si scostano dal cursore, impulsi che corrono.
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (sitoStatico()) return;
     const { nodi, links, spine, adj } = NET;
     const pos = nodi.map((n) => ({ x: n.x, y: n.y }));
     const flash = nodi.map(() => 0);

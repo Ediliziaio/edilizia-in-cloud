@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * ModuloRete — la rete viva di un modulo, per l'hero delle pagine funzionalità.
  *
@@ -72,7 +73,7 @@ export default function ModuloRete({
 
   // Senza interazione, i moduli si accendono uno alla volta.
   useEffect(() => {
-    if (active !== null || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (active !== null || sitoStatico()) return;
     const id = window.setInterval(() => setTour((v) => (v + 1) % Math.max(1, nodes.length)), 3200);
     return () => window.clearInterval(id);
   }, [active, nodes.length]);

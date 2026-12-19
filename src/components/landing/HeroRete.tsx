@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * HeroRete — la rete di palline viva sopra la foto dell'apertura della home.
  *
@@ -22,7 +23,7 @@ export default function HeroRete({ className = "" }: { className?: string }) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const ridotto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ridotto = sitoStatico();
     // Su telefono si ridisegna un frame sì e uno no (a velocità doppia, così il
     // moto resta uguale): metà lavoro mentre la pagina sta ancora partendo.
     const leggero = window.matchMedia("(pointer: coarse)").matches;

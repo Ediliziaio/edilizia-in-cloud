@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * PlatformMockup — la piattaforma vera, riprodotta nel hero della home.
  *
@@ -102,7 +103,7 @@ export default function PlatformMockup() {
   const [fase, setFase] = useState(0);
   const [giri, setGiri] = useState(0);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (sitoStatico()) return;
     const durate = [2600, 1600, 3600, 2400];
     let t: number;
     const giro = (f: number) => {
