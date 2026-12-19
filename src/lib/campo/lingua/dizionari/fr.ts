@@ -75412,5 +75412,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "Qui l’exécute",
   "Listino di una squadra": "Tarif d’une équipe",
   "Riepilogo della voce": "Récapitulatif du poste",
+  "Mostra tutti i capitoli": "Afficher tous les chapitres",
+  "Nuovo capitolo: «{nome}»": "Nouveau chapitre : «{nome}»",
+  "{nome}: attivo": "{nome} : actif",
+  "{nome}: disattivato": "{nome} : désactivé",
+  "Stato: tutti": "État : tous",
+  "Niente da esportare": "Rien à exporter",
+  "CSV scaricato": "CSV téléchargé",
+  "Aggiungi in blocco": "Ajouter en bloc",
+  "Impianti, interventi e prezzi tipici del tuo settore": "Installations, interventions et prix typiques de ton secteur",
+  "Tutti i tipi di impianto": "Tous les types d'installation",
+  "Tutti i tipi di intervento": "Tous les types d'intervention",
+  "Tutti i prezzi di manutenzione": "Tous les prix de maintenance",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "Il faut au moins un type d'installation et un type d'intervention",
 };
 export default dizionario;

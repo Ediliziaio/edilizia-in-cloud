@@ -6,9 +6,8 @@
  * Chi può solo consultare non vede «Nuovo intervento», il menu ⋮ né la riga che apre la modifica.
  */
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, MoreVertical } from "lucide-react";
+import { Pencil, Trash2, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -17,6 +16,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { CATEGORIE_INTERVENTO, categoriaBadge } from "../constants";
+import { InterruttoreAttivo } from "./InterruttoreAttivo";
 import { ListinoFilterBar, type FilterChip } from "./ListinoFilterBar";
 import type { CategoriaIntervento, ListinoPrezzo, TipoIntervento } from "../types";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
@@ -36,16 +36,17 @@ interface Props {
   puoModificare: boolean;
   /** «Importa un catalogo pronto» è a disposizione: lo dice il messaggio di elenco vuoto. */
   puoImportare: boolean;
-  onAdd: () => void;
+  /** Accende o spegne la riga dall'interruttore della prima colonna. */
+  onToggleAttivo: (id: string, attivo: boolean) => void;
   onEdit: (t: TipoIntervento) => void;
   onDelete: (id: string) => void;
 }
 
-export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoModificare, puoImportare, onAdd, onEdit, onDelete }: Props) {
+export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoModificare, puoImportare, onToggleAttivo, onEdit, onDelete }: Props) {
   const tr = useT();
   const [search, setSearch] = useState("");
   const [categoria, setCategoria] = useState<CategoriaFilter>("all");
-  const [stato, setStato] = useState<StatoFilter>("all");
+  const [stato, setStato] = useState<StatoFilter>("attivi");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -58,13 +59,13 @@ export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoM
     });
   }, [tipiIntervento, search, categoria, stato]);
 
-  const hasActiveFilters = search.trim() !== "" || categoria !== "all" || stato !== "all";
-  const resetFilters = () => { setSearch(""); setCategoria("all"); setStato("all"); };
+  const hasActiveFilters = search.trim() !== "" || categoria !== "all" || stato !== "attivi";
+  const resetFilters = () => { setSearch(""); setCategoria("all"); setStato("attivi"); };
 
   const chips: FilterChip[] = [];
   if (search.trim()) chips.push({ key: "search", label: tr("Cerca: \"{testo}\"", { testo: search.trim() }), onRemove: () => setSearch("") });
   if (categoria !== "all") chips.push({ key: "categoria", label: tr("Categoria: {nome}", { nome: tr(categoriaBadge(categoria).label) }), onRemove: () => setCategoria("all") });
-  if (stato !== "all") chips.push({ key: "stato", label: stato === "attivi" ? tr("Stato: attivi") : tr("Stato: disattivi"), onRemove: () => setStato("all") });
+  if (stato !== "attivi") chips.push({ key: "stato", label: stato === "all" ? tr("Stato: tutti") : tr("Stato: disattivi"), onRemove: () => setStato("attivi") });
 
   /** Tutta la riga apre Modifica — tranne i controlli veri (menu, checkbox…). */
   const rowClick = (t: TipoIntervento) => (e: React.MouseEvent) => {
@@ -114,22 +115,13 @@ export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoM
             <Select value={stato} onValueChange={(v) => setStato(v as StatoFilter)}>
               <SelectTrigger aria-label={tr("Filtra per stato")} className="h-9 w-full md:w-[150px] max-md:h-11"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{tr("Tutti gli stati")}</SelectItem>
                 <SelectItem value="attivi">{tr("Solo attivi")}</SelectItem>
                 <SelectItem value="disattivi">{tr("Solo disattivi")}</SelectItem>
+                <SelectItem value="all">{tr("Tutti gli stati")}</SelectItem>
               </SelectContent>
             </Select>
           </>
         }
-        actions={puoModificare ? (
-          <Button
-            size="sm"
-            onClick={onAdd}
-            className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white shadow-sm"
-          >
-            <Plus className="h-4 w-4 mr-1" aria-hidden />{tr("Nuovo intervento")}
-          </Button>
-        ) : undefined}
         chips={chips}
         shownCount={filtered.length}
         totalCount={tipiIntervento.length}
@@ -141,11 +133,11 @@ export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoM
         <Table className="table-fixed min-w-[720px] text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5">
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
+              {testa("attivo", tr("Stato"), "w-[64px]")}
               {testa("nome", tr("Nome"), "")}
               {testa("categoria", tr("Categoria"), "w-[180px]")}
               {testa("durata", tr("Durata stimata"), "w-[120px] text-right")}
               {testa("prezzi", tr("Prezzi"), "w-[88px] text-right")}
-              {testa("attivo", tr("Attivo"), "w-[84px]")}
               {puoModificare && <TableHead className="w-[48px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>}
             </TableRow>
           </TableHeader>
@@ -174,6 +166,9 @@ export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoM
               const cat = categoriaBadge(t.categoria);
               return (
                 <TableRow key={t.id} onClick={rowClick(t)} className={puoModificare ? "cursor-pointer" : undefined}>
+                  <TableCell>
+                    <InterruttoreAttivo nome={t.nome} attivo={t.attivo} puoModificare={puoModificare} onCambia={(a) => onToggleAttivo(t.id, a)} />
+                  </TableCell>
                   <TableCell className="font-medium">
                     <span className="block truncate" title={t.nome}>{t.nome}</span>
                   </TableCell>
@@ -186,11 +181,6 @@ export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoM
                     {t.durata_stimata_h != null ? `${t.durata_stimata_h}h` : "—"}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{prezzi.get(t.id) ?? <span className="text-muted-foreground/60">0</span>}</TableCell>
-                  <TableCell>
-                    <Badge variant={t.attivo ? "default" : "secondary"} className="h-5 px-2 text-[11px]">
-                      {t.attivo ? tr("Attivo") : tr("Disattivo")}
-                    </Badge>
-                  </TableCell>
                   {puoModificare && (
                     <TableCell className="text-right">
                       <DropdownMenu>

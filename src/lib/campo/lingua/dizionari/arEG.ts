@@ -75412,5 +75412,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "مين بينفذها",
   "Listino di una squadra": "قايمة أسعار فريق",
   "Riepilogo della voce": "ملخص البند",
+  "Mostra tutti i capitoli": "اعرض كل الفصول",
+  "Nuovo capitolo: «{nome}»": "فصل جديد: «{nome}»",
+  "{nome}: attivo": "{nome}: شغال",
+  "{nome}: disattivato": "{nome}: متوقف",
+  "Stato: tutti": "الحالة: الكل",
+  "Niente da esportare": "مفيش حاجة للتصدير",
+  "CSV scaricato": "اتنزّل الـCSV",
+  "Aggiungi in blocco": "ضيف مرة واحدة",
+  "Impianti, interventi e prezzi tipici del tuo settore": "الأجهزة والتدخلات والأسعار المعتادة في مجالك",
+  "Tutti i tipi di impianto": "كل أنواع الأجهزة",
+  "Tutti i tipi di intervento": "كل أنواع التدخلات",
+  "Tutti i prezzi di manutenzione": "كل أسعار الصيانة",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "لازم على الأقل نوع جهاز ونوع تدخل",
 };
 export default dizionario;

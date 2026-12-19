@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { CampoCapitolo } from "@/components/listino/CampoCapitolo";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
@@ -721,7 +722,14 @@ export function TariffaDialog({
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v && !saving) onClose(); }}>
-      <DialogContent className="flex max-w-3xl lg:max-w-6xl max-h-[92vh] flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        className="flex max-w-3xl lg:max-w-6xl max-h-[92vh] flex-col gap-0 overflow-hidden p-0"
+        // Escape con la tendina del capitolo aperta chiude la tendina, non la finestra (e le modifiche fatte).
+        onEscapeKeyDown={(e) => {
+          const el = document.activeElement;
+          if (el?.getAttribute("role") === "combobox" && el.getAttribute("aria-expanded") === "true") e.preventDefault();
+        }}
+      >
         <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
           <DialogTitle>{editing ? tr("Modifica voce") : tr("Nuova voce")}</DialogTitle>
           <DialogDescription>
@@ -834,18 +842,17 @@ export function TariffaDialog({
               {moduloDellArea && (
                 <div>
                   <Label htmlFor={idDi("capitolo")}>{tr("Capitolo")}</Label>
-                  <Input
-                    id={idDi("capitolo")}
-                    list={idDi("capitoli")}
-                    value={capitoloListino}
-                    onChange={(e) => setCapitoloListino(e.target.value)}
-                    placeholder={tr("Altre lavorazioni")}
-                    aria-describedby={idDi("capitolo-aiuto")}
-                    className={`mt-1.5 ${CAMPO_DA_DITO}`}
-                  />
-                  <datalist id={idDi("capitoli")}>
-                    {capitoliModulo.map((c) => <option key={c} value={c} />)}
-                  </datalist>
+                  <div className="mt-1.5">
+                    <CampoCapitolo
+                      id={idDi("capitolo")}
+                      value={capitoloListino}
+                      onChange={setCapitoloListino}
+                      capitoli={capitoliModulo}
+                      placeholder={tr("Altre lavorazioni")}
+                      aria-describedby={idDi("capitolo-aiuto")}
+                      className={CAMPO_DA_DITO}
+                    />
+                  </div>
                   <p id={idDi("capitolo-aiuto")} className="mt-1 text-xs text-muted-foreground">
                     {tr("Nel preventivo {area} la voce compare in questo capitolo.", { area: tr(LISTINI_MODULO[moduloDellArea].nome) })}
                   </p>
@@ -2123,6 +2130,7 @@ export default function SettingsTariffe() {
   // Una sola fila di schede (Manodopera e servizi | Impianti | Interventi | Prezzi di manutenzione), sincronizzata su ?tab.
   // La pagina "Listino Manutenzione" è stata accorpata qui: ?tab=manutenzione (l'indirizzo di prima) apre gli impianti.
   const [urlParams, setUrlParams] = useSearchParams();
+  const [slotAzioni, setSlotAzioni] = useState<HTMLDivElement | null>(null);
   const scheda = schedaDaParametro(urlParams.get("tab"));
   const setScheda = (v: string) => {
     const nuova = schedaDaParametro(v);
@@ -2633,6 +2641,10 @@ export default function SettingsTariffe() {
               )}
             </div>
           )}
+          {/* Le parti di Manutenzione mettono qui i loro pulsanti (createPortal): stesso posto di quelli della manodopera. */}
+          {scheda !== "manodopera" && (
+            <div ref={setSlotAzioni} className="flex w-full shrink-0 items-center gap-2 sm:w-auto [&>*]:max-sm:flex-1" />
+          )}
         </div>
 
         <TabsContent value="manodopera" className="mt-4 space-y-4">
@@ -2982,7 +2994,7 @@ export default function SettingsTariffe() {
 
         {scheda !== "manodopera" && (
           <TabsContent value={scheda} className="mt-4">
-            <ListinoManutenzione scheda={scheda} />
+            <ListinoManutenzione scheda={scheda} slotAzioni={slotAzioni} />
           </TabsContent>
         )}
       </Tabs>

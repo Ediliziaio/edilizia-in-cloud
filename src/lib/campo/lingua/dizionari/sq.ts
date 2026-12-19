@@ -75689,5 +75689,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "Kush e kryen",
   "Listino di una squadra": "Lista e çmimeve e një skuadre",
   "Riepilogo della voce": "Përmbledhja e zërit",
+  "Mostra tutti i capitoli": "Shfaq të gjithë kapitujt",
+  "Nuovo capitolo: «{nome}»": "Kapitull i ri: «{nome}»",
+  "{nome}: attivo": "{nome}: aktiv",
+  "{nome}: disattivato": "{nome}: i çaktivizuar",
+  "Stato: tutti": "Gjendja: të gjitha",
+  "Niente da esportare": "Asgjë për të eksportuar",
+  "CSV scaricato": "CSV u shkarkua",
+  "Aggiungi in blocco": "Shto në bllok",
+  "Impianti, interventi e prezzi tipici del tuo settore": "Impiante, ndërhyrje dhe çmime tipike të sektorit tënd",
+  "Tutti i tipi di impianto": "Të gjitha llojet e impiantit",
+  "Tutti i tipi di intervento": "Të gjitha llojet e ndërhyrjes",
+  "Tutti i prezzi di manutenzione": "Të gjitha çmimet e mirëmbajtjes",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "Duhet të paktën një lloj impianti dhe një lloj ndërhyrjeje",
 };
 export default dizionario;

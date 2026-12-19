@@ -75412,5 +75412,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "Wer sie ausführt",
   "Listino di una squadra": "Preisliste eines Teams",
   "Riepilogo della voce": "Zusammenfassung der Position",
+  "Mostra tutti i capitoli": "Alle Kapitel anzeigen",
+  "Nuovo capitolo: «{nome}»": "Neues Kapitel: «{nome}»",
+  "{nome}: attivo": "{nome}: aktiv",
+  "{nome}: disattivato": "{nome}: deaktiviert",
+  "Stato: tutti": "Status: alle",
+  "Niente da esportare": "Nichts zu exportieren",
+  "CSV scaricato": "CSV heruntergeladen",
+  "Aggiungi in blocco": "Gesammelt hinzufügen",
+  "Impianti, interventi e prezzi tipici del tuo settore": "Typische Anlagen, Einsätze und Preise deiner Branche",
+  "Tutti i tipi di impianto": "Alle Anlagentypen",
+  "Tutti i tipi di intervento": "Alle Einsatzarten",
+  "Tutti i prezzi di manutenzione": "Alle Wartungspreise",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "Es braucht mindestens einen Anlagentyp und eine Einsatzart",
 };
 export default dizionario;

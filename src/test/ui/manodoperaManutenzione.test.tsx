@@ -141,8 +141,24 @@ describe("Manutenzione: ogni indirizzo apre la scheda giusta", () => {
   it("l'indirizzo di prima (?tab=manutenzione) mostra i tipi di impianto, come faceva", async () => {
     apri("/azienda/impostazioni/tariffe?tab=manutenzione");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.getByText("Condizionatore")).toBeInTheDocument();
+    // Come «Solo attive» in Manodopera: il disattivato non si vede finché non si sceglie «Tutti gli stati».
+    expect(screen.queryByText("Condizionatore")).toBeNull();
     expect(screen.getByRole("button", { name: "Nuovo impianto" })).toBeInTheDocument();
+  });
+
+  it("come in Manodopera: pulsanti sulla riga delle schede e interruttore in prima colonna", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=impianti");
+    await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
+    const schede = screen.getByRole("tablist", { name: /Manodopera e servizi, impianti/ });
+    const riga = schede.parentElement as HTMLElement;
+    expect(within(riga).getByRole("button", { name: "Importa / Esporta" })).toBeInTheDocument();
+    expect(within(riga).getByRole("button", { name: "Nuovo impianto" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Nuovo impianto" })).toHaveLength(1);
+    const interruttore = screen.getByRole("switch", { name: "Disattiva Caldaia" });
+    expect(interruttore).toBeChecked();
+    expect(screen.getAllByRole("columnheader")[0]).toHaveTextContent("Stato");
+    fireEvent.click(interruttore);
+    await waitFor(() => expect(state.scritture.length).toBeGreaterThan(0));
   });
 
   it("ogni scheda mostra il suo elenco: impianti, interventi, prezzi", async () => {
@@ -198,7 +214,7 @@ describe("Manutenzione: chi può scrivere e chi no", () => {
   it("l'amministratore: tutti i pulsanti e il catalogo pronto", async () => {
     apri("/azienda/impostazioni/tariffe?tab=impianti");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Importa un catalogo pronto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Importa / Esporta" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Azioni per Caldaia" })).toBeInTheDocument();
     expect(screen.queryByText(/Stai consultando/)).toBeNull();
   });
@@ -261,7 +277,8 @@ describe("Manutenzione: il catalogo pronto", () => {
   it("«Importa un catalogo pronto» apre la finestra, senza la parola «template»", async () => {
     apri("/azienda/impostazioni/tariffe?tab=impianti");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Importa un catalogo pronto" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Importa / Esporta" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Importa un catalogo pronto/ }));
     const finestra = await screen.findByRole("dialog");
     expect(within(finestra).getByRole("heading", { level: 2, name: "Importa un catalogo pronto" })).toBeInTheDocument();
     expect(within(finestra).getByRole("heading", { level: 3, name: /^Cataloghi pronti/ })).toBeInTheDocument();

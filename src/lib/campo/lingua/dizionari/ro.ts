@@ -75709,5 +75709,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "Cine o execută",
   "Listino di una squadra": "Lista de prețuri a unei echipe",
   "Riepilogo della voce": "Rezumatul poziției",
+  "Mostra tutti i capitoli": "Arată toate capitolele",
+  "Nuovo capitolo: «{nome}»": "Capitol nou: «{nome}»",
+  "{nome}: attivo": "{nome}: activ",
+  "{nome}: disattivato": "{nome}: dezactivat",
+  "Stato: tutti": "Stare: toate",
+  "Niente da esportare": "Nimic de exportat",
+  "CSV scaricato": "CSV descărcat",
+  "Aggiungi in blocco": "Adaugă în bloc",
+  "Impianti, interventi e prezzi tipici del tuo settore": "Instalații, intervenții și prețuri tipice sectorului tău",
+  "Tutti i tipi di impianto": "Toate tipurile de instalație",
+  "Tutti i tipi di intervento": "Toate tipurile de intervenție",
+  "Tutti i prezzi di manutenzione": "Toate prețurile de întreținere",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "Este nevoie de cel puțin un tip de instalație și un tip de intervenție",
 };
 export default dizionario;

@@ -271,7 +271,27 @@ export function useListinoData(companyId: string | undefined) {
     }
   };
 
+  /** L'interruttore della prima colonna, come in Manodopera: accende o spegne senza aprire la finestra. */
+  const CHIAVI_TABELLA = { tipi_impianto: "tipi-impianto", tipi_intervento: "tipi-intervento", listino_prezzi: "listino-prezzi" } as const;
+  const toggleAttivoMutation = useMutation({
+    mutationFn: async ({ tabella, id, attivo }: { tabella: keyof typeof CHIAVI_TABELLA; id: string; attivo: boolean }) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.from(tabella) as any)
+        .update({ attivo }).eq("id", id).eq("company_id", companyId).select("id");
+      if (error) throw error;
+      // Una regola che non lascia scrivere non dà errore: zero righe. Senza questo controllo l'interruttore tornerebbe indietro in silenzio.
+      if (!data || data.length === 0) throw new Error("Non hai il permesso di cambiare questa riga.");
+      return { tabella, attivo };
+    },
+    onSuccess: ({ tabella, attivo }) => {
+      queryClient.invalidateQueries({ queryKey: [CHIAVI_TABELLA[tabella], companyId] });
+      toast.success(attivo ? "Riattivato" : "Disattivato");
+    },
+    onError: (err: unknown) => toast.error(testoErrore(err, "Stato non cambiato.")),
+  });
+
   return {
+    toggleAttivoMutation,
     tipiImpianto: tipiImpiantoQuery.data ?? [],
     tipiIntervento: tipiInterventoQuery.data ?? [],
     listino: listinoQuery.data ?? [],

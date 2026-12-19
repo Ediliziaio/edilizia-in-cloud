@@ -7,7 +7,7 @@
  * Chi può solo consultare non vede «Nuovo prezzo», il menu ⋮ né la riga che apre la modifica.
  */
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, MoreVertical } from "lucide-react";
+import { Pencil, Trash2, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,6 +18,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/formatters";
+import { InterruttoreAttivo } from "./InterruttoreAttivo";
 import { ListinoFilterBar, type FilterChip } from "./ListinoFilterBar";
 import type { ListinoPrezzo, TipoImpianto, TipoIntervento } from "../types";
 import { UNITA_LABEL, categoriaBadge } from "../constants";
@@ -37,13 +38,14 @@ interface Props {
   puoModificare: boolean;
   /** «Importa un catalogo pronto» è a disposizione (serve l'amministratore): lo dicono i messaggi di elenco vuoto. */
   puoImportare: boolean;
-  onAdd: () => void;
+  /** Accende o spegne la riga dall'interruttore della prima colonna. */
+  onToggleAttivo: (id: string, attivo: boolean) => void;
   onEdit: (l: ListinoPrezzo) => void;
   onDelete: (id: string) => void;
 }
 
 export function TariffeTab({
-  listino, loadingListino, tipiImpianto, tipiIntervento, puoModificare, puoImportare, onAdd, onEdit, onDelete,
+  listino, loadingListino, tipiImpianto, tipiIntervento, puoModificare, puoImportare, onToggleAttivo, onEdit, onDelete,
 }: Props) {
   const tr = useT();
   const noTipi = tipiImpianto.length === 0 || tipiIntervento.length === 0;
@@ -51,7 +53,7 @@ export function TariffeTab({
   const [search, setSearch] = useState("");
   const [impiantoId, setImpiantoId] = useState<string>("all");
   const [interventoId, setInterventoId] = useState<string>("all");
-  const [stato, setStato] = useState<StatoFilter>("all");
+  const [stato, setStato] = useState<StatoFilter>("attivi");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -69,8 +71,8 @@ export function TariffeTab({
   }, [listino, search, impiantoId, interventoId, stato]);
 
   const hasActiveFilters =
-    search.trim() !== "" || impiantoId !== "all" || interventoId !== "all" || stato !== "all";
-  const resetFilters = () => { setSearch(""); setImpiantoId("all"); setInterventoId("all"); setStato("all"); };
+    search.trim() !== "" || impiantoId !== "all" || interventoId !== "all" || stato !== "attivi";
+  const resetFilters = () => { setSearch(""); setImpiantoId("all"); setInterventoId("all"); setStato("attivi"); };
 
   const chips: FilterChip[] = [];
   if (search.trim()) chips.push({ key: "search", label: tr("Cerca: \"{testo}\"", { testo: search.trim() }), onRemove: () => setSearch("") });
@@ -82,7 +84,7 @@ export function TariffeTab({
     const nome = tipiIntervento.find((t) => t.id === interventoId)?.nome ?? "—";
     chips.push({ key: "intervento", label: tr("Intervento: {nome}", { nome }), onRemove: () => setInterventoId("all") });
   }
-  if (stato !== "all") chips.push({ key: "stato", label: stato === "attivi" ? tr("Stato: attivi") : tr("Stato: disattivi"), onRemove: () => setStato("all") });
+  if (stato !== "attivi") chips.push({ key: "stato", label: stato === "all" ? tr("Stato: tutti") : tr("Stato: disattivi"), onRemove: () => setStato("attivi") });
 
   /** Tutta la riga apre Modifica — tranne i controlli veri (menu, checkbox…). */
   const rowClick = (l: ListinoPrezzo) => (e: React.MouseEvent) => {
@@ -123,13 +125,6 @@ export function TariffeTab({
     <div className="space-y-3">
       {noTipi ? (
         <>
-          {puoModificare && (
-            <div className="flex justify-end">
-              <Button size="sm" onClick={onAdd} disabled>
-                <Plus className="h-4 w-4 mr-1" aria-hidden />{tr("Nuovo prezzo")}
-              </Button>
-            </div>
-          )}
           <div className="rounded-md border p-8 text-center text-muted-foreground">
             {!puoModificare
               ? tr("Nessun prezzo di manutenzione.")
@@ -168,22 +163,13 @@ export function TariffeTab({
                 <Select value={stato} onValueChange={(v) => setStato(v as StatoFilter)}>
                   <SelectTrigger aria-label={tr("Filtra per stato")} className="h-9 w-full md:w-[140px] max-md:h-11"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">{tr("Tutti gli stati")}</SelectItem>
                     <SelectItem value="attivi">{tr("Solo attivi")}</SelectItem>
                     <SelectItem value="disattivi">{tr("Solo disattivi")}</SelectItem>
+                    <SelectItem value="all">{tr("Tutti gli stati")}</SelectItem>
                   </SelectContent>
                 </Select>
               </>
             }
-            actions={puoModificare ? (
-              <Button
-                size="sm"
-                onClick={onAdd}
-                className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white shadow-sm"
-              >
-                <Plus className="h-4 w-4 mr-1" aria-hidden />{tr("Nuovo prezzo")}
-              </Button>
-            ) : undefined}
             chips={chips}
             shownCount={filtered.length}
             totalCount={listino.length}
@@ -195,6 +181,7 @@ export function TariffeTab({
             <Table className="table-fixed min-w-[1240px] text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5">
               <TableHeader className="sticky top-0 z-10 bg-background">
                 <TableRow>
+                  {testa("attivo", tr("Stato"), "w-[64px]")}
                   {testa("impianto", tr("Impianto"), "w-[160px]")}
                   {testa("intervento", tr("Intervento"), "")}
                   {testa("categoria", tr("Categoria"), "w-[156px]")}
@@ -205,7 +192,6 @@ export function TariffeTab({
                   {testa("ivato", tr("Con IVA"), "w-[100px] text-right")}
                   {testa("validita", tr("Validità"), "w-[156px]")}
                   {testa("note", tr("Note"), "w-[180px]")}
-                  {testa("attivo", tr("Attivo"), "w-[84px]")}
                   {puoModificare && <TableHead className="w-[44px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>}
                 </TableRow>
               </TableHeader>
@@ -230,6 +216,9 @@ export function TariffeTab({
                   </TableRow>
                 ) : sortedItems.map((l) => (
                   <TableRow key={l.id} onClick={rowClick(l)} className={puoModificare ? "cursor-pointer" : undefined}>
+                    <TableCell>
+                      <InterruttoreAttivo nome={`${l.tipo_impianto?.nome ?? ""} · ${l.tipo_intervento?.nome ?? ""}`} attivo={l.attivo} puoModificare={puoModificare} onCambia={(a) => onToggleAttivo(l.id, a)} />
+                    </TableCell>
                     <TableCell className="font-medium">
                       <span className="block truncate" title={l.tipo_impianto?.nome ?? undefined}>
                         {l.tipo_impianto
@@ -271,11 +260,6 @@ export function TariffeTab({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {l.note ? <span className="block truncate" title={l.note}>{l.note}</span> : <span className="text-muted-foreground/60">—</span>}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={l.attivo ? "default" : "secondary"} className="h-5 px-2 text-[11px]">
-                        {l.attivo ? tr("Attivo") : tr("Disattivo")}
-                      </Badge>
                     </TableCell>
                     {puoModificare && (
                       <TableCell className="text-right">

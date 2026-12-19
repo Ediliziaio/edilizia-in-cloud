@@ -75412,5 +75412,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "شكون كيديرها",
   "Listino di una squadra": "لائحة الأثمنة ديال فرقة",
   "Riepilogo della voce": "ملخص العنصر",
+  "Mostra tutti i capitoli": "وري كاع الفصول",
+  "Nuovo capitolo: «{nome}»": "فصل جديد: «{nome}»",
+  "{nome}: attivo": "{nome}: خدام",
+  "{nome}: disattivato": "{nome}: مطفي",
+  "Stato: tutti": "الحالة: كلشي",
+  "Niente da esportare": "والو باش تصدّر",
+  "CSV scaricato": "CSV تحمّل",
+  "Aggiungi in blocco": "زيد بزاف مرة وحدة",
+  "Impianti, interventi e prezzi tipici del tuo settore": "التجهيزات والتدخلات والأثمنة ديال الميدان ديالك",
+  "Tutti i tipi di impianto": "كاع أنواع التجهيزات",
+  "Tutti i tipi di intervento": "كاع أنواع التدخلات",
+  "Tutti i prezzi di manutenzione": "كاع أثمنة الصيانة",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "خاص على الأقل نوع تجهيز ونوع تدخل",
 };
 export default dizionario;

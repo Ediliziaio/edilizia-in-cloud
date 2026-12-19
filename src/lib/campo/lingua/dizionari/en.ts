@@ -75412,5 +75412,18 @@ const dizionario: Dizionario = {
   "Chi la esegue": "Who carries it out",
   "Listino di una squadra": "A team's price list",
   "Riepilogo della voce": "Item summary",
+  "Mostra tutti i capitoli": "Show all chapters",
+  "Nuovo capitolo: «{nome}»": "New chapter: «{nome}»",
+  "{nome}: attivo": "{nome}: active",
+  "{nome}: disattivato": "{nome}: deactivated",
+  "Stato: tutti": "Status: all",
+  "Niente da esportare": "Nothing to export",
+  "CSV scaricato": "CSV downloaded",
+  "Aggiungi in blocco": "Add in bulk",
+  "Impianti, interventi e prezzi tipici del tuo settore": "Typical systems, jobs and prices for your sector",
+  "Tutti i tipi di impianto": "All system types",
+  "Tutti i tipi di intervento": "All job types",
+  "Tutti i prezzi di manutenzione": "All maintenance prices",
+  "Serve almeno un tipo di impianto e un tipo di intervento": "You need at least one system type and one job type",
 };
 export default dizionario;
