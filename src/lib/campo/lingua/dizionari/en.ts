@@ -54072,6 +54072,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "No item priced in €/{unitaPrezzo}. Try another search.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "No item found. Try another word, or add a free item.",
   "Mostra altre voci ({n})": "Show more items ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "This chapter has more than {n} items: write what you are looking for to find the others.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "Here you only see part of the items: choose a group or write what you are looking for.",
   "Voce libera: «{valore}»": "Free item: «{valore}»",
   "Capitolo in cui mettere le voci": "Chapter to put the items in",

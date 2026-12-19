@@ -54072,6 +54072,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "ما كاين حتى عنصر بثمن ب €/{unitaPrezzo}. جرب تقليب آخر.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "ما تلقى حتى عنصر. جرب كلمة أخرى، ولا زيد عنصر حر.",
   "Mostra altre voci ({n})": "بيّن عناصر أخرين ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "هاد الفصل فيه كثر من {n} عنصر: كتب آش كتقلب باش تلقى الباقي.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "هنا كتشوف غير جزء من العناصر: ختار مجموعة ولا كتب آشنو كتقلب عليه.",
   "Voce libera: «{valore}»": "عنصر حر: «{valore}»",
   "Capitolo in cui mettere le voci": "الباب اللي غادي نحطو فيه العناصر",

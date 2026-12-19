@@ -54167,6 +54167,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "Asnjë zë me çmim në €/{unitaPrezzo}. Provo një kërkim tjetër.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "Nuk u gjet asnjë zë. Provo një fjalë tjetër, ose shto një zë të lirë.",
   "Mostra altre voci ({n})": "Shfaq zëra të tjerë ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "Ky kapitull ka më shumë se {n} zëra: shkruaj çfarë kërkon për të gjetur të tjerët.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "Këtu sheh vetëm një pjesë të zërave: zgjidh një grup ose shkruaj çfarë kërkon.",
   "Voce libera: «{valore}»": "Zë i lirë: «{valore}»",
   "Capitolo in cui mettere le voci": "Kapitulli ku do të vendosen zërat",

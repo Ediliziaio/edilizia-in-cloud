@@ -54072,6 +54072,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "مافيش بند بسعر بـ €/{unitaPrezzo}. جرّب بحث تاني.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "مالقيتش أي بند. جرّب كلمة تانية، أو ضيف بند حر.",
   "Mostra altre voci ({n})": "اعرض بنود تانية ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "الفصل ده فيه أكتر من {n} بند: اكتب اللي بتدور عليه علشان تلاقي الباقي.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "هنا بتشوف جزء من البنود بس: اختار مجموعة أو اكتب اللي بتدوّر عليه.",
   "Voce libera: «{valore}»": "بند حر: «{valore}»",
   "Capitolo in cui mettere le voci": "الباب اللي البنود هتتحط فيه",

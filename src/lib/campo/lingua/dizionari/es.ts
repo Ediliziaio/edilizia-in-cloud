@@ -54072,6 +54072,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "Ninguna partida con precio en €/{unitaPrezzo}. Prueba otra búsqueda.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "No se ha encontrado ninguna partida. Prueba otra palabra, o añade una partida libre.",
   "Mostra altre voci ({n})": "Mostrar más partidas ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "Este capítulo tiene más de {n} partidas: escribe qué buscas para encontrar las demás.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "Aquí solo ves una parte de las partidas: elige un grupo o escribe qué buscas.",
   "Voce libera: «{valore}»": "Partida libre: «{valore}»",
   "Capitolo in cui mettere le voci": "Capítulo donde poner las partidas",

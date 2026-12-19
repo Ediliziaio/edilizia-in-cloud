@@ -9422,6 +9422,7 @@ const dizionario: Dizionario = {
   "Scrivi almeno 2 lettere per cercare nel prezzario.": "Escribí al menos 2 letras para buscar en el cuadro de precios.",
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "Ninguna partida con precio en €/{unitaPrezzo}. Probá otra búsqueda.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "No se ha encontrado ninguna partida. Probá otra palabra, o agregá una partida libre.",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "Este capítulo tiene más de {n} partidas: escribí qué buscás para encontrar las demás.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "Acá solo ves una parte de las partidas: elegí un grupo o escribí qué buscás.",
   "scegli l'unità": "elegí la unidad",
   "controlla il prezzo": "comprobá el precio",

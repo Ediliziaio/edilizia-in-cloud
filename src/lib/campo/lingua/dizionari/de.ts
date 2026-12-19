@@ -54072,6 +54072,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "Keine Position mit Preis in €/{unitaPrezzo}. Versuch eine andere Suche.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "Keine Position gefunden. Versuch ein anderes Wort oder füg eine freie Position hinzu.",
   "Mostra altre voci ({n})": "Weitere Positionen zeigen ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "Dieses Kapitel hat mehr als {n} Positionen: schreib, was du suchst, um die anderen zu finden.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "Hier siehst du nur einen Teil der Positionen: wähl eine Gruppe oder schreib, was du suchst.",
   "Voce libera: «{valore}»": "Freie Position: „{valore}“",
   "Capitolo in cui mettere le voci": "Kapitel, in das die Positionen kommen",

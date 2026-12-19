@@ -335,6 +335,8 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
   const conto = totaleScelte([...scelte.values()], mapUnita);
   const nScelte = scelte.size;
   // Le fonti danno al massimo 40 voci: se si tocca il tetto, sfogliando non si vedrebbe tutto.
+  // Un capitolo con più voci del tetto (succede con listini importati in blocco) va cercato scrivendo.
+  const capitoloParziale = fonte === "listino" && schedaVista.tipo === "capitolo" && !staCercando && (lavorazioni.data?.length ?? 0) >= TETTO_RICERCA;
   const elencoParziale = fonte === "listino" && schedaVista.tipo !== "scelte" && schedaVista.tipo !== "recenti" && schedaVista.tipo !== "gruppo" && schedaVista.tipo !== "capitolo"
     && ((schedaVista.tipo === "tutto" && (lavorazioni.data?.length ?? 0) >= TETTO_RICERCA) || (prodotti.data?.length ?? 0) >= TETTO_RICERCA || (articoli.data?.length ?? 0) >= TETTO_RICERCA);
 
@@ -452,6 +454,7 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
                 <Button type="button" variant="outline" size="sm" onClick={() => setFiltroMostrate({ elenco: chiaveElenco, quante: quanteMostrate + RIGHE_MOSTRATE })}>{tr("Mostra altre voci ({n})", { n: ammesse.length - elenco.length })}</Button>
               </div>
             )}
+            {capitoloParziale && <p className="p-3 text-center text-xs text-muted-foreground">{tr("Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.", { n: TETTO_RICERCA })}</p>}
             {elencoParziale && <p className="p-3 text-center text-xs text-muted-foreground">{tr("Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.")}</p>}
           </div>
         </div>

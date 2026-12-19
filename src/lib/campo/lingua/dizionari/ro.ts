@@ -54167,6 +54167,7 @@ const dizionario: Dizionario = {
   "Nessuna voce con prezzo in €/{unitaPrezzo}. Prova un’altra ricerca.": "Niciun articol cu preț în €/{unitaPrezzo}. Încearcă altă căutare.",
   "Nessuna voce trovata. Prova un'altra parola, o aggiungi una voce libera.": "Niciun articol găsit. Încearcă alt cuvânt sau adaugă un articol liber.",
   "Mostra altre voci ({n})": "Arată alte articole ({n})",
+  "Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.": "Acest capitol are peste {n} articole: scrie ce cauți ca să le găsești pe celelalte.",
   "Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.": "Aici vezi doar o parte din articole: alege un grup sau scrie ce cauți.",
   "Voce libera: «{valore}»": "Articol liber: «{valore}»",
   "Capitolo in cui mettere le voci": "Capitolul în care să pui articolele",

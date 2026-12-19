@@ -290,6 +290,19 @@ describe("le aggiunte al popup delle voci", () => {
     expect(scelta.getAttribute("aria-checked")).toBe("true");
   });
 
+  it("un capitolo con più voci di quante se ne caricano dice di cercare scrivendo", async () => {
+    const voci = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, descrizione: `Lavoro ${i}`, codice: null as string | null, unita_misura: "mq", prezzo_unitario: 1, costo_materiali: 0, costo_manodopera: 0 }));
+    const avviso = /Questo capitolo ha più di 1000 voci/;
+    apri({ fonti: { ...fonti, useVoci: (_t: string, c: string | null) => ({ data: c === "cap1" ? voci(1000) : [] }) } });
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Gruppi del listino" })).getByText("Demolizioni"));
+    expect(await screen.findByText(avviso)).toBeTruthy();
+    cleanup();
+    apri({ fonti: { ...fonti, useVoci: (_t: string, c: string | null) => ({ data: c === "cap1" ? voci(999) : [] }) } });
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Gruppi del listino" })).getByText("Demolizioni"));
+    await screen.findByText("Lavoro 0");
+    expect(screen.queryByText(avviso)).toBeNull();
+  });
+
   it("la descrizione lunga si legge tutta sulla riga", async () => {
     const lungo = `Fornitura e posa ${"di materiale ".repeat(12)}fine`;
     const conLunga = { ...fonti, useVoci: () => ({ data: [{ id: "l1", descrizione: lungo, codice: null as string | null, unita_misura: "mq", prezzo_unitario: 1, costo_materiali: 0, costo_manodopera: 0 }] }) };
