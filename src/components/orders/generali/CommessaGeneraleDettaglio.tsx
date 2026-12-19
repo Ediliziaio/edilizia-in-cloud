@@ -117,7 +117,8 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       </div>
     );
   }
-  if (isError || !r || !totali) {
+  // Rilettura fallita con dati già letti: si resta su quelli, i pop-up aperti qui sotto non si smontano (18/12/2026).
+  if ((isError && !r) || !r || !totali) {
     return (
       <div role="alert" className="space-y-3 rounded-lg border p-6">
         <p>{t("Non riesco a leggere questa commessa generale.")}</p>

@@ -49,14 +49,36 @@ export function TabellaCommessa<T>(props: Parameters<typeof TabellaFissa<T>>[0] 
   nome?: string;
   /** Ordine di partenza, prima che qualcuno clicchi una testa. */
   ordinamentoIniziale?: Ordinamento | null;
+  /**
+   * Filtri e ricerca (18/12/2026): sulla stessa riga di «Colonne», a sinistra. Restano anche
+   * quando le righe sono zero, così un filtro che svuota l'elenco si toglie da lì.
+   */
+  barra?: ReactNode;
+  /** Cosa mostrare al posto della tabella quando non ci sono righe (con la barra sopra). */
+  vuoto?: ReactNode;
 }) {
-  const { nome, ordinamentoIniziale = null, ...resto } = props;
-  if (!nome) return <TabellaFissa {...resto} />;
-  return <TabellaAScelta nome={nome} ordinamentoIniziale={ordinamentoIniziale} {...resto} />;
+  const { nome, ordinamentoIniziale = null, barra, vuoto, ...resto } = props;
+  if (!nome) return (
+    <div className="space-y-2">
+      {barra && <div className="commessa-barra">{barra}</div>}
+      {vuoto != null && !resto.righe.length ? vuoto : <TabellaFissa {...resto} />}
+    </div>
+  );
+  return <TabellaAScelta nome={nome} ordinamentoIniziale={ordinamentoIniziale} barra={barra} vuoto={vuoto} {...resto} />;
 }
 
-function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, ...resto }: Parameters<typeof TabellaFissa<T>>[0] & {
-  nome: string; ordinamentoIniziale: Ordinamento | null;
+/**
+ * Una colonna in più dopo quella con la chiave data (in fondo se non c'è). Serve alle colonne
+ * che arrivano da fuori, come «Voce di cantiere» dopo «Conto di costo».
+ */
+export function inserisciDopo<T>(colonne: ColonnaTabella<T>[], chiave: string, nuove: ColonnaTabella<T>[] = []): ColonnaTabella<T>[] {
+  if (!nuove.length) return colonne;
+  const i = colonne.findIndex((c) => c.chiave === chiave);
+  return i < 0 ? [...colonne, ...nuove] : [...colonne.slice(0, i + 1), ...nuove, ...colonne.slice(i + 1)];
+}
+
+function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, vuoto, ...resto }: Parameters<typeof TabellaFissa<T>>[0] & {
+  nome: string; ordinamentoIniziale: Ordinamento | null; barra?: ReactNode; vuoto?: ReactNode;
 }) {
   const chiaveDi = (c: ColonnaTabella<T>) => c.chiave ?? c.titolo;
   const firma = colonne.map((c) => `${chiaveDi(c)}:${c.titolo}:${c.spenta ? 1 : 0}${c.fissa || c.principale ? 1 : 0}${c.inFondo ? 1 : 0}`).join("|");
@@ -74,13 +96,14 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, ...resto
     (r, k) => valoreDi.get(k)!(r));
   return (
     <div>
-      <div className="mb-1.5 flex justify-end max-sm:hidden">
-        <SceltaColonne colonne={scelta} />
+      <div className={cn("mb-1.5 flex justify-end", barra ? "commessa-barra" : "max-sm:hidden")}>
+        {barra}
+        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} /></div>
       </div>
-      <TabellaFissa {...resto} colonne={visibili} righe={ordinate}
+      {vuoto != null && !righe.length ? vuoto : <TabellaFissa {...resto} colonne={visibili} righe={ordinate}
         testa={(c) => <TestaOrdinabile chiave={chiaveDi(c)} etichetta={c.intestazione ?? c.titolo} destra={c.destra}
           ordinamento={ordinamento} onOrdina={c.valore ? (k) => setOrdinamento((o) => prossimoOrdinamento(o, k)) : undefined}
-          className="whitespace-nowrap px-2 pb-2 text-xs font-medium text-muted-foreground" />} />
+          className="whitespace-nowrap px-2 pb-2 text-xs font-medium text-muted-foreground" />} />}
     </div>
   );
 }

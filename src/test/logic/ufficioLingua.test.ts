@@ -93,6 +93,22 @@ it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte
   ])).toEqual([]);
 });
 
+it("voce del conto economico del cantiere per conto di costo: tutte le frasi sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/costi/SceltaVoceCantiere.tsx",
+    "src/components/costi/VoceCantiereDelCosto.tsx",
+    "src/components/orders/DettaglioCostiVoceDialog.tsx",
+  ])).toEqual([]);
+  // Le etichette delle voci passano da t() con una variabile: il cricchetto non le vede da solo.
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of ["Materiali", "Manodopera", "Subappalti", "Professionisti", "Noleggi e mezzi", "Oneri di cantiere", "Struttura", "Da classificare",
+      "Materiali e articoli", "Subappalti e ditte", "Professionisti e tecnici", "Oneri e costi di cantiere", "Struttura (non è un costo di cantiere)",
+      "Costi di struttura sulla commessa", "Costi da classificare"]) {
+      expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    }
+  }
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([

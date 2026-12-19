@@ -93,6 +93,8 @@ const DA_SALTARE = new Set([
 const PAROLE: Array<{ re: RegExp; conto: string; entro?: number }> = [
   { re: /^(pompagg|autopompa|betonpompa|piazzament|nolegg|nol[oi]$|gru$|autogru|autoscala)/, conto: "noli_attrezzature" },
   { re: /^(trasport|trasp$|spedizion|consegn|autotrasp|viaggi|porto$|corriere|imball)/, conto: "trasporti", entro: 2 },
+  // La manodopera fatturata da un fornitore è lavoro di terzi (18/12/2026). Solo all'inizio: «materiale e manodopera» in coda è un dettaglio.
+  { re: /^(manodopera|manovalanz)/, conto: "subappalti", entro: 2 },
   { re: /^(gasolio|benzina|carburant|lubrificant|adblue|diesel)/, conto: "carburanti" },
   // Le viti anche dentro una parola composta: turbovite, autoperforanti, tirafondi.
   { re: /(vit[ei]$|^tirafond|^autoperforant|^autofilettant)/, conto: "materiali_di_consumo" },
@@ -155,7 +157,7 @@ export function contoPropostoRiga(descrizione: string | null | undefined, dispon
 }
 
 /** La descrizione come articolo: parole di almeno tre lettere, senza numeri, misure, codici e targhe. */
-function articolo(testo: string | null | undefined): string {
+export function articolo(testo: string | null | undefined): string {
   return (testo ?? "").toLowerCase().replace(/[0-9]+/g, " ").split(/[^a-zàèéìòù]+/).filter((p) => p.length >= 3).join(" ").slice(0, 80);
 }
 

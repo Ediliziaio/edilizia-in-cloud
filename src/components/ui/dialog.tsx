@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { focusInizialeMobile } from "@/lib/focusInizialeMobile";
+import { escNonChiudeSeLocale } from "@/lib/escLocale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./dialog-layout.css";
 
@@ -60,7 +61,7 @@ type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, onOpenAutoFocus, ampiezza, struttura = "libera", overlayClassName, ...props }, ref) => {
+>(({ className, children, onOpenAutoFocus, onEscapeKeyDown, ampiezza, struttura = "libera", overlayClassName, ...props }, ref) => {
   const t = useT();
   const idContenuto=React.useId();
   const cls = typeof className === "string" ? className : "";
@@ -81,6 +82,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       onOpenAutoFocus={focusInizialeMobile(onOpenAutoFocus)}
+      onEscapeKeyDown={escNonChiudeSeLocale(onEscapeKeyDown)}
       className={cn(
         // 2026-05-27 (mobile audit fix sistemico): aggiunto max-h-[90dvh]
         // overflow-y-auto. Prima i dialog grandi (SicurezzaCantiere, ordini,

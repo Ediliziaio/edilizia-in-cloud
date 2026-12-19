@@ -4,6 +4,7 @@
  * popup: la commessa resta sotto, e le regole restano una sola.
  * In Cantiere → Lavorazioni la stessa lettura in una riga per ditta.
  */
+import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users } from "lucide-react";
@@ -15,10 +16,13 @@ import { percentualeMaturato, righeSubappalti, statoRigaSubappalto, totaliSubapp
 import { SchedaCommessaDialog } from "@/components/sicurezza/SchedaCommessaDialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ContatoriFiltro } from "./ContatoriFiltro";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { useQuadroPagamenti } from "./QuadroPagamentiCommessa";
-import { RiquadroCommessa, StatoPill, TabellaCommessa, type TonoStato } from "./TabellaCommessa";
+import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
+import { contoDiUscita } from "@/lib/orders/contoCostoUscita";
+import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Tabelle dei subappalti non ancora nei tipi generati.
@@ -71,13 +75,20 @@ function useSchedaImpresa(orderId: string, companyId: string | undefined) {
   return { apri, scheda };
 }
 
-export function SubappaltatoriCommessa({ orderId, onApriCantiere }: { orderId: string; onApriCantiere: () => void }) {
+export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }: {
+  orderId: string; onApriCantiere: () => void;
+  /** Colonne in più dopo «Conto di costo» (es. «Voce di cantiere»). */
+  colonneExtra?: ColonnaTabella<RigaSubappalto>[];
+}) {
   const t = useT();
   const permessi = usePermissions();
   const { righe, companyId, isLoading, isError, riprova } = useRigheSubappalti(orderId);
   const { apri, scheda } = useSchedaImpresa(orderId, companyId);
   const [filtro, setFiltro] = useState<string | null>(null);
   const [costoAperto, setCostoAperto] = useState<string | null>(null);
+  const [ricerca, setRicerca] = useState("");
+  // Sotto i 1536 px il conto (per i subappalti è sempre «Subappalti») parte spento: si riaccende da «Colonne».
+  const stretto = useIsMobile(1536);
   const conta = (chiave: StatoSubappalto) => righe.filter((r) => statoDi(r).chiave === chiave).length;
   const visibili = filtro ? righe.filter((r) => statoDi(r).chiave === filtro) : righe;
   const totali = totaliSubappalti(righe);
@@ -89,14 +100,64 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere }: { orderId: s
     if (s.chiave === "daPagare") return t("Da pagare");
     return s.chiave === "inRegola" ? t("Saldato") : t("Nessun SAL");
   };
-  // Con una ditta sola i filtri non filtrano niente; e un filtro a zero non serve.
   const filtri = ([
     { chiave: "problema", etichetta: t("Contestati"), avviso: true },
     { chiave: "daVerificare", etichetta: t("SAL da verificare"), avviso: true },
     { chiave: "daPagare", etichetta: t("Da pagare") },
     { chiave: "inRegola", etichetta: t("Saldati") },
     { chiave: "nessuno", etichetta: t("Senza SAL") },
-  ] as const).map((v) => ({ ...v, valore: conta(v.chiave) })).filter((v) => v.valore > 0);
+  ] as const).map((v) => ({ ...v, valore: conta(v.chiave) }));
+  const termini = terminiRicercaRicevute(ricerca);
+  const mostrate = visibili.filter((r) => corrispondeRicercaRicevute(termini, [r.uscita.controparte, r.uscita.riferimento, r.uscita.descrizione]));
+  /** Il clic sulla riga: la scheda SAL e pagamenti della ditta, in pop-up; un costo apre i suoi pagamenti. */
+  const apriRiga = (r: RigaSubappalto) => {
+    if (r.subappaltatoreId && permessi.canViewSubappaltatori) apri(r);
+    else if (r.uscita.origine_tipo === "costo") setCostoAperto(r.uscita.origine_id);
+    else onApriCantiere();
+  };
+  const riassuntoSal = (r: RigaSubappalto) => r.sal.map((s) => {
+    const noto = STATO_SAL[s.stato ?? ""];
+    return `SAL ${s.numero_sal} · ${formatCurrency(Number(s.importo_netto ?? 0))} · ${noto ? t(noto.testo) : s.stato ?? ""}`;
+  }).join("\n");
+  const colonne: ColonnaTabella<RigaSubappalto>[] = [
+    { titolo: t("Ditta"), chiave: "ditta", principale: true, valore: (r) => r.uscita.controparte,
+      cella: (r) => <Troncato testo={r.uscita.controparte ?? t("Senza nome")} className="max-w-[11rem] font-medium 2xl:max-w-[16rem]" /> },
+    { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, spenta: stretto, valore: (r) => r.uscita.categoria, cella: (r) => <ChipConto conto={contoDiUscita(r.uscita)} /> },
+    { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, spenta: stretto, cella: (r) => <VoceCantiereDelConto conto={contoDiUscita(r.uscita)} /> },
+    { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (r) => r.uscita.descrizione,
+      cella: (r) => <Troncato testo={[r.uscita.riferimento, r.uscita.descrizione].filter(Boolean).join(" · ")} className="max-w-[12rem] text-xs text-muted-foreground 2xl:max-w-[20rem]" /> },
+    { titolo: t("Avanzamento"), chiave: "avanzamento", soloComputer: true, valore: (r) => percentualeMaturato(r.uscita), cella: (r) => {
+      const pct = percentualeMaturato(r.uscita);
+      return pct == null ? <span className="text-muted-foreground">—</span> : (
+        <span className="flex w-24 items-center gap-1.5" title={t("Maturato il {pct}% del contratto", { pct })}>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></span>
+          <span className="text-xs tabular-nums text-muted-foreground">{pct}%</span>
+        </span>
+      );
+    } },
+    { titolo: t("SAL"), chiave: "sal", valore: (r) => r.salTotali, cella: (r) => r.sal.length ? (
+      // Tutti i SAL in una riga: il numero e lo stato dell'ultimo, l'elenco intero al passaggio del mouse.
+      <span className="inline-flex items-center gap-1" title={riassuntoSal(r)}
+        aria-label={t("SAL di {ditta}", { ditta: r.uscita.controparte ?? t("questa ditta") }) + ": " + riassuntoSal(r).replace(/\n/g, "; ")}>
+        {(() => { const s = r.sal[r.sal.length - 1]; const noto = STATO_SAL[s.stato ?? ""];
+          return <StatoPill tono={noto?.tono ?? "grigio"}>SAL {s.numero_sal} · {noto ? t(noto.testo) : s.stato}</StatoPill>; })()}
+        {r.sal.length > 1 && <span className="text-xs text-muted-foreground">+{r.sal.length - 1}</span>}
+      </span>
+    ) : <span className="text-muted-foreground">—</span> },
+    { titolo: t("Contratto"), chiave: "contratto", destra: true, valore: (r) => r.uscita.contratto, cella: (r) => (r.uscita.contratto != null ? formatCurrency(r.uscita.contratto) : "—") },
+    { titolo: t("Maturato"), chiave: "maturato", destra: true, valore: (r) => r.uscita.maturato_lordo, cella: (r) => (r.uscita.maturato_lordo != null ? formatCurrency(r.uscita.maturato_lordo) : "—") },
+    { titolo: t("Ritenute"), chiave: "ritenute", destra: true, valore: (r) => r.uscita.ritenute, cella: (r) => (r.uscita.ritenute ? formatCurrency(r.uscita.ritenute) : "—") },
+    { titolo: t("Pagato"), chiave: "pagato", destra: true, valore: (r) => r.uscita.pagato, cella: (r) => formatCurrency(r.uscita.pagato) },
+    { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (r) => r.uscita.residuo, cella: (r) => <span className="font-medium">{formatCurrency(r.uscita.residuo)}</span> },
+    { titolo: t("Stato"), chiave: "stato", valore: (r) => statoDi(r).chiave, cella: (r) => { const s = statoDi(r); return <StatoPill tono={TONO[s.chiave]}>{testoStato(r)}</StatoPill>; } },
+    { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (r) => r.subappaltatoreId ? (
+      permessi.canViewSubappaltatori ? <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" onClick={() => apri(r)}>{t("SAL e pagamenti")}</Button> : null
+    ) : r.uscita.origine_tipo === "costo" ? (
+      <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" onClick={() => setCostoAperto(r.uscita.origine_id)}>{t("Pagamenti")}</Button>
+    ) : (
+      <Button size="sm" variant="ghost" className="commessa-azione h-7 px-2 text-xs" onClick={onApriCantiere}>{t("Contratto")}</Button>
+    ) },
+  ];
 
   return (
     <>
@@ -105,16 +166,15 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere }: { orderId: s
       <RiquadroCommessa
         icona={<Users className="h-5 w-5 text-primary" aria-hidden="true" />}
         titolo={t("Subappaltatori e ditte")} conteggio={righe.length}
-        numeri={righe.length > 0 ? <>
-          <dl className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-3 lg:grid-cols-5">
-            <Numero titolo={t("Contratti")} valore={totali.contratto} />
-            <Numero titolo={t("Maturato")} valore={totali.maturato} />
-            <Numero titolo={t("Ritenute")} valore={totali.ritenute} />
-            <Numero titolo={t("Pagato")} valore={totali.pagato} />
-            <Numero titolo={t("Da pagare")} valore={totali.residuo} evidenza={totali.residuo > 0} />
-          </dl>
-          {righe.length > 1 && filtri.length > 1 && <ContatoriFiltro etichetta={t("Ditte per stato")} attivo={filtro} onScegli={setFiltro} voci={filtri.map((v) => ({ ...v }))} />}
-        </> : undefined}
+        numeri={righe.length > 0 ? (
+          <NumeriCosti etichetta={t("Totali dei subappalti")} voci={[
+            { titolo: t("Contratti"), valore: totali.contratto },
+            { titolo: t("Maturato"), valore: totali.maturato },
+            { titolo: t("Ritenute"), valore: totali.ritenute },
+            { titolo: t("Pagato"), valore: totali.pagato },
+            { titolo: t("Da pagare"), valore: totali.residuo, tono: totali.residuo > 0 ? "ambra" : undefined },
+          ]} />
+        ) : undefined}
       >
         {isError ? (
           <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere i subappalti.")} <button type="button" className="underline" onClick={riprova}>{t("Riprova")}</button></p>
@@ -123,51 +183,17 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere }: { orderId: s
         ) : righe.length === 0 ? (
           <p className="commessa-empty text-sm text-muted-foreground">{t("Nessun subappaltatore su questa commessa. Ditte e contratti si assegnano in Cantiere → Lavorazioni.")}</p>
         ) : (
-          <TabellaCommessa etichetta={t("Subappaltatori e ditte")} righe={visibili} chiave={(r) => r.uscita.chiave} colonne={[
-            { titolo: t("Ditta"), principale: true, cella: (r) => {
-              const pct = percentualeMaturato(r.uscita);
-              return (
-                <div className="min-w-0 space-y-1">
-                  <p className="font-medium">{r.uscita.controparte ?? t("Senza nome")}</p>
-                  <p className="text-xs text-muted-foreground">{[r.uscita.riferimento, r.uscita.descrizione].filter(Boolean).join(" · ")}</p>
-                  {pct != null && (
-                    <div className="flex max-w-xs items-center gap-2" title={t("Maturato il {pct}% del contratto", { pct })}>
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></span>
-                      <span className="text-xs tabular-nums text-muted-foreground">{pct}%</span>
-                    </div>
-                  )}
-                  {r.sal.length > 0 && (
-                    <ul className="flex flex-wrap gap-1" aria-label={t("SAL di {ditta}", { ditta: r.uscita.controparte ?? t("questa ditta") })}>
-                      {r.sal.map((s) => {
-                        const noto = STATO_SAL[s.stato ?? ""];
-                        const st = noto ? { testo: t(noto.testo), tono: noto.tono } : { testo: s.stato ?? "", tono: "grigio" as TonoStato };
-                        return <li key={s.id}><StatoPill tono={st.tono}>SAL {s.numero_sal} · {formatCurrency(Number(s.importo_netto ?? 0))} · {st.testo}</StatoPill></li>;
-                      })}
-                    </ul>
-                  )}
-                </div>
-              );
-            } },
-            { titolo: t("Contratto"), destra: true, cella: (r) => (r.uscita.contratto != null ? formatCurrency(r.uscita.contratto) : "—") },
-            { titolo: t("Maturato"), destra: true, cella: (r) => (r.uscita.maturato_lordo != null ? formatCurrency(r.uscita.maturato_lordo) : "—") },
-            { titolo: t("Ritenute"), destra: true, cella: (r) => (r.uscita.ritenute ? formatCurrency(r.uscita.ritenute) : "—") },
-            { titolo: t("Pagato"), destra: true, cella: (r) => formatCurrency(r.uscita.pagato) },
-            { titolo: t("Da pagare"), destra: true, cella: (r) => <span className="font-medium">{formatCurrency(r.uscita.residuo)}</span> },
-            { titolo: t("Stato"), cella: (r) => { const s = statoDi(r); return <StatoPill tono={TONO[s.chiave]}>{testoStato(r)}</StatoPill>; } },
-            { titolo: t("Azioni"), destra: true, senzaEtichetta: true, cella: (r) => r.subappaltatoreId ? (
-              permessi.canViewSubappaltatori ? <Button size="sm" variant="outline" onClick={() => apri(r)}>{t("SAL e pagamenti")}</Button> : null
-            ) : r.uscita.origine_tipo === "costo" ? (
-              <Button size="sm" variant="outline" onClick={() => setCostoAperto(r.uscita.origine_id)}>{t("Pagamenti")}</Button>
-            ) : (
-              <Button size="sm" variant="ghost" onClick={onApriCantiere}>{t("Contratto")}</Button>
-            ) },
-          ]} />
+          <TabellaCommessa nome="subappalti" ordinamentoIniziale={null} etichetta={t("Subappaltatori e ditte")} righe={mostrate} chiave={(r) => r.uscita.chiave}
+            barra={<>
+              {/* Con una ditta sola i filtri non filtrano niente. */}
+              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro} onScegli={setFiltro} voci={filtri} />}
+              <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca ditta o contratto")} />
+            </>}
+            vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{t("Nessun risultato")}</p>}
+            onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />
         )}
       </RiquadroCommessa>
     </>
   );
 }
 
-function Numero({ titolo, valore, evidenza }: { titolo: string; valore: number; evidenza?: boolean }) {
-  return <div><dt className="text-xs text-muted-foreground">{titolo}</dt><dd className={`mt-1 text-sm font-semibold tabular-nums ${evidenza ? "text-amber-700" : ""}`}>{formatCurrency(valore)}</dd></div>;
-}

@@ -6,6 +6,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 import { focusInizialeMobile } from "@/lib/focusInizialeMobile";
+import { escNonChiudeSeLocale } from "@/lib/escLocale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const Sheet = SheetPrimitive.Root;
@@ -78,12 +79,12 @@ interface SheetContentProps
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, overlayClassName, closeButtonClassName, children, onOpenAutoFocus, ...props }, ref) => {
+  ({ side = "right", className, overlayClassName, closeButtonClassName, children, onOpenAutoFocus, onEscapeKeyDown, ...props }, ref) => {
   const t = useT();
   return ((
     <SheetPortal>
       <SheetOverlay className={overlayClassName} />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), SENZA_MARGINE.test(className ?? "") && SENZA_MARGINE_TELEFONO, className)} onOpenAutoFocus={focusInizialeMobile(onOpenAutoFocus)} {...props}>
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), SENZA_MARGINE.test(className ?? "") && SENZA_MARGINE_TELEFONO, className)} onOpenAutoFocus={focusInizialeMobile(onOpenAutoFocus)} onEscapeKeyDown={escNonChiudeSeLocale(onEscapeKeyDown)} {...props}>
         {/* Handle visivo da bottom-sheet: comunica che il pannello sale dal basso e si chiude */}
         {side === "bottom" && (
           <div aria-hidden="true" className="mx-auto -mt-2 mb-2 h-1.5 w-12 shrink-0 rounded-full bg-muted max-sm:hidden" />

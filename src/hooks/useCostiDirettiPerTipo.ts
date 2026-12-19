@@ -1,13 +1,19 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
+import { useVociCantiereAzienda } from "@/hooks/useVociCantiereAzienda";
+import { partiPerVoce, type MappaContoVoce, type ParteVoce, type VoceParte } from "@/lib/orders/vociCantierePerConto";
 
 // suppliers.tipo non è ancora nei tipi generati.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-interface CostoRiga {
+export interface CostoRiga {
   id: string;
+  category?: string | null;
+  ripartizione_categorie?: unknown;
+  conto_generale_id?: string | null;
   order_id: string | null;
   amount: number | null;
   allocations: unknown;
@@ -37,28 +43,73 @@ export function quotaCostoDiretto(c: Pick<CostoRiga, "order_id" | "amount" | "al
   return c.order_id === orderId ? importo : 0;
 }
 
-/** Costi diretti della commessa (imponibile) per tipo di fornitore; «nessuno» senza fornitore o senza tipo. */
-export function useCostiDirettiPerTipo(orderId: string, abilitato: boolean) {
+/** Le colonne che servono a dividere i costi diretti, per tipo del fornitore e per voce. */
+export const CAMPI_COSTO_DIRETTO = "id, order_id, amount, allocations, purchase_order_id, order_external_team_id, category, ripartizione_categorie, conto_generale_id, suppliers(tipo)";
+
+/** Costi diretti per tipo del fornitore; «nessuno» senza fornitore o senza tipo. */
+export function direttiPerTipo(costi: Iterable<CostoRiga>, orderId: string): Record<string, number> {
+  const perTipo: Record<string, number> = {};
+  for (const c of costi) {
+    const q = quotaCostoDiretto(c, orderId);
+    if (q === 0) continue;
+    const tipo = c.suppliers?.tipo ?? "nessuno";
+    perTipo[tipo] = (perTipo[tipo] ?? 0) + q;
+  }
+  return perTipo;
+}
+
+/**
+ * Le parti dei costi diretti per voce del conto economico del cantiere: per ogni costo la quota
+ * della commessa, divisa per conto di costo (vociCantierePerConto). Con `mappa` vuota vale la
+ * mappa di serie. La somma delle parti è la somma delle quote: il totale non si sposta.
+ */
+export function partiDirettePerVoce(costi: Iterable<CostoRiga>, orderId: string, mappa?: MappaContoVoce | null): Array<ParteVoce & { costoId: string }> {
+  const out: Array<ParteVoce & { costoId: string }> = [];
+  for (const c of costi) {
+    const q = quotaCostoDiretto(c, orderId);
+    if (q === 0) continue;
+    for (const p of partiPerVoce(c, { mappa, tipoFornitore: c.suppliers?.tipo ?? null, importo: q })) out.push({ ...p, costoId: c.id });
+  }
+  return out;
+}
+
+export function direttiPerVoce(costi: Iterable<CostoRiga>, orderId: string, mappa?: MappaContoVoce | null): Partial<Record<VoceParte, number>> {
+  const per: Partial<Record<VoceParte, number>> = {};
+  for (const p of partiDirettePerVoce(costi, orderId, mappa)) per[p.voce] = (per[p.voce] ?? 0) + p.importo;
+  return per;
+}
+
+/** I costi diretti della commessa, letti una volta: tipo e voce ne fanno due letture diverse. */
+function useCostiDirettiCommessa<T>(orderId: string, abilitato: boolean, select: (costi: CostoRiga[]) => T) {
   return useQuery({
-    queryKey: ["company-costs", "commessa-per-tipo", orderId],
+    queryKey: ["company-costs", "commessa-diretti", orderId],
     enabled: abilitato && !!orderId,
     staleTime: 60_000,
-    queryFn: async (): Promise<Record<string, number>> => {
-      const campi = "id, order_id, amount, allocations, purchase_order_id, order_external_team_id, suppliers(tipo)";
+    select,
+    queryFn: async (): Promise<CostoRiga[]> => {
+      const campi = CAMPI_COSTO_DIRETTO;
       const [diretti, ripartiti] = await Promise.all([
         allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).order("id").range(da, a)),
         allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi)
           .contains("allocations", JSON.stringify([{ order_id: orderId }])).order("id").range(da, a)),
       ]);
-      const visti = new Map([...diretti, ...ripartiti].map((c) => [c.id, c]));
-      const perTipo: Record<string, number> = {};
-      for (const c of visti.values()) {
-        const q = quotaCostoDiretto(c, orderId);
-        if (q === 0) continue;
-        const tipo = c.suppliers?.tipo ?? "nessuno";
-        perTipo[tipo] = (perTipo[tipo] ?? 0) + q;
-      }
-      return perTipo;
+      return [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()];
     },
   });
+}
+
+/** Costi diretti della commessa (imponibile) per tipo di fornitore; «nessuno» senza fornitore o senza tipo. */
+export function useCostiDirettiPerTipo(orderId: string, abilitato: boolean) {
+  return useCostiDirettiCommessa(orderId, abilitato, (costi) => direttiPerTipo(costi, orderId));
+}
+
+/**
+ * Costi diretti della commessa per voce del conto economico, con le scelte dell'azienda.
+ * Senza tabella delle scelte (migrazione non applicata) vale la mappa di serie.
+ */
+export function useCostiDirettiPerVoce(orderId: string, abilitato: boolean) {
+  const voci = useVociCantiereAzienda();
+  const q = useCostiDirettiCommessa(orderId, abilitato, (costi) => costi);
+  const data = useMemo(() => (q.data ? direttiPerVoce(q.data, orderId, voci.mappa) : undefined), [q.data, orderId, voci.mappa]);
+  return { data, isLoading: q.isLoading || voci.isLoading, isError: q.isError };
 }

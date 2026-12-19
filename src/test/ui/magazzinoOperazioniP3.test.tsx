@@ -11,7 +11,7 @@ vi.mock('@/hooks/warehouse/useWarehouseOperations',()=>({
  useInventoryPreview:()=>({protocol:{data:{inventory_counts:state.v3},isError:false},snapshot:{data:state.snap,isFetching:false,refetch:vi.fn()}}),
  useInventoryHistory:()=>({data:state.history,isLoading:false,isError:false,refetch:vi.fn()}),
 }));
-vi.mock('@tanstack/react-query',()=>({useQuery:({queryKey}:{queryKey:string[]})=>({isLoading:false,isError:false,data:queryKey[0]==='warehouse-stock-for-transfer'?
+vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({invalidateQueries:()=>Promise.resolve()}),useQuery:({queryKey}:{queryKey:string[]})=>({isLoading:false,isError:false,data:queryKey[0]==='warehouse-stock-for-transfer'?
  [{id:'s',name:'Cavo',quantity:10,quantity_available:6,unita_misura:'m',tracking_mode:'fungible'},{id:'p',name:'Pompa',quantity:2,quantity_available:2,unita_misura:'pz',tracking_mode:'serialized'}]:queryKey[1]==='transfer-units'?
  [{id:'u1',stock_item_id:'p',serial_number:'SN-1'},{id:'u2',stock_item_id:'p',serial_number:'SN-2'}]:queryKey[1]==='reorder-preview'?
  [{stockItemId:'s',name:'Cavo',warehouseId:'w1',unit:'m',tracking:'fungible',available:10,reserved:0,minLevel:12.75,incoming:0,deficit:2.75,suggested:2.75,supplierId:'v',supplierName:'Fornitore',unitCost:10}]:[]})}));

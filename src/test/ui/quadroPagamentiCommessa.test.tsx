@@ -30,13 +30,15 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (table: string) => ({ select: () => ({ in: async () => ({ data: table === "company_costs" ? [
       { id: "c1", order_id: "o1", amount: 90 },
       { id: "c2", amount: 200, allocations: [{ order_id: "o1", pct: 25 }, { order_id: "o2", pct: 75 }] },
-    ] : [], error: null as unknown }) }) }),
+      // Il costo dei materiali ha la sua fattura ricevuta: il clic la apre in finestra.
+    ] : table === "fatture_ricevute" ? [{ id: "fr-m", company_cost_id: "m", data_fattura: "2026-03-01" }] : [], error: null as unknown }) }) }),
   },
 }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/components/orders/ExpensePaymentDialog", () => ({ ExpensePaymentDialog: ({ costId }: { costId: string }) => <div>dialogo costo {costId}</div> }));
+vi.mock("@/components/fatturazione/RiepilogoFatturaRicevuta", () => ({ RiepilogoFatturaRicevuta: ({ fatturaId }: { fatturaId: string }) => <div>fattura in finestra {fatturaId}</div> }));
 vi.mock("@/components/orders/PurchasePaymentsDialog", () => ({ PurchasePaymentsDialog: ({ orderId }: { orderId: string }) => <div>dialogo ordine {orderId}</div> }));
 
 import { QuadroPagamentiCommessa, UsciteCommessa } from "@/components/orders/QuadroPagamentiCommessa";
@@ -91,9 +93,11 @@ describe("Incassi e pagamenti della commessa", () => {
     ] }, error: null });
     mostraUscite();
     const campo = await screen.findByRole("searchbox");
-    expect(await screen.findByText(/Costo netto · 50,00/)).toBeInTheDocument();
+    // Il costo netto della commessa ha la sua colonna (18/12/2026): una riga per uscita.
+    expect(await screen.findByRole("columnheader", { name: /Costo netto/ })).toBeInTheDocument();
+    expect(await screen.findByText(/^50,00/)).toBeInTheDocument();
     fireEvent.change(campo, { target: { value: "klasse 5034" } });
-    expect(screen.getByText(/Costo netto · 90,00/)).toBeInTheDocument();
+    expect(screen.getByText(/^90,00/)).toBeInTheDocument();
     expect(screen.queryByText(/5035/)).toBeNull();
     expect(within(screen.getByRole("table")).getAllByText(/109,80/)).toHaveLength(2);
   });
@@ -138,6 +142,14 @@ describe("Incassi e pagamenti della commessa", () => {
     const riga = within(elenco).getAllByRole("button", { name: "Registra pagamento" })[0].closest("tr")!;
     fireEvent.click(riga);
     expect(screen.getByText("dialogo costo t")).toBeInTheDocument();
+  });
+
+  it("il clic su un costo con fattura apre la fattura in finestra (18/12/2026)", async () => {
+    mostraUscite();
+    fireEvent.click(await screen.findByRole("button", { name: /Tutti/ }));
+    const elenco = screen.getByRole("table", { name: "Pagamenti della commessa" });
+    fireEvent.click(within(elenco).getByText(/FOR-DEMO-2026-N008/).closest("tr")!);
+    expect(await screen.findByText("fattura in finestra fr-m")).toBeInTheDocument();
   });
 
   it("Economia non ripete l'elenco delle uscite: porta a Fatture e costi", async () => {

@@ -132,7 +132,10 @@ export function OrderCommissions({
     enabled: !!effectiveCompany?.id && addDialogOpen,
   });
 
-  const { data: orderSalespeople = [], isLoading, isError, refetch } = useCommercialiCommessa(orderId);
+  const { data: commercialiLetti, isLoading, isError: erroreLettura, refetch } = useCommercialiCommessa(orderId);
+  const orderSalespeople = commercialiLetti ?? [];
+  // Rilettura fallita con dati già letti: si resta su quelli, i pop-up aperti qui sotto non si smontano (18/12/2026).
+  const isError = erroreLettura && !commercialiLetti;
 
   const { data: commissionLedger = [] } = useQuery({
     queryKey: queryKeys.orders.commissionLedger(orderId),
