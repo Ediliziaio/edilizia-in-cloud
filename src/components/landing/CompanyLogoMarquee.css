@@ -19,7 +19,7 @@
   .eic-proof-logo-sequence { gap: 32px; padding-right: 32px; }
   .eic-proof-logo-lane { mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
 }
-@media (max-width: 767px), (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .eic-proof-logo-track { animation: none; transform: none; }
   .eic-proof-logo-duplicate { display: none; }
   .eic-proof-logo-lane { overflow-x: auto; mask-image: none; scrollbar-width: thin; }

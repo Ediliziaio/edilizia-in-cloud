@@ -1,4 +1,4 @@
-import { sitoStatico } from "./mobile";
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 /**
  * MestiereEsploso — l'oggetto del mestiere che si smonta in pezzi (vista esplosa),
  * per l'hero delle pagine «Per chi».
@@ -887,7 +887,7 @@ export default function MestiereEsploso({ mestiere, titolo, moduli }: { mestiere
   // finché chi guarda non ci mette il mouse o il dito.
   useEffect(() => {
     const el = rootRef.current;
-    if (!el || sitoStatico()) return;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let t: number | undefined;
     let visibile = false;
     const ciclo = (apri: boolean, attesa: number) => {
@@ -912,12 +912,13 @@ export default function MestiereEsploso({ mestiere, titolo, moduli }: { mestiere
     };
   }, []);
 
+  const inVista = useAnimazioneVisibile(rootRef);
   // Ad oggetto aperto, senza un pezzo scelto, i pezzi si accendono a turno.
   useEffect(() => {
-    if (lit !== null || !open) return;
+    if (!inVista || lit !== null || !open) return;
     const id = window.setInterval(() => setTour((v) => (v + 1) % pezzi.length), 1300);
     return () => window.clearInterval(id);
-  }, [lit, open, pezzi.length]);
+  }, [inVista, lit, open, pezzi.length]);
 
   const active = lit ?? tour;
   const modOf = (i: number) => moduli[i % Math.max(1, moduli.length)];

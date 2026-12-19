@@ -1,4 +1,4 @@
-import { sitoStatico } from "./mobile";
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 /**
  * ModuloRete — la rete viva di un modulo, per l'hero delle pagine funzionalità.
  *
@@ -8,7 +8,7 @@ import { sitoStatico } from "./mobile";
  * accende il suo collegamento e sotto compare cosa porta; cliccandolo si apre la
  * sua pagina. Fondo bianco, come il cervello di Silvio in home.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, Sparkles } from "lucide-react";
@@ -66,6 +66,8 @@ export default function ModuloRete({
   badgeLeft?: string;
   badgeRight?: string;
 }) {
+  const scena = useRef<HTMLDivElement>(null);
+  const inVista = useAnimazioneVisibile(scena);
   const nodes = items.slice(0, 6);
   const [active, setActive] = useState<number | null>(null);
   const [tour, setTour] = useState(0);
@@ -73,10 +75,10 @@ export default function ModuloRete({
 
   // Senza interazione, i moduli si accendono uno alla volta.
   useEffect(() => {
-    if (active !== null || sitoStatico()) return;
+    if (active !== null || !inVista) return;
     const id = window.setInterval(() => setTour((v) => (v + 1) % Math.max(1, nodes.length)), 3200);
     return () => window.clearInterval(id);
-  }, [active, nodes.length]);
+  }, [inVista, active, nodes.length]);
 
   const lit = active ?? tour;
   const pos = nodes.map((_, i) => {
@@ -91,7 +93,7 @@ export default function ModuloRete({
   const current = nodes[lit];
 
   return (
-    <div className="relative overflow-hidden rounded-[28px] border border-gray-200 bg-white text-left shadow-xl" style={{ containerType: "inline-size" }}>
+    <div ref={scena} className="relative overflow-hidden rounded-[28px] border border-gray-200 bg-white text-left shadow-xl" style={{ containerType: "inline-size" }}>
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(#e2e8f0 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
       <div className="relative flex items-center justify-between px-4 pt-4">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-eic-orange-dark sm:text-[10px]">

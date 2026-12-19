@@ -1,4 +1,4 @@
-import { sitoStatico } from "./mobile";
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 /**
  * PlatformMockup — la piattaforma vera, riprodotta nel hero della home.
  *
@@ -34,7 +34,7 @@ import {
   PanelLeft, AlertCircle, CalendarDays, Plus, SlidersHorizontal, MousePointer2,
 } from "lucide-react";
 import logo from "@/assets/edilizia-in-cloud-logo-small.webp";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /* Palette del gestionale (src/index.css): primario blu, sfondi chiari. */
 const BLU = "#1A73E8";
@@ -100,23 +100,20 @@ const yScala = (v: number, max: number) => Y1 - ((Y1 - Y0) * v) / max;
 export default function PlatformMockup() {
   // Il gestionale "vive": ogni pochi secondi Silvio nota la commessa sotto margine,
   // la evidenzia, propone le azioni e poi le manda. Fasi: 0 calma, 1 nota, 2 propone, 3 fatto.
+  const scena = useRef<HTMLDivElement>(null);
+  const inVista = useAnimazioneVisibile(scena);
   const [fase, setFase] = useState(0);
   const [giri, setGiri] = useState(0);
   useEffect(() => {
-    if (sitoStatico()) return;
+    if (!inVista) return;
     const durate = [2600, 1600, 3600, 2400];
-    let t: number;
-    const giro = (f: number) => {
-      t = window.setTimeout(() => {
-        const n = (f + 1) % 4;
-        setFase(n);
-        if (n === 3) setGiri((g) => (g + 1) % 5);
-        giro(n);
-      }, durate[f]);
-    };
-    giro(0);
+    const t = window.setTimeout(() => {
+      const n = (fase + 1) % durate.length;
+      setFase(n);
+      if (n === 3) setGiri((g) => (g + 1) % 5);
+    }, durate[fase]);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [inVista, fase]);
 
   // Ogni volta che Silvio chiude il giro, entra l'acconto sollecitato: l'incassato sale
   // davvero, contando. Dopo qualche giro si riparte, così i numeri restano credibili.
@@ -143,7 +140,7 @@ export default function PlatformMockup() {
   const puntiCassa = CASSA.map((v, i) => `${X0 + i * passoCassa},${yScala(v, 80)}`);
 
   return (
-    <div className="gsap-dashboard relative mx-auto mb-8 mt-10 max-w-5xl">
+    <div ref={scena} className="gsap-dashboard relative mx-auto mb-8 mt-10 max-w-5xl">
       <style>{`
         .eic-silvio-scan { animation: eic-silvio-scan 2.4s cubic-bezier(0.45, 0, 0.3, 1) forwards; top: 0; }
         @keyframes eic-silvio-scan { from { top: -10%; opacity: 0; } 15% { opacity: 1; } to { top: 30%; opacity: 1; } }

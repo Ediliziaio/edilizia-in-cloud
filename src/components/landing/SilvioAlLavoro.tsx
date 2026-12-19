@@ -1,4 +1,4 @@
-import { sitoStatico } from "./mobile";
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 /**
  * Due scene animate della sezione AI in home, al posto di blocchi pieni di testo:
  *
@@ -16,17 +16,18 @@ import type { LucideIcon } from "lucide-react";
 import { Brain, Camera, CheckCircle2, FileText, MessageSquare, Mic } from "lucide-react";
 
 // Un passo che avanza da solo, e si ferma un po' quando l'utente sceglie.
-function useGiro(n: number, ms: number) {
+function useGiro(n: number, ms: number, ref: React.RefObject<HTMLElement>) {
+  const inVista = useAnimazioneVisibile(ref);
   const [i, setI] = useState(0);
   const pausaFino = useRef(0);
   useEffect(() => {
-    if (sitoStatico()) return;
+    if (!inVista) return;
     const id = window.setInterval(() => {
       if (Date.now() < pausaFino.current) return;
       setI((v) => (v + 1) % n);
     }, ms);
     return () => window.clearInterval(id);
-  }, [n, ms]);
+  }, [inVista, n, ms]);
   const scegli = (k: number) => {
     pausaFino.current = Date.now() + 9000;
     setI(k);
@@ -36,8 +37,7 @@ function useGiro(n: number, ms: number) {
 
 // Su telefono le schede stanno in una fila da scorrere (.scorri-mobile): la fila segue
 // da sola il passo acceso. Si muove solo la fila, mai la pagina.
-function useSegueAttivo<T extends HTMLElement>(attivo: number) {
-  const ref = useRef<T>(null);
+function useSegueAttivo(ref: React.RefObject<HTMLElement>, attivo: number) {
   useEffect(() => {
     const el = ref.current;
     if (!el || el.scrollWidth <= el.clientWidth + 4) return;
@@ -46,8 +46,7 @@ function useSegueAttivo<T extends HTMLElement>(attivo: number) {
     const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
     const left = figlio.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft - pad;
     el.scrollTo({ left, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [attivo]);
-  return ref;
+  }, [attivo, ref]);
 }
 
 function useContaSu(target: number, attivo: boolean) {
@@ -165,8 +164,8 @@ function Contatore({ n, label, attivo }: { n: number; label: string; attivo: boo
 }
 
 export function SegnaliCantiere() {
-  const [passo, scegli] = useGiro(PASSI.length, DUR_PASSO);
   const ref = useRef<HTMLDivElement>(null);
+  const [passo, scegli] = useGiro(PASSI.length, DUR_PASSO, ref);
   const [visto, setVisto] = useState(false);
   useEffect(() => {
     const el = ref.current;
@@ -232,11 +231,12 @@ export type Strumento = { title: string; text: string; icon: LucideIcon; tag: st
 const DUR_STRUMENTO = 3400;
 
 export function AiProduceLavoro({ tools }: { tools: Strumento[] }) {
-  const [attivo, scegli] = useGiro(tools.length, DUR_STRUMENTO);
+  const scena = useRef<HTMLDivElement>(null);
+  const [attivo, scegli] = useGiro(tools.length, DUR_STRUMENTO, scena);
   const t = tools[attivo];
   const Icon = t.icon;
   return (
-    <div className="relative overflow-hidden rounded-[22px] border border-slate-200 bg-[#0b1220] p-3 text-white md:rounded-[28px] md:p-5">
+    <div ref={scena} className="relative overflow-hidden rounded-[22px] border border-slate-200 bg-[#0b1220] p-3 text-white md:rounded-[28px] md:p-5">
       <style>{CSS}</style>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(249,116,21,.25),transparent_26%),radial-gradient(circle_at_80%_75%,rgba(59,130,246,.2),transparent_30%)]" />
       <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -291,10 +291,11 @@ const DUR_PASSO_ANIMATO = 2600;
  * col tocco si sceglie un passo. Usato nel «Come funziona» delle pagine funzionalità.
  */
 export function PassiAnimati({ steps }: { steps: Passo[] }) {
-  const [attivo, scegli] = useGiro(steps.length, DUR_PASSO_ANIMATO);
+  const fila = useRef<HTMLOListElement>(null);
+  const [attivo, scegli] = useGiro(steps.length, DUR_PASSO_ANIMATO, fila);
   const n = steps.length;
   const quota = n > 1 ? attivo / (n - 1) : 1;
-  const fila = useSegueAttivo<HTMLOListElement>(attivo);
+  useSegueAttivo(fila, attivo);
   return (
     <div className="relative mt-12">
       <style>{CSS}</style>
@@ -349,11 +350,12 @@ export type AreaPrimaDopo = { title: string; before: string; after: string };
  * fondo scuro della sezione prima/dopo delle pagine funzionalità.
  */
 export function CartePrimaDopo({ areas }: { areas: AreaPrimaDopo[] }) {
-  const [giro, scegli] = useGiro(areas.length * 2, 2600);
+  const fila = useRef<HTMLDivElement>(null);
+  const [giro, scegli] = useGiro(areas.length * 2, 2600, fila);
   // a turno: giro pari gira la scheda giro/2, giro dispari la tiene girata
   const girataAuto = Math.floor(giro / 2);
   const [mano, setMano] = useState<Record<number, boolean>>({});
-  const fila = useSegueAttivo<HTMLDivElement>(girataAuto);
+  useSegueAttivo(fila, girataAuto);
   return (
     <div ref={fila} onTouchStart={() => scegli(giro)} className="scorri-mobile mt-12 grid gap-5 sm:grid-cols-2">
       <style>{`
@@ -410,9 +412,10 @@ export type FunzioneMestiere = { icon: LucideIcon; problem: string; solution: st
  * si apre solo sulla riga accesa, che avanza da sola o si sceglie col mouse/tocco.
  */
 export function FunzioniMestiere({ features }: { features: FunzioneMestiere[] }) {
-  const [attiva, scegli] = useGiro(features.length, 4200);
+  const scena = useRef<HTMLDivElement>(null);
+  const [attiva, scegli] = useGiro(features.length, 4200, scena);
   return (
-    <div className="space-y-3">
+    <div ref={scena} className="space-y-3">
       <style>{CSS}</style>
       {features.map((f, i) => {
         const on = i === attiva;
@@ -458,8 +461,9 @@ export function FunzioniMestiere({ features }: { features: FunzioneMestiere[] })
  * A differenza di PassiAnimati va a capo senza problemi (3×2, 2×3 o colonna unica).
  */
 export function ProvaCommessa({ steps }: { steps: Passo[] }) {
-  const [attivo, scegli] = useGiro(steps.length, 3000);
-  const fila = useSegueAttivo<HTMLOListElement>(attivo);
+  const fila = useRef<HTMLOListElement>(null);
+  const [attivo, scegli] = useGiro(steps.length, 3000, fila);
+  useSegueAttivo(fila, attivo);
   return (
     <ol ref={fila} onTouchStart={() => scegli(attivo)} className="scorri-mobile mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <style>{CSS}</style>

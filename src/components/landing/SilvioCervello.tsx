@@ -1,4 +1,4 @@
-import { sitoStatico } from "./mobile";
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 /**
  * SilvioCervello — il "cervello" della home, su fondo bianco.
  *
@@ -144,6 +144,7 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
   const activeLobo = LOBI.findIndex((l) => l.area === active);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const inVista = useAnimazioneVisibile(rootRef);
   const svgRef = useRef<SVGSVGElement>(null);
   const nodeRefs = useRef<(SVGCircleElement | null)[]>([]);
   const linkRefs = useRef<(SVGLineElement | null)[]>([]);
@@ -161,16 +162,16 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
 
   // Tour delle aree finché l'utente non ne sceglie una.
   useEffect(() => {
-    if (picked) return;
+    if (picked || !inVista) return;
     const id = window.setInterval(() => {
       setActive((prev) => LOBI[(LOBI.findIndex((l) => l.area === prev) + 1) % LOBI.length].area);
     }, 3600);
     return () => window.clearInterval(id);
-  }, [picked]);
+  }, [picked, inVista]);
 
   // Il movimento: palline che ondeggiano, si scostano dal cursore, impulsi che corrono.
   useEffect(() => {
-    if (sitoStatico()) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const { nodi, links, spine, adj } = NET;
     const pos = nodi.map((n) => ({ x: n.x, y: n.y }));
     const flash = nodi.map(() => 0);
@@ -199,7 +200,12 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
     let last = performance.now();
     let running = false;
 
+    const touch = window.matchMedia("(pointer: coarse)").matches;
     const frame = (now: number) => {
+      if (touch && now - last < 32) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = now / 1000;
