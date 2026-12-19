@@ -146,6 +146,9 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
   for (const [tipo, dove] of perTipo) riepiloghi[mestiereDelPunto(tipo)].push(`${dove.length} ${PLURALI[tipo][dove.length === 1 ? 0 : 1]}: ${dove.join("; ")}`);
   const rivestimentoNettoMq = Math.round(pareti.reduce((s, p) => s + p.rivestimento.reduce((t, r) => t + r.mqNetti, 0), 0) * 100) / 100;
   if (rivestimentoNettoMq > 0) riepiloghi.piastrellista.push(`Rivestimento: ${mq(rivestimentoNettoMq)} m² netti su ${pareti.filter(p => p.rivestimento.length > 0).length} pareti`);
+  // Bagno o cucina senza altezza del rivestimento: lo si dice, invece di dare zero m² come se non ci fosse.
+  if (!rivestimentoNettoMq && (locale.destinazione === "bagno" || locale.destinazione === "cucina") && !(opzioni.altezzaRivestimentoCm ?? locale.finiture?.rivestimento?.altezza))
+    riepiloghi.piastrellista.push("Altezza del rivestimento non indicata: rivestimento delle pareti non calcolato");
   riepiloghi.piastrellista.push(`Pavimento: ${mq(pavimentoMq)} m²`);
   const daMontare = voci.filter(v => v.mestiere === "montatori").length;
   if (daMontare) riepiloghi.montatori.push(`${daMontare} ${daMontare === 1 ? "elemento" : "elementi"} da montare`);

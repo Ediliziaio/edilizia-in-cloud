@@ -300,8 +300,17 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
             </svg>
             {piantina && !daAggiungere && (
               <svg viewBox={`0 0 ${piantina.larghezza.toFixed(2)} ${piantina.altezza.toFixed(2)}`} aria-label={t("Pianta con le lettere delle pareti")} role="img"
-                className="pointer-events-none absolute right-1.5 top-1.5 hidden h-32 w-32 rounded border bg-white/90 shadow-sm sm:block lg:h-44 lg:w-44"
-                dangerouslySetInnerHTML={{ __html: piantina.interno }} />
+                className="absolute right-1.5 top-1.5 hidden h-32 w-32 rounded border bg-white/90 shadow-sm sm:block lg:h-44 lg:w-44">
+                <g className="pointer-events-none" dangerouslySetInnerHTML={{ __html: piantina.interno }} />
+                {/* Tocca una parete nella pianta per aprirla. */}
+                {prospetti.map(x => (
+                  <line key={x.parete.lettera} x1={piantina.X(x.parete.a.x)} y1={piantina.Y(x.parete.a.y)} x2={piantina.X(x.parete.b.x)} y2={piantina.Y(x.parete.b.y)}
+                    stroke="transparent" strokeWidth={Math.max(20, piantina.larghezza / 12)} className="cursor-pointer" data-parete={x.parete.lettera}
+                    onClick={() => { setLettera(x.parete.lettera); setDaAggiungere(null); }}>
+                    <title>{`${t("Parete")} ${x.parete.lettera} · ${numero(x.parete.lunghezza)} cm`}</title>
+                  </line>
+                ))}
+              </svg>
             )}
             {daAggiungere && <p className="pointer-events-none absolute left-2 top-2 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground">{t("Tocca la parete nel punto giusto")} · {t(NOMI_PUNTO[daAggiungere])}</p>}
           </div>

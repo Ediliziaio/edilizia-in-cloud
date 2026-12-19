@@ -24,6 +24,11 @@ function apri(extra: Partial<Parameters<typeof ProspettiInterniDialog>[0]> = {})
 }
 
 describe("vista Prospetti nell'editor", () => {
+  it("tocca una parete nella piantina e la apre", () => {
+    apri();
+    fireEvent.click(document.querySelector('[data-parete="B"]')!);
+    expect(screen.getByRole("tab", { name: /^Parete B,/ })).toHaveAttribute("aria-selected", "true");
+  });
   it("mostra le pareti una per una, dalla A della porta", () => {
     apri();
     expect(screen.getAllByRole("tab").map(b => b.textContent)).toEqual(["A167", "B232", "C167", "D232"]);
