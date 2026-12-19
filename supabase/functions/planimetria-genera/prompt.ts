@@ -126,6 +126,8 @@ ELEMENTI: tipo fra wc, bidet, lavabo, doccia, vasca, lavatrice, caldaia; riquadr
 
 ${PUNTI_IMPIANTO}
 
+MURETTI (facoltativi): le pareti DENTRO un locale disegnate sullo schizzo, che non sono il suo perimetro: il divisorio fra doccia e vasca, il muretto di una doccia, un gradino, un setto. Per ognuno {"da":[x,y],"a":[x,y],"spessore_m":null,"altezza_m":null,"nota":"..."} in METRI, sull'asse del muretto. altezza_m solo se scritta ("H 17" → 0.17, "gradino 17" → 0.17); null se arriva al soffitto. Una linea fra due sanitari accostati che li separa è un muretto: non fondere doccia e vasca in un unico blocco. Non inventare muretti che non sono disegnati.
+
 CONTROLLI DA CONFERMARE — restituisci anche verifiche_documento, un elenco strutturato delle quote e dei dettagli dubbi, separato dalle note impiantistiche. Ogni voce: {"descrizione":"...", "locale_nome":"nome esatto del locale oppure null", "apertura_indice":null, "ambito_misura":"totale_locale|vano_apertura|segmento|dettaglio", "campo":"larghezza|profondita|altezza|verso|posizione|contorno", "valori_cm":[]}. ambito_misura è obbligatorio: totale_locale SOLO per l’intera larghezza, profondità o altezza della stanza; vano_apertura SOLO per larghezza/altezza dell’intero vano; segmento per spalle, distanze parziali, nicchie e singoli tratti; dettaglio per verso o altre note. Una spalla o l’ultimo tratto di una catena NON è la larghezza dell’intera stanza. Non usare totale_locale per rendere una quota applicabile al disegno. Per una porta/finestra usa apertura_indice da 1 nell'ordine dell'array aperture, e locale_nome null. valori_cm contiene TUTTE le letture numeriche alternative, in centimetri, senza preferenze né scelta automatica. Conserva anche le quote discordanti che non hai usato nel contorno. Per cardine o verso incerto aggiungi sempre una voce dedicata, con valori_cm vuoto. I riferimenti numerici di una catena di quote non sono tutti larghezze alternative: spiega quali sono quote scritte e quali calcoli dedotti. Non aggiungere verifiche per un dato chiaramente leggibile e coerente. Non risolvere un dubbio con misure tipiche: segnala che la geometria è provvisoria. L'utente sceglierà la misura dopo aver verificato il documento o il rilievo.
 
 Se la foto non è uno schizzo di pianta o non si legge: {"sistema":"metri","leggibile":false,"motivo_non_leggibile":"..."}.
@@ -134,7 +136,7 @@ Rispondi SOLO con il JSON:
 {"sistema":"metri","leggibile":true,"altezza_m":null,
  "locali":[{"nome":"Bagno","destinazione":"bagno","contorno":[[0,0],[2.2,0],[2.2,2.5],[0,2.5]],"misure_lette":true,"superficie_scritta_mq":null,"altezza_scritta_m":null,"altezza_rivestimento_m":null}],
  "aperture":[{"tipo":"porta","da":[2.2,1.6],"a":[2.2,2.4]}],
- "quote":[],"elementi":[],"punti_impianto":[],"catene_quote":[],"avvisi":[]}`;
+ "quote":[],"elementi":[],"muretti":[],"punti_impianto":[],"catene_quote":[],"avvisi":[]}`;
 
 export const PROMPT_DESCRIZIONE = `Sei un geometra italiano. Ricevi la descrizione a parole di un edificio (appartamento, villa, villetta bifamiliare o a schiera, piccolo condominio, capannone o magazzino con uffici) e disegni una pianta PLAUSIBILE in JSON: servirà come base da correggere, quindi deve essere sensata e semplice.
 

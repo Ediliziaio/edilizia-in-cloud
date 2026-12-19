@@ -130,8 +130,19 @@ export interface RispostaAI {
   altezza_rivestimento_m?: number | null;
   punti_impianto?: PuntoImpiantoAI[];
   catene_quote?: CatenaQuoteAI[];
+  /** Pareti interne a un locale: il divisorio fra doccia e vasca, un gradino, un muretto. */
+  muretti?: MurettoAI[];
   /** Solo dal rilievo con le foto: ciò che si vede oggi nel locale. Sempre stimato. */
   stato_di_fatto?: StatoDiFatto | null;
+}
+
+export interface MurettoAI {
+  da: Coppia;
+  a: Coppia;
+  spessore_m: number | null;
+  /** null = fino al soffitto. */
+  altezza_m: number | null;
+  nota: string | null;
 }
 
 export interface AreaAI {
@@ -448,6 +459,15 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
       piano: testoOpzionale(r.piano),
     });
   }
+  const muretti: MurettoAI[] = [];
+  for (const raw of (Array.isArray(o.muretti) ? o.muretti : []).slice(0, 12)) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const da = coppia(r.da), a = coppia(r.a);
+    if (!da || !a || (da[0] === a[0] && da[1] === a[1])) continue;
+    const sp = lunghezzaInMetri(r.spessore_m), h = lunghezzaInMetri(r.altezza_m);
+    muretti.push({ da, a, spessore_m: sp !== null && sp >= 0.03 && sp <= 0.4 ? sp : null, altezza_m: h !== null && h >= 0.05 && h <= 4 ? h : null, nota: testoOpzionale(r.nota) });
+  }
   const catene: CatenaQuoteAI[] = [];
   for (const raw of (Array.isArray(o.catene_quote) ? o.catene_quote : []).slice(0, 24)) {
     if (!raw || typeof raw !== "object") continue;
@@ -473,6 +493,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     altezza_rivestimento_m: lunghezzaInMetri(o.altezza_rivestimento_m),
     punti_impianto: punti,
     catene_quote: catene,
+    muretti,
     stato_di_fatto: leggiStatoDiFatto(o.stato_di_fatto),
   };
 }

@@ -175,3 +175,26 @@ describe("rilievo di un bagno: i difetti della lettura", () => {
     if (documento.ok) expect(documento.pianta.generazione.avvisi.join("\n")).not.toContain("Foto troppo piccola");
   });
 });
+
+describe("rilievo di un bagno: doccia e vasca accostate", () => {
+  it("il divisorio fra doccia e vasca e il gradino diventano muri del locale, senza cambiarne il contorno", () => {
+    const r = costruita(bagno({
+      elementi: [{ tipo: "doccia", riquadro: [0, 0, 0.8, 1], lato_muro: "alto" }, { tipo: "vasca", riquadro: [0.88, 0, 1.7, 1.45], lato_muro: "alto" }],
+      muretti: [
+        { da: [0.84, 0], a: [0.84, 1.45], spessore_m: 0.08, altezza_m: null, nota: "divisorio" },
+        { da: [0, 1.05], a: [0.54, 1.05], spessore_m: null, altezza_m: 0.17, nota: "gradino" },
+      ],
+    }));
+    const fatto = r.planimetria.livelli[0].fatto;
+    const interni = fatto.muri.filter(m => m.spessore <= 10 && m.tipo === "tramezzo");
+    expect(interni.map(m => m.altezza).sort((a, b) => a - b)).toEqual([17, 270]);
+    const divisorio = interni.find(m => m.altezza === 270)!;
+    expect(Math.round(Math.hypot(divisorio.p2.x - divisorio.p1.x, divisorio.p2.y - divisorio.p1.y))).toBe(145);
+    expect(fatto.locali[0].contorno).toHaveLength(4);
+    expect(r.generazione.avvisi.join(" ")).toMatch(/Muretto alto 17 cm \(gradino\)/);
+  });
+  it("il prompt dello schizzo chiede i muretti e di non fondere doccia e vasca", () => {
+    expect(PROMPT_SCHIZZO).toMatch(/MURETTI/);
+    expect(PROMPT_SCHIZZO).toMatch(/non fondere doccia e vasca/);
+  });
+});

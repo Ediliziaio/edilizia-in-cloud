@@ -523,6 +523,20 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     stato: "esistente",
     ...origini(origineMuri, { spessore: "stimata", altezza: origineAltezzaMuri }),
   }));
+  // Pareti dentro un locale scritte sullo schizzo: il divisorio fra doccia e vasca, un gradino.
+  // Si aggiungono come tramezzi (o muretti, se hanno un'altezza): il contorno del locale resta quello.
+  for (const mt of r.muretti ?? []) {
+    const p1 = su(conv(mt.da)), p2 = su(conv(mt.a));
+    if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 5) continue;
+    const altezza = mt.altezza_m !== null ? arr(mt.altezza_m * 100) : altezzaMuri;
+    muri.push({
+      id: `m${muri.length + 1}`, p1, p2,
+      spessore: mt.spessore_m !== null ? arr(mt.spessore_m * 100) : 8,
+      altezza: Math.min(altezza, altezzaMuri), tipo: "tramezzo", stato: "esistente",
+      ...origini("stimata", { spessore: mt.spessore_m !== null ? "da_documento" : "stimata", altezza: mt.altezza_m !== null ? "da_documento" : origineAltezzaMuri }),
+    });
+    if (mt.altezza_m !== null && mt.altezza_m < 1.2) avvisi.push(`Muretto alto ${Math.round(mt.altezza_m * 100)} cm${mt.nota ? ` (${mt.nota})` : ""}: verifica posizione e larghezza.`);
+  }
   // Più appartamenti sullo stesso foglio: il nome dice di quale («A · Camera»).
   const piuUnita = new Set(locali3.map((l) => l.unita).filter(Boolean)).size > 1;
   const locali: Locale[] = locali3.map((l, i) => ({
