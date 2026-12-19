@@ -10,11 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSurveyDetail } from "../fixtures/surveyDetail";
 import { ambientiDaAppunti, bozzaDaAmbienti } from "@/lib/planimetrie/avvioGuidato";
 import { collegamentoArea, misureDelLocale } from "@/lib/bagni/catenaSopralluogo";
-import type { SurveyAreaRow } from "@/types/surveys";
+import modelloBagno from "@/test/fixtures/modelloSopralluogoBagno.json";
+import type { SurveyAreaRow, SurveyElementRow } from "@/types/surveys";
 
 const finti = vi.hoisted(() => ({
   pianta: { data: undefined as unknown, isLoading: false, isError: false },
-  creaPlanimetria: vi.fn(), salvaNuovaVersione: vi.fn(), updateArea: vi.fn(), uploadMedia: vi.fn(),
+  creaPlanimetria: vi.fn(), salvaNuovaVersione: vi.fn(), updateArea: vi.fn(), uploadMedia: vi.fn(), addElement: vi.fn(), updateElement: vi.fn(),
   chiediLetturaPianta: vi.fn(), richiestaDaSchizzo: vi.fn(), misureImmagine: vi.fn(),
 }));
 
@@ -32,7 +33,7 @@ vi.mock("@/lib/planimetrie/letturaPianta", () => ({
   messaggioErroreLettura: (e: { messaggio: string }) => `${e.messaggio} Il credito è stato rimborsato.`,
 }));
 vi.mock("@/components/planimetrie/editor/generazione", () => ({ misureImmagine: finti.misureImmagine, leggiRispostaAI: vi.fn() }));
-vi.mock("@/lib/api/surveys", () => ({ updateArea: finti.updateArea, uploadMedia: finti.uploadMedia }));
+vi.mock("@/lib/api/surveys", () => ({ updateArea: finti.updateArea, uploadMedia: finti.uploadMedia, addElement: finti.addElement, updateElement: finti.updateElement }));
 vi.mock("@/lib/commesse/riduciFoto", () => ({ riduciFile: async (file: File) => ({ file }) }));
 
 import PiantaDelSopralluogo from "@/components/sopralluoghi/PiantaDelSopralluogo";
@@ -46,9 +47,15 @@ const area = (area_data: Record<string, unknown>): SurveyAreaRow => ({
   audio_transcription: null, is_complete: false, created_at: "", updated_at: "",
 });
 
-function monta(a: SurveyAreaRow, opzioni: { canEdit?: boolean; ufficio?: boolean } = {}) {
+const elemento = (id: string, element_type: string, values: Record<string, unknown>): SurveyElementRow => ({
+  id, survey_id: "survey1", area_id: "area1", element_type, element_label: null, position: 0, values, quantity: 1, notes: null,
+  audio_url: null, audio_transcription: null, is_complete: false, missing_required_fields: [], created_at: "", updated_at: "",
+});
+
+function monta(a: SurveyAreaRow, opzioni: { canEdit?: boolean; ufficio?: boolean; modelloNuovo?: boolean; elementi?: SurveyElementRow[] } = {}) {
   const base = makeSurveyDetail();
-  const detail = { ...base, template: { ...base.template, category: "bagno" as const }, areas: [a], media: [] as never[] };
+  const detail = { ...base, template: { ...base.template, category: "bagno" as const, ...(opzioni.modelloNuovo ? { schema: modelloBagno } : {}) }, areas: [a], media: [] as never[],
+    ...(opzioni.elementi ? { elements: opzioni.elementi } : {}) };
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
@@ -62,9 +69,11 @@ const foto = () => new File([new Uint8Array(8)], "schizzo.jpg", { type: "image/j
 
 beforeEach(() => {
   finti.pianta = { data: undefined, isLoading: false, isError: false };
-  for (const f of [finti.creaPlanimetria, finti.salvaNuovaVersione, finti.updateArea, finti.uploadMedia, finti.chiediLetturaPianta, finti.richiestaDaSchizzo, finti.misureImmagine]) f.mockReset();
+  for (const f of [finti.creaPlanimetria, finti.salvaNuovaVersione, finti.updateArea, finti.uploadMedia, finti.addElement, finti.updateElement, finti.chiediLetturaPianta, finti.richiestaDaSchizzo, finti.misureImmagine]) f.mockReset();
   finti.uploadMedia.mockResolvedValue({ id: "media1" });
   finti.updateArea.mockResolvedValue(undefined);
+  finti.updateElement.mockResolvedValue(undefined);
+  finti.addElement.mockResolvedValue({ id: "nuovo" });
   finti.creaPlanimetria.mockResolvedValue(PIANTA);
   finti.richiestaDaSchizzo.mockResolvedValue({ richiesta: { ingresso: "schizzo" }, sorgente: { file: foto(), nome: "schizzo.jpg" } });
   URL.createObjectURL = vi.fn(() => "blob:schizzo");
@@ -98,6 +107,51 @@ describe("Sopralluogo: schizzo → pianta", () => {
     expect(id).toBe("area1");
     expect(patch.area_data.superficie).toBe(5.04);
     expect(patch.area_data._pianta).toMatchObject({ id: PIANTA, localeId: misure.localeId, compilati: { superficie: 5.04 } });
+    // Il modello di questo sopralluogo non ha il «Rilievo del locale»: nessun elemento nasce o cambia.
+    expect(finti.addElement).not.toHaveBeenCalled();
+    expect(finti.updateElement).not.toHaveBeenCalled();
+    expect(patch.area_data._pianta).not.toHaveProperty("compilatiElementi");
+  });
+
+  it("col modello nuovo la lettura compila anche il «Rilievo del locale» e i «Rivestimenti», creandoli se mancano", async () => {
+    finti.misureImmagine.mockResolvedValue({ larghezza: 1600, altezza: 1200 });
+    finti.chiediLetturaPianta.mockResolvedValue({ ok: true, planimetria: documento, generazione: {}, origine: "ai" });
+    monta(area({}), { modelloNuovo: true, elementi: [elemento("riv1", "rivestimenti", { pavimento_tipo_nuovo: "resina" })] });
+    fireEvent.change(screen.getByLabelText("Fotografa lo schizzo"), { target: { files: [foto()] } });
+    await waitFor(() => expect(finti.updateArea).toHaveBeenCalled());
+    // Il rilievo non c'era: nasce con le sole chiavi che la pianta conosce.
+    expect(finti.addElement).toHaveBeenCalledTimes(1);
+    const [surveyId, areaId, nuovo] = finti.addElement.mock.calls[0];
+    expect([surveyId, areaId, nuovo.element_type]).toEqual(["survey1", "area1", "rilievo_locale"]);
+    expect(nuovo.values).toEqual({ forma_locale: "rettangolare", parete_a_lunghezza: 210, parete_b_lunghezza: 240, parete_c_lunghezza: 210, parete_d_lunghezza: 240, altezza_locale: 270 });
+    // I rivestimenti c'erano: si aggiungono i metri quadri senza toccare il resto.
+    expect(finti.updateElement).toHaveBeenCalledWith("riv1", { values: { pavimento_tipo_nuovo: "resina", pavimento_mq: 5.04, pareti_mq_totali: 24.3 } });
+    const dati = finti.updateArea.mock.calls[0][1].area_data;
+    expect(dati).toMatchObject({ mq: 5.04, altezza_soffitto: 270 });
+    expect(dati._pianta.compilatiElementi).toMatchObject({ "rilievo_locale.parete_a_lunghezza": 210, "rivestimenti.pavimento_mq": 5.04 });
+  });
+
+  it("un campo del rilievo scritto a mano resta una domanda: «Tieni il mio» o «Usa la pianta»", async () => {
+    finti.pianta = { data: { riga: { id: PIANTA, titolo: "Bagno" }, versione: { numero: 1, documento } }, isLoading: false, isError: false };
+    const rilievo = elemento("ril1", "rilievo_locale", { forma_locale: "rettangolare", parete_a_lunghezza: 210, parete_b_lunghezza: 240, parete_c_lunghezza: 210, parete_d_lunghezza: 240, altezza_locale: 250 });
+    const rivestimenti = elemento("riv1", "rivestimenti", { pavimento_mq: 5.04, pareti_mq_totali: 24.3 });
+    monta(area({ mq: 5.04, altezza_soffitto: 270, _pianta: collegamentoArea(PIANTA, misure, {}) }), { modelloNuovo: true, elementi: [rilievo, rivestimenti] });
+    const conflitti = screen.getByRole("list", { name: "Campi scritti a mano diversi dalla pianta" });
+    expect(conflitti).toHaveTextContent("Rilievo del locale · Altezza locale");
+    expect(conflitti).toHaveTextContent("250");
+    expect(finti.updateElement).not.toHaveBeenCalled();
+
+    fireEvent.click(within(conflitti).getByRole("button", { name: "Tieni il mio" }));
+    await waitFor(() => expect(finti.updateArea).toHaveBeenCalledTimes(1));
+    expect(finti.updateElement).not.toHaveBeenCalled();
+    expect(finti.updateArea.mock.calls[0][1].area_data._pianta.tenutiElementi).toEqual({ "rilievo_locale.altezza_locale": 270 });
+
+    fireEvent.click(within(conflitti).getByRole("button", { name: "Usa la pianta" }));
+    await waitFor(() => expect(finti.updateElement).toHaveBeenCalledTimes(1));
+    expect(finti.updateElement).toHaveBeenCalledWith("ril1", { values: { ...rilievo.values, altezza_locale: 270 } });
+    await waitFor(() => expect(finti.updateArea).toHaveBeenCalledTimes(2));
+    expect(finti.updateArea.mock.calls[1][1].area_data._pianta.compilatiElementi).toEqual({ "rilievo_locale.altezza_locale": 270 });
+    expect(finti.addElement).not.toHaveBeenCalled();
   });
 
   it("se la lettura non riesce lo dice, col credito, e non crea niente", async () => {

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALTEZZA_RIVESTIMENTO_DI_SERIE_M, campiAreaDallaPianta, collegamentoArea, datiBagnoDalRilievo, differenzeLocale,
+  ALTEZZA_RIVESTIMENTO_DI_SERIE_M, campiAreaDallaPianta, campiElementiDallaPianta, valoriElementiDallaPianta, collegamentoArea, datiBagnoDalRilievo, differenzeLocale,
   indicazioniRenderDalPreventivo, leggiCollegamentoBagno, misureDelLocale, mqRivestimento, percorsoNuovoBagno,
   piantaDellArea, quantitaDalLocale, riempiBagnoVuoto, valoriAreaDallaPianta, type MisureBagno,
 } from "@/lib/bagni/catenaSopralluogo";
 import { ambientiDaAppunti, ambientiDaAreeSalvate, bozzaDaAmbienti, pianteLetteDelleAree } from "@/lib/planimetrie/avvioGuidato";
 import { percorsoRenderDalPreventivo, preventivoDelRender, giaTraIMedia, nomeMediaCollegato } from "@/lib/bagni/collegamentoBagno";
-import type { FieldDefinition, SurveyAreaRow } from "@/types/surveys";
+import modelloBagno from "@/test/fixtures/modelloSopralluogoBagno.json";
+import type { FieldDefinition, SurveyAreaRow, TemplateSchema } from "@/types/surveys";
+import type { Apertura, Planimetria } from "../../../shared/planimetrie/modello.ts";
 
 const misure = (over: Partial<MisureBagno> = {}): MisureBagno => ({
   livelloId: "piano", localeId: "bagno-1", nome: "Bagno", superficieMq: 5.04, perimetroMl: 9, altezzaM: 2.7,
@@ -134,6 +136,180 @@ describe("Sopralluogo / pianta → preventivo bagno", () => {
     expect(leggiCollegamentoBagno(new URLSearchParams("sopralluogo=non-un-id&locale=<script>"))).toBeNull();
     expect(leggiCollegamentoBagno({ survey_id: UUID_A, planimetria_id: null })).toMatchObject({ survey_id: UUID_A, planimetria_id: null });
     expect(leggiCollegamentoBagno({ id: "x" })).toBeNull();
+  });
+});
+
+describe("Modello nuovo del sopralluogo bagno: le misure stanno negli elementi", () => {
+  const schema = modelloBagno as unknown as TemplateSchema;
+  const TIPI = schema.element_types;
+  const CAMPI_AREA = schema.area_definition!.fields;
+
+  /**
+   * Il bagno dello schizzo: 167 × 232, alto 281. Porta (vano 83,5) su un lato corto, finestra
+   * larga 72,5 col davanzale a 147 sul lato opposto, piastrelle fino a 220.
+   * La porta è sul lato in basso del disegno: la parete A NON è il primo lato del contorno.
+   */
+  function bagnoDelloSchizzo(origine: "rilevata" | "stimata" = "rilevata"): Planimetria {
+    const doc = structuredClone(bozzaDaAmbienti(ambientiDaAppunti("Bagno 1,67 × 2,32 m, altezza 281 cm"), "sopralluogo", "")) as Planimetria;
+    const fatto = doc.livelli[0].fatto;
+    const locale = fatto.locali[0];
+    locale.origine = origine;
+    locale.finiture = { ...locale.finiture, rivestimento: { altezza: 220, origine: "da_documento" } };
+    const orizzontali = fatto.muri.filter((m) => m.p1.y === m.p2.y).sort((a, b) => a.p1.y - b.p1.y);
+    const [sotto, sopra] = [orizzontali[0], orizzontali[orizzontali.length - 1]];
+    const x0 = Math.min(...locale.contorno.map((p) => p.x));
+    // `offset` parte da p1 del muro; i muri orizzontali della bozza vanno da sinistra a destra.
+    const dalMuro = (m: typeof sotto, x: number) => x0 + x - Math.min(m.p1.x, m.p2.x);
+    const apertura = (campi: Pick<Apertura, "id" | "muroId" | "tipo" | "offset" | "larghezza" | "altezza" | "davanzale">): Apertura =>
+      ({ manovra: "battente", stato: "esistente", origine, ...campi } as Apertura);
+    fatto.aperture.push(
+      apertura({ id: "porta", muroId: sotto.id, tipo: "porta", offset: dalMuro(sotto, 20), larghezza: 83.5, altezza: 210, davanzale: 0 }),
+      apertura({ id: "finestra", muroId: sopra.id, tipo: "finestra", offset: dalMuro(sopra, 50), larghezza: 72.5, altezza: 95, davanzale: 147 }),
+    );
+    return doc;
+  }
+  const lette = (origine?: "rilevata" | "stimata") => misureDelLocale(bagnoDelloSchizzo(origine), { nome: "Bagno" })!;
+  const perChiave = (m: MisureBagno, tipi = TIPI) => Object.fromEntries(valoriElementiDallaPianta(m, tipi).map((v) => [`${v.elemento}.${v.key}`, v.valore]));
+
+  it("la pianta porta pareti, aperture e altezza delle piastrelle", () => {
+    const m = lette();
+    expect(m).toMatchObject({ superficieMq: 3.87, perimetroMl: 7.98, altezzaM: 2.81, rivestimentoAltezzaCm: 220 });
+    // A è la parete della porta (lato corto), poi in senso orario: la finestra sta di fronte, sulla C.
+    expect(m.pareti).toEqual([
+      { lettera: "A", lunghezzaCm: 167, obliqua: false }, { lettera: "B", lunghezzaCm: 232, obliqua: false },
+      { lettera: "C", lunghezzaCm: 167, obliqua: false }, { lettera: "D", lunghezzaCm: 232, obliqua: false },
+    ]);
+    expect(m.aperture).toEqual([
+      // Guardando la parete A da dentro lo spigolo sinistro è quello a destra nel disegno: 167 − 20 − 83,5.
+      { tipo: "porta", larghezzaCm: 83.5, altezzaCm: 210, davanzaleCm: 0, stimata: false, parete: "A", distanzaSpigoloCm: 63.5 },
+      { tipo: "finestra", larghezzaCm: 72.5, altezzaCm: 95, davanzaleCm: 147, stimata: false, parete: "C", distanzaSpigoloCm: 50 },
+    ]);
+  });
+
+  it("propone il «Rilievo del locale» e i metri quadri dei rivestimenti, con le chiavi del modello", () => {
+    expect(perChiave(lette())).toEqual({
+      "rilievo_locale.forma_locale": "rettangolare",
+      "rilievo_locale.parete_a_lunghezza": 167, "rilievo_locale.parete_b_lunghezza": 232,
+      "rilievo_locale.parete_c_lunghezza": 167, "rilievo_locale.parete_d_lunghezza": 232,
+      "rilievo_locale.altezza_locale": 281,
+      "rilievo_locale.porta_larghezza": 83.5, "rilievo_locale.porta_altezza": 210, "rilievo_locale.porta_distanza_spigolo": 63.5,
+      "rilievo_locale.finestra_presente": true, "rilievo_locale.fin_parete": "C",
+      "rilievo_locale.fin_larghezza": 72.5, "rilievo_locale.fin_altezza": 95, "rilievo_locale.fin_altezza_davanzale": 147,
+      "rilievo_locale.fin_distanza_spigolo": 50,
+      "rivestimenti.pavimento_mq": 3.87,
+      // 7,98 × 2,81 = 22,42 meno porta (0,835 × 2,10) e finestra (0,725 × 0,95)
+      "rivestimenti.pareti_mq_totali": 20,
+      // 7,98 × 2,20 = 17,56 meno porta e la parte di finestra sotto i 2,20 (0,725 × 0,73)
+      "rivestimenti.pareti_mq_rivestire": 15.3,
+      "opere_murarie.rivestimento_altezza_attuale": 220,
+    });
+    // Nei campi dell'ambiente il modello nuovo ha solo superficie, altezza e finestra.
+    expect(valoriAreaDallaPianta(lette(), CAMPI_AREA).map((v) => v.key)).toEqual(["mq", "altezza_soffitto", "finestra", "finestra_larghezza", "finestra_altezza"]);
+  });
+
+  it("le misure stimate dalla lettura restano segnate: non passano per rilevate", () => {
+    const stimati = (m: MisureBagno) => valoriElementiDallaPianta(m, TIPI).filter((v) => v.stimato).map((v) => v.key);
+    expect(stimati(lette())).toEqual([]);
+    const s = stimati(lette("stimata"));
+    expect(s).toEqual(expect.arrayContaining(["parete_a_lunghezza", "porta_larghezza", "fin_altezza_davanzale", "pavimento_mq", "pareti_mq_rivestire"]));
+    // L'altezza delle piastrelle era scritta sul foglio: quella non è una stima.
+    expect(s).not.toContain("rivestimento_altezza_attuale");
+    expect(campiElementiDallaPianta(lette("stimata"), TIPI, []).stimati).toBe(s.length);
+  });
+
+  it("senza l'elemento lo fa nascere; con l'elemento compila i vuoti e segnala il campo scritto a mano", () => {
+    const m = lette();
+    const daCreare = campiElementiDallaPianta(m, TIPI, []);
+    expect(daCreare.scritture.map((s) => [s.elemento, s.elementoId])).toEqual([["rilievo_locale", null], ["rivestimenti", null], ["opere_murarie", null]]);
+    expect(daCreare.conflitti).toEqual([]);
+    expect(daCreare.campi).toBe(19);
+
+    const elementi = [
+      { id: "e1", element_type: "rilievo_locale", values: { parete_a_lunghezza: "170", parete_b_lunghezza: 232, altezza_locale: "", note_rilievo: "Muro umido" } },
+      { id: "e2", element_type: "rivestimenti", values: { pavimento_tipo_nuovo: "gres_porcellanato" } },
+    ];
+    const r = campiElementiDallaPianta(m, TIPI, elementi);
+    expect(r.conflitti).toEqual([{ key: "parete_a_lunghezza", elemento: "rilievo_locale", label: "Rilievo del locale · Parete A", attuale: "170", proposto: 167 }]);
+    const rilievo = r.scritture.find((s) => s.elemento === "rilievo_locale")!;
+    expect(rilievo.elementoId).toBe("e1");
+    expect(rilievo.patch).toMatchObject({ altezza_locale: 281, parete_c_lunghezza: 167, porta_larghezza: 83.5, fin_parete: "C" });
+    // Né il campo scritto a mano, né quello già uguale, né quelli che la pianta non conosce.
+    expect(Object.keys(rilievo.patch)).not.toEqual(expect.arrayContaining(["parete_a_lunghezza", "parete_b_lunghezza", "note_rilievo"]));
+    expect(r.compilati).not.toHaveProperty(["rilievo_locale.parete_a_lunghezza"]);
+    expect(r.compilati).not.toHaveProperty(["rilievo_locale.parete_b_lunghezza"]);
+    expect(r.scritture.find((s) => s.elemento === "rivestimenti")).toMatchObject({ elementoId: "e2", patch: { pavimento_mq: 3.87, pareti_mq_rivestire: 15.3 } });
+  });
+
+  it("«Tieni il mio» e «Usa la pianta» valgono anche per gli elementi; una rilettura aggiorna solo ciò che aveva scritto lei", () => {
+    const m = lette();
+    const elementi = [{ id: "e1", element_type: "rilievo_locale", values: { parete_a_lunghezza: 170, altezza_locale: 280 } }];
+    const tenuto = campiElementiDallaPianta(m, TIPI, elementi, { "rilievo_locale.altezza_locale": 280 }, { "rilievo_locale.parete_a_lunghezza": 167 });
+    expect(tenuto.conflitti).toEqual([]);
+    const patch = tenuto.scritture.find((s) => s.elemento === "rilievo_locale")!.patch;
+    expect(patch.altezza_locale).toBe(281);
+    expect(patch).not.toHaveProperty("parete_a_lunghezza");
+    const forzato = campiElementiDallaPianta(m, TIPI, elementi, {}, {}, { "rilievo_locale.parete_a_lunghezza": 167 });
+    expect(forzato.scritture.find((s) => s.elemento === "rilievo_locale")!.patch.parete_a_lunghezza).toBe(167);
+    // L'altezza a 280 non l'aveva scritta la pianta: resta una domanda.
+    expect(forzato.conflitti.map((c) => c.key)).toEqual(["altezza_locale"]);
+  });
+
+  it("un modello senza «Rilievo del locale» non riceve niente di nuovo, e una chiave sconosciuta non si scrive", () => {
+    const m = lette();
+    const vecchio = [{ key: "sanitari", label: "Sanitari", sections: [{ key: "s", label: "S", fields: [{ key: "modello", label: "Modello", type: "text" }] }] }] as never;
+    expect(valoriElementiDallaPianta(m, vecchio)).toEqual([]);
+    expect(valoriElementiDallaPianta(m, [])).toEqual([]);
+    expect(campiElementiDallaPianta(m, vecchio, [{ id: "e", element_type: "sanitari", values: {} }])).toEqual({ scritture: [], conflitti: [], compilati: {}, campi: 0, stimati: 0 });
+    // I campi dell'ambiente restano quelli di sempre.
+    expect(valoriAreaDallaPianta(m, CAMPI).map((v) => v.key)).toEqual(["mq", "altezza_soffitto", "finestra", "finestra_larghezza", "finestra_altezza"]);
+    // Un modello personalizzato con le sole pareti A e B riceve solo quelle.
+    const ridotto = [{ key: "rilievo_locale", label: "Rilievo", sections: [{ key: "p", label: "P", fields: [
+      { key: "parete_a_lunghezza", label: "A", type: "dimension", unit: "m" }, { key: "parete_b_lunghezza", label: "B", type: "dimension", unit: "mm" },
+    ] }] }] as never;
+    expect(perChiave(m, ridotto)).toEqual({ "rilievo_locale.parete_a_lunghezza": 1.67, "rilievo_locale.parete_b_lunghezza": 2320 });
+    // Una misura della pianta fatta a mano prima di oggi (senza pareti né rivestimento) non rompe niente.
+    expect(perChiave(misure(), TIPI)).toMatchObject({ "rilievo_locale.altezza_locale": 270, "rivestimenti.pavimento_mq": 5.04 });
+    expect(perChiave(misure(), TIPI)).not.toHaveProperty(["rilievo_locale.parete_a_lunghezza"]);
+    expect(perChiave(misure(), TIPI)).not.toHaveProperty(["rivestimenti.pareti_mq_rivestire"]);
+  });
+
+  it("il collegamento ricorda cosa ha scritto negli elementi", () => {
+    const c = collegamentoArea(UUID_A, misure(), {}, {}, { compilati: { "rilievo_locale.altezza_locale": 281 }, tenuti: { "rilievo_locale.parete_a_lunghezza": 167 } });
+    expect(piantaDellArea({ _pianta: JSON.parse(JSON.stringify(c)) })).toMatchObject({
+      compilatiElementi: { "rilievo_locale.altezza_locale": 281 }, tenutiElementi: { "rilievo_locale.parete_a_lunghezza": 167 },
+    });
+    expect(collegamentoArea(UUID_A, misure(), {})).not.toHaveProperty("compilatiElementi");
+    expect(piantaDellArea({ _pianta: { id: UUID_A, compilatiElementi: "x" } })).toMatchObject({ compilatiElementi: {}, tenutiElementi: {} });
+  });
+
+  it("il preventivo prende l'altezza delle piastrelle dalla pianta: 2,20 m, non i 2,10 di serie", () => {
+    const d = datiBagnoDalRilievo({ survey: {}, area: { name: "Bagno", area_data: { mq: 3.87 } }, campi: CAMPI_AREA, tipi: TIPI, elementi: [] }, lette());
+    expect(d).toMatchObject({ immobile_superficie_mq: 3.87, perimetro_ml: 7.98, altezza_rivestimento_m: 2.2 });
+    // Una pianta senza altezza scritta resta sul valore di serie; una più alta del soffitto si ferma al soffitto.
+    expect(datiBagnoDalRilievo({ survey: {} }, { ...lette(), rivestimentoAltezzaCm: null }).altezza_rivestimento_m).toBe(ALTEZZA_RIVESTIMENTO_DI_SERIE_M);
+    expect(datiBagnoDalRilievo({ survey: {} }, { ...lette(), rivestimentoAltezzaCm: 300 }).altezza_rivestimento_m).toBe(2.81);
+  });
+
+  it("quello che è scritto nel sopralluogo vince sulla pianta, anche se sta in un elemento", () => {
+    const elementi = [{ element_type: "opere_murarie", values: { rivestimento_altezza_attuale: 200 } }];
+    expect(datiBagnoDalRilievo({ survey: {}, tipi: TIPI, elementi }, lette()).altezza_rivestimento_m).toBe(2);
+    // …e il campo dell'ambiente dei modelli di prima vince su tutti.
+    expect(datiBagnoDalRilievo({ survey: {}, area: { name: "Bagno", area_data: { altezza_rivestimento: 180 } }, tipi: TIPI, elementi }, lette()).altezza_rivestimento_m).toBe(1.8);
+  });
+
+  it("senza pianta superficie e perimetro vengono dalle pareti del «Rilievo del locale»", () => {
+    const con = (values: Record<string, unknown>, altri: Array<{ element_type: string; values: Record<string, unknown> }> = []) =>
+      datiBagnoDalRilievo({ survey: {}, area: { name: "Bagno", area_data: {} }, campi: CAMPI_AREA, tipi: TIPI, elementi: [{ element_type: "rilievo_locale", values }, ...altri] }, null);
+    const quattro = { parete_a_lunghezza: 167, parete_b_lunghezza: "232", parete_c_lunghezza: 167, parete_d_lunghezza: 232 };
+    expect(con({ forma_locale: "rettangolare", ...quattro })).toMatchObject({ immobile_superficie_mq: 3.87, perimetro_ml: 7.98, altezza_rivestimento_m: null });
+    // Rettangolare con le sole due pareti obbligatorie: le altre sono le opposte.
+    expect(con({ forma_locale: "rettangolare", parete_a_lunghezza: 167, parete_b_lunghezza: 232 })).toMatchObject({ immobile_superficie_mq: 3.87, perimetro_ml: 7.98 });
+    // Altre forme: solo il perimetro, e solo con tutte le pareti.
+    expect(con({ forma_locale: "irregolare", ...quattro, parete_c_lunghezza: 150 })).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: 7.81 });
+    expect(con({ forma_locale: "a_l", ...quattro, altre_pareti: "E 60, F 40" })).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: null });
+    expect(con({ forma_locale: "irregolare", parete_a_lunghezza: 167, parete_b_lunghezza: 232 })).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: null });
+    // I metri quadri scritti nei «Rivestimenti» vincono sul conto A × B.
+    expect(con({ forma_locale: "rettangolare", ...quattro }, [{ element_type: "rivestimenti", values: { pavimento_mq: "3,9" } }]).immobile_superficie_mq).toBe(3.9);
   });
 });
 

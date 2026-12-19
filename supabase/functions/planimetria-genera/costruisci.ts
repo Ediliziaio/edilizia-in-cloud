@@ -742,7 +742,8 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       id, tipo: q.tipo, posizione: su(centro), rotazione, larghezza: arr(larghezza), profondita,
       ...(q.quota_pavimento_cm !== undefined ? { quotaDaPavimento: q.quota_pavimento_cm } : {}),
       localeId: `l${locale + 1}`,
-      etichetta: (q.nota && q.nota.toLowerCase() !== voce.nome.toLowerCase() ? `${voce.nome} · ${q.nota}` : voce.nome).slice(0, 80),
+      // Sul disegno ci va una sigla («LVC», «A/R»), non la frase con cui il modello ha descritto il punto.
+      etichetta: q.nota && q.nota.length <= 24 && q.nota.toLowerCase() !== voce.nome.toLowerCase() ? `${voce.nome} · ${q.nota}` : voce.nome,
       stato: "esistente",
       ...origini("stimata", { ...(quotata ? { posizione: origineLetta } : {}), ...(q.larghezza_cm ? { larghezza: origineLetta } : {}) }),
     });

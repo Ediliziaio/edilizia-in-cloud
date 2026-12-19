@@ -5,7 +5,9 @@
  * di «Nuova planimetria» crea la pianta, che resta legata al sopralluogo e all'area. Da qui si
  * vede la miniatura, si riapre nell'editor, si rilegge. I dubbi della lettura stanno in un
  * elenco «da confermare sul posto»; i campi dell'area che la pianta conosce si compilano da
- * soli, e un valore scritto a mano non si tocca senza chiederlo.
+ * soli, e un valore scritto a mano non si tocca senza chiederlo. Lo stesso vale per gli elementi
+ * dell'ambiente che il modello prevede («Rilievo del locale»: pareti, porta, finestra; «Rivestimenti»:
+ * metri quadri): se l'elemento non c'è ancora, nasce qui con i soli campi che la pianta conosce.
  *
  * Caricato solo quando serve (`lazy` in SurveyWorkspace): si porta dietro il disegno della pianta.
  */
@@ -18,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
-import { updateArea, uploadMedia, type SurveyDetail } from "@/lib/api/surveys";
+import { addElement, updateArea, updateElement, uploadMedia, type SurveyDetail } from "@/lib/api/surveys";
 import { chiaviPlanimetrie, creaPlanimetria, salvaNuovaVersione, useElencoPlanimetrie, usePlanimetria } from "@/lib/planimetrie/archivio";
 import { creaAnteprimaPianta } from "@/lib/planimetrie/anteprime";
 import { archivioRicalco } from "@/lib/planimetrie/ricalco";
@@ -26,8 +28,8 @@ import { chiediLetturaPianta, messaggioErroreLettura, richiestaDaSchizzo, MASSIM
 import { leggiRispostaAI, misureImmagine } from "@/components/planimetrie/editor/generazione";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import {
-  CHIAVE_PIANTA_AREA, campiAreaDallaPianta, collegamentoArea, misureDelLocale, mqRivestimento, percorsoNuovoBagno, piantaDellArea,
-  ALTEZZA_RIVESTIMENTO_DI_SERIE_M, type ConflittoCampo,
+  CHIAVE_PIANTA_AREA, campiAreaDallaPianta, campiElementiDallaPianta, chiaveElemento, collegamentoArea, misureDelLocale, mqRivestimento,
+  percorsoNuovoBagno, piantaDellArea, ALTEZZA_RIVESTIMENTO_DI_SERIE_M, type ConflittoCampo,
 } from "@/lib/bagni/catenaSopralluogo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { riduciFile } from "@/lib/commesse/riduciFoto";
@@ -89,7 +91,15 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
   const anteprima = useMemo(() => { try { return documento ? creaAnteprimaPianta(documento, livelloMisure).src : null; } catch { return null; } }, [documento, livelloMisure]);
   const dubbi = useMemo(() => (documento ? verificheDelDocumento(documento).filter((v) => !verificaConfermata(documento, v)) : []), [documento]);
   const confermate = documento ? verificheDelDocumento(documento).length - dubbi.length : 0;
-  const proposta = misure && area ? campiAreaDallaPianta(misure, campi, area.area_data ?? {}, collegata?.compilati, collegata?.tenuti) : null;
+  // Gli elementi dell'ambiente: il modello è già quello del tipo di sopralluogo (nel commerciale il «Rilievo del locale» non c'è).
+  const tipiElemento = useMemo(() => detail.template.schema.element_types ?? [], [detail.template]);
+  const areaId = area?.id;
+  const elementiArea = useMemo(() => (areaId ? detail.elements.filter((e) => e.area_id === areaId) : []), [detail.elements, areaId]);
+  const propostaArea = misure && area ? campiAreaDallaPianta(misure, campi, area.area_data ?? {}, collegata?.compilati, collegata?.tenuti) : null;
+  const propostaElementi = misure && area ? campiElementiDallaPianta(misure, tipiElemento, elementiArea, collegata?.compilatiElementi, collegata?.tenutiElementi) : null;
+  const proposta = propostaArea && propostaElementi
+    ? { conflitti: [...propostaArea.conflitti, ...propostaElementi.conflitti], daCompilare: Object.keys(propostaArea.patch).length + propostaElementi.campi }
+    : null;
   const numero = (n: number, cifre = 2) => n.toLocaleString(intlCampo(), { maximumFractionDigits: cifre });
   const metri = (cm: number) => `${numero(cm / 100)} m`;
 
@@ -103,14 +113,29 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
     ]);
   };
 
-  /** Scrive nell'area i campi che la pianta conosce e il collegamento. Mai sopra un valore scritto a mano. */
-  const scriviArea = async (id: string, doc: Planimetria, forza: Record<string, unknown> = {}, tieni: Record<string, unknown> = {}) => {
+  /**
+   * Scrive nell'area e nei suoi elementi i campi che la pianta conosce, e il collegamento. Mai sopra un
+   * valore scritto a mano. `forza` / `tieni` sono la scelta del tecnico su un conflitto: per chiave del
+   * campo nell'ambiente, per `elemento.campo` negli elementi.
+   */
+  const scriviArea = async (id: string, doc: Planimetria, scelta: { forza?: Record<string, unknown>; tieni?: Record<string, unknown>; forzaElementi?: Record<string, unknown>; tieniElementi?: Record<string, unknown> } = {}) => {
     if (!area) return;
     const m = misureDelLocale(doc, { livelloId: collegata?.livelloId, localeId: collegata?.localeId, nome: area.name });
     if (!m) return;
-    const tenuti = { ...collegata?.tenuti, ...tieni };
+    const forza = scelta.forza ?? {};
+    const tenuti = { ...collegata?.tenuti, ...scelta.tieni };
     const r = campiAreaDallaPianta(m, campi, { ...area.area_data, ...forza }, { ...collegata?.compilati, ...forza }, tenuti);
-    await updateArea(area.id, { area_data: { ...area.area_data, ...forza, ...r.patch, [CHIAVE_PIANTA_AREA]: collegamentoArea(id, m, { ...r.compilati, ...forza }, tenuti) } });
+    const tenutiElementi = { ...collegata?.tenutiElementi, ...scelta.tieniElementi };
+    const el = campiElementiDallaPianta(m, tipiElemento, elementiArea, collegata?.compilatiElementi, tenutiElementi, scelta.forzaElementi);
+    // Prima gli elementi: se una scrittura non riesce il collegamento non dice «compilato dalla pianta» per un campo che non lo è.
+    let nuovi = 0;
+    for (const scrittura of el.scritture) {
+      const esistente = scrittura.elementoId ? elementiArea.find((e) => e.id === scrittura.elementoId) : undefined;
+      if (esistente) await updateElement(esistente.id, { values: { ...esistente.values, ...scrittura.patch } });
+      else await addElement(survey.id, area.id, { element_type: scrittura.elemento, values: scrittura.patch, position: elementiArea.length + nuovi++ });
+    }
+    await updateArea(area.id, { area_data: { ...area.area_data, ...forza, ...r.patch,
+      [CHIAVE_PIANTA_AREA]: collegamentoArea(id, m, { ...r.compilati, ...forza }, tenuti, { compilati: el.compilati, tenuti: tenutiElementi }) } });
   };
 
   const leggi = async (file: Blob, fotoPareti: Blob[]) => {
@@ -243,7 +268,8 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
   const risolviCampo = async (c: ConflittoCampo, usaPianta: boolean) => {
     if (!piantaId || !salvato) return;
     try {
-      await scriviArea(piantaId, salvato, usaPianta ? { [c.key]: c.proposto } : {}, usaPianta ? {} : { [c.key]: c.proposto });
+      const scelta = c.elemento ? { [chiaveElemento(c.elemento, c.key)]: c.proposto } : { [c.key]: c.proposto };
+      await scriviArea(piantaId, salvato, c.elemento ? (usaPianta ? { forzaElementi: scelta } : { tieniElementi: scelta }) : usaPianta ? { forza: scelta } : { tieni: scelta });
       await aggiorna();
     } catch (e) { setErrore(messaggioErrore(e)); }
   };
@@ -255,7 +281,9 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
 
   const lavoro = fase !== "";
   const eBagno = detail.template.category === "bagno" || /bagn|wc/i.test(area?.name ?? "") || /bagn|wc/i.test(misure?.nome ?? "");
-  const rivestimento = misure ? mqRivestimento(misure.perimetroMl, Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM), misure.aperture) : null;
+  // L'altezza del rivestimento scritta sulla pianta, se c'è; altrimenti quella di serie.
+  const hRivestimento = misure ? Math.min(misure.rivestimentoAltezzaCm ? misure.rivestimentoAltezzaCm / 100 : ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : 0;
+  const rivestimento = misure ? mqRivestimento(misure.perimetroMl, hRivestimento, misure.aperture) : null;
   const torna = `/azienda/sopralluoghi/${survey.id}`;
   const valoreCampo = (v: unknown) => (typeof v === "number" ? numero(v) : v === true ? t("Sì") : String(v ?? ""));
 
@@ -266,7 +294,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
         {documento && misure && (
           <p className="text-xs tabular-nums text-muted-foreground">
             {numero(misure.superficieMq)} m² · {t("perimetro")} {numero(misure.perimetroMl)} m · h {numero(misure.altezzaM)} m
-            {(misure.stimate.contorno || misure.stimate.altezza) && <span className="ml-1 text-violet-700">≈ {t("da confermare")}</span>}
+            {(misure.stimate.contorno || misure.stimate.altezza || misure.stimate.rivestimento) && <span className="ml-1 text-violet-700">≈ {t("da confermare")}</span>}
           </p>
         )}
       </div>
@@ -284,9 +312,9 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
           <div className="min-w-[12rem] flex-1 space-y-2 text-xs">
             {misure && (
               <p className="text-slate-700">
-                {misure.aperture.length > 0 && <>{misure.aperture.map((a) => `${a.tipo === "porta" ? t("Porta") : a.tipo === "varco" ? t("Varco") : t("Finestra")} ${a.larghezzaCm}×${a.altezzaCm}${a.davanzaleCm ? ` (${t("davanzale")} ${a.davanzaleCm})` : ""}`).join(" · ")}<br /></>}
+                {misure.aperture.length > 0 && <>{misure.aperture.map((a) => `${a.tipo === "porta" ? t("Porta") : a.tipo === "varco" ? t("Varco") : t("Finestra")} ${numero(a.larghezzaCm, 1)}×${numero(a.altezzaCm, 1)}${a.davanzaleCm ? ` (${t("davanzale")} ${numero(a.davanzaleCm, 1)})` : ""}`).join(" · ")}<br /></>}
                 {misure.elementi.length > 0 && <>{misure.elementi.map((e) => e.etichetta).join(" · ")}<br /></>}
-                {rivestimento && <span className="text-muted-foreground">{t("Rivestimento a {h} m: {netto} m² al netto di porte e finestre", { h: numero(Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM)), netto: numero(rivestimento.nettoMq, 1) })}</span>}
+                {rivestimento && <span className="text-muted-foreground">{t("Rivestimento a {h} m: {netto} m² al netto di porte e finestre", { h: numero(hRivestimento), netto: numero(rivestimento.nettoMq, 1) })}</span>}
               </p>
             )}
             {ufficio && (
@@ -354,7 +382,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
       {proposta && canEdit && proposta.conflitti.length > 0 && (
         <ul aria-label={t("Campi scritti a mano diversi dalla pianta")} className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs">
           {proposta.conflitti.map((c) => (
-            <li key={c.key} className="flex flex-wrap items-center justify-between gap-2">
+            <li key={c.elemento ? chiaveElemento(c.elemento, c.key) : c.key} className="flex flex-wrap items-center justify-between gap-2">
               <span><strong>{c.label}</strong>: {t("scritto a mano")} {valoreCampo(c.attuale)} · {t("dalla pianta")} {valoreCampo(c.proposto)}</span>
               <span className="flex gap-1.5">
                 <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void risolviCampo(c, false)}>{t("Tieni il mio")}</Button>
@@ -364,9 +392,9 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
           ))}
         </ul>
       )}
-      {proposta && canEdit && Object.keys(proposta.patch).length > 0 && (
+      {proposta && canEdit && proposta.daCompilare > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-          {t("La pianta conosce {n} campi ancora vuoti in questa scheda.", { n: Object.keys(proposta.patch).length })}
+          {t("La pianta conosce {n} campi ancora vuoti in questa scheda.", { n: proposta.daCompilare })}
           <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void compilaCampi()}>{t("Compila dalla pianta")}</Button>
         </p>
       )}

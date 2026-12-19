@@ -239,6 +239,8 @@ const TIPI_PUNTO: Record<string, TipoPunto> = {
   presa: "presa", interruttore: "interruttore", punto_luce: "punto_luce", punto_acqua: "acqua", scarico: "scarico",
   colonna_scarico: "colonna", saracinesca: "saracinesca", aspiratore: "aspiratore", scatola_derivazione: "scatola_derivazione",
   termostato: "termostato", quadro_elettrico: "quadro", collettore: "collettore",
+  // I nomi con cui la lettura del rilievo scrive gli stessi punti.
+  valvola_arresto: "saracinesca", attacco_lavatrice: "acqua",
 };
 
 /** Che punto impianto è un simbolo della pianta (null = è un ingombro: sanitario, mobile…). */
@@ -280,6 +282,7 @@ export function attacchiStandard(e: Pick<Elemento, "tipo" | "modello" | "quotaDa
     case "doccia": return [{ tipo: "acqua_calda", du: -7.5, z: 110 }, { tipo: "acqua_fredda", du: 7.5, z: 110 }, { tipo: "scarico", du: 0, z: 0 }];
     case "vasca": return [{ tipo: "acqua_calda", du: -7.5, z: 70 }, { tipo: "acqua_fredda", du: 7.5, z: 70 }, { tipo: "scarico", du: 0, z: 0 }];
     case "lavatrice": return [{ tipo: "acqua_fredda", du: -10, z: quotaPunto("lavatrice") }, { tipo: "scarico", du: 10, z: quotaPunto("lavatrice") }, { tipo: "presa", du: 0, z: 110 }];
+    case "termosifone":
     case "scaldasalviette": { const d = Math.max(5, e.larghezza / 2 - 2.5); return [{ tipo: "riscaldamento", du: -d, z: 12 }, { tipo: "riscaldamento", du: d, z: 12 }]; }
     default: return [];
   }
@@ -287,7 +290,7 @@ export function attacchiStandard(e: Pick<Elemento, "tipo" | "modello" | "quotaDa
 
 const NOMI_ELEMENTO: Record<string, string> = {
   wc: "WC", bidet: "Bidet", lavabo: "Lavabo", doccia: "Doccia", vasca: "Vasca", specchio_parete: "Specchio",
-  scaldasalviette: "Termoarredo", lavatrice: "Lavatrice", nicchia_doccia: "Nicchia doccia", portarotolo: "Portarotolo",
+  scaldasalviette: "Termoarredo", termosifone: "Calorifero", lavatrice: "Lavatrice", nicchia_doccia: "Nicchia doccia", portarotolo: "Portarotolo",
   portasciugamani: "Portasciugamani", appendino: "Appendino", cestello_doccia: "Cestello doccia",
 };
 export const nomeElementoParete = (e: Pick<Elemento, "tipo" | "etichetta" | "modello">) =>
@@ -295,6 +298,9 @@ export const nomeElementoParete = (e: Pick<Elemento, "tipo" | "etichetta" | "mod
 
 /** Per questi tipi `altezza` è la quota del bordo superiore, non l'altezza dell'oggetto. */
 const A_QUOTA_SUPERIORE = new Set(["lavabo", "specchio_parete", "wc", "bidet"]);
+
+/** Altezza dell'oggetto quando la pianta non la dice (cm): senza, tutto risulterebbe alto 80. */
+const ALTEZZE_DI_RIPIEGO: Record<string, number> = { vasca: 58, doccia: 200, lavatrice: 85, asciugatrice: 85, lavello: 86, lavatoio: 86 };
 
 /** Da che quota a che quota un elemento occupa la parete, e se la quota è un valore standard. */
 export function alzatoElemento(e: Pick<Elemento, "tipo" | "modello" | "altezza" | "quotaDaPavimento" | "larghezza">): { z1: number; z2: number; stimata: boolean } {
@@ -313,7 +319,11 @@ export function alzatoElemento(e: Pick<Elemento, "tipo" | "modello" | "altezza" 
     const alto = h ?? 120, base = q ?? Math.max(15, 180 - alto);
     return { z1: base, z2: base + alto, stimata: q === undefined };
   }
-  return { z1: q ?? 0, z2: (q ?? 0) + (h ?? 80), stimata: h === undefined };
+  if (e.tipo === "termosifone") {
+    const alto = h ?? 60, base = q ?? 15;
+    return { z1: base, z2: base + alto, stimata: h === undefined || q === undefined };
+  }
+  return { z1: q ?? 0, z2: (q ?? 0) + (h ?? ALTEZZE_DI_RIPIEGO[e.tipo] ?? 80), stimata: h === undefined };
 }
 
 function angoliElemento(e: Pick<Elemento, "posizione" | "rotazione" | "larghezza" | "profondita">): Punto[] {
@@ -408,7 +418,9 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
         // Un simbolo messo a mano sotto il sanitario sostituisce l'attacco dedotto dello stesso genere.
         const giaMesso = punti.some(p => !p.dedottoDa && p.u >= u1 - 10 && p.u <= u2 + 10 && famiglia(p.tipo) === famiglia(att.tipo) && (p.tipo === att.tipo || p.tipo === "acqua" || att.tipo === "acqua"));
         if (giaMesso) continue;
-        punti.push({ id: `${e.id}:${att.tipo}${att.du > 0 && att.tipo === "riscaldamento" ? ":2" : ""}`, tipo: att.tipo, nome: NOMI_PUNTO[att.tipo], u, z: att.z, dedottoDa: e.id, servizio: nomeElementoParete(e).toLowerCase(), uStimata: true, zStimata: true });
+        punti.push({ id: `${e.id}:${att.tipo}${att.du > 0 && att.tipo === "riscaldamento" ? ":2" : ""}`, tipo: att.tipo, nome: e.tipo === "termosifone" ? "Attacco calorifero" : NOMI_PUNTO[att.tipo], u, z: att.z, dedottoDa: e.id,
+          // Il nome del tipo, non l'etichetta: «acqua calda lavabo», non «acqua calda <nome della finitura>».
+          ...(e.tipo === "termosifone" ? {} : { servizio: (NOMI_ELEMENTO[e.tipo] ?? nomeElementoParete(e)).toLowerCase() }), uStimata: true, zStimata: true });
       }
     });
     elementiParete.sort((x, y) => x.u1 - y.u1 || x.z1 - y.z1);
