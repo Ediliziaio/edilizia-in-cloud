@@ -18,7 +18,10 @@ import {
 } from "@/components/ui/table";
 import { CATEGORIE_INTERVENTO, categoriaBadge } from "../constants";
 import { ListinoFilterBar, type FilterChip } from "./ListinoFilterBar";
-import type { CategoriaIntervento, TipoIntervento } from "../types";
+import type { CategoriaIntervento, ListinoPrezzo, TipoIntervento } from "../types";
+import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import { useTableSort } from "@/hooks/useTableSort";
+
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type StatoFilter = "all" | "attivi" | "disattivi";
@@ -26,6 +29,8 @@ type CategoriaFilter = "all" | CategoriaIntervento;
 
 interface Props {
   tipiIntervento: TipoIntervento[];
+  /** I prezzi di manutenzione: per dire quanti usano ogni intervento. */
+  listino: ListinoPrezzo[];
   loadingInterventi: boolean;
   /** Chi può cambiare i tipi di intervento: solo l'amministratore (il database rifiuta gli altri). */
   puoModificare: boolean;
@@ -36,7 +41,7 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
-export function InterventiTab({ tipiIntervento, loadingInterventi, puoModificare, puoImportare, onAdd, onEdit, onDelete }: Props) {
+export function InterventiTab({ tipiIntervento, listino, loadingInterventi, puoModificare, puoImportare, onAdd, onEdit, onDelete }: Props) {
   const tr = useT();
   const [search, setSearch] = useState("");
   const [categoria, setCategoria] = useState<CategoriaFilter>("all");
@@ -69,7 +74,24 @@ export function InterventiTab({ tipiIntervento, loadingInterventi, puoModificare
     onEdit(t);
   };
 
-  const colonne = puoModificare ? 5 : 4;
+  const prezzi = useMemo(() => {
+    const conti = new Map<string, number>();
+    for (const l of listino) conti.set(l.tipo_intervento_id, (conti.get(l.tipo_intervento_id) ?? 0) + 1);
+    return conti;
+  }, [listino]);
+  const accessori = useMemo(() => ({
+    nome: (t: TipoIntervento) => t.nome.toLowerCase(),
+    categoria: (t: TipoIntervento) => categoriaBadge(t.categoria).label,
+    durata: (t: TipoIntervento) => t.durata_stimata_h ?? -1,
+    prezzi: (t: TipoIntervento) => prezzi.get(t.id) ?? 0,
+    attivo: (t: TipoIntervento) => (t.attivo ? 1 : 0),
+  }), [prezzi]);
+  const { sortConfig, toggleSort, sortedItems } = useTableSort(filtered, accessori);
+  const testa = (column: string, label: string, className: string) => (
+    <SortableTableHead column={column} label={label} sortConfig={sortConfig} onSort={toggleSort} className={className} />
+  );
+
+  const colonne = puoModificare ? 6 : 5;
 
   return (
     <div className="space-y-3">
@@ -116,13 +138,14 @@ export function InterventiTab({ tipiIntervento, loadingInterventi, puoModificare
         onReset={resetFilters}
       />
       <div className="rounded-md border overflow-x-auto">
-        <Table className="table-fixed min-w-[640px] [&_thead_th]:h-10 [&_thead_th]:px-3 [&_tbody_td]:px-3 [&_tbody_td]:py-2">
-          <TableHeader>
+        <Table className="table-fixed min-w-[720px] text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5">
+          <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
-              <TableHead>{tr("Nome")}</TableHead>
-              <TableHead className="w-[136px]">{tr("Categoria")}</TableHead>
-              <TableHead className="w-[110px] text-right">{tr("Durata stimata")}</TableHead>
-              <TableHead className="w-[96px]">{tr("Attivo")}</TableHead>
+              {testa("nome", tr("Nome"), "")}
+              {testa("categoria", tr("Categoria"), "w-[180px]")}
+              {testa("durata", tr("Durata stimata"), "w-[120px] text-right")}
+              {testa("prezzi", tr("Prezzi"), "w-[88px] text-right")}
+              {testa("attivo", tr("Attivo"), "w-[84px]")}
               {puoModificare && <TableHead className="w-[48px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>}
             </TableRow>
           </TableHeader>
@@ -147,7 +170,7 @@ export function InterventiTab({ tipiIntervento, loadingInterventi, puoModificare
                   {tr("Nessun tipo di intervento corrisponde ai filtri.")}
                 </TableCell>
               </TableRow>
-            ) : filtered.map((t) => {
+            ) : sortedItems.map((t) => {
               const cat = categoriaBadge(t.categoria);
               return (
                 <TableRow key={t.id} onClick={rowClick(t)} className={puoModificare ? "cursor-pointer" : undefined}>
@@ -155,13 +178,14 @@ export function InterventiTab({ tipiIntervento, loadingInterventi, puoModificare
                     <span className="block truncate" title={t.nome}>{t.nome}</span>
                   </TableCell>
                   <TableCell>
-                    <span className={`inline-flex h-4 items-center rounded px-1.5 text-[10px] font-medium ${cat.color}`}>
+                    <span className={`inline-flex max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${cat.color}`}>
                       {tr(cat.label)}
                     </span>
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums">
                     {t.durata_stimata_h != null ? `${t.durata_stimata_h}h` : "—"}
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">{prezzi.get(t.id) ?? <span className="text-muted-foreground/60">0</span>}</TableCell>
                   <TableCell>
                     <Badge variant={t.attivo ? "default" : "secondary"} className="h-5 px-2 text-[11px]">
                       {t.attivo ? tr("Attivo") : tr("Disattivo")}

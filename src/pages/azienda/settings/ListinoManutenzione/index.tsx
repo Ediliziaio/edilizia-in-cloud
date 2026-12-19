@@ -154,6 +154,7 @@ export default function ListinoManutenzione({ scheda }: { scheda: SchedaManutenz
       {scheda === "impianti" && (
         <ImpiantiTab
           tipiImpianto={tipiImpianto}
+          listino={listino}
           loadingImpianti={loadingImpianti}
           puoModificare={puoModificareTipi}
           puoImportare={puoModificareTipi}
@@ -166,6 +167,7 @@ export default function ListinoManutenzione({ scheda }: { scheda: SchedaManutenz
       {scheda === "interventi" && (
         <InterventiTab
           tipiIntervento={tipiIntervento}
+          listino={listino}
           loadingInterventi={loadingInterventi}
           puoModificare={puoModificareTipi}
           puoImportare={puoModificareTipi}

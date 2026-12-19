@@ -18,13 +18,18 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { ListinoFilterBar, type FilterChip } from "./ListinoFilterBar";
-import type { TipoImpianto } from "../types";
+import type { ListinoPrezzo, TipoImpianto } from "../types";
+import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import { useTableSort } from "@/hooks/useTableSort";
+
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type StatoFilter = "all" | "attivi" | "disattivi";
 
 interface Props {
   tipiImpianto: TipoImpianto[];
+  /** I prezzi di manutenzione: per dire quanti usano ogni impianto. */
+  listino: ListinoPrezzo[];
   loadingImpianti: boolean;
   /** Chi può cambiare i tipi di impianto: solo l'amministratore (il database rifiuta gli altri). */
   puoModificare: boolean;
@@ -35,7 +40,7 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
-export function ImpiantiTab({ tipiImpianto, loadingImpianti, puoModificare, puoImportare, onAdd, onEdit, onDelete }: Props) {
+export function ImpiantiTab({ tipiImpianto, listino, loadingImpianti, puoModificare, puoImportare, onAdd, onEdit, onDelete }: Props) {
   const tr = useT();
   const [search, setSearch] = useState("");
   const [stato, setStato] = useState<StatoFilter>("all");
@@ -65,7 +70,23 @@ export function ImpiantiTab({ tipiImpianto, loadingImpianti, puoModificare, puoI
     onEdit(t);
   };
 
-  const colonne = puoModificare ? 4 : 3;
+  const prezzi = useMemo(() => {
+    const conti = new Map<string, number>();
+    for (const l of listino) conti.set(l.tipo_impianto_id, (conti.get(l.tipo_impianto_id) ?? 0) + 1);
+    return conti;
+  }, [listino]);
+  const accessori = useMemo(() => ({
+    nome: (t: TipoImpianto) => t.nome.toLowerCase(),
+    prezzi: (t: TipoImpianto) => prezzi.get(t.id) ?? 0,
+    ordine: (t: TipoImpianto) => t.ordine ?? 9999,
+    attivo: (t: TipoImpianto) => (t.attivo ? 1 : 0),
+  }), [prezzi]);
+  const { sortConfig, toggleSort, sortedItems } = useTableSort(filtered, accessori);
+  const testa = (column: string, label: string, className: string) => (
+    <SortableTableHead column={column} label={label} sortConfig={sortConfig} onSort={toggleSort} className={className} />
+  );
+
+  const colonne = puoModificare ? 5 : 4;
 
   return (
     <div className="space-y-3">
@@ -101,12 +122,13 @@ export function ImpiantiTab({ tipiImpianto, loadingImpianti, puoModificare, puoI
         onReset={resetFilters}
       />
       <div className="rounded-md border overflow-x-auto">
-        <Table className="table-fixed min-w-[520px] [&_thead_th]:h-10 [&_thead_th]:px-3 [&_tbody_td]:px-3 [&_tbody_td]:py-2">
-          <TableHeader>
+        <Table className="table-fixed min-w-[560px] text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5">
+          <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
-              <TableHead>{tr("Nome")}</TableHead>
-              <TableHead className="w-[72px]">{tr("Ordine")}</TableHead>
-              <TableHead className="w-[96px]">{tr("Attivo")}</TableHead>
+              {testa("nome", tr("Nome"), "")}
+              {testa("prezzi", tr("Prezzi"), "w-[88px] text-right")}
+              {testa("ordine", tr("Ordine"), "w-[80px] text-right")}
+              {testa("attivo", tr("Attivo"), "w-[84px]")}
               {puoModificare && <TableHead className="w-[48px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>}
             </TableRow>
           </TableHeader>
@@ -131,7 +153,7 @@ export function ImpiantiTab({ tipiImpianto, loadingImpianti, puoModificare, puoI
                   {tr("Nessun tipo di impianto corrisponde ai filtri.")}
                 </TableCell>
               </TableRow>
-            ) : filtered.map((t) => (
+            ) : sortedItems.map((t) => (
               <TableRow key={t.id} onClick={rowClick(t)} className={puoModificare ? "cursor-pointer" : undefined}>
                 <TableCell>
                   <div className="flex min-w-0 items-center gap-2 font-medium">
@@ -139,7 +161,8 @@ export function ImpiantiTab({ tipiImpianto, loadingImpianti, puoModificare, puoI
                     <span className="truncate" title={t.nome}>{t.nome}</span>
                   </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">{t.ordine ?? "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{prezzi.get(t.id) ?? <span className="text-muted-foreground/60">0</span>}</TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">{t.ordine ?? "—"}</TableCell>
                 <TableCell>
                   <Badge variant={t.attivo ? "default" : "secondary"} className="h-5 px-2 text-[11px]">
                     {t.attivo ? tr("Attivo") : tr("Disattivo")}

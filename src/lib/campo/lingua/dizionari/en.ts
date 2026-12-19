@@ -75402,5 +75402,6 @@ const dizionario: Dizionario = {
   "{n} mese senza rilevazione.": "{n} month with no reading.",
   "{n} mesi senza rilevazione.": "{n} months with no reading.",
   "Metti il mese sulle voci del piano per vedere tutta la durata del cantiere.": "Set the month on the plan items to see the whole duration of the site.",
+  "Chi la esegue": "Who carries it out",
 };
 export default dizionario;

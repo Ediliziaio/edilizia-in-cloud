@@ -85,6 +85,19 @@ describe("Manodopera e servizi: voci da prezziario regionale", () => {
     expect(screen.queryByText("Trasporto cantiere")).toBeNull();
     expect(screen.getByText("Capitolo: A · Demolizioni")).toBeInTheDocument();
   });
+  it("una voce sta su una riga sola, con codice, area, gruppo e capitolo ciascuno nella sua colonna", async () => {
+    state.tabelle.tariffe_aziendali = VOCI.map(v => v.id === "t1" ? { ...v, codice: "REG.001", custom_field_values: { _prezzario: { capitolo_nome: "A · Demolizioni" } } } : v);
+    apri(); await caricata();
+    for (const colonna of ["Codice", "Nome", "Tipo", "Area", "Gruppo", "Capitolo", "UM", "Vendita", "Costo", "Margine", "Ricarico"]) {
+      expect(screen.getByRole("columnheader", { name: new RegExp(`^${colonna}`) })).toBeInTheDocument();
+    }
+    const riga = screen.getByText("Posa finestra").closest("tr")!;
+    const celle = within(riga).getAllByRole("cell").map((c) => c.textContent);
+    expect(celle).toContain("REG.001");
+    expect(celle).toContain("A · Demolizioni");
+    // Nessuna voce ha una squadra o un subappaltatore: la colonna non c'è.
+    expect(screen.queryByRole("columnheader", { name: /Chi la esegue/ })).toBeNull();
+  });
   it("una selezione per azioni in blocco si azzera al cambio di categoria", async () => {
     state.tabelle.tariffe_aziendali = VOCI.map(v => v.id === "t1" ? { ...v, custom_field_values: { _prezzario: { capitolo_nome: "A · Demolizioni" } } } : v);
     apri(); await caricata();

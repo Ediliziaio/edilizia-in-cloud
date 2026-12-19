@@ -20,6 +20,10 @@ import {
 import { formatCurrency } from "@/lib/formatters";
 import { ListinoFilterBar, type FilterChip } from "./ListinoFilterBar";
 import type { ListinoPrezzo, TipoImpianto, TipoIntervento } from "../types";
+import { UNITA_LABEL, categoriaBadge } from "../constants";
+import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import { useTableSort } from "@/hooks/useTableSort";
+import { formatDate } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type StatoFilter = "all" | "attivi" | "disattivi";
@@ -88,7 +92,32 @@ export function TariffeTab({
     onEdit(l);
   };
 
-  const colonne = puoModificare ? 7 : 6;
+  const intervento = (l: ListinoPrezzo) => tipiIntervento.find((t) => t.id === l.tipo_intervento_id);
+  const conIva = (l: ListinoPrezzo) => (Number(l.prezzo_base) || 0) * (1 + (l.iva_percentuale ?? 22) / 100);
+  const validita = (l: ListinoPrezzo) => l.valido_dal && l.valido_al
+    ? tr("dal {dal} al {al}", { dal: formatDate(l.valido_dal), al: formatDate(l.valido_al) })
+    : l.valido_dal ? tr("dal {dal}", { dal: formatDate(l.valido_dal) })
+    : l.valido_al ? tr("fino al {al}", { al: formatDate(l.valido_al) })
+    : null;
+  const accessori = useMemo(() => ({
+    impianto: (l: ListinoPrezzo) => (l.tipo_impianto?.nome ?? "").toLowerCase(),
+    intervento: (l: ListinoPrezzo) => (l.tipo_intervento?.nome ?? "").toLowerCase(),
+    categoria: (l: ListinoPrezzo) => categoriaBadge(tipiIntervento.find((t) => t.id === l.tipo_intervento_id)?.categoria ?? null).label,
+    durata: (l: ListinoPrezzo) => tipiIntervento.find((t) => t.id === l.tipo_intervento_id)?.durata_stimata_h ?? -1,
+    unita: (l: ListinoPrezzo) => l.unita ?? "",
+    prezzo: (l: ListinoPrezzo) => Number(l.prezzo_base) || 0,
+    iva: (l: ListinoPrezzo) => l.iva_percentuale ?? 22,
+    ivato: (l: ListinoPrezzo) => (Number(l.prezzo_base) || 0) * (1 + (l.iva_percentuale ?? 22) / 100),
+    validita: (l: ListinoPrezzo) => l.valido_dal ?? l.valido_al ?? "",
+    note: (l: ListinoPrezzo) => (l.note ?? "").toLowerCase(),
+    attivo: (l: ListinoPrezzo) => (l.attivo ? 1 : 0),
+  }), [tipiIntervento]);
+  const { sortConfig, toggleSort, sortedItems } = useTableSort(filtered, accessori);
+  const testa = (column: string, label: string, className: string) => (
+    <SortableTableHead column={column} label={label} sortConfig={sortConfig} onSort={toggleSort} className={className} />
+  );
+
+  const colonne = puoModificare ? 12 : 11;
 
   return (
     <div className="space-y-3">
@@ -163,16 +192,21 @@ export function TariffeTab({
             onReset={resetFilters}
           />
           <div className="rounded-md border overflow-x-auto">
-            <Table className="table-fixed min-w-[720px] [&_thead_th]:h-10 [&_thead_th]:px-3 [&_tbody_td]:px-3 [&_tbody_td]:py-2">
-              <TableHeader>
+            <Table className="table-fixed min-w-[1240px] text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5">
+              <TableHeader className="sticky top-0 z-10 bg-background">
                 <TableRow>
-                  <TableHead className="w-[168px]">{tr("Impianto")}</TableHead>
-                  <TableHead>{tr("Intervento")}</TableHead>
-                  <TableHead className="w-[104px] text-right">{tr("Prezzo")}</TableHead>
-                  <TableHead className="w-[56px] text-right">IVA</TableHead>
-                  <TableHead className="w-[96px]">{tr("Unità")}</TableHead>
-                  <TableHead className="w-[96px]">{tr("Attivo")}</TableHead>
-                  {puoModificare && <TableHead className="w-[48px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>}
+                  {testa("impianto", tr("Impianto"), "w-[160px]")}
+                  {testa("intervento", tr("Intervento"), "")}
+                  {testa("categoria", tr("Categoria"), "w-[156px]")}
+                  {testa("durata", tr("Durata"), "w-[72px] text-right")}
+                  {testa("unita", tr("Unità"), "w-[104px]")}
+                  {testa("prezzo", tr("Prezzo"), "w-[96px] text-right")}
+                  {testa("iva", "IVA", "w-[60px] text-right")}
+                  {testa("ivato", tr("Con IVA"), "w-[100px] text-right")}
+                  {testa("validita", tr("Validità"), "w-[156px]")}
+                  {testa("note", tr("Note"), "w-[180px]")}
+                  {testa("attivo", tr("Attivo"), "w-[84px]")}
+                  {puoModificare && <TableHead className="w-[44px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -194,7 +228,7 @@ export function TariffeTab({
                       {tr("Nessun prezzo corrisponde ai filtri.")}
                     </TableCell>
                   </TableRow>
-                ) : filtered.map((l) => (
+                ) : sortedItems.map((l) => (
                   <TableRow key={l.id} onClick={rowClick(l)} className={puoModificare ? "cursor-pointer" : undefined}>
                     <TableCell className="font-medium">
                       <span className="block truncate" title={l.tipo_impianto?.nome ?? undefined}>
@@ -209,6 +243,19 @@ export function TariffeTab({
                         {l.tipo_intervento?.nome ?? <span className="text-muted-foreground italic">—</span>}
                       </span>
                     </TableCell>
+                    <TableCell>
+                      {intervento(l)?.categoria ? (
+                        <span className={`inline-flex max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${categoriaBadge(intervento(l)!.categoria).color}`}>
+                          {tr(categoriaBadge(intervento(l)!.categoria).label)}
+                        </span>
+                      ) : <span className="text-muted-foreground/60">—</span>}
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                      {intervento(l)?.durata_stimata_h != null ? `${intervento(l)!.durata_stimata_h}h` : "—"}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <span className="block truncate">{tr(UNITA_LABEL[l.unita as keyof typeof UNITA_LABEL] ?? l.unita)}</span>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
                       {l.prezzo_base != null && l.prezzo_base > 0
                         ? formatCurrency(l.prezzo_base)
@@ -216,8 +263,14 @@ export function TariffeTab({
                       }
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">{l.iva_percentuale ?? 22}%</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      {l.prezzo_base > 0 ? formatCurrency(conIva(l)) : <span className="text-muted-foreground/60">—</span>}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
-                      <span className="block truncate">{l.unita}</span>
+                      <span className="block truncate" title={validita(l) ?? undefined}>{validita(l) ?? tr("Sempre")}</span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {l.note ? <span className="block truncate" title={l.note}>{l.note}</span> : <span className="text-muted-foreground/60">—</span>}
                     </TableCell>
                     <TableCell>
                       <Badge variant={l.attivo ? "default" : "secondary"} className="h-5 px-2 text-[11px]">

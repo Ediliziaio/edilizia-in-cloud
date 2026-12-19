@@ -245,18 +245,19 @@ const SpeseGeneraliContext = createContext(0);
 const useSpeseGenerali = () => useContext(SpeseGeneraliContext);
 
 /** «dal costo +30%» sotto il prezzo, o il ricarico di fatto di un prezzo libero. */
-function RicaricoVoce({ t, pv, pc, sg }: { t: Tariffa; pv: number; pc: number | null; sg: number }) {
+function RicaricoVoce({ t, pv, pc, sg, inRiga = false }: { t: Tariffa; pv: number; pc: number | null; sg: number; inRiga?: boolean }) {
   const tr = useT();
+  const forma = inRiga ? "block truncate text-xs" : "block text-[10px]";
   if (t.prezzo_modo === "dal_costo" && t.ricarico_pct != null) {
     const daAggiornare = prezzoDaRiallineare(t, pc, sg);
     return (
-      <span className={`block text-[10px] ${daAggiornare ? "font-semibold text-amber-700" : "text-blue-700"}`} title={daAggiornare ? tr("Il costo è cambiato: il prezzo non segue più il ricarico. Usa «Ricalcola dai costi».") : tr("Prezzo calcolato dal costo")}>
+      <span className={`${forma} ${daAggiornare ? "font-semibold text-amber-700" : "text-blue-700"}`} title={daAggiornare ? tr("Il costo è cambiato: il prezzo non segue più il ricarico. Usa «Ricalcola dai costi».") : tr("Prezzo calcolato dal costo")}>
         {tr("dal costo")} {formatRicarico(Number(t.ricarico_pct))}{daAggiornare ? ` ${tr("· da aggiornare")}` : ""}
       </span>
     );
   }
   const r = pc != null && pc > 0 && pv > 0 ? ricaricoDaPrezzo(pv, costoPieno(pc, sg)) : null;
-  return r != null ? <span className="block text-[10px] text-muted-foreground">{tr("ricarico {r}", { r: formatRicarico(r) })}</span> : null;
+  return r != null ? <span className={`${forma} text-muted-foreground`}>{inRiga ? formatRicarico(r) : tr("ricarico {r}", { r: formatRicarico(r) })}</span> : null;
 }
 
 /**
@@ -1684,6 +1685,25 @@ function unitaDellaVoce(t: Tariffa): string {
   return UM_FATTURAZIONE.find((u) => u.value === unita)?.label ?? unita;
 }
 
+/** L'area di lavoro di una voce, col nome che si legge nel filtro («Ristrutturazioni»), o null se è di tutte. */
+function areaDellaVoce(t: Tariffa): string | null {
+  const chiave = areaDiVerticale(t.vertical_associato);
+  return chiave ? nomeArea(chiave) : null;
+}
+
+/** Chi esegue la voce, quando non è l'azienda: la squadra esterna o il subappaltatore. */
+function esecutoreDellaVoce(t: Tariffa, squadraName: Record<string, string> | undefined, tr: (s: string) => string): string | null {
+  if (t.external_team_id) return squadraName?.[t.external_team_id] ?? tr("Squadra");
+  if (t.subappaltatore_id) return tr("Subappaltatore");
+  return null;
+}
+
+/** Una cella di testo su una riga sola: quello che non ci sta si legge passandoci sopra. */
+function CellaTesto({ testo, className = "" }: { testo: string | null | undefined; className?: string }) {
+  if (!testo) return <span className="text-muted-foreground/60">—</span>;
+  return <span className={`block truncate ${className}`} title={testo}>{testo}</span>;
+}
+
 /** Come è stato calcolato il costo di una voce («Costo diretto», «Squadra interna», «Subappalto»). */
 function modalitaCostoVoce(t: Tariffa, costo: number): string {
   const config = leggiCostoLavorazione(t.custom_field_values);
@@ -1760,12 +1780,21 @@ function TariffeTable({
       return pv > 0 && pc != null ? calcMargine(pv, pc, sg) : -Infinity;
     },
     attivo: (t: Tariffa) => (t.attivo !== false ? 1 : 0),
-  }), [sg]);
+    codice: (t: Tariffa) => (t.codice ?? "").toLowerCase(),
+    tipo: (t: Tariffa) => tipoLabel(t.tipo).toLowerCase(),
+    area: (t: Tariffa) => (areaDellaVoce(t) ?? "").toLowerCase(),
+    gruppo: (t: Tariffa) => (GRUPPI_LAVORAZIONE.find(g => g.id === gruppoLavorazione(t))?.nome ?? "").toLowerCase(),
+    capitolo: (t: Tariffa) => (capitoloDellaTariffa(t) ?? "").toLowerCase(),
+    esecutore: (t: Tariffa) => (esecutoreDellaVoce(t, squadraName, (x) => x) ?? "").toLowerCase(),
+  }), [sg, squadraName]);
 
   const { sortConfig, toggleSort, sortedItems } = useTableSort(items, accessors);
 
-  // Selezione: +1 colonna per il checkbox.
-  const colCount = (isAdmin ? 7 : 5) + 1;
+  // Le colonne che nessuna voce usa non si mostrano: niente colonne di soli trattini.
+  const conCodice = items.some((t) => !!t.codice);
+  const conEsecutore = items.some((t) => !!t.external_team_id || !!t.subappaltatore_id);
+  const conCapitolo = items.some((t) => !!capitoloDellaTariffa(t));
+  const colCount = 9 + (isAdmin ? 3 : 0) + (conCodice ? 1 : 0) + (conEsecutore ? 1 : 0) + (conCapitolo ? 1 : 0);
   const visibleIds = sortedItems.map((t) => t.id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSelected = visibleIds.some((id) => selectedIds.has(id));
@@ -1862,15 +1891,22 @@ function TariffeTable({
     );
   }
 
+  // Una voce, una riga: ogni informazione nella sua colonna, come in un foglio di calcolo.
+  // Il nome ha la larghezza che resta (almeno 260 px); quello che non ci sta si legge passandoci sopra.
+  const larghezzaMinima = 36 + 52 + 260 + 96 + 112 + 140 + 56 + 92 + 44 + (isAdmin ? 92 + 84 + 104 : 0)
+    + (conCodice ? 104 : 0) + (conEsecutore ? 124 : 0) + (conCapitolo ? 168 : 0);
+  const testa = (column: string, label: string, className: string) => (
+    <SortableTableHead column={column} label={label} sortConfig={sortConfig} onSort={toggleSort} className={className} />
+  );
   return (
     <div className="rounded-md border overflow-x-auto">
-      {/* table-fixed: i numeri hanno larghezze fisse e TUTTO il resto va al Nome.
-          Prima era il contrario (7 colonne fisse, il nome strozzato a ~190px e
-          righe alte fino a 133px perché i nomi andavano a capo su 3-4 righe). */}
-      <Table className="table-fixed min-w-[820px] [&_thead_th]:h-10 [&_thead_th]:px-3 [&_tbody_td]:px-3 [&_tbody_td]:py-2">
-        <TableHeader>
+      <Table
+        className="table-fixed text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5"
+        style={{ minWidth: larghezzaMinima }}
+      >
+        <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow>
-            <TableHead className="w-[40px]">
+            <TableHead className="w-[36px]">
               {isAdmin && (
                 <Checkbox
                   checked={headerChecked}
@@ -1879,13 +1915,20 @@ function TariffeTable({
                 />
               )}
             </TableHead>
-            <SortableTableHead column="attivo" label={tr("Stato")} sortConfig={sortConfig} onSort={toggleSort} className="w-[64px]" />
-            <SortableTableHead column="nome" label={tr("Nome")} sortConfig={sortConfig} onSort={toggleSort} />
-            <SortableTableHead column="unita" label="UM" sortConfig={sortConfig} onSort={toggleSort} className="w-[56px]" />
-            <SortableTableHead column="prezzo_vendita" label={tr("Vendita")} sortConfig={sortConfig} onSort={toggleSort} className="text-right w-[104px]" />
-            {isAdmin && <SortableTableHead column="costo" label={tr("Costo")} sortConfig={sortConfig} onSort={toggleSort} className="text-right w-[104px]" />}
-            {isAdmin && <SortableTableHead column="margine" label={tr("Margine")} sortConfig={sortConfig} onSort={toggleSort} className="text-right w-[112px]" />}
-            <TableHead className="w-[48px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>
+            {testa("attivo", tr("Stato"), "w-[52px]")}
+            {conCodice && testa("codice", tr("Codice"), "w-[104px]")}
+            {testa("nome", tr("Nome"), "")}
+            {testa("tipo", tr("Tipo"), "w-[96px]")}
+            {testa("area", tr("Area"), "w-[112px]")}
+            {testa("gruppo", tr("Gruppo"), "w-[140px]")}
+            {conCapitolo && testa("capitolo", tr("Capitolo"), "w-[168px]")}
+            {conEsecutore && testa("esecutore", tr("Chi la esegue"), "w-[124px]")}
+            {testa("unita", "UM", "w-[56px]")}
+            {testa("prezzo_vendita", tr("Vendita"), "text-right w-[92px]")}
+            {isAdmin && testa("costo", tr("Costo"), "text-right w-[92px]")}
+            {isAdmin && testa("margine", tr("Margine"), "text-right w-[84px]")}
+            {isAdmin && <TableHead className="w-[104px] text-right">{tr("Ricarico")}</TableHead>}
+            <TableHead className="w-[44px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -1904,6 +1947,12 @@ function TariffeTable({
             const sem = margineSemaforo(hasBoth ? margine : null, soglia);
             const isAttivo = t.attivo !== false;
             const isSelected = selectedIds.has(t.id);
+            const modulo = listinoModuloDellaTariffa(t);
+            const capitolo = capitoloDellaTariffa(t);
+            const titoloNome = [t.nome, t.descrizione,
+              t.tipo === "tiro_piano" && t.prezzo_piano_aggiuntivo != null
+                ? `+${formatCurrency(t.prezzo_piano_aggiuntivo)}${tr("/piano oltre il")} ${t.piano_base ?? 1}°` : null,
+            ].filter(Boolean).join("\n");
             return (
               <TableRow
                 key={t.id}
@@ -1923,32 +1972,57 @@ function TariffeTable({
                 <TableCell>
                   <InterruttoreStato t={t} isAdmin={isAdmin} onToggleAttivo={onToggleAttivo} />
                 </TableCell>
-                {/* Nome: riga 1 = codice + nome (una riga, troncato); riga 2 =
-                    tipo, squadra, vertical e descrizione. Il tipo era una
-                    colonna da 130px: qui dice lo stesso senza rubare spazio. */}
+                {conCodice && (
+                  <TableCell><CellaTesto testo={t.codice} className="font-mono text-xs text-muted-foreground" /></TableCell>
+                )}
                 <TableCell>
-                  <NomeVoce t={t} squadraName={squadraName} />
+                  <div className="flex min-w-0 items-center gap-1.5" title={titoloNome}>
+                    <span className="truncate font-medium">{t.nome}</span>
+                    {lavorazioneStandardDaCompletare(t) && (
+                      <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">{tr("Da completare")}</Badge>
+                    )}
+                    {t.descrizione && <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t.descrizione}</span>}
+                  </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                  {unitaDellaVoce(t)}
+                <TableCell>
+                  <span className={`inline-flex max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${tipoBadgeClass(t.tipo)}`}>{tr(tipoLabel(t.tipo))}</span>
+                </TableCell>
+                <TableCell><CellaTesto testo={areaDellaVoce(t) ?? tr("Tutte")} className={areaDellaVoce(t) ? "" : "text-muted-foreground"} /></TableCell>
+                <TableCell><CellaTesto testo={tr(GRUPPI_LAVORAZIONE.find(g => g.id === gruppoLavorazione(t))?.nome ?? "")} /></TableCell>
+                {conCapitolo && (
+                  <TableCell>
+                    {capitolo ? (
+                      <span
+                        className="block truncate"
+                        title={modulo
+                          ? `${tr("Compare nel preventivo {area}", { area: tr(LISTINI_MODULO[modulo.modulo].nome) })} · ${capitolo}`
+                          : `${t.fonte ?? tr("Prezziario")} · ${capitolo}`}
+                      >
+                        {capitolo}
+                      </span>
+                    ) : <span className="text-muted-foreground/60">—</span>}
+                  </TableCell>
+                )}
+                {conEsecutore && <TableCell><CellaTesto testo={esecutoreDellaVoce(t, squadraName, tr)} /></TableCell>}
+                <TableCell className="whitespace-nowrap text-muted-foreground">
+                  <CellaTesto testo={unitaDellaVoce(t)} />
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
-                  {pv ? formatPrezzoUnitario(pv) : <span className="text-muted-foreground">—</span>}
+                  {pv ? formatPrezzoUnitario(pv) : <span className="text-muted-foreground/60">—</span>}
                 </TableCell>
                 {isAdmin && (
-                  <TableCell className="whitespace-nowrap text-right tabular-nums">
-                    {costoNoto != null ? formatPrezzoUnitario(pc) : <span className="text-muted-foreground">—</span>}
-                    <span className="block text-[10px] text-muted-foreground">{modalitaCostoVoce(t, pc)}</span>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums" title={costoNoto != null ? modalitaCostoVoce(t, pc) : undefined}>
+                    {costoNoto != null ? formatPrezzoUnitario(pc) : <span className="text-muted-foreground/60">—</span>}
                   </TableCell>
                 )}
                 {isAdmin && (
                   <TableCell className="whitespace-nowrap text-right">
-                    {hasBoth ? (
-                      <MargineConSemaforo margine={margine} sem={sem} />
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                    <RicaricoVoce t={t} pv={pv} pc={costoNoto} sg={sg} />
+                    {hasBoth ? <MargineConSemaforo margine={margine} sem={sem} /> : <span className="text-muted-foreground/60">—</span>}
+                  </TableCell>
+                )}
+                {isAdmin && (
+                  <TableCell className="text-right">
+                    <RicaricoVoce t={t} pv={pv} pc={costoNoto} sg={sg} inRiga />
                   </TableCell>
                 )}
                 <TableCell className="text-right">

@@ -75679,5 +75679,6 @@ const dizionario: Dizionario = {
   "{n} mese senza rilevazione.": "{n} muaj pa regjistrim.",
   "{n} mesi senza rilevazione.": "{n} muaj pa regjistrim.",
   "Metti il mese sulle voci del piano per vedere tutta la durata del cantiere.": "Vendos muajin te zërat e planit për të parë gjithë kohëzgjatjen e kantierit.",
+  "Chi la esegue": "Kush e kryen",
 };
 export default dizionario;
