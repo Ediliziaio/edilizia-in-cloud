@@ -656,6 +656,9 @@ export default defineConfig(({ command, mode }) => {
           ) {
             return "vendor-shared";
           }
+          // Zustand (lavagna pubblica) e TipTap usano lo stesso selettore.
+          // Se Rollup lo incorpora in TipTap, lo scroll scarica anche l'editor.
+          if (id.includes("/use-sync-external-store/")) return "vendor-react-core";
           if (id.includes("@tiptap/")) {
             return "vendor-tiptap";
           }

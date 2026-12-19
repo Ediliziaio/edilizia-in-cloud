@@ -72,6 +72,7 @@ export function mettiDaParteLaPaginaPreparata(
   const altrove = () => percorso() !== percorsoIniziale;
 
   let fatto = false;
+  let programmato = false;
   let timer = 0;
 
   function scambia() {
@@ -86,8 +87,11 @@ export function mettiDaParteLaPaginaPreparata(
   }
 
   function prova() {
-    if (fatto || !cssPronto()) return;
-    if (completa() || (altrove() && !sulVelo() && root.childElementCount > 0)) prossimoFrame(scambia);
+    if (fatto || programmato || !cssPronto()) return;
+    if (completa() || (altrove() && !sulVelo() && root.childElementCount > 0)) {
+      programmato = true;
+      prossimoFrame(scambia);
+    }
   }
   const osservatore = new MutationObserver(prova);
   for (const foglio of fogliCompleti) foglio.addEventListener("load", prova);

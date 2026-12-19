@@ -173,7 +173,8 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const { nodi, links, spine, adj } = NET;
-    const pos = nodi.map((n) => ({ x: n.x, y: n.y }));
+    // Una sola conversione per coordinata, condivisa da tutti i collegamenti.
+    const pos = nodi.map((n) => ({ x: n.x, y: n.y, sx: "", sy: "", r: "", dx: false, dy: false }));
     const flash = nodi.map(() => 0);
     // spostamento dal cursore, smorzato: le palline si scansano morbide e poi tornano
     const ox = nodi.map(() => 0);
@@ -242,30 +243,39 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
         const x = bx + ox[i];
         const y = by + oy[i];
         nearArr[i] = near;
-        pos[i].x = x;
-        pos[i].y = y;
+        const point = pos[i];
+        point.x = x;
+        point.y = y;
+        const sx = x.toFixed(1);
+        const sy = y.toFixed(1);
+        point.dx = point.sx !== sx;
+        point.dy = point.sy !== sy;
+        point.sx = sx;
+        point.sy = sy;
         flash[i] = Math.max(0, flash[i] - dt * 2.2);
         const el = nodeRefs.current[i];
         if (el) {
-          el.setAttribute("cx", x.toFixed(1));
-          el.setAttribute("cy", y.toFixed(1));
-          el.setAttribute("r", (n.r * (n.lobo === activeRef.current ? 1.35 : 1) * (1 + nearArr[i] * 0.9) + flash[i] * 5).toFixed(2));
+          if (point.dx) el.setAttribute("cx", sx);
+          if (point.dy) el.setAttribute("cy", sy);
+          const r = (n.r * (n.lobo === activeRef.current ? 1.35 : 1) * (1 + nearArr[i] * 0.9) + flash[i] * 5).toFixed(2);
+          if (point.r !== r) el.setAttribute("r", r);
+          point.r = r;
         }
       }
       for (let k = 0; k < links.length; k++) {
         const el = linkRefs.current[k];
         if (!el) continue;
         const [a, b] = links[k];
-        el.setAttribute("x1", pos[a].x.toFixed(1));
-        el.setAttribute("y1", pos[a].y.toFixed(1));
-        el.setAttribute("x2", pos[b].x.toFixed(1));
-        el.setAttribute("y2", pos[b].y.toFixed(1));
+        if (pos[a].dx) el.setAttribute("x1", pos[a].sx);
+        if (pos[a].dy) el.setAttribute("y1", pos[a].sy);
+        if (pos[b].dx) el.setAttribute("x2", pos[b].sx);
+        if (pos[b].dy) el.setAttribute("y2", pos[b].sy);
       }
       spineList.forEach(({ j }, s) => {
         const el = spineRefs.current[s];
         if (!el) return;
-        el.setAttribute("x2", pos[j].x.toFixed(1));
-        el.setAttribute("y2", pos[j].y.toFixed(1));
+        if (pos[j].dx) el.setAttribute("x2", pos[j].sx);
+        if (pos[j].dy) el.setAttribute("y2", pos[j].sy);
       });
 
       // il cursore: alone e tre fili verso le palline più vicine

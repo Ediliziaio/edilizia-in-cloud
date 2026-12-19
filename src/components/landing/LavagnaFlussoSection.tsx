@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, startTransition, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { FLUSSI, grafoDa, type NomeFlusso } from "./flussiEic";
 
 // La lavagna pesa: si scarica solo quando la sezione sta per entrare nello schermo.
@@ -30,12 +30,15 @@ export default function LavagnaFlussoSection({ nome = "margine", sfondo = "bg-wh
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    // Su touch prepara la lavagna due schermate prima. La sequenza parte
+    // solo quando è visibile, tramite l'observer interno di WorkflowBlueprint.
+    const margine = window.matchMedia("(pointer: coarse)").matches ? 2 * window.innerHeight : 600;
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) {
-        setVicino(true);
+        startTransition(() => setVicino(true));
         io.disconnect();
       }
-    }, { rootMargin: "600px 0px" });
+    }, { rootMargin: `${margine}px 0px` });
     io.observe(el);
     return () => io.disconnect();
   }, []);

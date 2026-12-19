@@ -157,7 +157,7 @@ let rootEl = document.getElementById("root")!;
 const prerenderizzata =
   rootEl.childElementCount > 0 && !!document.querySelector('meta[name="x-prerendered"]');
 
-if (prerenderizzata && window.matchMedia("(max-width: 767px)").matches) {
+if (prerenderizzata && window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) {
   // Mantieni in posizione le immagini già caricate e il testo già dipinto.
   const preparata = rootEl;
   rootEl = document.createElement("div");
