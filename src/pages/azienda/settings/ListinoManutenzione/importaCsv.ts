@@ -119,7 +119,7 @@ export function pianoImportazione(
     impiantiNuovi: [], impiantiAggiornati: [], interventiNuovi: [], interventiAggiornati: [],
     prezziNuovi: [], prezziAggiornati: [], scartate: [],
   };
-  const letto = Papa.parse<Record<string, string>>(testo.replace(/^﻿/, ""), {
+  const letto = Papa.parse<Record<string, string>>(testo.replace(/^\uFEFF/, ""), {
     header: true, skipEmptyLines: "greedy", transformHeader: intestazione,
   });
   const colonne = new Set(letto.meta.fields ?? []);
