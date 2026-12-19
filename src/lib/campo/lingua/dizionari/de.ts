@@ -75475,5 +75475,14 @@ const dizionario: Dizionario = {
   "intervento disattivato": "Einsatz deaktiviert",
   "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Die Arbeiten, die du an Anlagen machst: du wählst sie, wenn du einen Preis festlegst.",
   "Nessun intervento.": "Kein Einsatz.",
+  "Valore a listino": "Listenwert",
+  "{n} voci su misura o senza prezzo non sono nel totale": "{n} Maßanfertigungen oder Positionen ohne Preis sind nicht in der Summe",
+  "Facoltativa: cosa comprende, per chi lo sceglie nel preventivo": "Optional: was es enthält, für wer es im Angebot wählt",
+  "1 voce senza prezzo di listino (su misura o da completare): non è nel totale.": "1 Position ohne Listenpreis (Maßanfertigung oder unvollständig): nicht in der Summe.",
+  "{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.": "{n} Positionen ohne Listenpreis (Maßanfertigung oder unvollständig): nicht in der Summe.",
+  "sconto": "Rabatt",
+  "Totale pacchetto": "Paketsumme",
+  "+ IVA": "+ MwSt.",
+  "Altre {n}: scrivi per restringere.": "{n} weitere: tippen zum Eingrenzen.",
 };
 export default dizionario;

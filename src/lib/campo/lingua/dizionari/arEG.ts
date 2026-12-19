@@ -75475,5 +75475,14 @@ const dizionario: Dizionario = {
   "intervento disattivato": "تدخل متوقف",
   "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "أنواع الشغل اللي بتعمله على الأجهزة: بتختارها لما تحط سعر.",
   "Nessun intervento.": "مفيش تدخلات.",
+  "Valore a listino": "القيمة حسب القائمة",
+  "{n} voci su misura o senza prezzo non sono nel totale": "{n} بنود حسب الطلب أو من غير سعر مش في الإجمالي",
+  "Facoltativa: cosa comprende, per chi lo sceglie nel preventivo": "اختياري: بيشمل إيه، للي هيختاره في عرض السعر",
+  "1 voce senza prezzo di listino (su misura o da completare): non è nel totale.": "بند واحد من غير سعر في القائمة (حسب الطلب أو ناقص): مش في الإجمالي.",
+  "{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.": "{n} بنود من غير سعر في القائمة (حسب الطلب أو ناقصة): مش في الإجمالي.",
+  "sconto": "خصم",
+  "Totale pacchetto": "إجمالي الباقة",
+  "+ IVA": "+ الضريبة",
+  "Altre {n}: scrivi per restringere.": "{n} كمان: اكتب عشان تضيّق البحث.",
 };
 export default dizionario;

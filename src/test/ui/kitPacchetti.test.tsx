@@ -286,7 +286,7 @@ describe("Kit e pacchetti: l'ordine dell'elenco", () => {
     await conElenco();
     const riga = screen.getAllByRole("row")[1]; // Kit A
     expect(riga.textContent).toMatch(/3\skWp/);
-    expect(riga.textContent).toMatch(/9\.000\s€\s\+\sIVA/);
+    expect(riga.textContent).toMatch(/9\.000(,00)?\s€\s\+\sIVA/);
   });
 
   it("la ricerca trova anche col nome italiano del tipo di lavoro («installazione» trova «Nuova installazione»)", async () => {
@@ -442,9 +442,9 @@ describe("Kit e pacchetti: la finestra del pacchetto", () => {
     fireEvent.click(within(finestra).getByRole("button", { name: "Prodotto del listino" }));
     fireEvent.click(within(finestra).getByRole("button", { name: "Articolo" }));
     fireEvent.click(within(finestra).getByRole("button", { name: "Manodopera e servizi" }));
-    expect(within(finestra).getByText("Scegli il prodotto del listino")).toBeInTheDocument();
-    expect(within(finestra).getByText("Scegli l'articolo")).toBeInTheDocument();
-    expect(within(finestra).getByText("Scegli la voce di manodopera o servizi")).toBeInTheDocument();
+    expect(within(finestra).getByPlaceholderText("Scegli il prodotto del listino")).toBeInTheDocument();
+    expect(within(finestra).getByPlaceholderText("Scegli l'articolo")).toBeInTheDocument();
+    expect(within(finestra).getByPlaceholderText("Scegli la voce di manodopera o servizi")).toBeInTheDocument();
   });
 
   it("il pulsante di salvataggio, se è spento, dice perché", async () => {

@@ -62,6 +62,7 @@ import { unitaTariffa } from "@/lib/listino/costoTariffa";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { SceltaVoce } from "@/components/listino/SceltaVoce";
 
 type VoceType = "family" | "product" | "tariff";
 
@@ -205,6 +206,49 @@ function motivoErrore(errore: unknown, generico: string): string {
 const euroOfferta = (n: number) => new Intl.NumberFormat(intlCampo(), {
   style: "currency", currency: "EUR", maximumFractionDigits: 2, useGrouping: "always",
 } as unknown as Intl.NumberFormatOptions).format(n);
+
+type ArticoloPrezzo = { id: string; prezzo_vendita?: number | null; unit_price?: number | null; unit_of_measure: string | null };
+type TariffaPrezzo = { id: string; prezzo_vendita?: number | null; unita: string | null };
+
+/**
+ * Quanto vale una voce a listino: manodopera dal suo prezzo di vendita, articolo dal suo prezzo; i prodotti su misura
+ * non hanno un prezzo finché non hanno le misure, e restano fuori dal totale (lo si dice accanto al totale).
+ */
+function prezzoDiListino(
+  v: { family_id: string | null; prodotto_id: string | null; tariffa_id: string | null },
+  articoli: readonly ArticoloPrezzo[],
+  tariffe: readonly TariffaPrezzo[],
+): { prezzo: number | null; unita: string | null } {
+  if (v.family_id) return { prezzo: null, unita: null };
+  if (v.prodotto_id) {
+    const a = articoli.find((x) => x.id === v.prodotto_id);
+    const p = a ? Number(a.prezzo_vendita ?? a.unit_price ?? 0) : 0;
+    return { prezzo: p > 0 ? p : null, unita: a?.unit_of_measure ?? null };
+  }
+  if (v.tariffa_id) {
+    const t = tariffe.find((x) => x.id === v.tariffa_id);
+    const p = t ? Number(t.prezzo_vendita ?? 0) : 0;
+    return { prezzo: p > 0 ? p : null, unita: t?.unita ?? null };
+  }
+  return { prezzo: null, unita: null };
+}
+
+/** Il valore del pacchetto a listino: somma delle voci con prezzo, meno lo sconto; quante voci restano fuori. */
+export function valorePacchetto(
+  voci: ReadonlyArray<{ family_id: string | null; prodotto_id: string | null; tariffa_id: string | null; quantita: number | string | null }>,
+  scontoPct: number,
+  articoli: readonly ArticoloPrezzo[],
+  tariffe: readonly TariffaPrezzo[],
+): { lordo: number; netto: number; senzaPrezzo: number } {
+  let lordo = 0; let senzaPrezzo = 0;
+  for (const v of voci) {
+    const { prezzo } = prezzoDiListino(v, articoli, tariffe);
+    if (prezzo == null) { senzaPrezzo++; continue; }
+    lordo += prezzo * (Number(v.quantita) || 0);
+  }
+  const netto = lordo * (1 - Math.min(Math.max(scontoPct || 0, 0), 100) / 100);
+  return { lordo: Math.round(lordo * 100) / 100, netto: Math.round(netto * 100) / 100, senzaPrezzo };
+}
 
 function emptyDraft(): DraftBundle {
   return {
@@ -729,7 +773,7 @@ export default function SettingsBundle() {
             </div>
           ) : (
             // La tabella scorre di lato dentro il suo contenitore (Table): a 375 px le colonne non si schiacciano.
-            <Table aria-label={tr("Elenco dei pacchetti")} className={isFvVertical ? "min-w-[760px]" : "min-w-[600px]"}>
+            <Table aria-label={tr("Elenco dei pacchetti")} className={isFvVertical ? "min-w-[860px]" : "min-w-[700px]"}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{tr("Nome")}</TableHead>
@@ -742,6 +786,7 @@ export default function SettingsBundle() {
                     </>
                   )}
                   <TableHead>{tr("Sconto")}</TableHead>
+                  <TableHead className="text-right">{tr("Valore a listino")}</TableHead>
                   <TableHead>{tr("Stato")}</TableHead>
                   <TableHead className="text-right">{tr("Azioni")}</TableHead>
                 </TableRow>
@@ -776,6 +821,17 @@ export default function SettingsBundle() {
                     )}
                     <TableCell>
                       {Number(b.sconto_bundle_pct) > 0 ? `${b.sconto_bundle_pct}%` : "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      {(() => {
+                        const val = valorePacchetto(b.voci ?? [], Number(b.sconto_bundle_pct ?? 0), articoli, tariffe);
+                        if (!b.voci?.length || (val.netto === 0 && val.senzaPrezzo > 0)) return <span className="text-muted-foreground">—</span>;
+                        return (
+                          <span title={val.senzaPrezzo > 0 ? tr("{n} voci su misura o senza prezzo non sono nel totale", { n: val.senzaPrezzo }) : undefined}>
+                            {euroOfferta(val.netto)}{val.senzaPrezzo > 0 && <span className="text-muted-foreground"> +</span>}
+                          </span>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <Switch
@@ -832,7 +888,13 @@ export default function SettingsBundle() {
       {/* ── Finestra del pacchetto ─────────────────────────────────────────── */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         {/* Altezza massima e scorrimento li dà già DialogContent (90dvh): `90vh` copriva la barra di Safari su telefono. */}
-        <DialogContent className="max-w-4xl">
+        <DialogContent
+          className="max-w-4xl"
+          onEscapeKeyDown={(e) => {
+            const attivo = document.activeElement;
+            if (attivo instanceof HTMLElement && attivo.getAttribute("role") === "combobox" && attivo.getAttribute("aria-expanded") === "true") e.preventDefault();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{!puoModificare ? tr("Pacchetto") : draft.id ? tr("Modifica pacchetto") : tr("Nuovo pacchetto")}</DialogTitle>
             <DialogDescription>
@@ -851,8 +913,8 @@ export default function SettingsBundle() {
           {/* In sola lettura il fieldset spegne ogni campo e ogni pulsante che contiene. */}
           <fieldset disabled={!puoModificare} className="m-0 min-w-0 space-y-4 border-0 p-0">
             {/* Dati del pacchetto */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-12">
+              <div className="col-span-2 md:col-span-6">
                 <Label htmlFor="pacchetto-nome" className="mb-1 block">{tr("Nome")} <span aria-hidden="true">*</span></Label>
                 <Input
                   id="pacchetto-nome"
@@ -862,16 +924,7 @@ export default function SettingsBundle() {
                   placeholder={tr("Es. Bilocale standard — sostituzione 3 finestre + 1 portafinestra")}
                 />
               </div>
-              <div className="col-span-2">
-                <Label htmlFor="pacchetto-descrizione" className="mb-1 block">{tr("Descrizione")}</Label>
-                <Textarea
-                  id="pacchetto-descrizione"
-                  value={draft.descrizione}
-                  onChange={(e) => setDraft((d) => ({ ...d, descrizione: e.target.value }))}
-                  rows={2}
-                />
-              </div>
-              <div>
+              <div className="md:col-span-3">
                 <Label htmlFor="pacchetto-tipo-lavoro" className="mb-1 block">{tr("Tipo di lavoro")}</Label>
                 <Select
                   value={draft.tipo_lavoro ?? ""}
@@ -889,7 +942,7 @@ export default function SettingsBundle() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
+              <div className="md:col-span-3">
                 <Label htmlFor="pacchetto-sconto" className="mb-1 block">{tr("Sconto del pacchetto (%)")}</Label>
                 <Input
                   id="pacchetto-sconto"
@@ -903,6 +956,65 @@ export default function SettingsBundle() {
                   }
                 />
               </div>
+              <div className="col-span-2 md:col-span-12">
+                <Label htmlFor="pacchetto-descrizione" className="mb-1 block">{tr("Descrizione")}</Label>
+                <Textarea
+                  id="pacchetto-descrizione"
+                  value={draft.descrizione}
+                  onChange={(e) => setDraft((d) => ({ ...d, descrizione: e.target.value }))}
+                  rows={2}
+                  placeholder={tr("Facoltativa: cosa comprende, per chi lo sceglie nel preventivo")}
+                />
+              </div>
+            </div>
+
+            {/* Voci */}
+            <div className="border-t pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-semibold">{tr("Voci del pacchetto")}</h3>
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="pacchetto-aggiungi-voce">
+                  <span id="pacchetto-aggiungi-voce" className="text-sm text-muted-foreground">{tr("Aggiungi:")}</span>
+                  {daListino && puoModificare && <Button type="button" size="sm"
+                    disabled={draft.voci.some(v => v.family_id === daListino.id)}
+                    onClick={() => addVoce("family", daListino.id)}>
+                    <span className="max-w-60 truncate">{draft.voci.some(v => v.family_id === daListino.id) ? "Già incluso" : "Aggiungi"} · {daListino.nome}</span>
+                  </Button>}
+                  <Button type="button" size="sm" variant="outline" onClick={() => addVoce("family")}>
+                    <Home className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.family.nome)}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => addVoce("product")}>
+                    <Box className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.product.nome)}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => addVoce("tariff")}>
+                    <Wrench className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.tariff.nome)}
+                  </Button>
+                </div>
+              </div>
+
+              {draft.voci.length === 0 ? (
+                <div className="text-sm text-muted-foreground text-center py-6 border rounded-md">
+                  {tr("Nessuna voce. Aggiungi un prodotto del listino, un articolo o una voce di manodopera e servizi.")}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {draft.voci.map((v, idx) => (
+                    <VoceRow
+                      key={v._key}
+                      index={idx}
+                      voce={v}
+                      families={families}
+                      articoli={articoli}
+                      tariffe={tariffe}
+                      prezzo={prezzoDiListino(v, articoli, tariffe)}
+                      onUpdate={(patch) => updateVoce(v._key, patch)}
+                      onRemove={() => removeVoce(v._key)}
+                      uploadingImage={uploadingVoceKey === v._key}
+                      onUploadImage={(f) => handleVoceImageUpload(v._key, f)}
+                    />
+                  ))}
+                  <RiepilogoPacchetto valore={valorePacchetto(draft.voci, draft.sconto_bundle_pct, articoli, tariffe)} sconto={draft.sconto_bundle_pct} />
+                </div>
+              )}
             </div>
 
             {/* Kit fotovoltaico: potenza + prezzo d'offerta (li usa il preventivatore fotovoltaico: FotovoltaicoWizard, passo del kit) */}
@@ -1013,53 +1125,6 @@ export default function SettingsBundle() {
               </div>
             )}
 
-            {/* Voci */}
-            <div className="border-t pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="font-semibold">{tr("Voci del pacchetto")}</h3>
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="pacchetto-aggiungi-voce">
-                  <span id="pacchetto-aggiungi-voce" className="text-sm text-muted-foreground">{tr("Aggiungi:")}</span>
-                  {daListino && puoModificare && <Button type="button" size="sm"
-                    disabled={draft.voci.some(v => v.family_id === daListino.id)}
-                    onClick={() => addVoce("family", daListino.id)}>
-                    <span className="max-w-60 truncate">{draft.voci.some(v => v.family_id === daListino.id) ? "Già incluso" : "Aggiungi"} · {daListino.nome}</span>
-                  </Button>}
-                  <Button type="button" size="sm" variant="outline" onClick={() => addVoce("family")}>
-                    <Home className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.family.nome)}
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => addVoce("product")}>
-                    <Box className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.product.nome)}
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => addVoce("tariff")}>
-                    <Wrench className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.tariff.nome)}
-                  </Button>
-                </div>
-              </div>
-
-              {draft.voci.length === 0 ? (
-                <div className="text-sm text-muted-foreground text-center py-6 border rounded-md">
-                  {tr("Nessuna voce. Aggiungi un prodotto del listino, un articolo o una voce di manodopera e servizi.")}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {draft.voci.map((v, idx) => (
-                    <VoceRow
-                      key={v._key}
-                      index={idx}
-                      voce={v}
-                      families={families}
-                      articoli={articoli}
-                      tariffe={tariffe}
-                      onUpdate={(patch) => updateVoce(v._key, patch)}
-                      onRemove={() => removeVoce(v._key)}
-                      uploadingImage={uploadingVoceKey === v._key}
-                      onUploadImage={(f) => handleVoceImageUpload(v._key, f)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
             <div className="flex items-center gap-2">
               <Switch
                 checked={draft.attivo}
@@ -1071,7 +1136,7 @@ export default function SettingsBundle() {
           </fieldset>
 
           {/* Il pulsante di salvataggio resta in vista anche con molte voci; se è spento dice perché. */}
-          <div className="sticky bottom-0 z-10 space-y-2 border-t bg-background pt-3">
+          <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 space-y-2 sm:-bottom-6 border-t bg-background px-4 pb-4 pt-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
             {puoModificare && motivoNonSalvabile && (
               <p id="pacchetto-motivo" className="text-xs text-muted-foreground">{motivoNonSalvabile}</p>
             )}
@@ -1111,24 +1176,62 @@ export default function SettingsBundle() {
   );
 }
 
+// ─── Riepilogo ───────────────────────────────────────────────────────────────
+
+/** Sotto le voci: quanto vale il pacchetto a listino, con lo sconto, e cosa resta fuori dal conto. */
+function RiepilogoPacchetto({ valore, sconto }: { valore: ReturnType<typeof valorePacchetto>; sconto: number }) {
+  const tr = useT();
+  return (
+    <div className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1 rounded-md bg-muted/40 px-3 py-2 text-sm" aria-live="polite">
+      {valore.senzaPrezzo > 0 && (
+        <span className="mr-auto text-xs text-muted-foreground">
+          {valore.senzaPrezzo === 1
+            ? tr("1 voce senza prezzo di listino (su misura o da completare): non è nel totale.")
+            : tr("{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.", { n: valore.senzaPrezzo })}
+        </span>
+      )}
+      {sconto > 0 && (
+        <span className="text-muted-foreground">
+          {tr("Listino")} <span className="tabular-nums">{euroOfferta(valore.lordo)}</span> · {tr("sconto")} {sconto}%
+        </span>
+      )}
+      <span>
+        {tr("Totale pacchetto")} <span className="text-base font-semibold tabular-nums">{euroOfferta(valore.netto)}</span>{" "}
+        <span className="text-xs text-muted-foreground">{tr("+ IVA")}</span>
+      </span>
+    </div>
+  );
+}
+
 // ─── VoceRow ─────────────────────────────────────────────────────────────────
+
+/** Il prezzo di listino di una voce (null per i prodotti su misura: si prezzano nel preventivo, con le misure). */
+export interface PrezzoVoce { prezzo: number | null; unita: string | null }
 
 interface VoceRowProps {
   index: number;
   voce: DraftVoce;
   families: ReturnType<typeof useFamilies>["families"];
-  articoli: Array<{ id: string; name: string; unit_of_measure: string | null; immagine_url?: string | null }>;
-  tariffe: Array<{ id: string; nome: string; unita: string | null }>;
+  articoli: Array<{ id: string; name: string; unit_of_measure: string | null; immagine_url?: string | null; prezzo_vendita?: number | null; unit_price?: number | null }>;
+  tariffe: Array<{ id: string; nome: string; unita: string | null; prezzo_vendita?: number | null }>;
+  prezzo: PrezzoVoce;
   onUpdate: (patch: Partial<DraftVoce>) => void;
   onRemove: () => void;
   uploadingImage: boolean;
   onUploadImage: (file: File) => void;
 }
 
-function VoceRow({ index, voce, families, articoli, tariffe, onUpdate, onRemove, uploadingImage, onUploadImage }: VoceRowProps) {
+const ICONA_VOCE = { family: Home, product: Box, tariff: Wrench } as const;
+
+/**
+ * Una voce del pacchetto su una riga: cosa (con ricerca), quantità, prezzo di listino e totale della riga.
+ * Sotto, piccoli: il vano, la foto e (per i prodotti su misura) misure e scelte di partenza.
+ */
+function VoceRow({ index, voce, families, articoli, tariffe, prezzo, onUpdate, onRemove, uploadingImage, onUploadImage }: VoceRowProps) {
   const tr = useT();
   const uid = useId();
   const tipo = TIPI_VOCE[voce.type];
+  const Icona = ICONA_VOCE[voce.type];
   const selectedFamily = families.find((f) => f.id === voce.family_id) ?? null;
   // La foto caricata sulla riga e' un'eccezione: se manca si usa quella del
   // prodotto di listino collegato, cosi' la si carica una volta sola nel
@@ -1149,79 +1252,40 @@ function VoceRow({ index, voce, families, articoli, tariffe, onUpdate, onRemove,
         ? tr("Usa un'altra foto")
         : tr("Carica foto prodotto");
 
+  const opzioni = useMemo(() => {
+    const dettaglio = (p: number | null | undefined, u: string | null | undefined) =>
+      p != null && Number(p) > 0 ? `${euroOfferta(Number(p))}${u ? ` / ${u}` : ""}` : null;
+    if (voce.type === "family") return families.map((f) => ({ id: f.id, nome: f.nome }));
+    if (voce.type === "product") return articoli.map((a) => ({ id: a.id, nome: a.name, dettaglio: dettaglio(a.prezzo_vendita ?? a.unit_price, a.unit_of_measure) }));
+    return tariffe.map((t) => ({ id: t.id, nome: t.nome, dettaglio: dettaglio(t.prezzo_vendita, t.unita) }));
+  }, [voce.type, families, articoli, tariffe]);
+  const valore = voce.type === "family" ? voce.family_id : voce.type === "product" ? voce.prodotto_id : voce.tariffa_id;
+  const scegli = (id: string) =>
+    onUpdate(voce.type === "family" ? { family_id: id, axis_selections: {} } : voce.type === "product" ? { prodotto_id: id } : { tariffa_id: id });
+  const totaleRiga = prezzo.prezzo != null ? prezzo.prezzo * (voce.quantita || 0) : null;
+
   return (
     // Il gruppo dà il numero della voce ai campi: «Quantità» ripetuto per ogni riga si legge «Voce 2: …, Quantità».
-    <div role="group" aria-label={tr("Voce {index}: {nome}", { index: index + 1, nome: tr(tipo.nome) })} className="border rounded-md p-3 bg-muted/30 space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary">#{index + 1}</Badge>
-          <Badge variant="outline">{tr(tipo.nome)}</Badge>
-        </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          onClick={onRemove}
-          title={tr("Elimina la voce")}
-          aria-label={tr("Elimina la voce {index}", { index: index + 1 })}
-        >
-          <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-12 gap-2">
-        {/* Selezione item */}
+    <div role="group" aria-label={tr("Voce {index}: {nome}", { index: index + 1, nome: tr(tipo.nome) })} className="rounded-md border bg-card px-3 py-2">
+      <div className="grid grid-cols-12 items-end gap-2">
         <div className="col-span-12 md:col-span-6">
-          <Label htmlFor={`${uid}-voce`} className="text-xs mb-1 block">{tr(tipo.nome)}</Label>
-          {voce.type === "family" && (
-            <Select
-              value={voce.family_id ?? ""}
-              onValueChange={(v) => onUpdate({ family_id: v || null, axis_selections: {} })}
-            >
-              <SelectTrigger id={`${uid}-voce`}>
-                <SelectValue placeholder={tr(tipo.scegli)} />
-              </SelectTrigger>
-              <SelectContent>
-                {families.map((f) => (
-                  <SelectItem key={f.id} value={f.id}>{f.nome}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {voce.type === "product" && (
-            <Select
-              value={voce.prodotto_id ?? ""}
-              onValueChange={(v) => onUpdate({ prodotto_id: v || null })}
-            >
-              <SelectTrigger id={`${uid}-voce`}>
-                <SelectValue placeholder={tr(tipo.scegli)} />
-              </SelectTrigger>
-              <SelectContent>
-                {articoli.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {voce.type === "tariff" && (
-            <Select
-              value={voce.tariffa_id ?? ""}
-              onValueChange={(v) => onUpdate({ tariffa_id: v || null })}
-            >
-              <SelectTrigger id={`${uid}-voce`}>
-                <SelectValue placeholder={tr(tipo.scegli)} />
-              </SelectTrigger>
-              <SelectContent>
-                {tariffe.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>{t.nome}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="tabular-nums" aria-hidden="true">#{index + 1}</span>
+            <Icona className="h-3.5 w-3.5" aria-hidden="true" />
+            <Label htmlFor={`${uid}-voce`} className="text-xs font-normal text-muted-foreground">{tr(tipo.nome)}</Label>
+          </div>
+          <SceltaVoce
+            id={`${uid}-voce`}
+            value={valore}
+            onChange={scegli}
+            opzioni={opzioni}
+            placeholder={tr(tipo.scegli)}
+            etichettaElenco={tr(tipo.nome)}
+            className="h-9"
+          />
         </div>
-
-        <div className="col-span-6 md:col-span-3">
-          <Label htmlFor={`${uid}-quantita`} className="text-xs mb-1 block">{tr("Quantità")}</Label>
+        <div className="col-span-3 md:col-span-2">
+          <Label htmlFor={`${uid}-quantita`} className="mb-1 block text-xs text-muted-foreground">{tr("Quantità")}</Label>
           <Input
             id={`${uid}-quantita`}
             type="number"
@@ -1229,93 +1293,107 @@ function VoceRow({ index, voce, families, articoli, tariffe, onUpdate, onRemove,
             step={0.5}
             value={voce.quantita}
             onChange={(e) => onUpdate({ quantita: Number(e.target.value) || 1 })}
+            className="h-9 tabular-nums"
           />
         </div>
+        <div className="col-span-4 md:col-span-2">
+          <p className="mb-1 text-xs text-muted-foreground">{tr("Prezzo di listino")}</p>
+          <p className="flex h-9 items-center whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+            {prezzo.prezzo != null ? `${euroOfferta(prezzo.prezzo)}${prezzo.unita ? ` / ${prezzo.unita}` : ""}` : voce.type === "family" ? tr("Su misura") : "—"}
+          </p>
+        </div>
+        <div className="col-span-4 md:col-span-1 text-right">
+          <p className="mb-1 text-xs text-muted-foreground">{tr("Totale")}</p>
+          <p className="flex h-9 items-center justify-end whitespace-nowrap text-sm font-semibold tabular-nums">
+            {totaleRiga != null ? euroOfferta(totaleRiga) : "—"}
+          </p>
+        </div>
+        <div className="col-span-1 flex justify-end">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9"
+            onClick={onRemove}
+            title={tr("Elimina la voce")}
+            aria-label={tr("Elimina la voce {index}", { index: index + 1 })}
+          >
+            <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
 
-        <div className="col-span-6 md:col-span-3">
-          <Label htmlFor={`${uid}-vano`} className="text-xs mb-1 block">{tr("Vano (facoltativo)")}</Label>
+      {/* Sotto, piccoli: vano, misure e scelte di partenza, foto. */}
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <div className="w-40">
+          <Label htmlFor={`${uid}-vano`} className="mb-1 block text-xs text-muted-foreground">{tr("Vano (facoltativo)")}</Label>
           <Input
             id={`${uid}-vano`}
             value={voce.vano_label}
             onChange={(e) => onUpdate({ vano_label: e.target.value })}
             placeholder={tr("Es. Cucina")}
+            className="h-8 text-sm"
           />
         </div>
 
         {/* Misure di partenza solo per i prodotti del listino */}
         {voce.type === "family" && (
           <>
-            <div className="col-span-6 md:col-span-3">
-              <Label htmlFor={`${uid}-larghezza`} className="text-xs mb-1 block">{tr("Larghezza di partenza (mm)")}</Label>
+            <div className="w-36">
+              <Label htmlFor={`${uid}-larghezza`} className="mb-1 block text-xs text-muted-foreground">{tr("Larghezza di partenza (mm)")}</Label>
               <Input
                 id={`${uid}-larghezza`}
                 type="number"
                 min={0}
                 value={voce.larghezza_mm ?? ""}
-                onChange={(e) =>
-                  onUpdate({
-                    larghezza_mm: e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
+                onChange={(e) => onUpdate({ larghezza_mm: e.target.value === "" ? null : Number(e.target.value) })}
+                className="h-8 text-sm"
               />
             </div>
-            <div className="col-span-6 md:col-span-3">
-              <Label htmlFor={`${uid}-altezza`} className="text-xs mb-1 block">{tr("Altezza di partenza (mm)")}</Label>
+            <div className="w-36">
+              <Label htmlFor={`${uid}-altezza`} className="mb-1 block text-xs text-muted-foreground">{tr("Altezza di partenza (mm)")}</Label>
               <Input
                 id={`${uid}-altezza`}
                 type="number"
                 min={0}
                 value={voce.altezza_mm ?? ""}
-                onChange={(e) =>
-                  onUpdate({
-                    altezza_mm: e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
+                onChange={(e) => onUpdate({ altezza_mm: e.target.value === "" ? null : Number(e.target.value) })}
+                className="h-8 text-sm"
               />
             </div>
           </>
         )}
 
         {/* Scelte (colore, apertura…) solo per il prodotto del listino selezionato */}
-        {voce.type === "family" && selectedFamily && selectedFamily.axes.length > 0 && (
-          <div className="col-span-12 grid grid-cols-2 md:grid-cols-3 gap-2">
-            {selectedFamily.axes.map((axis) => (
-              <div key={axis.id}>
-                <Label htmlFor={`${uid}-asse-${axis.codice}`} className="text-xs mb-1 block">{axis.nome}</Label>
-                <Select
-                  value={voce.axis_selections[axis.codice] ?? ""}
-                  onValueChange={(val) =>
-                    onUpdate({
-                      axis_selections: { ...voce.axis_selections, [axis.codice]: val },
-                    })
-                  }
-                >
-                  <SelectTrigger id={`${uid}-asse-${axis.codice}`}>
-                    <SelectValue placeholder={tr("Facoltativo")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {axis.values.map((val) => (
-                      <SelectItem key={val.id} value={val.valore}>
-                        {val.label || val.valore}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ))}
+        {voce.type === "family" && selectedFamily && selectedFamily.axes.length > 0 && selectedFamily.axes.map((axis) => (
+          <div key={axis.id} className="w-40">
+            <Label htmlFor={`${uid}-asse-${axis.codice}`} className="mb-1 block text-xs text-muted-foreground">{axis.nome}</Label>
+            <Select
+              value={voce.axis_selections[axis.codice] ?? ""}
+              onValueChange={(val) => onUpdate({ axis_selections: { ...voce.axis_selections, [axis.codice]: val } })}
+            >
+              <SelectTrigger id={`${uid}-asse-${axis.codice}`} className="h-8 text-sm">
+                <SelectValue placeholder={tr("Facoltativo")} />
+              </SelectTrigger>
+              <SelectContent>
+                {axis.values.map((val) => (
+                  <SelectItem key={val.id} value={val.valore}>{val.label || val.valore}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )}
+        ))}
 
         {/* Foto della voce (nel PDF del preventivo fotovoltaico, fra i «Componenti inclusi») */}
-        <div className="col-span-12 flex flex-wrap items-center gap-3 border-t pt-3">
+        <div className="ml-auto flex items-center gap-2">
           {fotoMostrata ? (
             <img
               src={fotoMostrata}
               alt={tr("Foto della voce {index}", { index: index + 1 })}
-              className="h-12 w-16 rounded object-cover border border-slate-200"
+              className="h-8 w-11 rounded border border-slate-200 object-cover"
             />
           ) : (
-            <div className="h-12 w-16 rounded border border-dashed border-slate-300 bg-muted" aria-hidden="true" />
+            <div className="h-8 w-11 rounded border border-dashed border-slate-300 bg-muted" aria-hidden="true" />
           )}
           <input
             ref={imgInputRef}
@@ -1330,10 +1408,12 @@ function VoceRow({ index, voce, families, articoli, tariffe, onUpdate, onRemove,
           />
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
+            className="h-8 px-2 text-xs"
             disabled={uploadingImage}
             onClick={() => imgInputRef.current?.click()}
+            title={voce.immagine_url ? tr("Foto scelta per questa voce") : fotoDalListino ? tr("Foto presa dal listino") : tr("Nessuna foto")}
             aria-label={tr("{testoPulsanteFoto} (voce {index})", { testoPulsanteFoto: String(testoPulsanteFoto ?? ""), index: index + 1 })}
           >
             {testoPulsanteFoto}
@@ -1343,20 +1423,13 @@ function VoceRow({ index, voce, families, articoli, tariffe, onUpdate, onRemove,
               type="button"
               variant="ghost"
               size="sm"
-              className="text-destructive"
+              className="h-8 px-2 text-xs text-destructive"
               onClick={() => onUpdate({ immagine_url: null })}
               aria-label={tr("Rimuovi la foto della voce {index}", { index: index + 1 })}
             >
               {tr("Rimuovi")}
             </Button>
           )}
-          <span className="basis-full text-xs text-muted-foreground sm:ml-auto sm:basis-auto">
-            {voce.immagine_url
-              ? tr("Foto scelta per questa voce")
-              : fotoDalListino
-                ? tr("Foto presa dal listino")
-                : tr("Nessuna foto")}
-          </span>
         </div>
       </div>
     </div>

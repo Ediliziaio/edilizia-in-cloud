@@ -75752,5 +75752,14 @@ const dizionario: Dizionario = {
   "intervento disattivato": "ndërhyrje e çaktivizuar",
   "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Llojet e punëve që bën në impiante: i zgjedh kur vendos një çmim.",
   "Nessun intervento.": "Asnjë ndërhyrje.",
+  "Valore a listino": "Vlera sipas listës",
+  "{n} voci su misura o senza prezzo non sono nel totale": "{n} zëra me porosi ose pa çmim nuk janë në total",
+  "Facoltativa: cosa comprende, per chi lo sceglie nel preventivo": "Opsionale: çfarë përfshin, për atë që e zgjedh në ofertë",
+  "1 voce senza prezzo di listino (su misura o da completare): non è nel totale.": "1 zë pa çmim liste (me porosi ose për t'u plotësuar): nuk është në total.",
+  "{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.": "{n} zëra pa çmim liste (me porosi ose për t'u plotësuar): nuk janë në total.",
+  "sconto": "zbritje",
+  "Totale pacchetto": "Totali i paketës",
+  "+ IVA": "+ TVSH",
+  "Altre {n}: scrivi per restringere.": "Edhe {n}: shkruaj për të ngushtuar.",
 };
 export default dizionario;

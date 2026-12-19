@@ -75475,5 +75475,14 @@ const dizionario: Dizionario = {
   "intervento disattivato": "intervention désactivée",
   "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Les types de travaux que tu fais sur les installations : tu les choisis en fixant un prix.",
   "Nessun intervento.": "Aucune intervention.",
+  "Valore a listino": "Valeur au tarif",
+  "{n} voci su misura o senza prezzo non sono nel totale": "{n} lignes sur mesure ou sans prix ne sont pas dans le total",
+  "Facoltativa: cosa comprende, per chi lo sceglie nel preventivo": "Facultatif : ce qu'il comprend, pour qui le choisit dans le devis",
+  "1 voce senza prezzo di listino (su misura o da completare): non è nel totale.": "1 ligne sans prix au tarif (sur mesure ou à compléter) : pas dans le total.",
+  "{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.": "{n} lignes sans prix au tarif (sur mesure ou à compléter) : pas dans le total.",
+  "sconto": "remise",
+  "Totale pacchetto": "Total du pack",
+  "+ IVA": "+ TVA",
+  "Altre {n}: scrivi per restringere.": "{n} de plus : tapez pour affiner.",
 };
 export default dizionario;

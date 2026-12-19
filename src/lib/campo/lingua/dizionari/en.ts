@@ -75475,5 +75475,14 @@ const dizionario: Dizionario = {
   "intervento disattivato": "job deactivated",
   "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "The kinds of work you do on systems: you pick them when you set a price.",
   "Nessun intervento.": "No jobs.",
+  "Valore a listino": "List value",
+  "{n} voci su misura o senza prezzo non sono nel totale": "{n} made-to-measure or unpriced items are not in the total",
+  "Facoltativa: cosa comprende, per chi lo sceglie nel preventivo": "Optional: what it includes, for whoever picks it in the quote",
+  "1 voce senza prezzo di listino (su misura o da completare): non è nel totale.": "1 item without a list price (made to measure or incomplete): not in the total.",
+  "{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.": "{n} items without a list price (made to measure or incomplete): not in the total.",
+  "sconto": "discount",
+  "Totale pacchetto": "Package total",
+  "+ IVA": "+ VAT",
+  "Altre {n}: scrivi per restringere.": "{n} more: type to narrow down.",
 };
 export default dizionario;

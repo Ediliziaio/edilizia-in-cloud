@@ -75772,5 +75772,14 @@ const dizionario: Dizionario = {
   "intervento disattivato": "intervenție dezactivată",
   "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Tipurile de lucrări pe care le faci pe instalații: le alegi când pui un preț.",
   "Nessun intervento.": "Nicio intervenție.",
+  "Valore a listino": "Valoare de listă",
+  "{n} voci su misura o senza prezzo non sono nel totale": "{n} articole la comandă sau fără preț nu sunt în total",
+  "Facoltativa: cosa comprende, per chi lo sceglie nel preventivo": "Opțional: ce cuprinde, pentru cine îl alege în ofertă",
+  "1 voce senza prezzo di listino (su misura o da completare): non è nel totale.": "1 articol fără preț de listă (la comandă sau de completat): nu e în total.",
+  "{n} voci senza prezzo di listino (su misura o da completare): non sono nel totale.": "{n} articole fără preț de listă (la comandă sau de completat): nu sunt în total.",
+  "sconto": "reducere",
+  "Totale pacchetto": "Total pachet",
+  "+ IVA": "+ TVA",
+  "Altre {n}: scrivi per restringere.": "Încă {n}: scrie ca să restrângi.",
 };
 export default dizionario;

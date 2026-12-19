@@ -2354,6 +2354,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/settings/SettingsBilling.tsx",
     "src/pages/azienda/settings/SettingsBranding.tsx",
     "src/pages/azienda/settings/SettingsBundle.tsx",
+    "src/components/listino/SceltaVoce.tsx",
     "src/pages/azienda/settings/SettingsCartelleDocumenti.tsx",
     "src/pages/azienda/settings/SettingsCassaInCloud.tsx",
     "src/pages/azienda/settings/SettingsCatalog.tsx",
