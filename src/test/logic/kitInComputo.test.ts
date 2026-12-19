@@ -3,7 +3,7 @@ import { kitInComputo } from "@/lib/listino/kitInComputo";
 import type { Bundle } from "@/hooks/useBundles";
 
 type Voce = NonNullable<Bundle["voci"]>[number];
-const base = { id: "v", bundle_id: "b", prodotto_id: null, tariffa_id: null, family_id: null, axis_selections: {}, larghezza_mm_default: null, altezza_mm_default: null, vano_label: null, immagine_url: null } as const;
+const base: Omit<Voce, "quantita" | "sort_order"> = { id: "v", bundle_id: "b", prodotto_id: null, tariffa_id: null, family_id: null, axis_selections: {}, larghezza_mm_default: null, altezza_mm_default: null, vano_label: null, immagine_url: null };
 const voce = (p: Partial<Voce>, sort_order: number): Voce => ({ ...base, quantita: 1, sort_order, ...p }) as Voce;
 
 describe("Kit nel computo", () => {

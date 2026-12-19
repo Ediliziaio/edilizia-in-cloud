@@ -3,7 +3,8 @@ import { valorePacchetto } from "@/pages/azienda/settings/SettingsBundle";
 
 const articoli = [{ id: "a1", prezzo_vendita: 10, unit_price: 8, unit_of_measure: "pz" }];
 const tariffe = [{ id: "t1", prezzo_vendita: 32.2, unita: "mq" }, { id: "t0", prezzo_vendita: 0, unita: "h" }];
-const voce = (v: Partial<{ family_id: string; prodotto_id: string; tariffa_id: string }>, quantita = 1) =>
+type VocePacchetto = { family_id: string | null; prodotto_id: string | null; tariffa_id: string | null; quantita: number };
+const voce = (v: Partial<{ family_id: string; prodotto_id: string; tariffa_id: string }>, quantita = 1): VocePacchetto =>
   ({ family_id: null, prodotto_id: null, tariffa_id: null, ...v, quantita });
 
 describe("Kit e pacchetti: il valore a listino", () => {

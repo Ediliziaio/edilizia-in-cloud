@@ -10,7 +10,7 @@ const caldaia = { id: "i1", company_id: "c", nome: "Caldaia a gas", icona: "🔥
 const ordinaria = { id: "t1", company_id: "c", nome: "Manutenzione ordinaria", categoria: "manutenzione_ordinaria" as const, durata_stimata_h: 1, attivo: true };
 const prezzo = {
   id: "p1", company_id: "c", tipo_impianto_id: "i1", tipo_intervento_id: "t1", prezzo_base: 120, iva_percentuale: 22,
-  unita: "intervento", attivo: true, note: null, valido_dal: null, valido_al: null,
+  unita: "intervento", attivo: true, note: null as string | null, valido_dal: null as string | null, valido_al: null as string | null,
 };
 const dati = { tipiImpianto: [caldaia], tipiIntervento: [ordinaria], listino: [prezzo] };
 const admin = { puoCreareTipi: true };
