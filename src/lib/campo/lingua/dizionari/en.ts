@@ -75484,5 +75484,7 @@ const dizionario: Dizionario = {
   "Totale pacchetto": "Package total",
   "+ IVA": "+ VAT",
   "Altre {n}: scrivi per restringere.": "{n} more: type to narrow down.",
+  "È un kit fotovoltaico": "It's a solar PV kit",
+  "(potenza, prezzo d'offerta, copertina)": "(power, offer price, cover)",
 };
 export default dizionario;

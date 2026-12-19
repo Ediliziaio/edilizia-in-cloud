@@ -75484,5 +75484,7 @@ const dizionario: Dizionario = {
   "Totale pacchetto": "Paketsumme",
   "+ IVA": "+ MwSt.",
   "Altre {n}: scrivi per restringere.": "{n} weitere: tippen zum Eingrenzen.",
+  "È un kit fotovoltaico": "Es ist ein Photovoltaik-Kit",
+  "(potenza, prezzo d'offerta, copertina)": "(Leistung, Angebotspreis, Titelbild)",
 };
 export default dizionario;

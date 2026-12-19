@@ -75761,5 +75761,7 @@ const dizionario: Dizionario = {
   "Totale pacchetto": "Totali i paketës",
   "+ IVA": "+ TVSH",
   "Altre {n}: scrivi per restringere.": "Edhe {n}: shkruaj për të ngushtuar.",
+  "È un kit fotovoltaico": "Është një kit fotovoltaik",
+  "(potenza, prezzo d'offerta, copertina)": "(fuqia, çmimi i ofertës, kopertina)",
 };
 export default dizionario;

@@ -75484,5 +75484,7 @@ const dizionario: Dizionario = {
   "Totale pacchetto": "إجمالي الباقة",
   "+ IVA": "+ الضريبة",
   "Altre {n}: scrivi per restringere.": "{n} كمان: اكتب عشان تضيّق البحث.",
+  "È un kit fotovoltaico": "دي باقة طاقة شمسية",
+  "(potenza, prezzo d'offerta, copertina)": "(القدرة، سعر العرض، صورة الغلاف)",
 };
 export default dizionario;

@@ -452,13 +452,23 @@ export default function SettingsBundle() {
     return { totali: bundles.length, attivi, disattivi: bundles.length - attivi };
   }, [bundles]);
 
+  // Il blocco del kit fotovoltaico si apre solo per un kit fotovoltaico: chi fa anche altro (bagni,
+  // infissi) non deve trovarsi potenza e accumulo in ogni pacchetto. Aperto da sé se il kit ha già
+  // potenza, prezzo o copertina, e sempre per chi fa solo fotovoltaico.
+  const [kitFv, setKitFv] = useState(false);
+  const eKitFv = (d: DraftBundle) => vertical === "fotovoltaico" || d.fv_kwp != null || d.prezzo_offerta != null || !!d.cover_image_url;
+
   const openNew = () => {
-    setDraft(emptyDraft());
+    const d = emptyDraft();
+    setDraft(d);
+    setKitFv(eKitFv(d));
     setDialogOpen(true);
   };
 
   const openEdit = (b: Bundle) => {
-    setDraft(bundleToDraft(b));
+    const d = bundleToDraft(b);
+    setDraft(d);
+    setKitFv(eKitFv(d));
     setDialogOpen(true);
   };
 
@@ -470,6 +480,7 @@ export default function SettingsBundle() {
       nome: `${d.nome} (copia)`,
       voci: d.voci.map((v) => ({ ...v, _key: newKey() })),
     });
+    setKitFv(eKitFv(d));
     setDialogOpen(true);
   };
 
@@ -510,6 +521,9 @@ export default function SettingsBundle() {
   };
 
   const isFvVertical = vertical === "fotovoltaico" || fvModuloAttivo;
+  // Potenza e prezzo d'offerta nell'elenco solo se c'è almeno un kit fotovoltaico: un elenco di bagni
+  // e infissi non porta due colonne vuote.
+  const colonneFv = isFvVertical && (vertical === "fotovoltaico" || bundles.some((b) => b.fv_kwp != null || b.prezzo_offerta != null));
   // Perché «Crea pacchetto» / «Salva modifiche» è spento (null = si può salvare). Le regole sono quelle di sempre;
   // in più si dice quale manca, invece di lasciare un pulsante spento senza una parola.
   const motivoNonSalvabile = useMemo((): string | null => {
@@ -776,13 +790,13 @@ export default function SettingsBundle() {
             </div>
           ) : (
             // La tabella scorre di lato dentro il suo contenitore (Table): a 375 px le colonne non si schiacciano.
-            <Table aria-label={tr("Elenco dei pacchetti")} className={isFvVertical ? "min-w-[860px]" : "min-w-[700px]"}>
+            <Table aria-label={tr("Elenco dei pacchetti")} className={colonneFv ? "min-w-[860px]" : "min-w-[700px]"}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{tr("Nome")}</TableHead>
                   <TableHead>{tr("Tipo di lavoro")}</TableHead>
                   <TableHead>{tr("Voci")}</TableHead>
-                  {isFvVertical && (
+                  {colonneFv && (
                     <>
                       <IntestazioneOrdinabile etichetta={tr("Potenza")} chiave="potenza" ordine={ordine} onOrdina={cambiaOrdine} />
                       <IntestazioneOrdinabile etichetta={tr("Prezzo offerta")} chiave="prezzo" ordine={ordine} onOrdina={cambiaOrdine} />
@@ -812,7 +826,7 @@ export default function SettingsBundle() {
                       )}
                     </TableCell>
                     <TableCell>{b.voci == null ? "—" : b.voci.length || <span className="text-amber-700">{tr("Nessuna voce")}</span>}</TableCell>
-                    {isFvVertical && (
+                    {colonneFv && (
                       <>
                         <TableCell className="whitespace-nowrap tabular-nums">
                           {b.fv_kwp != null ? `${Number(b.fv_kwp).toLocaleString(intlCampo())} kWp` : "—"}
@@ -1021,8 +1035,25 @@ export default function SettingsBundle() {
             </div>
 
             {/* Kit fotovoltaico: potenza + prezzo d'offerta (li usa il preventivatore fotovoltaico: FotovoltaicoWizard, passo del kit) */}
-            {isFvVertical && (
-              <div className="border-t pt-4">
+            {isFvVertical && vertical !== "fotovoltaico" && (
+              <div className="flex items-center gap-2 border-t pt-4">
+                <Switch
+                  id="pacchetto-kit-fv"
+                  checked={kitFv}
+                  onCheckedChange={(on) => {
+                    setKitFv(on);
+                    // Spento: potenza, prezzo e copertina non restano nascosti dentro il pacchetto.
+                    if (!on) setDraft((d) => ({ ...d, fv_kwp: null, fv_accumulo_kwh: null, prezzo_offerta: null, cover_image_url: null }));
+                  }}
+                />
+                <Label htmlFor="pacchetto-kit-fv" className="cursor-pointer">
+                  {tr("È un kit fotovoltaico")}
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">{tr("(potenza, prezzo d'offerta, copertina)")}</span>
+                </Label>
+              </div>
+            )}
+            {isFvVertical && kitFv && (
+              <div className={cn(vertical === "fotovoltaico" ? "border-t pt-4" : "pt-0")}>
                 <h3 className="font-semibold mb-1">{tr("Kit fotovoltaico")}</h3>
                 <p className="text-xs text-muted-foreground mb-3">
                   {tr("Taglia e prezzo d'offerta del kit: il preventivatore fotovoltaico li usa quando scegli questo kit. Le voci qui sotto sono facoltative: se le aggiungi, compaiono fra i «Componenti inclusi» nel PDF.")}

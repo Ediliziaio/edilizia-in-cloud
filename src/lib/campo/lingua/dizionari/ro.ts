@@ -75781,5 +75781,7 @@ const dizionario: Dizionario = {
   "Totale pacchetto": "Total pachet",
   "+ IVA": "+ TVA",
   "Altre {n}: scrivi per restringere.": "Încă {n}: scrie ca să restrângi.",
+  "È un kit fotovoltaico": "Este un kit fotovoltaic",
+  "(potenza, prezzo d'offerta, copertina)": "(putere, preț de ofertă, copertă)",
 };
 export default dizionario;
