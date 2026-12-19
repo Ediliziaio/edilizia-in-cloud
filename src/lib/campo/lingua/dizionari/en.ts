@@ -55173,6 +55173,8 @@ const dizionario: Dizionario = {
   "Misura verificata (cm)": "Measurement checked (cm)",
   "Nota di verifica: {descrizione}": "Check note: {descrizione}",
   "Cosa hai verificato o corretto?": "What did you check or correct?",
+  "Altezza del rivestimento (cm)": "Coating height (cm)",
+  "Rivestimento H cm": "Coating H cm",
   "Uguale al foglio": "Same as the sheet",
   "Misurato in cantiere": "Measured on site",
   "Corretto sul disegno": "Corrected on the drawing",

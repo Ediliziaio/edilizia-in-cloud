@@ -55173,6 +55173,8 @@ const dizionario: Dizionario = {
   "Misura verificata (cm)": "Geprüftes Maß (cm)",
   "Nota di verifica: {descrizione}": "Prüfnotiz: {descrizione}",
   "Cosa hai verificato o corretto?": "Was hast du geprüft oder korrigiert?",
+  "Altezza del rivestimento (cm)": "Höhe der Wandfliesen (cm)",
+  "Rivestimento H cm": "Fliesen H cm",
   "Uguale al foglio": "Wie auf dem Blatt",
   "Misurato in cantiere": "Vor Ort gemessen",
   "Corretto sul disegno": "In der Zeichnung korrigiert",

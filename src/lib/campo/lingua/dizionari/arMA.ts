@@ -55173,6 +55173,8 @@ const dizionario: Dizionario = {
   "Misura verificata (cm)": "القياس المتحقق منو (سم)",
   "Nota di verifica: {descrizione}": "ملاحظة المراجعة: {descrizione}",
   "Cosa hai verificato o corretto?": "شنو اللي تحققتي منو ولا صححتي؟",
+  "Altezza del rivestimento (cm)": "علو الزليج (سم)",
+  "Rivestimento H cm": "الزليج H سم",
   "Uguale al foglio": "بحال اللي فالورقة",
   "Misurato in cantiere": "تقاس فالشانطي",
   "Corretto sul disegno": "تصلح فالرسم",

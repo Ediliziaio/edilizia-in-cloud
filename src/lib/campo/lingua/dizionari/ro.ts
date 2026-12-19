@@ -55268,6 +55268,8 @@ const dizionario: Dizionario = {
   "Misura verificata (cm)": "Măsură verificată (cm)",
   "Nota di verifica: {descrizione}": "Notă de verificare: {descrizione}",
   "Cosa hai verificato o corretto?": "Ce ai verificat sau corectat?",
+  "Altezza del rivestimento (cm)": "Înălțimea placajului (cm)",
+  "Rivestimento H cm": "Placaj H cm",
   "Uguale al foglio": "La fel ca pe foaie",
   "Misurato in cantiere": "Măsurat pe șantier",
   "Corretto sul disegno": "Corectat pe desen",

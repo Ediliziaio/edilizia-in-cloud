@@ -96,6 +96,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   const locale = locali.find(l => l.id === localeId) ?? locali[0];
   const prospetti = useMemo(() => locale ? prospettiDelLocale(locale, stato) : [], [locale, stato]);
   const [lettera, setLettera] = useState("A");
+  const [hRivNuova, setHRivNuova] = useState("");
   const p: ProspettoParete | undefined = prospetti.find(x => x.parete.lettera === lettera) ?? prospetti[0];
   const [daAggiungere, setDaAggiungere] = useState<TipoPunto | null>(null);
   const [trascina, setTrascina] = useState<{ id: string; u: number; z: number; soloU: boolean } | null>(null);
@@ -262,6 +263,12 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
           <span className="text-xs text-muted-foreground tabular-nums">
             {numero(p.parete.lunghezza)} × {numero(p.parete.altezza)} cm{p.parete.obliqua ? ` · ${t("obliqua")}` : ""}{p.altezzaRivestimento ? ` · ${t("rivestimento")} H ${numero(p.altezzaRivestimento)}` : ""}
           </span>
+          {!p.altezzaRivestimento && onRivestimento && !solaLettura && (
+            <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const n = Number(hRivNuova.replace(",", ".")); if (n > 0 && n <= p.parete.altezza) { onRivestimento(locale.id, n); setHRivNuova(""); } }}>
+              <Input aria-label={t("Altezza del rivestimento (cm)")} placeholder={t("Rivestimento H cm")} inputMode="decimal" value={hRivNuova} onChange={e => setHRivNuova(e.target.value)} className="h-8 w-32 text-xs" />
+              <Button type="submit" size="sm" variant="outline" className="h-8 text-xs" disabled={!hRivNuova.trim()}>{t("Imposta")}</Button>
+            </form>
+          )}
         </div>
 
         <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_21rem] lg:overflow-hidden">

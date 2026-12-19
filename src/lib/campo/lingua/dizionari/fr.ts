@@ -55173,6 +55173,8 @@ const dizionario: Dizionario = {
   "Misura verificata (cm)": "Mesure vérifiée (cm)",
   "Nota di verifica: {descrizione}": "Note de vérification : {descrizione}",
   "Cosa hai verificato o corretto?": "Qu’as-tu vérifié ou corrigé ?",
+  "Altezza del rivestimento (cm)": "Hauteur du revêtement (cm)",
+  "Rivestimento H cm": "Revêtement H cm",
   "Uguale al foglio": "Identique à la feuille",
   "Misurato in cantiere": "Mesuré sur le chantier",
   "Corretto sul disegno": "Corrigé sur le dessin",

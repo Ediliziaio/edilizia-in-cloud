@@ -55268,6 +55268,8 @@ const dizionario: Dizionario = {
   "Misura verificata (cm)": "Përmasë e kontrolluar (cm)",
   "Nota di verifica: {descrizione}": "Shënim kontrolli: {descrizione}",
   "Cosa hai verificato o corretto?": "Çfarë ke kontrolluar ose korrigjuar?",
+  "Altezza del rivestimento (cm)": "Lartësia e veshjes (cm)",
+  "Rivestimento H cm": "Veshja H cm",
   "Uguale al foglio": "Njësoj si në fletë",
   "Misurato in cantiere": "Matur në kantier",
   "Corretto sul disegno": "Korrigjuar në vizatim",
