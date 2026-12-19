@@ -10,10 +10,13 @@ import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructu
 import { calculateOrderStructureImpact } from "@/lib/controlloGestione/strutturaCommessa";
 import { fmtMesi, mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
-import { useCostiDirettiPerTipo } from "@/hooks/useCostiDirettiPerTipo";
+import { useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
+import { AffidabilitaConto } from "@/components/orders/AffidabilitaConto";
+import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
+import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
@@ -123,6 +126,8 @@ export function OrderEconomicsSummary({
   } = useOrderEconomicsBase(orderId, totalAmount, items);
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
+  // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
+  const direttiPerVoce = useCostiDirettiPerVoce(orderId, true);
   const { data: daFatturare } = useMerceDaFatturare(orderId);
   const structure = useCompanyStructure();
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
@@ -186,6 +191,7 @@ export function OrderEconomicsSummary({
       errori: actual.errors,
       diretti: actual.directCosts,
       direttiPerTipo: direttiPerTipo.data ?? {},
+      direttiPerVoce: direttiPerVoce.data,
     },
     previsto: budgetIncompleto ? null : { ...previsto.previsto, provvigioni: actual.commissions },
     struttura: {
@@ -194,18 +200,19 @@ export function OrderEconomicsSummary({
       quotaStorica: structureImpact.allocatedStructure,
       mesiMaturati: structureImpact.months,
     },
-  }), [actual, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate]);
+  }), [actual, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
   // Da dove arriva ogni macro-voce del consuntivo: la riga si apre e lo mostra.
   // Nessun numero nuovo — sono le stesse fonti che compongono il totale.
   const dettagliVoci = useMemo(() => {
-    const perTipo = direttiPerTipo.data ?? {};
+    // Le fatture e i costi diretti si contano per voce, come il conto: dal conto di costo.
+    const perVoce = direttiPerVoce.data ?? {};
     const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
     const vivi = (righe: Array<{ id: string; label: string; value: number; nota?: string }>) =>
       righe.filter((r) => Math.abs(r.value) >= 0.005);
     const materiali = vivi([
       { id: "acquisti", label: t("Acquisti e ordini ai fornitori"), value: n(actual.purchases) },
       { id: "magazzino", label: t("Scarichi di magazzino"), value: n(actual.warehouseMaterials) },
-      { id: "fatture-materiali", label: t("Fatture materiali"), value: n(perTipo.materiali) },
+      { id: "fatture-materiali", label: t("Fatture e costi di materiali"), value: n(perVoce.materiali) },
     ]);
     // La manodopera interna si apre per fase: la somma delle fasi non copre
     // sempre il totale (ore non ancora assegnate a una fase), e il residuo
@@ -213,29 +220,47 @@ export function OrderEconomicsSummary({
     const totaleManodopera = n(conto.righe.find((r) => r.key === "manodopera")?.consuntivo);
     const fasi = (manodoperaPerFase.data ?? []).filter((f) => Math.abs(f.costo) >= 0.005);
     const sommaFasi = fasi.reduce((somma, f) => somma + f.costo, 0);
-    const residuo = totaleManodopera - sommaFasi;
-    const manodopera = totaleManodopera > 0 && fasi.length > 0
+    // Stipendi e buste paga registrati come costo sulla commessa, se l'azienda ha messo il loro conto in «Manodopera».
+    const personaleRegistrato = n(perVoce.manodopera);
+    const residuo = totaleManodopera - sommaFasi - personaleRegistrato;
+    const manodopera = totaleManodopera > 0 && (fasi.length > 0 || Math.abs(personaleRegistrato) >= 0.005)
       ? vivi([
         ...fasi.map((f, i) => ({ id: `fase-${f.id}-${i}`, label: f.nome || t("Fase senza nome"), value: f.costo })),
         { id: "fuori-fase", label: t("Ore non assegnate a una fase"), value: residuo },
+        { id: "costi-personale", label: t("Costi di personale registrati"), value: personaleRegistrato },
       ])
       : [];
     // Le ditte, una per una, stanno nella scheda «Dipendenti e operai interni».
     const ditte = vivi([
       { id: "ditte", label: t("Ditte esterne (squadre assegnate)"), value: teams.reduce((somma, x) => somma + n(x.total_cost) / (1 + n(x.vat_rate) / 100), 0) },
-      { id: "fatture-subappalti", label: t("Fatture di subappalto"), value: n(perTipo.subappalto) },
-    ]);
-    const noleggi = vivi([
-      { id: "noli", label: t("Noli e servizi fatturati"), value: n(perTipo.noli_servizi) },
-      { id: "mezzi-fatturati", label: t("Mezzi fatturati"), value: n(perTipo.mezzi) },
+      { id: "fatture-subappalti", label: t("Fatture e costi di subappalto"), value: n(perVoce.subappalti) },
     ]);
     return {
       ...(materiali.length > 1 ? { materiali } : {}),
       ...(manodopera.length > 1 ? { manodopera } : {}),
       ...(ditte.length > 1 ? { subappalti: ditte } : {}),
-      ...(noleggi.length > 1 ? { noleggi } : {}),
     };
-  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerTipo.data, manodoperaPerFase.data, t, teams]);
+  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, t, teams]);
+  // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
+  // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
+  const impegniOda = useImpegniAcquisti(orderId, true);
+  const quadroPagamenti = useQuadroPagamenti(orderId);
+  const subappaltiDaMaturare = useMemo(() => (quadroPagamenti.data?.uscite ?? [])
+    .filter((u) => u.origine_tipo === "subappalto" && u.contratto != null)
+    .reduce((somma, u) => somma + Math.max(0, (u.contratto ?? 0) - (u.maturato_lordo ?? 0)), 0), [quadroPagamenti.data]);
+  const ricaviPrevisione = useMemo(() => ({
+    budget: actual.baseRevenue,
+    // Con i SAL (regola del main): vale l'ultimo confermato; senza nessun SAL confermato il maturato
+    // non si inventa. Solo le commesse senza SAL restano sulla stima dall'avanzamento.
+    maturati: salConfermato === undefined ? (avanzamentoPct == null ? null : conto.ricavoMaturato) : salConfermato === null ? null : conto.ricavoMaturato,
+    finali: actual.revenue,
+  }), [actual.baseRevenue, actual.revenue, avanzamentoPct, conto.ricavoMaturato, salConfermato]);
+  const strutturaPrevisione = useMemo(() => ({
+    budget: conto.struttura.preventivo,
+    maturata: conto.struttura.consuntivo,
+    futura: conto.struttura.preventivo == null || conto.struttura.consuntivo == null
+      ? null : Math.max(0, conto.struttura.preventivo - conto.struttura.consuntivo),
+  }), [conto.struttura]);
   const [controlliAperti, setControlliAperti] = useState(false);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
   const permessi = usePermissions();
@@ -404,7 +429,7 @@ export function OrderEconomicsSummary({
   // o dipendenti/squadre/provvigioni/errori), i costi sarebbero parziali → il
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
-  const costsLoading = itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading;
+  const costsLoading = itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
   if (baseError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
@@ -686,8 +711,16 @@ export function OrderEconomicsSummary({
         {/* Conto economico per macro-voci: preventivo, consuntivo, incidenze,
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
+          <AffidabilitaConto orderId={orderId} className="mb-3" />
+          <PrevisioneFineLavori orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
+            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />
           {/* Da telefono bastano i tre numeri: il dettaglio per voce è da scrivania. */}
-          <div className="max-md:hidden"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+          {/* La vista di prima resta a portata di mano, chiusa: i numeri in evidenza sono quelli qui sopra. */}
+          <details className="max-md:hidden">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
+            <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+          </details>
           {quality.canShowMargin && structure.data && structure.data.fixedCostsMonthly === 0 && (
             <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
           )}

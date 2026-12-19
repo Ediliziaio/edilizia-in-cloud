@@ -111,6 +111,7 @@ const vistaInCaricamento = (
   </div>
 );
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
+import { subappaltiNonMaturati } from "@/lib/orders/numeriCommessa";
 import { RiepilogoAppaltoCommessa } from "@/components/orders/RiepilogoAppaltoCommessa";
 import { totaliCommessaAppalto, totaliDaSalClassici, type RigaPerTotali, type SalPerTotali } from "@/lib/appalto/rendiconto";
 import { useConteggiCommessa } from "@/hooks/useConteggiCommessa";
@@ -153,6 +154,7 @@ import { LinkedPurchaseOrdersCard } from "@/components/orders/LinkedPurchaseOrde
 import { ArrivoCommessaCard } from "@/components/ddt/ArrivoCommessaCard";
 import { OrderRichiesteOfferta } from "@/components/orders/OrderRichiesteOfferta";
 import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
+import { documentoDaPercorso } from "@/lib/orders/documentoPopup";
 import { useConteggioRichiesteCommessa } from "@/hooks/useSupplierRfqs";
 import { OrdineVariazione } from "@/components/orders/OrdineVariazione";
 import { LavoriExtraPopup } from "@/components/orders/LavoriExtraPopup";
@@ -600,9 +602,12 @@ function OrderDetailInner() {
 
   const variationsEnabled = permissions.canViewOrderAmounts || permissions.canViewMargins;
   const variations = useOrderVariations(id, effectiveCompany?.id, variationsEnabled && schedaPronta);
+  // Solo se le varianti non sono mai arrivate (18/12/2026): una rilettura fallita dopo un salvataggio
+  // sostituiva tutta la commessa con l'avviso e chiudeva il pop-up in cui si stava lavorando.
+  const varianteNonLetta = variations.isError && !variations.data;
   // The page stays on its loading/error shell until variants are resolved too.
   const { activeTab, activeCantiereView, sezioneDiario, activeEconomiaView, activeMaterialiView, activeCostiView, navigateTo } = useOrderDetailNavigation(
-    !!order?.id && !orderLoading && !(variationsEnabled && (variations.isPending || variations.isError)),
+    !!order?.id && !orderLoading && !(variationsEnabled && (variations.isPending || varianteNonLetta)),
   );
   const { data: conteggioOfferte } = useConteggioRichiesteCommessa(id, companyId, activeTab === "articoli");
   const { data: bolleCommessa } = useBolleCommessa(id ?? "", activeTab === "articoli");
@@ -1357,7 +1362,7 @@ function OrderDetailInner() {
     );
   }
 
-  if (variationsEnabled && variations.isError) {
+  if (variationsEnabled && varianteNonLetta) {
     return <div role="alert" className="p-6 space-y-3"><p>{t("Impossibile verificare le varianti della commessa. Gli importi non vengono mostrati per evitare saldi incompleti.")}</p><Button onClick={() => void variations.refetch()}>{t("Riprova")}</Button></div>;
   }
 
@@ -1635,7 +1640,9 @@ function OrderDetailInner() {
     fulfillmentStatus: order.fulfillment_status,
     currentStatusId: order.current_status_id,
   };
-  const contoEconomico = <OrderEconomicsSummary {...contoProps} />;
+  // 18/12/2026: bolle, ordini e documenti citati nel conto si aprono in un pop-up sopra, non portano fuori
+  // (dal pop-up del conto un clic su «ODA-…» chiudeva conto, voce e fattura insieme).
+  const contoEconomico = <DocumentiInPopup orderId={id!}><OrderEconomicsSummary {...contoProps} /></DocumentiInPopup>;
   const puoAprireConto = incassiAffidabili && permissions.canViewMargins && permissions.canViewCosts &&
     permissions.canViewOrderAmounts && contractLink.data?.workflow_kind !== "contratto" &&
     visteEconomiche.some(v => v.value === "margini") && !inAppalto && !operationalIntervention;
@@ -1716,6 +1723,7 @@ function OrderDetailInner() {
           rateSal={quadro && permissions.canViewOrderAmounts && salDellaCommessa.data?.legami && !aMisura
             ? rateSal(quadro.sal_cliente, salDellaCommessa.data.legami, quadro.rate) : null}
           salConfermato={salConfermato}
+          subappaltiNonMaturati={quadro ? subappaltiNonMaturati(quadro.uscite) : null}
           quadro={pagamentiQuadro}
           fatture={permissions.canViewBilling && fattureCollegate.length ? totaliFatture : null}
           onOpenOrders={permissions.canViewCosts ? () => navigateTo({ tab: "articoli", materialiView: "acquisti" }) : undefined}
@@ -1735,7 +1743,15 @@ function OrderDetailInner() {
           onOpenPayments={() => vaiAllaFinanza()}
         />)}
         {mostraConto && <Dialog open onOpenChange={open => { if (!open) setContoAperto(null); }}>
-          <DialogContent className="w-[96vw] max-w-[1480px] max-h-[92dvh] gap-0 p-0 [&>button.absolute]:z-20">
+          <DialogContent className="w-[96vw] max-w-[1480px] max-h-[92dvh] gap-0 p-0 [&>button.absolute]:z-20"
+            // Un collegamento a un'altra scheda di questa commessa: si chiude il conto, che altrimenti la coprirebbe.
+            onClickCapture={(e) => {
+              if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              const a = (e.target as HTMLElement).closest?.("a[href]");
+              const href = a?.getAttribute("href");
+              if (!href || a?.getAttribute("target") === "_blank" || documentoDaPercorso(href)) return;
+              if (href.split(/[?#]/)[0] === `/azienda/ordini/${id}`) setContoAperto(null);
+            }}>
             <DialogHeader className="border-b bg-background px-6 py-3 pr-14">
               <DialogTitle>{t("Conto economico della commessa")}</DialogTitle>
               <DialogDescription>{t("Ricavi, costi e margini al netto IVA. Incassi e pagamenti IVA inclusa.")}</DialogDescription>
@@ -2049,7 +2065,7 @@ function OrderDetailInner() {
             <OrderViewTransition viewKey={vistaCosti}>
             <Suspense fallback={vistaInCaricamento}>
             {vistaCosti === "tutte" && <div id="section-uscite" className="scroll-mt-24">
-              <UsciteCommessa orderId={id!} onApriSubappalti={() => navigateTo({ tab: "costi", costiView: "subappaltatori" })} onApriMezzi={() => navigateTo({ tab: "cantiere", section: "section-mezzi" })} />
+              <UsciteCommessa orderId={id!} puoModificare={permissions.canEditOrders} onApriSubappalti={() => navigateTo({ tab: "costi", costiView: "subappaltatori" })} onApriMezzi={() => navigateTo({ tab: "cantiere", section: "section-mezzi" })} />
             </div>}
             {vistaCosti === "fornitori" && <div id="section-fatture-fornitori" className="space-y-4 scroll-mt-24">
               <OrderFattureFornitoriCard orderId={id!} mostraImporti={permissions.canViewCosts} puoAprireFatture={permissions.canViewBilling} puoModificare={permissions.canEditOrders} onApriCosti={() => navigateTo({ tab: "costi", costiView: "altri" })} />

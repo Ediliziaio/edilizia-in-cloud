@@ -257,9 +257,11 @@ function Pagina({ companyId }: { companyId?: string }) {
     }, { replace });
 
   const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
-  const righe = letturaRapportini.isError ? RAPPORTINI_VUOTI : letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righe = letturaRapportini.data ?? RAPPORTINI_VUOTI;
   const isLoading = letturaRapportini.isLoading;
-  const isError = letturaRapportini.isError;
+  // Rilettura fallita con i rapportini del periodo già letti: si resta su quelli. Prima l'avviso prendeva il
+  // posto dell'elenco e del riepilogo del periodo, e chiudeva il pop-up aperto (18/12/2026).
+  const isError = letturaRapportini.isError && !letturaRapportini.data;
   const isFetching = letturaRapportini.isFetching;
   const refetch = () => letturaRapportini.refetch();
   const cercaNeiRapportini = !!testo.trim();

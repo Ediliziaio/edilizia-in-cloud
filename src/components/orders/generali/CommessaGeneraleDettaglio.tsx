@@ -37,6 +37,7 @@ import { BottoneRendiconto } from "@/components/orders/generali/rendiconto/Rendi
 import { PerPartire } from "@/components/orders/generali/PerPartire";
 import { PerLavorare } from "@/components/orders/generali/PerLavorare";
 import { riquadriDelModello, schedeDelModello } from "@/components/orders/generali/schede";
+import { GraficoUtileMensile } from "@/components/orders/generali/GraficoUtileMensile";
 import { SpostaFigliaDialog, type AzioneFiglia } from "@/components/orders/generali/SpostaFigliaDialog";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
@@ -117,7 +118,8 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       </div>
     );
   }
-  if (isError || !r || !totali) {
+  // Rilettura fallita con dati già letti: si resta su quelli, i pop-up aperti qui sotto non si smontano (18/12/2026).
+  if ((isError && !r) || !r || !totali) {
     return (
       <div role="alert" className="space-y-3 rounded-lg border p-6">
         <p>{t("Non riesco a leggere questa commessa generale.")}</p>
@@ -296,6 +298,9 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
           ))}
         </ul>
       </section>
+
+      {/* L'utile mese per mese sta in vista, non dentro «Andamento e analisi economica» (18/12/2026). */}
+      <GraficoUtileMensile riepilogo={r} conSchedaPiano={schede.some(s => s.id === "piano")} />
 
       {immobiliare && schede.some(s => s.id === "cantiere") && <RiquadroCantiereOperazione riepilogo={r} puoModificare={puoModificare} />}
       {/* «Documenti dell'operazione» tolto dalla Panoramica (07/12/2026): ripeteva la riga di «Da fare». */}

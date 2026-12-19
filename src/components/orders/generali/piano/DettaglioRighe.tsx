@@ -1,6 +1,7 @@
 // src/components/orders/generali/piano/DettaglioRighe.tsx
 // «Ogni numero dice da dove viene» (piano §3.1 punto 2): le righe che compongono un numero
-// del reale — spese, ordini d'acquisto, ore, squadre, fatture — con la commessa di ognuna.
+// del fatturato — spese, ordini d'acquisto, ore, squadre, fatture — con la commessa di ognuna,
+// quanto è già pagato (o incassato) e quando.
 import { Link } from "react-router-dom";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "../design/ContestoOperativo";
@@ -28,9 +29,13 @@ export function DettaglioRighe({ dettaglio, onClose, commesse, generaleId }: {
     { chiave: "commessa", titolo: tr("Commessa"), valore: nomeCommessa },
     { chiave: "fonte", titolo: tr("Da dove"), valore: (r) => FONTI_REALI[r.fonte] ?? r.fonte },
     { chiave: "importo", titolo: tr("Importo"), destra: true, classe: "px-3 py-2 font-medium", valore: (r) => r.importo },
+    { chiave: "pagato", titolo: tr("Pagato"), destra: true, valore: (r) => r.pagato ?? null },
+    { chiave: "pagato_il", titolo: tr("Pagato il"), valore: (r) => r.pagatoIl ?? null },
   ]);
+  const pagatoNoto = (dettaglio?.righe ?? []).some((r) => r.pagato !== undefined);
   const righe = tab.ordina([...(dettaglio?.righe ?? [])].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")));
   const totale = righe.reduce((t, r) => t + r.importo, 0);
+  const pagato = righe.reduce((t, r) => t + (r.pagato ?? 0), 0);
   return (
     <Dialog open={!!dettaglio} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
@@ -38,6 +43,7 @@ export function DettaglioRighe({ dettaglio, onClose, commesse, generaleId }: {
           <DialogTitle>{dettaglio?.titolo}</DialogTitle>
           <DialogDescription>
             {tr(righe.length === 1 ? "1 riga · {importo} al netto dell'IVA" : "{n} righe · {importo} al netto dell'IVA", { n: righe.length, importo: euro(totale) })}
+            {pagatoNoto && <> · {tr("di cui pagati {importo}", { importo: euro(pagato) })}</>}
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end"><SceltaColonne colonne={tab.scelta} compatto /></div>
@@ -62,6 +68,8 @@ export function DettaglioRighe({ dettaglio, onClose, commesse, generaleId }: {
                   </td>,
                   fonte: <td className="whitespace-nowrap px-2 py-1.5 text-xs text-muted-foreground">{FONTI_REALI[r.fonte] ?? r.fonte}</td>,
                   importo: <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{euro(r.importo)}</td>,
+                  pagato: <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{r.pagato === undefined ? "—" : euro(r.pagato)}</td>,
+                  pagato_il: <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-muted-foreground">{dataBreve(r.pagatoIl)}</td>,
                 })}</tr>
               ))}
             </tbody>

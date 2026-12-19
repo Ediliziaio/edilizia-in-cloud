@@ -566,7 +566,7 @@ export function SchedaVoce({ riga, posizione, onChiudi, onVicina, incorporata, .
               </div>
               {nome !== null ? (
                 <div className="flex items-center gap-1.5">
-                  <Input autoFocus value={nome} maxLength={160} aria-label={t("Nuovo nome")} onChange={(e) => setNome(e.target.value)}
+                  <Input autoFocus data-esc-locale value={nome} maxLength={160} aria-label={t("Nuovo nome")} onChange={(e) => setNome(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && nome.trim()) { resto.onRinomina(riga.sottofaseId!, nome.trim()); setNome(null); } else if (e.key === "Escape") setNome(null); }}
                     className="h-8 text-sm" />
                   <Button type="button" size="sm" className="h-8 text-xs" disabled={!nome.trim()} onClick={() => { resto.onRinomina(riga.sottofaseId!, nome.trim()); setNome(null); }}>{t("Salva")}</Button>

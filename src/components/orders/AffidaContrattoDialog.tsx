@@ -931,7 +931,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
                           <td className="px-2 py-1"><Checkbox checked={si} aria-label={tr("Scegli {voce}", { voce: v.descrizione })} onCheckedChange={(c) => cambiaScelta([v.id], c === true)} /></td>
                           <td className="max-w-0 px-1 py-1">
                             {si && inScrittura === v.id ? (
-                              <Input autoFocus aria-label={tr("Testo {dove} per {voce}", { dove: documentoVoce, voce: v.descrizione })} className="h-8" value={testi[v.id] ?? v.descrizione}
+                              <Input autoFocus data-esc-locale aria-label={tr("Testo {dove} per {voce}", { dove: documentoVoce, voce: v.descrizione })} className="h-8" value={testi[v.id] ?? v.descrizione}
                                 onChange={(e) => setTesti((t) => ({ ...t, [v.id]: e.target.value }))} onBlur={() => setInScrittura(null)}
                                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setInScrittura(null); }} />
                             ) : (

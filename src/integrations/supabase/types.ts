@@ -61547,6 +61547,8 @@ export type Database = {
           nota: string | null
           ordine: number
           origine_id: string | null
+          stato_voce: string | null
+          aliquota_iva: number | null
           tipo: string
           updated_at: string
           versione_id: string
@@ -61567,6 +61569,8 @@ export type Database = {
           nota?: string | null
           ordine?: number
           origine_id?: string | null
+          stato_voce?: string | null
+          aliquota_iva?: number | null
           tipo: string
           updated_at?: string
           versione_id: string
@@ -61587,6 +61591,8 @@ export type Database = {
           nota?: string | null
           ordine?: number
           origine_id?: string | null
+          stato_voce?: string | null
+          aliquota_iva?: number | null
           tipo?: string
           updated_at?: string
           versione_id?: string

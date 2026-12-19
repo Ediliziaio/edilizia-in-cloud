@@ -4,7 +4,7 @@
  * Integra il `ComputoEditor` (Fase 3): carica le voci del progetto come stato
  * controllato iniziale e le salva in modo DEBOUNCED via `useSaveComputo`
  * (replace bulk con ricalcolo importi lato hook). Mostra un indicatore di
- * salvataggio e un hint se il listino lavorazioni è vuoto (link alle Impostazioni).
+ * salvataggio e un hint se in «Manodopera e servizi» non ci sono voci dell'area (link lì).
  * I totali non sono qui: li mostra l'anteprima a destra del preventivo, che riceve
  * le voci a ogni modifica (`onVociChange`).
  *
@@ -254,15 +254,15 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 max-sm:hidden">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
           <div className="flex-1 text-[11px] text-blue-900">
-            <p className="font-medium">{t("Il tuo listino lavorazioni è ancora vuoto.")}</p>
+            <p className="font-medium">{t("In «Manodopera e servizi» non ci sono ancora voci di quest'area.")}</p>
             <p className="text-blue-800/80">
-              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino bagni nelle impostazioni.")}
+              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.")}
             </p>
             <Link
               to={LISTINO_SETTINGS_HREF}
               className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline"
             >
-              <Settings2 className="h-3 w-3" /> {t("Vai al listino bagni")}
+              <Settings2 className="h-3 w-3" /> {t("Apri Manodopera e servizi")}
             </Link>
           </div>
         </div>

@@ -37,7 +37,7 @@ export const NOMI_SEZIONE: Record<SezioneDossier, { nome: string; aiuto: string 
   sintesi: { nome: "Sintesi", aiuto: "Una pagina con i numeri chiave e i semafori." },
   avanzamento: { nome: "Avanzamento lavori", aiuto: "Le commesse dentro, con stato e avanzamento." },
   foto: { nome: "Foto dal cantiere", aiuto: "Le foto più recenti dei rapportini e del diario." },
-  piano: { nome: "Piano economico", aiuto: "Previsto, reale, a finire e scostamenti, voce per voce." },
+  piano: { nome: "Piano economico", aiuto: "Previsto, fatturato, a finire e differenze sul previsto, voce per voce." },
   andamento: { nome: "Andamento nei mesi", aiuto: "Come è cambiata la stima, dalle fotografie di fine mese." },
   cassa: { nome: "Flusso di cassa", aiuto: "Entrate, uscite e capitale impegnato mese per mese." },
   fonti: { nome: "Fonti, debito e rendimenti", aiuto: "Chi copre il fabbisogno, il debito, ROI, ROE e leva." },

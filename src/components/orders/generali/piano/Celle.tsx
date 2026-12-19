@@ -44,6 +44,7 @@ export function CellaTesto({ valore, onSalva, etichetta, placeholder, className 
         setT(valore);
       }}
       onChange={(e) => setT(e.target.value)}
+      data-esc-locale
       onKeyDown={(e) => tasti(e, () => setT(valore))}
       onBlur={() => {
         setAperta(false);
@@ -101,6 +102,7 @@ export function CellaImporto({ valore, onSalva, etichetta, vuotoPermesso = false
         requestAnimationFrame(() => e.target.select());
       }}
       onChange={(e) => setT(e.target.value)}
+      data-esc-locale
       onKeyDown={(e) => tasti(e, () => setT(testoNumero(valore)))}
       onBlur={salva}
     />
@@ -144,6 +146,7 @@ export function CellaMese({ valore, onSalva, etichetta, partenza }: {
         requestAnimationFrame(() => e.target.select());
       }}
       onChange={(e) => setT(e.target.value)}
+      data-esc-locale
       onKeyDown={(e) => tasti(e, () => setT(testoMese(valore)))}
       onBlur={salva}
     />
@@ -165,6 +168,7 @@ export function CellaDurata({ valore, onSalva, etichetta }: { valore: number; on
         setT(String(valore));
       }}
       onChange={(e) => setT(e.target.value)}
+      data-esc-locale
       onKeyDown={(e) => tasti(e, () => setT(String(valore)))}
       onBlur={() => {
         setAperta(false);

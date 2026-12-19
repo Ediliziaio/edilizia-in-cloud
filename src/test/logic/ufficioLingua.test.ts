@@ -93,6 +93,22 @@ it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte
   ])).toEqual([]);
 });
 
+it("voce del conto economico del cantiere per conto di costo: tutte le frasi sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/costi/SceltaVoceCantiere.tsx",
+    "src/components/costi/VoceCantiereDelCosto.tsx",
+    "src/components/orders/DettaglioCostiVoceDialog.tsx",
+  ])).toEqual([]);
+  // Le etichette delle voci passano da t() con una variabile: il cricchetto non le vede da solo.
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of ["Materiali", "Manodopera", "Subappalti", "Professionisti", "Noleggi e mezzi", "Oneri di cantiere", "Struttura", "Da classificare",
+      "Materiali e articoli", "Subappalti e ditte", "Professionisti e tecnici", "Oneri e costi di cantiere", "Struttura (non è un costo di cantiere)",
+      "Costi di struttura sulla commessa", "Costi da classificare"]) {
+      expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    }
+  }
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
@@ -156,7 +172,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Altro — R26": [
     "src/pages/azienda/billing/Scadenzario.tsx",
-    "src/pages/azienda/climatizzazione/ClimatizzazioneListino.tsx",
     "src/pages/azienda/climatizzazione/ClimatizzazioneWizard.tsx",
     "src/pages/azienda/climatizzazione/ClimatizzazioneWizard/StepCliente.tsx",
     "src/pages/azienda/climatizzazione/ClimatizzazioneWizard/StepComputo.tsx",
@@ -170,7 +185,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/dashboards/DashboardBuilder.tsx",
     "src/pages/azienda/dashboards/DashboardView.tsx",
     "src/pages/azienda/dashboards/DashboardsList.tsx",
-    "src/pages/azienda/elettrico/ElettricoListino.tsx",
     "src/pages/azienda/elettrico/ElettricoWizard.tsx",
     "src/pages/azienda/elettrico/ElettricoWizard/StepCliente.tsx",
     "src/pages/azienda/elettrico/ElettricoWizard/StepComputo.tsx",
@@ -203,7 +217,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/manodopera/OperaiTab.tsx",
     "src/pages/azienda/manodopera/OperaioDetail.tsx",
     "src/pages/azienda/onboarding/OnboardingVertical.tsx",
-    "src/pages/azienda/pavimenti/PavimentiListino.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard/StepCliente.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard/StepComputo.tsx",
@@ -211,7 +224,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/pavimenti/PavimentiWizard/StepImmobile.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard/StepMedia.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard/StepPdf.tsx",
-    "src/pages/azienda/piscine/PiscineListino.tsx",
     "src/pages/azienda/piscine/PiscineWizard.tsx",
     "src/pages/azienda/piscine/PiscineWizard/StepCliente.tsx",
     "src/pages/azienda/piscine/PiscineWizard/StepComputo.tsx",
@@ -248,7 +260,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/SilvioAIPage.tsx",
     "src/pages/azienda/SilvioActivityPage.tsx",
     "src/pages/azienda/UpgradePage.tsx",
-    "src/pages/azienda/bagni/BagniListino.tsx",
     "src/pages/azienda/bagni/BagniWizard.tsx",
     "src/pages/azienda/bagni/BagniWizard/StepCliente.tsx",
     "src/pages/azienda/bagni/BagniWizard/StepComputo.tsx",
@@ -330,9 +341,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tetti/ComputoEditor/CapitoloSection.tsx",
     "src/components/tetti/ComputoEditor/ComputoEditor.tsx",
     "src/components/tetti/ComputoEditor/VoceRow.tsx",
-    "src/components/tetti/ListinoLavorazioniEditor.tsx",
-    "src/components/tetti/ListinoPrezzariSection.tsx",
-    "src/components/tetti/ManodoperaLookup.tsx",
     "src/components/tetti/TettiModuleTemplatesPanel.tsx",
     "src/components/tetti/TettiTemplateEditor.tsx",
     "src/components/tetti/TettiTemplatePreviewDialog.tsx",
@@ -467,9 +475,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/tred/ComandiVisita3D.tsx",
   ],
   "Altro — R14": [
-    "src/components/pavimenti/ListinoLavorazioniEditor.tsx",
-    "src/components/pavimenti/ListinoPrezzariSection.tsx",
-    "src/components/pavimenti/ManodoperaLookup.tsx",
     "src/components/pavimenti/PavModuleTemplatePanel.tsx",
     "src/components/pavimenti/PavimentiTemplateEditor.tsx",
     "src/components/pavimenti/PavimentiTemplatePreviewDialog.tsx",
@@ -482,9 +487,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/piscine/ComputoEditor/CapitoloSection.tsx",
     "src/components/piscine/ComputoEditor/ComputoEditor.tsx",
     "src/components/piscine/ComputoEditor/VoceRow.tsx",
-    "src/components/piscine/ListinoLavorazioniEditor.tsx",
-    "src/components/piscine/ListinoPrezzariSection.tsx",
-    "src/components/piscine/ManodoperaLookup.tsx",
     "src/components/piscine/PiscineTemplateEditor.tsx",
     "src/components/piscine/PiscineTemplatePreviewDialog.tsx",
     "src/components/piscine/PscModuleTemplatePanel.tsx",
@@ -1415,6 +1417,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/generali/BadgeGerarchia.tsx",
     "src/components/orders/generali/CollegaCommesseDialog.tsx",
     "src/components/orders/generali/CommessaGeneraleDettaglio.tsx",
+    "src/components/orders/generali/GraficoUtileMensile.tsx",
     "src/components/orders/generali/ModificaGeneraleDialog.tsx",
     "src/components/orders/generali/PerLavorare.tsx",
     "src/components/orders/generali/PerPartire.tsx",
@@ -2411,9 +2414,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/settings/modelliPdf/ModelliContrattiPanel.tsx",
   ],
   "Altro — R3": [
-    "src/components/bagni/ListinoLavorazioniEditor.tsx",
-    "src/components/bagni/ListinoPrezzariSection.tsx",
-    "src/components/bagni/ManodoperaLookup.tsx",
     "src/components/billing/AddonWhatsAppOfferta.tsx",
     "src/components/billing/BillingActivationGuard.tsx",
     "src/components/billing/BillingDetailsCard.tsx",
@@ -2444,9 +2444,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/climatizzazione/ComputoEditor/CapitoloSection.tsx",
     "src/components/climatizzazione/ComputoEditor/ComputoEditor.tsx",
     "src/components/climatizzazione/ComputoEditor/VoceRow.tsx",
-    "src/components/climatizzazione/ListinoLavorazioniEditor.tsx",
-    "src/components/climatizzazione/ListinoPrezzariSection.tsx",
-    "src/components/climatizzazione/ManodoperaLookup.tsx",
     "src/components/committenti/CaricaListinoDialog.tsx",
     "src/components/committenti/DocumentiContratto.tsx",
     "src/components/committenti/PreventiviCommittente.tsx",
@@ -2516,9 +2513,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/elettrico/ElettricoTemplateEditor.tsx",
     "src/components/elettrico/ElettricoTemplatePreviewDialog.tsx",
     "src/components/elettrico/EltModuleTemplatePanel.tsx",
-    "src/components/elettrico/ListinoLavorazioniEditor.tsx",
-    "src/components/elettrico/ListinoPrezzariSection.tsx",
-    "src/components/elettrico/ManodoperaLookup.tsx",
     "src/components/email-ai/AiDraftButton.tsx",
     "src/components/email-ai/BonificaPanel.tsx",
     "src/components/email-ai/CollegamentiEmailPanel.tsx",
@@ -2615,9 +2609,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ristrutturazione/ComputoEditor/CapitoloSection.tsx",
     "src/components/ristrutturazione/ComputoEditor/ComputoEditor.tsx",
     "src/components/ristrutturazione/ComputoEditor/VoceRow.tsx",
-    "src/components/ristrutturazione/ListinoLavorazioniEditor.tsx",
-    "src/components/ristrutturazione/ListinoPrezzariSection.tsx",
-    "src/components/ristrutturazione/ManodoperaLookup.tsx",
     "src/components/ristrutturazione/RistrutturazioneTemplateEditor.tsx",
     "src/components/ristrutturazione/RistrutturazioneTemplatePreviewDialog.tsx",
     "src/components/ristrutturazione/RstModuleTemplatePanel.tsx",
@@ -2863,9 +2854,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/termoidraulico/ComputoEditor/ComputoEditor.tsx",
     "src/components/termoidraulico/ComputoEditor/VoceRow.tsx",
     "src/components/termoidraulico/IdrModuleTemplatePanel.tsx",
-    "src/components/termoidraulico/ListinoLavorazioniEditor.tsx",
-    "src/components/termoidraulico/ListinoPrezzariSection.tsx",
-    "src/components/termoidraulico/ManodoperaLookup.tsx",
     "src/components/termoidraulico/TermoidraulicoTemplateEditor.tsx",
     "src/components/termoidraulico/TermoidraulicoTemplatePreviewDialog.tsx",
     "src/components/termoidraulico/campiEconomia.tsx",
@@ -2876,7 +2864,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/piscine/PiscineWizard/StepImmobile.tsx",
     "src/pages/azienda/piscine/PiscineWizard/StepMedia.tsx",
     "src/pages/azienda/piscine/PiscineWizard/StepPdf.tsx",
-    "src/pages/azienda/ristrutturazione/RistrutturazioneListino.tsx",
     "src/pages/azienda/ristrutturazione/RistrutturazioneWizard.tsx",
     "src/pages/azienda/ristrutturazione/RistrutturazioneWizard/StepCliente.tsx",
     "src/pages/azienda/ristrutturazione/RistrutturazioneWizard/StepComputo.tsx",
@@ -2911,7 +2898,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/sopralluoghi/NuovoSopralluogo.tsx",
     "src/pages/azienda/sopralluoghi/SopralluoghiList.tsx",
     "src/pages/azienda/subappaltatore/BulkDocumentiUploadDialog.tsx",
-    "src/pages/azienda/termoidraulico/TermoidraulicoListino.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepCliente.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepComputo.tsx",
@@ -2919,7 +2905,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepImmobile.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepMedia.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepPdf.tsx",
-    "src/pages/azienda/tetti/TettiListino.tsx",
   ],
 };
 
