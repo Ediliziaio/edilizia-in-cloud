@@ -50,7 +50,8 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
     setErrore(null);
     const fallita = (testo: string) => { toast.error(testo); setErrore({ testo, parete: parete.lettera }); };
     try {
-      const pronta = await preparaImmagine(foto);
+      // Niente bordi bianchi per farla quadrata (servono alle piante): l'avviso «foto piccola» diceva 1100 × 1100 di una foto 618 × 1100.
+      const pronta = await preparaImmagine(foto, 0, undefined, null, { squadra: false });
       if (!pronta) { fallita(t("Serve una foto (JPG o PNG) del prospetto.")); return; }
       const { data, error } = await supabase.functions.invoke("planimetria-genera", {
         body: { company_id: companyId, ingresso: "prospetto", mime: pronta.mime, file_base64: await inBase64(pronta.file), larghezza: pronta.larghezza, altezza: pronta.altezza },

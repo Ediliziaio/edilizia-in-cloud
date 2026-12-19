@@ -6,11 +6,12 @@ import { paretiDelLocale } from "@/lib/planimetrie/prospettoInterno";
 import type { Elemento } from "../../../shared/planimetrie/modello";
 
 const invoke = vi.hoisted(() => vi.fn());
+const prepara = vi.hoisted(() => vi.fn(async (f: Blob, ..._resto: unknown[]) => ({ file: f, mime: "image/jpeg", larghezza: 3000, altezza: 4000 })));
 const avvisi = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
 vi.mock("sonner", () => ({ toast: avvisi }));
 vi.mock("@/components/planimetrie/editor/generazione", () => ({
-  preparaImmagine: async (f: Blob) => ({ file: f, mime: "image/jpeg", larghezza: 3000, altezza: 4000 }),
+  preparaImmagine: prepara,
   inBase64: async () => "QUJD",
 }));
 
@@ -91,6 +92,8 @@ describe("«Leggi la foto del prospetto»", () => {
     const usa = await screen.findByRole("button", { name: `Usa la parete ${lunga.lettera} (232 cm)` });
     fireEvent.click(usa);
     expect(onScegliParete).toHaveBeenCalledWith(lunga.lettera);
+    // Il foglio parte com'è, senza i bordi bianchi che rendono quadrate le piante.
+    expect(prepara).toHaveBeenCalledWith(expect.any(File), 0, undefined, null, { squadra: false });
     rerender(<LeggiFotoProspetto {...props} parete={lunga} />);
     expect(screen.queryByRole("button", { name: /Usa la parete/ })).toBeNull();
     expect(screen.getByText("119 · H 48")).toBeInTheDocument();
