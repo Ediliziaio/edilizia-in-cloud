@@ -343,7 +343,14 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
 
 // ─── Pianta del locale ───────────────────────────────────────────────────────
 
-export interface OpzioniDisegnoPianta { mestieri?: readonly Mestiere[]; voci?: readonly VoceMestiere[]; titolo?: string }
+/** Colore della parete scelta nella pianta di orientamento. */
+const EVIDENZA = "#ea580c";
+
+export interface OpzioniDisegnoPianta {
+  mestieri?: readonly Mestiere[]; voci?: readonly VoceMestiere[]; titolo?: string;
+  /** La parete che si sta guardando: filo interno marcato e lettera in colore, per ritrovarla nella pianta. */
+  evidenzia?: string;
+}
 
 /** La pianta del solo locale, quotata, con le lettere delle pareti. */
 export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospetti: readonly ProspettoParete[], o: OpzioniDisegnoPianta = {}): DisegnoInterno {
@@ -482,7 +489,9 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     const posto = (f: number, d = 2.1 * m) => ({ x: p.a.x + p.dir.x * p.lunghezza * f + p.interno.x * d, y: p.a.y + p.dir.y * p.lunghezza * f + p.interno.y * d });
     // Se la parete è tutta occupata (un mobile lungo), la lettera si sposta verso il centro della stanza.
     const c = [2.1 * m, 2.1 * m + 50, 2.1 * m + 75].flatMap(d => [0.5, 0.32, 0.68, 0.18, 0.82, 0.08, 0.92].map(f => posto(f, d))).find(q => !ingombri.some(r => q.x > r.u1 - 1.5 * m && q.x < r.u2 + 1.5 * m && q.y > r.z1 - 1.5 * m && q.y < r.z2 + 1.5 * m)) ?? posto(0.5);
-    segni.push({ t: "cerchio", u: c.x, z: c.y, r: 1.25 * m, riempi: INCHIOSTRO }, { t: "testo", u: c.x, z: c.y, testo: p.lettera, h: 1.25 * m, colore: "#ffffff", grassetto: true });
+    const scelta = o.evidenzia === p.lettera;
+    if (scelta) segni.push({ t: "linea", a: [p.a.x + p.interno.x * 1.2, p.a.y + p.interno.y * 1.2], b: [p.b.x + p.interno.x * 1.2, p.b.y + p.interno.y * 1.2], tratto: { colore: EVIDENZA, spessore: 1.2 } });
+    segni.push({ t: "cerchio", u: c.x, z: c.y, r: (scelta ? 1.6 : 1.25) * m, riempi: scelta ? EVIDENZA : INCHIOSTRO }, { t: "testo", u: c.x, z: c.y, testo: p.lettera, h: (scelta ? 1.6 : 1.25) * m, colore: "#ffffff", grassetto: true });
   }
   const bordo = fuoriMax + m;
   const rich = richiamiSopra(richiami, box.y2 + fuoriMax, m);

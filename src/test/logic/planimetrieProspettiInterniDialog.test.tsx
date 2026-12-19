@@ -26,10 +26,10 @@ function apri(extra: Partial<Parameters<typeof ProspettiInterniDialog>[0]> = {})
 describe("vista Prospetti nell'editor", () => {
   it("mostra le pareti una per una, dalla A della porta", () => {
     apri();
-    expect(screen.getAllByRole("tab").map(b => b.textContent)).toEqual(["A", "B", "C", "D"]);
-    expect(screen.getByRole("tab", { name: "A" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab").map(b => b.textContent)).toEqual(["A167", "B232", "C167", "D232"]);
+    expect(screen.getByRole("tab", { name: /^Parete A,/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText(/167 × 281 cm/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "D" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
     expect(screen.getByText(/232 × 281 cm/)).toBeInTheDocument();
     expect(screen.getByLabelText("Presa: da sx")).toHaveValue("27");
     expect(screen.getByLabelText("Presa: H")).toHaveValue("110");
@@ -39,7 +39,7 @@ describe("vista Prospetti nell'editor", () => {
 
   it("scrivere distanza e quota modifica l'elemento della pianta, non una copia", () => {
     const { locale, stato, onSposta } = apri();
-    fireEvent.click(screen.getByRole("tab", { name: "D" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
     const campo = screen.getByLabelText("Presa: da sx");
     fireEvent.change(campo, { target: { value: "40,5" } });
     fireEvent.blur(campo);
@@ -75,7 +75,7 @@ describe("vista Prospetti nell'editor", () => {
 
   it("fissa un attacco dedotto e toglie un punto", () => {
     const { locale, onAggiungi, onElimina } = apri();
-    fireEvent.click(screen.getByRole("tab", { name: "D" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
     fireEvent.click(screen.getAllByRole("button", { name: "Fissa il punto per correggerlo" })[0]);
     expect(onAggiungi).toHaveBeenCalledTimes(1);
     expect(onAggiungi.mock.calls[0][0]).toMatchObject({ tipo: "punto_acqua", etichetta: "Acqua calda", quotaDaPavimento: 55, localeId: locale.id, origine: "rilevata" });
@@ -86,7 +86,7 @@ describe("vista Prospetti nell'editor", () => {
 
   it("in sola lettura i campi sono fermi e non si aggiunge niente", () => {
     apri({ solaLettura: true });
-    fireEvent.click(screen.getByRole("tab", { name: "D" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
     expect(screen.getByLabelText("Presa: da sx")).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Acqua fredda/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Schede per mestiere/ })).toBeEnabled();

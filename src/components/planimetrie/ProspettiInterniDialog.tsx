@@ -112,7 +112,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   }, [p, schede, vistaMestiere]);
   const resa = useMemo(() => disegno ? segniInSvg(disegno, 20) : null, [disegno]);
   // Piantina con le lettere delle pareti: per capire da che parte si sta guardando.
-  const piantina = useMemo(() => locale ? segniInSvg(disegnoPiantaLocale(locale, stato, prospetti), 50) : null, [locale, stato, prospetti]);
+  const piantina = useMemo(() => locale ? segniInSvg(disegnoPiantaLocale(locale, stato, prospetti, { evidenzia: lettera }), 50) : null, [locale, stato, prospetti, lettera]);
 
   // ── Note per mestiere: nel dispositivo, per pianta e locale ──
   const chiaveNote = `eic:prospetti-note:${planimetriaId ?? "locale"}:${locale?.id ?? ""}`;
@@ -243,8 +243,11 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               const attiva = x.parete.lettera === p.parete.lettera, piena = x.punti.length + x.elementi.filter(e => !e.diProfilo).length + x.aperture.length > 0;
               return (
                 <Button key={x.parete.lettera} role="tab" aria-selected={attiva} size="sm" variant={attiva ? "default" : "outline"}
-                  className="h-10 min-w-10 px-2.5 font-semibold" onClick={() => { setLettera(x.parete.lettera); setDaAggiungere(null); }}>
-                  {x.parete.lettera}{piena && <span className={`ml-1 inline-block h-1.5 w-1.5 rounded-full ${attiva ? "bg-background" : "bg-primary"}`} />}
+                  className={`h-11 min-w-11 flex-col gap-0 px-2 leading-none ${x.parete.lunghezza < 30 ? "opacity-70" : ""}`}
+                  title={`${t("Parete")} ${x.parete.lettera} · ${numero(x.parete.lunghezza)} cm`} aria-label={`${t("Parete")} ${x.parete.lettera}, ${numero(x.parete.lunghezza)} cm`}
+                  onClick={() => { setLettera(x.parete.lettera); setDaAggiungere(null); }}>
+                  <span className="font-semibold">{x.parete.lettera}{piena && <span className={`ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${attiva ? "bg-background" : "bg-primary"}`} />}</span>
+                  <span className="text-[10px] font-normal tabular-nums opacity-80">{numero(x.parete.lunghezza)}</span>
                 </Button>
               );
             })}
@@ -297,7 +300,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
             </svg>
             {piantina && !daAggiungere && (
               <svg viewBox={`0 0 ${piantina.larghezza.toFixed(2)} ${piantina.altezza.toFixed(2)}`} aria-label={t("Pianta con le lettere delle pareti")} role="img"
-                className="pointer-events-none absolute right-1.5 top-1.5 hidden h-24 w-24 rounded border bg-white/90 sm:block lg:h-28 lg:w-28"
+                className="pointer-events-none absolute right-1.5 top-1.5 hidden h-32 w-32 rounded border bg-white/90 shadow-sm sm:block lg:h-44 lg:w-44"
                 dangerouslySetInnerHTML={{ __html: piantina.interno }} />
             )}
             {daAggiungere && <p className="pointer-events-none absolute left-2 top-2 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground">{t("Tocca la parete nel punto giusto")} · {t(NOMI_PUNTO[daAggiungere])}</p>}
