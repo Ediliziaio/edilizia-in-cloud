@@ -125,7 +125,7 @@ export function ImportaCsvDialog({ open, onClose, scheda, dati, puoCreareTipi, o
             className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white"
           >
             {importando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden />}
-            {totale > 0 ? tr("Importa {n} righe", { n: totale }) : tr("Importa")}
+            {totale > 0 ? tr("Importa ({n})", { n: totale }) : tr("Importa")}
           </Button>
         </DialogFooter>
       </DialogContent>

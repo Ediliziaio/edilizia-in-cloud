@@ -332,9 +332,9 @@ export function useListinoData(companyId: string | undefined) {
 
       const fatti = totaleImportazione(piano) - nonRiusciti.length;
       if (nonRiusciti.length > 0) {
-        toast.error(`Importate ${fatti} righe, ${nonRiusciti.length} non salvate: ${nonRiusciti.slice(0, 5).join(", ")}${nonRiusciti.length > 5 ? "…" : ""}`);
+        toast.error(`Righe importate: ${fatti}. Non salvate (${nonRiusciti.length}): ${nonRiusciti.slice(0, 5).join(", ")}${nonRiusciti.length > 5 ? "…" : ""}`);
       } else {
-        toast.success(`Importate ${fatti} righe`);
+        toast.success(`Righe importate: ${fatti}`);
       }
       return nonRiusciti.length === 0;
     } catch (err) {

@@ -126,10 +126,10 @@ export function GrigliaManutenzione({
               </SelectContent>
             </Select>
             <span className="text-xs text-muted-foreground md:ml-auto">
-              {tr("{impianti} impianti · {interventi} interventi · {prezzi} prezzi", {
+              {tr("Impianti {impianti} · Interventi {interventi} · Prezzi {prezzi}", {
                 impianti: tipiImpianto.length, interventi: tipiIntervento.length, prezzi: listino.length,
               })}
-              {stato === "attivi" && nascosti > 0 ? tr(" ({n} disattivati nascosti)", { n: nascosti }) : ""}
+              {stato === "attivi" && nascosti > 0 ? tr(" · disattivati nascosti: {n}", { n: nascosti }) : ""}
             </span>
           </div>
 

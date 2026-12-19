@@ -128,7 +128,7 @@ describe("Manutenzione: una scheda sola, una griglia", () => {
     expect(within(griglia).getByRole("button", { name: /^Prezzo di Caldaia · Manutenzione ordinaria: 120,00/ })).toBeInTheDocument();
     // Il disattivato non si vede finché non si chiede
     expect(screen.queryByText("Condizionatore")).toBeNull();
-    expect(screen.getByText(/1 disattivati nascosti/)).toBeInTheDocument();
+    expect(screen.getByText(/disattivati nascosti: 1/)).toBeInTheDocument();
   });
 
   it("una casella vuota crea il prezzo con impianto e intervento già scelti", async () => {
