@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 import { marketingMessages } from "@/lib/marketing/messages";
 import { useEffect, useRef, useState } from "react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
@@ -58,11 +59,11 @@ function useCountUp(target: number, duration: number, active: boolean, decimals 
     };
   }, [active, target, duration, decimals, startFrom]);
 
-  return count;
+  return sitoStatico() ? target : count;
 }
 
 function StatCard({ stat, isVisible, delay }: { stat: Stat; isVisible: boolean; delay: number }) {
-  const count = useCountUp(stat.value, 2000, isVisible, stat.decimals ?? 0, stat.startFrom ?? 0);
+  const count = useCountUp(stat.value, 2000, isVisible && !stat.display && !sitoStatico(), stat.decimals ?? 0, stat.startFrom ?? 0);
 
   return (
     <div

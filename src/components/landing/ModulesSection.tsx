@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { useScrollAnimation } from "@/hooks/useScrollAnimation";
+import { useState, useEffect } from "react";
 import {
   Building2, HardHat, ClipboardList, ShieldCheck, FileText, ShoppingCart,
   Wallet, TrendingUp, BarChart3, Receipt, FileCheck, Clock,
@@ -133,24 +134,7 @@ function ModuleCard({ mod, delay, visible }: { mod: Module; delay: number; visib
 export default function ModulesSection() {
   const [activeTab, setActiveTab] = useState("Tutti");
   const [showAll, setShowAll] = useState(false);
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const [sectionVisible, setSectionVisible] = useState(false);
-
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setSectionVisible(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.1 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const { ref: sectionRef, isVisible: sectionVisible } = useScrollAnimation({ threshold: 0.1, rootMargin: "0px" });
 
   // Reset show-all when tab changes
   useEffect(() => {

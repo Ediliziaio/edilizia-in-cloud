@@ -372,6 +372,11 @@ async function main() {
         await page.waitForSelector("footer", { timeout: 8_000 }).catch(() => {});
         await page.waitForTimeout(150);
 
+        // Il browser sceglierà il preload adatto al dispositivo in index.html.
+        // Evita di salvare anche quello desktop del browser di build.
+        await page.evaluate(() => {
+          document.querySelectorAll('link[rel="preload"][as="image"][href^="/hero/cantiere-"]').forEach(link => link.remove());
+        });
         let html = await page.content();
         const sourceJsonLdErrors = validateJsonLd(html);
         if (sourceJsonLdErrors.length) throw new Error(sourceJsonLdErrors.join("; "));

@@ -8,7 +8,7 @@ const CSS = `
 .mv-card { transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1); transform: perspective(1100px) rotateX(var(--mv-rx, 0deg)) rotateY(var(--mv-ry, 0deg)); }
 @keyframes mv-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 .mv-dot { animation: mv-dot 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .mv-img, .mv-dot { animation: none; } .mv-card { transform: none; } }
+@media (max-width: 767px), (prefers-reduced-motion: reduce) { .mv-img, .mv-dot { animation: none; } .mv-card { transform: none; } }
 `;
 
 /**
@@ -47,7 +47,11 @@ export default function MarketingVisual({ theme, image, className = "", priority
   return <figure className={`min-w-0 ${className}`}>
     <style>{CSS}</style>
     <div ref={cardRef} onPointerMove={inclina} onPointerLeave={raddrizza} className="mv-card relative overflow-hidden rounded-3xl bg-[#e8e2d9] border border-black/5 shadow-xl">
-      <img src={`${visual.base}-960.webp`} srcSet={`${visual.base}-640.webp 640w, ${visual.base}-960.webp 960w, ${visual.base}-1536.webp 1536w`} sizes="(min-width: 1024px) 48vw, 100vw" width={1536} height={1024} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" alt={visual.alt} className="mv-img w-full h-auto" />
+      <picture>
+        <source media="(min-width: 641px)" sizes="(min-width: 1024px) 48vw, 100vw"
+          srcSet={`${visual.base}-640.webp 640w, ${visual.base}-960.webp 960w, ${visual.base}-1536.webp 1536w`} />
+        <img sizes="100vw" srcSet={`${visual.base}-640.webp 640w, ${visual.base}-960.webp 960w`} src={`${visual.base}-960.webp`} width={1536} height={1024} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" alt={visual.alt} className="mv-img w-full h-auto" />
+      </picture>
       {/* velo leggero, così la rete si legge sull'immagine */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1220]/45 via-[#0b1220]/10 to-transparent" />
       <HeroRete />
