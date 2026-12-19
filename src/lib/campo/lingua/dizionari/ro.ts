@@ -75761,5 +75761,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "Întreținere instalații",
   "Completa 1 lavorazione standard": "Completează 1 lucrare standard",
   "Completa {n} lavorazioni standard": "Completează {n} lucrări standard",
+  "Cerca impianto o intervento…": "Caută instalație sau intervenție…",
+  "impianto": "instalație",
+  "impianti": "instalații",
+  "Prezzi di manutenzione per impianto": "Prețuri de întreținere pe instalație",
+  "1 prezzo": "1 preț",
+  "Aggiungi un prezzo a {nome}": "Adaugă un preț la {nome}",
+  "Elimina impianto": "Șterge instalația",
+  "Nessun prezzo per questo impianto.": "Niciun preț pentru această instalație.",
+  "intervento disattivato": "intervenție dezactivată",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Tipurile de lucrări pe care le faci pe instalații: le alegi când pui un preț.",
+  "Nessun intervento.": "Nicio intervenție.",
 };
 export default dizionario;

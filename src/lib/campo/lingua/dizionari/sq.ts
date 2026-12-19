@@ -75741,5 +75741,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "Mirëmbajtja e impianteve",
   "Completa 1 lavorazione standard": "Plotëso 1 punim standard",
   "Completa {n} lavorazioni standard": "Plotëso {n} punime standard",
+  "Cerca impianto o intervento…": "Kërko impiant ose ndërhyrje…",
+  "impianto": "impiant",
+  "impianti": "impiante",
+  "Prezzi di manutenzione per impianto": "Çmimet e mirëmbajtjes sipas impiantit",
+  "1 prezzo": "1 çmim",
+  "Aggiungi un prezzo a {nome}": "Shto një çmim te {nome}",
+  "Elimina impianto": "Fshi impiantin",
+  "Nessun prezzo per questo impianto.": "Asnjë çmim për këtë impiant.",
+  "intervento disattivato": "ndërhyrje e çaktivizuar",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Llojet e punëve që bën në impiante: i zgjedh kur vendos një çmim.",
+  "Nessun intervento.": "Asnjë ndërhyrje.",
 };
 export default dizionario;

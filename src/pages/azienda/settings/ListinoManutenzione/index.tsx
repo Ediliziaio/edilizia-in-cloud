@@ -4,11 +4,11 @@
  *   - types.ts / constants.ts / presets.ts
  *   - hooks/useListinoData.ts
  *   - dialogs/{Impianto,Intervento,Listino,StandardListino}Dialog.tsx
- *   - sections/GrigliaManutenzione.tsx
+ *   - sections/ElencoManutenzione.tsx
  *   - index.tsx (questo file)
  *
  * Montaggio: una scheda «Manutenzione» della pagina «Manodopera e servizi» (/azienda/impostazioni/tariffe?tab=manutenzione),
- * con una griglia sola: impianti nelle righe, interventi nelle colonne, il prezzo nell'incrocio (GrigliaManutenzione).
+ * con una tabella sola, come Manodopera: una riga per prezzo, raggruppata per impianto (ElencoManutenzione).
  * Prima erano tre schede (Impianti, Interventi, Prezzi di manutenzione) e non si capiva che fossero la stessa cosa; i loro
  * indirizzi (?tab=impianti|interventi|prezzi) aprono questa. I pulsanti stanno sulla riga delle schede (slotAzioni).
  * Permission: canViewSettingsPricing. Chi scrive: i prezzi li cambia l'amministratore o chi ha «Listino & Prezzi» in
@@ -40,7 +40,7 @@ import { InterventoDialog } from "./dialogs/InterventoDialog";
 import { ListinoDialog } from "./dialogs/ListinoDialog";
 import { StandardListinoDialog } from "./dialogs/StandardListinoDialog";
 import { ImportaCsvDialog } from "./dialogs/ImportaCsvDialog";
-import { GrigliaManutenzione } from "./sections/GrigliaManutenzione";
+import { ElencoManutenzione } from "./sections/ElencoManutenzione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function ListinoManutenzione({ slotAzioni }: {
@@ -62,7 +62,7 @@ export default function ListinoManutenzione({ slotAzioni }: {
   const puoModificarePrezzi = scritturaAbilitata && (eAmministratore || permissions.canEditSettingsPricing);
   const puoModificareTipi = scritturaAbilitata && eAmministratore;
   const canView = eAmministratore || permissions.canEditSettingsPricing || permissions.canViewSettingsPricing;
-  // Una griglia sola: chi può cambiare i prezzi lavora nelle caselle, l'amministratore anche su righe e colonne.
+  // Una tabella sola: chi può cambiare i prezzi lavora sulle righe, l'amministratore anche su impianti e interventi.
   const puoModificare = puoModificarePrezzi || puoModificareTipi;
 
   // Impianti state
@@ -129,7 +129,7 @@ export default function ListinoManutenzione({ slotAzioni }: {
     URL.revokeObjectURL(url);
     toast.success(tr("CSV scaricato"));
   };
-  // L'amministratore parte da un impianto (le caselle dei prezzi si riempiono nella griglia); chi cambia solo i prezzi da un prezzo.
+  // L'amministratore parte da un impianto (poi aggiunge i prezzi nel suo gruppo); chi cambia solo i prezzi da un prezzo.
   const apriNuovo = () => {
     if (puoModificareTipi) { setEditingImpianto(null); setImpiantoDialogOpen(true); }
     else { setEditingListino(null); setIncrocio(undefined); setListinoDialogOpen(true); }
@@ -217,7 +217,7 @@ export default function ListinoManutenzione({ slotAzioni }: {
         </Alert>
       )}
 
-      <GrigliaManutenzione
+      <ElencoManutenzione
         tipiImpianto={tipiImpianto}
         tipiIntervento={tipiIntervento}
         listino={listino}
@@ -230,6 +230,7 @@ export default function ListinoManutenzione({ slotAzioni }: {
         onToggle={(tabella, id, attivo) => toggleAttivoMutation.mutate({ tabella, id, attivo })}
         onEliminaImpianto={setDeleteImpiantoId}
         onEliminaIntervento={setDeleteInterventoId}
+        onEliminaPrezzo={setDeleteListinoId}
         onCatalogo={() => setTemplateDialogOpen(true)}
       />
 

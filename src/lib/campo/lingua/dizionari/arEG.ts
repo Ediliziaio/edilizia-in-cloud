@@ -75464,5 +75464,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "صيانة الأجهزة",
   "Completa 1 lavorazione standard": "كمّل شغلانة قياسية واحدة",
   "Completa {n} lavorazioni standard": "كمّل {n} شغلانات قياسية",
+  "Cerca impianto o intervento…": "دوّر على جهاز أو تدخل…",
+  "impianto": "جهاز",
+  "impianti": "أجهزة",
+  "Prezzi di manutenzione per impianto": "أسعار الصيانة حسب الجهاز",
+  "1 prezzo": "سعر واحد",
+  "Aggiungi un prezzo a {nome}": "ضيف سعر لـ{nome}",
+  "Elimina impianto": "امسح الجهاز",
+  "Nessun prezzo per questo impianto.": "مفيش أسعار للجهاز ده.",
+  "intervento disattivato": "تدخل متوقف",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "أنواع الشغل اللي بتعمله على الأجهزة: بتختارها لما تحط سعر.",
+  "Nessun intervento.": "مفيش تدخلات.",
 };
 export default dizionario;

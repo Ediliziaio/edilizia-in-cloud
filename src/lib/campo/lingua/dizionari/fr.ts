@@ -75464,5 +75464,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "Maintenance des installations",
   "Completa 1 lavorazione standard": "Compléter 1 ouvrage standard",
   "Completa {n} lavorazioni standard": "Compléter {n} ouvrages standard",
+  "Cerca impianto o intervento…": "Chercher installation ou intervention…",
+  "impianto": "installation",
+  "impianti": "installations",
+  "Prezzi di manutenzione per impianto": "Prix de maintenance par installation",
+  "1 prezzo": "1 prix",
+  "Aggiungi un prezzo a {nome}": "Ajouter un prix à {nome}",
+  "Elimina impianto": "Supprimer l'installation",
+  "Nessun prezzo per questo impianto.": "Aucun prix pour cette installation.",
+  "intervento disattivato": "intervention désactivée",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Les types de travaux que tu fais sur les installations : tu les choisis en fixant un prix.",
+  "Nessun intervento.": "Aucune intervention.",
 };
 export default dizionario;

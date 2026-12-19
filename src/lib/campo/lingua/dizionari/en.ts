@@ -75464,5 +75464,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "System maintenance",
   "Completa 1 lavorazione standard": "Complete 1 standard job",
   "Completa {n} lavorazioni standard": "Complete {n} standard jobs",
+  "Cerca impianto o intervento…": "Search system or job…",
+  "impianto": "system",
+  "impianti": "systems",
+  "Prezzi di manutenzione per impianto": "Maintenance prices by system",
+  "1 prezzo": "1 price",
+  "Aggiungi un prezzo a {nome}": "Add a price to {nome}",
+  "Elimina impianto": "Delete system",
+  "Nessun prezzo per questo impianto.": "No prices for this system.",
+  "intervento disattivato": "job deactivated",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "The kinds of work you do on systems: you pick them when you set a price.",
+  "Nessun intervento.": "No jobs.",
 };
 export default dizionario;

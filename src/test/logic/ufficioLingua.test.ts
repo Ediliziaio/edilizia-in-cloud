@@ -2345,7 +2345,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/settings/ListinoManutenzione/dialogs/ListinoDialog.tsx",
     "src/pages/azienda/settings/ListinoManutenzione/dialogs/StandardListinoDialog.tsx",
     "src/pages/azienda/settings/ListinoManutenzione/index.tsx",
-    "src/pages/azienda/settings/ListinoManutenzione/sections/GrigliaManutenzione.tsx",
+    "src/pages/azienda/settings/ListinoManutenzione/sections/ElencoManutenzione.tsx",
     "src/pages/azienda/settings/ListinoManutenzione/sections/InterruttoreAttivo.tsx",
     "src/pages/azienda/settings/ListinoManutenzione/dialogs/ImportaCsvDialog.tsx",
     "src/pages/azienda/settings/SettingsApiKeys.tsx",

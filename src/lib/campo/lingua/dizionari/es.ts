@@ -75464,5 +75464,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "Mantenimiento de instalaciones",
   "Completa 1 lavorazione standard": "Completa 1 trabajo estándar",
   "Completa {n} lavorazioni standard": "Completa {n} trabajos estándar",
+  "Cerca impianto o intervento…": "Buscar instalación o intervención…",
+  "impianto": "instalación",
+  "impianti": "instalaciones",
+  "Prezzi di manutenzione per impianto": "Precios de mantenimiento por instalación",
+  "1 prezzo": "1 precio",
+  "Aggiungi un prezzo a {nome}": "Añadir un precio a {nome}",
+  "Elimina impianto": "Eliminar instalación",
+  "Nessun prezzo per questo impianto.": "Ningún precio para esta instalación.",
+  "intervento disattivato": "intervención desactivada",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Los tipos de trabajo que haces en las instalaciones: los eliges al poner un precio.",
+  "Nessun intervento.": "Ninguna intervención.",
 };
 export default dizionario;

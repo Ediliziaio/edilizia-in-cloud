@@ -75464,5 +75464,16 @@ const dizionario: Dizionario = {
   "Manutenzione impianti": "Anlagenwartung",
   "Completa 1 lavorazione standard": "1 Standardleistung vervollständigen",
   "Completa {n} lavorazioni standard": "{n} Standardleistungen vervollständigen",
+  "Cerca impianto o intervento…": "Anlage oder Einsatz suchen…",
+  "impianto": "Anlage",
+  "impianti": "Anlagen",
+  "Prezzi di manutenzione per impianto": "Wartungspreise nach Anlage",
+  "1 prezzo": "1 Preis",
+  "Aggiungi un prezzo a {nome}": "Preis zu {nome} hinzufügen",
+  "Elimina impianto": "Anlage löschen",
+  "Nessun prezzo per questo impianto.": "Kein Preis für diese Anlage.",
+  "intervento disattivato": "Einsatz deaktiviert",
+  "I tipi di lavoro che fai sugli impianti: li scegli quando metti un prezzo.": "Die Arbeiten, die du an Anlagen machst: du wählst sie, wenn du einen Preis festlegst.",
+  "Nessun intervento.": "Kein Einsatz.",
 };
 export default dizionario;
