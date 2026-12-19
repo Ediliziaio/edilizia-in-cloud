@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import SilvioCervello from "@/components/landing/SilvioCervello";
@@ -92,7 +93,7 @@ function useGsapSection() {
     let cleanup: (() => void) | undefined;
 
     async function run() {
-      if (!ref.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (!ref.current || sitoStatico()) return;
       const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
         import("gsap"),
         import("gsap/ScrollTrigger"),

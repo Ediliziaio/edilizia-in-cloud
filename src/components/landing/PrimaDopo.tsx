@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * PrimaDopo — il prima/dopo animato dei confronti.
  *
@@ -43,7 +44,7 @@ export default function PrimaDopo({ prima, pezzi }: { prima: string; pezzi: Pezz
   const ordered = hover || dopo;
 
   useEffect(() => {
-    if (hover || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (hover || sitoStatico()) return;
     const id = window.setInterval(() => setDopo((v) => !v), 3400);
     return () => window.clearInterval(id);
   }, [hover]);

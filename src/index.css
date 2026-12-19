@@ -439,6 +439,19 @@ html { scroll-behavior: smooth; }
   clip-path: polygon(0 15%, 100% 0, 100% 100%, 0 100%);
 }
 
+/* Nel CSS condiviso: il build elimina le regole inline senza elementi nello shell. */
+@media (max-width: 767px) {
+  /* Non rinviare la pittura di sezioni intere durante lo scorrimento. */
+  .cv-auto,.cv-auto-short,.cv-auto-tall { content-visibility:visible; contain:none; contain-intrinsic-size:none }
+  :where(div:has(> nav[data-sito-pubblico])) :is(nav,section,footer) [class*="backdrop-blur"],
+  nav[data-sito-pubblico] { -webkit-backdrop-filter:none!important; backdrop-filter:none!important }
+  :where(div:has(> nav[data-sito-pubblico])) section :is(.animate-pulse,.animate-ping,[class*="hero-particle-"],.cervello-anim,.eic-mock-pulse,
+    .animate-float,.animate-float-slow,.eic-mock-fill,.eic-mock-fill-y,
+    .ib-glow,.ib-dash,.ib-presence,.ib-sheet-new,.sal-wave span,.sal-scan,.sal-in,.sal-bar) { animation:none!important }
+  :where(div:has(> nav[data-sito-pubblico])) section .absolute.rounded-full[class*="blur-"]:empty:not([class*="backdrop-"]) { display:none }
+  :where(div:has(> nav[data-sito-pubblico])) .eic-silvio-scan { display: none }
+}
+
 /* ── Mobile performance: disabilita animazioni non composite ──────────
    PageSpeed mobile flaggava 7 elementi con box-shadow (pulse-glow) e
    background-position-x (shimmer) come "animazioni non composite" che

@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 /**
  * Due scene animate della sezione AI in home, al posto di blocchi pieni di testo:
  *
@@ -19,7 +20,7 @@ function useGiro(n: number, ms: number) {
   const [i, setI] = useState(0);
   const pausaFino = useRef(0);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (sitoStatico()) return;
     const id = window.setInterval(() => {
       if (Date.now() < pausaFino.current) return;
       setI((v) => (v + 1) % n);
