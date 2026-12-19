@@ -85,6 +85,18 @@ describe("dal prospetto letto in foto alla pianta", () => {
     expect(esito.proposte.find(p => p.elemento.tipo === "specchio_parete")!.elemento).toMatchObject({ quotaDaPavimento: 124, altezza: 197 });
   });
 
+  it("il nome commerciale del mobile resta; un oggetto sconosciuto si dice, il tipo si cerca anche nella scritta", () => {
+    const l = leggiLetturaProspetto({ leggibile: true, parete: { larghezza_cm: 232 }, elementi: [
+      { tipo: "mobile_lavabo", etichetta: "mobile MAREA 80", da_spigolo: "sinistra", distanza_cm: 40, larghezza_cm: 80, altezza_cm: 50, quota_base_cm: 40 },
+      { tipo: "accessorio", etichetta: "specchio contenitore", da_spigolo: "sinistra", distanza_cm: 40, larghezza_cm: 80, altezza_cm: 70, quota_base_cm: 120 },
+      { tipo: "altro", etichetta: "ZENIT", da_spigolo: "sinistra", distanza_cm: 150, larghezza_cm: 30 },
+    ], punti: [] });
+    const esito = proposteDaProspetto(l, lunga, locale.id, []);
+    expect(esito.proposte.find(p => p.elemento.tipo === "lavabo")!.elemento.etichetta).toBe("Mobile lavabo · MAREA 80");
+    expect(esito.proposte.some(p => p.elemento.tipo === "specchio_parete")).toBe(true);
+    expect(esito.scartati.join(" | ")).toMatch(/ZENIT: non capisco che oggetto è/);
+  });
+
   it("i punti aggiunti arrivano nelle schede dell'idraulico e dell'elettricista con le misure del foglio", () => {
     const vuoto = { ...stato, elementi: stato.elementi.filter(e => e.tipo === "doccia") };
     const esito = proposteDaProspetto(foglio(), lunga, locale.id, vuoto.elementi);

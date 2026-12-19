@@ -109,7 +109,12 @@ export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLoc
 
   for (const e of lettura.elementi) {
     const v = INGOMBRI[e.tipo], nome = e.etichetta ?? e.tipo.replace(/_/g, " ");
-    if (!v) { if (!["finestra", "porta", "altro"].includes(e.tipo)) scartati.push(`${nome}: non ha un simbolo in pianta, resta da disegnare a mano.`); continue; }
+    if (!v) {
+      // Un oggetto che non si riconosce (spesso il nome di un prodotto, «MAREA») non sparisce in silenzio.
+      if (e.tipo === "altro") { if (e.etichetta) scartati.push(`${nome}: non capisco che oggetto è, se serve disegnalo a mano.`); }
+      else if (!["finestra", "porta"].includes(e.tipo)) scartati.push(`${nome}: non ha un simbolo in pianta, resta da disegnare a mano.`);
+      continue;
+    }
     if (e.x_cm === null || e.larghezza_cm === null || e.larghezza_cm <= 0) { scartati.push(`${nome}: mancano posizione o larghezza.`); continue; }
     const centro = uDi("sinistra", null, e.x_cm + e.larghezza_cm / 2);
     if (centro === null || centro < 0 || centro > parete.lunghezza) { scartati.push(`${nome}: cade fuori dalla parete.`); continue; }
@@ -119,7 +124,7 @@ export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLoc
       elemento: {
         id: id(), tipo: v.tipo, posizione: puntoSullaParete(parete, centro, v.profondita / 2), rotazione: gradi(parete), larghezza: e.larghezza_cm, profondita: v.profondita,
         ...(alto !== undefined ? { altezza: v.cima ? r1(base + alto) : alto } : {}), ...(e.y_cm !== null && base > 0 ? { quotaDaPavimento: base } : {}),
-        ...(e.tipo === "mobile_lavabo" ? { etichetta: "Mobile lavabo" } : {}), ...(v.tipo === "lavabo" && base > 0 ? { modello: "sospeso" } : {}),
+        ...(e.tipo === "mobile_lavabo" ? { etichetta: conProdotto("Mobile lavabo", e.etichetta) } : {}), ...(v.tipo === "lavabo" && base > 0 ? { modello: "sospeso" } : {}),
         localeId, stato: "nuovo", origine: stimata ? "stimata" : "da_documento",
       },
       nome, u: r1(centro), z: e.y_cm, stimata, nota: null, giaPresente: nelLocale.has(v.tipo),
@@ -139,4 +144,10 @@ export function pareteDelFoglio(lettura: LetturaProspetto, pareti: readonly Pare
   if (l === null) return null;
   const vicina = [...pareti].sort((a, b) => Math.abs(a.lunghezza - l) - Math.abs(b.lunghezza - l))[0];
   return vicina && Math.abs(vicina.lunghezza - l) <= 8 ? vicina : null;
+}
+
+/** «Mobile lavabo · MAREA»: resta il nome commerciale scritto in maiuscolo, non la finitura («finitura rovere»). */
+function conProdotto(base: string, scritta: string | null): string {
+  const nome = scritta?.match(/\b[A-ZÀ-Ý][A-ZÀ-Ý0-9-]{2,}(?:\s+[A-ZÀ-Ý0-9][A-ZÀ-Ý0-9-]*)*\b/)?.[0];
+  return nome ? `${base} · ${nome}`.slice(0, 40) : base;
 }

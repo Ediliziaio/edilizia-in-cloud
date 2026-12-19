@@ -161,7 +161,8 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
     const l = oggetto(r.misure_lette) ?? oggetto(r.origine) ?? {};
     if (x === null && y === null && w === null && h === null) continue;
     elementi.push({
-      tipo: tipoElemento(r.tipo), etichetta: testo(r.etichetta),
+      // Un tipo che non si riconosce si cerca anche nella scritta («specchio 116» con tipo "accessorio").
+      tipo: tipoElemento(r.tipo) !== "altro" ? tipoElemento(r.tipo) : tipoElemento(r.etichetta), etichetta: testo(r.etichetta),
       x_cm: x, y_cm: y, larghezza_cm: w, altezza_cm: h,
       // Una distanza da destra senza la larghezza scritta di parete o elemento non è una x letta.
       origine: {

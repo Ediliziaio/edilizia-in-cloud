@@ -79,7 +79,7 @@ const MODELLI = (Deno.env.get("PLANIMETRIA_MODELLI") ?? "anthropic/claude-sonnet
 // 19/12/2026, prova dal vivo su una foto vera di prospetto: Opus 5.5 l'ha letta (12 punti, 7.000 token di
 // risposta, 70 s); Sonnet 5.5 è scaduto ai 75 s come Opus nelle due prove prima; Sonnet 4.5 risponde in 4 s
 // ma scarta il foglio ruotato scambiandolo per una pianta. Il difetto non era il modello: era il tempo.
-// La lettura del prospetto passa da shared/planimetrie/letturaProspetto.ts (ripubblicata con questa riga).
+// La lettura del prospetto passa da shared/planimetrie/letturaProspetto.ts (ripubblicata con questa riga, 19/12: tipo cercato anche nella scritta).
 const MODELLI_SCHIZZO = (Deno.env.get("PLANIMETRIA_MODELLI_SCHIZZO") ?? "anthropic/claude-opus-5.5,anthropic/claude-sonnet-4.5")
   .split(",").map((m) => m.trim()).filter(Boolean);
 /**
