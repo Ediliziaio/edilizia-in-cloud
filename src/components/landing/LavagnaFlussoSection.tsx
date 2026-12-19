@@ -1,7 +1,7 @@
 import { lazy, startTransition, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { FLUSSI, grafoDa, type NomeFlusso } from "./flussiEic";
 
-// La lavagna pesa: si scarica solo quando la sezione sta per entrare nello schermo.
+// La lavagna resta separata dal caricamento iniziale.
 const WorkflowBlueprint = lazy(() => import("@/components/ui/interactive-workflow-blueprint"));
 
 const COLORI = {
@@ -30,17 +30,48 @@ export default function LavagnaFlussoSection({ nome = "margine", sfondo = "bg-wh
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    // Su touch prepara la lavagna due schermate prima. La sequenza parte
-    // solo quando è visibile, tramite l'observer interno di WorkflowBlueprint.
-    const margine = window.matchMedia("(pointer: coarse)").matches ? 2 * window.innerHeight : 600;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const rete = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const anticipa = touch && !rete?.saveData && (!rete?.effectiveType || rete.effectiveType === "4g");
+    let timer: number | undefined;
+    let idle: number | undefined;
+    let pronto = false;
+
+    // La sequenza parte solo in vista. Preparare il grafo a scroll fermo
+    // evita di caricare il CSS di React Flow durante il gesto sul tablet.
+    function prepara() {
+      if (pronto) return;
+      pronto = true;
+      pulisci();
+      startTransition(() => setVicino(true));
+    }
+    function pianifica() {
+      window.clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      if (document.readyState !== "complete") return;
+      timer = window.setTimeout(() => {
+        if (document.hidden) return;
+        if (window.requestIdleCallback) idle = window.requestIdleCallback(prepara);
+        else prepara();
+      }, 1500);
+    }
+    function pulisci() {
+      io.disconnect();
+      window.clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      window.removeEventListener("load", pianifica);
+      window.removeEventListener("scroll", pianifica);
+    }
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
-        startTransition(() => setVicino(true));
-        io.disconnect();
-      }
-    }, { rootMargin: `${margine}px 0px` });
+      if (e.isIntersecting) prepara();
+    }, { rootMargin: `${touch ? 2 * window.innerHeight : 600}px 0px` });
     io.observe(el);
-    return () => io.disconnect();
+    if (anticipa) {
+      if (document.readyState === "complete") pianifica();
+      else window.addEventListener("load", pianifica, { once: true });
+      window.addEventListener("scroll", pianifica, { passive: true });
+    }
+    return pulisci;
   }, []);
 
   return (
