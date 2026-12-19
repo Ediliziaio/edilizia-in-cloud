@@ -269,7 +269,8 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
   }
 
   // ── Prospetti generali ──
-  const attrezzate = s.pareti.filter(pr => pr.elementi.some(e => !e.diProfilo) || pr.punti.length);
+  // Un risvolto corto senza punti (il fianco della doccia) non merita una tavola.
+  const attrezzate = s.pareti.filter(pr => pr.punti.length || (pr.elementi.some(e => !e.diProfilo) && pr.parete.lunghezza >= 30));
   for (const pr of d.pareti === "tutte" || !attrezzate.length ? s.pareti : attrezzate) {
     const p = nuova(), zona = s.zone.find(z => z.lettera === pr.parete.lettera)?.nome, nome = zona ?? `Parete ${pr.parete.lettera}`;
     await cornice(ctx, p, d.cartiglio, nome, [], `Prospetto della parete ${pr.parete.lettera} vista dall'interno - ${d.locale.nome}`);

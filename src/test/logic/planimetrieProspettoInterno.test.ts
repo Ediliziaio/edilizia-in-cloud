@@ -346,4 +346,11 @@ describe("doccia in un angolo con un risvolto corto", () => {
     expect(conAttacchi[0].parete.lunghezza).toBeGreaterThan(100);
     expect(prospetti.find(p => Math.abs(p.parete.lunghezza - 22) < 0.5)!.punti).toHaveLength(0);
   });
+  it("il risvolto da 22 cm non diventa una zona né una tavola", () => {
+    const { locale, stato } = bagnoConRisvolto();
+    const s = schedeMestiere(locale, stato);
+    const risvolto = s.pareti.find(p => Math.abs(p.parete.lunghezza - 22) < 0.5)!.parete.lettera;
+    expect(s.zone.some(z => z.lettera === risvolto)).toBe(false);
+    expect(tavoleMestiere(s).some(t => t.parete === risvolto)).toBe(false);
+  });
 });

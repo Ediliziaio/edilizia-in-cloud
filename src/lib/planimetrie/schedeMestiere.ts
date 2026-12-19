@@ -153,7 +153,8 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
   if (costruire) riepiloghi.muratore.push(`${costruire} ${costruire === 1 ? "parete o muretto" : "pareti o muretti"} da costruire`);
   if (demolire) riepiloghi.muratore.push(`${demolire} ${demolire === 1 ? "parete" : "pareti"} da demolire`);
 
-  const nomi = pareti.flatMap(p => { const nome = nomeZona(p); return nome ? [{ lettera: p.parete.lettera, nome }] : []; });
+  // Un risvolto corto (sotto i 30 cm) senza punti non è una zona: mostrerebbe solo il fianco della doccia.
+  const nomi = pareti.flatMap(p => { const nome = p.parete.lunghezza < 30 && !p.punti.length ? null : nomeZona(p); return nome ? [{ lettera: p.parete.lettera, nome }] : []; });
   // Due pareti con lo stesso nome (la doccia ad angolo) si distinguono con la lettera.
   const zone = nomi.map(z => nomi.filter(x => x.nome === z.nome).length > 1 ? { ...z, nome: `${z.nome} (parete ${z.lettera})` } : z);
   return { locale, pareti, zone, voci, riepiloghi, pavimentoMq, rivestimentoNettoMq, murature };
