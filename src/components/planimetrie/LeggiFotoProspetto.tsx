@@ -26,6 +26,8 @@ export interface LeggiFotoProspettoProps {
   esistenti: readonly Elemento[];
   /** Altezza del rivestimento scritta in pianta, per dire se il foglio ne porta un'altra. */
   rivestimentoInPianta?: number;
+  /** Porta in pianta l'altezza del rivestimento letta sul foglio. */
+  onUsaRivestimento?: (altezzaCm: number) => void;
   onAggiungi: (elemento: Elemento) => void;
   /** Tutte le pareti del locale: se il foglio è di un'altra parete, la si propone. */
   pareti?: readonly PareteLocale[];
@@ -33,7 +35,7 @@ export interface LeggiFotoProspettoProps {
   onScegliParete?: (lettera: string) => void;
 }
 
-export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onAggiungi, pareti, onScegliParete }: LeggiFotoProspettoProps) {
+export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onUsaRivestimento, onAggiungi, pareti, onScegliParete }: LeggiFotoProspettoProps) {
   const t = useT();
   const file = useRef<HTMLInputElement>(null);
   const [inCorso, setInCorso] = useState(false);
@@ -119,6 +121,11 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
           )}
           {rivestimento !== null && rivestimentoInPianta !== undefined && Math.abs(rivestimento - rivestimentoInPianta) > 0.5 && (
             <p className="text-xs text-amber-700">{t("Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.", { a: numero(rivestimento), b: numero(rivestimentoInPianta) })}</p>
+          )}
+          {rivestimento !== null && onUsaRivestimento && (rivestimentoInPianta === undefined || Math.abs(rivestimento - rivestimentoInPianta) > 0.5) && (
+            <Button size="sm" variant="outline" className="h-9" onClick={() => onUsaRivestimento(rivestimento)}>
+              {t("Rivestimento del locale a H {a}", { a: numero(rivestimento) })}
+            </Button>
           )}
           {mostra.esito.proposte.length === 0 && <p className="text-xs text-muted-foreground">{t("Sul foglio non ho trovato punti da mettere su questa parete.")}</p>}
           <ul className="max-h-56 space-y-1 overflow-y-auto">

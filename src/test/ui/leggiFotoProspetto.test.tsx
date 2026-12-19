@@ -31,9 +31,10 @@ function apri() {
   const { locale, stato } = bagnoRettangolare();
   const parete = paretiDelLocale(locale, stato).find(p => Math.abs(p.lunghezza - 232) < 0.5)!;
   const onAggiungi = vi.fn<(e: Elemento) => void>();
-  const { container } = render(<LeggiFotoProspetto companyId="azienda-1" parete={parete} localeId={locale.id} esistenti={stato.elementi} rivestimentoInPianta={220} onAggiungi={onAggiungi} />);
+  const onUsaRivestimento = vi.fn<(a: number) => void>();
+  const { container } = render(<LeggiFotoProspetto companyId="azienda-1" parete={parete} localeId={locale.id} esistenti={stato.elementi} rivestimentoInPianta={220} onUsaRivestimento={onUsaRivestimento} onAggiungi={onAggiungi} />);
   const scegli = () => fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "prospetto.jpg", { type: "image/jpeg" })] } });
-  return { onAggiungi, scegli };
+  return { onAggiungi, onUsaRivestimento, scegli };
 }
 
 describe("«Leggi la foto del prospetto»", () => {
@@ -57,6 +58,14 @@ describe("«Leggi la foto del prospetto»", () => {
     expect(onAggiungi.mock.calls.map(c => c[0].tipo).sort()).toEqual(["presa", "scarico"]);
     expect(onAggiungi.mock.calls.find(c => c[0].tipo === "scarico")![0]).toMatchObject({ quotaDaPavimento: 48, origine: "da_documento" });
     expect(onAggiungi.mock.calls.find(c => c[0].tipo === "presa")![0]).toMatchObject({ origine: "stimata" });
+  });
+
+  it("porta in pianta l'altezza del rivestimento letta sul foglio", async () => {
+    invoke.mockResolvedValue({ data: { success: true, prospetto }, error: null });
+    const { onUsaRivestimento, scegli } = apri();
+    scegli();
+    fireEvent.click(await screen.findByRole("button", { name: "Rivestimento del locale a H 225" }));
+    expect(onUsaRivestimento).toHaveBeenCalledWith(225);
   });
 
   it("togliendo la spunta l'elemento non entra", async () => {

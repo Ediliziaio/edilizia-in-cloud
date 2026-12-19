@@ -75094,6 +75094,7 @@ const dizionario: Dizionario = {
   "Prospetto letto": "Wandansicht gelesen",
   "Serve una foto (JPG o PNG) del prospetto.": "Es wird ein Foto (JPG oder PNG) der Wandansicht benötigt.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "Auf dem Blatt reicht der Fliesenbelag bis H {a}, im Grundriss bis H {b}.",
+  "Rivestimento del locale a H {a}": "Fliesenbelag des Raums bis H {a}",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "Auf dem Blatt ist die Wand {a} cm breit, im Grundriss {b} cm: Prüfe, ob du die richtige Wand gewählt hast.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "Auf dem Blatt habe ich keine Punkte für diese Wand gefunden.",
   "già in pianta": "bereits im Grundriss",

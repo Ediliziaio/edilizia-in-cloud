@@ -75094,6 +75094,7 @@ const dizionario: Dizionario = {
   "Prospetto letto": "Élévation lue",
   "Serve una foto (JPG o PNG) del prospetto.": "Il faut une photo (JPG ou PNG) de l'élévation.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "Sur la feuille le revêtement monte à H {a}, sur le plan à H {b}.",
+  "Rivestimento del locale a H {a}": "Revêtement de la pièce jusqu'à H {a}",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "Sur la feuille le mur mesure {a} cm de large, sur le plan {b} cm : vérifie que tu as choisi le bon mur.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "Je n'ai trouvé sur la feuille aucun point à placer sur ce mur.",
   "già in pianta": "déjà sur le plan",

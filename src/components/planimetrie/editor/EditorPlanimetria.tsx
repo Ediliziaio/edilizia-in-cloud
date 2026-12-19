@@ -2684,7 +2684,12 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             centro, { stato: C.statoNuovo(vista), rotazione: -el.rotazione });
           applica(C.modificaElemento(r.pianta, r.id, { centro, ...(el.quotaDaPavimento !== undefined ? { quotaDaPavimento: el.quotaDaPavimento } : {}) }));
         }}
-        onElimina={id => applica(C.eliminaElemento(storia.presente, id, vista))} />}
+        onElimina={id => applica(C.eliminaElemento(storia.presente, id, vista))}
+        onRivestimento={(id, altezza) => {
+          const l = storia.presente.locali.find(x => x.id === id);
+          if (l) applica(C.rinominaStanza(storia.presente, id, l, { finiture: { ...l.finiture,
+            rivestimento: { ...l.finiture?.rivestimento, altezza, origine: "da_documento" } } }, vista));
+        }} />}
       {completezzaAperta && livelloCorrente && <CompletezzaPiantaDialog documento={documento} livelloId={livelloCorrente.id}
         propostaId={vista === "progetto" ? propostaId : undefined} solaLettura={sola || bloccoChat}
         onChiudi={() => setCompletezzaAperta(false)} onVai={r => {

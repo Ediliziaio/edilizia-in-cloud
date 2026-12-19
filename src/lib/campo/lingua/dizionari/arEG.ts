@@ -75094,6 +75094,7 @@ const dizionario: Dizionario = {
   "Prospetto letto": "الواجهة اتقرت",
   "Serve una foto (JPG o PNG) del prospetto.": "محتاجين صورة (JPG أو PNG) للواجهة.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "في الورقة التكسية واصلة لحد H {a}، وفي المسقط لحد H {b}.",
+  "Rivestimento del locale a H {a}": "التكسية بتاعة الأوضة لحد H {a}",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "في الورقة الحيطة عرضها {a} سم، وفي المسقط {b} سم: اتأكد إنك اخترت الحيطة الصح.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "ملقتش في الورقة نقط أحطها على الحيطة دي.",
   "già in pianta": "موجود في المسقط",

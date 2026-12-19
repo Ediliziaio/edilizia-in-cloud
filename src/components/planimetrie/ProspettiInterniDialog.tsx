@@ -45,6 +45,8 @@ export interface ProspettiInterniDialogProps {
   onSposta?: (id: string, campi: { posizione?: Punto; quotaDaPavimento?: number }) => void;
   onAggiungi?: (elemento: Elemento) => void;
   onElimina?: (id: string) => void;
+  /** Altezza del rivestimento letta su un foglio, da scrivere nelle finiture del locale. */
+  onRivestimento?: (localeId: string, altezzaCm: number) => void;
 }
 
 /** I punti che si aggiungono con un tocco. */
@@ -84,7 +86,7 @@ function CampoCmInterno({ valore, stimato, etichetta, disabled, onConferma }: Ca
   );
 }
 
-function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura = false, planimetriaId, onSposta, onAggiungi, onElimina }: ProspettiInterniDialogProps) {
+function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura = false, planimetriaId, onSposta, onAggiungi, onElimina, onRivestimento }: ProspettiInterniDialogProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const { branding } = useBranding();
@@ -317,6 +319,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
             {scrive && onAggiungi && effectiveCompany?.id && locale && (
               <LeggiFotoProspetto companyId={effectiveCompany.id} parete={p.parete} localeId={locale.id} esistenti={stato.elementi}
                 rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi}
+                onUsaRivestimento={onRivestimento ? a => onRivestimento(locale.id, a) : undefined}
                 pareti={prospetti.map(x => x.parete)} onScegliParete={l => { setLettera(l); setDaAggiungere(null); }} />
             )}
 
