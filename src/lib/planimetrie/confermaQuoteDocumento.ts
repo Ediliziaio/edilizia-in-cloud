@@ -60,8 +60,12 @@ export function applicaQuotaDocumento(doc: Planimetria, id: string, cm: number, 
       const lungoAsse = r.campo === "larghezza" ? Math.abs(b.y - a.y) < 0.5 : Math.abs(b.x - a.x) < 0.5;
       return lungoAsse && Math.abs(q.lati[i] - attuale) < 0.1 ? [i] : [];
     });
-    if (!candidati.length) throw new Error("La misura totale attraversa più lati: correggila selezionando le pareti del disegno.");
-    nuova = aPlanimetria(impostaLatoStanza(p, c.id, candidati[0], cm), doc, livello.id);
+    // Il disegno ha già la misura verificata: niente da spostare, anche se attraversa più lati.
+    if (Math.abs(attuale - cm) <= 0.05) nuova = doc;
+    else {
+      if (!candidati.length) throw new Error("La misura totale attraversa più lati: correggila selezionando le pareti del disegno.");
+      nuova = aPlanimetria(impostaLatoStanza(p, c.id, candidati[0], cm), doc, livello.id);
+    }
   } else throw new Error("Correggi questo dettaglio direttamente sul disegno.");
   const attuale = valoreSulDisegno(nuova, v);
   if (attuale === null || Math.abs(attuale - cm) > 0.05) throw new Error("La modifica non coincide con la quota richiesta: controlla le pareti nell'editor.");

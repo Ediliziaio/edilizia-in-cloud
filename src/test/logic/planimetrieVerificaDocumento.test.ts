@@ -59,6 +59,13 @@ describe("documento, quote e utilizzi della pianta", () => {
     expect(controlloPrimaDellUso(riaperta, "pdf").ok).toBe(true);
     expect(firmaVerifica(riaperta, verificheDelDocumento(riaperta)[0])).toBe(firmaVerifica(d, verificheDelDocumento(d)[0]));
   });
+  it("la misura già uguale al disegno si conferma anche se attraversa più lati", () => {
+    const prima = bagnoDaVerificare();
+    const v = verificheDelDocumento(prima)[0];
+    const d = applicaQuotaDocumento(prima, "lettura-1", valoreSulDisegno(prima, v)!);
+    expect(verificaConfermata(d, verificheDelDocumento(d)[0])).toBe(true);
+    expect(d.livelli).toEqual(prima.livelli);
+  });
   it("non allarga una porta oltre l'angolo e non la sposta per farla entrare", () => {
     const d = bagnoDaVerificare(); const prima = JSON.stringify(d);
     expect(() => applicaQuotaDocumento(d, "lettura-2", 140)).toThrow(/supererebbe l'angolo/);
