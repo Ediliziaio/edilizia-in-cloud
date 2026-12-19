@@ -14,7 +14,7 @@ interface CompareField {
 
 const FIELDS: CompareField[] = [
   { key: "appuntamenti_fissati", label: "Appuntamenti", format: (v) => String(v) },
-  { key: "tasso_contatto", label: "Tasso Contatto", format: (v) => `${v}%` },
+  { key: "tasso_contatto", label: "Contatto sui lavorati", format: (v) => `${v}%` },
   { key: "avg_speed_to_lead_min", label: "Speed to Lead", format: (v) => `${v} min`, lowerIsBetter: true },
   { key: "tasso_app_su_contattati", label: "App / Contattati", format: (v) => `${v}%` },
   { key: "pct_lead_lavorati", label: "Lead Lavorati %", format: (v) => `${v}%` },
@@ -25,21 +25,24 @@ const FIELDS: CompareField[] = [
 
 const CompareRow = memo(function CompareRow({ field, a, b }: { field: CompareField; a: CallCenterKPI; b: CallCenterKPI }) {
   const t = useT();
+  // Senza dato (divisore zero) si scrive «—» e nessuno dei due «vince» il confronto.
+  const haA = a[field.key] != null;
+  const haB = b[field.key] != null;
   const valA = Number(a[field.key]) || 0;
   const valB = Number(b[field.key]) || 0;
   const max = Math.max(valA, valB, 1);
-  const pctA = (valA / max) * 100;
-  const pctB = (valB / max) * 100;
+  const pctA = haA ? (valA / max) * 100 : 0;
+  const pctB = haB ? (valB / max) * 100 : 0;
 
-  const aWins = field.lowerIsBetter ? valA < valB && valA > 0 : valA > valB;
-  const bWins = field.lowerIsBetter ? valB < valA && valB > 0 : valB > valA;
-  const tie = valA === valB;
+  const confrontabili = haA && haB;
+  const aWins = confrontabili && (field.lowerIsBetter ? valA < valB : valA > valB);
+  const bWins = confrontabili && (field.lowerIsBetter ? valB < valA : valB > valA);
 
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-2.5 border-b border-border last:border-0">
       <div className="flex items-center gap-2">
         <span className={`text-sm font-semibold min-w-[80px] text-right ${aWins ? "text-primary" : "text-muted-foreground"}`}>
-          {field.format(valA)}
+          {haA ? field.format(valA) : "—"}
         </span>
         <div className="flex-1 flex justify-end">
           <div className="h-5 rounded-sm relative overflow-hidden w-full bg-muted/30">
@@ -65,7 +68,7 @@ const CompareRow = memo(function CompareRow({ field, a, b }: { field: CompareFie
           </div>
         </div>
         <span className={`text-sm font-semibold min-w-[80px] ${bWins ? "text-accent-foreground" : "text-muted-foreground"}`}>
-          {field.format(valB)}
+          {haB ? field.format(valB) : "—"}
         </span>
       </div>
     </div>

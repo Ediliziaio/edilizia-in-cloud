@@ -247,7 +247,7 @@ export default function CruscottoDashboardPage() {
             ))}
           </div>
         ) : (
-          <DashboardRenderer layout={layout} resolved={resolved.data?.widgets} />
+          <DashboardRenderer layout={layout} resolved={resolved.data?.widgets} overrideFilters={override} />
         )}
       </div>
     </div>

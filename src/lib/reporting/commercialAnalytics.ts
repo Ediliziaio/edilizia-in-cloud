@@ -13,6 +13,7 @@ import {
   type CommercialOrderRow,
   type CommercialQuoteRow,
 } from "@/lib/reporting/commercialPerformanceReport";
+import { mediaPesata, percentuale } from "@/lib/kpi/definizioniComuni";
 
 function toNum(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -75,7 +76,10 @@ export function buildFunnelConversion(rows: Parameters<typeof gruppiVolumi>[0]):
   const appuntamentiTotali = rows.appointments.filter(isMarketingCalendarAppointment).length;
   const preventivi = quoteContacts.length;
   const vinti = wonContacts.length;
-  const pct = (n: number, d: number) => (d > 0 ? roundOne((n / d) * 100) : null);
+  const pct = (n: number, d: number) => {
+    const p = percentuale(n, d);
+    return p === null ? null : roundOne(p);
+  };
 
   return {
     lead,
@@ -107,12 +111,13 @@ export function buildSourceBreakdown(
   const contactSource = new Map(contacts.map((c) => [c.id, sourceOf(c)]));
   const quoteById = new Map(quotes.map((q) => [q.id, q]));
 
-  type Acc = { lead: number; vinti: number; fatturatoCents: number; marginSum: number; marginCount: number };
+  // margini: % e valore di ogni preventivo della fonte, per la media pesata sul valore
+  type Acc = { lead: number; vinti: number; fatturatoCents: number; margini: Array<{ pct: number; valore: number }> };
   const acc = new Map<string, Acc>();
   const ensure = (s: string): Acc => {
     let entry = acc.get(s);
     if (!entry) {
-      entry = { lead: 0, vinti: 0, fatturatoCents: 0, marginSum: 0, marginCount: 0 };
+      entry = { lead: 0, vinti: 0, fatturatoCents: 0, margini: [] };
       acc.set(s, entry);
     }
     return entry;
@@ -122,11 +127,7 @@ export function buildSourceBreakdown(
   for (const q of quotes) {
     const s = contactSource.get(q.contact_id ?? "") ?? "Diretto / Altro";
     const m = toNum(q.margine_totale_percentuale);
-    if (m !== null) {
-      const e = ensure(s);
-      e.marginSum += m;
-      e.marginCount += 1;
-    }
+    if (m !== null) ensure(s).margini.push({ pct: m, valore: toNum(q.total) ?? toNum(q.subtotal) ?? 0 });
   }
   for (const o of orders) {
     const q = quoteById.get(o.quote_id ?? "");
@@ -137,13 +138,17 @@ export function buildSourceBreakdown(
   }
 
   return [...acc.entries()]
-    .map(([source, v]) => ({
-      source,
-      lead: v.lead,
-      vinti: v.vinti,
-      fatturatoCents: v.fatturatoCents,
-      marginePct: v.marginCount ? roundOne(v.marginSum / v.marginCount) : null,
-    }))
+    .map(([source, v]) => {
+      // pesata sul valore dei preventivi, non la media semplice delle percentuali
+      const m = mediaPesata(v.margini, (r) => r.pct, (r) => r.valore);
+      return {
+        source,
+        lead: v.lead,
+        vinti: v.vinti,
+        fatturatoCents: v.fatturatoCents,
+        marginePct: m === null ? null : roundOne(m),
+      };
+    })
     .sort((a, b) => b.fatturatoCents - a.fatturatoCents || b.lead - a.lead);
 }
 

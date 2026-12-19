@@ -53,6 +53,9 @@ import {
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const PERIODS: Array<{ value: PeriodPreset; label: string }> = [
+  { value: "today", label: "Oggi" },
+  { value: "yesterday", label: "Ieri" },
+  { value: "this_week", label: "Questa settimana" },
   { value: "this_month", label: "Questo mese" },
   { value: "last_month", label: "Mese scorso" },
   { value: "this_quarter", label: "Questo trimestre" },
@@ -385,7 +388,7 @@ export default function DashboardView() {
           ))}
         </div>
       ) : (
-        <DashboardRenderer layout={layout} resolved={resolved.data?.widgets} />
+        <DashboardRenderer layout={layout} resolved={resolved.data?.widgets} overrideFilters={override} />
       )}
     </div>
   );

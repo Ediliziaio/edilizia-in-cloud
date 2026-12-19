@@ -6,10 +6,9 @@ e condividere dashboard personalizzate con widget configurabili.
 
 ## Stato corrente
 
-**Sprint:** 0 — Preparazione
-**Branch:** `feat/dashboard-builder-v1`
-**Feature flag:** `dashboard_builder_v1` (non ancora creata, OFF per tutti)
-**Rischio produzione:** ZERO (nessun cambio su `main`, UI attuale intatta)
+**Il builder è in produzione** (3 dashboard, 7 modelli, 25 metriche attive al 18/12/2026).
+La roadmap qui sotto è quella d'origine e non è stata tenuta aggiornata: lo stato vero, i
+difetti trovati e il piano sono in [03-audit-2026-12.md](03-audit-2026-12.md).
 
 ## Principi
 

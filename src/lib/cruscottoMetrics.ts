@@ -82,3 +82,14 @@ export function recordedMonthIncome(rows: Array<{amount: number | null; is_paid:
 export function upcomingWorkDeliveries(orders: Pick<WorkSnapshot, "work_state" | "expected_date">[], from: string, until: string): number {
   return orders.filter(o => o.work_state === "open" && !!o.expected_date && o.expected_date >= from && o.expected_date <= until).length;
 }
+
+/**
+ * Il colore di un numero del periodo contro il precedente (18/12/2026). Zero contro
+ * zero non è «buono»: è nessun dato, quindi neutro (prima 0 € ≥ 0 € usciva verde).
+ */
+export function tonoControPrima(ora: number | null | undefined, prima: number | null | undefined): "buono" | "attenzione" | "neutro" {
+  const a = safeNumber(ora);
+  const b = safeNumber(prima);
+  if (a === 0 && b === 0) return "neutro";
+  return a >= b ? "buono" : "attenzione";
+}

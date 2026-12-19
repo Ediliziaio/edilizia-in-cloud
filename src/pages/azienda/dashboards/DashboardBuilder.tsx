@@ -57,6 +57,7 @@ import {
   useSaveDashboard,
 } from "@/lib/dashboardBuilder/hooks";
 import { useResolveLayoutLive } from "@/lib/dashboardBuilder/useResolveLayoutLive";
+import { useWidgetArricchiti } from "@/lib/dashboardBuilder/useWidgetArricchiti";
 import type {
   DashboardLayout,
   DashboardWidget,
@@ -65,6 +66,7 @@ import type {
 } from "@/lib/dashboardBuilder/types";
 import { WidgetPalette, type PaletteItem } from "@/components/dashboardBuilder/builder/WidgetPalette";
 import { ConfigPanel } from "@/components/dashboardBuilder/builder/ConfigPanel";
+import { DashboardRenderer } from "@/components/dashboardBuilder/DashboardRenderer";
 import { BuilderGrid } from "@/components/dashboardBuilder/builder/BuilderGrid";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -88,6 +90,9 @@ function findFreeSlot(widgets: DashboardWidget[]): { x: number; y: number } {
 }
 
 const PERIOD_OPTS: Array<{ value: PeriodPreset; label: string }> = [
+  { value: "today", label: "Oggi" },
+  { value: "yesterday", label: "Ieri" },
+  { value: "this_week", label: "Questa settimana" },
   { value: "this_month", label: "Questo mese" },
   { value: "last_month", label: "Mese scorso" },
   { value: "this_quarter", label: "Trimestre corrente" },
@@ -223,6 +228,10 @@ export default function DashboardBuilder() {
 
   const dash = useDashboard(isEdit ? id : undefined);
   const catalog = useMetricCatalog();
+  const metricheAttive = useMemo(
+    () => (catalog.data ? new Set(catalog.data.map((m) => m.id)) : undefined),
+    [catalog.data],
+  );
   const save = useSaveDashboard();
   const savingRef = useRef(false);
 
@@ -259,7 +268,9 @@ export default function DashboardBuilder() {
 
   // Live preview: risolve tutti i widget in-memory (ogni volta che il layout
   // cambia) anche per dashboard non salvate.
-  const live = useResolveLayoutLive({ layout, enabled: true });
+  const liveBase = useResolveLayoutLive({ layout, enabled: true });
+  const arricchiti = useWidgetArricchiti({ layout, resolved: liveBase.widgets });
+  const live = { ...liveBase, widgets: arricchiti.widgets ?? liveBase.widgets };
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const [canvasMeasuredWidth, setCanvasMeasuredWidth] = useState(1024);
@@ -734,6 +745,13 @@ export default function DashboardBuilder() {
                     </p>
                   </div>
                 </div>
+              ) : previewMode === "mobile" ? (
+                <div className="space-y-3">
+                  <p className="text-[11px] text-muted-foreground leading-snug">
+                    {t("Così si vede sul telefono: i widget stanno uno sotto l'altro. Per spostarli torna alla vista computer.")}
+                  </p>
+                  <DashboardRenderer layout={layout} resolved={live.widgets} impilato />
+                </div>
               ) : (
                 <BuilderGrid
                   widgets={layout.widgets}
@@ -845,7 +863,7 @@ export default function DashboardBuilder() {
 
                 {/* Widget palette */}
                 <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-                  <WidgetPalette onAdd={addWidget} />
+                  <WidgetPalette onAdd={addWidget} metricheAttive={metricheAttive} />
                 </div>
               </>
             )}

@@ -109,6 +109,7 @@ export function InviaFirmaCard(props: PropsInvio) {
     enabled: !!props.companyId && !!props.progettoId,
     refetchInterval: ({ state }) => state.data?.sent_at && !esitoOffertaModulo(state.data) ? 15_000 : false,
     refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
     queryFn: () => getModuleQuote(props.companyId, props.moduleKey, props.progettoId),
   });
   // Chi deve firmare l'ultimo invio e chi l'ha già fatto (due, se cointestato).
@@ -236,7 +237,9 @@ export function InviaFirmaCard(props: PropsInvio) {
   };
 
   const firmatiDelGruppo = firmatari.filter((f) => f.stato === "firmato").length;
-  const parziale = !esito && firmatari.length > 1 && firmatiDelGruppo > 0;
+  // Modificato dopo l'invio: il vecchio link non fa più firmare, quindi non si offre da copiare.
+  const daRimandare = !esito && quote?.status === "bozza" && !!quote.sent_at;
+  const parziale = !esito && !daRimandare && firmatari.length > 1 && firmatiDelGruppo > 0;
   const stato = parziale
     ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-amber-100 text-amber-800" }
     : esito === "accettata"
@@ -247,6 +250,8 @@ export function InviaFirmaCard(props: PropsInvio) {
     ? { label: t("Diventato commessa"), icon: CheckCircle2, cls: "bg-emerald-100 text-emerald-800" }
     : esito === "annullata"
     ? { label: t("Annullato"), icon: XCircle, cls: "bg-slate-100 text-slate-700" }
+    : daRimandare
+      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-amber-100 text-amber-800" }
     : quote?.viewed_at
       ? { label: t("Visto dal cliente"), icon: Eye, cls: "bg-sky-100 text-sky-800" }
       : quote?.sent_at
@@ -371,7 +376,7 @@ export function InviaFirmaCard(props: PropsInvio) {
               {stato.label}
               {quote?.signed_at && t(" il {valore}", { valore: new Date(quote.signed_at).toLocaleDateString(intlCampo()) })}
             </span>
-            {!esito && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
+            {!esito && !daRimandare && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -486,7 +491,7 @@ export function InviaFirmaCard(props: PropsInvio) {
             {working ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1.5" />}
             {quote?.sent_at ? t("Reinvia aggiornato") : t("Invia per firma")}
           </Button>
-          {(quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
+          {!daRimandare && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
             <Button size="sm" variant="outline" className="h-8" onClick={() => { void copiaLink(); }}>
               <Copy className="h-3.5 w-3.5 mr-1.5" /> {t("Copia link firma")}
             </Button>

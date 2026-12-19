@@ -7,14 +7,32 @@ import { ArrowRight, Users, Target, FileSignature, CheckCircle2, Clock } from "l
 import { format } from "date-fns";
 import type { DateRange } from "@/hooks/useMetaAdsReport";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { percentuale } from "@/lib/kpi/definizioniComuni";
+import { preventivoAccettato } from "@/lib/reporting/commercialPerformanceReport";
 
 interface Props {
   dateRange: DateRange;
   isConnected: boolean;
 }
 
-const fmtPct = (num: number, den: number) =>
-  den > 0 ? `${Math.round((num / den) * 100)}%` : "—";
+// regola comune: senza base «—», mai 0%
+const fmtPct = (num: number, den: number) => {
+  const p = percentuale(num, den);
+  return p === null ? "—" : `${Math.round(p)}%`;
+};
+
+/**
+ * Gli id passano nell'indirizzo della richiesta: con qualche centinaio di
+ * contatti un solo `.in()` supera la lunghezza ammessa e la lettura fallisce in
+ * silenzio (0 opportunità, 0 preventivi). Fino a 200 contatti resta una
+ * richiesta sola, come prima.
+ */
+const ID_PER_RICHIESTA = 200;
+export function aBlocchi<T>(valori: T[], quanti = ID_PER_RICHIESTA): T[][] {
+  const blocchi: T[][] = [];
+  for (let i = 0; i < valori.length; i += quanti) blocchi.push(valori.slice(i, i + quanti));
+  return blocchi;
+}
 
 const fmtDuration = (seconds: number | null) => {
   if (!seconds) return "—";
@@ -61,13 +79,13 @@ export default function CRMFunnelSection({ dateRange, isConnected }: Props) {
       // 3. Opportunità create da contatti Meta nel periodo
       let opportunitiesCount = 0;
       if (contactIds.length > 0) {
-        const { count } = await supabase
+        const conteggi = await Promise.all(aBlocchi(contactIds).map((ids) => supabase
           .from("marketing_opportunities")
           .select("id", { count: "exact", head: true })
           .eq("company_id", companyId)
           .is("deleted_at", null)
-          .in("contact_id", contactIds);
-        opportunitiesCount = count || 0;
+          .in("contact_id", ids)));
+        opportunitiesCount = conteggi.reduce((s, r) => s + (r.count || 0), 0);
       }
 
       // 4. Preventivi creati da contatti Meta nel periodo
@@ -76,17 +94,19 @@ export default function CRMFunnelSection({ dateRange, isConnected }: Props) {
       if (contactIds.length > 0) {
         // La tabella "marketing_quotes" non esiste: i preventivi stanno su
         // "quotes". Con l'errore ingoiato il funnel Meta mostrava sempre 0.
-        const { data: quotes } = await supabase
+        const letture = await Promise.all(aBlocchi(contactIds).map((ids) => supabase
           .from("quotes")
-          .select("id, status")
+          .select("id, status, signed_at")
           .eq("company_id", companyId)
-          .in("contact_id", contactIds);
-        preventiviCount = quotes?.length || 0;
-        // Gli stati sono in italiano: con "accepted" il conteggio restava a 0
-        // anche a tabella corretta. "firmato" e' accettato a tutti gli effetti.
-        preventiviAccettati = (quotes || []).filter(
-          (q) => q.status === "accettato" || q.status === "firmato",
-        ).length;
+          .is("deleted_at", null)
+          .in("contact_id", ids)));
+        const quotes = letture.flatMap((r) => r.data || []);
+        preventiviCount = quotes.length;
+        // Gli stati veri sono al femminile: "accettata" e "convertita" (accettato
+        // e già diventato commessa). Qui si cercava "accettato"/"firmato", che non
+        // esistono: «Chiusi» restava a 0 per tutti. Stessa regola del report
+        // commerciale (stato accettata/convertita, oppure firmato).
+        preventiviAccettati = quotes.filter((q) => preventivoAccettato(q)).length;
       }
 
       // 5. Speed-to-lead: media secondi tra received_at e created_at del contatto

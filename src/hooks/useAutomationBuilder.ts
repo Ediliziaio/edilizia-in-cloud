@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { useAuth } from "@/contexts/AuthContext";
@@ -223,7 +224,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       return data;
     },
     onError: (error: any) => {
-      toast.error("Errore", { description: error.message || "Operazione non riuscita. Riprova." });
+      toast.error("Errore", { description: messaggioErrore(error, "Operazione non riuscita. Riprova.") });
     },
   });
 
@@ -237,8 +238,8 @@ export function useAutomationBuilder(flowId: string | undefined) {
     const hasPublishableStep = persistableNodes.some(n => PUBLISHABLE_NODE_TYPES.has(n.node_type));
     // Senza trigger il flusso è "ricevente": si pubblica se ha almeno uno step
     // (ci si entra dall'azione "Passa a un'altra automazione").
-    if (!hasTrigger && !hasPublishableStep) errors.push("Aggiungi un trigger o almeno un'azione: il flusso è vuoto.");
-    if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo il trigger.");
+    if (!hasTrigger && !hasPublishableStep) errors.push("Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.");
+    if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo la partenza.");
 
     const incompleteAction = persistableNodes.find(n => {
       if (n.node_type !== "action") return false;
@@ -261,7 +262,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       if (n.node_type === "delay") errors.push(...delayConfigErrors(config));
       if (n.node_type === "trigger") errors.push(...automationTriggerConfigErrors(config));
       const filters = getNodeConfig(n).trigger_filters ?? getNodeConfig(n).filters;
-      for (const message of filterErrors(filters as any)) errors.push(`${n.label || "Trigger"}: ${message}`);
+      for (const message of filterErrors(filters as any)) errors.push(`${n.label || "Partenza"}: ${message}`);
       if (n.node_type !== "action") continue;
       errors.push(...actionConfigErrors(config));
       const actionId = String(config.action_type ?? config.itemId ?? config.item_id ?? "");
@@ -293,7 +294,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       return false;
     }
     if (nodes.length === 0) {
-      toast("Bozza vuota", { description: "Aggiungi almeno un trigger per un flusso completo." });
+      toast("Bozza vuota", { description: "Scegli almeno da cosa parte il flusso." });
     }
     setIsSaving(true);
     saveInFlightRef.current = true;
@@ -330,7 +331,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ["automation-flows", persistCompanyId] });
       return !changedDuringSave;
     } catch (err: any) {
-      toast.error("Errore salvataggio", { description: err.message });
+      toast.error("Salvataggio non riuscito", { description: messaggioErrore(err) });
       return false;
     } finally {
       saveInFlightRef.current = false;
@@ -457,7 +458,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ["automation-flows", effectiveCompany?.id] });
     },
     onError: (error: any) => {
-      toast.error("Errore", { description: error.message || "Operazione non riuscita. Riprova." });
+      toast.error("Errore", { description: messaggioErrore(error, "Operazione non riuscita. Riprova.") });
     },
   });
 
@@ -498,10 +499,15 @@ export function useAutomationBuilder(flowId: string | undefined) {
       }
       const currentFlow = queryClient.getQueryData<AutomationFlow>(queryKeys.automations.flow(flowId)) ?? flow;
       const newVersion = newStatus === "published" ? currentFlow.version + 1 : currentFlow.version;
-      await updateFlowMutation.mutateAsync({ status: newStatus, version: newVersion });
+      // «Accesa dal» (18/12/2026): i controlli a tempo contano solo ciò che succede da qui in poi,
+      // così un'automazione appena accesa non parte per tutto l'arretrato (vedi automationGuards).
+      const accensione = newStatus === "published"
+        ? { config_json: { ...((currentFlow.config_json ?? {}) as Record<string, unknown>), attivo_dal: new Date().toISOString() } }
+        : {};
+      await updateFlowMutation.mutateAsync({ status: newStatus, version: newVersion, ...accensione });
       toast.success(newStatus === "published" ? "Automazione pubblicata" : "Automazione in bozza");
     } catch (err: any) {
-      toast.error("Errore aggiornamento stato", { description: err.message });
+      toast.error("Non sono riuscito a cambiare lo stato", { description: messaggioErrore(err) });
     }
   }, [flow, updateFlowMutation, validateForPublish, hasUnsavedChanges, saveAll]);
 

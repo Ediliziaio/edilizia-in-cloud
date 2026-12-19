@@ -1,4 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
+import { ListiniModuliDaPortare } from "@/components/listino/ListiniModuliDaPortare";
 import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -78,7 +79,7 @@ import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
 import { parametroDaScheda, schedaDaParametro } from "./SettingsTariffe/schede";
 import { NotaMargine } from "./SettingsTariffe/NotaMargine";
-import { categoriaPrezzarioTariffa } from "@/lib/prezzario/catalogo";
+import { campiConCapitoloListino, capitoloDellaTariffa, LISTINI_MODULO, listinoModuloDellaTariffa, moduloDiArea } from "@/lib/tariffe/listinoModulo";
 import { costoTariffaConosciuto, formatPrezzoUnitario, prezzoMinimoPerMargine, semaforoMargineTariffa as margineSemaforo } from "@/lib/tariffe/economiaTariffa";
 import { dipendentePerCostoLavorazione } from "@/lib/tariffe/costoDipendente";
 import { leggiParametriCosto } from "@/hooks/useParametriCostoPersonale";
@@ -477,6 +478,27 @@ export function TariffaDialog({
   const [verticalAssociato, setVerticalAssociato] = useState<string>(
     editing ? (editing.vertical_associato ?? "") : (currentVertical ?? ""),
   );
+  // Il capitolo del listino lavorazioni del modulo (Ristrutturazione, Bagni…): solo per le aree di modulo.
+  const [capitoloListino, setCapitoloListino] = useState(editing ? listinoModuloDellaTariffa(editing)?.capitolo ?? "" : "");
+  const moduloDellArea = moduloDiArea(verticalAssociato);
+  // I capitoli già usati nel listino del modulo, da suggerire (senza la cache delle query: la
+  // finestra si apre anche fuori dalla pagina).
+  const [capitoliModulo, setCapitoliModulo] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open || !moduloDellArea || !companyId) return;
+    let annullato = false;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      void Promise.resolve((supabase as any)
+        .from(`${moduloDellArea}_listino_capitoli`).select("nome").eq("company_id", companyId).order("ordine"))
+        .then(({ data }: { data: { nome: string }[] | null }): void => {
+          if (!annullato) setCapitoliModulo([...new Set((data ?? []).map((c) => c.nome))]);
+        }, (): void => undefined);
+    } catch {
+      // I suggerimenti sono un aiuto: senza, il capitolo si scrive a mano.
+    }
+    return () => { annullato = true; };
+  }, [open, moduloDellArea, companyId]);
   const [pianoBase, setPianoBase] = useState(String(editing?.piano_base ?? "1"));
   const [prezzoPianoAgg, setPrezzoPianoAgg] = useState(String(editing?.prezzo_piano_aggiuntivo ?? ""));
   const [fonte, setFonte] = useState(editing?.fonte ?? "");
@@ -652,6 +674,12 @@ export function TariffaDialog({
         prezzo_piano_aggiuntivo: tipo === "tiro_piano" ? prezzoPianoAggValue : null,
         custom_field_values: { ...oggettoCampi(editing?.custom_field_values), _gruppo_lavorazione: gruppo },
       };
+      const opzioniCapitolo = {
+        area: verticalAssociato.trim() || null,
+        nuova: !editing,
+        areaCambiata: !!editing && (editing.vertical_associato ?? "") !== verticalAssociato.trim(),
+        capitolo: capitoloListino,
+      };
       // costo_interno only visible/writable by admins
       if (isAdmin) {
         payload.prezzo_modo = prezzoModo;
@@ -663,6 +691,7 @@ export function TariffaDialog({
         payload.prezzo_costo = costoInternoValue;
         payload.custom_field_values = campiConCostoLavorazione(editing?.custom_field_values, { ...configCosto, ...(configCosto.modalita === "manuale" ? { costo_diretto_impostato: costoInterno.trim() !== "" } : {}) }, costoInternoValue, gruppo);
       }
+      payload.custom_field_values = campiConCapitoloListino(oggettoCampi(payload.custom_field_values), opzioniCapitolo);
 
       const tbl = supabase.from("tariffe_aziendali");
       if (editing) {
@@ -1052,6 +1081,26 @@ export function TariffaDialog({
                 </Select>
                 <p id={idDi("area-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("Organizza la voce nel listino. Le voci comuni restano senza un'area specifica.")}</p>
               </div>
+              {moduloDellArea && (
+                <div>
+                  <Label htmlFor={idDi("capitolo")}>{tr("Capitolo")}</Label>
+                  <Input
+                    id={idDi("capitolo")}
+                    list={idDi("capitoli")}
+                    value={capitoloListino}
+                    onChange={(e) => setCapitoloListino(e.target.value)}
+                    placeholder={tr("Altre lavorazioni")}
+                    aria-describedby={idDi("capitolo-aiuto")}
+                    className={`mt-1.5 ${CAMPO_DA_DITO}`}
+                  />
+                  <datalist id={idDi("capitoli")}>
+                    {capitoliModulo.map((c) => <option key={c} value={c} />)}
+                  </datalist>
+                  <p id={idDi("capitolo-aiuto")} className="mt-1 text-xs text-muted-foreground">
+                    {tr("Nel preventivo {area} la voce compare in questo capitolo.", { area: tr(LISTINI_MODULO[moduloDellArea].nome) })}
+                  </p>
+                </div>
+              )}
               <div>
                 <Label htmlFor={idDi("gruppo")}>{tr("Gruppo di lavorazioni")}</Label>
                 <UniformSelect
@@ -1599,7 +1648,17 @@ function NomeVoce({
           </Badge>
         )}
         <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[10px] font-normal">{tr(GRUPPI_LAVORAZIONE.find(g => g.id === gruppoLavorazione(t))?.nome ?? "")}</Badge>
-        {categoriaPrezzarioTariffa(t) && <Badge variant="outline" title={`${t.fonte ?? tr("Prezziario")} · ${categoriaPrezzarioTariffa(t)}`} className="h-4 max-w-52 shrink-0 truncate px-1.5 text-[10px] font-normal">{categoriaPrezzarioTariffa(t)}</Badge>}
+        {capitoloDellaTariffa(t) && (
+          <Badge
+            variant="outline"
+            title={listinoModuloDellaTariffa(t)
+              ? `${tr("Compare nel preventivo {area}", { area: tr(LISTINI_MODULO[listinoModuloDellaTariffa(t)!.modulo].nome) })} · ${capitoloDellaTariffa(t)}`
+              : `${t.fonte ?? tr("Prezziario")} · ${capitoloDellaTariffa(t)}`}
+            className="h-4 max-w-52 shrink-0 truncate px-1.5 text-[10px] font-normal"
+          >
+            {capitoloDellaTariffa(t)}
+          </Badge>
+        )}
         {t.tipo === "tiro_piano" && t.prezzo_piano_aggiuntivo != null && (
           <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
             +{formatCurrency(t.prezzo_piano_aggiuntivo)}{tr("/piano oltre il")} {t.piano_base ?? 1}°
@@ -1617,6 +1676,9 @@ function NomeVoce({
 
 /** L'unità di una voce come si legge nella scheda da telefono, dove c'è posto: «a corpo», non «a_corpo». */
 function unitaDellaVoce(t: Tariffa): string {
+  // Voce portata da un listino lavorazioni: l'unità scritta lì («m²», «100 kg»), finché non la si cambia.
+  const daListino = listinoModuloDellaTariffa(t)?.unita;
+  if (daListino) return daListino;
   const unita = unitaTariffa(t, "");
   if (!unita) return "—";
   return UM_FATTURAZIONE.find((u) => u.value === unita)?.label ?? unita;
@@ -1939,7 +2001,11 @@ export default function SettingsTariffe() {
   const [importOpen, setImportOpen] = useState(false);
   const [importRegionaleOpen, setImportRegionaleOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [verticalFilter, setVerticalFilter] = useState<VerticalFilter>("all");
+  // ?area=ristrutturazione arriva dal listino lavorazioni del modulo («Apri in Manodopera e servizi»).
+  const [verticalFilter, setVerticalFilter] = useState<VerticalFilter>(() => {
+    const area = new URLSearchParams(window.location.search).get("area");
+    return area ? (`area:${area}` as VerticalFilter) : "all";
+  });
   const [statoFilter, setStatoFilter] = useState<StatoFilter>("attive");
   /** Filtro listino: "tutte" | "generico" | id squadra. */
   const [squadraFilter, setSquadraFilter] = useState<string>("tutte");
@@ -2226,10 +2292,10 @@ export default function SettingsTariffe() {
       // vertical
       if (!tariffaNellArea(t.vertical_associato, verticalFilter, currentVertical)) return false;
       if (lavorazioneFilter !== "all" && gruppoLavorazione(t) !== lavorazioneFilter) return false;
-      if (categoriaRegionaleFilter !== "all" && categoriaPrezzarioTariffa(t) !== categoriaRegionaleFilter) return false;
+      if (categoriaRegionaleFilter !== "all" && capitoloDellaTariffa(t) !== categoriaRegionaleFilter) return false;
       // search — nome, descrizione, tipo, unità di fatturazione e vertical
       if (q) {
-        const haystack = `${t.nome} ${t.descrizione ?? ""} ${t.codice ?? ""} ${t.fonte ?? ""} ${categoriaPrezzarioTariffa(t) ?? ""} ${tipoLabel(t.tipo)} ${unitaTariffa(t, "")} ${unitaDellaVoce(t)} ${t.vertical_associato ?? ""}`.toLowerCase();
+        const haystack = `${t.nome} ${t.descrizione ?? ""} ${t.codice ?? ""} ${t.fonte ?? ""} ${capitoloDellaTariffa(t) ?? ""} ${tipoLabel(t.tipo)} ${unitaTariffa(t, "")} ${unitaDellaVoce(t)} ${t.vertical_associato ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       // margine (redditività) — solo per voci con margine calcolabile
@@ -2330,7 +2396,7 @@ export default function SettingsTariffe() {
   const activeFilterChips = useMemo(() => {
     const chips: { key: string; label: string; onRemove: () => void }[] = [];
     const q = search.trim();
-    if (categoriaRegionaleFilter !== "all") chips.push({ key: "categoria-regionale", label: tr("Categoria regionale: {categoria}", { categoria: categoriaRegionaleFilter }), onRemove: () => setCategoriaRegionaleFilter("all") });
+    if (categoriaRegionaleFilter !== "all") chips.push({ key: "categoria-regionale", label: tr("Capitolo: {categoria}", { categoria: categoriaRegionaleFilter }), onRemove: () => setCategoriaRegionaleFilter("all") });
     if (lavorazioneFilter !== "all") chips.push({ key: "lavorazione", label: tr("Lavorazioni: {gruppo}", { gruppo: tr(GRUPPI_LAVORAZIONE.find(g => g.id === lavorazioneFilter)?.nome ?? "") }), onRemove: () => setLavorazioneFilter("all") });
     if (q) chips.push({ key: "search", label: tr("Cerca: \"{q}\"", { q }), onRemove: () => setSearch("") });
     if (statoFilter !== "attive")
@@ -2495,6 +2561,9 @@ export default function SettingsTariffe() {
         </Alert>
       )}
 
+      {/* Voci rimaste nei vecchi listini lavorazioni dei moduli: un clic le porta qui. */}
+      <ListiniModuliDaPortare companyId={companyId} puoModificare={isAdmin} />
+
       {/* I numeri e l'avviso delle basi da completare, in una riga sola. */}
       <RigaNumeri
         tariffe={tariffe}
@@ -2562,9 +2631,9 @@ export default function SettingsTariffe() {
             {/* Solo i gruppi che l'azienda usa: a un serramentista non servono le strutture. */}
             {GRUPPI_LAVORAZIONE.filter(g => g.id === lavorazioneFilter || tariffe.some(t => gruppoLavorazione(t) === g.id)).map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
           </UniformSelect>
-          {tariffe.some(t => categoriaPrezzarioTariffa(t)) && <UniformSelect aria-label={tr("Filtra per categoria regionale")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[250px] max-md:h-11">
-            <option value="all">{tr("Tutte le categorie regionali")}</option>
-            {[...new Set(tariffe.flatMap(t => categoriaPrezzarioTariffa(t) ? [categoriaPrezzarioTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
+          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[250px] max-md:h-11">
+            <option value="all">{tr("Tutti i capitoli")}</option>
+            {[...new Set(tariffe.flatMap(t => capitoloDellaTariffa(t) ? [capitoloDellaTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
           </UniformSelect>}
           {squadre.length > 0 && (
             <Select value={squadraFilter} onValueChange={setSquadraFilter}>

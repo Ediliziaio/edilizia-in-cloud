@@ -13,6 +13,15 @@ import { TrendingUp } from "lucide-react";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
 import type { VendorTrend } from "@/hooks/useVendorReport";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { semaforoVenditori, tassoTesto } from "@/lib/reporting/venditoriRegole";
+
+/** Il tasso del mese, o `null` quando la base del mese è zero (nessun dato, non 0%). */
+export function tassoMese(tasso: number | null | undefined, base: number): number | null {
+  if (tasso == null || !Number.isFinite(tasso)) return null;
+  return base > 0 ? tasso : null;
+}
+
+const COLORE_TASSO = { buono: "text-green-600", medio: "text-amber-600", critico: "text-red-500", nessuno: "text-muted-foreground" } as const;
 
 type MetricaVisibile = "fatturato" | "tassi" | "volumi" | "contatti";
 
@@ -201,15 +210,12 @@ export function VenditoriTrend({ trend, agentId }: { trend: VendorTrend[]; agent
                       )}
                     </TableCell>
                     <TableCell className="text-right">{formatCurrency(t.fatturato)}</TableCell>
-                    <TableCell className={`text-right ${
-                      (t.tasso_chiusura ?? 0) >= 35 ? "text-green-600" : (t.tasso_chiusura ?? 0) >= 20 ? "text-amber-600" : "text-red-500"
-                    }`}>
-                      {t.tasso_chiusura ?? 0}%
+                    {/* un mese senza opportunità chiuse o senza appuntamenti non ha un tasso: «—» senza colore, non «0%» rosso */}
+                    <TableCell className={`text-right ${COLORE_TASSO[semaforoVenditori("tasso_chiusura", tassoMese(t.tasso_chiusura, Number(t.opp_vinte) + Number(t.opp_perse))) ?? "nessuno"]}`}>
+                      {tassoTesto(tassoMese(t.tasso_chiusura, Number(t.opp_vinte) + Number(t.opp_perse)))}
                     </TableCell>
-                    <TableCell className={`text-right ${
-                      (t.tasso_show_up ?? 0) >= 70 ? "text-green-600" : (t.tasso_show_up ?? 0) >= 50 ? "text-amber-600" : "text-red-500"
-                    }`}>
-                      {t.tasso_show_up ?? 0}%
+                    <TableCell className={`text-right ${COLORE_TASSO[semaforoVenditori("tasso_show_up", tassoMese(t.tasso_show_up, Number(t.appuntamenti_fissati))) ?? "nessuno"]}`}>
+                      {tassoTesto(tassoMese(t.tasso_show_up, Number(t.appuntamenti_fissati)))}
                     </TableCell>
                     <TableCell className="text-right">{t.opp_vinte}</TableCell>
                     <TableCell className="text-right">{t.opp_perse}</TableCell>

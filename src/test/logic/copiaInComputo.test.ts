@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { daStorico } from "@/lib/quotes/copiaInComputo";
+import { calcolaIvaComputo } from "@/lib/computo/ivaComputo";
+import { conguagliPerAliquota, prezzoConcordatoComputo, righeDaComputo } from "@/lib/computo/commessaDaComputo";
 import { daComputo, vociDaModello } from "@/lib/computo/modelliLavoro";
 import { totaleElencoComputo } from "@/lib/computo/economiaComputo";
 import { base, modelli, prepara } from "@/lib/preventivi/modelliLavoro";
@@ -66,12 +68,48 @@ describe("Nuove copie nel computo", () => {
   ])("blocca la copia incoerente %o", (patch) =>
     expect(() => daStorico(q, [{ ...r, ...patch }])).toThrow(),
   );
-  it("blocca righe mancanti, forfait incoerente e IVA mista", () => {
-    expect(() => daStorico(q, [])).toThrow();
+  it("blocca il forfait incoerente e l'aliquota che non si ricava", () => {
     expect(() => daStorico({ ...q, prezzo_manuale: 80 }, [r])).toThrow();
-    expect(() =>
-      daStorico(q, [r, { ...r, vat_rate: 22, is_optional: true }]),
-    ).toThrow();
+    expect(() => daStorico({ ...q, vat_amount: 9 }, [])).toThrow();
+  });
+  it("senza voci scrive una voce a corpo con lo stesso totale, e da vuoto resta vuoto", () => {
+    const b = daStorico(q, []);
+    expect(b.voci).toHaveLength(1);
+    expect(b.voci[0]).toMatchObject({ unita: "a corpo", prezzo: "90" });
+    expect(totaleElencoComputo(b)).toBe(89.1);
+    expect(daStorico({ ...q, total: 0, vat_amount: 0 }, []).voci).toEqual([]);
+  });
+  it("tiene le voci a prezzo zero e i titoli, anche con un'altra IVA o senza unità", () => {
+    const b = daStorico(q, [{ ...r, name: "Titolo", unit_price: 0, line_total: 0, vat_rate: 22, unit_of_measure: null }, r]);
+    expect(b.voci).toHaveLength(2);
+    expect(b.ivaAliquota).toBe("10");
+    expect(totaleElencoComputo(b)).toBe(89.1);
+  });
+  it("divide l'IVA mista per aliquota, al centesimo", () => {
+    const b = daStorico({ ...q, total: 187.92, vat_amount: 25.92 }, [r, { ...r, vat_rate: 22 }]);
+    expect(b.voci.map((v) => v.iva)).toEqual([undefined, "22"]);
+    expect(calcolaIvaComputo(162, b).righeIva).toEqual([{ aliquota: 10, imponibile: 81, iva: 8.1 }, { aliquota: 22, imponibile: 81, iva: 17.82 }]);
+    expect(totaleElencoComputo(b)).toBe(187.92);
+    expect(prezzoConcordatoComputo({ subtotal: 162, vatAmount: 25.92, total: 187.92, aliquotaIva: 10, righeIva: calcolaIvaComputo(162, b).righeIva }))
+      .toEqual({ prezzo_manuale: null, prezzo_manuale_iva_pct: null, discount_percent: 0 });
+    const righe = righeDaComputo({ bozza: b, aliquotaIva: 10, conCosti: false, companyId: "a" });
+    expect(righe.map((x) => x.vat_rate)).toEqual([10, 22]);
+    expect(conguagliPerAliquota(righe, calcolaIvaComputo(162, b).righeIva)).toMatchObject([
+      { name: "Sconto", unit_price: -9, vat_rate: 10, sort_order: 2 }, { name: "Sconto", unit_price: -9, vat_rate: 22, sort_order: 3 }]);
+  });
+  it("sul mezzo centesimo vince il netto del preventivo", () => {
+    const righe = [{ ...r, quantity: 10, unit_price: 120, discount_percent: 0, line_total: 1200 }, { ...r, quantity: 1, unit_price: 1850.55, discount_percent: 0, line_total: 1850.55, vat_rate: 22 }];
+    const b = daStorico({ ...q, total: 3219.91, vat_amount: 474.41 }, righe);
+    expect(b.sconto).toMatchObject({ tipo: "importo", valore: "305.05" });
+    expect(totaleElencoComputo(b)).toBe(3219.91);
+  });
+  it("il prezzo concordato resta quello, sopra o sotto la somma delle voci", () => {
+    const sotto = daStorico({ ...q, discount_percent: 0, prezzo_manuale: 80, total: 88, vat_amount: 8 }, [r]);
+    expect(sotto.sconto).toMatchObject({ tipo: "importo", valore: "10" });
+    expect(totaleElencoComputo(sotto)).toBe(88);
+    const sopra = daStorico({ ...q, discount_percent: 0, prezzo_manuale: 100, total: 110, vat_amount: 10 }, [r]);
+    expect(sopra.voci[1].prezzo).toBe("10");
+    expect(totaleElencoComputo(sopra)).toBe(110);
   });
   it("riproduce il bagno di Demo 2 nel computo nativo", () => {
     const righe = prepara(

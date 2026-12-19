@@ -1,0 +1,21 @@
+[
+  "% Risposta",
+  "App. sulle risposte %",
+  "Appuntamenti ogni 100 chiamate con risposta",
+  "Chiamate con risposta ogni 100 chiamate",
+  "Contattati ogni 100 lead lavorati",
+  "Contatto sui lavorati",
+  "Contatto sui lead lavorati",
+  "Il contatto sui lead lavorati è buono ({tasso_contatto}%) ma solo il {tasso_app_su_contattati}% dei contatti fissa un appuntamento. Il problema è nello script o nella proposta di valore telefonica.",
+  "Lead che hanno risposto ogni 100 lead",
+  "Mediana: {median_speed_to_lead_min} min · {pct_entro_5min} entro 5 min",
+  "Presentati ogni 100 appuntamenti fissati",
+  "Risposta sulle chiamate %",
+  "Risposte ogni 100 chiamate",
+  "Solo il {tasso_contatto}% dei lead lavorati viene contattato. Cause possibili: orari di chiamata errati, dati di contatto imprecisi, pochi tentativi (media: {tentativi_per_contatto}).",
+  "Totale team",
+  "chiamate con risposta sul totale delle chiamate",
+  "{lead_contattati} contattati su {lead_lavorati} lavorati · {percentuale} dei lead assegnati",
+  "{pct_entro_5min} entro 5 min",
+  "{tasso_app_su_contattati} su contattati · {tasso_app_su_assegnati} su assegnati"
+]

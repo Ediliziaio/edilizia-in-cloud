@@ -13,6 +13,7 @@
  * le voci iniziali una sola volta. L'autosave invalida la query ma NON rimonta
  * (la key è l'id stabile del progetto), così le modifiche locali non si perdono.
  */
+import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
@@ -52,8 +53,7 @@ interface Props {
   media?: PisProgettoMedia[];
 }
 
-const LISTINO_SETTINGS_HREF =
-  "/azienda/piscine/listino";
+const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("pis");
 
 export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
   const t = useT();

@@ -113,7 +113,7 @@ export default function ContrattoCommittentePagina() {
   // Oggetto, luogo e firmatario: finché le colonne non ci sono, la pagina funziona senza.
   const { data: campiLavori = false } = useQuery({
     queryKey: ["appalto-contratti-campi-lavori"], staleTime: 10 * 60_000,
-    queryFn: async () => !(await db.from("appalto_contratti").select("oggetto_lavori").limit(1)).error,
+    queryFn: async () => !(await db.from("appalto_contratti").select("oggetto_lavori").limit(0)).error,
   });
   const contratto = useQuery({
     queryKey: ["appalto-contratto", contrattoId], enabled: !nuovo,

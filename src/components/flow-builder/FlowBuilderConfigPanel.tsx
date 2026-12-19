@@ -5,7 +5,7 @@ import {InboundWebhookPicker} from './config-panels/InboundWebhookPicker';
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { seedConfigDefaults, getCatalogItem, campiObbligatoriMancanti, type ConfigFieldSchema } from "@/lib/flow-node-catalog";
+import { seedConfigDefaults, getCatalogItem, campiObbligatoriMancanti, NODE_KIND_STYLES, type ConfigFieldSchema } from "@/lib/flow-node-catalog";
 import {
   NOTIFICATION_TEMPLATES,
   templatePerTrigger,
@@ -62,6 +62,13 @@ interface FlowBuilderConfigPanelProps {
 }
 
 // Item IDs that get specialized panels
+// Passi di sola regia: non «falliscono» come un invio, quindi niente scelta
+// «vai avanti lo stesso».
+const PASSI_SENZA_CONTINUA = new Set([
+  "attendi", "vai_a", "end_automation", "wait_for_event", "drip_sequenza",
+  "iscrivi_in_automazione", "rimuovi_da_automazione",
+]);
+
 const SPECIALIZED_PANELS = new Set([
   "attendi", "condition_se", "condition_multi",
   "crea_task", "aggiorna_task",
@@ -149,6 +156,16 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   ferie_richiesta: "leave_request",
   // Schedulati
   cron_giornaliero: "system",
+  situazione_che_dura: "system",
+  commessa_margine_sotto_soglia: "order",
+  commessa_margine_in_calo: "order",
+  commessa_budget_soglia: "order",
+  commessa_costi_avanti_ai_lavori: "order",
+  sal_non_fatturato: "order",
+  costi_non_attribuiti: "system",
+  incasso_scaduto: "system",
+  controllo_acquisti_eccezione: "order",
+  controllo_acquisti_risolto: "order",
   cron_settimanale: "system",
   cron_mensile: "system",
   manuale: "system",
@@ -158,7 +175,10 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   modulo_inviato: "system",
   // AI
   conversazione_ai_terminata: "contact",
-  appuntamento_prenotato_da_ai: "appointment",
+  // Iscritto sul CONTATTO (elevenlabs-webhook): un filtro sull'appuntamento non avrebbe un record.
+  appuntamento_prenotato_da_ai: "contact",
+  chiamata_registrata: "contact",
+  task_riaperto: "task",
 };
 
 export function FlowBuilderConfigPanel({
@@ -285,12 +305,13 @@ export function FlowBuilderConfigPanel({
   return (
     <div className="flex h-full w-[380px] flex-col border-l bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between border-b px-5 py-3.5">
+      <div className="flex items-start justify-between gap-2 border-b px-4 py-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {catalog?.kind ?? t("Nodo")}
+            {catalog ? t(NODE_KIND_STYLES[catalog.kind]?.label ?? "Passo") : t("Passo")}
           </p>
           <p className="text-sm font-medium mt-0.5">{catalog?.label ?? nodeData.label}</p>
+          {catalog?.description && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{catalog.description}</p>}
         </div>
         <Button variant="ghost" size="icon" onClick={handleCloseAttempt} className="h-7 w-7">
           <X className="h-4 w-4" />
@@ -298,10 +319,10 @@ export function FlowBuilderConfigPanel({
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-5 p-5">
+        <div className="space-y-3.5 p-4">
           {/* Label field always */}
-          <div className="space-y-2">
-            <Label className="text-xs font-medium">{t("Etichetta nodo")}</Label>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">{t("Nome del passo")}</Label>
             <Input
               value={(nodeData.label as string) || ""}
               onChange={(e) => handleChange("label", e.target.value)}
@@ -328,7 +349,7 @@ export function FlowBuilderConfigPanel({
             <DelayConfigPanel config={nodeData} onChange={handleChange} onPatch={handlePatch} />
           )}
           {(itemId === "condition_se" || itemId === "condition_multi") && (
-            <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory ?? undefined} />
+            <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory ?? undefined} triggerItemId={triggerItemId} />
           )}
           {(itemId === "crea_task" || itemId === "aggiorna_task") && (
             <TaskConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} />
@@ -379,6 +400,8 @@ export function FlowBuilderConfigPanel({
                   triggerProvidesContact={triggerProvidesContact}
                   companyId={companyId}
                   triggerItemId={triggerItemId}
+                  flowId={flowId}
+                  nodoCorrenteId={selectedNode.id}
                 />
                 {mancante && <p className="mt-1 text-[11px] font-medium text-destructive">{t("Campo obbligatorio: da compilare prima di pubblicare.")}</p>}
               </div>
@@ -406,7 +429,7 @@ export function FlowBuilderConfigPanel({
                 </Label>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {t("Aggiungi condizioni per filtrare quando questo trigger si attiva.")}
+                {t("Aggiungi condizioni per decidere quando l'automazione parte.")}
               </p>
               <TriggerConditionBuilder
                 triggerCategory={triggerCategory}
@@ -417,10 +440,22 @@ export function FlowBuilderConfigPanel({
             </div>
           )}
 
-          {/* Description */}
-          {catalog?.description && (
-            <div className="rounded-lg border bg-muted/50 p-3.5">
-              <p className="text-[11px] leading-relaxed text-muted-foreground">{catalog.description}</p>
+          {/* «Continua se questo passo non riesce»: il motore lo legge da sempre
+              (config_json.continua_se_fallisce, process-automation), ma nell'editor
+              non c'era modo di sceglierlo. Solo per i passi che fanno qualcosa:
+              su attese, salti e chiusure non ha senso. */}
+          {selectedNode.type === "action" && !PASSI_SENZA_CONTINUA.has(itemId) && (
+            <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2.5">
+              <div className="space-y-0.5">
+                <Label className="text-xs font-medium">{t("Se non riesce, vai avanti lo stesso")}</Label>
+                <p className="text-[11px] text-muted-foreground">
+                  {t("Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.")}
+                </p>
+              </div>
+              <Switch
+                checked={nodeData.continua_se_fallisce === true}
+                onCheckedChange={(v) => handleChange("continua_se_fallisce", v === true)}
+              />
             </div>
           )}
 
@@ -595,7 +630,7 @@ function TagActionPanel({
         <p className="text-xs text-green-700 dark:text-green-400">
           {triggerProvidesContact
             ? tr("Agisce sul contatto che attiva il flusso.")
-            : tr("Agisce sul contatto iscritto al flusso dal trigger.")}
+            : tr("Agisce sul contatto che ha fatto partire il flusso.")}
         </p>
       </div>
 
@@ -633,6 +668,8 @@ function ConfigField({
   triggerProvidesContact,
   companyId,
   triggerItemId,
+  flowId,
+  nodoCorrenteId,
 }: {
   field: ConfigFieldSchema;
   value: any;
@@ -642,6 +679,8 @@ function ConfigField({
   triggerProvidesContact?: boolean;
   companyId?: string;
   triggerItemId?: string;
+  flowId?: string;
+  nodoCorrenteId?: string;
 }) {
   const tr = useT();
   const [overrideAutoFill, setOverrideAutoFill] = useState(false);
@@ -702,9 +741,11 @@ function ConfigField({
   });
 
   // Passi dell'automazione scelta nello stesso nodo (flow_id), per «Da quale passo».
-  const flussoDeiPassi = field.type === "flow_node_select" ? nodeConfig?.flow_id : undefined;
+  // Con `sameFlow` i passi sono quelli di QUESTA automazione («Vai a»).
+  const flussoDeiPassi = field.type === "flow_node_select" ? (field.sameFlow ? flowId : nodeConfig?.flow_id) : undefined;
   const { data: passiFlusso = [] } = useQuery({
-    queryKey: ["flow-node-select", flussoDeiPassi],
+    // Il passo escluso fa parte della chiave: stessa chiave con elenchi diversi avvelena la cache.
+    queryKey: ["flow-node-select", flussoDeiPassi, field.sameFlow ? nodoCorrenteId ?? null : null],
     enabled: typeof flussoDeiPassi === "string" && flussoDeiPassi !== "" && flussoDeiPassi !== "__tutte__",
     staleTime: 60 * 1000,
     queryFn: async () => {
@@ -715,7 +756,8 @@ function ConfigField({
         .not("node_type", "in", "(trigger,note,end)")
         .order("position_y");
       if (error) throw error;
-      return (data ?? []) as { id: string; label: string | null; node_type: string }[];
+      return ((data ?? []) as { id: string; label: string | null; node_type: string }[])
+        .filter((passo) => !(field.sameFlow && passo.id === nodoCorrenteId));
     },
   });
 
@@ -898,8 +940,7 @@ function ConfigField({
         <div className="flex items-center gap-2 rounded-lg border border-green-200 dark:border-green-900 bg-green-500/10 px-3 py-2.5">
           <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-green-700 dark:text-green-400">{tr("Contatto dal trigger")}</p>
-            <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{AUTO_CONTACT_VAR}</p>
+            <p className="text-xs font-medium text-green-700 dark:text-green-400">{tr("La persona che ha fatto partire l'automazione")}</p>
           </div>
           <Button
             variant="ghost"
@@ -916,7 +957,7 @@ function ConfigField({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <Label className="text-xs font-medium">
         {field.label}
         {field.required && <span className="ml-0.5 text-destructive">*</span>}
@@ -1020,12 +1061,17 @@ function ConfigField({
       )}
 
       {field.type === "flow_node_select" && (
-        <Select value={value || "__inizio__"} onValueChange={(v) => onChange(v === "__inizio__" ? null : v)} disabled={!nodeConfig?.flow_id}>
+        <Select value={value || (field.sameFlow ? "" : "__inizio__")} onValueChange={(v) => onChange(v === "__inizio__" ? null : v)} disabled={!flussoDeiPassi}>
           <SelectTrigger className="h-9 text-sm">
-            <SelectValue placeholder={tr("Dall'inizio")} />
+            <SelectValue placeholder={field.sameFlow ? tr("Scegli il passo") : tr("Dall'inizio")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__inizio__">{tr("Dall'inizio")}</SelectItem>
+            {!field.sameFlow && <SelectItem value="__inizio__">{tr("Dall'inizio")}</SelectItem>}
+            {/* Un «Vai a» salvato prima dell'elenco può puntare a un passo che non c'è più:
+                resta visibile invece di sparire in silenzio. */}
+            {field.sameFlow && value && !passiFlusso.some((p) => p.id === value) && (
+              <SelectItem value={value}>{tr("Passo non trovato: sceglierne un altro")}</SelectItem>
+            )}
             {passiFlusso.map((p) => (
               <SelectItem key={p.id} value={p.id}>{p.label || p.node_type}</SelectItem>
             ))}
@@ -1471,7 +1517,7 @@ function ConfigField({
           onClick={() => { onChange(AUTO_CONTACT_VAR); setOverrideAutoFill(false); }}
         >
           <RotateCcw className="h-3 w-3" />
-          {tr("Usa contatto dal trigger")}
+          {tr("Usa il contatto che ha fatto partire il flusso")}
         </button>
       )}
 

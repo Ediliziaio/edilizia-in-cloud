@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import type { CallCenterKPI } from "@/hooks/useCallCenterReport";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { aggregaKpiTeam } from "@/lib/reporting/callCenterNumeri";
 
 type SortField =
   | "appuntamenti_fissati" | "tasso_app_su_assegnati"
@@ -22,7 +23,7 @@ const SORT_OPTIONS: { value: SortField; label: string; inverti?: boolean }[] = [
   { value: "appuntamenti_fissati",    label: "Appuntamenti fissati" },
   { value: "tasso_app_su_assegnati",  label: "App % su lead totali" },
   { value: "tasso_app_su_contattati", label: "App % su contattati" },
-  { value: "tasso_contatto",          label: "Tasso di contatto" },
+  { value: "tasso_contatto",          label: "Contatto sui lead lavorati" },
   { value: "avg_speed_to_lead_min",   label: "Speed to Lead (più veloce)", inverti: true },
   { value: "tentativi_per_contatto",  label: "Efficienza (meno tentativi)", inverti: true },
   { value: "chiamate_per_giorno",     label: "Volume chiamate/giorno" },
@@ -43,7 +44,9 @@ function semaforoClass(field: string, val: number): string {
   return "";
 }
 
-function CellBadge({ val, field, suffix = "" }: { val: number; field: string; suffix?: string }) {
+/** Senza dato (divisore zero) si scrive «—», senza colore: non è né un voto buono né uno cattivo. */
+function CellBadge({ val, field, suffix = "" }: { val: number | null | undefined; field: string; suffix?: string }) {
+  if (val == null) return <span className="text-muted-foreground">—</span>;
   const cls = semaforoClass(field, val);
   if (!cls) return <span>{val}{suffix}</span>;
   return <span className={cn("px-1.5 py-0.5 rounded text-xs font-semibold", cls)}>{val}{suffix}</span>;
@@ -104,15 +107,18 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
   const sortOpt = SORT_OPTIONS.find(o => o.value === sortBy);
   const shouldInvert = sortOpt?.inverti ?? false;
 
+  // Chi non ha il dato va in fondo, in qualunque verso: «nessun dato» non è il valore più basso né il più veloce.
   const sorted = [...kpiList].sort((a, b) => {
-    const av = (a[sortBy] as number) ?? 0;
-    const bv = (b[sortBy] as number) ?? 0;
+    const av = a[sortBy] as number | null;
+    const bv = b[sortBy] as number | null;
+    if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
     return (ascending !== shouldInvert) ? av - bv : bv - av;
   });
 
   const len = sorted.length;
-  const teamAvg = (field: keyof CallCenterKPI) =>
-    Math.round(sorted.reduce((a, k) => a + ((k[field] as number) ?? 0), 0) / len * 10) / 10;
+  // La riga del team: conteggi sommati e tassi sui totali, non la media dei tassi degli operatori.
+  const team = aggregaKpiTeam(kpiList);
+  const testo = (v: number | null | undefined, suffix = "") => (v == null ? "—" : `${v}${suffix}`);
 
   // Telefono: niente tabella a 13 colonne; una riga per operatore (appuntamenti,
   // lead, contatto, velocità) ordinata come scelto, senza titolo né legenda.
@@ -153,7 +159,7 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
         <div className="divide-y overflow-hidden rounded-lg border bg-card sm:hidden">
           {sorted.map((k, idx) => {
             // I lead senza operatore arrivano con nome e tassi vuoti.
-            const stl = k.avg_speed_to_lead_min ?? 0;
+            const stl = k.avg_speed_to_lead_min;
             return (
               <RigaMobile
                 key={k.operatore_id ?? `senza-${idx}`}
@@ -161,11 +167,11 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
                 titolo={k.nome_operatore || k.email_operatore || t("Senza operatore")}
                 sottotitolo={t("{lead} lead · contatto {contatto}% · {tempo}", {
                   lead: k.lead_assegnati ?? 0,
-                  contatto: k.tasso_contatto ?? 0,
-                  tempo: stl < 60 ? `${stl} min` : `${Math.round((stl / 60) * 10) / 10} h`,
+                  contatto: k.tasso_contatto ?? "—",
+                  tempo: stl == null ? "—" : stl < 60 ? `${stl} min` : `${Math.round((stl / 60) * 10) / 10} h`,
                 })}
                 valore={t("{n} app.", { n: k.appuntamenti_fissati ?? 0 })}
-                stato={<CellBadge val={k.tasso_app_su_contattati ?? 0} field="tasso_app_su_contattati" suffix="%" />}
+                stato={<CellBadge val={k.tasso_app_su_contattati} field="tasso_app_su_contattati" suffix="%" />}
               />
             );
           })}
@@ -179,13 +185,13 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
                   operatore: <TableHead>{t("Operatore")}</TableHead>,
                   lead: <TableHead className="text-right">Lead</TableHead>,
                   lavorati: <TableHead className="text-right">{t("Lav. %")}</TableHead>,
-                  contatto: <TableHead className="text-right">{t("Cont. %")}</TableHead>,
+                  contatto: <TableHead className="text-right" title={t("Contattati ogni 100 lead lavorati")}>{t("Cont. %")}</TableHead>,
                   stl: <TableHead className="text-right">STL</TableHead>,
                   tentativi: <TableHead className="text-right">{t("Tent/C")}</TableHead>,
                   app: <TableHead className="text-right">{t("App.")}</TableHead>,
                   appC: <TableHead className="text-right">{t("App%C")}</TableHead>,
                   appL: <TableHead className="text-right">{t("App%L")}</TableHead>,
-                  show: <TableHead className="text-right">{t("Show%")}</TableHead>,
+                  show: <TableHead className="text-right" title={t("Presentati ogni 100 appuntamenti fissati")}>{t("Show%")}</TableHead>,
                   call: <TableHead className="text-right">{t("Call/gg")}</TableHead>,
                   durata: <TableHead className="text-right">{t("Dur.")}</TableHead>,
                 })}
@@ -194,9 +200,11 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
             <TableBody>
               {sorted.map((k, idx) => {
                 const RankIcon = idx < 3 ? RANK_ICONS[idx] : undefined;
-                const speedFmt = k.avg_speed_to_lead_min < 60
-                  ? `${k.avg_speed_to_lead_min}m`
-                  : `${Math.round(k.avg_speed_to_lead_min / 60 * 10) / 10}h`;
+                const speedFmt = k.avg_speed_to_lead_min == null
+                  ? ""
+                  : k.avg_speed_to_lead_min < 60
+                    ? `${k.avg_speed_to_lead_min}m`
+                    : `${Math.round(k.avg_speed_to_lead_min / 60 * 10) / 10}h`;
 
                 return (
                   <TableRow key={k.operatore_id}>
@@ -252,61 +260,61 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
                     </TableCell>
                       ),
                       show: (
-                    <TableCell className="text-right">{k.tasso_show_up}%</TableCell>
+                    <TableCell className="text-right">{testo(k.tasso_show_up, "%")}</TableCell>
                       ),
                       call: (
                     <TableCell className="text-right">{k.chiamate_per_giorno}</TableCell>
                       ),
                       durata: (
-                    <TableCell className="text-right">{k.durata_media_min}m</TableCell>
+                    <TableCell className="text-right">{testo(k.durata_media_min, "m")}</TableCell>
                       ),
                     })}
                   </TableRow>
                 );
               })}
 
-              {/* Team average footer */}
-              {len > 1 && (
+              {/* Riga del team: totali e tassi sui totali */}
+              {len > 1 && team && (
                 <TableRow className="bg-muted/50 font-medium border-t-2">
                   {celle({
                     rank: (
                   <TableCell />
                     ),
                     operatore: (
-                  <TableCell className="text-sm">{t("Media Team")}</TableCell>
+                  <TableCell className="text-sm">{t("Totale team")}</TableCell>
                     ),
                     lead: (
-                  <TableCell className="text-right">{Math.round(teamAvg("lead_assegnati"))}</TableCell>
+                  <TableCell className="text-right">{team.lead_assegnati}</TableCell>
                     ),
                     lavorati: (
-                  <TableCell className="text-right">{teamAvg("pct_lead_lavorati")}%</TableCell>
+                  <TableCell className="text-right">{testo(team.pct_lead_lavorati, "%")}</TableCell>
                     ),
                     contatto: (
-                  <TableCell className="text-right">{teamAvg("tasso_contatto")}%</TableCell>
+                  <TableCell className="text-right">{testo(team.tasso_contatto, "%")}</TableCell>
                     ),
                     stl: (
-                  <TableCell className="text-right">{teamAvg("avg_speed_to_lead_min")}m</TableCell>
+                  <TableCell className="text-right">{testo(team.avg_speed_to_lead_min, "m")}</TableCell>
                     ),
                     tentativi: (
-                  <TableCell className="text-right">{teamAvg("tentativi_per_contatto").toFixed(1)}</TableCell>
+                  <TableCell className="text-right">{team.tentativi_per_contatto == null ? "—" : team.tentativi_per_contatto.toFixed(1)}</TableCell>
                     ),
                     app: (
-                  <TableCell className="text-right">{Math.round(teamAvg("appuntamenti_fissati"))}</TableCell>
+                  <TableCell className="text-right">{team.appuntamenti_fissati}</TableCell>
                     ),
                     appC: (
-                  <TableCell className="text-right">{teamAvg("tasso_app_su_contattati")}%</TableCell>
+                  <TableCell className="text-right">{testo(team.tasso_app_su_contattati, "%")}</TableCell>
                     ),
                     appL: (
-                  <TableCell className="text-right">{teamAvg("tasso_app_su_assegnati")}%</TableCell>
+                  <TableCell className="text-right">{testo(team.tasso_app_su_assegnati, "%")}</TableCell>
                     ),
                     show: (
-                  <TableCell className="text-right">{teamAvg("tasso_show_up")}%</TableCell>
+                  <TableCell className="text-right">{testo(team.tasso_show_up, "%")}</TableCell>
                     ),
                     call: (
-                  <TableCell className="text-right">{Math.round(teamAvg("chiamate_per_giorno"))}/gg</TableCell>
+                  <TableCell className="text-right">{Math.round(team.chiamate_per_giorno)}/gg</TableCell>
                     ),
                     durata: (
-                  <TableCell className="text-right">{teamAvg("durata_media_min").toFixed(1)}m</TableCell>
+                  <TableCell className="text-right">{team.durata_media_min == null ? "—" : `${team.durata_media_min.toFixed(1)}m`}</TableCell>
                     ),
                   })}
                 </TableRow>

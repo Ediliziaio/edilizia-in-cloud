@@ -17,14 +17,17 @@ interface SemaforoItem {
   icon: React.ElementType;
 }
 
+import { tassoTestoDashboard } from "./tassiDashboard";
 interface Props {
   leadsTotal: number;
   leadsNew: number;
   staleLeads: number;
   pipelineValue: number;
   pipelineDeclining: boolean;
-  showRate: number;
-  closeRate: number;
+  /** svolti ÷ (svolti + no-show); null = nessun appuntamento con l'esito */
+  showRate: number | null;
+  /** opportunità vinte ÷ (vinte + perse); null = nessuna opportunità chiusa */
+  closeRate: number | null;
   contractsWon: number;
 }
 
@@ -41,9 +44,15 @@ function getPipelineColor(pipelineValue: number, pipelineDeclining: boolean): Se
   return "green";
 }
 
-function getConversioniColor(showRate: number, closeRate: number): SemaforoColor {
-  if (showRate >= 70 && closeRate >= 15) return "green";
-  if (showRate < 50 || closeRate < 5) return "red";
+/**
+ * Un tasso che non c'è (nessun esito, nessuna opportunità chiusa) non è né
+ * buono né cattivo: non fa rosso e non fa verde. Senza nessuno dei due il
+ * tassello resta giallo, come «Lead» quando non ne sono arrivati.
+ */
+export function getConversioniColor(showRate: number | null, closeRate: number | null): SemaforoColor {
+  if (showRate === null && closeRate === null) return "yellow";
+  if ((showRate !== null && showRate < 50) || (closeRate !== null && closeRate < 5)) return "red";
+  if (showRate !== null && closeRate !== null && showRate >= 70 && closeRate >= 15) return "green";
   return "yellow";
 }
 
@@ -101,7 +110,7 @@ export function SemaforoMarketing(props: Props) {
       label: t("Conversioni"),
       color: getConversioniColor(props.showRate, props.closeRate),
       value: `${props.contractsWon} vinti`,
-      detail: t("Show {showRate}% · Close {closeRate}%", { showRate: props.showRate.toFixed(0), closeRate: props.closeRate.toFixed(0) }),
+      detail: t("Show (esitati) {showRate} · Vinte su chiuse {closeRate}", { showRate: tassoTestoDashboard(props.showRate), closeRate: tassoTestoDashboard(props.closeRate) }),
       icon: TrendingUp,
     },
   ];

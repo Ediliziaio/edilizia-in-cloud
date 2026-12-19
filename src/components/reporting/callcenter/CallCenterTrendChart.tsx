@@ -11,6 +11,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import type { TrendGiornaliero } from "@/hooks/useCallCenterReport";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { tassoSuiTotali } from "@/lib/kpi/definizioniComuni";
+import { arrotonda, fasciaSoglie, percentuale, testoPercento } from "@/lib/reporting/callCenterNumeri";
+
+const COLORE_FASCIA = { buono: "text-green-600", medio: "text-amber-600", scarso: "text-red-500" } as const;
+/** Colore di un tasso: senza dato resta grigio. */
+function coloreTasso(v: number | null | undefined, soglie: readonly [number, number]) {
+  const f = fasciaSoglie(v, soglie);
+  return f ? COLORE_FASCIA[f] : "text-muted-foreground";
+}
 
 type Vista = "volumi" | "tassi";
 
@@ -29,7 +38,7 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
   const [vista, setVista] = useState<Vista>("volumi");
   const id = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
-  // Riga sopra il grafico: giorno con più chiamate, media sui giorni lavorati, tasso di contatto.
+  // Riga sopra il grafico: giorno con più chiamate, media sui giorni lavorati, risposte sulle chiamate.
   const statGiorni = useMemo(() => {
     const attivi = data.filter((d) => d.nr_chiamate > 0);
     if (attivi.length === 0) return null;
@@ -38,7 +47,7 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
     return {
       migliore: attivi.reduce((a, b) => (b.nr_chiamate > a.nr_chiamate ? b : a)),
       media: Math.round((chiamate / attivi.length) * 10) / 10,
-      tasso: chiamate > 0 ? Math.round((contatti / chiamate) * 1000) / 10 : 0,
+      tasso: percentuale(contatti, chiamate),
       attivi: attivi.length,
     };
   }, [data]);
@@ -61,7 +70,9 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
       avg_chiamate: Math.round(rows.reduce((a, r) => a + r.nr_chiamate, 0) / len),
       avg_contatti: Math.round(rows.reduce((a, r) => a + r.nr_contatti, 0) / len),
       avg_appuntamenti: Math.round(rows.reduce((a, r) => a + r.nr_appuntamenti, 0) / len * 10) / 10,
-      tasso_contatto: rows.length ? Math.round(rows.reduce((a, r) => a + r.tasso_contatto, 0) / len * 10) / 10 : 0,
+      // Sui totali del giorno della settimana, non la media dei tassi giornalieri:
+      // un lunedì con 2 chiamate non pesa quanto uno con 80.
+      tasso_contatto: arrotonda(tassoSuiTotali(rows, (r) => r.nr_contatti, (r) => r.nr_chiamate), 1),
     };
   });
 
@@ -92,7 +103,7 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
             <div className="mb-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
               <StatGrafico etichetta={t("Giorno con più chiamate")} valore={String(statGiorni.migliore.nr_chiamate)} nota={`${statGiorni.migliore.giorno_settimana} ${statGiorni.migliore.giorno_label}`} />
               <StatGrafico etichetta={t("Chiamate al giorno")} valore={statGiorni.media.toLocaleString(intlCampo())} nota={t("media su {attivi} giorni con chiamate", { attivi: statGiorni.attivi })} />
-              <StatGrafico etichetta={t("Tasso di contatto")} valore={`${statGiorni.tasso.toLocaleString(intlCampo())}%`} nota={t("contatti sulle chiamate")} tono={statGiorni.tasso >= 40 ? "buono" : "cattivo"} />
+              <StatGrafico etichetta={t("Risposte ogni 100 chiamate")} valore={testoPercento(statGiorni.tasso, intlCampo())} nota={t("chiamate con risposta sul totale delle chiamate")} tono={statGiorni.tasso == null ? "neutro" : statGiorni.tasso >= 40 ? "buono" : "cattivo"} />
             </div>
           )}
           {data.length === 0 ? (
@@ -112,15 +123,15 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
                     <Bar yAxisId="left" dataKey="nr_chiamate" name={t("Chiamate")} fill={`url(#${id}-barra-chiamate)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} />
                     <Bar yAxisId="left" dataKey="nr_contatti" name={t("Contatti")} fill={`url(#${id}-barra-contatti)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} animationBegin={100} />
                     <Bar yAxisId="left" dataKey="nr_appuntamenti" name={t("Appuntamenti")} fill={`url(#${id}-barra-appuntamenti)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} animationBegin={200} />
-                    <Line yAxisId="right" type="monotone" dataKey="tasso_contatto" name={t("Tasso Contatto %")} stroke="hsl(262, 83%, 58%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
+                    <Line yAxisId="right" type="monotone" dataKey="tasso_contatto" name={t("Risposta sulle chiamate %")} stroke="hsl(262, 83%, 58%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
                   </>
                 ) : (
                   <>
                     <YAxis tickFormatter={v => `${v}%`} domain={[0, 100]} tick={TESTO_ASSE} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} contentStyle={{ borderRadius: 12, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))", fontSize: 12 }} formatter={(v: number) => [`${v}%`]} />
                     <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
-                    <Line type="monotone" dataKey="tasso_contatto" name={t("Tasso Contatto %")} stroke="hsl(262, 83%, 58%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-                    <Line type="monotone" dataKey="tasso_appuntamento" name={t("Tasso App. %")} stroke="hsl(38, 92%, 50%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} animationBegin={150} />
+                    <Line type="monotone" dataKey="tasso_contatto" name={t("Risposta sulle chiamate %")} stroke="hsl(262, 83%, 58%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
+                    <Line type="monotone" dataKey="tasso_appuntamento" name={t("App. sulle risposte %")} stroke="hsl(38, 92%, 50%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} animationBegin={150} />
                   </>
                 )}
               </ComposedChart>
@@ -148,7 +159,7 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
                 <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
                 <Bar yAxisId="left" dataKey="avg_chiamate" name={t("Avg Chiamate")} fill={`url(#${id}-barra-chiamate)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} />
                 <Bar yAxisId="left" dataKey="avg_contatti" name={t("Avg Contatti")} fill={`url(#${id}-barra-contatti)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} animationBegin={100} />
-                <Line yAxisId="right" type="monotone" dataKey="tasso_contatto" name={t("Tasso Contatto %")} stroke="hsl(262, 83%, 58%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
+                <Line yAxisId="right" type="monotone" dataKey="tasso_contatto" name={t("Risposta sulle chiamate %")} stroke="hsl(262, 83%, 58%)" strokeWidth={2.5} dot={false} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
               </ComposedChart>
             </ResponsiveContainer>
           </CardContent>
@@ -171,8 +182,8 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
                     <TableHead className="text-right">{t("Chiamate")}</TableHead>
                     <TableHead className="text-right">{t("Contatti")}</TableHead>
                     <TableHead className="text-right">{t("App.")}</TableHead>
-                    <TableHead className="text-right">{t("% Contatto")}</TableHead>
-                    <TableHead className="text-right">{t("% App.")}</TableHead>
+                    <TableHead className="text-right" title={t("Chiamate con risposta ogni 100 chiamate")}>{t("% Risposta")}</TableHead>
+                    <TableHead className="text-right" title={t("Appuntamenti ogni 100 chiamate con risposta")}>{t("% App.")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -183,15 +194,11 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
                       <TableCell className="text-right">{d.nr_chiamate}</TableCell>
                       <TableCell className="text-right">{d.nr_contatti}</TableCell>
                       <TableCell className="text-right">{d.nr_appuntamenti}</TableCell>
-                      <TableCell className={`text-right font-medium ${
-                        (d.tasso_contatto ?? 0) >= 60 ? "text-green-600" : (d.tasso_contatto ?? 0) >= 40 ? "text-amber-600" : "text-red-500"
-                      }`}>
-                        {d.tasso_contatto ?? 0}%
+                      <TableCell className={`text-right font-medium ${coloreTasso(d.tasso_contatto, [40, 60])}`}>
+                        {testoPercento(d.tasso_contatto)}
                       </TableCell>
-                      <TableCell className={`text-right font-medium ${
-                        (d.tasso_appuntamento ?? 0) >= 20 ? "text-green-600" : (d.tasso_appuntamento ?? 0) >= 10 ? "text-amber-600" : "text-red-500"
-                      }`}>
-                        {d.tasso_appuntamento ?? 0}%
+                      <TableCell className={`text-right font-medium ${coloreTasso(d.tasso_appuntamento, [10, 20])}`}>
+                        {testoPercento(d.tasso_appuntamento)}
                       </TableCell>
                     </TableRow>
                   ))}

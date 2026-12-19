@@ -270,6 +270,7 @@ function creazioneRapida(selectedMaterials = ["m-buona", "m-copiata"]) {
   const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
   const resetForm = vi.fn();
   const navigate = vi.fn();
+  const porta = vi.fn(async (id: string) => ({ percorso: `/azienda/bagni/${id}/modifica`, pagamentiDaRifare: false }));
   const salva = gestoreVero("src/components/opportunities/OpportunityQuotesTab.tsx", "handleSave", {
     companyId: "az-1", user: { id: "u-1" }, contactId: "mc-1", opportunityId: "op-1",
     contact: { first_name: "Mario", last_name: "Bianchi" },
@@ -277,7 +278,7 @@ function creazioneRapida(selectedMaterials = ["m-buona", "m-copiata"]) {
     items: [{ name: "Box doccia", description: "", quantity: 1, unit_price: 500, discount_percent: 0, vat_rate: 22, unit_of_measure: "pz", article_template_id: null }],
     selectedMaterials,
     materials: [{ id: "m-buona", name: "Scheda buona", category: null }, { id: "m-copiata", name: "Scheda copiata", category: null }],
-    supabase, allegaSchedeTecniche, avvisoSchedeNonAllegate,
+    supabase, allegaSchedeTecniche, avvisoSchedeNonAllegate, porta,
     toast, resetForm, navigate, routePrefix: "/azienda/marketing",
     setSaving: () => {}, queryClient: { invalidateQueries: () => {} },
     // I testi visibili passano dal sistema di traduzione: in italiano la chiave
@@ -294,7 +295,11 @@ describe("Opportunità → Crea preventivo rapido: nessun preventivo doppio", ()
     await f.salva();
     expect(db.preventivi).toHaveLength(1);
     expect(db.allegati.map((a) => a.material_id)).toEqual(["m-buona", "m-copiata"]);
-    expect(f.toast.success).toHaveBeenCalledWith("Preventivo creato in bozza");
+    // Nasce nel preventivatore nuovo, e «Apri preventivo» ci porta.
+    const [testo, opzioni] = f.toast.success.mock.calls[0] as [string, { action: { onClick: () => void } }];
+    expect(testo).toBe("Preventivo creato in bozza");
+    opzioni.action.onClick();
+    expect(f.navigate).toHaveBeenCalledWith("/azienda/bagni/q-nuovo-1/modifica");
     expect(f.resetForm).toHaveBeenCalledTimes(1);
   });
 

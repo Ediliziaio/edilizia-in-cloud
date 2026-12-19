@@ -1,4 +1,11 @@
 import { addMonths, startOfMonth, differenceInCalendarDays, format, parseISO, isValid } from "date-fns";
+import { percentuale, rapporto } from "@/lib/kpi/definizioniComuni";
+
+/** Un decimale; `null` resta `null` (nessun dato). */
+function arrotondaUno(v: number | null): number | null {
+  return v === null ? null : Math.round(v * 10) / 10;
+}
+
 export interface CommercialContactRow {
   id: string;
   created_at?: string | null;
@@ -138,7 +145,8 @@ export interface CommercialPerformanceReport {
     acceptedValueCents: number;
     rejectedValueCents: number;
     averageValueCents: number;
-    acceptanceRate: number;
+    /** Accettati ogni 100 emessi. `null` senza preventivi emessi: non è uno 0%. */
+    acceptanceRate: number | null;
     avgAppointmentToQuoteDays: number | null;
     avgQuoteToSaleDays: number | null;
   };
@@ -191,7 +199,11 @@ export interface CommercialPerformanceReport {
   }>;
 }
 
-const ACCEPTED_QUOTE_STATUSES = new Set(["accettata", "accepted", "firmata", "signed", "won", "vinta"]);
+// Gli stati veri di `quotes.status` sono bozza, inviata, accettata, rifiutata,
+// scaduta, convertita (`@/lib/quoteStatus`). «convertita» è un preventivo
+// accettato e già diventato commessa: mancava, e i convertiti senza firma
+// digitale (più della metà) non contavano né come accettati né come aperti.
+const ACCEPTED_QUOTE_STATUSES = new Set(["accettata", "convertita", "accepted", "firmata", "signed", "won", "vinta"]);
 const REJECTED_QUOTE_STATUSES = new Set(["rifiutata", "rejected", "refused", "persa", "lost"]);
 const OPEN_QUOTE_STATUSES = new Set(["bozza", "draft", "inviata", "sent", "aperta", "open", "scaduta", "expired"]);
 
@@ -250,8 +262,8 @@ export function buildCommercialPerformanceReport(input: CommercialPerformanceRep
       totalValueCents: totalQuoteValueCents,
       acceptedValueCents: acceptedQuoteValueCents,
       rejectedValueCents: rejectedQuoteValueCents,
-      averageValueCents: quotes.length ? Math.round(totalQuoteValueCents / quotes.length) : 0,
-      acceptanceRate: issuedQuotes.length ? roundOne((acceptedQuotes.length / issuedQuotes.length) * 100) : 0,
+      averageValueCents: Math.round(rapporto(totalQuoteValueCents, quotes.length) ?? 0),
+      acceptanceRate: arrotondaUno(percentuale(acceptedQuotes.length, issuedQuotes.length)),
       avgAppointmentToQuoteDays: averageNullable(appointmentToQuoteDays),
       avgQuoteToSaleDays: averageNullable(quoteToSaleDays),
     },
@@ -636,7 +648,7 @@ function buildMargin(quotes: CommercialQuoteRow[]): CommercialPerformanceReport[
 
   return {
     estimatedMarginCents,
-    averageMarginPct: knownValueCents > 0 ? roundOne((estimatedMarginCents / knownValueCents) * 100) : null,
+    averageMarginPct: arrotondaUno(percentuale(estimatedMarginCents, knownValueCents)),
     marginKnownCount,
     quoteCount,
     coveragePct: quoteCount > 0 ? Math.round((marginKnownCount / quoteCount) * 100) : 0,
@@ -779,8 +791,13 @@ function computeTargetRisk(projectedMonthCents: number, monthlyTargetCents: numb
   return "rischio";
 }
 
-function isAcceptedQuote(quote: CommercialQuoteRow) {
+/** Un preventivo accettato dal cliente: stato accettata/convertita, oppure firmato. Una sola regola per report e funnel. */
+export function preventivoAccettato(quote: { status?: string | null; signed_at?: string | null }): boolean {
   return ACCEPTED_QUOTE_STATUSES.has(normalizeLookup(quote.status)) || Boolean(quote.signed_at);
+}
+
+function isAcceptedQuote(quote: CommercialQuoteRow) {
+  return preventivoAccettato(quote);
 }
 
 function isRejectedQuote(quote: CommercialQuoteRow) {

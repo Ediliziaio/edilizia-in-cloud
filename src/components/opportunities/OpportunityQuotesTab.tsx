@@ -38,6 +38,7 @@ import { format } from "date-fns";
 import { formatCurrency } from "@/lib/formatters";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { usePortaNelPreventivatore } from "@/hooks/usePortaNelPreventivatore";
 import { ivaVoceNuova } from "@/hooks/usePreventivoCosti";
 import { costoArticolo } from "@/lib/listino/costoTariffa";
 import { allegaSchedeTecniche, avvisoSchedeNonAllegate } from "@/lib/quotes/allegatiPreventivo";
@@ -125,6 +126,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
   // Rotte relative al contesto: dall'hub admin si resta su /admin/marketing
   // (prima si finiva su /azienda/* perdendo il PlatformCompanyProvider).
   const routePrefix = useMarketingRoutePrefix();
+  const { porta } = usePortaNelPreventivatore();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -447,11 +449,13 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
       );
 
       queryClient.invalidateQueries({ queryKey: ["quotes_by_contact", contactId, companyId] });
+      // Nasce già nel preventivatore nuovo. Se non riesce resta la bozza, e ci passa al primo «Modifica».
+      const percorso = await porta(quoteId).then((a) => a.percorso, () => `${routePrefix}/preventivi/${quoteId}`);
       const avviso = avvisoSchedeNonAllegate(nonAllegate);
       if (avviso) {
         toast.warning(t("Preventivo creato in bozza: {conteggio}", { conteggio: String(avviso.conteggio ?? "") }), { description: avviso.descrizione, duration: 10000 });
       } else {
-        toast.success(t("Preventivo creato in bozza"));
+        toast.success(t("Preventivo creato in bozza"), { action: { label: t("Apri preventivo"), onClick: () => navigate(percorso) } });
       }
       resetForm();
     } catch (err: any) {

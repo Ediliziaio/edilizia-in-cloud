@@ -83,7 +83,7 @@ describe("Cliente per partita IVA, collegamento salvato", () => {
     const letta = bozzaComputoSchema.parse({ ...bozzaVuota(), clienteAnagraficaId: "c1" });
     expect(letta.clienteAnagraficaId).toBe("c1");
     expect(sorgenteComputoDati).toContain("clienteAnagraficaId: c.origine === \"cliente\" ? c.id : \"\"");
-    expect(sorgenteCommessaDaComputo).toContain("patch.customer_id = d.bozza.clienteAnagraficaId");
+    expect(sorgenteCommessaDaComputo).toContain("customer_id: d.bozza.clienteAnagraficaId || undefined");
   });
 });
 

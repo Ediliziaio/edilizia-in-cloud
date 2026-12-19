@@ -64,7 +64,7 @@ export function TenderDesk({ participation: p, tender, documents, blockers, busy
  async function reloadChecks() {
   setError('');
   try { await Promise.all([plan.refetch(),reviews.refetch(),refresh()]); }
-  catch(e) { setError(e instanceof Error ? e.message : String(e)); }
+  catch(e) { setError(messaggioErrore(e)); }
  }
  async function execute(target: DeskTarget) {
   if (target.action === 'ai-start') {

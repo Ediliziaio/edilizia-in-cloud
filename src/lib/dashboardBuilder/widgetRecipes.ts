@@ -42,6 +42,7 @@ import {
   Wrench,
 } from "lucide-react";
 import type { PaletteItem } from "@/components/dashboardBuilder/builder/WidgetPalette";
+import { leggiFormula, metricheDellaFormula } from "./formulaEngine";
 
 export interface RecipeCategory {
   id: string;
@@ -58,12 +59,12 @@ export interface RecipeCategory {
 const SALES: PaletteItem[] = [
   {
     type: "kpi_card",
-    label: "Fatturato totale",
-    description: "Ricavi complessivi del periodo",
+    label: "Valore commesse acquisite",
+    description: "Importo delle commesse aperte nel periodo (non è il fatturato)",
     icon: Euro,
     defaultSize: { w: 3, h: 2 },
     defaultConfig: {
-      title: "Fatturato totale",
+      title: "Valore commesse acquisite",
       metric: "revenue_total",
       aggregation: "sum",
       format: { currency: "EUR", decimals: 0 },
@@ -100,12 +101,12 @@ const SALES: PaletteItem[] = [
   },
   {
     type: "chart_area",
-    label: "Andamento fatturato",
-    description: "Trend ricavi per mese",
+    label: "Andamento commesse acquisite",
+    description: "Valore delle commesse aperte, mese per mese",
     icon: TrendingUp,
     defaultSize: { w: 6, h: 4 },
     defaultConfig: {
-      title: "Andamento fatturato",
+      title: "Andamento commesse acquisite",
       metric: "revenue_total",
       aggregation: "sum",
       breakdown: "month",
@@ -114,15 +115,15 @@ const SALES: PaletteItem[] = [
   },
   {
     type: "chart_bar",
-    label: "Fatturato settimanale",
-    description: "Confronto ricavi per settimana",
+    label: "Commesse acquisite per stato",
+    description: "Valore delle commesse del periodo, per stato",
     icon: Receipt,
     defaultSize: { w: 6, h: 4 },
     defaultConfig: {
-      title: "Fatturato settimanale",
+      title: "Commesse acquisite per stato",
       metric: "revenue_total",
       aggregation: "sum",
-      breakdown: "week",
+      breakdown: "order_status",
       format: { currency: "EUR", decimals: 0 },
     },
   },
@@ -275,8 +276,8 @@ const CUSTOMERS: PaletteItem[] = [
   },
   {
     type: "table",
-    label: "Top clienti per fatturato",
-    description: "Classifica clienti per spesa",
+    label: "Clienti per valore delle commesse",
+    description: "I primi clienti per valore delle commesse aperte nel periodo",
     icon: Star,
     defaultSize: { w: 6, h: 5 },
     defaultConfig: {
@@ -287,7 +288,7 @@ const CUSTOMERS: PaletteItem[] = [
       format: { currency: "EUR", decimals: 0 },
       columns: [
         { key: "label", label: "Cliente" },
-        { key: "value", label: "Fatturato" },
+        { key: "value", label: "Valore commesse" },
       ],
     },
   },
@@ -889,8 +890,309 @@ const WAREHOUSE_SIGNALS: PaletteItem[] = [
 // Export
 // ─────────────────────────────────────────────────────────────────
 
+// ─────────────────────────────────────────────────────────────────
+// Indicatori calcolati (formule sulle metriche, vedi formulaEngine.ts)
+// ─────────────────────────────────────────────────────────────────
+
+const CALCOLATI: PaletteItem[] = [
+  {
+    type: "kpi_card",
+    label: "KPI calcolato",
+    description: "Un numero da una formula tua: rapporti, differenze, percentuali",
+    icon: Sparkles,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: { title: "KPI calcolato", formula: "" },
+  },
+  {
+    type: "kpi_card",
+    label: "Vinte ogni 100 contatti",
+    description: "Opportunità vinte ÷ nuovi contatti del periodo",
+    icon: Target,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Vinte ogni 100 contatti",
+      formula: "{opportunities_won} / {leads_new} * 100",
+      format: { decimals: 1, suffix: "%" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Appuntamenti svolti su fissati",
+    description: "Svolti ÷ in calendario, nel periodo",
+    icon: CalendarCheck,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Appuntamenti svolti su fissati",
+      formula: "{appointments_completed} / {appointments_count} * 100",
+      format: { decimals: 1, suffix: "%" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Cassa generata nel periodo",
+    description: "Entrate dai clienti meno costi pagati (costi senza IVA)",
+    icon: HandCoins,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Cassa generata nel periodo",
+      formula: "{revenue_real} - {payments_real}",
+      format: { currency: "EUR", decimals: 0 },
+      compareTo: "prev_period",
+    },
+  },
+];
+
+// ─────────────────────────────────────────────────────────────────
+// KPI commerciali (tappa 5)
+//
+// Usano ad_spend, contracts_signed, contracts_value, appointments_booked, nel catalogo
+// dal 18/12/2026 (migrazione 20291220213000). Un'azienda può averne spenta qualcuna,
+// quindi queste ricette NON stanno in RECIPE_CATEGORIES / ALL_RECIPES: si propongono solo
+// passando da `ricetteCommerciali(metricheAttive)` o `categorieRicette(...)`,
+// che le tengono fuori se manca anche una sola delle metriche che usano.
+//
+// Ogni tasso ha UN denominatore, come in `src/lib/kpi/definizioniComuni.ts`:
+// fissaggio e costo per contatto sui contatti, show rate sugli appuntamenti in
+// calendario, chiusura sugli svolti. Divisore zero o dato mancante → «—».
+// ─────────────────────────────────────────────────────────────────
+
+export const RICETTE_COMMERCIALI: PaletteItem[] = [
+  {
+    type: "kpi_card",
+    label: "Spesa pubblicitaria",
+    description: "Costi delle campagne registrati nel periodo",
+    icon: CircleDollarSign,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Spesa pubblicitaria",
+      metric: "ad_spend",
+      aggregation: "sum",
+      format: { currency: "EUR", decimals: 0 },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Contratti firmati",
+    description: "Preventivi accettati e trattative vinte nel periodo",
+    icon: Trophy,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Contratti firmati",
+      metric: "contracts_signed",
+      aggregation: "count",
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Valore dei contratti firmati",
+    description: "Venduto del periodo, IVA esclusa (non è il fatturato)",
+    icon: Euro,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Valore dei contratti firmati",
+      metric: "contracts_value",
+      aggregation: "sum",
+      format: { currency: "EUR", decimals: 0 },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Appuntamenti fissati",
+    description: "Appuntamenti presi nel periodo, per il giorno in cui sono stati fissati",
+    icon: CalendarClock,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Appuntamenti fissati",
+      metric: "appointments_booked",
+      aggregation: "count",
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Costo per contatto",
+    description: "Spesa pubblicitaria ÷ nuovi contatti del periodo",
+    icon: Coins,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Costo per contatto",
+      formula: "{ad_spend} / {leads_new}",
+      format: { currency: "EUR", decimals: 2 },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Tasso di fissaggio",
+    description: "Appuntamenti fissati ogni 100 nuovi contatti",
+    icon: CalendarCheck,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Tasso di fissaggio",
+      formula: "{appointments_booked} / {leads_new} * 100",
+      format: { decimals: 1, suffix: "%" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Show rate",
+    description: "Appuntamenti svolti ogni 100 in calendario nel periodo",
+    icon: CalendarDays,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Show rate",
+      formula: "{appointments_completed} / {appointments_count} * 100",
+      format: { decimals: 1, suffix: "%" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Tasso di chiusura",
+    description: "Contratti firmati ogni 100 appuntamenti svolti",
+    icon: Target,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Tasso di chiusura",
+      formula: "{contracts_signed} / {appointments_completed} * 100",
+      format: { decimals: 1, suffix: "%" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Contratti ogni 100 contatti",
+    description: "Contratti firmati ÷ nuovi contatti del periodo",
+    icon: Filter,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Contratti ogni 100 contatti",
+      formula: "{contracts_signed} / {leads_new} * 100",
+      format: { decimals: 1, suffix: "%" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Costo per contratto",
+    description: "Spesa pubblicitaria ÷ contratti firmati nel periodo",
+    icon: HandCoins,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Costo per contratto",
+      formula: "{ad_spend} / {contracts_signed}",
+      format: { currency: "EUR", decimals: 2 },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Valore medio del contratto",
+    description: "Valore dei contratti firmati ÷ il loro numero",
+    icon: Banknote,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Valore medio del contratto",
+      formula: "{contracts_value} / {contracts_signed}",
+      format: { currency: "EUR", decimals: 0 },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "kpi_card",
+    label: "Ritorno sulla spesa pubblicitaria (ROAS)",
+    description: "Euro di contratti firmati per ogni euro di pubblicità",
+    icon: TrendingUp,
+    defaultSize: { w: 3, h: 2 },
+    defaultConfig: {
+      title: "Ritorno sulla spesa pubblicitaria (ROAS)",
+      formula: "{contracts_value} / {ad_spend}",
+      format: { decimals: 1, suffix: "×" },
+      compareTo: "prev_period",
+    },
+  },
+  {
+    type: "chart_bar",
+    label: "Spesa pubblicitaria per fonte",
+    description: "Dove va la spesa delle campagne",
+    icon: PieChart,
+    defaultSize: { w: 6, h: 4 },
+    defaultConfig: {
+      title: "Spesa pubblicitaria per fonte",
+      metric: "ad_spend",
+      aggregation: "sum",
+      breakdown: "source",
+      format: { currency: "EUR", decimals: 0 },
+    },
+  },
+  {
+    type: "chart_area",
+    label: "Contratti firmati per mese",
+    description: "Andamento delle firme, mese per mese",
+    icon: TrendingUp,
+    defaultSize: { w: 6, h: 4 },
+    defaultConfig: {
+      title: "Contratti firmati per mese",
+      metric: "contracts_signed",
+      aggregation: "count",
+      breakdown: "month",
+    },
+  },
+];
+
+export const CATEGORIA_COMMERCIALE = { id: "rec_commerciale", label: "KPI commerciali" } as const;
+
+/** Le metriche che una ricetta legge: quella del widget, oppure gli operandi della sua formula. */
+export function metricheDellaRicetta(item: PaletteItem): string[] {
+  const cfg = item.defaultConfig;
+  if (cfg?.metric) return [cfg.metric];
+  if (!cfg?.formula) return [];
+  try {
+    return metricheDellaFormula(leggiFormula(cfg.formula));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Una ricetta si propone solo se TUTTE le metriche che legge sono attive nel catalogo:
+ * altrimenti darebbe un widget in errore e una dashboard che non si salva.
+ * Senza l'elenco delle attive (catalogo non ancora letto) non si filtra.
+ */
+export function ricettaDisponibile(item: PaletteItem, metricheAttive?: ReadonlySet<string>): boolean {
+  if (!metricheAttive) return true;
+  return metricheDellaRicetta(item).every((m) => metricheAttive.has(m));
+}
+
+/** Le ricette commerciali che il catalogo di oggi sa servire. Senza catalogo: nessuna. */
+export function ricetteCommerciali(metricheAttive?: ReadonlySet<string>): PaletteItem[] {
+  if (!metricheAttive) return [];
+  return RICETTE_COMMERCIALI.filter((r) => ricettaDisponibile(r, metricheAttive));
+}
+
+/**
+ * Le categorie da mostrare in tavolozza: quelle di sempre, filtrate sulle metriche attive,
+ * più «KPI commerciali» subito dopo le vendite, se il catalogo ne serve almeno una.
+ */
+export function categorieRicette(metricheAttive?: ReadonlySet<string>): RecipeCategory[] {
+  const base = RECIPE_CATEGORIES
+    .map((c) => ({ ...c, items: c.items.filter((i) => ricettaDisponibile(i, metricheAttive)) }))
+    .filter((c) => c.items.length > 0);
+  const commerciali = ricetteCommerciali(metricheAttive);
+  if (commerciali.length === 0) return base;
+  const dopo = base.findIndex((c) => c.id === "rec_sales") + 1;
+  return [...base.slice(0, dopo), { ...CATEGORIA_COMMERCIALE, items: commerciali }, ...base.slice(dopo)];
+}
+
 export const RECIPE_CATEGORIES: RecipeCategory[] = [
   { id: "rec_sales", label: "Vendite & Fatturato", items: SALES },
+  { id: "rec_calcolati", label: "Indicatori calcolati", items: CALCOLATI },
   { id: "rec_orders", label: "Ordini", items: ORDERS },
   { id: "rec_marketing", label: "Marketing & Pipeline", items: MARKETING },
   { id: "rec_customers", label: "Clienti & CRM", items: CUSTOMERS },

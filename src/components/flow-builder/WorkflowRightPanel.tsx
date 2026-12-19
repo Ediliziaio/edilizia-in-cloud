@@ -85,7 +85,7 @@ export function WorkflowRightPanel({
 
 // Build visible tabs based on context
 const TRIGGER_TABS: { key: CatalogTab; label: string }[] = [
-  { key: "trigger", label: "Trigger" },
+  { key: "trigger", label: "Partenza" },
 ];
 
 const ACTION_TABS: { key: CatalogTab; label: string }[] = [
@@ -125,7 +125,7 @@ function CatalogPanel({
   };
 
   const headerLabel = catalogContext === "trigger"
-    ? tr("Aggiungi Trigger")
+    ? tr("Scegli da cosa parte")
     : effectiveTab === "condition"
       ? tr("Aggiungi Condizione")
       : tr("Aggiungi Azione");

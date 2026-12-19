@@ -18,6 +18,12 @@ import {prenotaSuCalendario} from "../_shared/calendarioPrenotazione.ts";
  */
 import { solariaWaitTimeoutDays, isSolariaCompat, solariaTimeoutValid, solariaReplyValue, runSolariaAction, solariaAfterDelay, solariaSkipOutgoing } from "../_shared/solariaCompat.mjs";
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../_shared/frenoInvii.ts";
+import {
+  allungaCatena, canaleVersoPersona, catenaBloccata, catenaDi, consensoMancante, inviiAllaPersona, leggiPiano,
+  chiaviDebito, debitoGiaSegnalato, incassoDaFermare, MOTIVO_INCASSO_SALDATO, saltaSeSenzaContatto, sollecitoDaFermare, MOTIVO_SENZA_CONSENSO, ORIGINE_IMPORTAZIONE, passoChiedeConsenso, pianoConsente, ripetizioneEccessiva,
+  saltaPerImportazione, tettoPersona, valutaTetto, vieneDaImportazione,
+} from "../_shared/automationGuards.ts";
+import { calcolaConteggi } from "../_shared/automationConteggi.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
 import { romeMinuti, sendOpenWaMessage, OPENWA_PLATFORM_COMPANY_ID } from "../_shared/openwaSend.ts";
@@ -77,7 +83,7 @@ import { resolveAutomationRecord, loadAutomationCustomFields, automationEntityTy
 import { EMAIL_PREFIX_TYPES, EMAIL_RECORD_FIELDS, emailTokens, escapeEmailValue, emailContentEmpty, emailAddressList, automationEmailDelayMs, normalizeAutomationEmailConfig } from "../_shared/automationEmail.ts";
 import { authorizeAutomationTrigger } from "../_shared/automationTriggerAccess.ts";
 import { readAutomationCustomField, resolveAutomationCustomConfig, writeAutomationCustomField } from "../_shared/automationCustomFields.ts";
-import { AUTOMATION_NATIVE_FIELDS, customFieldId } from "../_shared/automationFieldContract.ts";
+import { AUTOMATION_NATIVE_FIELDS, automationNativeField, customFieldId } from "../_shared/automationFieldContract.ts";
 interface AutomationNode {
   id: string;
   flow_id: string;
@@ -251,7 +257,7 @@ async function handleTrigger(supabase: any, body: any) {
   // Batch pre-fetch: 3 queries total instead of 3N
   const [nodesResult, enrollmentsResult, connectionsResult] = await Promise.all([
     supabase.from("automation_nodes").select("*").in("flow_id", flowIds).eq("node_type", "trigger"),
-    supabase.from("automation_enrollments").select("id, status, flow_id").in("flow_id", flowIds).eq("entity_id", entity_id),
+    supabase.from("automation_enrollments").select("id, status, flow_id, created_at").in("flow_id", flowIds).eq("entity_id", entity_id),
     supabase.from("automation_connections").select("*").in("flow_id", flowIds),
   ]);
   for (const result of [nodesResult, enrollmentsResult, connectionsResult]) if (result.error) throw result.error;
@@ -266,7 +272,7 @@ async function handleTrigger(supabase: any, body: any) {
   // Tutte le iscrizioni esistenti per flow (non solo l'ultima riga: con la
   // mappa "last-one-wins" un enrollment "active" poteva essere mascherato da
   // una riga successiva con status diverso, causando doppi arruolamenti).
-  const enrollmentsByFlow = new Map<string, Array<{ id: string; status: string }>>();
+  const enrollmentsByFlow = new Map<string, Array<{ id: string; status: string; created_at?: string }>>();
   for (const e of (enrollmentsResult.data ?? [])) {
     if (!enrollmentsByFlow.has(e.flow_id)) enrollmentsByFlow.set(e.flow_id, []);
     enrollmentsByFlow.get(e.flow_id)!.push(e);
@@ -378,10 +384,47 @@ async function handleTrigger(supabase: any, body: any) {
     colloquio_fissato: "interview_scheduled",
     contratto_in_scadenza: "contract_expiring",     // SCHEDULED
     documento_hr_in_scadenza: "hr_document_expiring", // SCHEDULED (emesso da hr-check-scadenze)
+    documento_azienda_in_scadenza: "company_document_expiring", // SCHEDULED (emesso da hr-check-scadenze)
+    scadenza_sicurezza: "safety_deadline_expiring", // SCHEDULED (emesso da hr-check-scadenze)
     ferie_richiesta: "leave_requested",
     // Task
     task_creato: "task_created",
     task_completato: "task_completed",
+    task_riaperto: "task_reopened",
+    situazione_che_dura: "situation_lasting", // SCHEDULED
+    // Moduli economici (18/12/2026): segnali emessi dal database.
+    commessa_margine_sotto_soglia: "order_margin_alert",
+    commessa_margine_in_calo: "order_margin_drop",
+    commessa_budget_soglia: "order_budget_threshold",
+    commessa_costi_avanti_ai_lavori: "order_cost_ahead_of_progress",
+    sal_non_fatturato: "sal_not_invoiced",
+    costi_non_attribuiti: "unassigned_costs_digest",
+    incasso_scaduto: "receivable_overdue",
+    controllo_acquisti_eccezione: "operations_exception_opened",
+    controllo_acquisti_risolto: "operations_exception_closed",
+    // Seconda parte dei moduli economici: fatture, banca, solleciti, rate, varianti, ordini ai fornitori.
+    fattura_nativa_emessa: "fiscal_document_issued",
+    fattura_nativa_incassata: "fiscal_document_paid",
+    fattura_nativa_incasso_parziale: "fiscal_document_partially_paid",
+    fattura_nativa_scartata: "fiscal_document_rejected",
+    fattura_nativa_scaduta: "fiscal_document_overdue",
+    banca_saldo_sotto_soglia: "bank_balance_below",
+    banca_uscita_importante: "bank_large_debit",
+    banca_movimenti_non_riconciliati: "bank_unreconciled_transactions",
+    banca_collegamento_in_scadenza: "bank_connection_expiring",
+    sollecito_passo_dovuto: "dunning_step_due",
+    sollecito_da_fermare: "dunning_stopped",
+    rata_incassata: "order_installment_paid",
+    rata_non_fatturata: "order_installment_not_invoiced",
+    variante_approvata: "change_order_approved",
+    variante_rifiutata: "change_order_rejected",
+    tesoreria_esito_deciso: "treasury_outcome_decided",
+    ordine_fornitore_senza_conferma: "purchase_order_unconfirmed",
+    ordine_fornitore_in_ritardo: "purchase_order_late",
+    // Eventi già emessi (registro chiamate, agente vocale) rimasti senza voce di catalogo.
+    chiamata_registrata: "call_registered",
+    conversazione_ai_terminata: "ai_conversation_ended",
+    appuntamento_prenotato_da_ai: "ai_appointment_booked",
     task_scaduto: "task_overdue",                   // SCHEDULED
     // Agenda
     appuntamento_imminente: "appointment_reminder", // SCHEDULED
@@ -402,6 +445,18 @@ async function handleTrigger(supabase: any, body: any) {
   if (["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(canonicalEvent)) && (baseEnrichedPayload.optout===true||baseEnrichedPayload.redacted===true)) return jsonResponse({enrolled:0,enrollment_ids:[],message:"Opposizione ricevuta: nessuna nuova automazione avviata"});
   const enrollmentIds: string[] = [];
 
+  // ── Protezioni (18/12/2026, _shared/automationGuards.ts) ──
+  // Piano e stato dell'azienda: un'azienda sospesa, o un modulo che il piano non comprende,
+  // non fanno partire niente. Le automazioni di piattaforma non hanno un piano.
+  if (!isPlatformCompany(company_id) && !body.manual_flow_id) {
+    const piano = pianoConsente(await leggiPiano(supabase, company_id), String(canonicalEvent));
+    if (!piano.consentito) return jsonResponse({ enrolled: 0, message: `Nessuna automazione avviata: ${piano.motivo}` });
+  }
+  // Importazioni: l'evento viene marcato qui; ogni trigger decide se gli importati entrano.
+  if (await vieneDaImportazione(supabase, String(canonicalEvent), String(entity_id), baseEnrichedPayload)) {
+    baseEnrichedPayload = { ...baseEnrichedPayload, _origine: ORIGINE_IMPORTAZIONE };
+  }
+
   for (const flow of flows) {
     await body._triggerLeaseGuard?.();
     if (!allowedFlows.has(flow.id)) continue;
@@ -412,9 +467,25 @@ async function handleTrigger(supabase: any, body: any) {
       verifiedManualCommand = !proof.error && proof.data === true;
     }
     if (!operationsTriggerDecision(flow.config_json ?? {}, String(canonicalEvent), verifiedManualCommand).allowed) continue;
-    const enrichedPayload=await commercialFlowPayload(supabase,company_id,flow.id,commercialScope,baseEnrichedPayload);
+    let enrichedPayload=await commercialFlowPayload(supabase,company_id,flow.id,commercialScope,baseEnrichedPayload);
     const customPath=Array.isArray(enrichedPayload.custom_field_flow_path)?enrichedPayload.custom_field_flow_path:[];
     if(customPath.includes(flow.id)||customPath.length>=32)continue;
+    // Catena: un'automazione non rientra in un giro che ha già attraversato.
+    if (catenaBloccata(enrichedPayload, flow.id)) continue;
+    // Ripetizioni: la stessa automazione, sullo stesso elemento, venti volte in un'ora è un
+    // giro a vuoto. Si ferma e resta scritto nel registro, una volta sola per quell'ora.
+    const partenzeRecenti = (enrollmentsByFlow.get(flow.id) ?? []).map((e) => e.created_at);
+    if (ripetizioneEccessiva(String(canonicalEvent), partenzeRecenti)) {
+      const { data: giaScritto } = await supabase.from("automation_execution_log").select("id")
+        .eq("flow_id", flow.id).eq("company_id", company_id).eq("node_type", "trigger").eq("status", "skipped")
+        .eq("input_json->>entity_id", String(entity_id)).gte("created_at", new Date(Date.now() - 3600_000).toISOString()).limit(1);
+      if (!giaScritto?.length) await supabase.from("automation_execution_log").insert({
+        flow_id: flow.id, company_id, node_type: "trigger", status: "skipped",
+        input_json: { trigger_event, entity_id, entity_type },
+        error_message: "Fermata: questa automazione è già partita troppe volte nell'ultima ora per lo stesso elemento. Controlla che non si richiami da sola.",
+      });
+      continue;
+    }
     // Use in-memory lookup instead of per-flow query
     const nodes = nodesByFlow.get(flow.id) ?? [];
     const matchingTriggers = nodes.filter((n: AutomationNode) => {
@@ -445,11 +516,26 @@ async function handleTrigger(supabase: any, body: any) {
     // showroom. Dall'11/11/2026 i trigger degli appuntamenti filtrano anche
     // su un ELENCO di calendari (`calendari_filtro`), non solo su uno.
     if (!matchesAutomationTriggerConfig(candidate.config_json ?? {}, enrichedPayload, fusoDelFlusso(flow.timezone))) continue;
+    // Elementi arrivati con un'importazione: entrano solo se il trigger non li esclude.
+    if (saltaPerImportazione(candidate.config_json ?? {}, enrichedPayload)) continue;
 
     matchingTrigger = candidate;
     break;
     }
     if (!matchingTrigger) continue;
+    // Stesso debito, due segnali (18/12/2026): «fattura scaduta» e «incasso scaduto» parlano dello
+    // stesso cliente. Se questa automazione è già partita per quel debito con l'ALTRO segnale negli
+    // ultimi giorni, non riparte: niente doppio sollecito.
+    const debito = chiaviDebito(String(canonicalEvent), String(entity_id), enrichedPayload);
+    if (debito.length) {
+      const { data: partenze } = await supabase.from("automation_execution_log").select("input_json")
+        .eq("flow_id", flow.id).eq("company_id", company_id).eq("node_type", "trigger").eq("status", "success")
+        .gte("created_at", new Date(Date.now() - 3 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(200);
+      if (debitoGiaSegnalato(String(canonicalEvent), debito, partenze ?? [])) continue;
+      enrichedPayload = { ...enrichedPayload, _debito: debito };
+    }
+    // La catena viaggia con l'iscrizione (copia: il contenuto dell'evento è comune agli altri flussi).
+    enrichedPayload = { ...enrichedPayload, _catena: allungaCatena(enrichedPayload, flow.id) };
 
     // Persisted events create their enrollment, initial queue and execution
     // record in one transaction. A crash/retry cannot leave a half enrollment
@@ -958,6 +1044,9 @@ async function processQueue(supabase: any) {
           continue;
         }
       }
+      // Esito deciso da una protezione (consenso, tetto per persona): il passo non viene eseguito.
+      // deno-lint-ignore no-explicit-any
+      let protezioneEsito: any = null;
       // Execute the node
       if (policyDecision.allowed && node.node_type === "action") {
         const actionId = node.config_json?.item_id || node.config_json?.action_type;
@@ -970,7 +1059,7 @@ async function processQueue(supabase: any) {
           }
         }
         const { data: windowSettings, error: windowError } = await supabase.from("automation_flows")
-          .select("time_window_active, time_window_from, time_window_to, time_window_sabato, time_window_domenica, timezone")
+          .select("time_window_active, time_window_from, time_window_to, time_window_sabato, time_window_domenica, timezone, config_json")
           .eq("id", item.flow_id).eq("company_id", item.company_id).maybeSingle();
         if (windowError) throw windowError;
         const allowedAt = dentroLaFinestra(new Date(), windowSettings);
@@ -980,9 +1069,53 @@ async function processQueue(supabase: any) {
           continue;
         }
 
+        // Incasso scaduto (18/12/2026): prima di OGNI passo si rilegge la scadenza. Se nel frattempo
+        // è stata pagata, annullata o non c'è più, l'automazione si ferma: niente solleciti a chi ha pagato.
+        if (item.entity_type === "scadenza" && node.node_type === "action") {
+          const { data: scadenza, error: scadErr } = await supabase.from("scadenze")
+            .select("amount, paid_amount, status").eq("id", item.entity_id).eq("company_id", item.company_id).maybeSingle();
+          const esitoIncasso = incassoDaFermare(scadenza, scadErr);
+          if (esitoIncasso === "saldato") protezioneEsito = { success: false, error: MOTIVO_INCASSO_SALDATO, fermaIscrizione: MOTIVO_INCASSO_SALDATO, output: { saltato: "incasso_saldato" } };
+          // Se non si riesce a leggere non si sollecita alla cieca: si riprova fra un quarto d'ora.
+          else if (esitoIncasso === "illeggibile") protezioneEsito = { success: false, defer: true, deferMinutes: 15, output: { rinviato: "incasso_non_verificabile" } };
+        }
+
+        // Solleciti su fattura e preventivo (18/12/2026): stessa regola. Chi ha pagato o ha già
+        // risposto non riceve il messaggio successivo.
+        if (!protezioneEsito && node.node_type === "action") {
+          const sollecito = await sollecitoDaFermare(supabase, item, new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date()));
+          if (sollecito.esito === "fermo") protezioneEsito = { success: false, error: sollecito.motivo, fermaIscrizione: sollecito.motivo, output: { saltato: "sollecito_non_piu_dovuto" } };
+          else if (sollecito.esito === "illeggibile") protezioneEsito = { success: false, defer: true, deferMinutes: 15, output: { rinviato: "sollecito_non_verificabile" } };
+        }
+
+        // Consenso e tetto per persona (18/12/2026). Valgono per i messaggi alla persona iscritta
+        // (contatto), non per le notifiche al team né per i documenti di una commessa.
+        const canalePersona = (item.entity_type ?? "contact") === "contact" ? canaleVersoPersona(node.config_json) : null;
+        if (!protezioneEsito && canalePersona && passoChiedeConsenso(node.config_json)) {
+          const { data: chi, error: chiErr } = await supabase.from("marketing_contacts")
+            .select("marketing_consent").eq("id", item.entity_id).eq("company_id", item.company_id).maybeSingle();
+          // Il consenso che non si riesce a leggere non è un consenso: il passo non parte.
+          if (chiErr || consensoMancante(node.config_json, chi)) {
+            protezioneEsito = { success: false, error: "Messaggio non inviato: " + MOTIVO_SENZA_CONSENSO, fermaIscrizione: MOTIVO_SENZA_CONSENSO, output: { saltato: "consenso" } };
+          }
+        }
+        if (canalePersona && !protezioneEsito) {
+          const tetto = tettoPersona(windowSettings?.config_json as Record<string, unknown> | null, canalePersona);
+          const invii = tetto > 0 ? await inviiAllaPersona(supabase, item.company_id, String(item.entity_id), canalePersona) : null;
+          const esitoTetto = invii ? valutaTetto(invii, tetto) : null;
+          if (esitoTetto?.oltre) {
+            // Rinvio, non errore: il messaggio parte quando la persona esce dal tetto delle 24 ore.
+            protezioneEsito = {
+              success: false, defer: true, deferMinutes: esitoTetto.riprovaTraMinuti,
+              error: `In attesa: questa persona ha già ricevuto ${esitoTetto.inviati} messaggi ${canalePersona} dalle automazioni nelle ultime 24 ore (tetto ${esitoTetto.tetto}).`,
+              output: { rinviato: "tetto_persona", canale: canalePersona, inviati: esitoTetto.inviati, tetto: esitoTetto.tetto },
+            };
+          }
+        }
+
         // Freno agli invii (08/10/2026): oltre il tetto al minuto per azienda e canale il passo aspetta il minuto
         // dopo, senza contare come rinvio. Una raffica di centinaia di messaggi aveva bloccato il database.
-        const canaleFreno = canaleDelFreno(actionId);
+        const canaleFreno = protezioneEsito ? null : canaleDelFreno(actionId);
         if (canaleFreno) {
           const { data: posto, error: frenoErr } = await supabase.rpc("freno_invii_prenota", {
             p_company_id: item.company_id,
@@ -1007,7 +1140,8 @@ async function processQueue(supabase: any) {
           }
         }
       }
-      if (policyDecision.allowed && policyDecision.requiresApproval) {
+      // Una conferma si consuma solo se il passo parte davvero.
+      if (!protezioneEsito && policyDecision.allowed && policyDecision.requiresApproval) {
         approvalToken = crypto.randomUUID();
         const receipt = await claimOperationsApproval(supabase, item.company_id, item.id, approvalToken, policyDecision.approvalLevelsTotal);
         if (!receipt.claimed) throw new Error("Conferma già consumata o non più valida: nessuna azione eseguita.");
@@ -1021,9 +1155,13 @@ async function processQueue(supabase: any) {
       }
       let result: any;
       try {
-        result = policyDecision.allowed
+        result = protezioneEsito ? protezioneEsito : policyDecision.allowed
           ? await executeNode(supabase, node, item)
           : { success: false, operationsPolicyBlocked: true, error: policyDecision.reason };
+        // Passo verso il cliente senza destinatario (es. appuntamento senza contatto, commessa senza
+        // cliente collegato): si salta e si va avanti, con il motivo scritto nel registro.
+        result = await saltaSeSenzaContatto(result, item.entity_type, node.config_json,
+          () => resolveAutomationRecord(supabase, "contact", item.entity_id, item.company_id, item));
       } catch (error) {
         if (!approvalToken) throw error;
         result = { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -1535,9 +1673,16 @@ async function executeCondition(supabase: any, cfg: Record<string, any>, entityI
   // È quell'oggetto (trigger operativi); calendario.* → oggi, ora italiana
   // (anno, mese, giorno, giorno_settimana 0=Dom, settimana_iso).
   const cache: Record<string, any> = {};
+  // conteggio.* → conteggi e somme sul contatto (elenco chiuso, _shared/automationConteggi.ts).
+  // Si calcolano prima: se uno non si riesce a contare il passo fallisce, non sceglie un ramo.
+  const conteggi = await calcolaConteggi(supabase, rows.map((r) => r.campo ?? r.variabile), companyId, entityId, queueItem);
+  if ("errore" in conteggi) return { success: false, error: conteggi.errore };
+  cache.conteggio = conteggi.valori;
   const load = async (prefix: string) => {
     if (prefix in cache) return cache[prefix];
-    const row = prefix === "calendario" ? calendarioDelGiorno(romeGiorno(new Date()))
+    // segnale.* → i numeri arrivati con l'evento (soglia, margine, residuo, giorni…).
+    const row = prefix === "segnale" ? (queueItem?.context_json?.payload ?? {})
+      : prefix === "calendario" ? calendarioDelGiorno(romeGiorno(new Date()))
       : await resolveAutomationRecord(supabase, prefix, entityId, companyId, queueItem);
     cache[prefix] = row;
     return row;
@@ -2008,6 +2153,12 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       const targetFlowId = String(ncfg.flow_id ?? "");
       if (!targetFlowId || targetFlowId === "__tutte__") return { success: false, error: "Nessuna automazione di destinazione configurata" };
       if (targetFlowId === queueItem?.flow_id) return { success: false, error: "Un'automazione non può iscrivere in se stessa" };
+      // Giro chiuso (A iscrive in B, B iscrive in A): la catena viaggia con l'iscrizione.
+      const catenaFinQui = catenaDi(queueItem?.context_json?.payload).includes(String(queueItem?.flow_id))
+        ? catenaDi(queueItem?.context_json?.payload) : allungaCatena(queueItem?.context_json?.payload, String(queueItem?.flow_id));
+      if (catenaBloccata({ _catena: catenaFinQui }, targetFlowId)) {
+        return { success: true, output: { skipped: "l'automazione di destinazione ha già fatto parte di questo giro: non si riparte in tondo" } };
+      }
       if((await commercialDatabaseMode(supabase)).restricted){
         const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"start",targetFlowId,startNodeId:ncfg.nodo_partenza||null});
         return {success:true,output:{automazione:targetFlowId,...result}};
@@ -2063,7 +2214,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           enrollment_id: enr.id, flow_id: targetFlowId, company_id: companyId,
           current_node_id: p.nodo, entity_id: entityId, entity_type: entityType,
           status: "pending", execute_at: new Date().toISOString(),
-          context_json: { payload: pPayload, branch: p.branch },
+          context_json: { payload: { ...pPayload, _catena: catenaFinQui }, branch: p.branch },
         });
       }
       return { success: true, output: { automazione: targetFlowId, step_avviati: partenze.length } };
@@ -2153,7 +2304,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     }
 
     case "update_field": {
-      const field = ncfg.field_name || ncfg.campo;
+      const field = automationNativeField(String(ncfg.tabella ?? "contacts"), ncfg.field_name || ncfg.campo);
       const value = ncfg.field_value ?? ncfg.valore;
       if (!field) return { success: false, error: "No field_name configured" };
       if (customFieldId(field)) {
@@ -2627,8 +2778,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         .trim();
       const oggetto = (await resolveNotifText(ncfg.oggetto)).trim()
         || (nomeContattoNotifica
-          ? `Nuovo contatto da ricontattare: ${nomeContattoNotifica}`
-          : "Notifica automazione");
+          ? `Avviso su ${nomeContattoNotifica}`
+          : "Avviso da un'automazione");
 
       let teamUserIds: string[] = (Array.isArray(ncfg.destinatari_utenti) ? ncfg.destinatari_utenti : [])
         .filter((x: unknown): x is string => typeof x === "string" && x.trim() !== "");

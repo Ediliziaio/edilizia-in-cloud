@@ -41,6 +41,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeMetrica } from "@/lib/dashboardBuilder/metricRegistry";
+import { BloccoPeriodo, NotaConfronto, OrigineValore } from "./ConfigCalcoli";
+import { ConfigSoglie } from "./ConfigSoglie";
 
 // ── Widget metadata ──────────────────────────────────────────────
 const WIDGET_META: Record<
@@ -106,6 +109,9 @@ const DIM_LABELS: Record<string, string> = {
 
 // ── Period presets ───────────────────────────────────────────────
 const PERIODS: Array<{ value: PeriodPreset; label: string }> = [
+  { value: "today", label: "Oggi" },
+  { value: "yesterday", label: "Ieri" },
+  { value: "this_week", label: "Questa settimana" },
   { value: "this_month", label: "Questo mese" },
   { value: "last_month", label: "Mese scorso" },
   { value: "this_quarter", label: "Trimestre corrente" },
@@ -360,6 +366,10 @@ export function ConfigPanel({
             <section>
               <SectionLabel>{t("Dati")}</SectionLabel>
               <div className="space-y-2">
+                {(widget.type === "kpi_card" || widget.type === "stat_tile") && (
+                  <OrigineValore cfg={cfg} catalog={catalog} setCfg={setCfg} />
+                )}
+                <div className={!cfg.metric && cfg.formula !== undefined ? "hidden" : "space-y-2"}>
                 <div className="space-y-1">
                   <Label className="text-xs">{t("Metrica")}</Label>
                   <Select
@@ -372,7 +382,7 @@ export function ConfigPanel({
                     <SelectContent>
                       {catalog.map((m) => (
                         <SelectItem key={m.id} value={m.id}>
-                          {m.name}
+                          {t(nomeMetrica(m.id, m.name))}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -430,6 +440,7 @@ export function ConfigPanel({
                     </Select>
                   </div>
                 )}
+                </div>
               </div>
             </section>
           )}
@@ -523,6 +534,7 @@ export function ConfigPanel({
                   ))}
                 </SelectContent>
               </Select>
+              <BloccoPeriodo cfg={cfg} setCfg={setCfg} />
             </section>
           )}
         </TabsContent>
@@ -659,7 +671,7 @@ export function ConfigPanel({
           )}
 
           {/* Confronto (solo widget KPI) */}
-          {widget.type === "kpi_card" && (
+          {(widget.type === "kpi_card" || widget.type === "stat_tile") && (
             <section>
               <SectionLabel>{t("Confronto")}</SectionLabel>
               <div className="space-y-1">
@@ -681,11 +693,14 @@ export function ConfigPanel({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground leading-snug mt-1">
-                  {t("Quando disponibile, la scheda KPI mostrerà un badge con la variazione percentuale.")}
-                </p>
+                <NotaConfronto cfg={cfg} />
               </div>
             </section>
+          )}
+
+          {/* Obiettivo e soglie di colore (solo widget KPI) */}
+          {(widget.type === "kpi_card" || widget.type === "stat_tile") && (
+            <ConfigSoglie cfg={cfg} setCfg={setCfg} />
           )}
 
           {/* Colonne personalizzate (solo tabella) */}

@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261218-rapportino-offline-qa",
+    "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
+    "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
+    "excerpt": "Un rapportino compilato senza rete è davvero arrivato? Prova salvataggio, sincronizzazione e controllo delle ore con due utenti e una commessa fittizia.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "rapportino di cantiere offline",
+      "gestionale edile",
+      "sincronizzazione ore cantiere",
+      "test software edile"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+    "publishedAt": "2026-12-18",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261218-chiusura-commessa",
     "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
     "title": "Come chiudere una commessa edile quando mancano ancora dei costi",

@@ -82,6 +82,21 @@ export function MiniaturaDisegnoFamiglia({ family, className }: { family: Family
   );
 }
 
+/** La miniatura di una riga del preventivo: il suo disegno vero (misure, apertura, colori), senza quote. */
+export function MiniaturaDisegnoRiga({ disegno, className }: { disegno: DisegnoFamiglia; className?: string }) {
+  return (
+    <div aria-hidden="true" className={`relative overflow-hidden ${className ?? ""}`}>
+      <div className="absolute inset-0 [&>svg]:!h-full [&>svg]:!w-full [&>svg]:!max-w-none">
+        {disegno.tipo === "persiana" ? (
+          <DisegnoSerramentoSvg scena={disegno.viste[0].scena} vista={disegno.viste[0].vista} finituraInterna={disegno.finituraEsterna} finituraEsterna={disegno.finituraEsterna} mostraQuote={false} />
+        ) : (
+          <DisegnoSerramentoSvg disegno={disegno.viste[0].disegno} finituraInterna={disegno.finituraInterna} finituraEsterna={disegno.finituraEsterna} finituraTapparella={disegno.finituraTapparella} finituraCassonetto={disegno.finituraCassonetto} mostraQuote={false} />
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Il disegno dentro una riga del preventivo: piccolo, con la linguetta «Disegno» per chiuderlo.
  * Aperto o chiuso resta per la prossima volta (solo in questo browser).

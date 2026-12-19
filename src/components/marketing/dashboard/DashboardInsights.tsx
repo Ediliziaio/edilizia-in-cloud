@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import type { KpiData, SalesPerformance, SourceAnalysis, AlertsData } from "@/hooks/useMarketingDashboard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
+import { ritornoFonte, roasTesto, tassiDashboard } from "./tassiDashboard";
 
 interface Props {
   kpi: KpiData | undefined;
@@ -37,10 +39,15 @@ function generateInsights(kpi: KpiData, kpiPrev: KpiData, tutteLeVendite: SalesP
   const insights: Insight[] = [];
 
   // Close rate trend
-  const closeRateDelta = kpi.close_rate - kpiPrev.close_rate;
+  // solo se in tutti e due i periodi c'è almeno un'opportunità chiusa: contro
+  // uno 0 finto (nessuna chiusa) diceva «in crescita del 40%». La differenza
+  // fra due tassi è in punti, non in percentuale.
+  const chiusuraOra = tassiDashboard(kpi).vinteSuChiuse;
+  const chiusuraPrima = tassiDashboard(kpiPrev).vinteSuChiuse;
+  const closeRateDelta = chiusuraOra === null || chiusuraPrima === null ? 0 : chiusuraOra - chiusuraPrima;
   if (Math.abs(closeRateDelta) >= 5) {
     insights.push({
-      text: `Il tasso di chiusura è ${closeRateDelta > 0 ? "in crescita" : "in calo"} del ${Math.abs(Math.round(closeRateDelta))}% rispetto al periodo precedente.`,
+      text: `Le opportunità vinte su quelle chiuse sono ${closeRateDelta > 0 ? "in crescita" : "in calo"} di ${Math.abs(Math.round(closeRateDelta))} punti rispetto al periodo precedente.`,
       type: closeRateDelta > 0 ? "positive" : "negative",
       icon: closeRateDelta > 0 ? TrendingUp : TrendingDown,
     });
@@ -52,7 +59,8 @@ function generateInsights(kpi: KpiData, kpiPrev: KpiData, tutteLeVendite: SalesP
     const best = sourcesWithRoi.reduce((a, b) => ((a.roi_pct ?? 0) > (b.roi_pct ?? 0) ? a : b));
     if ((best.roi_pct ?? 0) > 0) {
       insights.push({
-        text: `La fonte "${best.source}" ha il miglior ROI: ${Math.round(best.roi_pct ?? 0)}%.`,
+        // roi_pct è (fatturato − spesa) ÷ spesa: col fatturato e senza margine è un ROAS, e così si chiama
+        text: `La fonte "${best.source}" ha il miglior ritorno sulla spesa (ROAS): ${roasTesto(ritornoFonte(best.revenue, best.spend).roas)}.`,
         type: "positive",
         icon: Award,
       });
@@ -79,7 +87,7 @@ function generateInsights(kpi: KpiData, kpiPrev: KpiData, tutteLeVendite: SalesP
   // effettuati ÷ effettuati + no-show; senza esiti è 0 e non vuol dire niente)
   if (kpi.show_rate > 0 && kpi.show_rate < 60 && kpi.appointments_done >= 5) {
     insights.push({
-      text: `Lo show rate è al ${kpi.show_rate}% — sotto la soglia consigliata del 60%.`,
+      text: `Lo show rate sugli appuntamenti esitati è al ${kpi.show_rate}% — sotto la soglia consigliata del 60%.`,
       type: "warning",
       icon: AlertTriangle,
     });
@@ -97,7 +105,7 @@ function generateInsights(kpi: KpiData, kpiPrev: KpiData, tutteLeVendite: SalesP
   }
 
   // Revenue trend
-  const revDelta = kpiPrev.revenue > 0 ? ((kpi.revenue - kpiPrev.revenue) / kpiPrev.revenue) * 100 : 0;
+  const revDelta = variazionePercentuale(kpi.revenue, kpiPrev.revenue) ?? 0;
   if (Math.abs(revDelta) >= 10) {
     insights.push({
       text: `Il fatturato è ${revDelta > 0 ? "cresciuto" : "calato"} del ${Math.abs(Math.round(revDelta))}%.`,

@@ -16,6 +16,8 @@ describe("Variazione delle schede dei report", () => {
 
   it("senza il periodo prima niente frase; da zero è «nuovo»", () => {
     expect(variazionePercento(5, null)).toBeNull();
-    expect(variazionePercento(5, 0)).toEqual({ testo: "nuovo rispetto al periodo precedente", buona: true });
+    // da zero non c'è una percentuale: resta la parola, senza verde (regola comune, 18/12/2026)
+    expect(variazionePercento(5, 0)).toEqual({ testo: "nuovo rispetto al periodo precedente", buona: null });
+    expect(variazionePercento(0, 0)).toBeNull();
   });
 });

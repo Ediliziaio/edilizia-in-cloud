@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, endOfDay, endOfMonth, isLastDayOfMonth, startOfDay, subDays, subMonths } from "date-fns";
 import type { VendorKPI } from "@/hooks/useVendorReport";
+import { mediaPesata as mediaPesataComune, percentuale, rapporto } from "@/lib/kpi/definizioniComuni";
 
 /*
  * Le regole del report Venditori, in un posto solo.
@@ -62,13 +63,16 @@ export function aggregateTeamKPI(list: VendorKPI[]): VendorKPI | null {
   const sum = (f: keyof VendorKPI) => list.reduce((a, k) => a + num(k[f]), 0);
   const numeratore = (tasso: keyof VendorKPI, base: keyof VendorKPI) =>
     list.reduce((a, k) => a + (num(k[tasso]) * num(k[base])) / 100, 0);
-  const tassoDi = (parte: number, tutto: number) => (tutto > 0 ? Math.round((1000 * parte) / tutto) / 10 : null);
+  // le formule sono quelle comuni (definizioniComuni): qui resta solo l'arrotondamento a un decimale
+  const unDecimale = (v: number) => Math.round(v * 10) / 10;
+  const tassoDi = (parte: number, tutto: number) => {
+    const p = percentuale(parte, tutto);
+    return p === null ? null : unDecimale(p);
+  };
   // Media sulle singole vendite (o perdite), come nel database: il ciclo di
   // chi ha chiuso dieci contratti pesa dieci volte quello di chi ne ha chiuso uno.
-  const mediaPesata = (valore: keyof VendorKPI, peso: keyof VendorKPI) => {
-    const pesi = sum(peso);
-    return pesi > 0 ? Math.round((list.reduce((a, k) => a + num(k[valore]) * num(k[peso]), 0) / pesi) * 10) / 10 : 0;
-  };
+  const mediaPesata = (valore: keyof VendorKPI, peso: keyof VendorKPI) =>
+    unDecimale(mediaPesataComune(list, (k) => num(k[valore]), (k) => num(k[peso])) ?? 0);
   const vinte = sum("opp_vinte");
   const perse = sum("opp_perse");
   const create = sum("opp_totali");
@@ -88,7 +92,7 @@ export function aggregateTeamKPI(list: VendorKPI[]): VendorKPI | null {
     tasso_chiusura: tassoDi(vinte, vinte + perse),
     tasso_conversione: tassoDi(numeratore("tasso_conversione", "opp_totali"), create),
     fatturato_generato: fatturato,
-    importo_medio_chiusura: vinte > 0 ? Math.round(fatturato / vinte) : 0,
+    importo_medio_chiusura: Math.round(rapporto(fatturato, vinte) ?? 0),
     pipeline_valore: sum("pipeline_valore"),
     fatturato_perso: sum("fatturato_perso"),
     appuntamenti_fissati: sum("appuntamenti_fissati"),

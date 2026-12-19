@@ -41,7 +41,7 @@ export function CashFlowForecast({ cashFlowForecast, isLoading }: Props) {
   return (
     <Card>
       <CardHeader className="p-3 pb-2 flex flex-row items-center justify-between">
-        <CardTitle className="flex items-baseline gap-2 text-sm font-semibold">{t("Incassi attesi")} <span className="text-[11px] font-medium text-muted-foreground/80">{t("prossimi 90 giorni · IVA inclusa")}</span></CardTitle>
+        <CardTitle className="flex items-baseline gap-2 text-sm font-semibold">{t("Incassi attesi dalle rate")} <span className="text-[11px] font-medium text-muted-foreground/80">{t("prossimi 90 giorni · IVA inclusa")}</span></CardTitle>
         <button
           onClick={() => navigate("/azienda/scadenzario")}
           className="text-xs text-primary hover:text-primary/80 transition-colors"
@@ -52,7 +52,9 @@ export function CashFlowForecast({ cashFlowForecast, isLoading }: Props) {
       <CardContent className="p-3 pt-0 space-y-3">
         {/* Forecast bars */}
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">{t("Cumulati")}</p>
+          {/* Universo diverso dallo scaduto qui sotto, e scritto: qui le sole rate delle commesse
+              (finanziaria compresa), là il Previsionale con scadenze e fatture. */}
+          <p className="text-xs text-muted-foreground">{t("Cumulati · solo le rate delle commesse: le altre scadenze e le fatture senza rata sono nel Previsionale, come lo scaduto.")}</p>
           {forecast.incoming90 > 0 ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[

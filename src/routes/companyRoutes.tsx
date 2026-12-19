@@ -1,4 +1,5 @@
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
+import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { type ReactNode } from "react";
 // Le pagine si caricano col ritentativo: dopo un deploy i chunk vecchi non
 // esistono più e senza questo la pagina va in errore (vedi lazyWithRetry).
@@ -231,35 +232,27 @@ const SerramentiWizard = lazy(() => import("@/pages/azienda/serramenti/Serrament
 // Modulo Ristrutturazione (permesso + modulo nel piano, come gli altri)
 const RistrutturazioneIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const RistrutturazioneWizard = lazy(() => import("@/pages/azienda/ristrutturazione/RistrutturazioneWizard"));
-const RistrutturazioneListino = lazy(() => import("@/pages/azienda/ristrutturazione/RistrutturazioneListino"));
 // Modulo Bagni (clone Ristrutturazione; permesso + modulo nel piano)
 const BagniIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const BagniWizard = lazy(() => import("@/pages/azienda/bagni/BagniWizard"));
-const BagniListino = lazy(() => import("@/pages/azienda/bagni/BagniListino"));
 // Modulo Tetti (clone Ristrutturazione; permesso + modulo nel piano)
 const TettiIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const TettiWizard = lazy(() => import("@/pages/azienda/tetti/TettiWizard"));
-const TettiListino = lazy(() => import("@/pages/azienda/tetti/TettiListino"));
 // Modulo Climatizzazione (clone Ristrutturazione; permesso + modulo nel piano)
 const ClimatizzazioneIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const ClimatizzazioneWizard = lazy(() => import("@/pages/azienda/climatizzazione/ClimatizzazioneWizard"));
-const ClimatizzazioneListino = lazy(() => import("@/pages/azienda/climatizzazione/ClimatizzazioneListino"));
 // Modulo Elettrico/Domotica (clone Ristrutturazione; permesso + modulo nel piano)
 const ElettricoIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const ElettricoWizard = lazy(() => import("@/pages/azienda/elettrico/ElettricoWizard"));
-const ElettricoListino = lazy(() => import("@/pages/azienda/elettrico/ElettricoListino"));
 // Modulo Termoidraulico (clone Ristrutturazione; permesso + modulo nel piano)
 const TermoidraulicoIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const TermoidraulicoWizard = lazy(() => import("@/pages/azienda/termoidraulico/TermoidraulicoWizard"));
-const TermoidraulicoListino = lazy(() => import("@/pages/azienda/termoidraulico/TermoidraulicoListino"));
 // Modulo Pavimenti & Resine (clone Ristrutturazione; permesso + modulo nel piano)
 const PavimentiIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const PavimentiWizard = lazy(() => import("@/pages/azienda/pavimenti/PavimentiWizard"));
-const PavimentiListino = lazy(() => import("@/pages/azienda/pavimenti/PavimentiListino"));
 // Modulo Piscine (clone Ristrutturazione; permesso + modulo nel piano)
 const PiscineIndex = () => <Navigate to="/azienda/marketing/preventivi" replace />; // hub di modulo ritirato: si va all'elenco unico
 const PiscineWizard = lazy(() => import("@/pages/azienda/piscine/PiscineWizard"));
-const PiscineListino = lazy(() => import("@/pages/azienda/piscine/PiscineListino"));
 const ListiniFornitoriPage = lazy(() =>
   import("@/features/serramenti-listini").then((m) => ({ default: m.ListiniFornitoriPage })),
 );
@@ -1136,12 +1129,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_ristrutturazione_attivo"><ErrorBoundary title="Errore modulo Ristrutturazione"><RistrutturazioneIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="ristrutturazione/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_ristrutturazione_attivo"><ErrorBoundary title="Errore listino Ristrutturazione"><RistrutturazioneListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="ristrutturazione/listino" element={<Navigate to={percorsoManodoperaDelModulo("rst")} replace />} />
         <Route path="ristrutturazione/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1161,12 +1150,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_bagni_attivo"><ErrorBoundary title="Errore modulo Bagni"><BagniIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="bagni/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_bagni_attivo"><ErrorBoundary title="Errore listino Bagni"><BagniListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="bagni/listino" element={<Navigate to={percorsoManodoperaDelModulo("bgn")} replace />} />
         <Route path="bagni/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1186,12 +1171,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_tetti_attivo"><ErrorBoundary title="Errore modulo Tetti"><TettiIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="tetti/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_tetti_attivo"><ErrorBoundary title="Errore listino Tetti"><TettiListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="tetti/listino" element={<Navigate to={percorsoManodoperaDelModulo("tet")} replace />} />
         <Route path="tetti/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1211,12 +1192,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_climatizzazione_attivo"><ErrorBoundary title="Errore modulo Climatizzazione"><ClimatizzazioneIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="climatizzazione/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_climatizzazione_attivo"><ErrorBoundary title="Errore listino Climatizzazione"><ClimatizzazioneListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="climatizzazione/listino" element={<Navigate to={percorsoManodoperaDelModulo("clm")} replace />} />
         <Route path="climatizzazione/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1236,12 +1213,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_elettrico_attivo"><ErrorBoundary title="Errore modulo Elettrico"><ElettricoIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="elettrico/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_elettrico_attivo"><ErrorBoundary title="Errore listino Elettrico"><ElettricoListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="elettrico/listino" element={<Navigate to={percorsoManodoperaDelModulo("ele")} replace />} />
         <Route path="elettrico/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1261,12 +1234,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_termoidraulico_attivo"><ErrorBoundary title="Errore modulo Termoidraulico"><TermoidraulicoIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="termoidraulico/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_termoidraulico_attivo"><ErrorBoundary title="Errore listino Termoidraulico"><TermoidraulicoListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="termoidraulico/listino" element={<Navigate to={percorsoManodoperaDelModulo("idr")} replace />} />
         <Route path="termoidraulico/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1286,12 +1255,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_pavimenti_attivo"><ErrorBoundary title="Errore modulo Pavimenti"><PavimentiIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="pavimenti/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_pavimenti_attivo"><ErrorBoundary title="Errore listino Pavimenti"><PavimentiListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="pavimenti/listino" element={<Navigate to={percorsoManodoperaDelModulo("pav")} replace />} />
         <Route path="pavimenti/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
@@ -1311,12 +1276,8 @@ export default function CompanyRoutesContainer() {
             <FeatureRoute featureKey="modulo_piscine_attivo"><ErrorBoundary title="Errore modulo Piscine"><PiscineIndex /></ErrorBoundary></FeatureRoute>,
           )
         } />
-        <Route path="piscine/listino" element={
-          withCompanyPermission(
-            "canViewMarketingOpportunities",
-            <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer." torna="/azienda/marketing/preventivi"><FeatureRoute featureKey="modulo_piscine_attivo"><ErrorBoundary title="Errore listino Piscine"><PiscineListino /></ErrorBoundary></FeatureRoute>,</SoloTabletDesktop>
-          )
-        } />
+        {/* Il listino lavorazioni si gestisce in «Manodopera e servizi», area del modulo (18/12/2026). */}
+        <Route path="piscine/listino" element={<Navigate to={percorsoManodoperaDelModulo("pis")} replace />} />
         <Route path="piscine/nuovo" element={
           withCompanyPermission(
             "canEditMarketingOpportunities",
