@@ -46,7 +46,8 @@ const COLORE: Record<StatoRendiconto, string> = {
 };
 const VUOTO: RendicontoAzienda[] = [];
 const RendicontiPeriodoAzienda = lazy(() => import("@/components/orders/RendicontiPeriodoAzienda"));
-type VistaRendiconti = "elenco" | "committenti" | "dafatturare";
+const StoricoRendicontiPeriodo = lazy(() => import("@/components/orders/StoricoRendicontiPeriodo"));
+type VistaRendiconti = "elenco" | "committenti" | "dafatturare" | "storico";
 
 /**
  * «Per committente» risponde a «cosa ha già fatturato e cosa no», senza aprire le commesse: un clic su un
@@ -74,7 +75,7 @@ export default function RendicontiAzienda() {
 
   const [filtri, setFiltri] = useState<FiltriRendicontiAzienda>(FILTRI_AZIENDA_VUOTI);
   const rv = params.get("rap_rvista");
-  const vista: VistaRendiconti = rv === "committenti" || rv === "dafatturare" ? rv : "elenco";
+  const vista: VistaRendiconti = rv === "committenti" || rv === "dafatturare" || rv === "storico" ? rv : "elenco";
   const [daRapportini, setDaRapportini] = useState(false);
   // «Cosa è fatturato e cosa no» ha senso su tutto: alla prima apertura il riepilogo parte da «Tutti i periodi».
   const setVista = (v: VistaRendiconti) => imposta({ rap_rvista: v === "elenco" ? null : v });
@@ -203,7 +204,7 @@ export default function RendicontiAzienda() {
         </>}
       />
 
-      {vista === "dafatturare" ? null : !intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
+      {vista === "dafatturare" || vista === "storico" ? null : !intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
         : lettura.isLoading ? <Skeleton className="h-64 w-full rounded-xl" />
         : lettura.isError ? (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -212,7 +213,7 @@ export default function RendicontiAzienda() {
           </div>
         ) : null}
 
-      {caricato && vista !== "dafatturare" && (
+      {caricato && vista !== "dafatturare" && vista !== "storico" && (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <OperationalSummary embedded compatto fascia label={tr("Riepilogo rendiconti")} title={periodoEtichetta} icon={FileText}>
             <OperationalSummaryMetric label={tr("Rendiconti")} value={String(tot.vivi)} hint={tot.vivi !== filtrati.length ? tr("Gli annullati non si contano") : undefined} />
@@ -223,7 +224,7 @@ export default function RendicontiAzienda() {
         </section>
       )}
 
-      {(caricato || vista === "dafatturare") && (
+      {(caricato || vista === "dafatturare" || vista === "storico") && (
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-2">
               {/* I filtri sono dell'elenco: il riepilogo per committente guarda sempre tutto il periodo. */}
@@ -247,13 +248,14 @@ export default function RendicontiAzienda() {
                 id: r.id, rendiconto: r, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
               }))} />}
               <div role="group" aria-label={tr("Dividi i rendiconti")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
-                {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")]] as const).map(([id, etichetta]) => (
+                {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")], ["storico", tr("Storico mensili")]] as const).map(([id, etichetta]) => (
                   <button key={id} type="button" aria-pressed={vista === id} onClick={() => setVista(id)}
                     className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors", vista === id ? "bg-orange-50 font-semibold text-slate-950 shadow-sm ring-1 ring-orange-100" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
                 ))}
               </div>
             </div>
             {vista === "dafatturare" ? <div className="p-2"><Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}><RendicontiPeriodoAzienda /></Suspense></div>
+              : vista === "storico" ? <div className="p-2"><Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}><StoricoRendicontiPeriodo /></Suspense></div>
               : righe.length === 0 ? <p className="px-6 py-10 text-center text-sm text-slate-600">{tr("Nessun rendiconto in questo periodo.")}</p>
               : vista === "committenti" ? <div className="p-2">
               <p className="mb-2 text-xs text-slate-500">{tr("Conta tutti i rendiconti dell'azienda, non solo quelli del periodo: «da fatturare» deve comprendere anche gli arretrati.")}</p>

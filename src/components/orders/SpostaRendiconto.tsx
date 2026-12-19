@@ -55,7 +55,7 @@ export function SpostaRendiconto({companyId, documento:d, chiudi}:{
         </select>
         <textarea aria-label="Motivazione" className="rounded border p-2" placeholder="Motivazione obbligatoria" maxLength={500} value={motivo} onChange={e=>scrivi(e.target.value)}/>
         <p className="text-sm">Il numero verrà riassegnato. I PDF già inviati restano invariati.</p>
-        {salva.error && <p role="alert">{salva.error.message}</p>}
+        {salva.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800">{salva.error.message}</p>}
         <Button disabled={!dest || motivo.trim().length<3 || salva.isPending} onClick={()=>salva.mutate()}>{d.stato==="confermato" ? "Riapri come bozza e sposta" : "Conferma spostamento"}</Button>
       </fieldset>}
     </DialogContent>

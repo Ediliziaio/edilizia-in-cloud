@@ -35,6 +35,10 @@ export default function RendicontiPeriodoAzienda() {
   const [scelto, setScelto] = useState<string | null>(null);
   const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
   const [tutte, setTutte] = useState(false);
+  // 19/12/2026 (Impresa Vulcano): un committente con più commesse (Techbau: Alessandria, San Pietro
+  // Mosezzo…) vuole un rendiconto per ogni commessa, non uno solo con tutto dentro. Si sceglie qui.
+  const [modo, setModo] = useState<"commessa" | "unico" | null>(null);
+  const [commessa, setCommessa] = useState<string | null>(null);
 
   // La chiave comincia con «appalto-rendiconto»: quando SalAppalto compone o collega, si ricarica da sola.
   const lettura = useQuery({
@@ -123,7 +127,7 @@ export default function RendicontiPeriodoAzienda() {
                   <td className="px-3 py-2 font-medium text-slate-900">
                     {x.committenteId
                       ? <button type="button" className="text-left underline-offset-2 hover:underline" aria-pressed={scelto === x.chiave}
-                          onClick={() => { setScelto(x.chiave === scelto ? null : x.chiave); setTutte(false); }}>{x.nome}</button>
+                          onClick={() => { setScelto(x.chiave === scelto ? null : x.chiave); setTutte(false); setModo(null); setCommessa(null); }}>{x.nome}</button>
                       : <span title={tr("Senza scheda cliente: non si può comporre il rendiconto di periodo")}>{x.nome}</span>}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{x.giornate}</td>
@@ -132,7 +136,7 @@ export default function RendicontiPeriodoAzienda() {
                   <td className={cn("px-3 py-2 text-right tabular-nums", x.aperti > 0 && "font-semibold text-amber-700")}>{x.aperti}</td>
                   <td className="px-3 py-2 text-right">
                     {x.committenteId
-                      ? <button type="button" aria-pressed={scelto === x.chiave} onClick={() => { setScelto(x.chiave === scelto ? null : x.chiave); setTutte(false); }}
+                      ? <button type="button" aria-pressed={scelto === x.chiave} onClick={() => { setScelto(x.chiave === scelto ? null : x.chiave); setTutte(false); setModo(null); setCommessa(null); }}
                           className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", scelto === x.chiave ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-900 hover:underline")}>{scelto === x.chiave ? tr("Scelto") : tr("Scegli")}</button>
                       : <span className="text-[10px] text-slate-400">{tr("Senza scheda")}</span>}
                   </td>
@@ -208,26 +212,67 @@ export default function RendicontiPeriodoAzienda() {
           }} />
       )}
 
-      {attivo?.committenteId ? (
+      {attivo?.committenteId ? (() => {
+        const perCommessa = new Map<string, { id: string; nome: string; giornate: number; importo: number }>();
+        for (const r of attivo.inAttesa) {
+          const c = perCommessa.get(r.order_id) ?? { id: r.order_id, nome: [r.commessa_codice, r.commessa_nome].filter(Boolean).join(" · ") || r.order_id, giornate: 0, importo: 0 };
+          c.giornate += 1; c.importo += Number(r.totale) || 0;
+          perCommessa.set(r.order_id, c);
+        }
+        const commesse = [...perCommessa.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+        const modoAttivo = modo ?? (commesse.length > 1 ? "commessa" : "unico");
+        const sceltaCommessa = commesse.find((c) => c.id === commessa) ?? commesse[0] ?? null;
+        return (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <p className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
             <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">3</span>
             {tr("Componi il rendiconto di {nome} e mandalo", { nome: attivo.nome })}
           </p>
+          <div className="flex flex-wrap items-center gap-2 px-3 pt-2 text-xs">
+            <div role="group" aria-label={tr("Come dividere il rendiconto")} className="flex gap-1 rounded-lg bg-slate-100 p-0.5">
+              {([["commessa", tr("Un rendiconto per commessa")], ["unico", tr("Uno unico per tutte le commesse")]] as const).map(([id, etichetta]) => (
+                <button key={id} type="button" aria-pressed={modoAttivo === id} onClick={() => setModo(id)}
+                  className={cn("rounded-md px-2.5 py-1", modoAttivo === id ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
+              ))}
+            </div>
+            {modoAttivo === "commessa" && commesse.length > 0 && (
+              <label className="flex min-w-0 items-center gap-2">
+                <span className="text-slate-500">{tr("Commessa")}</span>
+                <select className="h-8 min-w-0 max-w-[28rem] rounded-md border border-slate-200 bg-white px-2 text-xs" value={sceltaCommessa?.id ?? ""}
+                  onChange={(e) => setCommessa(e.target.value)}>
+                  {commesse.map((c) => <option key={c.id} value={c.id}>{c.nome} · {c.giornate} · {formatCurrency(c.importo)}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
           <p className="px-3 pt-2 text-xs text-slate-600">
-            {tr("«Componi» raccoglie le giornate del periodo che scegli in un unico documento. Da lì lo mandi al committente e lo colleghi alla fattura.")}
+            {modoAttivo === "commessa"
+              ? tr("«Prepara» raccoglie le giornate della sola commessa scelta: ogni commessa ha il suo rendiconto, numerato, da mandare e fatturare. Fatta una, scegli la successiva.")
+              : tr("«Componi» raccoglie le giornate del periodo che scegli in un unico documento. Da lì lo mandi al committente e lo colleghi alla fattura.")}
           </p>
           <div className="p-2">
-            <SalAppalto
-              key={attivo.committenteId}
-              committenteId={attivo.committenteId}
-              puoModificare={canEditOrders}
-              vedeImporti={canViewOrderAmounts}
-              senzaCornice
-            />
+            {modoAttivo === "commessa" && sceltaCommessa ? (
+              <SalAppalto
+                key={`${attivo.committenteId}-${sceltaCommessa.id}`}
+                committenteId={attivo.committenteId}
+                orderId={sceltaCommessa.id}
+                puoModificare={canEditOrders}
+                vedeImporti={canViewOrderAmounts}
+                senzaCornice
+              />
+            ) : (
+              <SalAppalto
+                key={attivo.committenteId}
+                committenteId={attivo.committenteId}
+                puoModificare={canEditOrders}
+                vedeImporti={canViewOrderAmounts}
+                senzaCornice
+              />
+            )}
           </div>
         </div>
-      ) : righe.length > 0 ? (
+        );
+      })() : righe.length > 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-xs text-slate-500">
           {tr("Scegli un committente qui sopra: vedrai le sue giornate in attesa e potrai comporre il rendiconto da fatturare.")}
         </p>
