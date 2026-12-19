@@ -526,11 +526,10 @@ export function TariffaDialog({
   const [altriAperti, setAltriAperti] = useState(false);
   const squadraConSquadraInterna = isAdmin && configCosto.modalita === "interna" && !!externalTeamId;
   const mostraAltri = altriAperti || squadraConSquadraInterna;
-  const areaDellaVoce = areaDiVerticale(verticalAssociato);
   const riepilogoAltri = [
-    areaDellaVoce ? tr("Area: {area}", { area: tr(nomeArea(areaDellaVoce)) }) : tr("Area: comune"),
-    tr("Gruppo: {gruppo}", { gruppo: tr(GRUPPI_LAVORAZIONE.find((g) => g.id === gruppo)?.nome ?? gruppo) }),
-    ...(attivo ? [] : [tr("archiviata")]),
+    externalTeamId ? tr("Listino di una squadra") : tr("Listino aziendale"),
+    ...(incidenzaMdoPct.trim() ? [tr("manodopera {n}%", { n: incidenzaMdoPct.trim() })] : []),
+    ...(fonte.trim() ? [fonte.trim()] : []),
   ].join(" · ");
 
   // Costo → costo pieno (con le spese generali) → prezzo. Ricarico e margine
@@ -719,7 +718,7 @@ export function TariffaDialog({
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v && !saving) onClose(); }}>
-      <DialogContent className="flex max-w-3xl max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-w-3xl lg:max-w-6xl max-h-[92vh] flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
           <DialogTitle>{editing ? tr("Modifica voce") : tr("Nuova voce")}</DialogTitle>
           <DialogDescription>
@@ -730,6 +729,8 @@ export function TariffaDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="min-w-0 space-y-4">
           {/* Le due scelte che decidono: tipo di lavoro e unità. Partono da «Posa» e «pz». */}
           <div className="grid items-start gap-3 sm:grid-cols-2">
             <div>
@@ -794,6 +795,94 @@ export function TariffaDialog({
             />
           </div>
 
+          {/* Dove sta la voce: sempre in vista, è quello che si cerca e si corregge più spesso. */}
+          <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor={idDi("codice")}>{tr("Codice")}</Label>
+                <Input
+                  id={idDi("codice")}
+                  value={codice}
+                  onChange={(e) => setCodice(e.target.value)}
+                  placeholder={tr("Es. LOM241.1C.00.010")}
+                  aria-describedby={idDi("codice-aiuto")}
+                  className={`mt-1.5 font-mono ${CAMPO_DA_DITO}`}
+                />
+                <p id={idDi("codice-aiuto")} className="mt-1 text-xs text-muted-foreground">
+                  {tr("Codice articolo/voce. Opzionale.")}
+                </p>
+              </div>
+              <div>
+                <Label htmlFor={idDi("area")}>{tr("Area di lavoro")}</Label>
+                <Select
+                  value={verticalAssociato || "__none__"}
+                  onValueChange={(v) => setVerticalAssociato(v === "__none__" ? "" : v)}
+                >
+                  <SelectTrigger id={idDi("area")} aria-describedby={idDi("area-aiuto")} className={`mt-1.5 ${CAMPO_DA_DITO}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">{tr("Comune / nessuna area")}</SelectItem>
+                    {AREE_STANDARD.map((area) => <SelectItem key={area.chiave} value={area.verticale}>{area.nome}</SelectItem>)}
+                    {[...new Set(["generico", "edile", "impiantistica", verticalAssociato])]
+                      .filter((v) => v && !AREE_STANDARD.some((a) => a.verticale === v))
+                      .map((v) => <SelectItem key={v} value={v}>{tr(nomeArea(areaDiVerticale(v) ?? "generale"))} ({v})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p id={idDi("area-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("Organizza la voce nel listino. Le voci comuni restano senza un'area specifica.")}</p>
+              </div>
+              {moduloDellArea && (
+                <div>
+                  <Label htmlFor={idDi("capitolo")}>{tr("Capitolo")}</Label>
+                  <Input
+                    id={idDi("capitolo")}
+                    list={idDi("capitoli")}
+                    value={capitoloListino}
+                    onChange={(e) => setCapitoloListino(e.target.value)}
+                    placeholder={tr("Altre lavorazioni")}
+                    aria-describedby={idDi("capitolo-aiuto")}
+                    className={`mt-1.5 ${CAMPO_DA_DITO}`}
+                  />
+                  <datalist id={idDi("capitoli")}>
+                    {capitoliModulo.map((c) => <option key={c} value={c} />)}
+                  </datalist>
+                  <p id={idDi("capitolo-aiuto")} className="mt-1 text-xs text-muted-foreground">
+                    {tr("Nel preventivo {area} la voce compare in questo capitolo.", { area: tr(LISTINI_MODULO[moduloDellArea].nome) })}
+                  </p>
+                </div>
+              )}
+              <div>
+                <Label htmlFor={idDi("gruppo")}>{tr("Gruppo di lavorazioni")}</Label>
+                <UniformSelect
+                  id={idDi("gruppo")}
+                  aria-describedby={idDi("gruppo-aiuto")}
+                  value={gruppo}
+                  onChange={e => setGruppo(e.target.value as GruppoLavorazione)}
+                  className={`mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm ${CAMPO_DA_DITO}`}
+                >
+                  {GRUPPI_LAVORAZIONE.map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
+                </UniformSelect>
+                <p id={idDi("gruppo-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("All'interno dell'area, organizza la voce per fase o tipo di lavoro.")}</p>
+              </div>
+              <div>
+                <Label htmlFor={idDi("stato")}>{tr("Stato")}</Label>
+                <div className="mt-1.5 flex items-center gap-2 rounded-md border px-3 py-2">
+                  <Switch id={idDi("stato")} aria-describedby={idDi("stato-testo")} checked={attivo} onCheckedChange={setAttivo} />
+                  <span id={idDi("stato-testo")} className="text-sm">
+                    {attivo ? tr("Attiva (selezionabile in preventivo)") : tr("Archiviata")}
+                  </span>
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor={idDi("descrizione")}>{tr("Descrizione")}</Label>
+                <Input
+                  id={idDi("descrizione")}
+                  value={descrizione}
+                  onChange={(e) => setDescrizione(e.target.value)}
+                  placeholder={tr("Dettagli visibili ai colleghi (es. include smontaggio)")}
+                  className={`mt-1.5 ${CAMPO_DA_DITO}`}
+                />
+              </div>
+          </div>
+            </div>
+            <div className="min-w-0 space-y-4">
           {/* Prima il costo: il prezzo, di solito, nasce da lì */}
           {isAdmin && <CostoLavorazioneEditor value={configCosto} onChange={setConfigCosto} costoManuale={costoInterno} onCostoManuale={setCostoInterno} unita={umLabel} dipendenti={dipendenti} erroreDipendenti={erroreDipendenti} costoModificato={costoModificato} />}
 
@@ -1003,7 +1092,10 @@ export function TariffaDialog({
             </div>
           )}
 
-          {/* Tutto il resto, chiuso: codice, descrizione, listino, area, gruppo, stato, incidenza, fonte. */}
+            </div>
+          </div>
+
+          {/* Quello che serve di rado, chiuso: di chi è il listino, incidenza della manodopera, fonte. */}
           <details
             open={mostraAltri}
             onToggle={(e) => setAltriAperti(e.currentTarget.open)}
@@ -1017,34 +1109,6 @@ export function TariffaDialog({
               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <div className="grid gap-3 border-t p-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor={idDi("codice")}>{tr("Codice")}</Label>
-                <Input
-                  id={idDi("codice")}
-                  value={codice}
-                  onChange={(e) => setCodice(e.target.value)}
-                  placeholder={tr("Es. LOM241.1C.00.010")}
-                  aria-describedby={idDi("codice-aiuto")}
-                  className={`mt-1.5 font-mono ${CAMPO_DA_DITO}`}
-                />
-                <p id={idDi("codice-aiuto")} className="mt-1 text-xs text-muted-foreground">
-                  {tr("Codice articolo/voce. Opzionale.")}
-                </p>
-              </div>
-              <div>
-                <Label htmlFor={idDi("descrizione")}>{tr("Descrizione")}</Label>
-                <Input
-                  id={idDi("descrizione")}
-                  value={descrizione}
-                  onChange={(e) => setDescrizione(e.target.value)}
-                  placeholder={tr("Dettagli visibili ai colleghi (es. include smontaggio)")}
-                  className={`mt-1.5 ${CAMPO_DA_DITO}`}
-                />
-              </div>
-
-              {/* Di chi e' questo listino: aziendale (generico) o di una squadra.
-                  La voce di una squadra compare nel dialog manodopera SOLO quando
-                  si sceglie quella squadra. */}
               {squadre.length > 0 && (
                 <div className="sm:col-span-2">
                   <Label htmlFor={idDi("listino-di")}>{tr("Listino di")}</Label>
@@ -1064,67 +1128,6 @@ export function TariffaDialog({
                   </p>
                 </div>
               )}
-
-              <div>
-                <Label htmlFor={idDi("area")}>{tr("Area di lavoro")}</Label>
-                <Select
-                  value={verticalAssociato || "__none__"}
-                  onValueChange={(v) => setVerticalAssociato(v === "__none__" ? "" : v)}
-                >
-                  <SelectTrigger id={idDi("area")} aria-describedby={idDi("area-aiuto")} className={`mt-1.5 ${CAMPO_DA_DITO}`}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">{tr("Comune / nessuna area")}</SelectItem>
-                    {AREE_STANDARD.map((area) => <SelectItem key={area.chiave} value={area.verticale}>{area.nome}</SelectItem>)}
-                    {[...new Set(["generico", "edile", "impiantistica", verticalAssociato])]
-                      .filter((v) => v && !AREE_STANDARD.some((a) => a.verticale === v))
-                      .map((v) => <SelectItem key={v} value={v}>{tr(nomeArea(areaDiVerticale(v) ?? "generale"))} ({v})</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <p id={idDi("area-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("Organizza la voce nel listino. Le voci comuni restano senza un'area specifica.")}</p>
-              </div>
-              {moduloDellArea && (
-                <div>
-                  <Label htmlFor={idDi("capitolo")}>{tr("Capitolo")}</Label>
-                  <Input
-                    id={idDi("capitolo")}
-                    list={idDi("capitoli")}
-                    value={capitoloListino}
-                    onChange={(e) => setCapitoloListino(e.target.value)}
-                    placeholder={tr("Altre lavorazioni")}
-                    aria-describedby={idDi("capitolo-aiuto")}
-                    className={`mt-1.5 ${CAMPO_DA_DITO}`}
-                  />
-                  <datalist id={idDi("capitoli")}>
-                    {capitoliModulo.map((c) => <option key={c} value={c} />)}
-                  </datalist>
-                  <p id={idDi("capitolo-aiuto")} className="mt-1 text-xs text-muted-foreground">
-                    {tr("Nel preventivo {area} la voce compare in questo capitolo.", { area: tr(LISTINI_MODULO[moduloDellArea].nome) })}
-                  </p>
-                </div>
-              )}
-              <div>
-                <Label htmlFor={idDi("gruppo")}>{tr("Gruppo di lavorazioni")}</Label>
-                <UniformSelect
-                  id={idDi("gruppo")}
-                  aria-describedby={idDi("gruppo-aiuto")}
-                  value={gruppo}
-                  onChange={e => setGruppo(e.target.value as GruppoLavorazione)}
-                  className={`mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm ${CAMPO_DA_DITO}`}
-                >
-                  {GRUPPI_LAVORAZIONE.map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
-                </UniformSelect>
-                <p id={idDi("gruppo-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("All'interno dell'area, organizza la voce per fase o tipo di lavoro.")}</p>
-              </div>
-
-              <div>
-                <Label htmlFor={idDi("stato")}>{tr("Stato")}</Label>
-                <div className="mt-1.5 flex items-center gap-2 rounded-md border px-3 py-2">
-                  <Switch id={idDi("stato")} aria-describedby={idDi("stato-testo")} checked={attivo} onCheckedChange={setAttivo} />
-                  <span id={idDi("stato-testo")} className="text-sm">
-                    {attivo ? tr("Attiva (selezionabile in preventivo)") : tr("Archiviata")}
-                  </span>
-                </div>
-              </div>
               <div>
                 <Label htmlFor={idDi("incidenza")}>{tr("Incidenza manodopera %")}</Label>
                 <Input
@@ -1143,7 +1146,6 @@ export function TariffaDialog({
                   {tr("Quota di manodopera sul prezzo (obbligo base d'asta nei lavori pubblici). Opzionale.")}
                 </p>
               </div>
-
               <div className="sm:col-span-2">
                 <Label htmlFor={idDi("fonte")}>{tr("Fonte")}</Label>
                 <Input
@@ -1188,6 +1190,25 @@ export function TariffaDialog({
           )}
         </div>
         <DialogFooter className="shrink-0 border-t bg-background px-6 py-4">
+          {/* Il risultato resta sempre in vista, mentre si scrive in qualunque punto della finestra. */}
+          {!blockReason && isAdmin && (pvNum > 0 || costoNoto) && (
+            <dl aria-label={tr("Riepilogo della voce")} className="mr-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 self-center text-sm">
+              <div className="flex items-baseline gap-1">
+                <dt className="text-xs text-muted-foreground">{speseGenerali > 0 ? tr("Costo pieno") : tr("Costo")}</dt>
+                <dd className="font-medium tabular-nums">{costoNoto ? formatPrezzoUnitario(cpNum) : "—"}</dd>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <dt className="text-xs text-muted-foreground">{tr("Vendita")}</dt>
+                <dd className="font-medium tabular-nums">{pvNum > 0 ? formatPrezzoUnitario(pvNum) : "—"}<span className="text-xs font-normal text-muted-foreground"> / {umLabel}</span></dd>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <dt className="text-xs text-muted-foreground">{tr("Margine")}</dt>
+                <dd className={`font-semibold tabular-nums ${costoNoto && pvNum > 0 ? semMargine.text : ""}`}>
+                  {costoNoto && pvNum > 0 ? `${marginePerc.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
+                </dd>
+              </div>
+            </dl>
+          )}
           {blockReason && (
             <div id={idDi("blocco")} className="mr-auto flex items-start gap-1.5 self-center text-xs text-rose-600">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

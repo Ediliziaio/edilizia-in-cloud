@@ -75410,5 +75410,7 @@ const dizionario: Dizionario = {
   "{n} mesi senza rilevazione.": "{n} Monate ohne Erfassung.",
   "Metti il mese sulle voci del piano per vedere tutta la durata del cantiere.": "Trage den Monat bei den Planpositionen ein, um die gesamte Dauer der Baustelle zu sehen.",
   "Chi la esegue": "Wer sie ausführt",
+  "Listino di una squadra": "Preisliste eines Teams",
+  "Riepilogo della voce": "Zusammenfassung der Position",
 };
 export default dizionario;

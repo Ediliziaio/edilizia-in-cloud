@@ -75707,5 +75707,7 @@ const dizionario: Dizionario = {
   "{n} mesi senza rilevazione.": "{n} luni fără înregistrare.",
   "Metti il mese sulle voci del piano per vedere tutta la durata del cantiere.": "Pune luna pe pozițiile din plan ca să vezi toată durata șantierului.",
   "Chi la esegue": "Cine o execută",
+  "Listino di una squadra": "Lista de prețuri a unei echipe",
+  "Riepilogo della voce": "Rezumatul poziției",
 };
 export default dizionario;
