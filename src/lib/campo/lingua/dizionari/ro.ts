@@ -75272,6 +75272,7 @@ const dizionario: Dizionario = {
   "{n} elemento aggiunto alla parete": "{n} element adăugat pe perete",
   "«~» = misura non scritta sul foglio, stimata dal disegno. Dopo l'aggiunta ogni punto si sposta e si corregge come gli altri.": "„~” = măsură nescrisă pe foaie, estimată din desen. După adăugare, fiecare punct se mută și se corectează ca celelalte.",
   "Aggiungi {n} elemento": "Adaugă {n} element",
+  "Usa la parete {p} ({l} cm)": "Folosește peretele {p} ({l} cm)",
   "Aggiungi {n} elementi": "Adaugă {n} elemente",
   "parete": "perete",
   "Come viene calcolato questo indicatore?": "Cum se calculează acest indicator?",

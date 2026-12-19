@@ -75252,6 +75252,7 @@ const dizionario: Dizionario = {
   "{n} elemento aggiunto alla parete": "{n} element u shtua në mur",
   "«~» = misura non scritta sul foglio, stimata dal disegno. Dopo l'aggiunta ogni punto si sposta e si corregge come gli altri.": "«~» = masë e pashkruar në fletë, e vlerësuar nga vizatimi. Pas shtimit, çdo pikë zhvendoset dhe korrigjohet si të tjerat.",
   "Aggiungi {n} elemento": "Shto {n} element",
+  "Usa la parete {p} ({l} cm)": "Përdor murin {p} ({l} cm)",
   "Aggiungi {n} elementi": "Shto {n} elemente",
   "parete": "mur",
   "Come viene calcolato questo indicatore?": "Si llogaritet ky tregues?",

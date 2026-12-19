@@ -74974,6 +74974,7 @@ const dizionario: Dizionario = {
   "{n} elemento aggiunto alla parete": "{n} item added to the wall",
   "«~» = misura non scritta sul foglio, stimata dal disegno. Dopo l'aggiunta ogni punto si sposta e si corregge come gli altri.": "“~” = dimension not written on the sheet, estimated from the drawing. Once added, each point can be moved and corrected like the others.",
   "Aggiungi {n} elemento": "Add {n} item",
+  "Usa la parete {p} ({l} cm)": "Use wall {p} ({l} cm)",
   "Aggiungi {n} elementi": "Add {n} items",
   "parete": "wall",
   "Come viene calcolato questo indicatore?": "How is this indicator calculated?",

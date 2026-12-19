@@ -78,4 +78,22 @@ describe("«Leggi la foto del prospetto»", () => {
     // Il motivo resta scritto sotto il pulsante, non solo nell'avviso che sparisce.
     expect(screen.getByRole("alert")).toHaveTextContent("Nella foto non si riconosce un prospetto. Il credito è stato rimborsato.");
   });
+
+  it("foto della parete sbagliata: propone quella larga come il foglio e rimappa senza rileggere", async () => {
+    invoke.mockResolvedValue({ data: { success: true, prospetto }, error: null });
+    const { locale, stato } = bagnoRettangolare();
+    const pareti = paretiDelLocale(locale, stato);
+    const corta = pareti.find(p => Math.abs(p.lunghezza - 167) < 0.5)!, lunga = pareti.find(p => Math.abs(p.lunghezza - 232) < 0.5)!;
+    const onScegliParete = vi.fn<(l: string) => void>();
+    const props = { companyId: "azienda-1", localeId: locale.id, esistenti: stato.elementi, onAggiungi: vi.fn(), pareti, onScegliParete };
+    const { container, rerender } = render(<LeggiFotoProspetto {...props} parete={corta} />);
+    fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "p.jpg", { type: "image/jpeg" })] } });
+    const usa = await screen.findByRole("button", { name: `Usa la parete ${lunga.lettera} (232 cm)` });
+    fireEvent.click(usa);
+    expect(onScegliParete).toHaveBeenCalledWith(lunga.lettera);
+    rerender(<LeggiFotoProspetto {...props} parete={lunga} />);
+    expect(screen.queryByRole("button", { name: /Usa la parete/ })).toBeNull();
+    expect(screen.getByText("119 · H 48")).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
 });

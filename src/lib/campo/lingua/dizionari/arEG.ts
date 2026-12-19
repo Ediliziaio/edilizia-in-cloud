@@ -74974,6 +74974,7 @@ const dizionario: Dizionario = {
   "{n} elemento aggiunto alla parete": "اتضاف {n} عنصر للحيطة",
   "«~» = misura non scritta sul foglio, stimata dal disegno. Dopo l'aggiunta ogni punto si sposta e si corregge come gli altri.": "«~» = مقاس مش مكتوب في الورقة، متقدّر من الرسم. بعد الإضافة كل نقطة بتتحرّك وتتصحّح زي الباقي.",
   "Aggiungi {n} elemento": "ضيف {n} عنصر",
+  "Usa la parete {p} ({l} cm)": "استخدم الحيطة {p} ({l} سم)",
   "Aggiungi {n} elementi": "ضيف {n} عناصر",
   "parete": "حيطة",
   "Come viene calcolato questo indicatore?": "كيف يُحسب هذا المؤشر؟",

@@ -316,7 +316,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
 
             {scrive && onAggiungi && effectiveCompany?.id && locale && (
               <LeggiFotoProspetto companyId={effectiveCompany.id} parete={p.parete} localeId={locale.id} esistenti={stato.elementi}
-                rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi} />
+                rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi}
+                pareti={prospetti.map(x => x.parete)} onScegliParete={l => { setLettera(l); setDaAggiungere(null); }} />
             )}
 
             {p.punti.length > 0 && (

@@ -3,14 +3,14 @@
  * una lista di punti proposti per la parete aperta. Niente entra in pianta da solo:
  * ogni riga si spunta o si toglie, e ciò che non era scritto sul foglio è segnato «~».
  */
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { inBase64, preparaImmagine } from "@/components/planimetrie/editor/generazione";
-import { proposteDaProspetto, type EsitoDaProspetto } from "@/lib/planimetrie/prospettoDaLettura";
+import { pareteDelFoglio, proposteDaProspetto } from "@/lib/planimetrie/prospettoDaLettura";
 import type { PareteLocale } from "@/lib/planimetrie/prospettoInterno";
 import { leggiLetturaProspetto, type LetturaProspetto } from "../../../shared/planimetrie/letturaProspetto.ts";
 import type { Elemento } from "../../../shared/planimetrie/modello.ts";
@@ -27,14 +27,20 @@ export interface LeggiFotoProspettoProps {
   /** Altezza del rivestimento scritta in pianta, per dire se il foglio ne porta un'altra. */
   rivestimentoInPianta?: number;
   onAggiungi: (elemento: Elemento) => void;
+  /** Tutte le pareti del locale: se il foglio è di un'altra parete, la si propone. */
+  pareti?: readonly PareteLocale[];
+  /** Passa a un'altra parete: la lettura resta valida e non si paga di nuovo. */
+  onScegliParete?: (lettera: string) => void;
 }
 
-export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onAggiungi }: LeggiFotoProspettoProps) {
+export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onAggiungi, pareti, onScegliParete }: LeggiFotoProspettoProps) {
   const t = useT();
   const file = useRef<HTMLInputElement>(null);
   const [inCorso, setInCorso] = useState(false);
-  const [letto, setLetto] = useState<{ lettura: LetturaProspetto; esito: EsitoDaProspetto; parete: string } | null>(null);
-  const [scelti, setScelti] = useState<Set<string>>(new Set());
+  // La lettura vale per il foglio, non per la parete aperta: cambiando parete le proposte si rifanno da sé, senza
+  // una nuova chiamata. Le spunte invece sono della parete su cui si sono date.
+  const [letto, setLetto] = useState<{ lettura: LetturaProspetto; prefisso: string; localeId: string } | null>(null);
+  const [spunte, setSpunte] = useState<{ parete: string; ids: Set<string> } | null>(null);
   // Il motivo di una lettura fallita resta scritto sotto il pulsante: l'avviso a comparsa sparisce in pochi secondi.
   const [errore, setErrore] = useState<{ testo: string; parete: string } | null>(null);
 
@@ -59,9 +65,8 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
         return;
       }
       const lettura = leggiLetturaProspetto(r.prospetto);
-      const esito = proposteDaProspetto(lettura, parete, localeId, esistenti, `pr${Date.now().toString(36)}`);
-      setLetto({ lettura, esito, parete: parete.lettera });
-      setScelti(new Set(esito.proposte.filter(x => !x.giaPresente).map(x => x.elemento.id)));
+      setLetto({ lettura, prefisso: `pr${Date.now().toString(36)}`, localeId });
+      setSpunte(null);
     } catch (e) {
       fallita(messaggioErrore(e, t("La foto non è stata letta.")));
     } finally {
@@ -70,18 +75,26 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
     }
   };
 
+  const esito = useMemo(() => letto && letto.localeId === localeId ? proposteDaProspetto(letto.lettura, parete, localeId, esistenti, `${letto.prefisso}${parete.lettera}`) : null,
+    [letto, parete, localeId, esistenti]);
+  const scelti = spunte?.parete === parete.lettera ? spunte.ids : new Set(esito?.proposte.filter(x => !x.giaPresente).map(x => x.elemento.id) ?? []);
+  const setScelti = (f: (s: Set<string>) => Set<string>) => setSpunte({ parete: parete.lettera, ids: f(scelti) });
+
   const aggiungi = () => {
-    if (!letto) return;
-    const daMettere = letto.esito.proposte.filter(x => scelti.has(x.elemento.id));
+    if (!letto || !esito) return;
+    const daMettere = esito.proposte.filter(x => scelti.has(x.elemento.id));
     daMettere.forEach(x => onAggiungi(x.elemento));
     toast.success(t(daMettere.length === 1 ? "{n} elemento aggiunto alla parete" : "{n} elementi aggiunti alla parete", { n: daMettere.length }));
     setLetto(null);
   };
 
-  const mostra = letto && letto.parete === parete.lettera ? letto : null;
+  const mostra = letto && esito ? { lettura: letto.lettura, esito } : null;
   const scarto = mostra?.esito.scartoLarghezzaCm ?? null;
   const rivestimento = mostra?.esito.altezzaRivestimentoCm ?? null;
   const note = mostra ? [...mostra.lettura.avvisi, ...mostra.lettura.dubbi.map(d => `${d.descrizione}${d.valori_cm.length > 1 ? ` (${d.valori_cm.map(numero).join(" / ")})` : ""}`), ...mostra.esito.scartati] : [];
+  // Il foglio è largo come un'altra parete di questo locale: si propone quella.
+  const altra = mostra && scarto !== null && Math.abs(scarto) > 2 && pareti ? pareteDelFoglio(mostra.lettura, pareti) : null;
+  const pareteGiusta = altra && altra.lettera !== parete.lettera ? altra : null;
 
   return (
     <section className="space-y-1.5">
@@ -97,6 +110,11 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
           <p className="text-xs font-medium">{mostra.lettura.titolo ?? t("Prospetto letto")} · {t("parete")} {parete.lettera}</p>
           {scarto !== null && Math.abs(scarto) > 2 && (
             <p className="text-xs text-amber-700">{t("Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.", { a: numero(parete.lunghezza + scarto), b: numero(parete.lunghezza) })}</p>
+          )}
+          {pareteGiusta && onScegliParete && (
+            <Button size="sm" variant="outline" className="h-9" onClick={() => onScegliParete(pareteGiusta.lettera)}>
+              {t("Usa la parete {p} ({l} cm)", { p: pareteGiusta.lettera, l: numero(pareteGiusta.lunghezza) })}
+            </Button>
           )}
           {rivestimento !== null && rivestimentoInPianta !== undefined && Math.abs(rivestimento - rivestimentoInPianta) > 0.5 && (
             <p className="text-xs text-amber-700">{t("Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.", { a: numero(rivestimento), b: numero(rivestimentoInPianta) })}</p>
