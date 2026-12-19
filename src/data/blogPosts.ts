@@ -53,6 +53,146 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261219-listino-fornitori-unita-qa",
+  "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
+  "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
+  "excerpt": "Un prezzo per scatola non è un prezzo al metro quadrato. Prova con un listino fittizio come il gestionale conserva unità, costo e versione tra preventivo e ordine.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "importare listino fornitori",
+    "gestionale edile",
+    "unità di misura",
+    "preventivi edilizia"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/importare-listino-fornitori-gestionale-edile-unita-misura.jpg",
+  "publishedAt": "2026-12-19",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "section",
+      "heading": "Il controllo da fare prima di dire che il listino è importato",
+      "body": "Un listino fornitori è pronto per essere usato in un gestionale edile quando una riga di prova restituisce lo stesso significato che aveva nel file originale. Non basta vedere il codice e il numero del prezzo: bisogna sapere se il numero vale per una confezione, per un metro quadrato o per un singolo pezzo. Prima di importare tutte le righe, scegli un articolo acquistato in una misura e preventivato in un’altra. Confronta il file del fornitore, la scheda appena importata, una riga di preventivo e una riga di ordine fittizio. Se anche una sola di quelle schermate cambia il denominatore del prezzo senza mostrarlo, hai trovato qualcosa da chiarire prima dell’avvio."
+    },
+    {
+      "type": "section",
+      "body": "Il caso tipico non è un prezzo scritto male. Un fornitore può indicare quarantadue euro per una scatola, mentre il tecnico computa i metri quadrati necessari nel locale. Entrambi i valori sono giusti nel proprio contesto. L’errore arriva quando la colonna del prezzo passa da un foglio all’altro senza la colonna dell’unità. Il valore quarantadue resta identico, magari anche con due decimali, ma viene interpretato come costo di un metro quadrato. Una schermata apparentemente ordinata può quindi contenere un errore più grave di una riga rifiutata, perché nessuno è avvertito che le due unità non coincidono."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/importare-listino-fornitori-gestionale-edile-unita-misura.jpg",
+      "alt": "Quattro campioni di terracotta riuniti in quadrato su un banco blu e un quinto campione separato.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un prodotto o una confezione reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Questa è una prova circoscritta al listino privato del fornitore. Non riguarda la struttura dei prezzari regionali, che possono descrivere lavorazioni con un perimetro diverso dalla semplice fornitura, né richiede di migrare ordini o anagrafiche di clienti veri. Se stai impostando un cambio di software più ampio, usa la [guida alla migrazione dei dati](/blog/cambiare-gestionale-edilizia-migrazione-dati/) per organizzare lo storico. Qui l’obiettivo è più piccolo: prendere una riga di acquisto, mantenere il suo significato fino al preventivo e verificare quanto cambia quando il fornitore aggiorna il formato della confezione."
+    },
+    {
+      "type": "section",
+      "heading": "Preparare la riga senza fare calcoli invisibili",
+      "body": "Crea una copia di prova con poche righe e tieni da parte il file originale. Per ciascuna riga annota fornitore, codice articolo così come compare alla fonte, descrizione, formato della confezione, quantità nella confezione, misura di acquisto, misura di lavoro e unità a cui si riferisce il prezzo. Aggiungi la versione o data di decorrenza quando è disponibile. Non è indispensabile che il gestionale abbia un campo per ogni informazione: è indispensabile che la parte non rappresentabile resti riconoscibile e non venga ricostruita a intuito. Puoi riportarla nella scheda della prova, chiedere una configurazione o separare le voci piuttosto che scambiare campo mancante e dato verificato."
+    },
+    {
+      "type": "section",
+      "body": "Tratta i codici come identificativi, non come quantità. Un codice con uno zero iniziale non diventa un altro articolo soltanto perché un foglio ha deciso di interpretarlo come numero. Allo stesso modo, il separatore decimale deve restare leggibile secondo il formato concordato: scrivi accanto alle colonne di origine un valore che hai già ricontrollato nel documento del fornitore, poi confrontalo dopo l’importazione. La [documentazione di Microsoft sui tipi di dati in Power Query](https://learn.microsoft.com/en-us/power-query/data-types) descrive perché testo e numeri vanno trattati diversamente e perché le impostazioni locali contano nella conversione. È un riferimento sul file, non una conferma del comportamento del software che stai provando."
+    },
+    {
+      "type": "section",
+      "body": "Un secondo controllo riguarda la quantità per confezione. Per il materiale dell’esempio il fornitore indica la superficie nominale contenuta in ciascuna scatola. È quel dato a collegare costo per scatola e costo per metro quadrato. Il nome commerciale «scatola», invece, non è un fattore applicabile a tutti gli articoli: due scatole possono contenere superfici diverse, anche se hanno lo stesso aspetto a magazzino. La [documentazione Odoo sulle unità di misura](https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/product_management/configure/uom.rst) illustra, nel proprio prodotto, la distinzione tra unità di acquisto e unità d’inventario o vendita. Nel gestionale in valutazione, verifica come si esprime quella distinzione senza presumere che tutti i sistemi implementino le conversioni allo stesso modo."
+    },
+    {
+      "type": "section",
+      "heading": "Un esempio ipotetico: dieci metri di lavoro, sette scatole da ordinare",
+      "body": "Supponi di usare un rivestimento fittizio da quarantadue euro a scatola, con una superficie nominale di un metro quadrato e mezzo per scatola. Il costo normalizzato è ventotto euro al metro quadrato, perché quarantadue diviso uno virgola cinque dà ventotto. Per una superficie di dieci metri quadrati il valore del solo materiale a costo normalizzato è duecentottanta euro. Il calcolo non include posa, ricarico, extra, imposte o trasporto. Non è un prezzo da proporre al cliente: è un valore atteso che consente di vedere se la conversione resta coerente, prima di applicare le regole commerciali dell’impresa."
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore vende soltanto scatole intere e non si usa materiale già a magazzino, per coprire i dieci metri quadrati dell’esempio servono sette scatole. Questo significa dieci metri quadrati e mezzo di materiale ordinato per duecentonovantaquattro euro. I quattordici euro che separano la valorizzazione teorica dall’ordine non sono necessariamente un errore: rappresentano mezzo metro quadrato acquistato oltre al fabbisogno nominale, nelle condizioni semplificate dell’esempio. Non attribuire automaticamente il residuo a una commessa futura né trattarlo tutto come scarto. Se l’impresa considera posa, riserva, schemi di taglio o altri vincoli prima di ordinare, quelli costituiscono altri dati e vanno annotati a parte."
+    },
+    {
+      "type": "section",
+      "body": "La prova utile produce due righe riconoscibili, non un solo totale comune. Nella riga di preventivo deve essere possibile capire perché sono valorizzati dieci metri quadrati al costo di riferimento; nella bozza d’ordine deve essere possibile capire perché sono richieste sette scatole a un diverso prezzo unitario. Un tecnico che trova sette sulla seconda riga non deve pensare che la superficie di lavoro sia scesa a sette metri quadrati. Chi riapre il preventivo deve poter vedere quale misura sostiene il costo, anche se la schermata usa terminologia diversa da quella del foglio originale."
+    },
+    {
+      "type": "section",
+      "body": "C’è una variante del test che aiuta a evitare un falso positivo. Se il valore quarantadue viene importato come prezzo al metro quadrato, la riga tecnica da dieci metri produrrà quattrocentoventi euro di costo teorico. Se invece dieci viene interpretato come numero di scatole, l’ordine potrebbe comunque mostrare quattrocentoventi euro, ma ora acquistando quindici metri quadrati. Il totale uguale non identifica quale errore si sia verificato. Confrontare codice, misura, quantità e prezzo unitario sui due passaggi è più utile che confrontare soltanto la somma finale con un numero che sembra ragionevole."
+    },
+    {
+      "type": "section",
+      "heading": "Come trasformare l’esempio in una prova del programma",
+      "body": "Per la prima importazione usa un ambiente di demo o una copia che non aggiorna i prezzi operativi. Fai annotare quale colonna è stata usata per il codice e quale per prezzo e misura. Se il software offre un’anteprima dell’abbinamento, aprila prima di confermare. Se l’anteprima non mostra il fattore, chiedi dove sarà visibile una volta salvata la voce. Lo scopo non è valutare quanto è elegante la schermata: è capire se una persona che non ha preparato personalmente il file può ricostruire la trasformazione guardando i campi e la fonte dichiarata."
+    },
+    {
+      "type": "section",
+      "body": "Crea poi una riga voluta come eccezione: articolo con costo per confezione ma quantità per confezione non esposta. Non completare il campo copiando il fattore dalla riga sopra. Un esito utile può essere il blocco della conversione, una segnalazione oppure una riga di lavoro lasciata fuori e annotata per la revisione. Anche non supportare quell’automatismo è un risultato chiaro se l’alternativa è documentata. Il caso da evitare è una riga importata come se una scatola avesse esattamente un metro quadrato, senza averlo verificato e senza avviso a chi farà il preventivo."
+    },
+    {
+      "type": "section",
+      "body": "Nella stessa richiesta di prova chiedi a una seconda persona di prendere la voce corretta e inserirla in un preventivo interno non inviato, poi di aprire la relativa bozza di acquisto. Lasciale il file fonte ma non suggerirle il risultato numerico. Quando avrà finito, confrontate gli esiti con il conto già preparato. Se il primo operatore riesce perché conosce la storia del foglio e il secondo deve tornare a chiedere quale unità usare, la procedura non è ancora autosufficiente. Puoi decidere di cambiare il formato del file, aggiungere una nota obbligatoria oppure prevedere un controllo esplicito prima del primo utilizzo."
+    },
+    {
+      "type": "section",
+      "body": "La domanda finale non è se qualcuno riesce a correggere il totale a mano. Chiedi come verificare, nella riga risultante, che l’unità mostrata e il valore applicato siano quelli controllati. Un prezzo sovrascritto direttamente nel preventivo può ottenere la cifra attesa per quel caso, senza risolvere la mappatura del listino. Se la correzione è intenzionale e serve soltanto lì, distinguila dal prezzo che dovrebbe essere riutilizzato. Nella prova annota chi ha fatto la modifica, su quale record e con quale effetto sulle nuove righe. Non cambiare ordini reali per verificare una funzione."
+    },
+    {
+      "type": "section",
+      "heading": "Cosa succede quando cambia il contenuto della stessa confezione",
+      "body": "Dopo la prima simulazione prova un secondo file. Nell’esempio il fornitore mantiene il prezzo di quarantadue euro e porta la superficie nominale per scatola da uno virgola cinque a uno virgola due metri quadrati. Il costo normalizzato diventa trentacinque euro al metro quadrato. Per dieci metri quadrati, a scatole intere e senza giacenza utilizzabile, servono nove scatole, pari a dieci virgola otto metri quadrati acquistati per trecentosettantotto euro. In un caso reale non dare per scontato che il fornitore conservi lo stesso codice quando cambia il formato: questa è una condizione fittizia scelta per mettere alla prova la gestione della revisione."
+    },
+    {
+      "type": "section",
+      "body": "A questo punto apri due viste diverse. Una è la revisione del preventivo di prova che vuoi conservare come rappresentazione di ciò che avresti presentato prima dell’aggiornamento. L’altra è una riga creata ora, con la nuova decorrenza. Se entrambe mostrano trentacinque euro al metro quadrato e non esiste traccia del valore precedente nel documento conservato, non sai più ricostruire cosa c’era nella prima proposta. Se entrambe mostrano ventotto euro nella nuova situazione senza spiegarne il motivo, rischi di continuare a stimare con il vecchio contenuto della scatola. L’esito desiderato può essere ottenuto con revisioni, copia congelata o altro percorso documentato; chiedi di vederlo, non di sentirne il nome."
+    },
+    {
+      "type": "section",
+      "body": "Nell’aggiornamento, chiedi anche come viene riconosciuta la riga interessata. Il codice del fornitore può essere una parte della chiave, ma il programma potrebbe richiedere un identificativo diverso. Due listini possono usare lo stesso codice, e una descrizione simile non dimostra che si tratti della stessa unità di acquisto. Nella prova puoi includere un secondo fornitore fittizio con lo stesso codice e una forma diversa. Controlla che l’aggiornamento non cambi la riga sbagliata, e che una eventuale nuova variante del listino non venga presentata come duplicato senza spiegazione. Non dedurre il criterio di abbinamento dall’ordine visivo delle righe."
+    },
+    {
+      "type": "section",
+      "heading": "Documentare ciò che la prova deve spiegare",
+      "body": "Durante la simulazione conserva la schermata della corrispondenza delle colonne insieme al risultato, usando soltanto i record inventati per il test. Scrivi il dato di partenza, il risultato atteso, quello osservato e il punto in cui compare la differenza. Per il primo file può bastare «prezzo per scatola quarantadue; l’importazione l’ha interpretato come prezzo per metro quadrato». Se invece lo scostamento riguarda l’ordine, annota separatamente il fattore esatto e la regola di arrotondamento delle quantità. Sono due verifiche diverse: cambiare il numero di scatole per far coincidere i totali nasconde una configurazione sbagliata, non la corregge."
+    },
+    {
+      "type": "section",
+      "body": "Se una revisione arriva soltanto come PDF, conserva il riferimento alla pagina e non assumere che la stessa struttura del foglio precedente sia ancora valida. Anche nella prova in cui usi un campo estratto automaticamente, fai verificare quantità e unità contro la riga originale. Una voce rimasta senza fonte può essere rinviata senza impedire l’esame delle altre: trattieni quella che non riesci a ricostruire, invece di completare il lotto con stime camuffate da dati forniti."
+    },
+    {
+      "type": "section",
+      "heading": "Decidere se estendere la prova a tutto il listino",
+      "body": "Prima di importare il resto, traduci ciò che hai visto in tre esiti operativi. Un caso è ripetibile quando riesci a ricostruire misura e prezzo e un secondo operatore ottiene lo stesso risultato. Un caso è gestibile con una regola manuale quando il passaggio mancante è dichiarato, può essere svolto senza toccare altri record e qualcuno si assume la verifica. Un caso resta da sospendere quando la conversione è implicita, la fonte non è riconoscibile o la revisione cancella il significato delle righe già conservate. Non serve imporre una soglia di prezzo universale: questi esiti dipendono da come gli acquisti entrano nelle decisioni della tua azienda."
+    },
+    {
+      "type": "section",
+      "body": "Scegli per l’estensione poche famiglie rappresentative. Una può avere prezzi a pezzo, un’altra a confezione e un’altra ancora la stessa unità nel preventivo e nell’acquisto. Quest’ultima è utile come confronto: l’assenza di una conversione non deve generare un cambio non richiesto. Per ciascuna famiglia annota una riga modello, una da escludere e una revisione da simulare. La prova non va giudicata dal numero di record che riesci a vedere nell’elenco, ma dalla possibilità di spiegare perché una nuova riga economica assume quel costo, soprattutto quando il file cambia."
+    },
+    {
+      "type": "section",
+      "body": "Nella [pagina Preventivi di Edilizia in Cloud](/funzionalita/preventivi-edilizia/) è descritto l’uso di listini interni Excel o CSV. Se stai valutando il prodotto, porta questo caso in demo e chiedi di eseguire il passaggio da file a preventivo e ordine fittizio con la configurazione proposta alla tua impresa. La pagina prodotto non è una dimostrazione che ogni formato o fattore venga gestito automaticamente. Il test è superato quando il responsabile acquisti e chi prepara il preventivo possono ricostruire la stessa riga, anche a distanza di tempo, senza dover ricordare chi ha rinominato a mano una colonna."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come verificare l’importazione del listino fornitori nel gestionale edile?",
+      "a": "Importa poche righe fittizie con unità e prezzo noti. Confronta il file originale con la scheda, il preventivo e una bozza d’ordine. Verifica che il programma distingua l’unità di acquisto da quella di lavoro e che l’aggiornamento sia ricostruibile."
+    },
+    {
+      "q": "Come converto un prezzo per scatola in un prezzo al metro quadrato?",
+      "a": "Dividi il prezzo per scatola per la superficie nominale dichiarata per quella scatola. Sono due controlli separati: costo normalizzato per la misura di lavoro e numero di confezioni da acquistare, tenendo conto delle condizioni effettive."
+    },
+    {
+      "q": "Posso usare il prezzo vecchio dopo l’aggiornamento del listino?",
+      "a": "Conserva una revisione o una copia verificabile della proposta precedente. Chiedi al fornitore del software come distinguere il costo usato allora da quello applicato alle nuove righe dopo la decorrenza."
+    }
+  ]
+},
+{
   "id": "eic-20261219-reso-materiale-fornitore-qa",
   "slug": "reso-materiale-fornitore-commessa-gestionale-edile",
   "title": "Reso parziale al fornitore: cosa controllare nel gestionale edile",

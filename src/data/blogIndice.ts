@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261219-listino-fornitori-unita-qa",
+    "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
+    "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
+    "excerpt": "Un prezzo per scatola non è un prezzo al metro quadrato. Prova con un listino fittizio come il gestionale conserva unità, costo e versione tra preventivo e ordine.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "importare listino fornitori",
+      "gestionale edile",
+      "unità di misura",
+      "preventivi edilizia"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/importare-listino-fornitori-gestionale-edile-unita-misura.jpg",
+    "publishedAt": "2026-12-19",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261219-reso-materiale-fornitore-qa",
     "slug": "reso-materiale-fornitore-commessa-gestionale-edile",
     "title": "Reso parziale al fornitore: cosa controllare nel gestionale edile",
