@@ -207,6 +207,9 @@ const euroOfferta = (n: number) => new Intl.NumberFormat(intlCampo(), {
   style: "currency", currency: "EUR", maximumFractionDigits: 2, useGrouping: "always",
 } as unknown as Intl.NumberFormatOptions).format(n);
 
+/** «a_corpo» → «a corpo»: l'unità come si legge, non come sta nel database. */
+const unitaLeggibile = (u: string | null | undefined) => (u ? u.replace(/_/g, " ") : null);
+
 type ArticoloPrezzo = { id: string; prezzo_vendita?: number | null; unit_price?: number | null; unit_of_measure: string | null };
 type TariffaPrezzo = { id: string; prezzo_vendita?: number | null; unita: string | null };
 
@@ -223,12 +226,12 @@ function prezzoDiListino(
   if (v.prodotto_id) {
     const a = articoli.find((x) => x.id === v.prodotto_id);
     const p = a ? Number(a.prezzo_vendita ?? a.unit_price ?? 0) : 0;
-    return { prezzo: p > 0 ? p : null, unita: a?.unit_of_measure ?? null };
+    return { prezzo: p > 0 ? p : null, unita: unitaLeggibile(a?.unit_of_measure) };
   }
   if (v.tariffa_id) {
     const t = tariffe.find((x) => x.id === v.tariffa_id);
     const p = t ? Number(t.prezzo_vendita ?? 0) : 0;
-    return { prezzo: p > 0 ? p : null, unita: t?.unita ?? null };
+    return { prezzo: p > 0 ? p : null, unita: unitaLeggibile(t?.unita) };
   }
   return { prezzo: null, unita: null };
 }
@@ -1254,7 +1257,7 @@ function VoceRow({ index, voce, families, articoli, tariffe, prezzo, onUpdate, o
 
   const opzioni = useMemo(() => {
     const dettaglio = (p: number | null | undefined, u: string | null | undefined) =>
-      p != null && Number(p) > 0 ? `${euroOfferta(Number(p))}${u ? ` / ${u}` : ""}` : null;
+      p != null && Number(p) > 0 ? `${euroOfferta(Number(p))}${u ? ` / ${unitaLeggibile(u)}` : ""}` : null;
     if (voce.type === "family") return families.map((f) => ({ id: f.id, nome: f.nome }));
     if (voce.type === "product") return articoli.map((a) => ({ id: a.id, nome: a.name, dettaglio: dettaglio(a.prezzo_vendita ?? a.unit_price, a.unit_of_measure) }));
     return tariffe.map((t) => ({ id: t.id, nome: t.nome, dettaglio: dettaglio(t.prezzo_vendita, t.unita) }));
