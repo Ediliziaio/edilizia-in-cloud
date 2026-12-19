@@ -70,7 +70,7 @@ const PAGINA_TARIFFE = 1000;
 const MASSIMO_TARIFFE = 10_000;
 const stessaScheda = (a: Scheda, b: Scheda) => a.tipo === b.tipo && ("id" in a ? a.id : "") === ("id" in b ? b.id : "");
 
-type RigaTariffa = CostiTariffa & { id: string; nome: string; codice: string | null; tipo: string; unita?: string | null; unita_fatturazione?: string | null; prezzo_vendita: number | null; gruppo?: string | null };
+type RigaTariffa = CostiTariffa & { id: string; nome: string; codice: string | null; tipo: string; unita?: string | null; unita_fatturazione?: string | null; prezzo_vendita: number | null; gruppo?: string | null; modulo?: string | null };
 
 /** Tutto il listino aziendale, non i primi 40: i gruppi contano le voci e si sfogliano senza scrivere. */
 function useVociAzienda(attivo: boolean) {
@@ -86,11 +86,13 @@ function useVociAzienda(attivo: boolean) {
       for (let da = 0; da < MASSIMO_TARIFFE; da += PAGINA_TARIFFE) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data, error } = await (supabase as any).from("tariffe_aziendali")
-          .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_vendita, costo_interno, prezzo_costo, costo_default, gruppo:custom_field_values->>_gruppo_lavorazione")
+          .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_vendita, costo_interno, prezzo_costo, costo_default, gruppo:custom_field_values->>_gruppo_lavorazione, modulo:custom_field_values->_listino_modulo->>modulo")
           .eq("company_id", companyId!).eq("attivo", true).order("nome").order("id").range(da, da + PAGINA_TARIFFE - 1);
         if (error) throw new Error(error.message);
         const pagina = (data ?? []) as unknown as RigaTariffa[];
-        tutte.push(...pagina);
+        // Le voci con l'area di un modulo (Ristrutturazione, Bagni…) stanno già nei capitoli del suo
+        // listino: qui comparirebbero due volte, e in tutti gli altri preventivatori.
+        tutte.push(...pagina.filter((t) => !t.modulo));
         if (pagina.length < PAGINA_TARIFFE) break;
       }
       return tutte;
