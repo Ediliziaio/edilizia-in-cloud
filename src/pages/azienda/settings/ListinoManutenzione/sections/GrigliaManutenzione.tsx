@@ -82,8 +82,7 @@ export function GrigliaManutenzione({
     <div className="space-y-3">
       {/* Cosa è e a cosa serve, in una riga: senza, tre elenchi di nomi non dicevano niente. */}
       <p className="text-sm text-muted-foreground">
-        {tr("Il prezzo al cliente di ogni intervento su ogni impianto: il preventivo di manutenzione lo prende da qui.")}{" "}
-        <span className="text-foreground">{tr("Righe: gli impianti che segui. Colonne: gli interventi che fai. Nell'incrocio: il prezzo.")}</span>
+        {tr("Il prezzo al cliente di ogni intervento su ogni impianto: il preventivo di manutenzione lo prende da qui.")}
       </p>
 
       {vuota ? (
@@ -125,7 +124,7 @@ export function GrigliaManutenzione({
                 <SelectItem value="tutti">{tr("Anche i disattivati")}</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-xs text-muted-foreground md:ml-auto">
+            <span className="text-xs text-muted-foreground md:ml-1">
               {tr("Impianti {impianti} · Interventi {interventi} · Prezzi {prezzi}", {
                 impianti: tipiImpianto.length, interventi: tipiIntervento.length, prezzi: listino.length,
               })}
@@ -133,12 +132,12 @@ export function GrigliaManutenzione({
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full border-collapse text-[13px]" aria-label={tr("Prezzi di manutenzione: impianti per interventi")}>
+          <div className="w-fit max-w-full overflow-x-auto rounded-lg border bg-card">
+            <table className="border-collapse text-[13px]" aria-label={tr("Prezzi di manutenzione: impianti per interventi")}>
               <thead className="bg-muted/40">
                 <tr>
-                  <th scope="col" className="sticky left-0 z-10 min-w-[240px] border-b bg-muted/40 px-3 py-2 text-left text-xs font-medium text-muted-foreground">
-                    {tr("Impianto")} <span className="font-normal">↓</span> · {tr("Intervento")} <span className="font-normal">→</span>
+                  <th scope="col" className="sticky left-0 z-10 w-[260px] min-w-[220px] border-b bg-muted/40 px-3 py-2 text-left align-bottom text-xs font-medium text-muted-foreground">
+                    {tr("Impianto")}
                   </th>
                   {interventi.map((t) => {
                     const cat = categoriaBadge(t.categoria);
@@ -151,7 +150,7 @@ export function GrigliaManutenzione({
                       </span>
                     );
                     return (
-                      <th key={t.id} scope="col" className="min-w-[150px] border-b border-l px-2 py-1.5 align-top">
+                      <th key={t.id} scope="col" className="w-[190px] min-w-[150px] border-b border-l px-2 py-1.5 align-top">
                         {puoModificareTipi ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -175,7 +174,7 @@ export function GrigliaManutenzione({
                     );
                   })}
                   {puoModificareTipi && (
-                    <th scope="col" className="w-[130px] border-b border-l px-2 py-1.5 text-left">
+                    <th scope="col" className="border-b border-l px-2 py-1.5 text-left align-middle">
                       <Button variant="ghost" size="sm" className="h-8 px-2 text-orange-700" onClick={() => onIntervento(null)}>
                         <Plus className="mr-1 h-4 w-4" aria-hidden />{tr("Intervento")}
                       </Button>
@@ -194,7 +193,7 @@ export function GrigliaManutenzione({
                 {impianti.map((imp) => (
                   <Fragment key={imp.id}>
                     <tr className="group border-b last:border-b-0 hover:bg-muted/30">
-                      <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-1.5 text-left font-normal group-hover:bg-muted/30">
+                      <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-1.5 text-left font-normal group-hover:bg-muted/30">
                         <div className="flex items-center gap-2">
                           <InterruttoreAttivo
                             nome={imp.nome}
@@ -233,13 +232,13 @@ export function GrigliaManutenzione({
                         const etichetta = `${imp.nome} · ${int.nome}`;
                         if (!p) {
                           return (
-                            <td key={int.id} className="border-l px-2 py-1.5">
+                            <td key={int.id} className="border-l p-1">
                               {puoModificarePrezzi ? (
                                 <button
                                   type="button"
                                   onClick={() => onPrezzo(null, incrocio)}
                                   aria-label={tr("Aggiungi il prezzo di {voce}", { voce: etichetta })}
-                                  className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-muted-foreground/60 hover:bg-orange-50 hover:text-orange-700"
+                                  className="flex h-full min-h-[38px] w-full items-center gap-1 rounded-md border border-dashed border-transparent px-2 py-1 text-muted-foreground/50 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
                                 >
                                   <Plus className="h-3.5 w-3.5" aria-hidden />{tr("prezzo")}
                                 </button>
@@ -250,22 +249,24 @@ export function GrigliaManutenzione({
                         const unita = p.unita && p.unita !== "intervento" ? ` / ${tr(UNITA_LABEL[p.unita as keyof typeof UNITA_LABEL] ?? p.unita).toLowerCase()}` : "";
                         const contenuto = (
                           <>
-                            <span className={cn("font-medium tabular-nums", !p.attivo && "text-muted-foreground line-through")}>{formatCurrency(Number(p.prezzo_base) || 0)}</span>
-                            <span className="text-[11px] text-muted-foreground">{unita}{qui.length > 1 ? ` · +${qui.length - 1}` : ""}</span>
+                            <span className={cn("text-sm font-semibold tabular-nums", !p.attivo && "text-muted-foreground line-through")}>{formatCurrency(Number(p.prezzo_base) || 0)}</span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {tr("+ IVA {pct}%", { pct: p.iva_percentuale ?? 22 })}{unita}{qui.length > 1 ? ` · +${qui.length - 1}` : ""}
+                            </span>
                           </>
                         );
                         return (
-                          <td key={int.id} className="border-l px-2 py-1.5" title={[`IVA ${p.iva_percentuale ?? 22}%`, p.note].filter(Boolean).join(" · ")}>
+                          <td key={int.id} className="border-l p-1" title={p.note ?? undefined}>
                             {puoModificarePrezzi ? (
                               <button
                                 type="button"
                                 onClick={() => onPrezzo(p, incrocio)}
                                 aria-label={tr("Prezzo di {voce}: {prezzo}", { voce: etichetta, prezzo: formatCurrency(Number(p.prezzo_base) || 0) })}
-                                className="flex w-full items-baseline gap-1 rounded px-1 py-0.5 text-left hover:bg-muted"
+                                className="flex w-full flex-col items-start rounded-md px-2 py-1 text-left hover:bg-muted"
                               >
                                 {contenuto}
                               </button>
-                            ) : <span className="flex items-baseline gap-1 px-1">{contenuto}</span>}
+                            ) : <span className="flex flex-col items-start px-2 py-1">{contenuto}</span>}
                           </td>
                         );
                       })}
