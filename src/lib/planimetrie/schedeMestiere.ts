@@ -97,7 +97,8 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
       perTipo.set(pt.tipo, [...(perTipo.get(pt.tipo) ?? []), `${pt.servizio ?? "parete"} (${lett}) a ${dove}`]);
     }
     for (const e of p.elementi) {
-      if (e.diProfilo) continue;
+      // Una vasca o una doccia ad angolo si vede su due pareti, ma il montatore la trova una volta sola.
+      if (e.diProfilo || e.appoggiato === false) continue;
       const quota = e.z1 <= 0.5 ? "a pavimento" : `base a H ${circa(e.z1, e.quotaStimata)}`;
       aggiungi("montatori", lett, `${e.nome} ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)}: asse a ${daSpigolo(e.u, L, e.posizioneStimata)}, ${quota}, filo superiore H ${circa(e.z2, e.quotaStimata)}`,
         e.quotaStimata || e.posizioneStimata, { genere: "elemento", id: e.id });

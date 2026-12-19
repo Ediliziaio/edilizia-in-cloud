@@ -67,6 +67,8 @@ export interface ElementoInParete {
   z2: number;
   /** Quanto sporge dalla parete. */
   sporgenza: number;
+  /** Falso su ogni parete tranne quella a cui l'ingombro è appoggiato (una vasca ad angolo tocca due pareti, ma si monta una volta). */
+  appoggiato?: boolean;
   /** L'elemento è appoggiato a un'altra parete: qui lo si vede di fianco. */
   diProfilo: boolean;
   /** La quota verticale è un'altezza standard, non un dato della pianta. */
@@ -408,7 +410,7 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
       const u1 = r1(Math.max(0, m.u1)), u2 = r1(Math.min(L, m.u2));
       elementiParete.push({
         id: e.id, tipo: e.tipo, nome: nomeElementoParete(e), u1, u2, u: r1((u1 + u2) / 2), z1: v.z1, z2: Math.min(v.z2, parete.altezza),
-        sporgenza: r1(m.d2 - Math.max(0, m.d1)), diProfilo, quotaStimata: v.stimata, posizioneStimata: origineMisura(e, "posizione") === "stimata",
+        sporgenza: r1(m.d2 - Math.max(0, m.d1)), diProfilo, appoggiato: appoggio[i] === k, quotaStimata: v.stimata, posizioneStimata: origineMisura(e, "posizione") === "stimata",
         stato: e.stato ?? "esistente",
       });
       if (diProfilo || appoggio[i] !== k || opzioni.soloPuntiEspliciti) return;

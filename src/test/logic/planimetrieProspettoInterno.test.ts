@@ -224,7 +224,8 @@ describe("schede per mestiere", () => {
       "Zona doccia e sanitari - Idraulico", "Zona lavabo - Idraulico", "Pianta - Elettricista", "Parete A - Elettricista",
       "Zona lavabo - Elettricista", "Pianta - Muratore", "Zona doccia e sanitari - Muratore", "Pianta - Piastrellista",
       "Zona doccia e sanitari - Piastrellista", "Zona doccia - Piastrellista", "Zona lavabo - Piastrellista",
-      "Zona doccia e sanitari - Montatori", "Zona doccia - Montatori", "Zona lavabo - Montatori",
+      "Zona doccia e sanitari - Montatori", "Zona lavabo - Montatori",
+      // Niente «Zona doccia - Montatori»: la doccia ad angolo si monta dalla parete a cui è appoggiata.
     ]);
     for (const t of tavole) expect(vociDellaTavola(s, t.mestieri, t.parete).length).toBeGreaterThan(0);
     const insieme = tavoleMestiere(s, [["idraulico", "elettricista"]]);

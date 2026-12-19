@@ -39,7 +39,7 @@ describe("fascicolo delle schede per mestiere (PDF vero)", () => {
     expect(pagine).toHaveLength(esito.pagine);
     expect(esito.tavole).toHaveLength(esito.pagine);
     // Copertina + elenco per mestiere + pianta + 4 pareti attrezzate + 14 schede.
-    expect(esito.pagine).toBe(21);
+    expect(esito.pagine).toBe(20); // la doccia ad angolo è una sola voce dei montatori
     for (const p of pagine) {
       expect(p.larghezza).toBeCloseTo(297 * 72 / 25.4, 0);
       expect(p.altezza).toBeCloseTo(210 * 72 / 25.4, 0);
