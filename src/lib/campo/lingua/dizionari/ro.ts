@@ -75392,6 +75392,8 @@ const dizionario: Dizionario = {
   "Serve una foto (JPG o PNG) del prospetto.": "Este nevoie de o fotografie (JPG sau PNG) a elevației.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "Pe foaie placarea ajunge la H {a}, în plan la H {b}.",
   "Rivestimento del locale a H {a}": "Placarea încăperii până la H {a}",
+  "Finiture scritte sul foglio": "Finisaje scrise pe foaie",
+  "Metti nelle note del piastrellista": "Pune în notele faianțarului",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "Pe foaie peretele are {a} cm lățime, în plan {b} cm: verifică dacă ai ales peretele corect.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "Nu am găsit pe foaie puncte de pus pe acest perete.",
   "già in pianta": "deja în plan",

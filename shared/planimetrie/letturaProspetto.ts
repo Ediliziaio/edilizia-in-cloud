@@ -75,6 +75,8 @@ export interface LetturaProspetto {
   };
   elementi: ElementoProspetto[];
   punti: PuntoProspetto[];
+  /** Scritte sulle finiture (piastrelle, posa, fuga, profili), come sono sul foglio. */
+  finiture: string[];
   /** Frasi brevi per l'utente: cosa controllare. */
   avvisi: string[];
   /** Quote ambigue o non attribuite. */
@@ -222,7 +224,9 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
       larghezza_cm: larghezza, altezza_cm: altezza, altezza_rivestimento_cm: rivestimento,
       origine: { larghezza: origine(lette.larghezza, larghezza), altezza: origine(lette.altezza, altezza), rivestimento: origine(lette.altezza_rivestimento ?? lette.rivestimento, rivestimento) },
     },
-    elementi, punti, avvisi: [...new Set(avvisi)].slice(0, 40), dubbi,
+    elementi, punti,
+    finiture: Array.isArray(o.finiture) ? [...new Set(o.finiture.map(f => testo(f, 200)).filter((f): f is string => f !== null))].slice(0, 12) : [],
+    avvisi: [...new Set(avvisi)].slice(0, 40), dubbi,
   };
 }
 

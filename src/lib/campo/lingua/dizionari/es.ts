@@ -75095,6 +75095,8 @@ const dizionario: Dizionario = {
   "Serve una foto (JPG o PNG) del prospetto.": "Hace falta una foto (JPG o PNG) del alzado.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "En la hoja el revestimiento llega a H {a}, en el plano a H {b}.",
   "Rivestimento del locale a H {a}": "Revestimiento del local hasta H {a}",
+  "Finiture scritte sul foglio": "Acabados escritos en la hoja",
+  "Metti nelle note del piastrellista": "Añadir a las notas del alicatador",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "En la hoja la pared mide {a} cm de ancho, en el plano {b} cm: comprueba que has elegido la pared correcta.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "No he encontrado en la hoja puntos para colocar en esta pared.",
   "già in pianta": "ya en el plano",

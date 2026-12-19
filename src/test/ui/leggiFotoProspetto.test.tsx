@@ -24,7 +24,7 @@ const prospetto = {
     { tipo: "scarico", serve: "lavabo", da_spigolo: "destra", distanza_cm: 113, quota_cm: 48, interasse_cm: null as number | null, misure_lette: lette, nota: "H48" },
     { tipo: "presa", serve: null, da_spigolo: "sinistra", distanza_cm: 39, quota_cm: 110, interasse_cm: null as number | null, misure_lette: { distanza: false, quota: true }, nota: null },
   ],
-  avvisi: ["Controlla la quota della presa."], dubbi: [] as string[],
+  finiture: ["piastrelle 60x120 rettificate", "MOBILE MAREA"], avvisi: ["Controlla la quota della presa."], dubbi: [] as string[],
 };
 
 function apri() {
@@ -32,9 +32,10 @@ function apri() {
   const parete = paretiDelLocale(locale, stato).find(p => Math.abs(p.lunghezza - 232) < 0.5)!;
   const onAggiungi = vi.fn<(e: Elemento) => void>();
   const onUsaRivestimento = vi.fn<(a: number) => void>();
-  const { container } = render(<LeggiFotoProspetto companyId="azienda-1" parete={parete} localeId={locale.id} esistenti={stato.elementi} rivestimentoInPianta={220} onUsaRivestimento={onUsaRivestimento} onAggiungi={onAggiungi} />);
+  const onNoteFiniture = vi.fn<(r: string[]) => void>();
+  const { container } = render(<LeggiFotoProspetto companyId="azienda-1" parete={parete} localeId={locale.id} esistenti={stato.elementi} rivestimentoInPianta={220} onUsaRivestimento={onUsaRivestimento} onNoteFiniture={onNoteFiniture} onAggiungi={onAggiungi} />);
   const scegli = () => fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "prospetto.jpg", { type: "image/jpeg" })] } });
-  return { onAggiungi, onUsaRivestimento, scegli };
+  return { onAggiungi, onUsaRivestimento, onNoteFiniture, scegli };
 }
 
 describe("«Leggi la foto del prospetto»", () => {
@@ -66,6 +67,15 @@ describe("«Leggi la foto del prospetto»", () => {
     scegli();
     fireEvent.click(await screen.findByRole("button", { name: "Rivestimento del locale a H 225" }));
     expect(onUsaRivestimento).toHaveBeenCalledWith(225);
+  });
+
+  it("le finiture scritte sul foglio si mostrano e vanno nelle note del piastrellista", async () => {
+    invoke.mockResolvedValue({ data: { success: true, prospetto }, error: null });
+    const { onNoteFiniture, scegli } = apri();
+    scegli();
+    expect(await screen.findByText("piastrelle 60x120 rettificate")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Metti nelle note del piastrellista" }));
+    expect(onNoteFiniture).toHaveBeenCalledWith(["piastrelle 60x120 rettificate", "MOBILE MAREA"]);
   });
 
   it("togliendo la spunta l'elemento non entra", async () => {

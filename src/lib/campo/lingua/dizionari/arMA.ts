@@ -75095,6 +75095,8 @@ const dizionario: Dizionario = {
   "Serve una foto (JPG o PNG) del prospetto.": "خاص صورة (JPG ولا PNG) ديال الواجهة.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "فالورقة الزليج واصل حتى H {a}، وفالتصميم حتى H {b}.",
   "Rivestimento del locale a H {a}": "الزليج ديال البيت حتى H {a}",
+  "Finiture scritte sul foglio": "الفينيسيون المكتوبين فالورقة",
+  "Metti nelle note del piastrellista": "حطهم فملاحظات الزلايجي",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "فالورقة الحيط عرضو {a} سم، وفالتصميم {b} سم: تأكد واش ختاريتي الحيط الصحيح.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "ما لقيتش فالورقة نقط نحطّهم فهاد الحيط.",
   "già in pianta": "كاين من قبل فالتصميم",

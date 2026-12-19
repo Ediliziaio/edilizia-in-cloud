@@ -75372,6 +75372,8 @@ const dizionario: Dizionario = {
   "Serve una foto (JPG o PNG) del prospetto.": "Duhet një foto (JPG ose PNG) e pamjes së murit.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "Në fletë veshja arrin në H {a}, në planimetri në H {b}.",
   "Rivestimento del locale a H {a}": "Veshja e ambientit deri në H {a}",
+  "Finiture scritte sul foglio": "Përfundimet e shkruara në fletë",
+  "Metti nelle note del piastrellista": "Vendosi te shënimet e pllakashtruesit",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "Në fletë muri është {a} cm i gjerë, në planimetri {b} cm: kontrollo nëse ke zgjedhur murin e duhur.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "Në fletë nuk gjeta pika për t'i vendosur në këtë mur.",
   "già in pianta": "tashmë në planimetri",

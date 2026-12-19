@@ -225,6 +225,7 @@ COSA RESTITUIRE:
 - parete: larghezza_cm, altezza_cm (pavimento–soffitto), altezza_rivestimento_cm, ognuna con il suo misure_lette.
 - elementi: ciò che è DISEGNATO sulla parete, uno per oggetto. tipo fra: mobile_lavabo, lavabo, specchio, pensile, colonna, mensola, wc, bidet, vasca, box_doccia, piatto_doccia, termosifone, scaldasalviette, lavatrice, finestra, porta, nicchia, altro. Per ognuno: etichetta (la scritta accanto, o null), da_spigolo + distanza_cm (al bordo dell'oggetto più vicino a quello spigolo), quota_base_cm (altezza da terra del bordo inferiore: 0 se poggia a terra), larghezza_cm, altezza_cm, e misure_lette {distanza, quota_base, larghezza, altezza}.
 - punti: gli ATTACCHI e i punti impianto segnati (crocette, cerchietti, frecce con una quota). tipo fra: punto_acqua, scarico, colonna_scarico, attacco_lavatrice, valvola_arresto, termosifone, scaldasalviette, aspiratore, scatola_derivazione, presa, interruttore, punto_luce. serve: a cosa serve ("lavabo", "wc", "bidet", "doccia", "lavatrice", "specchio"...), o null. da_spigolo + distanza_cm (all'ASSE del punto), quota_cm (da pavimento), interasse_cm (se scritto, per una coppia calda/fredda: allora restituisci UN punto all'asse della coppia), misure_lette {distanza, quota}, nota (la scritta originale).
+- finiture: le scritte sulle FINITURE, copiate come sono (formato e tipo delle piastrelle, posa, fuga, profili, colore, «rivestimento fino al soffitto»...), una per voce; [] se non ce ne sono. Non i nomi dei mobili.
 - avvisi: frasi brevi su ciò che va confermato in cantiere. dubbi: [{"descrizione":"...","valori_cm":[letture alternative]}] per ogni numero che si può leggere in più modi (un 1 o un 7, una virgola incerta).
 Non aggiungere attacchi "tipici" che non sono segnati: se il foglio mostra il lavabo ma non la quota dello scarico, lo scarico non c'è nei punti.
 
@@ -237,7 +238,7 @@ Rispondi SOLO con il JSON:
  "parete":{"larghezza_cm":232,"altezza_cm":270,"altezza_rivestimento_cm":220,"misure_lette":{"larghezza":true,"altezza":false,"altezza_rivestimento":true}},
  "elementi":[{"tipo":"mobile_lavabo","etichetta":"mobile 80","da_spigolo":"sinistra","distanza_cm":40,"quota_base_cm":25,"larghezza_cm":80,"altezza_cm":50,"misure_lette":{"distanza":true,"quota_base":false,"larghezza":true,"altezza":false}}],
  "punti":[{"tipo":"scarico","serve":"lavabo","da_spigolo":"sinistra","distanza_cm":80,"quota_cm":50,"interasse_cm":null,"misure_lette":{"distanza":true,"quota":true},"nota":"sc. H 50"}],
- "avvisi":[],"dubbi":[]}`;
+ "finiture":["piastrelle 30x60 rettificate, posa orizzontale"],"avvisi":[],"dubbi":[]}`;
 
 export function promptCorrezione(errori: string[]): string {
   return `Il JSON che hai dato non va bene per questi motivi:

@@ -28,6 +28,8 @@ export interface LeggiFotoProspettoProps {
   rivestimentoInPianta?: number;
   /** Porta in pianta l'altezza del rivestimento letta sul foglio. */
   onUsaRivestimento?: (altezzaCm: number) => void;
+  /** Porta le scritte sulle finiture nelle note del piastrellista. */
+  onNoteFiniture?: (righe: string[]) => void;
   onAggiungi: (elemento: Elemento) => void;
   /** Tutte le pareti del locale: se il foglio è di un'altra parete, la si propone. */
   pareti?: readonly PareteLocale[];
@@ -35,7 +37,7 @@ export interface LeggiFotoProspettoProps {
   onScegliParete?: (lettera: string) => void;
 }
 
-export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onUsaRivestimento, onAggiungi, pareti, onScegliParete }: LeggiFotoProspettoProps) {
+export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onUsaRivestimento, onNoteFiniture, onAggiungi, pareti, onScegliParete }: LeggiFotoProspettoProps) {
   const t = useT();
   const file = useRef<HTMLInputElement>(null);
   const [inCorso, setInCorso] = useState(false);
@@ -126,6 +128,15 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
             <Button size="sm" variant="outline" className="h-9" onClick={() => onUsaRivestimento(rivestimento)}>
               {t("Rivestimento del locale a H {a}", { a: numero(rivestimento) })}
             </Button>
+          )}
+          {mostra.lettura.finiture.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium">{t("Finiture scritte sul foglio")}</p>
+              <ul className="list-disc pl-4 text-xs text-muted-foreground">{mostra.lettura.finiture.map(f => <li key={f}>{f}</li>)}</ul>
+              {onNoteFiniture && (
+                <Button size="sm" variant="outline" className="h-9" onClick={() => onNoteFiniture(mostra.lettura.finiture)}>{t("Metti nelle note del piastrellista")}</Button>
+              )}
+            </div>
           )}
           {mostra.esito.proposte.length === 0 && <p className="text-xs text-muted-foreground">{t("Sul foglio non ho trovato punti da mettere su questa parete.")}</p>}
           <ul className="max-h-56 space-y-1 overflow-y-auto">

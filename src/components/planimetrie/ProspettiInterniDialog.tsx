@@ -122,8 +122,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   const [noteScritte, setNoteScritte] = useState<{ chiave: string; valori: Partial<Record<Mestiere, string>> } | null>(null);
   const note = noteScritte?.chiave === chiaveNote ? noteScritte.valori : noteSalvate;
   const [mestiereNote, setMestiereNote] = useState<Mestiere>("idraulico");
-  const scriviNota = (testo: string) => {
-    const nuove = { ...note, [mestiereNote]: testo };
+  const scriviNota = (testo: string, mestiere: Mestiere = mestiereNote) => {
+    const nuove = { ...note, [mestiere]: testo };
     setNoteScritte({ chiave: chiaveNote, valori: nuove });
     try { localStorage.setItem(chiaveNote, JSON.stringify(nuove)); } catch { /* memoria piena o negata: le note restano per questa stampa */ }
   };
@@ -319,6 +319,13 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
             {scrive && onAggiungi && effectiveCompany?.id && locale && (
               <LeggiFotoProspetto companyId={effectiveCompany.id} parete={p.parete} localeId={locale.id} esistenti={stato.elementi}
                 rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi}
+                onNoteFiniture={righe => {
+                  // Si aggiungono in coda, senza ripetere le righe già scritte.
+                  const prima = note.piastrellista?.trim() ?? "", gia = new Set(prima.split("\n").map(r => r.trim()));
+                  const nuove = righe.filter(r => !gia.has(r));
+                  if (nuove.length) scriviNota([prima, ...nuove].filter(Boolean).join("\n"), "piastrellista");
+                  setMestiereNote("piastrellista");
+                }}
                 onUsaRivestimento={onRivestimento ? a => onRivestimento(locale.id, a) : undefined}
                 pareti={prospetti.map(x => x.parete)} onScegliParete={l => { setLettera(l); setDaAggiungere(null); }} />
             )}

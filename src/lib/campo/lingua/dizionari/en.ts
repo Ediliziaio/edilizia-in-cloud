@@ -75095,6 +75095,8 @@ const dizionario: Dizionario = {
   "Serve una foto (JPG o PNG) del prospetto.": "A photo (JPG or PNG) of the elevation is needed.",
   "Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.": "On the sheet the tiling reaches H {a}, on the plan H {b}.",
   "Rivestimento del locale a H {a}": "Room tiling up to H {a}",
+  "Finiture scritte sul foglio": "Finishes written on the sheet",
+  "Metti nelle note del piastrellista": "Add to the tiler's notes",
   "Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.": "On the sheet the wall is {a} cm wide, on the plan {b} cm: check that you picked the right wall.",
   "Sul foglio non ho trovato punti da mettere su questa parete.": "I found no points on the sheet to place on this wall.",
   "già in pianta": "already on the plan",
