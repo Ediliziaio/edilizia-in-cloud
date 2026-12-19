@@ -3,16 +3,20 @@
  * scostamento, con «Perché è cambiato il margine?». I numeri li calcola
  * previsioneAFinire (src/lib/orders): qui si mostrano soltanto.
  *
- * Le stime «ancora da spendere» scritte qui sono una simulazione locale: non
- * si salvano e non cambiano il piano ufficiale.
+ * Le stime «ancora da spendere» si salvano sulla commessa (order_stime_a_finire):
+ * le vedono i colleghi e ne resta lo storico. Non cambiano il piano ufficiale.
+ * Senza commessa (simulazione) restano solo in pagina.
  */
-import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FiltroCostiVoce } from "@/components/orders/DettaglioCostiVoceDialog";
 import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/orders/SpiegazionePrevisioneDialog";
 import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useSalvaStimeAFinire, useStimeAFinire } from "@/hooks/useStimeAFinire";
+import { toast } from "sonner";
 import {
   previsioneAFinire, vociDaConto,
   type ColonnePrevisione, type InputPrevisione, type RigaPrevisione,
@@ -60,8 +64,8 @@ export function filtroDelDettaglio(id: string): FiltroCostiVoce | null {
 }
 
 /**
- * Le stime «ancora da spendere» restano su questo browser finché non c'è una tabella per
- * salvarle: così non si perdono ricaricando la pagina, ma i colleghi non le vedono.
+ * Fino al 19/12/2026 le stime restavano su questo browser. Quelle rimaste qui si portano
+ * sulla commessa la prima volta che la apre chi può modificarla, poi si cancellano.
  */
 const chiaveStime = (orderId: string) => `eic:previsione-fine-lavori:${orderId}`;
 function leggiStime(orderId?: string): Record<string, number | undefined> {
@@ -91,15 +95,48 @@ export interface PrevisioneFineLavoriProps {
 
 export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const t = useT();
-  const [stime, setStime] = useState<Record<string, number | undefined>>(() => leggiStime(props.orderId));
+  const permessi = usePermissions();
+  const salvate = useStimeAFinire(props.orderId, permessi.canViewCosts);
+  const salva = useSalvaStimeAFinire(props.orderId);
+  const companyId = salvate.data?.companyId ?? null;
+  // Si salva solo sulla commessa, con il permesso di modificarla e la tabella raggiungibile.
+  const puoSalvare = !!props.orderId && !!companyId && permessi.canEditOrders && salvate.isSuccess;
+  // Quello che si sta scrivendo e non è ancora salvato; senza salvataggio resta solo in pagina.
+  const [bozze, setBozze] = useState<Record<string, number | undefined>>({});
+  // Le stime rimaste su questo browser dai giorni prima: valgono per le voci che sulla
+  // commessa non hanno ancora nessuna stima (neppure una tolta).
+  const [locali] = useState(() => leggiStime(props.orderId));
+  const localiVisibili = useMemo(() => Object.fromEntries(Object.entries(locali)
+    .filter(([voce, n]) => n != null && salvate.isSuccess && !(voce in salvate.data.quando))) as Record<string, number>,
+  [locali, salvate.isSuccess, salvate.data]);
+  const stime = useMemo<Record<string, number | undefined>>(
+    () => ({ ...localiVisibili, ...(salvate.data?.stime ?? {}), ...bozze }), [localiVisibili, salvate.data?.stime, bozze]);
+  const scriviStime = (voci: Array<{ voce: string; importo: number | null }>) => {
+    if (!puoSalvare || voci.length === 0) return;
+    salva.mutate({ companyId: companyId!, stime: voci }, {
+      onSuccess: () => setBozze((b) => { const n = { ...b }; for (const v of voci) delete n[v.voce]; return n; }),
+      onError: () => toast.error(t("Stima non salvata: riprova.")),
+    });
+  };
+  const confermaStima = (voce: string) => {
+    if (!(voce in bozze)) return;
+    const nuova = bozze[voce] ?? null, attuale = salvate.data?.stime[voce] ?? null;
+    if (nuova === attuale) { setBozze((b) => { const n = { ...b }; delete n[voce]; return n; }); return; }
+    scriviStime([{ voce, importo: nuova }]);
+  };
+  // ...e si portano sulla commessa una volta sola, appena chi può modificarla la apre.
+  const portate = useRef(false);
+  const { mutate: salvaStime } = salva;
   useEffect(() => {
-    if (!props.orderId) return;
-    try {
-      const piene = Object.fromEntries(Object.entries(stime).filter(([, n]) => n != null));
-      if (Object.keys(piene).length === 0) localStorage.removeItem(chiaveStime(props.orderId));
-      else localStorage.setItem(chiaveStime(props.orderId), JSON.stringify(piene));
-    } catch { /* browser senza memoria locale: la stima vale finché la pagina resta aperta */ }
-  }, [stime, props.orderId]);
+    if (portate.current || !props.orderId || !salvate.isSuccess) return;
+    const daPortare = Object.entries(localiVisibili);
+    if (daPortare.length > 0 && !puoSalvare) return;
+    portate.current = true;
+    const orderId = props.orderId;
+    const pulisci = () => { try { localStorage.removeItem(chiaveStime(orderId)); } catch { /* browser senza memoria locale */ } };
+    if (daPortare.length === 0) { if (Object.keys(locali).length > 0) pulisci(); return; }
+    salvaStime({ companyId: companyId!, stime: daPortare.map(([voce, importo]) => ({ voce, importo })) }, { onSuccess: pulisci });
+  }, [props.orderId, salvate.isSuccess, localiVisibili, locali, puoSalvare, companyId, salvaStime]);
   const [aperte, setAperte] = useState<Record<string, boolean>>({});
   const [finestra, setFinestra] = useState<{ titolo: string; filtro: FiltroCostiVoce; manodopera?: number; nelConto?: number } | null>(null);
   const [spiegato, setSpiegato] = useState<Totale | null>(null);
@@ -115,7 +152,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   // Fine lavori è la vista predefinita solo se la stima è completa.
   const [vistaScelta, setVista] = useState<Vista | null>(null);
   const vista: Vista = vistaScelta ?? (p.stimaCompleta ? "fine" : "oggi");
-  const haStimeLocali = Object.values(stime).some((v) => v != null);
+  const haStime = Object.values(stime).some((v) => v != null);
+  const haBozze = Object.keys(bozze).length > 0 || (!puoSalvare && Object.keys(localiVisibili).length > 0);
   const strutturaNota = p.struttura.finale != null;
   const titoloMargine = strutturaNota ? t("Margine dopo struttura") : t("Margine diretto");
   const margine = strutturaNota ? p.margineDopoStruttura : p.margineDiretto;
@@ -202,7 +240,10 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               className="h-7 w-full min-w-[5.5rem] rounded-md border bg-white px-2 text-right tabular-nums text-foreground dark:bg-background"
               placeholder={v.libero == null ? t("stima") : String(v.libero)}
               value={stime[v.key] ?? ""}
-              onChange={(e) => setStime((s) => ({ ...s, [v.key]: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) }))} />,
+              title={salvate.data?.quando[v.key] ? t("Ultima stima: {data}", { data: new Date(salvate.data.quando[v.key]).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) }) : undefined}
+              onChange={(e) => { const val = e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0); setBozze((b) => ({ ...b, [v.key]: val })); }}
+              onBlur={() => confermaStima(v.key)}
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />,
             approssimata
               ? t("Senza una tua stima uso quello che resta del budget: è un'approssimazione, un cantiere già oltre budget può avere ancora da spendere.")
               : t("Finale = maturato + coperto + ancora da spendere."))}
@@ -353,11 +394,28 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       </div>
       <p className="mt-1.5 text-[11px] text-muted-foreground">
         {t("Importi senza IVA. Ad oggi: lavoro eseguito e materiali impiegati. A finire: ordini e contratti già firmati più quello che resta da spendere. Apri una voce per il dettaglio.")}
-        {haStimeLocali && (
-          <>
-            {" "}<strong className="text-amber-700">{props.orderId ? t("Le stime scritte qui restano su questo browser: i colleghi non le vedono.") : t("Stai simulando: le stime scritte qui non sono salvate.")}</strong>{" "}
-            <button type="button" className="underline" onClick={() => setStime({})}>{t("Togli le stime")}</button>
-          </>
+        {haStime && (
+          puoSalvare ? (
+            <>
+              {" "}{salva.isPending ? t("Salvo la stima…") : t("Le stime sono salvate sulla commessa: le vedono i colleghi.")}{" "}
+              <button type="button" className="underline" disabled={salva.isPending}
+                onClick={() => {
+                  const piene = Object.keys(salvate.data?.stime ?? {});
+                  setBozze({});
+                  scriviStime(piene.map((voce): { voce: string; importo: number | null } => ({ voce, importo: null })));
+                }}>{t("Togli le stime")}</button>
+            </>
+          ) : haBozze ? (
+            <>
+              {" "}<strong className="text-amber-700">{!props.orderId
+                ? t("Stai simulando: le stime scritte qui non sono salvate.")
+                : salvate.isError
+                  ? t("Le stime non si possono salvare adesso: valgono finché la pagina resta aperta.")
+                  : t("Senza il permesso di modificare la commessa le stime scritte qui non si salvano.")}</strong>{" "}
+              <button type="button" className="underline"
+                onClick={() => setBozze(Object.fromEntries(Object.keys(stime).map((voce): [string, number | undefined] => [voce, undefined])))}>{t("Togli le stime")}</button>
+            </>
+          ) : null
         )}
       </p>
       {spiegato && (() => {

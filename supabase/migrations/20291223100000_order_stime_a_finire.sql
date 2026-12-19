@@ -1,34 +1,26 @@
--- BOZZA — NON APPLICATA. Sta qui e non in supabase/migrations/ apposta: un file in quella
--- cartella va in produzione al primo push (CLAUDE.md).
+-- Previsione a fine lavori: le stime «ancora da spendere» per voce di costo, salvate.
 --
--- Previsione a fine lavori: le stime «ancora da spendere» per voce di costo (18/12/2026).
---
--- Oggi le stime scritte in Economia → Margini e costi restano sul browser di chi le scrive
--- (localStorage): non le vedono i colleghi e non c'è traccia di chi ha stimato cosa e quando.
--- Questa tabella le salva: una riga per ogni stima, mai sovrascritta. Vale l'ultima per
--- (commessa, voce); le precedenti sono lo storico, che spiega «cosa è cambiato» nel margine.
---
--- Prima di applicarla:
---   1. verificare che la tabella non esista già:
---        select 1 from information_schema.tables where table_schema='public' and table_name='order_stime_a_finire';
---   2. scegliere la versione dal registro (ls supabase/migrations/<versione>_*.sql deve essere vuoto);
---   3. applicare con apply_migration e riallineare la riga di schema_migrations al nome del file;
---   4. provare la regola con un INSERT … RETURNING vero, da utente dell'azienda, in transazione annullata
---      (blocco in fondo), e leggere v_regole_che_pretendono_la_riga: deve restare vuota.
+-- Fino a oggi le stime scritte in Economia → Margini e costi restavano sul browser di chi le
+-- scriveva (localStorage): i colleghi non le vedevano e non c'era traccia di chi aveva stimato
+-- cosa e quando. Una riga per ogni stima, mai sovrascritta: vale l'ultima per (commessa, voce),
+-- le precedenti sono lo storico.
 --
 -- Solo aggiunte: nessuna tabella esistente viene toccata, nessuna riga scritta.
+-- Backup: la tabella ha company_id, admin_catalogo_backup() la prende da sé.
+-- Purga: ON DELETE CASCADE su companies e orders.
 
 CREATE TABLE IF NOT EXISTS public.order_stime_a_finire (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id  uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
   order_id    uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
   -- Le voci del conto economico della commessa (contoEconomicoCommessa.ts → VoceConto).
-  voce        text NOT NULL CHECK (voce IN ('materiali','manodopera','subappalti','professionisti','noleggi','cantiere','provvigioni','rimborsi','errori')),
+  voce        text NOT NULL CHECK (voce IN ('materiali','manodopera','subappalti','professionisti','noleggi','cantiere','struttura','da_classificare','provvigioni','rimborsi','errori')),
   -- Quanto resta da spendere oltre il maturato e oltre ordini e contratti già firmati. Senza IVA.
   -- NULL = stima tolta: la voce torna «da stimare» (o al residuo del budget).
   importo     numeric(14,2) CHECK (importo IS NULL OR importo >= 0),
   motivo      text,
-  creato_da   uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id),
+  -- Senza chiave esterna su auth.users: togliere un utente non deve essere bloccato dalle sue stime.
+  creato_da   uuid NOT NULL DEFAULT auth.uid(),
   creato_il   timestamptz NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE public.order_stime_a_finire IS
@@ -59,20 +51,8 @@ CREATE POLICY order_stime_a_finire_scrittura ON public.order_stime_a_finire
 -- Niente UPDATE e niente DELETE: una stima sbagliata si corregge scrivendone un'altra.
 
 REVOKE ALL ON public.order_stime_a_finire FROM PUBLIC, anon;
+-- Le tabelle nuove nascono con tutti i permessi ad authenticated: UPDATE e DELETE si tolgono
+-- apertamente, non basta che nessuna regola li consenta.
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.order_stime_a_finire FROM authenticated;
 GRANT SELECT, INSERT ON public.order_stime_a_finire TO authenticated;
 GRANT ALL ON public.order_stime_a_finire TO service_role;
-
--- Da fare nella stessa migrazione, dopo averlo verificato sul database:
---   - backup: la tabella ha company_id, quindi admin_catalogo_backup() la prende da sé;
---     controllare che admin_backup_tabelle_scoperte() resti vuota;
---   - purga azienda: ON DELETE CASCADE su companies e orders.
-
--- PROVA (transazione annullata, utente vero di Demo Azienda 2):
--- begin;
--- set local request.jwt.claims = '{"sub":"<utente>","role":"authenticated"}';
--- set local role authenticated;
--- insert into public.order_stime_a_finire (company_id, order_id, voce, importo, motivo)
--- values ('d2000000-0000-4000-a000-000000000002', '3dcf1bef-7605-8802-9e25-8609a6a01d40', 'manodopera', 1200, 'prova')
--- returning id;                                   -- deve passare
--- select count(*) from public.order_stime_a_finire; -- deve vederla
--- rollback;
