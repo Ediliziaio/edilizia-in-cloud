@@ -75509,5 +75509,8 @@ const dizionario: Dizionario = {
   "{n} voci del kit non sono più nel listino e non entrano.": "{n} lignes du kit ne sont plus au tarif et n'entrent pas.",
   "Kit «{nome}»: {n} voci aggiunte al computo": "Kit «{nome}» : {n} lignes ajoutées au métré",
   "Tutti i preventivi": "Tous les devis",
+  "Mostra anche gli altri {n} rendiconti di questo committente": "Afficher aussi les {n} autres décomptes de ce client",
+  "Mostra anche i {n} già fatturati": "Afficher aussi les {n} déjà facturés",
+  "Nessun rendiconto da lavorare: sono tutti fatturati.": "Aucun décompte à traiter : ils sont tous facturés.",
 };
 export default dizionario;

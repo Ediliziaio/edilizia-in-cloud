@@ -76,10 +76,10 @@ export function RiepilogoCommittentiRendiconti({ righe, mostraImporti, onFiltra 
   );
 
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-sm">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table className="w-full text-xs">
         <caption className="sr-only">{tr("Rendiconti per committente: cosa è fatturato e cosa no")}</caption>
-        <thead className="bg-muted/50 text-xs text-muted-foreground">
+        <thead className="bg-slate-50 text-[11px] text-slate-500">
           <tr>
             <th scope="col" className="px-2 py-1.5 text-left font-medium">{tr("Committente")}</th>
             <th scope="col" className="px-2 py-1.5 text-right font-medium">{mostraImporti ? tr("Totale") : tr("Interventi")}</th>
@@ -110,7 +110,7 @@ export function RiepilogoCommittentiRendiconti({ righe, mostraImporti, onFiltra 
                   {celle(c, { chiave: c.chiave })}
                 </tr>
                 {aperto && c.commesse.map((m) => (
-                  <tr key={m.orderId} className="border-t bg-muted/10 text-[13px]">
+                  <tr key={m.orderId} className="border-t bg-muted/10">
                     <td className="py-1 pl-8 pr-2">
                       {m.codice && <span className="mr-1 text-xs text-muted-foreground">{m.codice}</span>}{m.nome}
                     </td>

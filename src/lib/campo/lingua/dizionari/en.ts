@@ -75509,5 +75509,8 @@ const dizionario: Dizionario = {
   "{n} voci del kit non sono più nel listino e non entrano.": "{n} kit items are no longer in the price list and are left out.",
   "Kit «{nome}»: {n} voci aggiunte al computo": "Kit «{nome}»: {n} items added to the bill of quantities",
   "Tutti i preventivi": "All quotes",
+  "Mostra anche gli altri {n} rendiconti di questo committente": "Also show the other {n} statements for this client",
+  "Mostra anche i {n} già fatturati": "Also show the {n} already invoiced",
+  "Nessun rendiconto da lavorare: sono tutti fatturati.": "No statements to work on: they are all invoiced.",
 };
 export default dizionario;

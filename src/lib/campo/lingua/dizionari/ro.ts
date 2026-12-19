@@ -75806,5 +75806,8 @@ const dizionario: Dizionario = {
   "{n} voci del kit non sono più nel listino e non entrano.": "{n} articole ale kitului nu mai sunt în listă și nu intră.",
   "Kit «{nome}»: {n} voci aggiunte al computo": "Kit «{nome}»: {n} articole adăugate la antemăsurătoare",
   "Tutti i preventivi": "Toate ofertele",
+  "Mostra anche gli altri {n} rendiconti di questo committente": "Arată și celelalte {n} decontări ale acestui beneficiar",
+  "Mostra anche i {n} già fatturati": "Arată și cele {n} deja facturate",
+  "Nessun rendiconto da lavorare: sono tutti fatturati.": "Nicio decontare de lucrat: sunt toate facturate.",
 };
 export default dizionario;

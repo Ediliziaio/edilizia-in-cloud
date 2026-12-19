@@ -75786,5 +75786,8 @@ const dizionario: Dizionario = {
   "{n} voci del kit non sono più nel listino e non entrano.": "{n} zëra të kitit nuk janë më në listë dhe nuk hyjnë.",
   "Kit «{nome}»: {n} voci aggiunte al computo": "Kiti «{nome}»: {n} zëra u shtuan në preventiv",
   "Tutti i preventivi": "Të gjitha ofertat",
+  "Mostra anche gli altri {n} rendiconti di questo committente": "Shfaq edhe {n} raportet e tjera të këtij porositësi",
+  "Mostra anche i {n} già fatturati": "Shfaq edhe {n} të faturuarat tashmë",
+  "Nessun rendiconto da lavorare: sono tutti fatturati.": "Asnjë raport për t'u punuar: të gjitha janë faturuar.",
 };
 export default dizionario;

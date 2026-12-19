@@ -75509,5 +75509,8 @@ const dizionario: Dizionario = {
   "{n} voci del kit non sono più nel listino e non entrano.": "{n} بنود من الباقة مش موجودة في القائمة ومش هتدخل.",
   "Kit «{nome}»: {n} voci aggiunte al computo": "الباقة «{nome}»: اتضافت {n} بنود للمقايسة",
   "Tutti i preventivi": "كل العروض",
+  "Mostra anche gli altri {n} rendiconti di questo committente": "اعرض كمان {n} الكشوفات التانية بتاعة العميل ده",
+  "Mostra anche i {n} già fatturati": "اعرض كمان الـ{n} اللي اتعملهم فاتورة",
+  "Nessun rendiconto da lavorare: sono tutti fatturati.": "مفيش كشوفات محتاجة شغل: كلهم اتعملهم فواتير.",
 };
 export default dizionario;

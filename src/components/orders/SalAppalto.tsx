@@ -89,6 +89,8 @@ interface Props {
   vedeImporti: boolean;
   /** Dentro un pannello che ha già la sua cornice. */
   senzaCornice?: boolean;
+  /** Mostra solo questo rendiconto di periodo (dallo storico), con «Mostra tutti» per gli altri. */
+  soloSalId?: string | null;
 }
 
 const giornoIT = (iso: string) => {
@@ -96,7 +98,7 @@ const giornoIT = (iso: string) => {
   return g && m && a ? `${g}/${m}/${a.slice(2)}` : iso;
 };
 
-export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModificare, vedeImporti, senzaCornice = false }: Props) {
+export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModificare, vedeImporti, senzaCornice = false, soloSalId = null }: Props) {
   const t = useT();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -184,6 +186,12 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
     },
   });
 
+  const [tuttiSal, setTuttiSal] = useState(false);
+  // I rendiconti già fatturati sono archivio: con gli anni diventano decine di schede e nascondono
+  // quelli da lavorare. Si vedono a richiesta (19/12/2026); lo storico completo sta in «Storico mensili».
+  const tantiSal = (sal.data ?? []).length > 3;
+  const elencoSal = (sal.data ?? []).filter((s) => tuttiSal || (soloSalId ? s.id === soloSalId : !tantiSal || s.stato !== "fatturato"));
+  const nascosti = (sal.data ?? []).length - elencoSal.length;
   const firme = useRichiesteFirmaRendiconti((sal.data ?? []).filter((s) => s.stato === "inviato").map((s) => s.id));
 
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
@@ -466,13 +474,20 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
     >
       {sal.isLoading ? (
         <Skeleton className="h-20 w-full" />
-      ) : (sal.data ?? []).length === 0 ? (
+      ) : elencoSal.length === 0 && nascosti > 0 ? (
+        <p className="text-sm text-slate-500">
+          {t("Nessun rendiconto da lavorare: sono tutti fatturati.")}{" "}
+          <button type="button" className="underline-offset-2 hover:text-slate-900 hover:underline" onClick={() => setTuttiSal(true)}>
+            {t("Mostra anche i {n} già fatturati", { n: nascosti })}
+          </button>
+        </p>
+      ) : elencoSal.length === 0 ? (
         <p className="text-sm text-slate-500">
           {t("Nessun rendiconto. Si compone da quello che è già confermato: le righe in bozza restano fuori finché non le guardi.")}
         </p>
       ) : (
         <div className="space-y-2">
-          {(sal.data ?? []).map((s) => {
+          {elencoSal.map((s) => {
             const info = STATI_SAL[s.stato] ?? { etichetta: s.stato, spiega: "" };
             return (
               <div key={s.id} className={cn(
@@ -641,6 +656,13 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
               </div>
             );
           })}
+          {nascosti > 0 && (
+            <button type="button" className="text-xs text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline" onClick={() => setTuttiSal(true)}>
+              {soloSalId
+                ? t("Mostra anche gli altri {n} rendiconti di questo committente", { n: nascosti })
+                : t("Mostra anche i {n} già fatturati", { n: nascosti })}
+            </button>
+          )}
         </div>
       )}
 

@@ -1,14 +1,21 @@
 /**
  * Commesse → Rapportini → Rendiconti → Da fatturare: il rendiconto di periodo (quello che somma i
- * giornalieri e diventa la fattura) senza entrare in una commessa. In alto i committenti con qualcosa
- * da fatturare; sotto, per quello scelto, `SalAppalto` su tutte le sue commesse.
+ * giornalieri e diventa la fattura) senza entrare in una commessa.
+ *
+ * 19/12/2026: una tabella sola, committente → commesse, pensata per centinaia di righe. Si cerca per
+ * committente o commessa, si ordina, si apre a pagine. «Prepara» su una commessa fa il rendiconto di
+ * quella commessa (Impresa Vulcano: uno per commessa Techbau); «Uno unico» sul committente li prende
+ * tutte. Le giornate e la composizione stanno nel pannello laterale, non più accodate sotto.
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import SalAppalto from "@/components/orders/SalAppalto";
-import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiornalieroEditor";
+import { Input } from "@/components/ui/input";
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
+import { NumeriBarra, BARRA_VISTA, CERCA_VISTA } from "@/components/orders/NumeriBarra";
+import { PannelloRendicontoPeriodo, type BersaglioPannello } from "@/components/orders/PannelloRendicontoPeriodo";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,29 +23,32 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
-import { elencoRendicontiAzienda } from "@/lib/rendiconti/rendicontiAzienda";
-import { riassuntoTestata } from "@/lib/rendiconti/rendicontiGiornalieri";
-import { committentiDaFatturare } from "@/lib/rendiconti/periodoAzienda";
+import { elencoRendicontiAzienda, type RendicontoAzienda } from "@/lib/rendiconti/rendicontiAzienda";
+import { cercaCommittenti, committentiDaFatturare, type RigaPeriodoCommittente } from "@/lib/rendiconti/periodoAzienda";
 
 const giornoIT = (iso: string | null) => {
   if (!iso) return "";
   const [a, m, g] = iso.split("-");
   return g && m && a ? `${g}/${m}/${a.slice(2)}` : iso;
 };
+const periodo = (dal: string | null, al: string | null) => (dal ? (dal === al ? giornoIT(dal) : `${giornoIT(dal)} – ${giornoIT(al)}`) : "—");
+
+type Ordine = "importo" | "nome" | "vecchie";
+const PAGINA = 25;
 
 export default function RendicontiPeriodoAzienda() {
   const tr = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { canViewOrderAmounts, canEditOrders } = usePermissions();
-  const [scelto, setScelto] = useState<string | null>(null);
-  const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
-  const [tutte, setTutte] = useState(false);
-  // 19/12/2026 (Impresa Vulcano): un committente con più commesse (Techbau: Alessandria, San Pietro
-  // Mosezzo…) vuole un rendiconto per ogni commessa, non uno solo con tutto dentro. Si sceglie qui.
-  const [modo, setModo] = useState<"commessa" | "unico" | null>(null);
-  const [commessa, setCommessa] = useState<string | null>(null);
+  const { canViewOrderAmounts } = usePermissions();
+  const [cerca, setCerca] = useState("");
+  const [ordine, setOrdine] = useState<Ordine>("importo");
+  // Raggruppate per committente (di serie) o una riga per commessa, senza gruppi (19/12/2026).
+  const [raggruppa, setRaggruppa] = useState<"committente" | "commessa">("committente");
+  const [pagina, setPagina] = useState<{ chiave: string; n: number }>({ chiave: "", n: PAGINA });
+  const [aperti, setAperti] = useState<Set<string>>(new Set());
+  const [pannello, setPannello] = useState<BersaglioPannello | null>(null);
 
   // La chiave comincia con «appalto-rendiconto»: quando SalAppalto compone o collega, si ricarica da sola.
   const lettura = useQuery({
@@ -48,235 +58,205 @@ export default function RendicontiPeriodoAzienda() {
     staleTime: 0,
     refetchOnMount: "always",
   });
-  const aperti = useQuery({
+  const salAperti = useQuery({
     queryKey: ["appalto-sal", "aperti-azienda", companyId],
     enabled: !!companyId && canViewOrderAmounts,
     queryFn: async () => {
-      const db = supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (c: string, v: string) => { neq: (c: string, v: string) => PromiseLike<{ data: Array<{ committente_id: string | null }> | null; error: unknown }> } } } };
-      const { data, error } = await db.from("appalto_sal").select("committente_id, stato")
+      const db = supabase as unknown as { from: (t: string) => any };
+      const { data, error } = await db.from("appalto_sal").select("committente_id, order_id")
         .eq("company_id", companyId!).neq("stato", "fatturato");
       if (error) throw error;
-      const m = new Map<string, number>();
-      for (const s of data ?? []) if (s.committente_id) m.set(s.committente_id, (m.get(s.committente_id) ?? 0) + 1);
-      return m;
+      const perCommittente = new Map<string, number>();
+      const perCommessa = new Map<string, number>();
+      for (const s of (data ?? []) as Array<{ committente_id: string | null; order_id: string | null }>) {
+        if (s.committente_id) perCommittente.set(s.committente_id, (perCommittente.get(s.committente_id) ?? 0) + 1);
+        if (s.order_id) perCommessa.set(s.order_id, (perCommessa.get(s.order_id) ?? 0) + 1);
+      }
+      return { perCommittente, perCommessa };
     },
     staleTime: 0,
     refetchOnMount: "always",
   });
 
   // Il riepilogo «per committente» degli altri elenchi vive sotto ["rendiconti-azienda"]: si tiene allineato.
-  useEffect(() => { void qc.invalidateQueries({ queryKey: ["rendiconti-azienda"] }); }, [qc, lettura.dataUpdatedAt, aperti.dataUpdatedAt]);
+  useEffect(() => { void qc.invalidateQueries({ queryKey: ["rendiconti-azienda"] }); }, [qc, lettura.dataUpdatedAt, salAperti.dataUpdatedAt]);
 
-  const righe = useMemo(
-    () => committentiDaFatturare(lettura.data ?? [], aperti.data ?? new Map()),
-    [lettura.data, aperti.data],
+  const tutti = useMemo(
+    () => committentiDaFatturare(lettura.data ?? [], salAperti.data?.perCommittente ?? new Map(), salAperti.data?.perCommessa ?? new Map()),
+    [lettura.data, salAperti.data],
   );
+  const righe = useMemo(() => {
+    const trovati = cercaCommittenti(tutti, cerca);
+    if (ordine === "nome") return [...trovati].sort((a, b) => a.nome.localeCompare(b.nome, "it"));
+    if (ordine === "vecchie") return [...trovati].sort((a, b) => (a.primaData ?? "9999").localeCompare(b.primaData ?? "9999"));
+    return trovati;
+  }, [tutti, cerca, ordine]);
+
+  // Cambiati i filtri si riparte dalla prima pagina.
+  const chiavePagina = JSON.stringify([cerca, ordine, raggruppa]);
+  const quanti = pagina.chiave === chiavePagina ? pagina.n : PAGINA;
+  const setQuanti = (f: (q: number) => number) => setPagina({ chiave: chiavePagina, n: f(quanti) });
 
   if (!canViewOrderAmounts) {
     return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
       {tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}
     </p>;
   }
-  if (lettura.isLoading || aperti.isLoading) return <Skeleton className="h-64 w-full rounded-xl" />;
-  const errore = lettura.error ?? aperti.error;
+  if (lettura.isLoading || salAperti.isLoading) return <Skeleton className="h-64 w-full rounded-xl" />;
+  const errore = lettura.error ?? salAperti.error;
   if (errore) {
     return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
       {messaggioErrore(errore, tr("Elenco non caricato"))}
-      <Button size="sm" variant="outline" onClick={() => { void lettura.refetch(); void aperti.refetch(); }}>{tr("Riprova")}</Button>
+      <Button size="sm" variant="outline" onClick={() => { void lettura.refetch(); void salAperti.refetch(); }}>{tr("Riprova")}</Button>
     </div>;
   }
 
-  const attivo = righe.find((x) => x.chiave === scelto) ?? null;
-  const totale = righe.reduce((s, x) => s + x.importo, 0);
+  const visibili = righe.slice(0, quanti);
+  const cercando = cerca.trim().length > 0;
+  const espanso = (g: RigaPeriodoCommittente<RendicontoAzienda>) => g.commesse.length > 1 && (cercando || aperti.has(g.chiave) || righe.length <= 3);
+  const alterna = (k: string) => setAperti((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  type RigaCommessa = RigaPeriodoCommittente<RendicontoAzienda>["commesse"][number] & { g: RigaPeriodoCommittente<RendicontoAzienda> };
+  const commessePiatte: RigaCommessa[] = raggruppa === "commessa"
+    ? righe.flatMap((g) => g.commesse.map((c) => ({ ...c, g })))
+        .sort((a, b) => ordine === "nome" ? `${a.codice ?? ""} ${a.nome}`.localeCompare(`${b.codice ?? ""} ${b.nome}`, "it")
+          : ordine === "vecchie" ? (a.primaData ?? "9999").localeCompare(b.primaData ?? "9999")
+          : b.importo - a.importo)
+    : [];
+  const somma = {
+    committenti: righe.filter((g) => g.giornate > 0).length,
+    commesse: righe.reduce((s, g) => s + g.commesse.filter((c) => c.giornate > 0).length, 0),
+    giornate: righe.reduce((s, g) => s + g.giornate, 0),
+    importo: righe.reduce((s, g) => s + g.importo, 0),
+  };
+
+  const apri = (g: RigaPeriodoCommittente<RendicontoAzienda>, c?: RigaPeriodoCommittente<RendicontoAzienda>["commesse"][number]) => {
+    if (!g.committenteId) return;
+    setPannello({
+      committenteId: g.committenteId, committente: g.nome,
+      orderId: c?.orderId ?? null, commessa: c ? [c.codice, c.nome].filter(Boolean).join(" · ") : null,
+      inAttesa: c ? c.inAttesa : g.inAttesa,
+    });
+  };
+  const celle = (x: { giornate: number; importo: number; senzaPrezzo: number; primaData: string | null; ultimaData: string | null; aperti: number }) => <>
+    <td className="px-2 py-1.5 text-right tabular-nums">{x.giornate || <span className="text-slate-300">–</span>}</td>
+    <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
+      {x.importo ? formatCurrency(x.importo) : <span className="font-normal text-slate-300">–</span>}
+      {x.senzaPrezzo > 0 && <span className="ml-1 text-[10px] font-normal text-amber-700" title={tr("Righe senza prezzo: entrano nel rendiconto a zero")}>⚠ {x.senzaPrezzo}</span>}
+    </td>
+    <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-slate-600">{periodo(x.primaData, x.ultimaData)}</td>
+    <td className={cn("px-2 py-1.5 text-right tabular-nums", x.aperti > 0 ? "font-semibold text-amber-700" : "text-slate-300")}>{x.aperti || "–"}</td>
+  </>;
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-slate-600">
-        {tr("Le giornate confermate non si fatturano una per una: si raccolgono in un rendiconto di periodo, che poi diventa la fattura. Qui vedi chi ne ha in attesa, cosa ci finirà dentro e lo componi.")}
-      </p>
-      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-xs">
-        <div className="flex items-baseline gap-1.5"><dt className="text-slate-500">{tr("Committenti da fatturare")}</dt><dd className="font-semibold tabular-nums text-slate-900">{righe.filter((x) => x.giornate > 0).length}</dd></div>
-        <div className="flex items-baseline gap-1.5"><dt className="text-slate-500">{tr("Giornate in attesa")}</dt><dd className="font-semibold tabular-nums text-slate-900">{righe.reduce((s, x) => s + x.giornate, 0)}</dd></div>
-        <div className="flex items-baseline gap-1.5"><dt className="text-slate-500">{tr("Valgono")}</dt><dd className="font-semibold tabular-nums text-slate-900">{formatCurrency(totale)}</dd></div>
-      </dl>
+    <div className="space-y-2">
+      <div className={BARRA_VISTA}>
+        <div className={CERCA_VISTA}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca committente o commessa")} aria-label={tr("Cerca committente o commessa")} className="h-8 pl-8 pr-7 text-xs" />
+          {cercando && <button type="button" aria-label={tr("Cancella")} onClick={() => setCerca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
+        </div>
+        <OfficeSelect label={tr("Ordina")} value={ordine} onValueChange={(v) => setOrdine(v as Ordine)} className="h-8 w-48 text-xs max-sm:flex-1"
+          options={[{ value: "importo", label: tr("Prima chi vale di più") }, { value: "vecchie", label: tr("Prima le giornate più vecchie") }, { value: "nome", label: tr("Per nome") }]} />
+        <div role="group" aria-label={tr("Raggruppa")} className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5 text-xs">
+          {([["committente", tr("Per committente")], ["commessa", tr("Per commessa")]] as const).map(([id, etichetta]) => (
+            <button key={id} type="button" aria-pressed={raggruppa === id} onClick={() => setRaggruppa(id)}
+              className={cn("rounded-md px-2.5 py-1", raggruppa === id ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
+          ))}
+        </div>
+        <NumeriBarra numeri={[
+          { etichetta: tr("Committenti"), valore: somma.committenti },
+          { etichetta: tr("Commesse"), valore: somma.commesse },
+          { etichetta: tr("Giornate in attesa"), valore: somma.giornate },
+          { etichetta: tr("Da mettere nel rendiconto"), valore: formatCurrency(somma.importo), tono: "ambra" },
+        ]} />
+      </div>
 
-      {righe.length === 0 ? (
+      {tutti.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Niente da fatturare: nessuna giornata confermata in attesa e nessun rendiconto di periodo aperto.")}</p>
+      ) : righe.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun committente o commessa con questo nome.")}</p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <p className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
-            <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">1</span>
-            {tr("Scegli il committente")}
-          </p>
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-xs">
-            <caption className="sr-only">{tr("Committenti con giornate da fatturare")}</caption>
-            <thead className="text-left text-slate-500">
+            <caption className="sr-only">{tr("Committenti e commesse con giornate da fatturare")}</caption>
+            <thead className="sticky top-0 z-[1] bg-slate-50 text-left text-[11px] text-slate-500">
               <tr>
-                <th scope="col" className="px-3 py-2 font-medium">{tr("Committente")}</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">{tr("Giornate in attesa")}</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">{tr("Valgono")}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{tr("Dal primo all'ultimo giorno")}</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">{tr("Rendiconti già aperti")}</th>
-                <th scope="col" className="px-3 py-2" />
+                <th scope="col" className="px-3 py-2 font-medium">{tr("Committente")} / {tr("Commessa")}</th>
+                <th scope="col" className="px-2 py-2 text-right font-medium">{tr("Giornate")}</th>
+                <th scope="col" className="px-2 py-2 text-right font-medium">{tr("Valgono")}</th>
+                <th scope="col" className="px-2 py-2 font-medium" title={tr("Dal primo all'ultimo giorno")}>{tr("Periodo")}</th>
+                <th scope="col" className="px-2 py-2 text-right font-medium" title={tr("Rendiconti di periodo già fatti e non ancora fatturati")}>{tr("Aperti")}</th>
+                <th scope="col" className="px-3 py-2"><span className="sr-only">{tr("Azioni")}</span></th>
               </tr>
             </thead>
             <tbody>
-              {righe.map((x) => (
-                <tr key={x.chiave}
-                  className={cn("border-t border-slate-100", x.committenteId && "hover:bg-slate-50", scelto === x.chiave && "bg-slate-100")}>
-                  <td className="px-3 py-2 font-medium text-slate-900">
-                    {x.committenteId
-                      ? <button type="button" className="text-left underline-offset-2 hover:underline" aria-pressed={scelto === x.chiave}
-                          onClick={() => { setScelto(x.chiave === scelto ? null : x.chiave); setTutte(false); setModo(null); setCommessa(null); }}>{x.nome}</button>
-                      : <span title={tr("Senza scheda cliente: non si può comporre il rendiconto di periodo")}>{x.nome}</span>}
+              {raggruppa === "commessa" ? commessePiatte.slice(0, quanti).map((c) => (
+                <tr key={c.orderId} className="border-t border-slate-100">
+                  <td className="px-3 py-1.5">
+                    <span className="font-medium text-slate-900">{c.codice && <span className="mr-1.5 tabular-nums text-slate-500">{c.codice}</span>}{c.nome}</span>
+                    <span className="ml-1.5 text-slate-500">· {c.g.nome}</span>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{x.giornate}</td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCurrency(x.importo)}</td>
-                  <td className="px-3 py-2 tabular-nums text-slate-600">{x.primaData ? `${giornoIT(x.primaData)} – ${giornoIT(x.ultimaData)}` : "—"}</td>
-                  <td className={cn("px-3 py-2 text-right tabular-nums", x.aperti > 0 && "font-semibold text-amber-700")}>{x.aperti}</td>
-                  <td className="px-3 py-2 text-right">
-                    {x.committenteId
-                      ? <button type="button" aria-pressed={scelto === x.chiave} onClick={() => { setScelto(x.chiave === scelto ? null : x.chiave); setTutte(false); setModo(null); setCommessa(null); }}
-                          className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", scelto === x.chiave ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-900 hover:underline")}>{scelto === x.chiave ? tr("Scelto") : tr("Scegli")}</button>
-                      : <span className="text-[10px] text-slate-400">{tr("Senza scheda")}</span>}
+                  {celle(c)}
+                  <td className="whitespace-nowrap px-3 py-1 text-right">
+                    {c.g.committenteId && <Button size="sm" variant={c.giornate > 0 ? "default" : "outline"} className="h-7 px-2.5 text-xs" onClick={() => apri(c.g, c)}>{c.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>}
                   </td>
                 </tr>
-              ))}
+              )) : visibili.map((g) => {
+                const una = g.commesse.length === 1 ? g.commesse[0] : null;
+                const aperto = espanso(g);
+                const senzaScheda = !g.committenteId;
+                return (
+                  <Fragment key={g.chiave}>
+                    <tr className={cn("border-t border-slate-200", aperto && "bg-slate-50/70")}>
+                      <td className="px-3 py-1.5">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {g.commesse.length > 1
+                            ? <button type="button" aria-expanded={aperto} onClick={() => alterna(g.chiave)} className="flex min-w-0 items-center gap-1 text-left font-semibold text-slate-900">
+                                {aperto ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+                                <span className="truncate">{g.nome}</span>
+                                <span className="shrink-0 rounded bg-slate-100 px-1.5 text-[10px] font-medium text-slate-600">{g.commesse.length} {tr("commesse")}</span>
+                              </button>
+                            : <span className="min-w-0 pl-5">
+                                <span className="font-semibold text-slate-900">{g.nome}</span>
+                                {una && <span className="ml-1.5 text-slate-500">· {[una.codice, una.nome].filter(Boolean).join(" · ")}</span>}
+                              </span>}
+                          {senzaScheda && <span className="shrink-0 text-[10px] text-slate-400" title={tr("Senza scheda cliente: non si può comporre il rendiconto di periodo")}>{tr("Senza scheda")}</span>}
+                        </div>
+                      </td>
+                      {celle(g)}
+                      <td className="whitespace-nowrap px-3 py-1 text-right">
+                        {!senzaScheda && (una
+                          ? <Button size="sm" variant={una.giornate > 0 ? "default" : "outline"} className="h-7 px-2.5 text-xs" onClick={() => apri(g, una)}>{una.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>
+                          : <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" title={tr("Un solo rendiconto con tutte le commesse di questo committente")} onClick={() => apri(g)}>{g.giornate > 0 ? tr("Uno unico") : tr("Apri")}</Button>)}
+                      </td>
+                    </tr>
+                    {aperto && g.commesse.map((c) => (
+                      <tr key={c.orderId} className="border-t border-slate-100 bg-white">
+                        <td className="py-1 pl-9 pr-3 text-slate-700">
+                          {c.codice && <span className="mr-1.5 tabular-nums text-slate-500">{c.codice}</span>}{c.nome}
+                        </td>
+                        {celle(c)}
+                        <td className="whitespace-nowrap px-3 py-1 text-right">
+                          {!senzaScheda && <Button size="sm" variant={c.giornate > 0 ? "secondary" : "ghost"} className="h-6 px-2.5 text-xs" onClick={() => apri(g, c)}>{c.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
+          {(raggruppa === "commessa" ? commessePiatte.length : righe.length) > quanti && (
+            <div className="flex items-center justify-center gap-3 border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+              <span>{tr("{n} di {tot}", { n: quanti, tot: raggruppa === "commessa" ? commessePiatte.length : righe.length })}</span>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setQuanti((q) => q + PAGINA)}>{tr("Mostra altri")}</Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setQuanti(() => Math.max(righe.length, commessePiatte.length))}>{tr("Mostra tutti")}</Button>
+            </div>
+          )}
         </div>
       )}
 
-      {attivo?.committenteId && attivo.inAttesa.length > 0 && (() => {
-        const visibili = tutte ? attivo.inAttesa : attivo.inAttesa.slice(0, 20);
-        const senzaPrezzo = attivo.inAttesa.filter((r) => r.senza_prezzo > 0).length;
-        return (
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs">
-              <span className="font-semibold text-slate-900">
-                <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">2</span>
-                {tr("Controlla le giornate che ci finiranno dentro")}
-              </span>
-              <span className="text-slate-500">{tr("Giornate")} <b className="tabular-nums text-slate-900">{attivo.giornate}</b></span>
-              <span className="tabular-nums text-slate-500">{giornoIT(attivo.primaData)} – {giornoIT(attivo.ultimaData)}</span>
-              <span className="text-slate-500">{tr("Totale")} <b className="tabular-nums text-slate-900">{formatCurrency(attivo.importo)}</b></span>
-              {senzaPrezzo > 0 && <span className="font-medium text-amber-700">{tr("Con righe senza prezzo")}: {senzaPrezzo}</span>}
-            </div>
-            <table className="w-full text-xs">
-              <thead className="text-left text-slate-500">
-                <tr>
-                  <th className="px-3 py-2 font-medium">{tr("Giorno")}</th>
-                  <th className="px-3 py-2 font-medium">{tr("N.")}</th>
-                  <th className="px-3 py-2 font-medium">{tr("Commessa")}</th>
-                  <th className="px-3 py-2 font-medium">{tr("Contenuto")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Righe")}</th>
-                  <th className="px-3 py-2 text-right font-medium">{tr("Totale")}</th>
-                  <th className="px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {visibili.map((r) => (
-                  <tr key={r.id} className={cn("border-t border-slate-100", r.senza_prezzo > 0 && "bg-amber-50/60")}>
-                    <td className="px-3 py-2 tabular-nums">{giornoIT(r.data)}</td>
-                    <td className="px-3 py-2 tabular-nums text-slate-600">{r.numero ?? "—"}</td>
-                    <td className="px-3 py-2">{r.commessa_codice ? `${r.commessa_codice} · ` : ""}{r.commessa_nome}</td>
-                    <td className="px-3 py-2 text-slate-600">{riassuntoTestata(r, tr)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {r.righe}
-                      {r.senza_prezzo > 0 && <span className="ml-1 text-amber-700" title={tr("Righe senza prezzo: entrano nel rendiconto a zero")}>({r.senza_prezzo} {tr("senza prezzo")})</span>}
-                    </td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCurrency(Number(r.totale) || 0)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setAperto({ id: r.id, orderId: r.order_id })}>{tr("Apri")}</Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {attivo.inAttesa.length > 20 && (
-              <div className="border-t border-slate-100 px-3 py-2 text-center">
-                <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setTutte((v) => !v)}>
-                  {tutte ? tr("Mostra solo le prime 20") : `${tr("Vedi tutte")} (${attivo.inAttesa.length})`}
-                </Button>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {aperto && (
-        <RendicontoGiornalieroEditor key={aperto.id} orderId={aperto.orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}
-          onClose={() => {
-            setAperto(null);
-            for (const k of ["appalto-rendiconto", "appalto-sal", "rendiconti-azienda"]) void qc.invalidateQueries({ queryKey: [k] });
-          }} />
-      )}
-
-      {attivo?.committenteId ? (() => {
-        const perCommessa = new Map<string, { id: string; nome: string; giornate: number; importo: number }>();
-        for (const r of attivo.inAttesa) {
-          const c = perCommessa.get(r.order_id) ?? { id: r.order_id, nome: [r.commessa_codice, r.commessa_nome].filter(Boolean).join(" · ") || r.order_id, giornate: 0, importo: 0 };
-          c.giornate += 1; c.importo += Number(r.totale) || 0;
-          perCommessa.set(r.order_id, c);
-        }
-        const commesse = [...perCommessa.values()].sort((a, b) => a.nome.localeCompare(b.nome));
-        const modoAttivo = modo ?? (commesse.length > 1 ? "commessa" : "unico");
-        const sceltaCommessa = commesse.find((c) => c.id === commessa) ?? commesse[0] ?? null;
-        return (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <p className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
-            <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">3</span>
-            {tr("Componi il rendiconto di {nome} e mandalo", { nome: attivo.nome })}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 px-3 pt-2 text-xs">
-            <div role="group" aria-label={tr("Come dividere il rendiconto")} className="flex gap-1 rounded-lg bg-slate-100 p-0.5">
-              {([["commessa", tr("Un rendiconto per commessa")], ["unico", tr("Uno unico per tutte le commesse")]] as const).map(([id, etichetta]) => (
-                <button key={id} type="button" aria-pressed={modoAttivo === id} onClick={() => setModo(id)}
-                  className={cn("rounded-md px-2.5 py-1", modoAttivo === id ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
-              ))}
-            </div>
-            {modoAttivo === "commessa" && commesse.length > 0 && (
-              <label className="flex min-w-0 items-center gap-2">
-                <span className="text-slate-500">{tr("Commessa")}</span>
-                <select className="h-8 min-w-0 max-w-[28rem] rounded-md border border-slate-200 bg-white px-2 text-xs" value={sceltaCommessa?.id ?? ""}
-                  onChange={(e) => setCommessa(e.target.value)}>
-                  {commesse.map((c) => <option key={c.id} value={c.id}>{c.nome} · {c.giornate} · {formatCurrency(c.importo)}</option>)}
-                </select>
-              </label>
-            )}
-          </div>
-          <p className="px-3 pt-2 text-xs text-slate-600">
-            {modoAttivo === "commessa"
-              ? tr("«Prepara» raccoglie le giornate della sola commessa scelta: ogni commessa ha il suo rendiconto, numerato, da mandare e fatturare. Fatta una, scegli la successiva.")
-              : tr("«Componi» raccoglie le giornate del periodo che scegli in un unico documento. Da lì lo mandi al committente e lo colleghi alla fattura.")}
-          </p>
-          <div className="p-2">
-            {modoAttivo === "commessa" && sceltaCommessa ? (
-              <SalAppalto
-                key={`${attivo.committenteId}-${sceltaCommessa.id}`}
-                committenteId={attivo.committenteId}
-                orderId={sceltaCommessa.id}
-                puoModificare={canEditOrders}
-                vedeImporti={canViewOrderAmounts}
-                senzaCornice
-              />
-            ) : (
-              <SalAppalto
-                key={attivo.committenteId}
-                committenteId={attivo.committenteId}
-                puoModificare={canEditOrders}
-                vedeImporti={canViewOrderAmounts}
-                senzaCornice
-              />
-            )}
-          </div>
-        </div>
-        );
-      })() : righe.length > 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-xs text-slate-500">
-          {tr("Scegli un committente qui sopra: vedrai le sue giornate in attesa e potrai comporre il rendiconto da fatturare.")}
-        </p>
-      ) : null}
+      <PannelloRendicontoPeriodo bersaglio={pannello} onClose={() => setPannello(null)} />
     </div>
   );
 }

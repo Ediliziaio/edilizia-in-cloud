@@ -75509,5 +75509,8 @@ const dizionario: Dizionario = {
   "{n} voci del kit non sono più nel listino e non entrano.": "{n} partidas del kit ya no están en la tarifa y no entran.",
   "Kit «{nome}»: {n} voci aggiunte al computo": "Kit «{nome}»: {n} partidas añadidas a la medición",
   "Tutti i preventivi": "Todos los presupuestos",
+  "Mostra anche gli altri {n} rendiconti di questo committente": "Mostrar también los otros {n} informes de este cliente",
+  "Mostra anche i {n} già fatturati": "Mostrar también los {n} ya facturados",
+  "Nessun rendiconto da lavorare: sono tutti fatturati.": "No hay informes pendientes: están todos facturados.",
 };
 export default dizionario;
