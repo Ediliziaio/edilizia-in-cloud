@@ -143,7 +143,7 @@ export function CrmSalesReportPanel({
   const { canViewMarketingContacts, canViewMarketingOpportunities, canViewPreventivi, canViewMargins, canViewOrders, canViewOrderAmounts } = usePermissions();
   const priorities = buildPriorityActions(report, ads.totals).filter(action=>canViewMargins || !action.title.includes("margini"));
   // anche il periodo di confronto può essere letto solo in parte: le variazioni ne risentono
-  const errors = [commercial.error, comparison.error ? `periodo di confronto — ${comparison.error}` : null, ads.error].filter(Boolean);
+  const errors = [commercial.error, comparison.error ? tr("Periodo di confronto — {errore}", { errore: comparison.error }) : null, ads.error].filter(Boolean);
 
   const trend = useMemo(
     () =>

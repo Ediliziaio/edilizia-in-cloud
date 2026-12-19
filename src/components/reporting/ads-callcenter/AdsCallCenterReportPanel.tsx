@@ -67,7 +67,7 @@ export function AdsCallCenterReportPanel({
           {!compact && (
             <>
               <MetricTile icon={PhoneCall} label={t("Tentativi / lead")} value={formatNumber(totals.attemptsPerLead)} loading={isLoading} />
-              <MetricTile icon={Timer} label={t("Durata media risposta")} value={totals.answeredDurationSamples ? formatMinutes(totals.avgAnsweredDurationMin) : "N/D"} loading={isLoading} />
+              <MetricTile icon={Timer} label={t("Durata media risposta")} value={totals.answeredDurationSamples ? formatMinutes(totals.avgAnsweredDurationMin) : "—"} loading={isLoading} />
               <MetricTile icon={Target} label={t("Appuntamenti")} value={String(totals.appointments)} loading={isLoading} />
               <MetricTile icon={Target} label={t("% App. su lead")} value={formatPct(totals.appointmentRatePct)} loading={isLoading} />
             </>

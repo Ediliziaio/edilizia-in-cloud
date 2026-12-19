@@ -59535,6 +59535,7 @@ const dizionario: Dizionario = {
   "Salute CRM": "Shëndeti i CRM-së",
   "{n} criticità da sistemare": "{n} probleme për t'u rregulluar",
   "Dati parziali: {errors}": "Të dhëna të pjesshme: {errors}",
+  "Periodo di confronto — {errore}": "Periudha e krahasimit — {errore}",
   "Vs periodo precedente": "Ndaj periudhës së mëparshme",
   "Confronto periodo": "Krahasim periudhe",
   "Vs stesso periodo dell'anno scorso.": "Ndaj të njëjtës periudhë të vitit të kaluar.",

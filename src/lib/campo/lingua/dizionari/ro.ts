@@ -59535,6 +59535,7 @@ const dizionario: Dizionario = {
   "Salute CRM": "Sănătatea CRM",
   "{n} criticità da sistemare": "{n} probleme de rezolvat",
   "Dati parziali: {errors}": "Date parțiale: {errors}",
+  "Periodo di confronto — {errore}": "Perioada de comparație — {errore}",
   "Vs periodo precedente": "Față de perioada precedentă",
   "Confronto periodo": "Comparație perioadă",
   "Vs stesso periodo dell'anno scorso.": "Față de aceeași perioadă din anul trecut.",

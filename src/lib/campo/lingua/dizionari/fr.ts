@@ -59440,6 +59440,7 @@ const dizionario: Dizionario = {
   "Salute CRM": "Santé du CRM",
   "{n} criticità da sistemare": "{n} points à corriger",
   "Dati parziali: {errors}": "Données partielles : {errors}",
+  "Periodo di confronto — {errore}": "Période de comparaison — {errore}",
   "Vs periodo precedente": "Vs période précédente",
   "Confronto periodo": "Comparaison de période",
   "Vs stesso periodo dell'anno scorso.": "Vs même période de l’année dernière.",
