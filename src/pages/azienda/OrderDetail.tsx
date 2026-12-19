@@ -1690,7 +1690,7 @@ function OrderDetailInner() {
 
       {/* Da telefono niente px-3: <main> ha già il suo margine (prima i riquadri
           stavano a 24px dal bordo dello schermo). */}
-      <div className="px-0 py-2 sm:px-6 sm:py-6 space-y-3 sm:space-y-6">
+      <div className="px-0 py-2 sm:px-6 sm:py-3 space-y-3 sm:space-y-4">
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}
