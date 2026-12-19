@@ -131,3 +131,11 @@ it("porta al controllo preciso, mantiene la quota mentre si cerca e rifiuta inpu
   expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-3");
   expect(salva).not.toHaveBeenCalled();
 });
+
+it("una nota rapida riempie la nota del controllo con un tocco", () => {
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoDaVerificare()} onAggiorna={vi.fn()} /></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText("Controllo selezionato"), { target: { value: "lettura-3" } });
+  const verso = within(screen.getByRole("region", { name: "Verso portafinestra non riconosciuto" }));
+  fireEvent.click(verso.getByRole("button", { name: "Misurato in cantiere" }));
+  expect(verso.getByRole("textbox")).toHaveValue("Misurato in cantiere");
+});
