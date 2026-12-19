@@ -200,3 +200,19 @@ describe("rilievo di un bagno: doccia e vasca accostate", () => {
     expect(PROMPT_SCHIZZO).toMatch(/non fondere doccia e vasca/);
   });
 });
+
+describe("rilievo di un bagno: il divisorio nei prospetti", () => {
+  it("divisorio e gradino esistenti compaiono nel prospetto della parete che toccano, senza diventare lavoro del muratore", async () => {
+    const { prospettiDelLocale } = await import("@/lib/planimetrie/prospettoInterno");
+    const { schedeMestiere } = await import("@/lib/planimetrie/schedeMestiere");
+    const r = costruita(bagno({
+      elementi: [{ tipo: "doccia", riquadro: [0, 0, 0.8, 1], lato_muro: "alto" }],
+      muretti: [{ da: [0.84, 0], a: [0.84, 1.035], spessore_m: 0.08, altezza_m: null, nota: "divisorio" },
+        { da: [0, 1.2], a: [0.54, 1.2], spessore_m: 0.33, altezza_m: 0.17, nota: "gradino" }],
+    }));
+    const fatto = r.planimetria.livelli[0].fatto;
+    const muretti = prospettiDelLocale(fatto.locali[0], fatto).flatMap(p => p.muretti.map(m => m.altezza));
+    expect(muretti.sort((a, b) => a - b)).toEqual([17, 270]);
+    expect(JSON.stringify(schedeMestiere(fatto.locali[0], fatto).voci)).not.toMatch(/da costruire/i);
+  });
+});

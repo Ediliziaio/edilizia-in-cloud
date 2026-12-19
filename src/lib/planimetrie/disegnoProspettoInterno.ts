@@ -218,7 +218,7 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
   const cMur = COLORI_MESTIERE.muratore, etichette: Array<{ u: number; z: number; r: number; testo: string; colore: string }> = [];
   const richiami: Array<{ testo: string; u: number; z: number; colore: string }> = [];
   for (const mu of p.muretti) {
-    const demolire = mu.stato === "da_demolire", colore = ha("muratore") ? (demolire ? "#ca8a04" : cMur) : GRIGIO;
+    const demolire = mu.stato === "da_demolire", colore = ha("muratore") && mu.stato !== "esistente" ? (demolire ? "#ca8a04" : cMur) : GRIGIO;
     segni.push({ t: "rett", u1: mu.u1, u2: mu.u2, z1: 0, z2: mu.altezza, riempi: colore, opacita: 0.1, bordo: { colore, spessore: 0.4, ...(demolire ? { tratteggio: true } : {}) }, rif: mu.id },
       ...campitura(mu.u1, mu.u2, 0, mu.altezza, 7, { colore, spessore: 0.15 }));
     const n = numero("muratore", mu.id);
@@ -290,7 +290,7 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
   if (generale) for (const e of p.elementi) { if (!e.diProfilo) tacche.push({ t: e.u1, stimata: e.posizioneStimata }, { t: e.u2, stimata: e.posizioneStimata }); }
   if (ha("idraulico") || ha("elettricista")) { for (const pt of puntiVisti) tacche.push({ t: pt.u, stimata: pt.uStimata }); coloreCatena = COLORI_MESTIERE[ha("idraulico") ? "idraulico" : "elettricista"]; }
   if (ha("montatori")) { for (const e of p.elementi) if (!e.diProfilo) tacche.push({ t: e.u, stimata: e.posizioneStimata }); coloreCatena = cMon; }
-  if (ha("muratore")) { for (const mu of p.muretti) tacche.push({ t: mu.u1 }, { t: mu.u2 }); for (const e of p.elementi) if (e.tipo === "nicchia_doccia") tacche.push({ t: e.u1 }, { t: e.u2 }); coloreCatena = cMur; }
+  if (ha("muratore")) { for (const mu of p.muretti) if (mu.stato !== "esistente") tacche.push({ t: mu.u1 }, { t: mu.u2 }); for (const e of p.elementi) if (e.tipo === "nicchia_doccia") tacche.push({ t: e.u1 }, { t: e.u2 }); coloreCatena = cMur; }
   if (ha("piastrellista")) { for (const r of p.rivestimento) tacche.push({ t: r.u1 }, { t: r.u2 }); coloreCatena = cPias; }
   const z1 = -S - 2.2 * m;
   const prima = catenaQuote([0, z1], [1, 0], [0, -1], tacche, m, coloreCatena);
@@ -328,7 +328,7 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
   }
   for (const pt of puntiVisti) if (!generale) livelli.push({ z: pt.z, stimata: pt.zStimata, colore: COLORI_MESTIERE[mestiereDelPunto(pt.tipo)] });
   if (ha("montatori")) for (const e of p.elementi) if (!e.diProfilo) { if (e.z1 > 0.5) livelli.push({ z: e.z1, stimata: e.quotaStimata, colore: cMon }); livelli.push({ z: e.z2, stimata: e.quotaStimata, colore: cMon }); }
-  if (ha("muratore")) { for (const mu of p.muretti) livelli.push({ z: mu.altezza, colore: cMur }); for (const e of p.elementi) if (e.tipo === "nicchia_doccia") livelli.push({ z: e.z1, stimata: e.quotaStimata, colore: cMur }, { z: e.z2, stimata: e.quotaStimata, colore: cMur }); for (const ap of p.aperture) if (ap.stato === "nuovo") livelli.push({ z: ap.z1, colore: cMur }, { z: ap.z2, colore: cMur }); }
+  if (ha("muratore")) { for (const mu of p.muretti) if (mu.stato !== "esistente") livelli.push({ z: mu.altezza, colore: cMur }); for (const e of p.elementi) if (e.tipo === "nicchia_doccia") livelli.push({ z: e.z1, stimata: e.quotaStimata, colore: cMur }, { z: e.z2, stimata: e.quotaStimata, colore: cMur }); for (const ap of p.aperture) if (ap.stato === "nuovo") livelli.push({ z: ap.z1, colore: cMur }, { z: ap.z2, colore: cMur }); }
   if (ha("piastrellista")) for (const r of p.rivestimento) { if (r.z1 > 0) livelli.push({ z: r.z1, colore: cPias }); livelli.push({ z: r.z2, colore: cPias }); }
   const uAsta = L + S + 1.6 * m, asta = astaQuote(uAsta, livelli.filter(l => l.z > 0.4), m);
   segni.push(...asta.segni);

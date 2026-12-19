@@ -106,6 +106,7 @@ export function schedeMestiere(locale: Locale, stato: StatoPianta, opzioni: Opzi
         e.quotaStimata || e.posizioneStimata, { genere: "elemento", id: e.id });
     }
     for (const m of p.muretti) {
+      if (m.stato === "esistente") continue; // c'è già: lo disegna il prospetto, al muratore non chiede lavoro
       const cosa = m.stato === "da_demolire" ? "Da demolire" : m.altezza < p.parete.altezza - 1 ? "Muretto da costruire" : "Parete da costruire";
       aggiungi("muratore", lett, `${cosa}: ${m.u2 - m.u1 > m.spessore + 2 ? `lungo ${cm(m.lunghezza)}` : `in testa, lungo ${cm(m.lunghezza)}`}, H ${cm(m.altezza)}, spessore ${cm(m.spessore)}, a ${daSpigolo(m.u1, L)}`, false, { genere: "muro", id: m.id });
     }

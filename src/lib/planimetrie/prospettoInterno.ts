@@ -444,14 +444,16 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
     // Muretti e contropareti nuovi (o da demolire) che toccano la parete senza farne parte.
     const muretti: MurettoInParete[] = [];
     for (const m of stato.muri) {
-      if (m.stato === "esistente" || parete.muriId.includes(m.id)) continue;
+      if (parete.muriId.includes(m.id)) continue;
+      // Esistenti solo se stanno dentro la stanza (il divisorio della doccia, un gradino): il perimetro no.
+      if (m.stato === "esistente" && !puntoNelPoligono({ x: (m.p1.x + m.p2.x) / 2, y: (m.p1.y + m.p2.y) / 2 }, locale.contorno)) continue;
       const lm = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y);
       if (lm < 1) continue;
       const n = { x: -(m.p2.y - m.p1.y) / lm * m.spessore / 2, y: (m.p2.x - m.p1.x) / lm * m.spessore / 2 };
       const c = [{ x: m.p1.x + n.x, y: m.p1.y + n.y }, { x: m.p1.x - n.x, y: m.p1.y - n.y }, { x: m.p2.x + n.x, y: m.p2.y + n.y }, { x: m.p2.x - n.x, y: m.p2.y - n.y }].map(q => rispettoAllaParete(parete, q));
       const d1 = Math.min(...c.map(q => q.d)), u1 = Math.max(0, Math.min(...c.map(q => q.u))), u2 = Math.min(L, Math.max(...c.map(q => q.u)));
       const centro = { x: (m.p1.x + m.p2.x) / 2, y: (m.p1.y + m.p2.y) / 2 };
-      if (d1 > 5 || d1 < -5 || u2 - u1 < 2 || !(puntoNelPoligono(centro, locale.contorno) || distanzaPuntoSegmento(centro, parete.a, parete.b) <= m.spessore)) continue;
+      if (d1 > 5 || d1 < -(m.spessore / 2 + 30) || u2 - u1 < 2 || !(puntoNelPoligono(centro, locale.contorno) || distanzaPuntoSegmento(centro, parete.a, parete.b) <= m.spessore)) continue;
       muretti.push({ id: m.id, u1: r1(u1), u2: r1(u2), altezza: Math.min(m.altezza, parete.altezza), spessore: m.spessore, lunghezza: r1(lm), stato: m.stato });
     }
 
