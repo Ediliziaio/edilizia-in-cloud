@@ -30,6 +30,17 @@ const foglio = () => leggiLetturaProspetto({
 
 describe("dal prospetto letto in foto alla pianta", () => {
   const { locale, stato } = bagnoRettangolare();
+
+  it("rileggere una lettura già normalizzata non cambia niente (il server normalizza, il browser rilegge)", () => {
+    // 19/12/2026, prova dal vivo: alla seconda passata ogni misura scritta diventava «stimata», tutto con la
+    // tilde, e sparivano gli avvisi su larghezza (232,5 contro 194,5) e piastrelle (H 225).
+    const una = foglio();
+    const due = leggiLetturaProspetto(JSON.parse(JSON.stringify(una)));
+    expect(due).toEqual(una);
+    expect(due.parete.origine).toEqual({ larghezza: "da_documento", altezza: "stimata", rivestimento: "da_documento" });
+    expect(due.punti.find(p => p.nota === "H110")?.origine).toEqual({ x: "da_documento", quota: "da_documento" });
+    expect(proposteDaProspetto(due, pareti.find(p => p.lunghezza < 200)!, locale.id).scartoLarghezzaCm).not.toBeNull();
+  });
   const pareti = paretiDelLocale(locale, stato);
   const lunga = pareti.find(p => Math.abs(p.lunghezza - 232) < 0.5)!;
 

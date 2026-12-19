@@ -90,8 +90,12 @@ function cm(v: unknown): number | null {
   return Number.isFinite(n) && n >= 0 && n <= 2000 ? Math.round(n * 10) / 10 : null;
 }
 
-/** Vera solo se il modello ha detto che la misura è scritta E la misura c'è. */
-const origine = (letta: unknown, valore: number | null): OrigineLettura => (letta === true && valore !== null ? "da_documento" : "stimata");
+/**
+ * Vera solo se il modello ha detto che la misura è scritta E la misura c'è. Accetta anche una lettura già
+ * normalizzata («da_documento»): il server normalizza e il browser rilegge la stessa lettura. Fino al 19/12/2026
+ * la seconda passata trasformava ogni misura scritta in «stimata» e il foglio arrivava tutto con la tilde.
+ */
+const origine = (letta: unknown, valore: number | null): OrigineLettura => ((letta === true || letta === "da_documento") && valore !== null ? "da_documento" : "stimata");
 
 const SINONIMI_ELEMENTO: Array<[RegExp, TipoElementoProspetto]> = [
   [/specchi/i, "specchio"],
@@ -139,7 +143,7 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
   const larghezza = cm(p.larghezza_cm);
   const altezza = cm(p.altezza_cm);
   const rivestimento = cm(p.altezza_rivestimento_cm);
-  const lette = oggetto(p.misure_lette) ?? {};
+  const lette = oggetto(p.misure_lette) ?? oggetto(p.origine) ?? {};
   const avvisi: string[] = Array.isArray(o.avvisi)
     ? [...new Set(o.avvisi.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim().slice(0, 400)))].slice(0, 30) : [];
   const lato = (v: unknown): "sinistra" | "destra" => (v === "destra" ? "destra" : "sinistra");
@@ -154,7 +158,7 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
     const distanza = cm(r.distanza_cm ?? r.x_cm);
     const x = daSinistra(distanza, spigolo, larghezza, w ?? 0);
     const y = cm(r.quota_base_cm ?? r.y_cm);
-    const l = oggetto(r.misure_lette) ?? {};
+    const l = oggetto(r.misure_lette) ?? oggetto(r.origine) ?? {};
     if (x === null && y === null && w === null && h === null) continue;
     elementi.push({
       tipo: tipoElemento(r.tipo), etichetta: testo(r.etichetta),
@@ -177,13 +181,13 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
     const distanza = cm(r.distanza_cm);
     const quota = cm(r.quota_cm);
     if (distanza === null && quota === null) continue;
-    const l = oggetto(r.misure_lette) ?? {};
+    const l = oggetto(r.misure_lette) ?? oggetto(r.origine) ?? {};
     const x = daSinistra(distanza, spigolo, larghezza);
     punti.push({
       tipo, serve: testo(r.serve, 40), da_spigolo: spigolo, distanza_cm: distanza, x_cm: x, quota_cm: quota,
       interasse_cm: cm(r.interasse_cm),
       origine: {
-        x: spigolo === "destra" && origine(lette.larghezza, larghezza) === "stimata" ? "stimata" : origine(l.distanza, x),
+        x: spigolo === "destra" && origine(lette.larghezza, larghezza) === "stimata" ? "stimata" : origine(l.distanza ?? l.x, x),
         quota: origine(l.quota, quota),
       },
       nota: testo(r.nota),
@@ -217,7 +221,7 @@ export function leggiLetturaProspetto(grezzo: unknown): LetturaProspetto {
       larghezza_cm: larghezza, altezza_cm: altezza, altezza_rivestimento_cm: rivestimento,
       origine: { larghezza: origine(lette.larghezza, larghezza), altezza: origine(lette.altezza, altezza), rivestimento: origine(lette.altezza_rivestimento ?? lette.rivestimento, rivestimento) },
     },
-    elementi, punti, avvisi: avvisi.slice(0, 40), dubbi,
+    elementi, punti, avvisi: [...new Set(avvisi)].slice(0, 40), dubbi,
   };
 }
 
