@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261219-reso-materiale-fornitore-qa",
+    "slug": "reso-materiale-fornitore-commessa-gestionale-edile",
+    "title": "Reso parziale al fornitore: cosa controllare nel gestionale edile",
+    "excerpt": "Sei pezzi partono dal cantiere, quattro sono accettati. Prova come il gestionale separa quantità, credito del fornitore e costo della commessa.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "reso materiale fornitore",
+      "gestionale edile",
+      "gestione commesse edili",
+      "controllo costi di cantiere"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/reso-materiale-fornitore-commessa-gestionale-edile.jpg",
+    "publishedAt": "2026-12-19",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261218-rapportino-offline-qa",
     "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
     "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
