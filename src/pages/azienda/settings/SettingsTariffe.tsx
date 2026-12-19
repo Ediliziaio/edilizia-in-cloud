@@ -546,7 +546,10 @@ export function TariffaDialog({
   const guadagnoUnit = pvNum - cpNum;
   const ricaricoDiFatto = costoNoto ? ricaricoDaPrezzo(pvNum, cpNum) : null;
   const semMargine = margineSemaforo(costoNoto && pvNum > 0 ? marginePerc : null, sogliaMinima);
-  const prezzoMinimo = costoNoto ? prezzoMinimoPerMargine(cpNum, sogliaMinima) : null;
+  // Per eccesso, per restare sopra la soglia: al centesimo da 1 € in su; sotto, a quattro decimali (0,0125 €/kg).
+  const prezzoMinimoEsatto = costoNoto ? prezzoMinimoPerMargine(cpNum, sogliaMinima) : null;
+  const passoMinimo = prezzoMinimoEsatto != null && prezzoMinimoEsatto >= 1 ? 100 : 10_000;
+  const prezzoMinimo = prezzoMinimoEsatto != null && Number.isFinite(prezzoMinimoEsatto) ? Math.ceil(prezzoMinimoEsatto * passoMinimo - 1e-6) / passoMinimo : prezzoMinimoEsatto;
   const ricaricoMinimo = ricaricoDaMargine(sogliaMinima);
   const importiInvariati = !!editing && pvNum === (editing.prezzo_vendita ?? 0) && ciNum === (costoTariffa(editing) ?? 0)
     && prezzoModo === (editing.prezzo_modo === "dal_costo" ? "dal_costo" : "libero");
