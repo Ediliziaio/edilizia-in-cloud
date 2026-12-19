@@ -1,3 +1,4 @@
+import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -297,11 +298,7 @@ async function fetchGovernanceUsers(
       .select("id, is_blocked")
       .in("id", userIds)
       .limit(3000), "Stato blocco utenti"),
-    readOptionalRows<GovernanceRoleRow>(supabase
-      .from("user_roles")
-      .select("user_id, role")
-      .in("user_id", userIds)
-      .limit(6000), "Ruoli utente"),
+    readOptionalRows<GovernanceRoleRow>(ruoliPerProfili(userIds).then(data => ({ data, error: null as null })), "Ruoli utente"),
     readOptionalRows<GovernanceSessionRow>(supabase
       .from("user_sessions")
       .select("user_id, last_active_at")

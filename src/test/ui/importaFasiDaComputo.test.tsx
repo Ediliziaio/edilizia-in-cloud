@@ -20,12 +20,13 @@ vi.mock("@/lib/computo/cloudComputo", () => ({
   ] } }),
 }));
 
-import { DocumentiDelGestionale, importaFasiNelDatabase } from "@/components/orders/ImportaFasiDaComputo";
+import { DocumentiDelGestionale } from "@/components/computo/DocumentiDelGestionale";
+import { importaFasiNelDatabase } from "@/components/orders/ImportaFasiDaComputo";
 import { filtraDocumenti, vociDaPreventivo, type DocumentoGestionale } from "@/lib/orders/fasiDaComputo";
 
 function catena(risultato: unknown) {
   const c: Record<string, unknown> = {};
-  for (const k of ["select", "eq", "is", "order", "limit"]) c[k] = () => c;
+  for (const k of ["select", "eq", "is", "order", "limit", "range"]) c[k] = () => c;
   c.then = (ok: (v: unknown) => unknown) => Promise.resolve(risultato).then(ok);
   return c;
 }
@@ -126,4 +127,22 @@ describe("Dove si trova", () => {
     expect(f).toContain("onScelto={carica}");
     expect(f).toContain('fonte?.tipo === "preventivo"');
   });
+});
+
+it("trova un preventivo oltre il limite storico e riparte dalla prima pagina dopo un filtro",async()=>{
+  const righe=Array.from({length:425},(_,i)=>({id:String(i),title:"Lotto "+i,updated_at:i===424?"2022-01-02":"2026-12-01",quote_number:"P-"+i}));
+  m.from.mockImplementation(()=>{
+    const c=catena({data:[]});
+    c.range=(da:number,a:number)=>Promise.resolve({data:righe.slice(da,a+1),error:null});
+    return c;
+  });
+  apri();
+  fireEvent.click(await screen.findByRole("button",{name:"Successiva"}));
+  expect(screen.getByText("2 / 22")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Anno di aggiornamento"),{target:{value:"2022"}});
+  expect(screen.getByText("Lotto 424")).toBeVisible();
+  fireEvent.click(screen.getByText("Azzera filtri"));
+  expect(screen.getByText("1 / 22")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Cerca un computo o un preventivo"),{target:{value:"P-424"}});
+  expect(screen.getByText("Lotto 424")).toBeVisible();
 });

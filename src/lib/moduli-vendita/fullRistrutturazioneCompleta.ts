@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const ristrutturazioneCompletaContent: TetEditorialContent = {
-  title: "La tua casa, ripensata.\nUn progetto leggibile.",
+  title: "Ristrutturazione\ndella tua casa",
   subtitle: "Ambienti, impianti e finiture: tutte le scelte e le lavorazioni della tua proposta, in ordine.",
   eyebrow: "RISTRUTTURAZIONE COMPLETA", cover: "/module-art/ristrutturazioni.jpg",
   journeyPhoto: "/pdf-stock/ristrutturazione/risultato.jpg", closingPhoto: null,
@@ -31,7 +31,7 @@ export const ristrutturazioneCompletaContent: TetEditorialContent = {
     ["04 · Consegna", "Riscontri previsti, documentazione e attività residue concordate."],
   ],
   guarantees: [
-    ["Ambito riconoscibile", "Il riepilogo distingue le opere comprese dalle parti conservate o escluse."],
+    ["Zone interessate", "Il riepilogo distingue le opere comprese dalle parti conservate o escluse."],
     ["Forniture definite", "Materiali e componenti sono identificati secondo la configurazione confermata."],
     ["Condizioni esplicite", "Garanzie e assistenza sono quelle dei documenti applicabili, senza durate aggiuntive presunte."],
     ["Documenti pertinenti", "La consegna comprende i documenti previsti per le lavorazioni realmente eseguite."],
@@ -53,7 +53,7 @@ export const ristrutturazioneCompletaContent: TetEditorialContent = {
     ["L'offerta comprende un incentivo fiscale?", "Il modello non presume detrazioni o requisiti del cliente. Eventuali benefici devono essere verificati per lo specifico intervento prima di inserirli nella proposta."],
   ],
   blocks: {
-    comeFunziona: { title: "Un insieme di lavori. *Una sequenza chiara*.", intro: "La ristrutturazione coordina ambiti diversi. Il computo e le scelte confermate definiscono cosa viene realizzato; le immagini non aggiungono forniture.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
+    comeFunziona: { title: "Un insieme di lavori. *Una sequenza chiara*.", intro: "Prova a seguire una stanza dall’inizio alla fine. Dopo le rimozioni, verifica quali impianti, rivestimenti e finiture sono previsti e quali materiali restano da scegliere.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
       ["Ambienti", "Perimetro delle stanze e delle superfici interessate dalle opere."],
       ["Opere", "Rimozioni, costruzioni e preparazioni descritte nella proposta."],
       ["Impianti", "Configurazioni e lavorazioni previste, con gli incarichi applicabili."],

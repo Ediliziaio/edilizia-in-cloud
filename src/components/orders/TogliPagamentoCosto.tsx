@@ -61,10 +61,10 @@ export function TogliPagamentoCosto({ pagamentoId, versione, importo, data }: {
   });
 
   return <>
-    <Button size="sm" variant="ghost" className="h-auto px-1.5 py-1 text-xs text-muted-foreground hover:text-destructive"
+    <Button size="sm" variant="ghost" className="h-auto min-h-9 whitespace-nowrap px-1.5 py-1 text-xs text-muted-foreground hover:text-destructive"
       onClick={() => setConferma(true)}>
       <Undo2 className="h-3.5 w-3.5 sm:mr-1" aria-hidden="true" />
-      <span className="sr-only sm:not-sr-only">{t("Togli")}</span>
+      <span>{t("Togli")}</span>
     </Button>
     <AlertDialog open={conferma} onOpenChange={setConferma}>
       <AlertDialogContent>

@@ -29,7 +29,7 @@ import type {
  * IMPORTANT: filtra `deleted_at IS NULL` per escludere gli elementi nel
  * cestino (soft-delete). Per la lista cestino usare `useFamiliesCestino`.
  */
-export function useFamilies(options?: { includeInactive?: boolean }) {
+export function useFamilies(options?: { includeInactive?: boolean; conSchede?: boolean }) {
   // Di default carica solo gli articoli attivi: è la fonte del preventivatore/
   // QuoteBuilder, che NON deve mai vedere articoli disattivati. La pagina di
   // gestione Listino passa includeInactive per poterli vedere/riattivare e usa
@@ -84,7 +84,27 @@ export function useFamilies(options?: { includeInactive?: boolean }) {
     gcTime: 15 * 60 * 1000,
   });
 
+  // Separata dal catalogo: un errore nei documenti non blocca la vendita.
+  const schede = useQuery({
+    queryKey: ["listino-schede-famiglie", companyId],
+    enabled: !!companyId && !!options?.conSchede,
+    queryFn: async ({ signal }) => {
+      const file = await loadCatalogPages<{id: string; family_id: string}>(async (from, to) => {
+        const { data, error } = await supabase.from("article_family_documents" as never)
+          .select("id,family_id").eq("company_id", companyId!)
+          .eq("tipo", "scheda_tecnica").is("axis_value_id", null)
+          .not("url", "is", null).neq("url", "")
+          .order("id").range(from, to).abortSignal(signal);
+        return { data: data as unknown as {id: string; family_id: string}[] | null, error };
+      });
+      const conteggi: Record<string, number> = {};
+      for (const { family_id } of file) conteggi[family_id] = (conteggi[family_id] ?? 0) + 1;
+      return conteggi;
+    },
+  });
+
   return {
+    schede,
     families: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,

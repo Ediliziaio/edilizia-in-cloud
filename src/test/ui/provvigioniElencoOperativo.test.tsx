@@ -48,6 +48,16 @@ describe("Elenco operativo provvigioni", () => {
     expect(within(row).getByText("15/02/2020")).toBeVisible();
     expect(screen.getByRole("columnheader", { name: "Pagamento previsto" })).toBeVisible();
   });
+  it("ordina col clic sulla testa e le colonne si scelgono", () => {
+    mount();
+    const tabella = screen.getByRole("columnheader", { name: "Netto" }).closest("table")!;
+    const nomi = () => within(tabella).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("button")[0].textContent);
+    fireEvent.click(within(tabella).getByRole("button", { name: "Venditore / beneficiario" }));
+    expect(nomi()).toEqual(["Anna Verdi", "Mario Rossi"]);
+    fireEvent.click(within(tabella).getByRole("button", { name: "Venditore / beneficiario" }));
+    expect(nomi()).toEqual(["Mario Rossi", "Anna Verdi"]);
+    expect(screen.getByRole("button", { name: /Colonne/ })).toBeInTheDocument();
+  });
   it("apre un popup con calcolo, date e collegamento alla commessa", () => {
     mount(); fireEvent.click(screen.getByRole("button", { name: "Mario Rossi" }));
     const dialog = screen.getByRole("dialog", { name: "Dettaglio compenso" });
@@ -112,4 +122,9 @@ describe("Elenco operativo provvigioni", () => {
     state.error = true; mount();
     expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Gli importi potrebbero essere incompleti"))).toBe(true);
   });
+});
+
+it("il reimport diretto mantiene il componente OrderCommissionsOverview", async () => {
+  const modulo = await import("@/components/orders/OrderCommissionsOverview");
+  expect(modulo.default).toBe(OrderCommissionsOverview);
 });

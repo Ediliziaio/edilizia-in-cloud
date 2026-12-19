@@ -18,6 +18,19 @@ import { incassiScaduti } from "../../../src/lib/finance/incassiScaduti.ts";
 // deno-lint-ignore no-explicit-any
 type Supa = any;
 
+/**
+ * Il cliente di una voce (07/12/2026): le fatture dello scadenzario arrivano senza controparte,
+ * e Silvio scriveva «Cliente» al posto del nome. Si prende dall'etichetta della commessa
+ * («CODICE · Cliente»); se manca anche quella, si dice che manca invece di inventare un nome.
+ */
+export function clienteDellaVoce(counterparty: string | null | undefined, orderLabel: string | null | undefined): string {
+  const diretto = (counterparty ?? "").trim();
+  if (diretto) return diretto;
+  const parti = (orderLabel ?? "").split(" · ");
+  const dallaCommessa = parti.length > 1 ? parti.slice(1).join(" · ").trim() : "";
+  return dallaCommessa || "cliente non indicato";
+}
+
 const giorniFra = (da: string, a: string) =>
   Math.round((new Date(`${a}T12:00:00`).getTime() - new Date(`${da}T12:00:00`).getTime()) / 86_400_000);
 
@@ -47,7 +60,7 @@ export async function scadutoPrevisionale(supabase: Supa, companyId: string, ogg
     priorita: i < 3 ? "alta" : i < 6 ? "media" : "bassa",
     priority_score: Math.round(x.punteggio * 100) / 100,
     commessa: x.m.orderLabel ?? null,
-    cliente: x.m.counterparty || "Cliente",
+    cliente: clienteDellaVoce(x.m.counterparty, x.m.orderLabel),
     rata: x.m.description,
     fonte: x.m.source,
     importo_eur: x.euro,

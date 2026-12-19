@@ -18,7 +18,7 @@ import { useNavigate } from "react-router-dom";
 import { Bot, Check, Copy, Info, KeyRound, Loader2, RefreshCw, ShieldCheck, Sparkles, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { useApiKeys, useCreateApiKey } from "@/hooks/useApiKeys";
+import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "@/hooks/useApiKeys";
 import { useOAuthGrants, useRevokeOAuthGrant, type OAuthGrant } from "@/hooks/useOAuthGrants";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,6 +31,7 @@ import {
   PASSI_CHATGPT,
   PASSI_CLAUDE_CONNETTORE,
   assistenteDelClient,
+  chiaveAssistenteAttiva,
   comandoClaudeCode,
   configClaudeDesktop,
   scopePerLivello,
@@ -96,12 +97,21 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
   const { companyId, puoGestire } = useGestioneAzienda();
   const { data: tutti = [] } = useOAuthGrants(companyId);
   const revoca = useRevokeOAuthGrant(companyId);
+  // Le chiavi di Claude Code e Desktop contano nello stato della card: si devono
+  // poter revocare da qui, non solo da Impostazioni → API (prima la card restava
+  // «da sistemare» per una chiave mai usata e il popup non offriva come toglierla).
+  const { data: chiavi = [] } = useApiKeys(assistente === "claude" ? companyId : undefined);
+  const revocaChiave = useRevokeApiKey(companyId);
+  const chiaviAttive = useMemo(
+    () => (assistente === "claude" ? chiavi.filter((k) => chiaveAssistenteAttiva(k)) : []),
+    [chiavi, assistente],
+  );
   const collegati = useMemo(
     () => tutti.filter((g) => assistenteDelClient(g.client_name) === assistente
       || (assistente === "claude" && assistenteDelClient(g.client_name) === null)),
     [tutti, assistente],
   );
-  if (collegati.length === 0) return null;
+  if (collegati.length === 0 && chiaviAttive.length === 0) return null;
 
   const nomeDiRiserva = assistente === "chatgpt" ? "ChatGPT" : t("Assistente AI");
   const revocaCollegamento = async (g: OAuthGrant) => {
@@ -116,18 +126,29 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
       });
     }
   };
+  const revocaLaChiave = async (id: string, nome: string) => {
+    if (!puoGestire) return;
+    try {
+      await revocaChiave.mutateAsync(id);
+      toast.success(t("Chiave revocata: {nome}", { nome }));
+    } catch (e) {
+      toast.error(t("Revoca non riuscita"), {
+        description: e instanceof Error ? e.message : t("Riprova tra qualche secondo."),
+      });
+    }
+  };
 
   return (
     <div className="rounded-xl border p-2">
-      <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Consensi configurati")} {assistente === "claude" ? t("(Claude e altri client MCP)") : t("(ChatGPT)")} · {collegati.length}</p>
+      <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Collegamenti attivi")} {assistente === "claude" ? t("(Claude e altri client MCP)") : t("(ChatGPT)")} · {collegati.length + chiaviAttive.length}</p>
       <ul className="space-y-1">
         {collegati.map((g) => (
           <li key={g.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5">
             <Sparkles className="h-4 w-4 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{g.client_name ?? nomeDiRiserva}</span>
+              <span className="block truncate text-sm font-medium">{g.client_name ?? nomeDiRiserva} · {g.intestatario}</span>
               <span className="block text-[11px] text-muted-foreground">
-                {g.livello === "operativo" ? t("Operativo") : t("Consulente")}
+                {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")}
                 {g.invii ? ` ${t("· invii")}` : ""}
                 {g.last_used_at ? ` ${t("· usato il {valore}", { valore: new Date(g.last_used_at).toLocaleDateString(intlCampo()) })}` : ` ${t("· mai usato")}`}
               </span>
@@ -140,6 +161,31 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
                 className="tap-compact h-8 shrink-0 gap-1 text-destructive hover:text-destructive"
                 onClick={() => revocaCollegamento(g)}
                 disabled={revoca.isPending}
+              >
+                <Unlink className="h-3.5 w-3.5" /> {t("Revoca")}
+              </Button>
+            )}
+          </li>
+        ))}
+        {chiaviAttive.map((k) => (
+          <li key={k.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5">
+            <KeyRound className="h-4 w-4 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{k.name} · {t("chiave per Claude Code e Desktop")}</span>
+              <span className="block text-[11px] text-muted-foreground">
+                {k.last_used_at
+                  ? t("usata il {valore}", { valore: new Date(k.last_used_at).toLocaleDateString(intlCampo()) })
+                  : t("mai usata: se non ti serve, revocala")}
+              </span>
+            </span>
+            {puoGestire && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="tap-compact h-8 shrink-0 gap-1 text-destructive hover:text-destructive"
+                onClick={() => revocaLaChiave(k.id, k.name)}
+                disabled={revocaChiave.isPending}
               >
                 <Unlink className="h-3.5 w-3.5" /> {t("Revoca")}
               </Button>
@@ -361,7 +407,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
                   {l.id === "operativo" ? <Sparkles className="h-4 w-4 text-primary" /> : <Bot className="h-4 w-4 text-primary" />}
                   <span className="text-sm font-semibold">{l.titolo}</span>
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">{l.descrizione}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t(l.descrizione)}</p>
                 <ul className="mt-2 space-y-0.5">
                   {l.esempi.map((e) => (
                     <li key={e} className="text-[11px] text-muted-foreground">« {e} »</li>

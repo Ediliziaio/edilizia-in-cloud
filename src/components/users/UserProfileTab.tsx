@@ -37,6 +37,7 @@ interface UserProfileTabProps {
     email: string;
     phone: string | null;
   };
+  telefonoHr?: string | null;
   role?: EffectiveRole;
   isBlocked?: boolean;
   onSave: (data: { first_name: string; last_name: string; email: string; phone: string | null }) => void;
@@ -47,7 +48,7 @@ interface UserProfileTabProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function UserProfileTab({ user, role, isBlocked, onSave, isLoading, readOnly = false, onDirtyChange }: UserProfileTabProps) {
+export function UserProfileTab({ user, telefonoHr, role, isBlocked, onSave, isLoading, readOnly = false, onDirtyChange }: UserProfileTabProps) {
   const t = useT();
   const [firstName, setFirstName] = useState(user.first_name);
   const [lastName, setLastName] = useState(user.last_name);
@@ -231,6 +232,12 @@ export function UserProfileTab({ user, role, isBlocked, onSave, isLoading, readO
                 id="phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)}
                 placeholder="+39 333 1234567" disabled={bloccoGenerale}
               />
+              {telefonoHr && telefonoHr !== phone && !bloccoGenerale && (
+                <button type="button" className="text-xs font-medium text-primary underline" onClick={() => setPhone(telefonoHr)}>
+                  Usa il numero di Gestione del personale · {telefonoHr}
+                </button>
+              )}
+              <p className="text-xs text-muted-foreground">Il salvataggio aggiorna anche le schede collegate. Silvio può riconoscere questo numero.</p>
             </div>
 
             {/* Password: cambia subito */}

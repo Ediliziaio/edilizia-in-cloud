@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilancioPosa, consumiPerArticolo } from "@/lib/distinta/consumiMateriali";
+import { bilancioPosa, consumiPerArticolo, STATI_DICHIARATI } from "@/lib/distinta/consumiMateriali";
 
 const unita = new Map<string, string | null>([["cem", "sacco"], ["corpo", "a corpo"], ["pz", null]]);
 const r = (stato: string, ...mat: Record<string, unknown>[]) => ({ stato, materiali_usati: mat });
@@ -99,8 +99,8 @@ describe("articolo a corpo con più prodotti di magazzino", () => {
     )], new Map([["corpo", { unita: "a corpo" }]])).get("corpo")!;
     expect(c.posati).toBe(0);
     expect(c.altreUnita.size).toBe(0);
-    expect(c.componenti.get("Cemento 32.5|sacco")).toEqual({ quantita: 110, unita: "sacco" });
-    expect(c.componenti.get("Malta premiscelata|sacco")).toEqual({ quantita: 78, unita: "sacco" });
+    expect(c.componenti.get("s-cem|sacco")).toEqual({ nome: "Cemento 32.5", quantita: 110, unita: "sacco" });
+    expect(c.componenti.get("s-mal|sacco")).toEqual({ nome: "Malta premiscelata", quantita: 78, unita: "sacco" });
   });
 
   it("lo stesso prodotto dell'articolo conta come posato", () => {
@@ -127,4 +127,48 @@ describe("costo per fase: i casi della revisione del 30/10", () => {
     expect(e.perFase.get("B")!.consuntivo.materiali).toBe(50);
     expect(e.perFase.get("A")!.consuntivo.materiali).toBe(0);
   });
+});
+
+describe("quali rapportini contano (09/12/2026)", () => {
+  const articoli = new Map([["r", { unita: "sacchi", stock: null }]]);
+  const righe = [
+    { stato: "approvato", materiali_usati: [{ order_item_id: "r", quantita: 10, unita: "sacchi" }] },
+    { stato: "inviato", materiali_usati: [{ order_item_id: "r", quantita: 4, unita: "sacchi" }] },
+    { stato: "rifiutato", materiali_usati: [{ order_item_id: "r", quantita: 99, unita: "sacchi" }] },
+  ];
+
+  // L'ufficio conta solo gli approvati: su quel numero si calcola un costo. Era così e resta così.
+  it("senza dire niente contano solo gli approvati", () => {
+    expect(consumiPerArticolo(righe, articoli).get("r")!.posati).toBe(10);
+  });
+
+  // Il cantiere che sta dichiarando adesso vedrebbe zero fino all'approvazione, che in molte
+  // imprese arriva una volta a settimana.
+  it("il cantiere conta anche gli inviati, mai i rifiutati", () => {
+    expect(consumiPerArticolo(righe, articoli, STATI_DICHIARATI).get("r")!.posati).toBe(14);
+  });
+});
+
+it("esclude il rapporto annullato anche se lo stato è rimasto approvato", () => {
+  const annullato = { ...r("approvato", { order_item_id: "cem", quantita: 20 }), annullato_at: "2026-12-13" };
+  expect(consumiPerArticolo([annullato], unita).size).toBe(0);
+  expect(consumiPerArticolo([annullato], unita, STATI_DICHIARATI).size).toBe(0);
+});
+
+it("non sottrae chilogrammi dai sacchi se la riga storica usa unita_misura", () => {
+  const rapporto = r("approvato", { order_item_id: "cem", quantita: "2,5", unita_misura: "kg" });
+  const uso = consumiPerArticolo([rapporto], unita).get("cem");
+  expect(uso?.posati).toBe(0);
+  expect(uso?.altreUnita.get("kg")).toBe(2.5);
+});
+
+it("32/94 · confezioni e conf. coincidono, un nome uguale non fonde articoli e un cambio nome non raddoppia i componenti", () => {
+  const base = { order_item_id: "corpo", stock_item_id: "A", nome: "Tasselli", quantita: 2, unita: "conf." };
+  const c = consumiPerArticolo([r("approvato", base, { ...base, stock_item_id: "B" },
+    { ...base, nome: "Tasselli lunghi", unita: "confezioni" }, { ...base, unita: "pz" })], unita).get("corpo")!;
+  expect(c.componenti.size).toBe(3);
+  expect(c.componenti.get("A|confezione")?.quantita).toBe(4);
+  expect(c.componenti.get("B|confezione")?.quantita).toBe(2);
+  expect(c.componenti.get("A|pz")?.quantita).toBe(2);
+  expect(c.posati).toBe(0);
 });

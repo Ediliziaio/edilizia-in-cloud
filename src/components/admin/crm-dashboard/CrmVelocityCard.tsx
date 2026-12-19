@@ -1,137 +1,130 @@
 /**
- * CrmVelocityCard — tempo medio che le opportunità passano in ciascuno stadio
- * (velocity), calcolato dallo storico `marketing_opportunity_stage_history`.
+ * CrmVelocityCard — gli stadi di UNA pipeline: quante trattative aperte, quante ferme
+ * oltre la soglia dello stadio, quanti giorni ci passano in media.
  *
- * Fail-open: se la tabella non esiste ancora (migration non applicata) o non
- * c'è storico, mostra un empty-state — niente crash. La tabella non è nei tipi
- * generati finché la migration non è applicata → query non tipizzata.
+ * Prima elencava insieme gli stadi di tutte le pipeline (24 righe viola) e contava i
+ * giorni fino a oggi anche per le trattative già chiuse, che così invecchiavano per sempre.
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { Card, CardContent } from "@/components/ui/card";
-import { Gauge, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Layers, Loader2 } from "lucide-react";
 
-interface StageRow {
-  id: string;
-  name: string | null;
-  position: number | null;
-  pipeline_id: string | null;
-}
-
-interface HistRow {
-  opportunity_id: string;
-  stage_id: string | null;
-  entered_at: string;
-}
+const GIORNO = 86_400_000;
 
 export function CrmVelocityCard({ companyId }: { companyId: string }) {
   const [nowMs] = useState(() => Date.now());
+  const [scelta, setScelta] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: ["crm-dash", "velocity", companyId],
     staleTime: 60_000,
     queryFn: async () => {
-      // Gli stadi hanno nomi ripetuti tra una pipeline e l'altra («Nuovo» in
-      // 13 pipeline): servono anche le pipeline per distinguerli.
-      const [stages, pipelines] = await Promise.all([
-        supabase
-          .from("marketing_pipeline_stages")
-          .select("id,name,position,pipeline_id")
-          .eq("company_id", companyId)
-          .order("position", { ascending: true }),
-        supabase.from("marketing_pipelines").select("id,name,position").eq("company_id", companyId),
+      const [stadi, pipeline, opps, storia] = await Promise.all([
+        supabase.from("marketing_pipeline_stages").select("id,name,position,pipeline_id,stalled_threshold_days").eq("company_id", companyId).order("position"),
+        supabase.from("marketing_pipelines").select("id,name").eq("company_id", companyId).order("position"),
+        leggiTutteLeRighe<{ id: string; status: string | null; stage_id: string | null; pipeline_id: string | null; stage_changed_at: string | null; won_at: string | null; lost_at: string | null }>((da, a) =>
+          supabase.from("marketing_opportunities").select("id,status,stage_id,pipeline_id,stage_changed_at,won_at,lost_at").eq("company_id", companyId).is("deleted_at", null).order("id").range(da, a)),
+        leggiTutteLeRighe<{ opportunity_id: string; stage_id: string | null; entered_at: string }>((da, a) =>
+          supabase.from("marketing_opportunity_stage_history").select("opportunity_id,stage_id,entered_at").eq("company_id", companyId).order("id").range(da, a)),
       ]);
-      const stRows = (stages.data ?? []) as StageRow[];
-      const plRows = (pipelines.data ?? []) as { id: string; name: string | null; position: number | null }[];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const hist = await (supabase.from("marketing_opportunity_stage_history") as any)
-        .select("opportunity_id,stage_id,entered_at")
-        .eq("company_id", companyId)
-        .limit(10000);
-      // Fail-open: tabella assente o errore → nessuno storico.
-      return { hist: hist.error ? ([] as HistRow[]) : ((hist.data ?? []) as HistRow[]), stages: stRows, pipelines: plRows };
+      if (stadi.error) throw stadi.error;
+      if (pipeline.error) throw pipeline.error;
+      return { stadi: stadi.data ?? [], pipeline: pipeline.data ?? [], opps, storia };
     },
   });
 
-  const rows = useMemo(() => {
+  const { opzioni, sel, righe, aperte } = useMemo(() => {
     const d = q.data;
-    if (!d || d.hist.length === 0) return [];
-    const pipe = new Map(d.pipelines.map((p) => [p.id, { name: p.name ?? "—", pos: p.position ?? 0 }]));
-    const stageName = new Map(
-      d.stages.map((s) => [
-        s.id,
-        { name: s.name ?? "—", pos: s.position ?? 0, pipeline: s.pipeline_id ? pipe.get(s.pipeline_id) : undefined },
-      ]),
-    );
-    const byOpp = new Map<string, HistRow[]>();
-    for (const h of d.hist) {
-      if (!byOpp.has(h.opportunity_id)) byOpp.set(h.opportunity_id, []);
-      byOpp.get(h.opportunity_id)!.push(h);
+    if (!d) return { opzioni: [], sel: null, righe: [], aperte: 0 };
+    const eAperta = (o: { status: string | null }) => (o.status ?? "open") === "open";
+    const opzioni = d.pipeline.map((p) => ({ id: p.id, nome: p.name ?? "—", n: d.opps.filter((o) => o.pipeline_id === p.id && eAperta(o)).length }));
+    const sel = scelta ?? [...opzioni].sort((a, b) => b.n - a.n)[0]?.id ?? null;
+
+    const opp = new Map(d.opps.map((o) => [o.id, o]));
+    const perOpp = new Map<string, typeof d.storia>();
+    for (const h of d.storia) perOpp.set(h.opportunity_id, [...(perOpp.get(h.opportunity_id) ?? []), h]);
+    const durate = new Map<string, { somma: number; n: number }>();
+    for (const [id, passi] of perOpp) {
+      const o = opp.get(id);
+      if (!o) continue;
+      const fine = eAperta(o) ? nowMs : new Date(o.won_at ?? o.lost_at ?? nowMs).getTime();
+      passi.sort((a, b) => a.entered_at.localeCompare(b.entered_at)).forEach((h, i) => {
+        if (!h.stage_id) return;
+        const esce = passi[i + 1] ? new Date(passi[i + 1].entered_at).getTime() : fine;
+        const t = durate.get(h.stage_id) ?? { somma: 0, n: 0 };
+        durate.set(h.stage_id, { somma: t.somma + Math.max(0, esce - new Date(h.entered_at).getTime()), n: t.n + 1 });
+      });
     }
-    const agg = new Map<string, { sum: number; n: number }>();
-    for (const list of byOpp.values()) {
-      list.sort((a, b) => new Date(a.entered_at).getTime() - new Date(b.entered_at).getTime());
-      for (let i = 0; i < list.length; i++) {
-        const sid = list[i].stage_id;
-        if (!sid) continue;
-        const start = new Date(list[i].entered_at).getTime();
-        const end = i + 1 < list.length ? new Date(list[i + 1].entered_at).getTime() : nowMs;
-        const dur = Math.max(0, end - start);
-        const cur = agg.get(sid) ?? { sum: 0, n: 0 };
-        cur.sum += dur;
-        cur.n += 1;
-        agg.set(sid, cur);
-      }
-    }
-    const out = [...agg.entries()].map(([sid, { sum, n }]) => {
-      const st = stageName.get(sid);
+    const righe = d.stadi.filter((s) => s.pipeline_id === sel).map((s) => {
+      const dentro = d.opps.filter((o) => o.stage_id === s.id && eAperta(o));
+      const soglia = s.stalled_threshold_days ?? 0;
+      const t = durate.get(s.id);
       return {
-        id: sid,
-        name: st?.name ?? "—",
-        pipeline: st?.pipeline?.name ?? null,
-        pipelinePos: st?.pipeline?.pos ?? 999,
-        pos: st?.pos ?? 999,
-        days: n > 0 ? sum / n / 86_400_000 : 0,
+        id: s.id, nome: s.name ?? "—", n: dentro.length,
+        ferme: soglia > 0 ? dentro.filter((o) => o.stage_changed_at && nowMs - new Date(o.stage_changed_at).getTime() > soglia * GIORNO).length : 0,
+        soglia, giorni: t?.n ? t.somma / t.n / GIORNO : null,
       };
     });
-    // Nome della pipeline accanto allo stadio solo se nello storico ce n'è più d'una.
-    const piuPipeline = new Set(out.map((r) => r.pipeline)).size > 1;
-    return out
-      .map((r) => ({ ...r, label: piuPipeline && r.pipeline ? `${r.pipeline} · ${r.name}` : r.name }))
-      .sort((a, b) => a.pipelinePos - b.pipelinePos || a.pos - b.pos);
-  }, [q.data, nowMs]);
+    return { opzioni, sel, righe, aperte: righe.reduce((s, r) => s + r.n, 0) };
+  }, [q.data, scelta, nowMs]);
 
-  const max = Math.max(1, ...rows.map((r) => r.days));
+  const massimo = Math.max(1, ...righe.map((r) => r.n));
+  const usate = opzioni.filter((o) => o.n > 0);
+  const vuote = opzioni.filter((o) => o.n === 0);
 
   return (
     <Card>
       <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Gauge className="h-4 w-4" aria-hidden="true" /> Velocity — giorni medi per stadio
-          <span className="ml-auto text-xs font-normal text-muted-foreground">tutto lo storico, indipendente dal periodo</span>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <Layers className="h-4 w-4" aria-hidden="true" /> Stadi della pipeline
+          {sel && (
+            <Select value={sel} onValueChange={setScelta}>
+              <SelectTrigger className="ml-auto h-8 w-auto max-w-full gap-1 text-xs font-normal" aria-label="Pipeline"><SelectValue /></SelectTrigger>
+              <SelectContent>{[...usate, ...vuote].map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} · {p.n}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
         </div>
         {q.isLoading ? (
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <div role="status" className="flex items-center justify-center py-8 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-label="Carico gli stadi" /></div>
+        ) : q.isError ? (
+          <div role="alert" className="py-6 text-center text-sm text-muted-foreground">
+            Non riesco a leggere gli stadi. <Button variant="outline" size="sm" className="ml-2" onClick={() => q.refetch()}>Riprova</Button>
           </div>
-        ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            Storico stadi non ancora disponibile (si popola con i cambi di stadio).
-          </p>
+        ) : righe.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Nessuno stadio in questa pipeline.</p>
         ) : (
-          <div className="flex flex-col gap-2.5 text-[13px]">
-            {rows.map((r) => (
-              <div key={r.id}>
-                <div className="mb-1 flex justify-between">
-                  <span>{r.label}</span>
-                  <span className="text-muted-foreground">{r.days >= 10 ? Math.round(r.days) : r.days.toFixed(1)} g</span>
-                </div>
-                <div className="h-2 rounded bg-muted">
-                  <div className="h-2 rounded bg-[hsl(var(--chart-4))]" style={{ width: `${Math.max(2, (r.days / max) * 100)}%` }} />
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="pb-2 font-medium">Stadio</th>
+                  <th className="w-[34%] pb-2 font-medium">Aperte</th>
+                  <th className="pb-2 pl-3 text-right font-medium">Ferme</th>
+                  <th className="pb-2 pl-3 text-right font-medium">Giorni medi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {righe.map((r) => (
+                  <tr key={r.id} className={"border-b last:border-0" + (r.n === 0 ? " text-muted-foreground" : "")}>
+                    <td className="py-1.5 pr-3">{r.nome}</td>
+                    <td className="py-1.5">
+                      <span className="flex items-center gap-2">
+                        <span className="w-7 shrink-0 text-right font-medium tabular-nums">{r.n}</span>
+                        {r.n > 0 && <span className="h-2 rounded-sm bg-primary" style={{ width: `${Math.max(2, (r.n / massimo) * 80)}%` }} />}
+                      </span>
+                    </td>
+                    <td className={"py-1.5 pl-3 text-right tabular-nums" + (r.ferme ? " font-semibold text-orange-700 dark:text-orange-400" : "")} title={r.soglia ? `Ferme da più di ${r.soglia} giorni` : undefined}>{r.ferme || "—"}</td>
+                    <td className="py-1.5 pl-3 text-right tabular-nums">{r.giorni == null ? "—" : Math.round(r.giorni)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="pt-2 text-xs text-muted-foreground">{aperte} trattative aperte, oggi. «Ferme»: oltre la soglia dello stadio. I giorni medi contano tutto lo storico.</p>
           </div>
         )}
       </CardContent>

@@ -21,7 +21,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  UserPlus, StickyNote, Phone, Bot, Smartphone, MessageSquare,
+  FileText, UserPlus, StickyNote, Phone, Bot, Smartphone, MessageSquare,
   Mail, MailOpen, CalendarDays, Activity, ArrowUpRight, ArrowDownLeft,
   Loader2, RefreshCw, Clock, CornerDownRight, Megaphone,
 } from "lucide-react";
@@ -32,6 +32,8 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Member { id: string; name: string }
 interface Props {
+  popupOpportunita?: string;
+  includiPreventivi?: boolean;
   companyId?: string | null;
   contactId?: string | null;
   phone?: string | null;
@@ -47,7 +49,7 @@ interface Props {
 
 type EventKind =
   | "entry" | "note" | "call_human" | "call_ai" | "sms" | "whatsapp"
-  | "email_out" | "email_in" | "appointment" | "activity" | "meta";
+  | "email_out" | "email_in" | "appointment" | "quote" | "activity" | "meta";
 
 interface RegItem {
   id: string;
@@ -74,6 +76,7 @@ const KIND_META: Record<EventKind, { Icon: typeof Mail; color: string; bg: strin
   whatsapp:   { Icon: MessageSquare,  color: "text-emerald-600", bg: "bg-emerald-50" },
   email_out:  { Icon: Mail,           color: "text-violet-600",  bg: "bg-violet-50" },
   email_in:   { Icon: MailOpen,       color: "text-violet-600",  bg: "bg-violet-50" },
+  quote: {Icon: FileText, color:"text-blue-700",bg:"bg-blue-50"},
   appointment:{ Icon: CalendarDays,   color: "text-indigo-600",  bg: "bg-indigo-50" },
   activity:   { Icon: Activity,       color: "text-slate-600",   bg: "bg-slate-100" },
   meta:       { Icon: Megaphone,      color: "text-blue-700",    bg: "bg-blue-100" },
@@ -87,6 +90,7 @@ const FILTERS: { key: string; label: string; kinds: EventKind[] | null }[] = [
   { key: "calls",  label: "Chiamate",     kinds: ["call_human", "call_ai"] },
   { key: "email",  label: "Email",        kinds: ["email_in", "email_out"] },
   { key: "notes",  label: "Note",         kinds: ["note"] },
+  { key:"quote", label:"Preventivi", kinds:["quote"] },
   { key: "appt",   label: "Appuntamenti", kinds: ["appointment"] },
   { key: "meta",   label: "Richieste Meta", kinds: ["meta"] },
   { key: "system", label: "Sistema",      kinds: ["entry", "activity"] },
@@ -129,7 +133,7 @@ function fmtDur(s?: number | null) {
 }
 
 export function ContactActivityRegister({
-  companyId, contactId, phone, email, contactCreatedAt, contactSource, members, className,
+  companyId, contactId, phone, email, contactCreatedAt, contactSource, members, className, popupOpportunita, includiPreventivi,
 }: Props) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -436,6 +440,20 @@ export function ContactActivityRegister({
     },
   });
 
+  const preventivi = useQuery({
+    queryKey:["reg-preventivi", companyId, popupOpportunita, contactId],
+    enabled:enabled && !!popupOpportunita && !!includiPreventivi,
+    queryFn:async():Promise<RegItem[]>=>{
+      const {data,error} = await supabase.from("quotes").select("id,quote_number,title,created_at,sent_at,viewed_at")
+        .eq("company_id",companyId!).eq("opportunity_id",popupOpportunita!).is("deleted_at",null).order("created_at",{ascending:false}).limit(100);
+      if(error) throw error;
+      return (data ?? []).flatMap(q=>[
+        [q.created_at,t("Preventivo creato")], [q.sent_at,t("Preventivo inviato")], [q.viewed_at,t("Preventivo visualizzato")],
+      ].flatMap(([at,title],index):RegItem[]=>at && title ? [{
+        id:"preventivo_"+q.id+"_"+index, at, title, kind:"quote", text:[q.quote_number,q.title].filter(Boolean).join(" · ")
+      }] : []));
+    }
+  });
   const allItems = useMemo(() => {
     const entry: RegItem[] = contactCreatedAt
       ? [{
@@ -452,12 +470,13 @@ export function ContactActivityRegister({
         }]
       : [];
     return [
+      ...(includiPreventivi && popupOpportunita ? preventivi.data ?? [] : []),
       ...entry, ...activityRows, ...noteRows, ...callRows, ...smsRows,
       ...waRows, ...emailOutRows, ...emailInRows, ...apptRows,
     ]
       .filter((i) => i.at)
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  }, [contactCreatedAt, contactSource, origine, activityRows, noteRows, callRows, smsRows, waRows, emailOutRows, emailInRows, apptRows]);
+  }, [preventivi.data,includiPreventivi,popupOpportunita,contactCreatedAt, contactSource, origine, activityRows, noteRows, callRows, smsRows, waRows, emailOutRows, emailInRows, apptRows]);
 
   // Chi ha fatto l'azione: i membri passati dalla scheda non bastano (chi ha
   // lasciato l'azienda, chi è di un'altra squadra). Gli id che restano senza
@@ -517,7 +536,7 @@ export function ContactActivityRegister({
     return Array.from(map.values());
   }, [items, nowMs]);
 
-  const loading = lAct || lNote || lCall || lSms || lWa || lEout || lEin || lAppt;
+  const loading = preventivi.isLoading || lAct || lNote || lCall || lSms || lWa || lEout || lEin || lAppt;
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -546,6 +565,7 @@ export function ContactActivityRegister({
 
   return (
     <div className={cn("space-y-3", className)}>
+      {preventivi.isError && includiPreventivi && <button className="text-sm text-destructive" onClick={()=>void preventivi.refetch()}>{t("Preventivi non disponibili · Riprova")}</button>}
       {/* Header — mobile no: il nome è già sulla scheda «Registro» e si aggiorna da solo alla riapertura. */}
       <div className="flex items-center gap-2 max-sm:hidden">
         <Activity className="h-4 w-4 text-primary" />
@@ -604,7 +624,8 @@ export function ContactActivityRegister({
               </div>
               <ol className="relative space-y-2.5 before:absolute before:left-[15px] before:top-1 before:bottom-1 before:w-px before:bg-border">
                 {g.items.map((i) => {
-                  const meta = KIND_META[i.kind];
+                  const meta = popupOpportunita && ["email_out","email_in","appointment"].includes(i.kind)
+                    ? {...KIND_META[i.kind],color:"text-blue-700",bg:"bg-blue-50"} : KIND_META[i.kind];
                   const Icon = meta.Icon;
                   const dir = i.direction;
                   // Chi l'ha fatto: persona o automazione (col nome del flusso
@@ -634,7 +655,7 @@ export function ContactActivityRegister({
                       <div className={cn("z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-background", meta.bg)}>
                         <Icon className={cn("h-4 w-4", meta.color)} />
                       </div>
-                      <div className={cn("min-w-0 flex-1 rounded-lg border bg-card p-2.5", i.future && "border-indigo-200 bg-indigo-50/40")}>
+                      <div className={cn("min-w-0 flex-1 rounded-lg border bg-card p-2.5", i.future && (popupOpportunita ? "border-blue-200 bg-blue-50/40" : "border-indigo-200 bg-indigo-50/40"))}>
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -646,12 +667,12 @@ export function ContactActivityRegister({
                                 </span>
                               )}
                               {i.isReply && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-medium text-violet-700">
+                                <span className={cn("inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-medium",popupOpportunita ? "bg-blue-100 text-blue-700" : "bg-violet-100 text-violet-700")}>
                                   <CornerDownRight className="h-2.5 w-2.5" /> {t("risposta")}
                                 </span>
                               )}
                               {i.future && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-medium text-indigo-700">
+                                <span className={cn("inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-medium",popupOpportunita ? "bg-blue-100 text-blue-700" : "bg-indigo-100 text-indigo-700")}>
                                   <Clock className="h-2.5 w-2.5" /> {t("futuro")}
                                 </span>
                               )}

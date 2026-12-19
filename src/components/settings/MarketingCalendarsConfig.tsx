@@ -1,3 +1,6 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
+import { TeamCalendars } from "@/components/integrations/TeamCalendars";
+import { cn } from "@/lib/utils";
 import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { CommercialBookingWizard } from "@/components/commercial/CommercialBookingWizard";
@@ -28,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Plus, Search, Pencil, Trash2, CalendarDays, Link2, Clock, Route, Copy, AlertTriangle, ExternalLink, Code2, Share2, Video, Loader2 } from "lucide-react";
+import { ChevronDown, Plus, Search, Pencil, Trash2, CalendarDays, Link2, Clock, Route, Copy, AlertTriangle, ExternalLink, Code2, Share2, Video, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import CalendarDialog, { type CalendarFormData } from "./CalendarDialog";
 import GoogleCalendarConnectionTab from "./GoogleCalendarConnectionTab";
@@ -168,9 +171,11 @@ export default function MarketingCalendarsConfig() {
   // selezionabile fino al ricaricamento.
   const invalidaCalendari = () => {
     for (const chiave of [
+      "team-calendars",
       "marketing-calendars",
       "marketing-calendars-con-orari",
       "appointment-calendars",
+      "marketing_calendars_active",
       "marketing-calendars-for-contact",
       "outreach-demo-calendars",
       "suggest-calendars",
@@ -182,6 +187,7 @@ export default function MarketingCalendarsConfig() {
   const [urlSearchParams, setUrlSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [soloSenzaOrari, setSoloSenzaOrari] = useState(false);
   const [filterType, setFilterType] = useState<string>("all");
   const flags=useFeatureFlags();
   const advancedBooking=flags.isFeatureEnabled("crm_public_calendars")&&flags.isFeatureEnabled("crm_self_booking");
@@ -191,16 +197,17 @@ export default function MarketingCalendarsConfig() {
   const [editingCalendar, setEditingCalendar] = useState<MarketingCalendar | null>(null);
   const [sharingCalendar, setSharingCalendar] = useState<MarketingCalendar | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [selectedCalendarId, setSelectedCalendarId] = useState<string | null>(null);
+  const selectedCalendarId = urlSearchParams.get("calendarId");
   // La scheda aperta è quella dell'indirizzo (?tab=…): una sola fonte, senza copiarla in uno stato.
   const activeTab = normalizeSettingsTab(urlSearchParams.get("tab"));
   const { data: staffUsers = [] } = useCompanyStaffUsers(effectiveCompanyId);
 
-  const handleTabChange = (value: string) => {
+  const handleTabChange = (value: string, calendarId?: string) => {
     const nextTab = normalizeSettingsTab(value);
     const nextParams = new URLSearchParams(urlSearchParams);
     if (nextTab === "calendars") nextParams.delete("tab");
     else nextParams.set("tab", nextTab);
+    if (calendarId) nextParams.set("calendarId", calendarId);
     setUrlSearchParams(nextParams);
   };
 
@@ -257,7 +264,7 @@ export default function MarketingCalendarsConfig() {
     let candidate = base;
     for (let attempt = 0; attempt < 20; attempt += 1) {
       if (!(await isBookingSlugTaken(candidate, excludeId))) return candidate;
-      candidate = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+      candidate = `${base}-${crypto.randomUUID().slice(0, 6)}`;
     }
     throw new Error(t("Non riesco a generare un link univoco. Riprova scrivendo una parte finale diversa."));
   };
@@ -330,15 +337,17 @@ export default function MarketingCalendarsConfig() {
 
   // Quali calendari hanno almeno una fascia oraria attiva: serve per avvisare
   // che un link pubblico senza orari non mostrera' nessuno slot.
-  const { data: calendariConOrari = new Set<string>() } = useQuery({
-    queryKey: ["marketing-calendars-con-orari", effectiveCompanyId],
+  const oggi = format(new Date(), "yyyy-MM-dd");
+  const { data: calendariConOrari = new Set<string>(), isSuccess: orariVerificati, isError: erroreRiepilogo, refetch: rileggiRiepilogo } = useQuery({
+    queryKey: ["marketing-calendars-con-orari", effectiveCompanyId, oggi],
     queryFn: async () => {
       if (!effectiveCompanyId) return new Set<string>();
       const { data, error } = await supabase
         .from("marketing_calendar_availability")
         .select("calendar_id")
         .eq("company_id", effectiveCompanyId)
-        .eq("is_enabled", true);
+        .eq("is_enabled", true)
+        .or(`specific_date.is.null,specific_date.gte.${oggi}`);
       if (error) throw error;
       return new Set((data ?? []).map((r: { calendar_id: string }) => r.calendar_id));
     },
@@ -382,12 +391,12 @@ export default function MarketingCalendarsConfig() {
   });
 
   // Il primo calendario è già scelto: chi ne ha uno solo (o apre «Orari» per la prima volta) non deve scegliere niente.
-  const calendarioOrariId = selectedCalendarId && calendars.some((c) => c.id === selectedCalendarId)
-    ? selectedCalendarId
+  const calendarioOrariId = selectedCalendarId !== null
+    ? (calendars.some(c => c.id === selectedCalendarId) ? selectedCalendarId : null)
     : (calendars[0]?.id ?? null);
 
-  const { data: availability = [], isLoading: loadingAvail } = useQuery({
-    queryKey: ["marketing-calendar-availability", calendarioOrariId],
+  const { data: availability = [], isLoading: loadingAvail, isError: erroreOrari, refetch: rileggiOrari } = useQuery({
+    queryKey: ["marketing-calendar-availability", calendarioOrariId, effectiveCompanyId],
     queryFn: async () => {
       if (!calendarioOrariId || !effectiveCompanyId) return [];
       const { data, error } = await supabase
@@ -493,7 +502,7 @@ export default function MarketingCalendarsConfig() {
       // salvati: il link di prenotazione restava senza fasce libere.
       // Il pulsante nel messaggio porta direttamente agli orari del calendario appena creato.
       const vaiAgliOrari = esito?.id
-        ? { label: t("Cambia gli orari"), onClick: () => { setSelectedCalendarId(esito.id!); handleTabChange("availability"); } }
+        ? { label: t("Cambia gli orari"), onClick: () => { cambiaCalendarioOrari(esito.id!); } }
         : undefined;
       if (data.save_as_draft) {
         toast.success(t("Bozza calendario salvata"), { description: t("Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo."), action: vaiAgliOrari });
@@ -663,13 +672,15 @@ export default function MarketingCalendarsConfig() {
       if (!calendarioOrariId || !effectiveCompanyId) throw new Error(t("Dati mancanti"));
       if (!canConfigureCalendar(calendarioOrariId)) throw new Error(t("Non hai i permessi per modificare gli orari."));
       validateAvailabilityRows(rows);
-      // Delete existing weekly rows, then insert new
-      const { error: deleteError } = await supabase.from("marketing_calendar_availability")
-        .delete()
-        .eq("calendar_id", calendarioOrariId)
-        .eq("company_id", effectiveCompanyId)
-        .is("specific_date", null);
-      if (deleteError) throw deleteError;
+      // Alla prima configurazione non cancellare fasce create nel frattempo da un collega.
+      if (availability.some(a => a.specific_date === null)) {
+        const { error: deleteError } = await supabase.from("marketing_calendar_availability")
+          .delete()
+          .eq("calendar_id", calendarioOrariId)
+          .eq("company_id", effectiveCompanyId)
+          .is("specific_date", null);
+        if (deleteError) throw deleteError;
+      }
       const inserts = rows.map(r => ({
         company_id: effectiveCompanyId,
         calendar_id: calendarioOrariId,
@@ -687,6 +698,9 @@ export default function MarketingCalendarsConfig() {
     onSuccess: async () => {
       toast.success(t("Orari salvati"));
       queryClient.invalidateQueries({ queryKey: ["marketing-calendars-con-orari"] });
+      void queryClient.invalidateQueries({ queryKey: ["calendar_availability", calendarioOrariId] });
+      void queryClient.invalidateQueries({ queryKey: ["calendar-hours-status", effectiveCompanyId, calendarioOrariId] });
+      void queryClient.invalidateQueries({ queryKey: ["appointments_for_slot", "prime", effectiveCompanyId, calendarioOrariId] });
       // Si rilegge prima di togliere la bozza: nessun lampo con gli orari di prima.
       await queryClient.refetchQueries({ queryKey: ["marketing-calendar-availability"] });
       setBozzaOrari(null);
@@ -695,25 +709,29 @@ export default function MarketingCalendarsConfig() {
   });
 
   // ---- FILTERS ----
+  const ownerName = (ownerId: string | null) => {
+    if (!ownerId) return t("Non assegnato");
+    const owner = staffUsers.find(u => u.id === ownerId);
+    return owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") || t("Senza nome") : t("Utente non trovato");
+  };
+
+  const senzaOrari = calendars.filter(c => c.is_active && !calendariConOrari.has(c.id));
   const filtered = calendars.filter(c => {
-    if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
-    if (filterStatus !== "all" && (filterStatus === "active" ? !c.is_active : c.is_active)) return false;
+    if (orariVerificati && soloSenzaOrari && (!c.is_active || calendariConOrari.has(c.id))) return false;
+    if (search.trim() && ![c.name, ownerName(c.owner_id), c.base_address_city].some(text => text?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
+    if (filterStatus === "unassigned" && (c.owner_id || c.calendar_type !== "personal" || !c.is_active)) return false;
+    if (filterStatus === "active" && !c.is_active) return false;
+    if (filterStatus === "inactive" && c.is_active) return false;
     if (filterType !== "all" && c.calendar_type !== filterType) return false;
     return true;
   });
 
   const appointmentCountsByCalendar = appointmentRefs.reduce<Record<string, number>>((acc, apt) => {
     if (!apt.calendar_id) return acc;
-    if (["cancelled", "canceled", "archived"].includes(apt.status || "")) return acc;
+    if (["annullato", "cancelled", "canceled", "archived"].includes(apt.status || "")) return acc;
     acc[apt.calendar_id] = (acc[apt.calendar_id] || 0) + 1;
     return acc;
   }, {});
-
-  const ownerName = (ownerId: string | null) => {
-    if (!ownerId) return t("Non assegnato");
-    const owner = staffUsers.find(u => u.id === ownerId);
-    return owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") || t("Senza nome") : t("Utente non trovato");
-  };
 
   const calendarTypeMeta = (type: string) => {
     if (type === "team") return { label: t("Team"), variant: "default" as const };
@@ -735,7 +753,7 @@ export default function MarketingCalendarsConfig() {
     if (!cal.booking_slug) warnings.push(t("link"));
     if (!cal.duration_minutes || cal.duration_minutes <= 0) warnings.push(t("durata"));
     // Senza fasce attive il link pubblico non propone alcun orario.
-    if (!calendariConOrari.has(cal.id)) warnings.push(t("orari"));
+    if (orariVerificati && !calendariConOrari.has(cal.id)) warnings.push(t("orari"));
     return warnings;
   };
 
@@ -748,38 +766,36 @@ export default function MarketingCalendarsConfig() {
   const shareBadgeCode = buildBookingBadgeCode(shareUrl, shareSlug, `Prenota — ${sharingCalendar?.name ?? "appuntamento"}`);
 
   // ---- ORARI: la bozza (`null` = nessuna modifica) sostituisce gli orari salvati finché non si salva ----
-  const orariSalvati: FasciaOraria[] = availability.length > 0
-    ? availability
-        .filter(a => a.specific_date === null)
-        .map((a, i) => ({
-          rid: a.id ?? `r${i}`,
-          day_of_week: a.day_of_week!,
-          start_time: a.start_time,
-          end_time: a.end_time,
-          is_enabled: a.is_enabled,
-        }))
-    : DAYS.map(d => ({
-        rid: `d${d.value}`,
-        day_of_week: d.value,
-        start_time: "09:00",
-        end_time: "18:00",
-        is_enabled: d.value >= 1 && d.value <= 5,
-      }));
-  const [bozzaOrari, setBozzaOrari] = useState<FasciaOraria[] | null>(null);
+  const settimanali = availability.filter(a => a.specific_date === null);
+  const orariSalvati: FasciaOraria[] = DAYS.flatMap(({ value }) => {
+    const fasce = settimanali.filter(a => a.day_of_week === value);
+    if (!fasce.length) return [{ rid: `d${value}`, day_of_week: value, start_time: "09:00", end_time: "18:00", is_enabled: false }];
+    return fasce.sort((a,b) => a.start_time.localeCompare(b.start_time)).map((a,i) => ({
+      rid: a.id ?? `r${value}-${i}`, day_of_week: value,
+      start_time: a.start_time.replace(/^(\d\d:\d\d):00$/, "$1"), end_time: a.end_time.replace(/^(\d\d:\d\d):00$/, "$1"), is_enabled: a.is_enabled,
+    }));
+  });
+  const puoModificareOrari = !!calendarioOrariId && canConfigureCalendar(calendarioOrariId) && !saveAvailability.isPending;
+  const [bozza, setBozzaOrari] = useState<{ id: string; fasce: FasciaOraria[] } | null>(null);
+  const bozzaOrari = bozza?.id === calendarioOrariId ? bozza.fasce : null;
   const localAvail = bozzaOrari ?? orariSalvati;
-  const modificaOrari = (cambia: (fasce: FasciaOraria[]) => FasciaOraria[]) => setBozzaOrari((corrente) => cambia(corrente ?? orariSalvati));
+  const modificaOrari = (cambia: (fasce: FasciaOraria[]) => FasciaOraria[]) => {
+    if (!calendarioOrariId || !puoModificareOrari) return;
+    setBozzaOrari(prev => ({ id: calendarioOrariId, fasce: cambia(prev?.id === calendarioOrariId ? prev.fasce : orariSalvati) }));
+  };
 
   // ---- SPOSTAMENTI: stesso schema, con i numeri scritti come testo finché si digita ----
   const [bozzaPrefs, setBozzaPrefs] = useState<Partial<Record<ChiavePreferenza, string>>>({});
   const valorePreferenza = (chiave: ChiavePreferenza, predefinito: number) =>
     bozzaPrefs[chiave] ?? String(preferences?.[chiave] ?? predefinito);
 
-  const conferma = useSettingsDraftGuard(bozzaOrari !== null || Object.keys(bozzaPrefs).length > 0 || saveAvailability.isPending || upsertPreferences.isPending);
+  const conferma = useSettingsDraftGuard(bozza !== null || Object.keys(bozzaPrefs).length > 0 || saveAvailability.isPending || upsertPreferences.isPending);
   const cambiaCalendarioOrari = (id: string) => {
-    if (id === calendarioOrariId) return;
-    if (bozzaOrari !== null && !conferma()) return;
+    if (saveAvailability.isPending) return;
+    if (id === calendarioOrariId) return handleTabChange("availability", id);
+    if (bozza !== null && !conferma()) return;
     setBozzaOrari(null);
-    setSelectedCalendarId(id);
+    handleTabChange("availability", id);
   };
   const salvaSpostamenti = () => {
     upsertPreferences.mutate(Object.fromEntries(
@@ -823,12 +839,26 @@ export default function MarketingCalendarsConfig() {
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56 max-md:h-11 max-md:w-full" />
               </div>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              {erroreRiepilogo && <Button type="button" variant="outline" onClick={() => void rileggiRiepilogo()}>
+                {t("Disponibilità non verificate · Riprova")}
+              </Button>}
+              {orariVerificati && (senzaOrari.length > 0 || soloSenzaOrari) && (
+                <Button type="button" variant="outline" aria-pressed={soloSenzaOrari}
+                  className={cn("gap-2 max-md:h-11", soloSenzaOrari && "border-amber-400 bg-amber-50 text-amber-950")}
+                  onClick={() => {
+                    if (!soloSenzaOrari) { setFilterStatus("all"); setFilterType("all"); setSearch(""); }
+                    setSoloSenzaOrari(!soloSenzaOrari);
+                  }}>
+                  <Clock className="size-4" />{t("Orari mancanti")} ({senzaOrari.length})
+                </Button>
+              )}
+              <Select value={filterStatus} onValueChange={value => { setSoloSenzaOrari(false); setFilterStatus(value); }}>
                 <SelectTrigger className="w-32 max-md:h-11" aria-label={t("Filtra per stato")}><SelectValue placeholder={t("Stato")} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("Tutti")}</SelectItem>
                   <SelectItem value="active">{t("Attivi")}</SelectItem>
                   <SelectItem value="inactive">{t("Inattivi")}</SelectItem>
+                  <SelectItem value="unassigned">{t("Senza responsabile")}</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={filterType} onValueChange={setFilterType}>
@@ -861,6 +891,13 @@ export default function MarketingCalendarsConfig() {
             <div className="space-y-3">
               {[1, 2, 3].map(i => <Skeleton key={i} className="h-14 w-full" />)}
             </div>
+          ) : filtered.length === 0 && calendars.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-4">
+              <p role="status">{t("Nessun risultato")}</p>
+              <Button type="button" variant="outline" onClick={() => {
+                setSearch(""); setFilterType("all"); setFilterStatus("all"); setSoloSenzaOrari(false);
+              }}>{t("Azzera filtri")}</Button>
+            </div>
           ) : filtered.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
@@ -873,59 +910,65 @@ export default function MarketingCalendarsConfig() {
               </CardContent>
             </Card>
           ) : (
-            <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="max-sm:px-2">{t("Nome")}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t("Responsabile")}</TableHead>
-                    {/* Colonne spostate più in là: nelle Impostazioni a 1024 lo
-                        spazio è 686px e la tabella ne chiedeva 1157. */}
-                    <TableHead className="hidden 2xl:table-cell">{t("Sede base")}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t("Durata")}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t("Tipo")}</TableHead>
-                    <TableHead className="hidden 2xl:table-cell">{t("Link di prenotazione")}</TableHead>
-                    <TableHead className="hidden xl:table-cell">{t("Calendario esterno")}</TableHead>
-                    <TableHead className="hidden xl:table-cell">{t("Appuntamenti")}</TableHead>
-                    <TableHead className="max-sm:px-2">{t("Stato")}</TableHead>
-                    <TableHead className="hidden min-[1700px]:table-cell">{t("Aggiornato")}</TableHead>
-                    <TableHead className="text-right max-sm:px-2">{t("Azioni")}</TableHead>
+            <div className="min-w-0 max-w-full rounded-md border">
+              <Table wrapperClassName="isolate max-h-[65dvh] rounded-md" className="w-max min-w-full border-separate border-spacing-0 whitespace-nowrap [&_th]:h-10 [&_th]:px-3 [&_th]:text-xs [&_td]:border-t [&_td]:px-3 [&_td]:py-1">
+                <TableHeader className="sticky top-0 z-20 bg-background">
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="sm:sticky sm:left-0 sm:z-10 bg-muted border-r">{t("Nome")}</TableHead>
+                    <TableHead>{t("Responsabile")}</TableHead>
+                    <TableHead>{t("Durata")}</TableHead>
+                    <TableHead>{t("Tipo")}</TableHead>
+                    <TableHead>{t("Stato")}</TableHead>
+                    <TableHead>{t("Configurazione")}</TableHead>
+                    <TableHead>{t("Link di prenotazione")}</TableHead>
+                    <TableHead>{t("Calendario esterno")}</TableHead>
+                    <TableHead>{t("Account")}</TableHead>
+                    <TableHead>{t("Sede base")}</TableHead>
+                    <TableHead className="text-right">{t("Appuntamenti")}</TableHead>
+                    <TableHead>{t("Aggiornato")}</TableHead>
+                    <TableHead className="text-right lg:sticky lg:right-0 bg-muted border-l">{t("Azioni")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map(cal => (
-                    <TableRow key={cal.id}>
+                  {filtered.map(cal => {
+                    const address = cal.base_formatted_address || [cal.base_address_city, cal.base_address_province].filter(Boolean).join(", ");
+                    const account = cal.external_calendar_id ? emailAccount(cal.external_connection_id) : null;
+                    const provider = cal.external_provider && PROVIDER_NOME[cal.external_provider];
+                    const warnings = getConfigWarnings(cal);
+                    return (
+                    <TableRow key={cal.id} className="group">
+                      <TableCell className="sm:sticky sm:left-0 sm:z-10 border-r bg-background group-hover:bg-muted">
+                        <span className="block max-w-[min(22rem,65vw)] truncate font-medium sm:max-w-[min(22rem,30vw)]" title={cal.name}>{cal.name}</span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{ownerName(cal.owner_id)}</TableCell>
+                      <TableCell>{t("{duration_minutes} min", { duration_minutes: String(cal.duration_minutes ?? "") })}</TableCell>
+                      <TableCell>
+                        {(() => {
+                          const meta = calendarTypeMeta(cal.calendar_type);
+                          return <span className="inline-flex items-center gap-2">
+                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                            {cal.default_meeting_provider === "google_meet" && <Badge variant="outline" className="gap-1"><Video className="size-3" />{t("Meet")}</Badge>}
+                          </span>;
+                        })()}
+                      </TableCell>
                       <TableCell className="max-sm:px-2">
-                        <div className="space-y-1">
-                          <p className="font-medium">{cal.name}</p>
-                          <p className="text-xs text-muted-foreground sm:hidden">{t("{duration_minutes} min · {label}", { duration_minutes: String(cal.duration_minutes ?? ""), label: String(calendarTypeMeta(cal.calendar_type).label ?? "") })}</p>
-                          {cal.default_meeting_provider === "google_meet" && (
-                            <Badge variant="outline" className="gap-1 border-sky-200 bg-sky-50 text-sky-700">
-                              <Video className="h-3 w-3" />
-                              {t("Meet")}
-                            </Badge>
-                          )}
-                          {getConfigWarnings(cal).length > 0 && (
-                            <p className="text-xs text-amber-600">{t("Da completare: {valore}", { valore: getConfigWarnings(cal).join(", ") })}</p>
+                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {warnings.length ? (
+                            <span className="text-xs text-amber-700 dark:text-amber-400">{t("Da completare: {valore}", { valore: warnings.join(", ") })}</span>
+                          ) : orariVerificati ? <span className="text-xs text-emerald-700 dark:text-emerald-400">{t("Completa")}</span> : "—"}
+                          {orariVerificati && !calendariConOrari.has(cal.id) && canConfigureCalendar(cal.id) && (
+                            <Button type="button" variant="link" className="h-9 p-0 text-xs" onClick={() => cambiaCalendarioOrari(cal.id)}>{t("Imposta gli orari")}</Button>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell text-muted-foreground">{ownerName(cal.owner_id)}</TableCell>
-                      <TableCell className="hidden 2xl:table-cell text-muted-foreground">
-                        {cal.base_formatted_address || [cal.base_address_city, cal.base_address_province].filter(Boolean).join(", ") || "—"}
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">{t("{duration_minutes} min", { duration_minutes: String(cal.duration_minutes ?? "") })}</TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        {(() => {
-                          const meta = calendarTypeMeta(cal.calendar_type);
-                          return <Badge variant={meta.variant}>{meta.label}</Badge>;
-                        })()}
-                      </TableCell>
-                      <TableCell className="hidden 2xl:table-cell">
+                      <TableCell>
                         {cal.booking_slug ? (
                           <button
                             type="button"
-                            className="inline-flex max-w-[220px] items-center gap-1 truncate text-sm text-primary hover:underline"
+                            title={`/prenota/${cal.booking_slug}`} className="inline-flex max-w-[180px] align-middle items-center gap-1 truncate text-sm text-primary hover:underline"
                             onClick={() => setSharingCalendar(cal)}
                           >
                             <Link2 className="h-3.5 w-3.5 shrink-0" />
@@ -939,19 +982,16 @@ export default function MarketingCalendarsConfig() {
                           entrando nel calendario e scorrendo fino in fondo. Il
                           nome del calendario da solo non basta ("Principale" e'
                           uguale per tutti): serve anche di CHI e' l'account. */}
-                      <TableCell className="hidden xl:table-cell">
+                      <TableCell>
                         {cal.external_calendar_id ? (
                           <button
                             type="button"
-                            className="block max-w-[220px] text-left hover:underline"
+                            title={cal.external_calendar_name || undefined} className="block max-w-[220px] text-left hover:underline"
                             onClick={() => { setEditingCalendar(cal); setDialogOpen(true); }}
                           >
                             <span className="flex items-center gap-1.5 text-sm">
-                              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
+                              {cal.external_provider ? <CalendarBrand provider={cal.external_provider} className="size-4" /> : <CalendarDays className="h-4 w-4" />}
                               <span className="truncate">{cal.external_calendar_name || t("Collegato")}</span>
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                              {emailAccount(cal.external_connection_id) ?? PROVIDER_NOME[cal.external_provider ?? "google"]}
                             </span>
                           </button>
                         ) : (
@@ -964,11 +1004,14 @@ export default function MarketingCalendarsConfig() {
                           </button>
                         )}
                       </TableCell>
-                      <TableCell className="hidden xl:table-cell">{appointmentCountsByCalendar[cal.id] || 0}</TableCell>
-                      <TableCell className="max-sm:px-2">
-                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
+                      <TableCell className="text-xs text-muted-foreground">
+                        <span className="block max-w-[220px] truncate" title={account || undefined}>
+                          {cal.external_calendar_id ? (account && account !== cal.external_calendar_name ? account : provider || "—") : "—"}
+                        </span>
                       </TableCell>
-                      <TableCell className="hidden min-[1700px]:table-cell text-muted-foreground text-sm">
+                      <TableCell className="text-muted-foreground"><span className="block max-w-[200px] truncate" title={address || undefined}>{address || "—"}</span></TableCell>
+                      <TableCell className="text-right tabular-nums">{appointmentCountsByCalendar[cal.id] || 0}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
                         {/* 2026-05-27: guard contro updated_at null/invalid che
                             lanciava RangeError "Invalid time value" da date-fns
                             e crashava l'intera pagina via ErrorBoundary. */}
@@ -979,7 +1022,7 @@ export default function MarketingCalendarsConfig() {
                           return format(d, "dd MMM yyyy", { locale: dateFnsCampo() });
                         })()}
                       </TableCell>
-                      <TableCell className="text-right max-sm:px-2">
+                      <TableCell className="text-right lg:sticky lg:right-0 border-l bg-background group-hover:bg-muted">
                         <div className="flex items-center justify-end gap-1">
                           {advancedBooking&&<Button variant="ghost" size="icon" disabled={!canConfigureCalendar(cal.id)} onClick={()=>setWizardCalendarId(cal.id)} aria-label={t("Configura prenotazioni showroom")} className="min-h-11 min-w-11"><CalendarDays className="h-4 w-4"/></Button>}
                           <Button variant="ghost" size="icon" onClick={() => setSharingCalendar(cal)} title={t("Condividi il link di prenotazione")} aria-label={t("Condividi il link di «{name}»", { name: String(cal.name ?? "") })} className="max-md:h-11 max-md:w-11">
@@ -994,7 +1037,8 @@ export default function MarketingCalendarsConfig() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -1010,14 +1054,16 @@ export default function MarketingCalendarsConfig() {
               <CardDescription>{t("Sono gli orari in cui i clienti possono prenotare con il link.")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {calendars.length === 0 ? (
+              {loadingCalendars ? <Skeleton className="h-10 w-full" /> : calendarsError || selectedCalendarId !== null && !calendarioOrariId ? (
+                <p role="alert">{t("Calendario non disponibile")}</p>
+              ) : calendars.length === 0 ? (
                 <p className="text-muted-foreground text-sm py-4">{t("Crea prima un calendario: gli orari si impostano calendario per calendario.")}</p>
               ) : (
                 <>
                   {calendars.length > 1 ? (
                     <div className="space-y-2">
                       <Label htmlFor="orari-calendario">{t("Calendario")}</Label>
-                      <Select value={calendarioOrariId ?? ""} onValueChange={cambiaCalendarioOrari}>
+                      <Select disabled={saveAvailability.isPending} value={calendarioOrariId ?? ""} onValueChange={cambiaCalendarioOrari}>
                         <SelectTrigger id="orari-calendario" className="w-full sm:w-72 max-md:h-11"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {calendars.map(c => (
@@ -1030,10 +1076,17 @@ export default function MarketingCalendarsConfig() {
                     <p className="text-sm font-medium">{t("Calendario: {name}", { name: String(calendars[0].name ?? "") })}</p>
                   )}
 
-                  {loadingAvail ? (
+                  {erroreOrari ? (
+                    <Button variant="outline" type="button" onClick={() => void rileggiOrari()}>{t("Disponibilità non verificate · Riprova")}</Button>
+                  ) : loadingAvail ? (
                     <div className="space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
                   ) : (
                     <>
+                      {!settimanali.length && !bozzaOrari && (
+                        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                          {t("Nessun orario settimanale salvato.")}
+                        </p>
+                      )}
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
                           <div>
@@ -1045,11 +1098,11 @@ export default function MarketingCalendarsConfig() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              disabled={!canManageCalendars}
+                              disabled={!puoModificareOrari}
                               className="max-md:h-11"
-                              onClick={() => modificaOrari(prev => prev.map(a => ({
-                                ...a,
-                                is_enabled: a.day_of_week >= 1 && a.day_of_week <= 5,
+                              onClick={() => modificaOrari(() => DAYS.map(({value}) => ({
+                                rid: `d${value}`, day_of_week: value,
+                                is_enabled: value >= 1 && value <= 5,
                                 start_time: "09:00",
                                 end_time: "18:00",
                               })))}
@@ -1060,7 +1113,7 @@ export default function MarketingCalendarsConfig() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              disabled={!canManageCalendars}
+                              disabled={!puoModificareOrari}
                               className="max-md:h-11"
                               onClick={() => modificaOrari(prev => prev.map(a => ({ ...a, is_enabled: false })))}
                             >
@@ -1084,7 +1137,7 @@ export default function MarketingCalendarsConfig() {
                                       <label className="flex w-36 items-center gap-3 text-sm font-medium max-sm:w-full max-md:min-h-11">
                                         <Checkbox
                                           checked={attivo}
-                                          disabled={!canManageCalendars}
+                                          disabled={!puoModificareOrari}
                                           aria-label={t("{label}: aperto", { label: t(day.label) })}
                                           onCheckedChange={(v) => modificaOrari(prev => prev.map(a => a.day_of_week === day.value ? { ...a, is_enabled: !!v } : a))}
                                         />
@@ -1097,7 +1150,7 @@ export default function MarketingCalendarsConfig() {
                                       value={row.start_time}
                                       onChange={e => modificaOrari(prev => prev.map(a => a.rid === row.rid ? { ...a, start_time: e.target.value } : a))}
                                       className="w-28 max-md:h-11"
-                                      disabled={!row.is_enabled || !canManageCalendars}
+                                      disabled={!row.is_enabled || !puoModificareOrari}
                                     />
                                     <span className="text-muted-foreground">–</span>
                                     <Input
@@ -1106,16 +1159,20 @@ export default function MarketingCalendarsConfig() {
                                       value={row.end_time}
                                       onChange={e => modificaOrari(prev => prev.map(a => a.rid === row.rid ? { ...a, end_time: e.target.value } : a))}
                                       className="w-28 max-md:h-11"
-                                      disabled={!row.is_enabled || !canManageCalendars}
+                                      disabled={!row.is_enabled || !puoModificareOrari}
                                     />
                                     {idx === 0 ? (
-                                      <Button variant="ghost" size="icon" title={t("Copia questa fascia a tutti i giorni attivi")} aria-label={t("Copia gli orari di {label} a tutti i giorni aperti", { label: t(day.label) })} disabled={!canManageCalendars} className="max-md:h-11 max-md:w-11" onClick={() => {
-                                        modificaOrari(prev => prev.map(a => a.is_enabled ? { ...a, start_time: row.start_time, end_time: row.end_time } : a));
+                                      <Button variant="ghost" size="icon" title={t("Copia gli orari di {label} a tutti i giorni aperti", { label: t(day.label) })} aria-label={t("Copia gli orari di {label} a tutti i giorni aperti", { label: t(day.label) })} disabled={!puoModificareOrari || !attivo} className="max-md:h-11 max-md:w-11" onClick={() => {
+                                        modificaOrari(prev => prev.flatMap(a => {
+                                          if (!a.is_enabled || a.day_of_week === day.value) return [a];
+                                          if (prev.find(f => f.day_of_week === a.day_of_week && f.is_enabled) !== a) return [];
+                                          return fasce.filter(f => f.is_enabled).map(f => ({ ...f, rid: `copy-${a.day_of_week}-${f.rid}`, day_of_week: a.day_of_week }));
+                                        }));
                                       }}>
                                         <Copy className="h-4 w-4" />
                                       </Button>
                                     ) : (
-                                      <Button variant="ghost" size="icon" title={t("Togli questa fascia")} aria-label={t("Togli la seconda fascia di {label}", { label: t(day.label) })} disabled={!canManageCalendars} className="max-md:h-11 max-md:w-11"
+                                      <Button variant="ghost" size="icon" title={t("Togli questa fascia")} aria-label={t("Togli la seconda fascia di {label}", { label: t(day.label) })} disabled={!puoModificareOrari} className="max-md:h-11 max-md:w-11"
                                         onClick={() => modificaOrari(prev => prev.filter(a => a.rid !== row.rid))}>
                                         <Trash2 className="h-4 w-4 text-muted-foreground" />
                                       </Button>
@@ -1124,7 +1181,7 @@ export default function MarketingCalendarsConfig() {
                                   </div>
                                 );
                               })}
-                              {attivo && canManageCalendars && (
+                              {attivo && fasce.length === 1 && puoModificareOrari && (
                                 <button
                                   type="button"
                                   className="mt-0.5 text-xs text-muted-foreground hover:text-foreground sm:ml-40 max-md:min-h-11"
@@ -1158,7 +1215,7 @@ export default function MarketingCalendarsConfig() {
                         })}
                       </div>
                       {/* La barra resta in vista: con sette giorni il pulsante in fondo usciva dallo schermo. */}
-                      {canManageCalendars && bozzaOrari !== null && (
+                      {(puoModificareOrari || saveAvailability.isPending) && bozzaOrari !== null && (
                         <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t bg-card px-6 py-3">
                           <span role="status" className="text-sm text-muted-foreground">{t("Modifiche non salvate")}</span>
                           <div className="flex flex-wrap gap-2">
@@ -1223,37 +1280,36 @@ export default function MarketingCalendarsConfig() {
         </TabsContent>
 
         {/* TAB: COLLEGAMENTI */}
-        {/* 09/09/2026 — Erano quattro riquadri di fila senza gerarchia: i primi
-            tre sono il TUO account (valgono solo per te), il quarto e' la vista
-            di squadra. Chi apriva la pagina non capiva se stesse guardando le
-            proprie connessioni o quelle di tutti. */}
-        <TabsContent value="connections" className="space-y-8">
+        <TabsContent value="connections" className="space-y-5">
           <section className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold">{t("Il tuo account")}</h2>
-              <p className="text-xs text-muted-foreground">
-                {t("Vale solo per te: collega qui il calendario dove vuoi ricevere i tuoi appuntamenti. Ogni persona del team collega il proprio dal suo profilo.")}
-              </p>
-            </div>
-            <GoogleCalendarConnectionTab />
-            <OutlookCalendarConnectionTab />
-            <AppleCalendarConnectionTab />
+            <h2 className="text-sm font-semibold">{t("Tutta l'azienda")}</h2>
+            {canManageCalendars ? <TeamCalendars hours={id=>handleTabChange("availability",id)} canEdit={canConfigureCalendar} edit={id => {
+              const cal = calendars.find(c => c.id === id);
+              if (cal) { setWizardCreate(false); setEditingCalendar(cal); setDialogOpen(true); }
+            }}/> : <CompanyCalendarsOverview />}
           </section>
-
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold">{t("Tutta l'azienda")}</h2>
-              <p className="text-xs text-muted-foreground">
-                {t("Chi ha collegato un account, con quale indirizzo, quando ha sincronizzato l'ultima volta e quali calendari del gestionale ci scrivono dentro.")}
-              </p>
-            </div>
-            <CompanyCalendarsOverview />
-          </section>
+          <details className="group rounded-lg border bg-card" open={!canManageCalendars}>
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-3 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span className="mr-auto text-sm font-semibold">{t("Il tuo account")}</span>
+              <span className="flex items-center gap-3 group-open:hidden">
+                {(["google","outlook","apple"] as const).map(provider=><CalendarBrand key={provider} provider={provider} className="size-5"/>)}
+              </span>
+              <ChevronDown aria-hidden className="size-4 text-muted-foreground group-open:rotate-180"/>
+            </summary>
+            <Tabs defaultValue="google" className="space-y-3 border-t p-3">
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:w-fit">
+                {(["google","outlook","apple"] as const).map(provider=><TabsTrigger key={provider} value={provider} className="gap-2 py-2"><CalendarBrand provider={provider} className="size-4"/>{PROVIDER_NOME[provider]}</TabsTrigger>)}
+              </TabsList>
+              <TabsContent forceMount value="google" className="data-[state=inactive]:hidden"><GoogleCalendarConnectionTab /></TabsContent>
+              <TabsContent forceMount value="outlook" className="data-[state=inactive]:hidden"><OutlookCalendarConnectionTab /></TabsContent>
+              <TabsContent forceMount value="apple" className="data-[state=inactive]:hidden"><AppleCalendarConnectionTab /></TabsContent>
+            </Tabs>
+          </details>
         </TabsContent>
       </Tabs>
 
       {/* Dialogs */}
-      {wizardCalendarId&&effectiveCompanyId&&advancedBooking&&<CommercialBookingWizard key={wizardCalendarId} companyId={effectiveCompanyId} calendarId={wizardCalendarId} onClose={()=>setWizardCalendarId(null)} onEditCalendar={()=>{const cal=calendars.find(c=>c.id===wizardCalendarId);if(cal){setEditingCalendar(cal);setDialogOpen(true);}setWizardCalendarId(null);}} onAvailability={()=>{setSelectedCalendarId(wizardCalendarId);setWizardCalendarId(null);handleTabChange("availability");}} onShare={()=>{const cal=calendars.find(c=>c.id===wizardCalendarId);if(cal)setSharingCalendar(cal);}}/>}
+      {wizardCalendarId&&effectiveCompanyId&&advancedBooking&&<CommercialBookingWizard key={wizardCalendarId} companyId={effectiveCompanyId} calendarId={wizardCalendarId} onClose={()=>setWizardCalendarId(null)} onEditCalendar={()=>{const cal=calendars.find(c=>c.id===wizardCalendarId);if(cal){setEditingCalendar(cal);setDialogOpen(true);}setWizardCalendarId(null);}} onAvailability={()=>{cambiaCalendarioOrari(wizardCalendarId);setWizardCalendarId(null);}} onShare={()=>{const cal=calendars.find(c=>c.id===wizardCalendarId);if(cal)setSharingCalendar(cal);}}/>}
       <CalendarDialog
         open={dialogOpen}
         onOpenChange={(v) => { setDialogOpen(v); if (!v) setEditingCalendar(null); }}
@@ -1269,9 +1325,8 @@ export default function MarketingCalendarsConfig() {
           }
         }}
         onAdvancedSettings={() => {
-          if (editingCalendar) setSelectedCalendarId(editingCalendar.id);
+          if (editingCalendar) cambiaCalendarioOrari(editingCalendar.id);
           setDialogOpen(false);
-          handleTabChange("availability");
         }}
         haOrari={editingCalendar ? calendariConOrari.has(editingCalendar.id) : true}
         initialData={editingCalendar}

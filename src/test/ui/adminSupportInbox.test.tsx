@@ -8,6 +8,7 @@ import { supportTicketDetails } from "@/components/admin/support/supportInbox";
 
 const fixture = vi.hoisted(() => ({
   canManageTickets: true,
+  superAdmin: true,
   replied: false,
   lookups: [] as string[],
   dates: {
@@ -17,9 +18,10 @@ const fixture = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operatore" } }) }));
 vi.mock("@/hooks/useSuperAdminPermissions", () => ({
   useSuperAdminPermissions: () => ({
-    permissions: { can_manage_companies: true, impersonation: true, super_admin: true, can_manage_tickets: fixture.canManageTickets },
+    permissions: { can_manage_companies: true, impersonation: true, super_admin: fixture.superAdmin, can_manage_tickets: fixture.canManageTickets },
   }),
 }));
 vi.mock("@/pages/admin/cs/CockpitTab", () => ({ CockpitTab: () => <p>Riepilogo clienti AI</p> }));
@@ -65,6 +67,8 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return {
     supabase: {
+      channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+      removeChannel: vi.fn(),
       from: (table: string) => read(
         table === "companies" ? companies : table === "support_conversations" ? conversations : table === "customer_profile" ? [] : fixture.replied
           ? [{ id: "risposta-alfa", company_id: "alpha", sender_role: "super_admin", message: "Grazie, abbiamo preso in carico la richiesta.", created_at: "2026-11-20T11:00:00Z" }, ...messages]
@@ -82,7 +86,8 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 function LocationDisplay() {
-  return <output aria-label="URL della vista">{useLocation().search}</output>;
+  const location = useLocation();
+  return <><output aria-label="Percorso">{location.pathname}</output><output aria-label="URL della vista">{location.search}</output></>;
 }
 
 function openInbox(url = "/admin/cs") {
@@ -98,18 +103,30 @@ function openInbox(url = "/admin/cs") {
 }
 
 afterEach(cleanup);
-beforeEach(() => { fixture.canManageTickets = true; fixture.replied = false; fixture.lookups.length = 0; });
+beforeEach(() => { fixture.superAdmin = true; fixture.canManageTickets = true; fixture.replied = false; fixture.lookups.length = 0; });
 
 describe("Assistenza Clienti", () => {
+  it("converge sullo stesso elenco clienti per il superadmin conservando i filtri storici", async () => {
+    openInbox("/admin/cs?tab=lifecycle&q=Alfa&status=trial");
+    expect(await screen.findByLabelText("Percorso")).toHaveTextContent("/admin/aziende");
+    expect(screen.getByLabelText("URL della vista")).toHaveTextContent("q=Alfa&status=trial");
+  });
+  it("conserva l'ingresso aziende per l'assistenza senza privilegi superadmin", async () => {
+    fixture.superAdmin = false;
+    openInbox();
+    expect(await screen.findByRole("tab", { name: "Aziende" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Apri elenco clienti" })).not.toBeInTheDocument();
+  });
   it("apre i ticket attivi, mostra il titolo e mantiene visibile una conversazione fuori dalla finestra dei messaggi", async () => {
     openInbox();
     expect(await screen.findByRole("button", { name: /Apri ticket di Impresa Alfa/ }, { timeout: 5_000 })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Ticket", selected: true })).toBeInTheDocument();
     expect(within(screen.getByRole("tablist", { name: "Sezioni assistenza clienti" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Ticket", "Priorità clienti", "Indicatori", "Aziende", "Avvio clienti", "Automazioni",
+      "Ticket", "Priorità clienti", "Indicatori", "Avvio clienti", "Automazioni",
     ]);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Assistenza Clienti");
     expect(screen.getByText("Importazione allegati")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /Apri ticket di/ })[0]).toHaveAccessibleName(/Beta/);
     expect(screen.queryByText(/Trascrizione da mostrare/)).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /Da rispondere\s*2/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /Apri ticket di Impresa Beta/ })).toBeVisible();
@@ -119,6 +136,20 @@ describe("Assistenza Clienti", () => {
     fireEvent.click(screen.getByRole("button", { name: "Statistiche" }));
     expect(screen.getByText("Attesa media")).toBeVisible();
   }, 8_000);
+
+  it("cambia densità e chiude la chat selezionata passando alle demo", async () => {
+    openInbox("/admin/cs");
+    const alfa = await screen.findByRole("button", { name: /Apri ticket di Impresa Alfa/ });
+    fireEvent.click(screen.getByRole("button", { name: "1 riga" }));
+    expect(alfa).toHaveClass("h-11");
+    fireEvent.click(screen.getByRole("button", { name: "2 righe" }));
+    expect(alfa).toHaveClass("h-16");
+    fireEvent.click(alfa);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Impresa Alfa");
+    fireEvent.click(screen.getByRole("button", { name: "Demo" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText("Impresa Alfa")).not.toBeInTheDocument();
+  });
 
   it("permette di ritrovare chiusi e risolti, cercare per codice e aprire il dettaglio originale", async () => {
     fixture.replied = true;
@@ -172,7 +203,7 @@ describe("Assistenza Clienti", () => {
   it("Indicatori conta i ticket in attesa senza attribuire ritardi ai ticket con risposta", async () => {
     fixture.replied = true;
     openInbox("/admin/cs?tab=dashboard");
-    const queue = await screen.findByText("In attesa da oltre 4 ore");
+    const queue = await screen.findByText("In attesa da oltre 4 ore", {}, { timeout: 5000 });
     const counts = queue.closest("dl");
     expect(counts?.textContent).toContain("Da gestire2");
     expect(counts?.textContent).toContain("Da rispondere1");

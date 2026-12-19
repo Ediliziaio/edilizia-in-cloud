@@ -1,4 +1,5 @@
 import { ArrowLeft, Check, ClipboardList, Loader2, Mic, WifiOff } from "lucide-react";
+import { VoceEvidenze } from "@/components/campo/VoceEvidenze";
 import CampoAudioRecorder from "@/components/campo/CampoAudioRecorder";
 import { useRapportinoVocale, type MaterialeUsato } from "@/hooks/campo/useRapportinoVocale";
 import { useNetworkStatus } from "@/hooks/campo/useNetworkStatus";
@@ -22,7 +23,7 @@ interface Props {
 
 export function RapportinoVoceInput({ orderId, workDay, proponiOre, proponiMateriali, onApply, onClose }: Props) {
   const t = useT();
-  const { processAudio, uploading, transcribing, draft, resetDraft, error } = useRapportinoVocale();
+  const { processAudio, uploading, transcribing, draft, resetDraft, error } = useRapportinoVocale({ orderId, workDay });
   const online = useNetworkStatus();
   const occupato = uploading || transcribing;
 
@@ -66,6 +67,7 @@ export function RapportinoVoceInput({ orderId, workDay, proponiOre, proponiMater
               </ul>
             </div>}
           </div>
+          {estratti && <VoceEvidenze dati={estratti} statoAvviso={draft?.safety_alert_status} />}
           <button
             type="button"
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground motion-safe:transition-transform motion-safe:active:scale-[0.98]"

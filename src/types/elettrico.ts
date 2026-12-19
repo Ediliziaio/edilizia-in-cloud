@@ -1,5 +1,6 @@
 import type { GalleryLavoroItem } from "./gallery";
 import type { DettagliVoce } from "@/lib/computo/vociDettagli";
+import type { IvaMistaSalvata } from "@/lib/orders/ivaMista";
 
 export type EleUnitaMisura = "mq" | "ml" | "cad" | "corpo" | "kg" | "h" | "a corpo";
 export type EleStato = "bozza" | "da_consegnare" | "consegnato" | "in_valutazione" | "accettato" | "rifiutato" | "scaduto" | "archiviato";
@@ -69,6 +70,10 @@ export interface EleProgetto {
    * scrive solo se l'azienda l'ha acceso (preventivo_impostazioni.prezzo_finale_a_mano).
    */
   prezzo_manuale?: number | null;
+  /** IVA mista 10%/22% scritta a mano sul prezzo manuale (come la commessa); null = aliquota unica (iva_pct). */
+  prezzo_manuale_iva_mista?: IvaMistaSalvata | null;
+  /** Ripartizione su più agevolazioni fiscali (jsonb, come quotes.bonus_lines); vedi lib/orders/bonusFiscali.ts. */
+  bonus_lines?: unknown[] | null;
   totale_imponibile: number; totale: number; note: string | null;
 }
 export interface EleProgettoMedia { id: string; progetto_id: string; company_id: string; tipo: string; url: string; caption: string | null; ordine: number; }

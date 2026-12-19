@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
 vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
-const m = vi.hoisted(() => ({conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, canWarehouse:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
+const m = vi.hoisted(() => ({aggiungi:vi.fn().mockResolvedValue(undefined),conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, canWarehouse:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
 vi.mock("@/lib/documentiOperativi/pdf", () => ({generaPdfOperativo:m.pdf}));
 vi.mock("@/components/orders/generali/vendita/scarica", () => ({scaricaBlob:m.download}));
 vi.mock("@/components/ui/confirm-dialog", () => ({useConfirm: () => m.conferma}));
@@ -18,7 +18,7 @@ vi.mock("@/hooks/usePurchaseOrders", () => ({
  usePurchaseOrders: () => ({updateStatus:{mutate:m.cambiaStato},update:{mutate:m.orderUpdate,mutateAsync:vi.fn()}}),
  usePurchaseOrderDetail: () => ({order:{id:"oda-vulcano",company_id:"vulcano",order_id:m.orderId,status:m.status,oda_number:"ODA-2026-0005",issue_date:"2026-11-06",suppliers:{name:"KLASSE SRL"},subtotal:5198.4,total:6342.05},isLoading:false,isItemsLoading:false,
  items:[{id:"riga",description:"TEGOLE SELECTUM NERO 12 BANCALI",quantity:2880,quantity_received:m.ricevuti,unit_price:1.81,unit_of_measure:"pz",discount_percent:0,vat_rate:22,line_total:5198.4}],
- addItem:{mutate:vi.fn()},updateItem:{mutateAsync:m.update},deleteItem:{mutate:vi.fn()}})
+ addItem:{mutate:vi.fn(),mutateAsync:m.aggiungi},updateItem:{mutateAsync:m.update},deleteItem:{mutate:vi.fn()}})
 }));
 vi.mock("@/components/orders/ArticleCombobox", () => ({ArticleCombobox: () => <span>Selettore articolo</span>}));
 vi.mock("@/components/orders/OdaNoteCard", () => ({OdaNoteCard: (): null => null}));
@@ -159,4 +159,34 @@ it("un ordine ricevuto permette di correggere il prezzo senza cambiare la ricezi
  fireEvent.blur(screen.getByLabelText("Prezzo di acquisto"));
  await waitFor(()=>expect(m.update).toHaveBeenCalledWith({id:"riga",updates:{unit_price:2,price_pending:false}}));
  expect(m.cambiaStato).not.toHaveBeenCalled();
+});
+
+it("crea la fornitura a corpo senza moltiplicare il prezzo per i pezzi",async()=>{
+  apri();
+  azioneMenu("Modifica ordine");
+  fireEvent.click(screen.getByText("+ Fornitura a corpo"));
+  const modal = within(await screen.findByRole("dialog"));
+  const description = "7 travi HEB 140\n2 tubolari\n4 piastre";
+  fireEvent.change(modal.getByLabelText("Articoli e quantità"), {target:{value:description}});
+  fireEvent.change(modal.getByLabelText("Totale imponibile (€)"), {target:{value:"390,00"}});
+  fireEvent.click(modal.getByRole("button",{name:"Aggiungi"}));
+  await waitFor(()=>expect(m.aggiungi).toHaveBeenCalledWith(expect.objectContaining({
+    purchase_order_id:"oda-vulcano",quantity:1,unit_price:390,unit_of_measure:"corpo",description,price_pending:false,vat_rate:22
+  })));
+});
+
+it("separa i pezzi senza moltiplicare il prezzo per i pezzi",async()=>{
+  apri();
+  azioneMenu("Modifica ordine");
+  fireEvent.click(screen.getByText("+ Fornitura a corpo"));
+  const modal = within(await screen.findByRole("dialog"));
+  const description = "7 travi HEB 140\n2 tubolari\n4 piastre";
+  fireEvent.change(modal.getByLabelText("Articoli e quantità"), {target:{value:description}});
+  fireEvent.change(modal.getByLabelText("Totale imponibile (€)"), {target:{value:"390,00"}});
+  fireEvent.click(modal.getByRole("checkbox"));
+  fireEvent.click(modal.getByRole("button",{name:"Aggiungi"}));
+  await waitFor(()=>expect(m.aggiungi).toHaveBeenCalledWith([
+    expect.objectContaining({quantity:1,unit_price:390}),
+    ...[7,2,4].map(quantity=>expect.objectContaining({quantity,unit_price:0,price_pending:false}))
+  ]));
 });

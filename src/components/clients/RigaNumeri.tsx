@@ -13,7 +13,13 @@ export interface NumeroScheda {
 
 export function RigaNumeri({ numeri }: { numeri: NumeroScheda[] }) {
   return (
-    <div className="mt-2 hidden divide-x overflow-hidden rounded-lg border bg-card md:flex">
+    // Una riga sola quando c'è posto; quando la finestra si stringe le celle
+    // vanno a capo e si allargano a riempire la riga, invece di schiacciarsi: prima l'importo di una
+    // cella finiva sopra l'etichetta della successiva («€ 7.1DA FATTURARE»).
+    // Le righe fra le celle sono bordi destro e inferiore di ogni cella; il
+    // margine negativo nasconde quelli che cadono sul bordo esterno.
+    <div className="mt-2 hidden overflow-hidden rounded-lg border bg-card md:block">
+      <div className="-mb-px -mr-px flex flex-wrap">
       {numeri.map((n) => (
         <button
           key={n.label}
@@ -21,8 +27,8 @@ export function RigaNumeri({ numeri }: { numeri: NumeroScheda[] }) {
           onClick={n.onClick}
           title={[n.label, n.value, n.sub].filter((x) => x !== undefined && x !== "").join(" · ")}
           className={cn(
-            "flex min-w-0 flex-1 items-baseline gap-1.5 px-3 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            n.largo && "flex-[2]",
+            "flex min-w-0 flex-[1_1_13rem] items-baseline gap-1.5 overflow-hidden border-b border-r px-3 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            n.largo && "flex-[2_1_16rem]",
             n.tono === "rosso" && "bg-red-50/60 dark:bg-red-950/20",
           )}
         >
@@ -33,6 +39,7 @@ export function RigaNumeri({ numeri }: { numeri: NumeroScheda[] }) {
           )}
         </button>
       ))}
+      </div>
     </div>
   );
 }

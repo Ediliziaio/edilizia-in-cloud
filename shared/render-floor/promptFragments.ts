@@ -19,7 +19,7 @@ export const MATERIAL_DESCRIPTIONS: Record<TipoPavimento, string> = {
   parquet_prefinito:
     "engineered prefinished parquet: real wood top layer, controlled factory finish, tight click seams, natural but orderly grain variation",
   laminato:
-    "laminate flooring: printed wood/stone surface with more regular repetition than real wood, V-groove bevels, controlled matte surface",
+    "laminate flooring: printed decorative surface on laminate core, repetition controlled; use the specified effect, bevel and sheen",
   gres_porcellanato:
     "rectified porcelain stoneware: dense ceramic body, precise edges, thin grout, can reproduce marble, stone, concrete or wood with ceramic realism",
   ceramica:
@@ -53,6 +53,16 @@ export const VISUAL_EFFECT_DESCRIPTIONS: Record<EffettoVisivoPavimento, string> 
   cotto: "terracotta look must show warm handmade fired-clay variation and slightly imperfect edges",
   tessile: "textile look must absorb light softly and show pile direction without joints",
   terrazzo: "terrazzo look must show chips embedded in a matrix with believable scale and depth",
+  travertino_vena: "vein-cut travertine with long parallel mineral bands",
+  travertino_falda: "cross-cut travertine with diffuse clouding and small pores",
+  ardesia: "dark split slate with a layered surface",
+  ceppo: "grey conglomerate with large irregular angular stone fragments",
+  cementina: "blue and ivory repeating floral cement tile motif aligned to the joints",
+  graniglia_fine: "fine pale ivory terrazzo with tiny stone chips",
+  graniglia_grossa: "coarse terrazzo with large multicoloured marble chips",
+  calcare: "warm limestone with fine open pores",
+  ossidato: "rust-orange weathered steel patina",
+  metallo: "brushed silver metal with fine directional grain",
   neutro: "neutral look must remain material-credible and not generic AI blur",
 };
 

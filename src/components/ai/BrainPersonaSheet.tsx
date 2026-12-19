@@ -226,13 +226,13 @@ export function BrainPersonaSheet({
             {connections.length === 0 ? (
               <div className="text-center py-10">
                 <Link2 className="h-10 w-10 mx-auto text-slate-300 mb-2" />
-                <p className="text-sm text-slate-600 font-medium">{t("Nessuna connessione cross-persona")}</p>
-                <p className="text-xs text-slate-400 mt-1">{t("{display_name} non condivide memorie con altre personas.", { display_name: String(persona.display_name ?? "") })}</p>
+                <p className="text-sm text-slate-600 font-medium">{t("Affinità testuali") + " · 0"}</p>
+                <p className="text-xs text-slate-400 mt-1">{t("Le linee indicano affinità di testo, non scambi tra assistenti.")}</p>
               </div>
             ) : (
               <div className="space-y-1.5">
                 <p className="text-[11px] text-slate-500 mb-2">
-                  {t("Personas che condividono memorie con")} <strong className="text-slate-700">{persona.display_name}</strong>:
+                  {t("Affinità testuali")} <strong className="text-slate-700">{persona.display_name}</strong>:
                 </p>
                 {connections.map((c) => (
                   <div key={c.name} className="bg-white rounded-lg border border-slate-200 p-3 flex items-center justify-between">
@@ -243,7 +243,7 @@ export function BrainPersonaSheet({
                     <div className="text-right">
                       <p className="text-lg font-bold text-orange-600 tabular-nums leading-tight">{c.count}</p>
                       <p className="text-[9px] text-slate-500 uppercase tracking-wider">
-                        {c.count === 1 ? t("memoria comune") : t("memorie comuni")}
+                        {t("Affinità testuali")}
                       </p>
                     </div>
                   </div>

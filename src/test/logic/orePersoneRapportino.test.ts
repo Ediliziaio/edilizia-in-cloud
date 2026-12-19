@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orePersoneRapportino } from "@/components/orders/OrdineRapportiniCampo";
+import { orePersoneRapportino } from "@/lib/campo/orePersone";
 import { oreDitteRapportino } from "@/lib/campo/orePersone";
 
 describe("ore di un rapportino: le persone, come all'approvazione", () => {

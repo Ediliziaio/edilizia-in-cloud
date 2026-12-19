@@ -19,17 +19,17 @@ describe('Controlli nativi Bagni in modalità revisione, senza cambiare il wizar
     render(<TooltipProvider><ComputoReviewContext.Provider value={{ included: new Set(), toggle }}><DndContext><SortableContext items={['floor']}>
       <VoceRow voce={bagniEditorRows(doc, company, draft)[0]} onChange={onChange} onDelete={vi.fn()} onDuplicate={vi.fn()} showMargine={false} conCosti={false} />
     </SortableContext></DndContext></ComputoReviewContext.Provider></TooltipProvider>);
-    expect(screen.getByRole('spinbutton', { name: 'Quantità Posa gres' })).toHaveValue(null);
-    expect(screen.getByRole('spinbutton', { name: 'Prezzo Posa gres' })).toHaveValue(null);
+    expect(screen.getByRole('textbox', { name: 'Quantità Posa gres' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Prezzo Posa gres' })).toHaveValue('');
     expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(screen.getByText('Da completare')).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Prezzo Posa gres' }), { target: { value: '38' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prezzo Posa gres' }), { target: { value: '38' } });
     expect(onChange).toHaveBeenCalledWith({ prezzo_unitario: 38 });
   });
   it('lascia il comportamento del wizard invariato fuori dal contesto locale', () => {
     render(<TooltipProvider><DndContext><SortableContext items={['floor']}><VoceRow voce={bagniEditorRows(doc, company)[0]} onChange={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} showMargine={false} conCosti={false} /></SortableContext></DndContext></TooltipProvider>);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('spinbutton').every(input => (input as HTMLInputElement).value === '0')).toBe(true);
+    expect(screen.getAllByRole('textbox', { name: /^(Quantità|Prezzo) / }).every(input => (input as HTMLInputElement).value === '0')).toBe(true);
   });
   it('non spaccia IVA sconosciuta per aliquota zero e conserva i centesimi', () => {
     const ready = { ...doc, lines: [{ ...doc.lines[0], quantity: 14, price: 38, included: true }] };

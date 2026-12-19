@@ -103,7 +103,16 @@ export interface TicketMessage {
 }
 
 export interface TicketListItem {
+  note_tecnico?: string | null;
+  merce_stato?: string | null;
+  merce_mancante?: string | null;
+  richiami_count?: number | null;
+  ultimo_richiamo_at?: string | null;
+  serve_entro?: string | null;
+  durata_ore?: number | null;
   id: string;
+  documento_fiscale_id?: string | null;
+  descrizione?: string | null;
   subject: string;
   status: TicketStatus;
   a_pagamento?: boolean | null;
@@ -132,6 +141,7 @@ export interface TicketListItem {
     first_name: string;
     last_name: string;
     email: string;
+    phone?: string | null;
   } | null;
   order?: {
     description: string;

@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
     // Carica sigReq via token
     const { data: sigReq, error: fetchErr } = await supabaseAdmin
       .from("signature_requests")
-      .select("id, status, expires_at, tipo_firmatario, signer_email, signer_name, documento_hash, company_id, sessione_id, order_id, quote_id, fv_progetto_id, contratto_subappalto_id, appalto_sal_id, odv_id, tipo_documento, created_by, categoria, documento_path, livello_firma, sessione_firma_hash, sessione_firma_scadenza, gruppo_firma_id, clausole_da_approvare")
+      .select("id, status, expires_at, tipo_firmatario, signer_email, signer_name, documento_hash, company_id, sessione_id, order_id, quote_id, fv_progetto_id, contratto_subappalto_id, appalto_sal_id, sal_id, odv_id, tipo_documento, created_by, categoria, documento_path, livello_firma, sessione_firma_hash, sessione_firma_scadenza, gruppo_firma_id, clausole_da_approvare")
       .in("token", varianti).order("created_at", { ascending: false }).limit(1)
       .maybeSingle();
 
@@ -134,6 +134,15 @@ Deno.serve(async (req: Request) => {
         return errore(409, v?.status === "approvato"
           ? "Questo lavoro extra risulta già accettato: non serve firmarlo di nuovo."
           : "Questo lavoro extra non è più da firmare: l'impresa l'ha annullato o modificato. Chiedile il link nuovo.");
+      }
+    }
+    // Preventivo modificato dopo l'invio: torna in bozza finché l'impresa non lo rimanda. Col vecchio
+    // link il cliente firmerebbe il PDF superato e la commessa nascerebbe dalle voci nuove.
+    if (sigReq.quote_id) {
+      const { data: q } = await supabaseAdmin.from("quotes")
+        .select("status").eq("id", sigReq.quote_id).eq("company_id", sigReq.company_id).maybeSingle();
+      if (q?.status === "bozza") {
+        return errore(409, "L'impresa sta aggiornando questo preventivo: chiedile il link nuovo prima di firmare.");
       }
     }
     if (!(await controllaSessioneFirma(sigReq, sessione_firma))) {

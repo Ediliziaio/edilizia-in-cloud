@@ -26,14 +26,24 @@ describe("appuntamento annullato", () => {
 
   it("dall'app si annulla, non si elimina più la riga", () => {
     for (const pagina of [
+      "src/components/opportunities/OpportunityAppointmentTab.tsx",
       "src/components/appointments/AppointmentDialog.tsx",
       "src/components/marketing/MarketingAppointmentDialog.tsx",
     ]) {
       const testo = leggi(pagina);
-      expect(testo).toContain('status: "annullato"');
-      expect(testo).toContain("cancelled_at: new Date().toISOString()");
+      expect(testo).toMatch(/commercial_cancel_booking["'],\s*\{\s*p_appointment:[^,]+,\s*p_company_id:/);
+      expect(testo).toContain("cancelled.outbox_managed");
       expect(testo).not.toContain('from("appointments").delete()');
     }
+  });
+
+  it("la procedura conserva la riga, la data e il vincolo aziendale",()=>{
+    const sql=leggi("supabase/migrations/20290802130100_commercial_booking_regression_fixes.sql")
+      .split("CREATE FUNCTION public.commercial_cancel_booking(")[1].split("END $$;")[0];
+    expect(sql).toContain("UPDATE public.appointments SET status='annullato'");
+    expect(sql).toContain("coalesce(cancelled_at,now())");
+    expect(sql).toContain("WHERE id=p_appointment AND company_id=p_company_id");
+    expect(sql).not.toMatch(/delete from/i);
   });
 
   it("evento tolto da Google: l'appuntamento diventa annullato, non sparisce", () => {
@@ -83,7 +93,10 @@ describe("eventi Google importati", () => {
     const sync = leggi("supabase/functions/google-calendar-sync/index.ts");
     // Senza assegnatario chi vede «solo i propri» non vedrebbe nemmeno i
     // propri eventi importati.
-    expect(sync).toMatch(/created_by: userId,[\s\S]{0,260}assigned_to: userId,/);
+    expect(sync).toContain("let appointmentOwnerId = userId;");
+    expect(sync).toMatch(/if \(marketingCalendarId\)[\s\S]{0,350}\.eq\("company_id", companyId\)[\s\S]{0,300}appointmentOwnerId = linkedCalendar.owner_id;/);
+    expect(sync).toContain("calendarError || !linkedCalendar?.owner_id");
+    expect(sync).toMatch(/created_by: userId,[\s\S]{0,260}assigned_to: appointmentOwnerId,/);
   });
 });
 

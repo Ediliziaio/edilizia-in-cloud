@@ -66,7 +66,7 @@ export function usePianoMezziCantiere(
   });
   const salva = useMutation({
     mutationFn: async (input: SalvataggioPianoMezzo) => {
-      const { error } = await db.rpc("salva_piano_mezzo_operativo", {
+      const { error } = await db.rpc(input.sottofase_id !== undefined ? "salva_mezzo_sottofase" : "salva_piano_mezzo_operativo", {
         p_dati: { ...input, order_id: orderId },
       });
       if (error) throw error;
@@ -102,5 +102,5 @@ export function usePianoMezziCantiere(
         : e.message || "Rientro non registrato: nessuna modifica eseguita",
     ),
   });
-  return { piani, prezzi, salva, chiudiRientro };
+  return { piani, prezzi, salva, chiudiRientro, utentePiano: user?.id };
 }

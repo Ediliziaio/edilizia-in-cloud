@@ -11,16 +11,20 @@ async function scegli(tendina: string, voce: string | RegExp) {
   fireEvent.click(await screen.findByRole("option", { name: voce }));
 }
 
-const stato = vi.hoisted(() => ({ rpc: vi.fn(async () => ({ data: 2, error: null })) }));
+// La griglia delle sottofasi legge anche campo_quantita_sottofasi al montaggio: una chiamata in più
+// rispetto a ufficio_crea_rapportini, che le prove sotto distinguono per nome.
+const stato = vi.hoisted(() => ({ rpc: vi.fn(async (fn: string) => (fn === "campo_quantita_sottofasi" ? { data: [], error: null } : { data: 2, error: null })) }));
+const chiamataCrea = () => stato.rpc.mock.calls.find(([fn]) => fn === "ufficio_crea_rapportini") as unknown as [string, Record<string, unknown>] | undefined;
 // Ditte e articoli della commessa: una ditta collegata a un subappaltatore, un articolo.
 const db = vi.hoisted(() => {
-  const righe = (t: string) => t === "order_external_teams"
+  const righe = (t: string) => t === "article_families" ? [{ id: "fam", nome: "Malta rapida", codice: "M45", unit_of_measure: "kg" }]
+    : t === "order_external_teams"
     ? [{ team: { name: "Edil Savoca", subappaltatore_id: "sub9" } }]
     : [{ id: "i1", name: "Cemento", unita_misura: "q" }];
   const from = (t: string) => {
     const risposta = () => Promise.resolve({ data: righe(t), error: null });
     const q: Record<string, unknown> = {};
-    Object.assign(q, { select: () => q, eq: () => q, order: () => q, limit: risposta, then: (ok: (v: unknown) => void) => risposta().then(ok) });
+    Object.assign(q, { select: () => q, eq: () => q, order: () => q, is: () => q, range: risposta, limit: risposta, then: (ok: (v: unknown) => void) => risposta().then(ok) });
     return q;
   };
   return { from };
@@ -56,24 +60,38 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.change(screen.getByLabelText("Giorno del rapportino 1"), { target: { value: "2026-10-27" } });
     await scegli("A nome di, rapportino 1", /Marco Operaio/);
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Tracce al piano terra" } });
-    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Impianti" }));
     fireEvent.click(screen.getByRole("button", { name: "Tracce: finita" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cavi: lavorata" }));
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi un altro giorno" }));
     expect(screen.getByLabelText("Giorno del rapportino 2")).toHaveValue("2026-10-28");
     // Senza descrizione non parte e lo dice.
     fireEvent.click(screen.getByRole("button", { name: "Salva 2 rapportini" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Scrivi cosa si è fatto (giorno 2).");
-    expect(stato.rpc).not.toHaveBeenCalled();
+    expect(chiamataCrea()).toBeUndefined();
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 2"), { target: { value: "Cavi" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva 2 rapportini" }));
-    await waitFor(() => expect(stato.rpc).toHaveBeenCalledTimes(1));
-    const [nome, args] = stato.rpc.mock.calls[0] as unknown as [string, { p_order_id: string; p_rapportini: Array<Record<string, unknown>> }];
-    expect(nome).toBe("ufficio_crea_rapportini");
+    await waitFor(() => expect(chiamataCrea()).toBeDefined());
+    const [, args] = chiamataCrea() as unknown as [string, { p_order_id: string; p_rapportini: Array<Record<string, unknown>> }];
     expect(args.p_rapportini).toHaveLength(2);
     expect(args.p_rapportini[0]).toMatchObject({ data_lavoro: "2026-10-27", autore: "u9", descrizione: "Tracce al piano terra",
-      fasi_lavorate: [{ phase_id: "f1", percentuale: 50, sottofasi_fatte: ["s1"], sottofasi_lavorate: ["s2"] }] });
+      fasi_lavorate: [{ phase_id: "f1", percentuale: 65, sottofasi_fatte: ["s1"], sottofasi_lavorate: ["s2"] }] });
     expect(args.p_rapportini[1]).toMatchObject({ data_lavoro: "2026-10-28", autore: "u9", descrizione: "Cavi" });
+  });
+
+  it("aggiunge dal listino senza inventare ordini o movimenti di magazzino", async () => {
+    stato.rpc.mockClear();
+    render(<QueryClientProvider client={new QueryClient()}><RapportiniUfficio orderId="o1" /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
+    fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Ripristino" } });
+    await waitFor(() => expect(document.querySelector('option[value="Malta rapida · M45"]')).not.toBeNull());
+    fireEvent.change(screen.getByLabelText("Listino o nuovo materiale"), { target: { value: "M45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi alla giornata" }));
+    fireEvent.change(screen.getByLabelText("Malta rapida: quantità"), { target: { value: "2,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));
+    await waitFor(() => expect(chiamataCrea()).toBeDefined());
+    const [, args] = chiamataCrea() as unknown as [string, { p_rapportini: Array<Record<string, unknown>> }];
+    expect(args.p_rapportini[0].materiali_usati).toEqual([{ nome: "Malta rapida", quantita: 2.5, unita: "kg", article_family_id: "fam" }]);
   });
 
   it("come in cantiere: chi ha lavorato con le ore, mezzi usati, materiali, meteo", async () => {
@@ -92,8 +110,8 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.change(screen.getByLabelText("Cemento: quantità"), { target: { value: "3" } });
     expect(screen.getByText("14,5 ore")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));
-    await waitFor(() => expect(stato.rpc).toHaveBeenCalledTimes(1));
-    const [, args] = stato.rpc.mock.calls[0] as unknown as [string, { p_rapportini: Array<Record<string, unknown>> }];
+    await waitFor(() => expect(chiamataCrea()).toBeDefined());
+    const [, args] = chiamataCrea() as unknown as [string, { p_rapportini: Array<Record<string, unknown>> }];
     expect(args.p_rapportini[0]).toMatchObject({
       meteo: "pioggia",
       presenze: [{ employee_id: "e1", nome: "Mario Rossi", ore: 6.5 }, { subappaltatore_id: "sub9", nome: "Edil Savoca", ore: 8 }],
@@ -132,8 +150,8 @@ describe("Rapportini dall'ufficio", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Compila Pezzi posati.");
     fireEvent.change(screen.getByLabelText("Pezzi posati"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));
-    await waitFor(() => expect(stato.rpc).toHaveBeenCalledTimes(1));
-    const [, args] = stato.rpc.mock.calls[0] as unknown as [string, { p_rapportini: Array<Record<string, unknown>> }];
+    await waitFor(() => expect(chiamataCrea()).toBeDefined());
+    const [, args] = chiamataCrea() as unknown as [string, { p_rapportini: Array<Record<string, unknown>> }];
     expect(args.p_rapportini[0].campi_extra).toEqual([{ chiave: "pezzi", etichetta: "Pezzi posati", tipo: "number", valore: 4, stampa: "interno" }]);
   });
 
@@ -145,12 +163,12 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Posa" } });
     fireEvent.change(screen.getByLabelText("Pezzi"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Impianti" }));
     expect(screen.getAllByText("Impianti").length).toBeGreaterThan(1);
     fireEvent.change(screen.getByLabelText("Pezzi"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));
-    await waitFor(() => expect(stato.rpc).toHaveBeenCalledTimes(1));
-    const [, args] = stato.rpc.mock.calls[0] as unknown as [string, { p_rapportini: Array<{ campi_extra: Array<Record<string, unknown>> }> }];
+    await waitFor(() => expect(chiamataCrea()).toBeDefined());
+    const [, args] = chiamataCrea() as unknown as [string, { p_rapportini: Array<{ campi_extra: Array<Record<string, unknown>> }> }];
     expect(args.p_rapportini[0].campi_extra).toEqual([expect.objectContaining({ chiave: "pz", valore: 5, phase_id: "f1", fase_nome: "Impianti" })]);
   });
 });

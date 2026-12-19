@@ -69,7 +69,8 @@ export const API_SCOPES: ScopeDef[] = [
 
 export const ALL_SCOPES_VALUE = "*";
 
-export const MCP_ENDPOINT = "https://rsbrguhkodgnqfomrevo.supabase.co/functions/v1/platform-mcp";
+// Il connettore deve usare lo stesso progetto del client, anche nei rami di prova.
+export const MCP_ENDPOINT = new URL("/functions/v1/platform-mcp", import.meta.env.VITE_SUPABASE_URL).href;
 
 /** Comando pronto per Claude Code. */
 export function claudeCodeCommand(key: string): string {

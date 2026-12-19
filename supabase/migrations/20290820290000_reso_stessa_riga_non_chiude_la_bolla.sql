@@ -16,8 +16,8 @@ declare
   array['if gia+q>r.quantita then', 'if gia+q>r.quantita and not (coalesce(x->>''tipo'','''')=''reso'' and exists(select 1 from ddt_consegne o where o.id=nullif(x->>''consegna_origine_id'','''')::uuid and o.riga_id=r.id)) then']];
 begin
  foreach f in array array[
-   to_regprocedure('private.commercial_raw_rpc_1162442(uuid,uuid,jsonb)'),
-   to_regprocedure('private.commercial_rls_rpc_1162442(uuid,uuid,jsonb)')] loop
+   to_regprocedure('private.commercial_raw_rpc_'||to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)')::oid||'(uuid,uuid,jsonb)'),
+   to_regprocedure('private.commercial_rls_rpc_'||to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)')::oid||'(uuid,uuid,jsonb)')] loop
   if f is null then raise exception 'Conferma della consegna mancante' using errcode = '55000'; end if;
   select * into strict prima from pg_proc where oid = f;
   definizione := pg_get_functiondef(f);

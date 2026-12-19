@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,7 +9,8 @@ import { EmailCampaignsTab } from "@/components/email-marketing/EmailCampaignsTa
 import { EmailTemplatesTab } from "@/components/email-marketing/EmailTemplatesTab";
 import { EmailCreditsBanner } from "@/components/email-marketing/EmailCreditsBanner";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
-import { MarketingDomainGateWall } from "@/components/email-marketing/MarketingDomainGateWall";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 import { useMarketingDomainGate } from "@/hooks/useMarketingDomainGate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -17,29 +18,25 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const EmailMarketing = () => {
   const t = useT();
+  const navigate = useNavigate();
+  const { effectiveCompany } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   // Default = "campagne" (primo tab): all'apertura si atterra sulla lista
   // campagne, non sulle statistiche (ora ultimo tab, dopo Modelli).
-  const [activeTab, setActiveTab] = useState(
-    requestedTab === "campagne" || requestedTab === "modelli" || requestedTab === "statistiche"
-      ? requestedTab
-      : "campagne"
-  );
+  const activeTab = requestedTab === "modelli" || requestedTab === "statistiche" ? requestedTab : "campagne";
   const { isScopriPlan } = useSubscriptionLimits();
   const domainGate = useMarketingDomainGate();
   const isMobile = useIsMobile();
-  const schedaVisibile = isMobile && activeTab === "modelli" ? "campagne" : activeTab;
-
-  useEffect(() => {
-    if (requestedTab === "campagne" || requestedTab === "modelli" || requestedTab === "statistiche") {
-      setActiveTab(requestedTab);
-    }
-  }, [requestedTab]);
+  const schedaVisibile = !domainGate.allowed
+    ? isMobile || activeTab === "statistiche" ? "statistiche" : "modelli"
+    : isMobile && activeTab === "modelli" ? "campagne" : activeTab;
 
   const handleTabChange = (value: string) => {
-    setActiveTab(value);
-    setSearchParams(value === "campagne" ? {} : { tab: value }, { replace: true });
+    const next = new URLSearchParams(searchParams);
+    if (value === "campagne") next.delete("tab");
+    else next.set("tab", value);
+    setSearchParams(next);
   };
 
   if (isScopriPlan) return <UpgradeScopriWall type="marketing" inline />;
@@ -54,7 +51,12 @@ const EmailMarketing = () => {
       </div>
     );
   }
-  if (!domainGate.allowed) return <MarketingDomainGateWall />;
+  if (domainGate.isError) return (
+    <div role="alert" className="flex items-center justify-between gap-4 rounded-lg border p-4">
+      <h1>{t("Email Marketing")}</h1>
+      <Button variant="outline" onClick={() => domainGate.retry()}>{t("Riprova")}</Button>
+    </div>
+  );
 
   return (
     <div className="space-y-6 max-sm:space-y-3">
@@ -71,14 +73,27 @@ const EmailMarketing = () => {
       {/* Banner riepilogo crediti — minimal, mostra alert solo se saldo basso o
           quota superata. Saldo/Speso/Ricaricato + Quota mese sono nella pagina
           dedicata Impostazioni → Crediti & Saldo (link in basso al banner). */}
-      <EmailCreditsBanner />
+      {domainGate.allowed ? <EmailCreditsBanner /> : (
+        <section className="flex flex-wrap items-center gap-4 rounded-xl border border-orange-200 bg-orange-50/50 p-4 dark:bg-orange-950/20">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 className="font-semibold">{t("Collega il dominio email della tua azienda")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isMobile ? t("Per inviare campagne serve il dominio email dell'azienda: si collega da computer o tablet") :
+                t("Per inviare campagne di email marketing devi prima collegare e verificare il tuo dominio")}
+            </p>
+          </div>
+          {!isMobile && <Button onClick={() => navigate(effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/impostazioni/email?scheda=dominio" : "/azienda/impostazioni/dominio-email")}>
+            {t("Configura il dominio email")}
+          </Button>}
+        </section>
+      )}
 
-      <Tabs value={schedaVisibile} onValueChange={handleTabChange}>
+      <Tabs key={effectiveCompany?.id} value={schedaVisibile} onValueChange={handleTabChange}>
         {/* Telefono: Campagne e Statistiche; i modelli si preparano dal computer.
             Da tablet le schede standard dell'app: prima stavano in una card con
             ombra e la scheda attiva era arancione, diversa da ogni altra pagina. */}
         <TabsList className="gap-1 max-sm:h-auto max-sm:w-full max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:p-1">
-          <TabsTrigger value="campagne" className="gap-1.5 max-sm:flex-1 max-sm:data-[state=active]:bg-orange-50 max-sm:data-[state=active]:text-orange-700 max-sm:dark:data-[state=active]:bg-orange-950/50 max-sm:dark:data-[state=active]:text-orange-300">
+          <TabsTrigger disabled={!domainGate.allowed} value="campagne" className="gap-1.5 max-sm:flex-1 max-sm:data-[state=active]:bg-orange-50 max-sm:data-[state=active]:text-orange-700 max-sm:dark:data-[state=active]:bg-orange-950/50 max-sm:dark:data-[state=active]:text-orange-300">
             <Send className="h-4 w-4 max-sm:hidden" />
             {t("Campagne")}
           </TabsTrigger>
@@ -97,7 +112,7 @@ const EmailMarketing = () => {
         </TabsContent>
 
         <TabsContent value="campagne">
-          <EmailCampaignsTab />
+          {domainGate.allowed && <EmailCampaignsTab />}
         </TabsContent>
 
         <TabsContent value="modelli">

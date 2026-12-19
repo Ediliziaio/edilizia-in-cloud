@@ -19,10 +19,17 @@
  *  6. Note e riga firme (il committente lo firma per accettazione)
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
+ *
+ * Dall'08/12/2026 (lotto 2 di docs/piano-personalizzazione-rapportini-rendiconti-20261208.md) passa
+ * dai Modelli PDF, tipo `rendiconto_appalto`: colore, carattere, logo con scala e allineamento,
+ * margini, corpo dei testi liberi, righe alternate, numerazione, introduzione, conclusione,
+ * condizioni, firma e nota di pagina. Senza modello salvato l'uscita è quella di prima, identica:
+ * `modelloPdfStandard("rendiconto_appalto")` ha tutti i valori che il documento già usava.
  */
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { riepilogoRendiconto, type CantiereDelRendiconto } from "@/lib/appalto/fattura";
+import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
 import type { CantiereAllegato } from "@/lib/appalto/giornaleAllegato";
 import {
   Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
@@ -72,6 +79,15 @@ const styles = StyleSheet.create({
   giornata: { ...st.riquadro, marginBottom: 6 },
 });
 
+/** I tre caratteri dei Modelli PDF nei nomi che react-pdf conosce. */
+const CARATTERI: Record<ModelloPdf["carattere"], { normale: string; grassetto: string }> = {
+  helvetica: { normale: "Helvetica", grassetto: "Helvetica-Bold" },
+  times: { normale: "Times-Roman", grassetto: "Times-Bold" },
+  courier: { normale: "Courier", grassetto: "Courier-Bold" },
+};
+/** I margini dei Modelli PDF sono in millimetri; la pagina react-pdf è in punti. */
+const PUNTI_PER_MM = 72 / 25.4;
+
 /* ── Props ──────────────────────────────────────────────────────────── */
 
 export interface RendicontoAzienda {
@@ -120,6 +136,8 @@ export interface RendicontoAppaltoPDFProps {
   /** Ragione sociale, sede, P.IVA, REA, capitale: il piè di pagina. */
   societarie?: string[];
   companyId?: string | null;
+  /** Il modello PDF `rendiconto_appalto` dell'azienda; senza, lo standard (uscita di sempre). */
+  modello?: ModelloPdf;
 }
 
 /**
@@ -201,11 +219,13 @@ const indirizzo = (a: {
 };
 
 /** Un numero chiave: riquadro tenue, valore 14 pt; quello che conta di più nell'accento. */
-function Numero({ etichetta, valore, accento }: { etichetta: string; valore: string; accento?: string }) {
+function Numero({ etichetta, valore, accento, fondo, grassetto }: {
+  etichetta: string; valore: string; accento?: string; fondo?: string; grassetto: string;
+}) {
   return (
-    <View style={styles.numero}>
+    <View style={[styles.numero, fondo ? { backgroundColor: fondo } : {}]}>
       <Text style={styles.numeroEtichetta}>{etichetta}</Text>
-      <Text style={[st.rNumero, accento ? { color: accento } : {}]}>{valore}</Text>
+      <Text style={[st.rNumero, { fontFamily: grassetto }, accento ? { color: accento } : {}]}>{valore}</Text>
     </View>
   );
 }
@@ -230,14 +250,39 @@ export function RendicontoAppaltoPDF({
   societarie = [],
   giornale = [],
   companyId,
+  modello,
 }: RendicontoAppaltoPDFProps) {
   const righeTotali = cantieri.reduce((s, c) => s + c.righe.length, 0);
   const riepilogo = riepilogoRendiconto(cantieri);
+  // Il modello dell'azienda (Modelli PDF → «Rendiconto d'appalto / SAL»); senza, lo standard, che
+  // riproduce esattamente l'uscita di prima dell'08/12/2026.
+  const m = modello ?? modelloPdfStandard("rendiconto_appalto");
+  const carattere = CARATTERI[m.carattere] ?? CARATTERI.helvetica;
+  const G = { fontFamily: carattere.grassetto };
+  const corpoLibero = m.dimensioneTesto || pagina.corpo;
+  const fondo = m.coloreRiquadri || undefined;
+  const lato = m.margine ? m.margine * PUNTI_PER_MM : pagina.margineLaterale;
+  const stilePagina = { fontFamily: carattere.normale, paddingHorizontal: lato };
+  const logoTestata = m.mostraLogo ? azienda.logo_url : null;
   // Lo stile unico (10/11/2026): il logo su bianco a sinistra, senza ripetere il nome; senza logo il nome. La veste
-  // propria (Vulcano) decide la misura del logo e il piè.
-  const accento = accentoPdf(companyId, azienda.colore);
+  // propria (Vulcano) decide la misura del logo e il piè; i Modelli PDF la scalano e la spostano.
+  const accento = accentoPdf(companyId, m.colore || azienda.colore);
   const righePiede = societarie.length ? societarie : [azienda.name];
   const margineBasso = margineInferioreDocumento(companyId, righePiede.length);
+  /** Il piè, uguale su ogni foglio: nota di pagina e numerazione come li vuole il modello. */
+  const piede = (
+    <PiedeDocumento righe={righePiede} companyId={companyId} numerazione={m.numerazione}
+      margine={lato} riferimento={m.notaPagina || null} />
+  );
+  /** La testata, uguale sui due fogli: titolo del modello, logo con la sua misura e il suo posto. */
+  const testata = (titolo: string, sotto: string[]) => (
+    <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
+      titolo={titolo} sotto={sotto} scalaLogo={m.scalaLogo} allineamentoLogo={m.allineamentoLogo}
+      carattereGrassetto={carattere.grassetto} />
+  );
+  /** Il fondo di una riga di dettaglio: righe alternate, se il modello le vuole. */
+  const fondoRiga = (i: number) =>
+    m.righeAlternate && i % 2 === 1 ? { backgroundColor: fondo || colore.fondoTenue } : {};
   const sotto = [
     `N° ${numero} · dal ${giornoIT(periodoDal)} al ${giornoIT(periodoAl)}`,
     `${righeTotali} ${righeTotali === 1 ? "voce" : "voci"} su ${cantieri.length} ${cantieri.length === 1 ? "cantiere" : "cantieri"}`,
@@ -245,23 +290,29 @@ export function RendicontoAppaltoPDF({
 
   return (
     <Document
-      title={`Rendiconto ${numero} — ${committente.ragione_sociale}`}
+      title={`${m.titolo || "Rendiconto"} ${numero} — ${committente.ragione_sociale}`}
       author={azienda.name}
       subject={`Rendiconto n. ${numero} dal ${giornoIT(periodoDal)} al ${giornoIT(periodoAl)}`}
     >
-      <Page size="A4" style={[styles.page, { paddingBottom: margineBasso }]} wrap>
+      <Page size="A4" style={[styles.page, stilePagina, { paddingBottom: margineBasso }]} wrap>
         {/* I dati dell'azienda sono in fondo, uguali a tutti i documenti (09/11/2026). Il piè sta per primo. */}
-        <PiedeDocumento righe={righePiede} companyId={companyId} />
+        {piede}
 
         {/* 1-2. Testata: chi manda il rendiconto, e che rendiconto è */}
-        <TestataDocumento logo={azienda.logo_url} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
-          titolo="Rendiconto lavori in appalto" sotto={sotto} stato={statoEtichetta} />
+        <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
+          titolo={m.titolo || "Rendiconto lavori in appalto"} sotto={sotto} stato={statoEtichetta}
+          scalaLogo={m.scalaLogo} allineamentoLogo={m.allineamentoLogo} carattereGrassetto={carattere.grassetto} />
+
+        {/* Il testo introduttivo dei Modelli PDF, prima dei dati: quello che l'azienda vuole dire sempre. */}
+        {m.introduzione ? (
+          <Text style={{ fontSize: corpoLibero, color: colore.inchiostro, lineHeight: 1.4, marginBottom: 8 }}>{m.introduzione}</Text>
+        ) : null}
 
         {/* 3. Committente e contratto */}
         <View style={styles.row2}>
-          <View style={[styles.col, styles.infoBox]}>
+          <View style={[styles.col, styles.infoBox, fondo ? { backgroundColor: fondo } : {}]}>
             <Text style={st.rEtichetta}>Committente</Text>
-            <Text style={styles.infoName}>{committente.ragione_sociale}</Text>
+            <Text style={[styles.infoName, G]}>{committente.ragione_sociale}</Text>
             {indirizzo(committente).map((l, i) => (
               <Text key={i} style={styles.infoLine}>
                 {l}
@@ -278,9 +329,9 @@ export function RendicontoAppaltoPDF({
                 .join(" · ")}
             </Text>
           </View>
-          <View style={[styles.col, styles.infoBox]}>
+          <View style={[styles.col, styles.infoBox, fondo ? { backgroundColor: fondo } : {}]}>
             <Text style={st.rEtichetta}>Contratto e riferimenti</Text>
-            {contrattoNome ? <Text style={styles.infoName}>{contrattoNome}</Text> : null}
+            {contrattoNome ? <Text style={[styles.infoName, G]}>{contrattoNome}</Text> : null}
             {riferimentoCommittente ? (
               <Text style={styles.infoLine}>Vs. riferimento: {riferimentoCommittente}</Text>
             ) : null}
@@ -299,20 +350,20 @@ export function RendicontoAppaltoPDF({
         <View wrap={false}>
           <TitoloSezione accento={accento}>Riepilogo del periodo</TitoloSezione>
           <View style={styles.numeri}>
-            {riepilogo.ore > 0 ? <Numero etichetta="Ore lavorate" valore={quantita(riepilogo.ore)} /> : null}
-            {riepilogo.giornate > 0 ? <Numero etichetta="Giornate" valore={quantita(riepilogo.giornate)} /> : null}
-            <Numero etichetta={cantieri.length === 1 ? "Cantiere" : "Cantieri"} valore={String(cantieri.length)} />
-            <Numero etichetta="Totale" valore={`€ ${soldi(totale)}`} accento={accento} />
+            {riepilogo.ore > 0 ? <Numero etichetta="Ore lavorate" valore={quantita(riepilogo.ore)} fondo={fondo} grassetto={carattere.grassetto} /> : null}
+            {riepilogo.giornate > 0 ? <Numero etichetta="Giornate" valore={quantita(riepilogo.giornate)} fondo={fondo} grassetto={carattere.grassetto} /> : null}
+            <Numero etichetta={cantieri.length === 1 ? "Cantiere" : "Cantieri"} valore={String(cantieri.length)} fondo={fondo} grassetto={carattere.grassetto} />
+            <Numero etichetta="Totale" valore={`€ ${soldi(totale)}`} accento={accento} fondo={fondo} grassetto={carattere.grassetto} />
           </View>
-          <View style={styles.thead}>
-            <Text style={[styles.th, styles.rDesc]}>Voce</Text>
-            <Text style={[styles.th, styles.cQta]}>Q.tà</Text>
-            <Text style={[styles.th, styles.cUm, { textAlign: "right" }]}>U.m.</Text>
-            <Text style={[styles.th, styles.cPrezzo]}>Prezzo</Text>
-            <Text style={[styles.th, styles.cImporto]}>Importo</Text>
+          <View style={[styles.thead, fondo ? { backgroundColor: fondo } : {}]}>
+            <Text style={[styles.th, styles.rDesc, G]}>Voce</Text>
+            <Text style={[styles.th, styles.cQta, G]}>Q.tà</Text>
+            <Text style={[styles.th, styles.cUm, G, { textAlign: "right" }]}>U.m.</Text>
+            <Text style={[styles.th, styles.cPrezzo, G]}>Prezzo</Text>
+            <Text style={[styles.th, styles.cImporto, G]}>Importo</Text>
           </View>
           {riepilogo.voci.map((v, i) => (
-            <View key={i} style={styles.tr}>
+            <View key={i} style={[styles.tr, fondoRiga(i)]}>
               <Text style={[styles.td, styles.rDesc]}>{v.descrizione}</Text>
               <Text style={[styles.td, styles.cQta]}>{quantita(v.quantita)}</Text>
               <Text style={[styles.td, styles.cUm, { textAlign: "right" }]}>{etichettaUnita(v.unita_misura)}</Text>
@@ -324,13 +375,13 @@ export function RendicontoAppaltoPDF({
 
         {/* 4. Il dettaglio: un raggruppamento per cantiere, riga tenue e non più fascia piena */}
         {cantieri.map((c, i) => {
-          const riga = (r: (typeof c.righe)[number]) => (
-            <View key={r.id} style={styles.tr} wrap={false}>
+          const riga = (r: (typeof c.righe)[number], indice: number) => (
+            <View key={r.id} style={[styles.tr, fondoRiga(indice)]} wrap={false}>
               <Text style={[styles.td, styles.cData]}>{giornoIT(r.data)}</Text>
               <View style={styles.cDesc}>
                 {/* La persona (la nota) una volta sola, sotto la voce: prima usciva anche in coda alla descrizione. */}
                 <Text style={styles.td}>{r.descrizione}</Text>
-                {r.extra_contratto ? <Text style={styles.extra}>Fuori contratto</Text> : null}
+                {r.extra_contratto ? <Text style={[styles.extra, G]}>Fuori contratto</Text> : null}
                 {notaPerCommittente(r.note) ? <Text style={styles.infoTenue}>{notaPerCommittente(r.note)}</Text> : null}
               </View>
               <Text style={[styles.td, styles.cUm]}>{etichettaUnita(r.unita_misura)}</Text>
@@ -347,28 +398,28 @@ export function RendicontoAppaltoPDF({
               {/* Intestazione, cantiere e prima riga in un blocco solo: a fondo pagina restava l'intestazione da sola
                   (15/11/2026; minPresenceAhead non bastava). */}
               <View wrap={false}>
-                <View style={styles.thead}>
-                  <Text style={[styles.th, styles.cData]}>Data</Text>
-                  <Text style={[styles.th, styles.cDesc]}>Descrizione</Text>
-                  <Text style={[styles.th, styles.cUm]}>U.m.</Text>
-                  <Text style={[styles.th, styles.cQta]}>Q.tà</Text>
-                  <Text style={[styles.th, styles.cPrezzo]}>Prezzo</Text>
-                  <Text style={[styles.th, styles.cImporto]}>Importo</Text>
+                <View style={[styles.thead, fondo ? { backgroundColor: fondo } : {}]}>
+                  <Text style={[styles.th, styles.cData, G]}>Data</Text>
+                  <Text style={[styles.th, styles.cDesc, G]}>Descrizione</Text>
+                  <Text style={[styles.th, styles.cUm, G]}>U.m.</Text>
+                  <Text style={[styles.th, styles.cQta, G]}>Q.tà</Text>
+                  <Text style={[styles.th, styles.cPrezzo, G]}>Prezzo</Text>
+                  <Text style={[styles.th, styles.cImporto, G]}>Importo</Text>
                 </View>
-                <View style={styles.gruppo}>
+                <View style={[styles.gruppo, fondo ? { backgroundColor: fondo } : {}]}>
                   <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={st.tGruppoTesto}>{c.etichetta}</Text>
+                    <Text style={[st.tGruppoTesto, G]}>{c.etichetta}</Text>
                     {c.codice && c.descrizione ? <Text style={[styles.infoTenue, { paddingHorizontal: tabella.paddingOrizzontale }]}>{c.descrizione}</Text> : null}
                   </View>
-                  <Text style={st.tGruppoTesto}>€ {soldi(c.totale)}</Text>
+                  <Text style={[st.tGruppoTesto, G]}>€ {soldi(c.totale)}</Text>
                 </View>
-                {c.righe.slice(0, 1).map(riga)}
+                {c.righe.slice(0, 1).map((r, n) => riga(r, n))}
               </View>
-              {c.righe.slice(1).map(riga)}
+              {c.righe.slice(1).map((r, n) => riga(r, n + 1))}
 
               <View style={styles.subtotale} wrap={false}>
-                <Text style={styles.totaleValore}>Totale {c.etichetta}</Text>
-                <Text style={styles.totaleValore}>€ {soldi(c.totale)}</Text>
+                <Text style={[styles.totaleValore, G]}>Totale {c.etichetta}</Text>
+                <Text style={[styles.totaleValore, G]}>€ {soldi(c.totale)}</Text>
               </View>
             </View>
           );
@@ -378,45 +429,57 @@ export function RendicontoAppaltoPDF({
         <View style={styles.totali} wrap={false}>
           <View style={styles.totaleRiga}>
             <Text style={styles.totaleLabel}>Totale del periodo</Text>
-            <Text style={styles.totaleValore}>€ {soldi(totale)}</Text>
+            <Text style={[styles.totaleValore, G]}>€ {soldi(totale)}</Text>
           </View>
           {ritenutaPct > 0 ? (
             <View style={styles.totaleRiga}>
               <Text style={styles.totaleLabel}>Ritenuta a garanzia {quantita(ritenutaPct)}%</Text>
-              <Text style={styles.totaleValore}>− € {soldi(ritenuta)}</Text>
+              <Text style={[styles.totaleValore, G]}>− € {soldi(ritenuta)}</Text>
             </View>
           ) : null}
           <View style={styles.totaleNetto}>
-            <Text style={styles.nettoLabel}>Netto da fatturare</Text>
-            <Text style={[st.rNumero, { color: accento }]}>€ {soldi(netto)}</Text>
+            <Text style={[styles.nettoLabel, G]}>Netto da fatturare</Text>
+            <Text style={[st.rNumero, G, { color: accento }]}>€ {soldi(netto)}</Text>
           </View>
           <Text style={[st.nota, { marginTop: 3 }]}>{NOTA_TOTALE_RENDICONTO}</Text>
         </View>
 
+        {/* Le condizioni del modello: il testo che l'azienda stampa su ogni rendiconto. */}
+        {m.condizioni ? (
+          <View wrap={false} style={{ marginTop: 10 }}>
+            <TitoloSezione accento={accento}>Condizioni</TitoloSezione>
+            <Text style={{ fontSize: corpoLibero, color: colore.inchiostro, lineHeight: 1.4 }}>{m.condizioni}</Text>
+          </View>
+        ) : null}
+
         {/* 6. Note e firme: insieme, e le firme mai da sole su un foglio (15/11/2026: finivano sole a pagina 3). */}
         <View wrap={false} minPresenceAhead={120}>
           {note ? (
-            <View style={styles.note}>
+            <View style={[styles.note, fondo ? { backgroundColor: fondo } : {}]}>
               <Text style={st.rEtichetta}>Note</Text>
               <Text style={styles.noteTesto}>{note}</Text>
             </View>
           ) : null}
-          <Firme voci={[azienda.name, `${committente.ragione_sociale} — per accettazione`]} style={{ marginTop: 32 }} />
+          {m.conclusione ? (
+            <Text style={{ fontSize: corpoLibero, color: colore.inchiostro, lineHeight: 1.4, marginTop: 10 }}>{m.conclusione}</Text>
+          ) : null}
+          {m.mostraFirma ? (
+            <Firme voci={[azienda.name, m.etichettaFirma || `${committente.ragione_sociale} — per accettazione`]} style={{ marginTop: 32 }} />
+          ) : null}
         </View>
       </Page>
 
       {/* Allegato: le pagine firmate del giornale dei giorni rendicontati. Niente importi. */}
       {giornale.length > 0 ? (
-        <Page size="A4" style={[styles.page, { paddingBottom: margineBasso }]} wrap>
-          <PiedeDocumento righe={righePiede} companyId={companyId} />
-          <TestataDocumento logo={azienda.logo_url} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
-            titolo="Allegato: giornale dei lavori" sotto={[`Rendiconto n. ${numero} · pagine firmate dei giorni rendicontati`]} />
+        <Page size="A4" style={[styles.page, stilePagina, { paddingBottom: margineBasso }]} wrap>
+          {piede}
+          {testata("Allegato: giornale dei lavori", [`Rendiconto n. ${numero} · pagine firmate dei giorni rendicontati`])}
           {giornale.map((c, i) => (
             <View key={c.orderId} style={{ marginBottom: 6 }}>
               <TitoloSezione accento={accento} primo={i === 0}>{c.nome}</TitoloSezione>
               {c.giornate.map((g) => (
-                <View key={g.data} style={styles.giornata} wrap={false}>
-                  <Text style={{ fontFamily: "Helvetica-Bold", fontSize: riquadro.valoreCorpo - 1, color: colore.inchiostro, marginBottom: 2 }}>
+                <View key={g.data} style={[styles.giornata, fondo ? { backgroundColor: fondo } : {}]} wrap={false}>
+                  <Text style={{ fontFamily: carattere.grassetto, fontSize: riquadro.valoreCorpo - 1, color: colore.inchiostro, marginBottom: 2 }}>
                     {giornoIT(g.data)}{g.meteo ? ` · ${g.meteo}` : ""}{g.personale != null ? ` · ${g.personale} persone` : ""}
                   </Text>
                   <Text style={styles.noteTesto}>{g.lavorazioni}</Text>

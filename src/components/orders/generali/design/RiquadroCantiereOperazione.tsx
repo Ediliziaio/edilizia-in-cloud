@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { avanzamentoDalleFasi, faseFinita, faseInCorso, useFasiCantiere } from "@/hooks/useAvanzamentoCantiere";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
-import { cn } from "@/lib/utils";
-import { dataBreve, euro, nomeMese } from "../piano/formato";
+import { dataBreve } from "../piano/formato";
 import { FasiDalPianoDialog } from "./FasiDalPianoDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -33,7 +32,6 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
   const elenco = Array.isArray(fasi.data) ? fasi.data : [];
   const conVoci = Array.isArray(n.voci) && n.voci.length > 0;
   const oggi = typeof n.reale?.oggi === "string" ? n.reale.oggi : new Date().toISOString().slice(0, 10);
-  const meseCorrente = oggi.slice(0, 7);
   const finite = elenco.filter(faseFinita).length;
   const inCorso = elenco.filter(faseInCorso).length;
   const daAvviare = elenco.length - finite - inCorso;
@@ -42,7 +40,9 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
   const avvii = new Map<string, { nome: string; data: string; numero: number }>();
   for (const fase of elenco) {
     const data = fase.start_date;
-    if (!data || data < oggi || faseFinita(fase) || faseInCorso(fase)) continue;
+    // Anche le fasi che dovevano già partire (07/12/2026): prima sparivano, e il riquadro
+    // mostrava l'avvio di gennaio mentre due fasi di dicembre erano in ritardo.
+    if (!data || faseFinita(fase) || faseInCorso(fase)) continue;
     const chiave = JSON.stringify([data, fase.name]);
     const gruppo = avvii.get(chiave);
     if (gruppo) gruppo.numero += 1;
@@ -52,15 +52,10 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
     .sort(([, a], [, b]) => a.data.localeCompare(b.data) || a.nome.localeCompare(b.nome, "it"))
     .slice(0, 2);
 
-  // Il mese di oggi: registrato contro previsto dal calendario del piano.
-  const vedeCosti = riepilogo.permessi.costi;
-  const righe = (Array.isArray(n.reale?.righe) ? n.reale!.righe : []).filter((r) => r.tipo === "costo");
-  const delMese = righe.filter((r) => r.data?.startsWith(meseCorrente)).reduce((t, r) => t + r.importo, 0);
-  const previstoMese = (Array.isArray(n.piano?.cassa?.previsto) ? n.piano!.cassa.previsto : []).find((m) => m.mese === meseCorrente)?.uscite ?? null;
-  const ultimi = [...righe]
-    .filter((r) => r.data && r.data < "9999")
-    .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? ""))
-    .slice(0, 4);
+  // «Costi principali» tolto (07/12/2026): ripeteva le prime righe di «Fatture dei fornitori»,
+  // che in Panoramica sta subito sotto. Il riquadro ora parla solo del cantiere: a sinistra
+  // l'avanzamento, a destra le fasi da avviare.
+  const conAvvii = !fasi.isLoading && !fasi.isError && prossimiAvvii.length > 0;
 
   return (
     <section aria-labelledby="cantiere-operazione" className="generale-panel overflow-hidden">
@@ -72,7 +67,7 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
           {tr("Apri il cantiere")} <ArrowRight className="ml-1.5 size-3.5" aria-hidden="true" />
         </Button>
       </header>
-      <div className="grid divide-y md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.8fr)_minmax(0,1fr)] md:divide-x md:divide-y-0">
+      <div className={conAvvii ? "grid divide-y md:grid-cols-2 md:divide-x md:divide-y-0" : undefined}>
         {/* Le fasi */}
         <div className="min-w-0 px-3 py-2.5 sm:px-4">
           <h3 className="text-xs font-medium text-muted-foreground">{tr("Avanzamento lavori")}</h3>
@@ -111,64 +106,30 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
                 {" · "}<span className="whitespace-nowrap">{tr("{n} in corso", { n: String(inCorso ?? "") })}</span>
                 {" · "}<span className="whitespace-nowrap">{tr("{daAvviare} da avviare", { daAvviare: String(daAvviare ?? "") })}</span>
               </p>
-              {prossimiAvvii.length > 0 && (
-                <div className="mt-2 border-t pt-1.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                    <p className="text-xs font-medium text-muted-foreground">{tr("Prossimi avvii")}</p>
-                    <button type="button" onClick={() => apri("cronoprogramma")} className="generale-text-link">{tr("Cronoprogramma")}</button>
-                  </div>
-                  <ul aria-label={tr("Prossimi avvii")} className="mt-0.5 space-y-0.5">
-                    {prossimiAvvii.map(([chiave, { nome, data, numero }]) => (
-                      <li key={chiave} className="flex items-baseline gap-2 text-xs">
-                        <span title={nome} className="min-w-0 truncate">{nome}</span>
-                        {numero > 1 && <span className="shrink-0 text-muted-foreground">{tr("{n} fasi", { n: String(numero ?? "") })}</span>}
-                        <time dateTime={data} className="ml-auto shrink-0 tabular-nums text-muted-foreground">{dataBreve(data)}</time>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </>
           )}
         </div>
 
-        {/* Il mese */}
-        <div className="min-w-0 px-3 py-2.5 sm:px-4">
-          <h3 className="text-xs font-medium text-muted-foreground">{tr("Uscite di {mese}", { mese: String(nomeMese(meseCorrente) ?? "") })}</h3>
-          {!vedeCosti ? (
-            <p className="mt-0.5 text-sm text-muted-foreground">{tr("Riservato")}</p>
-          ) : (
-            <>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">{euro(delMese)}</p>
-              <p className={cn("text-xs text-muted-foreground", previstoMese !== null && delMese > previstoMese + 0.5 && "text-destructive")}>
-                {previstoMese === null
-                  ? tr("registrate; il piano non ha uscite per questo mese")
-                  : tr("registrate su {importo} previste dal piano", { importo: euro(previstoMese) })}
-              </p>
-            </>
-          )}
-        </div>
-
-        {/* Gli ultimi costi */}
-        <div className="min-w-0 px-3 py-2.5 sm:px-4">
-          <h3 className="text-xs font-medium text-muted-foreground">{tr("Ultimi costi registrati")}</h3>
-          {!vedeCosti ? (
-            <p className="mt-0.5 text-sm text-muted-foreground">{tr("Riservato")}</p>
-          ) : ultimi.length === 0 ? (
-            <p className="mt-0.5 text-sm text-muted-foreground">{tr("Ancora nessuno")}</p>
-          ) : (
-            <ul className="mt-1 space-y-0.5">
-              {ultimi.map((r) => (
-                <li key={r.id} className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="min-w-0 truncate" title={r.descrizione}>
-                    <span className="tabular-nums text-muted-foreground">{dataBreve(r.data)}</span> {r.descrizione.split(" · ")[1] ?? r.descrizione.split(" · ")[0]}
-                  </span>
-                  <span className="shrink-0 tabular-nums">{euro(r.importo)}</span>
+        {/* Le fasi da avviare */}
+        {conAvvii && (
+          <div className="min-w-0 px-3 py-2.5 sm:px-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <h3 className="text-xs font-medium text-muted-foreground">{prossimiAvvii.some(([, a]) => a.data < oggi) ? tr("Da avviare") : tr("Prossimi avvii")}</h3>
+              <button type="button" onClick={() => apri("cronoprogramma")} className="generale-text-link">{tr("Cronoprogramma")} <ArrowRight className="size-3" aria-hidden="true" /></button>
+            </div>
+            <ul aria-label={tr("Prossimi avvii")} className="mt-1.5 space-y-1">
+              {prossimiAvvii.map(([chiave, { nome, data, numero }]) => (
+                <li key={chiave} className="flex items-baseline gap-2 text-sm">
+                  <span title={nome} className="min-w-0 truncate">{nome}</span>
+                  {numero > 1 && <span className="shrink-0 text-xs text-muted-foreground">{tr("{n} fasi", { n: String(numero ?? "") })}</span>}
+                  {data < oggi
+                    ? <span className="ml-auto shrink-0 text-xs text-amber-700 dark:text-amber-300">{tr("in ritardo dal {data}", { data: dataBreve(data) })}</span>
+                    : <time dateTime={data} className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{dataBreve(data)}</time>}
                 </li>
               ))}
             </ul>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {dalPiano && <FasiDalPianoDialog open onOpenChange={setDalPiano} riepilogo={riepilogo} fasiEsistenti={elenco.length} />}
     </section>

@@ -225,7 +225,7 @@ async function resolveEffectiveUserId(
 
 // ---- PUSH EVENT ----
 async function pushEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
 
   // L'appuntamento si legge PRIMA della connessione: serve a sapere di CHI e'
@@ -257,7 +257,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
   const icsData = buildICalendar(apt,await appointmentCalendarTimezone(admin,apt,companyId));
   const eventUrl = calendarUrl.replace(/\/$/, "") + `/${uid}.ics`;
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await caldavRequest(
     eventUrl,
     "PUT",
@@ -297,7 +297,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
 
 // ---- UPDATE EVENT ----
 async function updateEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
 
   // L'evento sta sull'account che lo ha creato: lo dice la mappa, non chi
@@ -322,10 +322,10 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   const configured=await explicitBookingProvider(admin,apt,companyId);if(configured&&configured!=='apple')return deleteEvent(userId,companyId,appointmentId,proof);
   const destination=await risolviBersaglio(admin,apt,userId,companyId);if(!destination.ok)return json({error:destination.errore},destination.status);
   const {creds,userId:effectiveUserId,calendarUrl}=destination;
-  if((mapping.connection_id&&mapping.connection_id!==creds.conn.id)||calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.caldav_calendar_url},{userId:effectiveUserId,calendarId:calendarUrl}))return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,proof),create:()=>pushEvent(userId,companyId,appointmentId,proof)});
+  if((mapping.connection_id&&mapping.connection_id!==creds.conn.id)||calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.caldav_calendar_url},{userId:effectiveUserId,calendarId:calendarUrl}))return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,proof),create:()=>pushEvent(userId,companyId,appointmentId,proof)});
   const icsData = buildICalendar(apt,await appointmentCalendarTimezone(admin,apt,companyId));
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await caldavRequest(
     mapping.caldav_event_url,
     "PUT",
@@ -359,7 +359,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
 
 // ---- DELETE EVENT ----
 async function deleteEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
 
   // L'evento sta sull'account che lo ha creato: lo dice la mappa, non chi
@@ -376,7 +376,7 @@ async function deleteEvent(userId: string, companyId: string, appointmentId: str
   if (!creds) return json({ error: "Apple Calendar non connesso" }, 404);
   if (!mapping) return json({ success: true, message: "Nessuna mappatura trovata" });
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await caldavRequest(
       mapping.caldav_event_url,
       "DELETE",

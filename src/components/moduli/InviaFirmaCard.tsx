@@ -1,3 +1,7 @@
+import {RiepilogoCommerciale} from "./RiepilogoCommerciale";
+import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
+import { ControlloPreventivo } from "./ControlloPreventivo";
+import { verificaInvio } from "@/lib/preventivi/verificaOfferta";
 /**
  * InviaFirmaCard — ciclo di chiusura per i preventivi dei MODULI.
  *
@@ -40,7 +44,9 @@ import {
 } from "@/lib/moduli/quoteBridge";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-interface Props {
+export interface PropsInvio {
+  commerciale?: import("@/lib/preventivi/controlliCommerciali").DatiCommerciali;
+  nomeModello?: string | null;
   companyId: string;
   moduleKey: ModuloCommessa | "computo";
   /** Il numero già scritto sul documento: il preventivo prende quello, se è libero. */
@@ -71,7 +77,8 @@ interface Props {
 
 const SERVE_IL_PERMESSO = "Per mandarlo al cliente serve il permesso di modificare i preventivi.";
 
-export function InviaFirmaCard(props: Props) {
+export function InviaFirmaCard(props: PropsInvio) {
+  const demo = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" && props.companyId === DEMO_COMPANY_2_ID;
   const t = useT();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -84,6 +91,7 @@ export function InviaFirmaCard(props: Props) {
   const [working, setWorking] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [email, setEmail] = useState(props.clientEmail ?? "");
+  const noteInvio = verificaInvio(props,email);
   const [telefono, setTelefono] = useState(props.clientPhone ?? "");
   const [messaggio, setMessaggio] = useState("");
   // Privato o azienda: un'impresa non ha il recesso di 14 giorni, e la pagina di firma non glielo deve chiedere.
@@ -101,6 +109,7 @@ export function InviaFirmaCard(props: Props) {
     enabled: !!props.companyId && !!props.progettoId,
     refetchInterval: ({ state }) => state.data?.sent_at && !esitoOffertaModulo(state.data) ? 15_000 : false,
     refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
     queryFn: () => getModuleQuote(props.companyId, props.moduleKey, props.progettoId),
   });
   // Chi deve firmare l'ultimo invio e chi l'ha già fatto (due, se cointestato).
@@ -120,6 +129,7 @@ export function InviaFirmaCard(props: Props) {
   const esito = esitoOffertaModulo(quote);
 
   const handleInvia = async () => {
+    if (demo) return;
     if (!user?.id) { toast.error(t("Utente non autenticato")); return; }
     if (esito) { toast.error(FRASI_OFFERTA_MODULO[esito]); return; }
     if (!email.trim() || !email.includes("@")) { toast.error(t("Inserisci l'email del cliente")); return; }
@@ -227,7 +237,9 @@ export function InviaFirmaCard(props: Props) {
   };
 
   const firmatiDelGruppo = firmatari.filter((f) => f.stato === "firmato").length;
-  const parziale = !esito && firmatari.length > 1 && firmatiDelGruppo > 0;
+  // Modificato dopo l'invio: il vecchio link non fa più firmare, quindi non si offre da copiare.
+  const daRimandare = !esito && quote?.status === "bozza" && !!quote.sent_at;
+  const parziale = !esito && !daRimandare && firmatari.length > 1 && firmatiDelGruppo > 0;
   const stato = parziale
     ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-amber-100 text-amber-800" }
     : esito === "accettata"
@@ -238,6 +250,8 @@ export function InviaFirmaCard(props: Props) {
     ? { label: t("Diventato commessa"), icon: CheckCircle2, cls: "bg-emerald-100 text-emerald-800" }
     : esito === "annullata"
     ? { label: t("Annullato"), icon: XCircle, cls: "bg-slate-100 text-slate-700" }
+    : daRimandare
+      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-amber-100 text-amber-800" }
     : quote?.viewed_at
       ? { label: t("Visto dal cliente"), icon: Eye, cls: "bg-sky-100 text-sky-800" }
       : quote?.sent_at
@@ -255,6 +269,12 @@ export function InviaFirmaCard(props: Props) {
         </DialogHeader>
         <div className="space-y-3">
           <div>
+            <div className="mb-3 rounded-lg border p-3 text-xs" aria-live="polite">
+              <strong>{t("Controllo prima dell’invio")}</strong>
+              <p>{props.clientName} · {props.total.toLocaleString("it-IT",{style:"currency",currency:"EUR"})} · {props.validityDays ?? 30} {t("giorni")}</p>
+              <RiepilogoCommerciale dati={props.commerciale} totale={props.total}/>
+              {noteInvio.map(n=><p key={n} className="text-amber-800">{t(n)}</p>)}
+            </div>
             <Label htmlFor={`${campi}-email`}>{t("Email del cliente")}</Label>
             <Input
               id={`${campi}-email`}
@@ -335,6 +355,16 @@ export function InviaFirmaCard(props: Props) {
     clientVat={chiFirma === "azienda" ? partitaIva.trim() || null : null}
     validityDays={props.validityDays ?? 30} closed={!!esito} savedQuoteId={quote?.id} onPrepared={refresh} />;
 
+  const controllo = <ControlloPreventivo {...props}
+    key={JSON.stringify([user?.id, props.companyId, props.moduleKey, props.progettoId, props.clientName, props.clientEmail, props.cointestatario, props.total, props.subtotal, props.vatAmount, props.validityDays, props.nomeModello])}
+    utente={user?.id} demo={demo} mobile={demo && isMobile && !!props.onIndietro}
+    abilitato={!!user?.id && !loading && !permessi.isLoading && !senzaPermesso && !esito} />;
+  if (demo && !(isMobile && props.onIndietro)) {
+    return <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-xs">
+      {controllo}
+      <span>{props.disabled ? props.disabledReason : senzaPermesso ? t(SERVE_IL_PERMESSO) : esito ? FRASI_OFFERTA_MODULO[esito] : t("Solo prova locale")}</span>
+    </div>;
+  }
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
@@ -346,7 +376,7 @@ export function InviaFirmaCard(props: Props) {
               {stato.label}
               {quote?.signed_at && t(" il {valore}", { valore: new Date(quote.signed_at).toLocaleDateString(intlCampo()) })}
             </span>
-            {!esito && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
+            {!esito && !daRimandare && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -359,14 +389,14 @@ export function InviaFirmaCard(props: Props) {
           </div>
         )}
 
-        {whatsappPdf}
+        {!demo && <>{controllo}{whatsappPdf}</>}
         <BarraInvioMobile
           onIndietro={props.onIndietro}
           titolo={props.titolo}
           generaPdf={() => props.generaPdfBlob("copia")}
           pdfBloccato={pdfDisponibile ? null : props.disabledReason || t("Completa il preventivo per generare il PDF.")}
         >
-          {esito === "accettata" ? (
+          {demo ? controllo : esito === "accettata" ? (
             <Button disabled className="h-11 flex-1 gap-1.5 bg-emerald-600">
               <CheckCircle2 className="h-4 w-4" /> {t("Firmato")}
             </Button>
@@ -408,6 +438,7 @@ export function InviaFirmaCard(props: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {controllo}
         {whatsappPdf}
         <p className="text-xs text-muted-foreground lg:block max-lg:hidden">
           {t("Il cliente riceve il PDF e un link per firmare online.")}
@@ -460,7 +491,7 @@ export function InviaFirmaCard(props: Props) {
             {working ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1.5" />}
             {quote?.sent_at ? t("Reinvia aggiornato") : t("Invia per firma")}
           </Button>
-          {(quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
+          {!daRimandare && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
             <Button size="sm" variant="outline" className="h-8" onClick={() => { void copiaLink(); }}>
               <Copy className="h-3.5 w-3.5 mr-1.5" /> {t("Copia link firma")}
             </Button>

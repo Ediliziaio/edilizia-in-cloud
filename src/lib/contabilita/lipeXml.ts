@@ -109,6 +109,7 @@ export function controlliLipe(c: ComunicazioneLipe, ora = new Date()): string[] 
   // (`IT01827210707_LI_E2610.xml`, SRL, codice fiscale di 11 cifre) non li contiene; e quel file
   // valida contro lo schema ufficiale. Se il dichiarante c'è resta controllato, riga per riga,
   // dai tre controlli qui sotto.
+  if (!dichiarante && c.codiceCarica?.trim()) e.push("Indica il dichiarante o rimuovi il codice carica.");
   if (dichiarante && (dichiarante.length !== 16 || !validaCodiceFiscale(dichiarante).valida))
     e.push("Indica il codice fiscale di 16 caratteri della persona fisica dichiarante.");
   if (dichiarante && dichiarante === cf) e.push("Compila il dichiarante solo quando è diverso dal contribuente.");

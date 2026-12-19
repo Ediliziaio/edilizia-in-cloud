@@ -1,23 +1,37 @@
+import {inizioMese} from "./dateCalendario";
+import { CalendarioOperativo, type Trasferimento } from "./CalendarioOperativo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useGiornatePreparate } from "@/hooks/useProgrammazioneGiornata";
 import { oggiRoma } from "@/hooks/useOperai";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
-import { spostaGiorno, type Giornata, type PersonaGiorno, type SquadraGiorno } from "@/lib/programmazione/giornata";
+import { lunediDi, spostaGiorno, type Giornata, type PersonaGiorno, type SquadraGiorno } from "@/lib/programmazione/giornata";
 import { etichettaProblema, type AnteprimaGiornate, type EsitoGiornate, type OpzioniSalvaGiornate } from "@/lib/programmazione/salvataggi";
 import { giorniIntervallo, giorniOperazionePeriodo, paginaGiorniPeriodo, preparaOperazionePeriodo, righeGiornatePeriodo, GIORNI_PER_PAGINA, RIGHE_PER_PAGINA, type ComandoPeriodo, type OperazionePeriodo, type RigaPeriodo } from "@/lib/programmazione/periodo";
 
 export interface ProgrammazionePeriodoProps {
+  modo?:"settimana"|"mese"; cambiaData?:(d:string)=>void;
   companyId: string | null; giorno: string; nelDatabase: boolean; persone: PersonaGiorno[];
   squadraDellaPersona: Map<string, SquadraGiorno>;
   onApriGiorno: (giorno: string) => void;
   onVerificaGiorni?: (giornate: Giornata[]) => Promise<AnteprimaGiornate>;
   onSalvaGiorni: (giornate: Giornata[], opzioni?: OpzioniSalvaGiornate) => Promise<unknown>;
   comando?: ComandoPeriodo; onComandoConsumato?: () => void;
+}
+function trasferisci(origine:RigaPeriodo,op:Trasferimento,prima:Record<string,Giornata>,oggi:string){
+ const src=prima[origine.giorno]?.interventi.find(i=>i.id===origine.intervento.id);
+ const dst=prima[op.arrivo.giorno]?.interventi.find(i=>i.id===op.arrivo.intervento.id);
+ if(!src||!dst||src===dst||!src.persone.includes(op.persona))throw Error("La selezione è cambiata. Seleziona di nuovo la persona.");
+ if(origine.giorno<oggi||op.arrivo.giorno<oggi)throw Error("Sposta le persone solo sulle giornate di oggi o future.");
+ if(dst.persone.includes(op.persona))throw Error("La persona è già presente nella scheda di destinazione.");
+ const giornate=[...new Set([origine.giorno,op.arrivo.giorno])].map(d=>({...prima[d],interventi:prima[d].interventi.map(i=>
+   i===src?{...i,persone:i.persone.filter(id=>id!==op.persona),capoId:i.capoId===op.persona?null:i.capoId}:i===dst?{...i,persone:[...i.persone,op.persona]}:i)}));
+ return {giornate,attivita:1,copie:0};
 }
 type Piano = { giornate: Giornata[]; anteprima: AnteprimaGiornate; richiesta: string; titolo: string; attivita: number; copie: number };
 const NOMI_GIORNI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
@@ -26,11 +40,13 @@ const messaggio = (e: unknown) => e instanceof Error ? e.message : (e as { messa
 
 /** Legge al massimo sette giornate per pagina e disegna cinquanta attività.
  * Le modifiche leggono solo i giorni coinvolti, entro il limite server62. */
-export default function ProgrammazionePeriodo({ companyId, giorno, nelDatabase, persone, onApriGiorno, onVerificaGiorni, onSalvaGiorni, comando, onComandoConsumato }: ProgrammazionePeriodoProps) {
+export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPersona, companyId, giorno, nelDatabase, persone, onApriGiorno, onVerificaGiorni, onSalvaGiorni, comando, onComandoConsumato }: ProgrammazionePeriodoProps) {
   const permessi = usePermissions();
-  const puoModificare = permessi.canEditOrders && !permessi.solaLettura;
+  const puoModificare = permessi.canEditOrders && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
   const oggi = oggiRoma();
-  const iniziale = { dal: giorno, al: spostaGiorno(giorno, 13) };
+  /** «lun 28 dic»: il giorno si legge, non si decifra. */
+  const dataBreve = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const iniziale = modo==="mese"?{dal:inizioMese(giorno),al:spostaGiorno(inizioMese(giorno,1),-1)}:modo==="settimana"?{dal:lunediDi(giorno),al:spostaGiorno(lunediDi(giorno),6)}:{ dal: giorno, al: spostaGiorno(giorno, 13) };
   const [campi, setCampi] = useState(iniziale);
   const [intervallo, setIntervallo] = useState(iniziale);
   const [pagina, setPagina] = useState(0);
@@ -52,9 +68,9 @@ export default function ProgrammazionePeriodo({ companyId, giorno, nelDatabase, 
   const [piano, setPiano] = useState<Piano | null>(null);
   const [undo, setUndo] = useState<{ giornate: Giornata[]; versioni: Record<string, number>; richiesta: string } | null>(null);
   const date = useMemo(() => giorniIntervallo(intervallo.dal, intervallo.al), [intervallo.dal, intervallo.al]);
-  const dateVisibili = paginaGiorniPeriodo(date, pagina);
-  const giorni = useGiornatePreparate(companyId, dateVisibili, nelDatabase);
-  const nomi = new Map(persone.map(p => [p.id, `${p.nome} ${p.cognome}`.trim()]));
+  const dateVisibili = modo==="mese"?date:paginaGiorniPeriodo(date, pagina);
+  const giorni = useGiornatePreparate(companyId, dateVisibili, nelDatabase,modo==="mese");
+  const nomi = useMemo(()=>new Map(persone.map(p => [p.id, `${p.nome} ${p.cognome}`.trim()])),[persone]);
   const righe = righeGiornatePeriodo(giorni).filter(r => {
     const testo = `${r.giorno} ${r.intervento.titolo} ${r.intervento.codice ?? ""} ${r.intervento.persone.map(p => nomi.get(p) ?? p).join(" ")}`;
     return testo.toLocaleLowerCase("it").includes(ricerca.trim().toLocaleLowerCase("it"));
@@ -65,20 +81,22 @@ export default function ProgrammazionePeriodo({ companyId, giorno, nelDatabase, 
   const letturaInCorso = giorni.some(g => g.caricamento);
   const erroreLettura = giorni.some(g => g.errore);
 
-  const prepara = useCallback(async (scelte: RigaPeriodo[], op: OperazionePeriodo) => {
+  const prepara = useCallback(async (scelte: RigaPeriodo[], op: OperazionePeriodo|Trasferimento) => {
     if (occupato.current || !onVerificaGiorni || !nelDatabase || !puoModificare) return;
     occupato.current = true; setInAttesa(true); setErrore(null);
     try {
-      const coinvolti = giorniOperazionePeriodo(scelte, op, oggiRoma());
+      const fonti=op.azione==="trasferisci"?[...scelte,op.arrivo]:scelte;
+      const coinvolti = op.azione==="trasferisci"?[...new Set(fonti.map(r=>r.giorno))]:giorniOperazionePeriodo(scelte, op, oggiRoma());
       const snapshot = await onVerificaGiorni(coinvolti.map((d): Giornata => ({ giorno: d, interventi: [], parziale: true })));
-      if (!snapshot.precedenti || scelte.some(r => snapshot.versioni[r.giorno] !== r.versione)) throw new Error("Un giorno selezionato è cambiato. Aggiorna la selezione prima di proseguire.");
-      const proposta = preparaOperazionePeriodo(scelte, op, snapshot.precedenti, oggiRoma());
+      if (!snapshot.precedenti || fonti.some(r => snapshot.versioni[r.giorno] !== r.versione)) throw new Error("Un giorno selezionato è cambiato. Aggiorna la selezione prima di proseguire.");
+      const proposta = op.azione==="trasferisci"?trasferisci(scelte[0],op,snapshot.precedenti,oggiRoma()):preparaOperazionePeriodo(scelte, op, snapshot.precedenti, oggiRoma());
+      if(op.azione==="sposta" && proposta.copie<scelte.length)throw Error("La destinazione contiene già questa attività. Controlla le schede prima di spostarla.");
       const anteprima = await onVerificaGiorni(proposta.giornate);
       if (proposta.giornate.some(g => anteprima.versioni[g.giorno] !== snapshot.versioni[g.giorno])) throw new Error("Un collega ha cambiato la programmazione durante il controllo. Riprova con una nuova anteprima.");
-      setPiano({ ...proposta, anteprima, titolo: nomeOperazione(op), richiesta: crypto.randomUUID() });
+      setPiano({ ...proposta, anteprima, titolo: op.azione==="trasferisci"?"Sposta "+(nomi.get(op.persona)??"persona")+" da "+scelte[0].intervento.titolo+" a "+op.arrivo.intervento.titolo+(scelte[0].intervento.capoId===op.persona?" · scegli poi il nuovo capo nella scheda di origine":""):nomeOperazione(op), richiesta: crypto.randomUUID() });
     } catch (e) { setErrore(messaggio(e)); }
     finally { occupato.current = false; setInAttesa(false); }
-  }, [nelDatabase, onVerificaGiorni, puoModificare]);
+  }, [nelDatabase, onVerificaGiorni, puoModificare,nomi]);
 
   // Un comando prepara fonti effettivamente presenti e apre lo stesso
   // riepilogo delle azioni manuali; non salta mai la conferma dell'utente.
@@ -153,6 +171,8 @@ export default function ProgrammazionePeriodo({ companyId, giorno, nelDatabase, 
   const disabilitato = inAttesa || !!piano;
 
   return <section className="space-y-3" aria-label="Programmazione del periodo" aria-busy={inAttesa}>
+    {modo&&cambiaData?<CalendarioOperativo modo={modo} giorni={giorni} oggi={oggi} companyId={companyId} persone={persone} squadre={squadraDellaPersona}
+      modifica={!!puoModificare&&!!onVerificaGiorni&&nelDatabase} occupato={disabilitato} cambia={cambiaData} apri={onApriGiorno} prepara={prepara}/>:<>
     <div className="rounded-xl border bg-white p-3">
       <h2 className="mb-2 text-sm font-semibold">Periodo e operazioni multiple</h2>
       <fieldset disabled={disabilitato} className="flex flex-wrap items-end gap-2">
@@ -164,13 +184,13 @@ export default function ProgrammazionePeriodo({ companyId, giorno, nelDatabase, 
     </div>
     {errore && <p role="alert" className="rounded-md bg-rose-50 p-3 text-sm text-rose-800">{errore}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2"><Button size="icon" variant="outline" aria-label="Giorni precedenti del periodo" disabled={disabilitato || pagina === 0} onClick={() => { setPagina(p => p - 1); setPaginaRighe(0); }}><ChevronLeft className="h-4 w-4" /></Button><span className="text-xs">{dateVisibili[0]} — {dateVisibili.at(-1)}</span><Button size="icon" variant="outline" aria-label="Giorni successivi del periodo" disabled={disabilitato || (pagina + 1) * GIORNI_PER_PAGINA >= date.length} onClick={() => { setPagina(p => p + 1); setPaginaRighe(0); }}><ChevronRight className="h-4 w-4" /></Button></div>
+      <div className="flex items-center gap-2"><Button size="icon" variant="outline" aria-label="Giorni precedenti del periodo" disabled={disabilitato || pagina === 0} onClick={() => { setPagina(p => p - 1); setPaginaRighe(0); }}><ChevronLeft className="h-4 w-4" /></Button><span className="text-xs capitalize">{dateVisibili[0] ? dataBreve(dateVisibili[0]) : ""} — {dateVisibili.at(-1) ? dataBreve(dateVisibili.at(-1)!) : ""}</span><Button size="icon" variant="outline" aria-label="Giorni successivi del periodo" disabled={disabilitato || (pagina + 1) * GIORNI_PER_PAGINA >= date.length} onClick={() => { setPagina(p => p + 1); setPaginaRighe(0); }}><ChevronRight className="h-4 w-4" /></Button></div>
       <label className="text-xs">Raggruppa <select aria-label="Raggruppa periodo" disabled={disabilitato} value={gruppo} onChange={e => { setGruppo(e.target.value as "giorno" | "cantiere"); setPaginaRighe(0); }} className="rounded-md border bg-white p-2"><option value="giorno">Per giorno</option><option value="cantiere">Per cantiere</option></select></label>
       <Input className="max-w-xs" aria-label="Cerca attività nel periodo visibile" placeholder="Cerca attività, cantiere o persona" value={ricerca} disabled={disabilitato} onChange={e => { setRicerca(e.target.value); setPaginaRighe(0); }} />
     </div>
     {letturaInCorso ? <p role="status" className="p-4 text-sm">Caricamento delle giornate…</p> : erroreLettura ? <p role="alert" className="p-4 text-sm text-rose-700">Non riesco a leggere tutte le giornate visibili. Riprova prima di selezionare le attività.</p> : <div className="overflow-x-auto rounded-xl border bg-white">
       <table className="w-full text-sm"><thead className="bg-slate-50 text-xs"><tr><th className="p-2"><input type="checkbox" aria-label="Seleziona attività visibili" disabled={disabilitato || !puoModificare || !visibili.length} checked={visibili.length > 0 && visibili.every(r => selezione.has(r.chiave))} onChange={e => setSelezione(prima => { const out = new Map(prima); for (const r of visibili) { if (e.target.checked) out.set(r.chiave, r); else out.delete(r.chiave); } return out; })} /></th><th className="p-2 text-left">Giorno</th><th className="p-2 text-left">Cantiere e attività</th><th className="p-2 text-left">Orario</th><th className="p-2 text-left">Persone programmate</th></tr></thead>
-      <tbody>{visibili.map(r => <tr key={r.chiave} className="border-t"><td className="p-2"><input type="checkbox" aria-label={`Seleziona ${r.intervento.titolo} del ${r.giorno}`} disabled={disabilitato || !puoModificare} checked={selezione.has(r.chiave)} onChange={e => setSelezione(prima => { const out = new Map(prima); if (e.target.checked) out.set(r.chiave, r); else out.delete(r.chiave); return out; })} /></td><td className="whitespace-nowrap p-2"><button className="text-primary hover:underline" onClick={() => onApriGiorno(r.giorno)}>{r.giorno}</button></td><td className="p-2"><span className="block font-medium">{r.intervento.titolo}</span><span className="text-xs text-muted-foreground">{r.intervento.codice ?? "Attività senza commessa"}</span></td><td className="whitespace-nowrap p-2">{r.intervento.inizio ? `${r.intervento.inizio}${r.intervento.fine ? `–${r.intervento.fine}` : ""}` : "In giornata"}</td><td className="p-2">{r.intervento.persone.map(p => nomi.get(p) ?? "Persona non più disponibile").join(", ") || "Da assegnare"}</td></tr>)}</tbody></table>
+      <tbody>{visibili.map((r, k) => { const stessoGiorno = gruppo === "giorno" && k > 0 && visibili[k - 1].giorno === r.giorno; return <tr key={r.chiave} className={cn("border-t", stessoGiorno ? "border-slate-100" : "border-slate-200", r.giorno === oggi && "bg-orange-50/40")}><td className="p-2"><input type="checkbox" aria-label={`Seleziona ${r.intervento.titolo} del ${r.giorno}`} disabled={disabilitato || !puoModificare} checked={selezione.has(r.chiave)} onChange={e => setSelezione(prima => { const out = new Map(prima); if (e.target.checked) out.set(r.chiave, r); else out.delete(r.chiave); return out; })} /></td><td className="whitespace-nowrap p-2">{stessoGiorno ? <span className="sr-only">{dataBreve(r.giorno)}</span> : <button className="font-medium capitalize text-primary hover:underline" onClick={() => onApriGiorno(r.giorno)}>{dataBreve(r.giorno)}{r.giorno === oggi && <span className="ml-1 font-normal text-orange-700">oggi</span>}</button>}</td><td className="p-2"><span className="block font-medium">{r.intervento.titolo}</span><span className="text-xs text-muted-foreground">{r.intervento.codice ?? "Attività senza commessa"}</span></td><td className="whitespace-nowrap p-2 tabular-nums">{r.intervento.inizio ? r.intervento.fine ? `${r.intervento.inizio}–${r.intervento.fine}` : `dalle ${r.intervento.inizio}` : "In giornata"}</td><td className="p-2">{r.intervento.persone.length ? r.intervento.persone.map(p => nomi.get(p) ?? "Persona non più disponibile").join(", ") : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">Da assegnare</span>}</td></tr>; })}</tbody></table>
       {!visibili.length && <p className="p-6 text-center text-sm text-muted-foreground">Nessuna attività salvata nei giorni e nei filtri visibili.</p>}
       <div className="flex items-center justify-between border-t p-2 text-xs"><span>{righe.length} attività nei 7 giorni visibili · pagina {paginaRigheSicura + 1}/{numeroPagineRighe}</span><div className="flex gap-2"><Button size="sm" variant="ghost" disabled={disabilitato || paginaRigheSicura === 0} onClick={() => setPaginaRighe(paginaRigheSicura - 1)}>Attività precedenti</Button><Button size="sm" variant="ghost" disabled={disabilitato || paginaRigheSicura + 1 >= numeroPagineRighe} onClick={() => setPaginaRighe(paginaRigheSicura + 1)}>Altre attività</Button></div></div>
     </div>}
@@ -185,13 +205,16 @@ export default function ProgrammazionePeriodo({ companyId, giorno, nelDatabase, 
       </fieldset>
       <p className="text-xs text-muted-foreground">{azione === "ripeti" ? "Ogni attività selezionata viene ripetuta nelle date e nei giorni scelti; quelle già presenti non vengono duplicate." : azione === "sposta" ? "Le attività mantengono le distanze fra i giorni. Gli altri interventi restano al loro posto." : "La sostituzione riguarda solo queste attività di oggi o future; gli incarichi continuativi non cambiano."}</p>
     </div>}
+    </>}
+    {modo&&errore&&!piano&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">{errore}</p>}
     {undo && <Button variant="outline" size="sm" disabled={disabilitato || !puoModificare} onClick={() => void annulla()}><Undo2 className="mr-2 h-4 w-4" />Annulla ultima operazione del periodo</Button>}
     <Dialog open={!!piano} onOpenChange={v => { if (!v && !inAttesa) setPiano(null); }}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{piano?.titolo}</DialogTitle><DialogDescription>Solo le modifiche riepilogate vengono salvate, tutte insieme. Rimangono bozze: nessuna notifica viene inviata.</DialogDescription></DialogHeader>
       <p className="text-sm">{piano?.attivita} attività selezionate · {piano?.giornate.length} giornate da aggiornare{piano?.copie ? ` · ${piano.copie} attività aggiunte nelle destinazioni` : ""}</p>
-      <ul className="max-h-40 overflow-y-auto text-sm">{piano?.giornate.map(g => <li key={g.giorno}>{g.giorno} · {g.interventi.length} interventi nella versione risultante</li>)}</ul>
+      <ul className="max-h-40 overflow-y-auto text-sm">{piano?.giornate.map(g => <li key={g.giorno}><span className="capitalize">{dataBreve(g.giorno)}</span> · {g.interventi.length} interventi nella versione risultante</li>)}</ul>
       {!!piano?.anteprima.problemi.length && <div role="alert" className="max-h-40 overflow-y-auto rounded-md bg-amber-50 p-3 text-sm text-amber-900">{[...new Set(piano.anteprima.problemi.map(etichettaProblema))].map(p => <p key={p}>{p}</p>)}</div>}
+      {errore&&<p role="alert">{errore}</p>}
       <DialogFooter><Button variant="outline" disabled={inAttesa} onClick={() => setPiano(null)}>Annulla</Button><Button disabled={inAttesa || !puoModificare || !!piano?.anteprima.problemi.some(p => p.bloccante)} onClick={() => void applica()}>{inAttesa ? "Salvataggio…" : "Conferma operazione del periodo"}</Button></DialogFooter>
     </DialogContent></Dialog>
-    <p className="text-xs text-muted-foreground">{oggi}: le ore indicate sono pianificate, non timbrate o approvate. Cambiare programma non crea registrazioni HR.</p>
+    <p className="text-xs text-muted-foreground">Le ore indicate sono pianificate, non timbrate o approvate. Cambiare programma non crea registrazioni HR.</p>
   </section>;
 }

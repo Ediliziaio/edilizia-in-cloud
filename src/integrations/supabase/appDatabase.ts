@@ -16,7 +16,7 @@ type QrCantiereRow = { order_id: string; token: string; documento_ids: string[];
 import type { RigaDriveCliente } from "@/lib/driveClienti";
 type MediaFolder = Database["public"]["Tables"]["media_library_folders"];
 export type DriveFolderMode = "automatic" | "manual";
-export type DriveFileRow = { id: string; company_id: string; folder_id: string | null; name: string; mime_type: string; size_bytes: number; storage_path: string; shared: boolean; created_by: string | null; created_at: string };
+export type DriveFileRow = { trashed_at?: string | null; id: string; company_id: string; folder_id: string | null; name: string; mime_type: string; size_bytes: number; storage_path: string; shared: boolean; created_by: string | null; created_at: string };
 type Tasks = Database["public"]["Tables"]["tasks"];
 type Account = Database["public"]["Tables"]["bank_accounts"];
 type GiornataMezzo = Database["public"]["Tables"]["mezzi_giornate"];
@@ -81,10 +81,48 @@ export type SicurezzaEvento = {
   azioni_correttive: string | null; note_ufficio: string | null; chiusa_il: string | null; created_at: string; updated_at: string;
 };
 
+export type SupportThread = {
+  opened_by: "company" | "super_admin"; last_event: string; first_response_at: string | null; resolved_at: string | null;
+  id: string; company_id: string; subject: string; status: "open" | "pending" | "resolved";
+  owner_id: string | null; version: number; last_role: "company" | "super_admin";
+  priority: "normal" | "high" | "urgent"; rating: number | null; created_at: string; updated_at: string;
+};
+export type SupportPost = {
+  id: string; thread_id: string; author_role: "company" | "super_admin";
+  body: string; attachment: string | null; created_at: string;
+};
+export type ThreadAction = "create" | "reply" | "resolve" | "release" | "claim" | "priority" | "rate";
+type ReadOnlyTable<T> = { Row: T; Insert: never; Update: never; Relationships: [] };
 export type AppDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Views" | "Tables"> & {
     Functions: Database["public"]["Functions"] & {
+      platform_support_change: {
+        Args: { p_company: string; p_action: ThreadAction; p_thread?: string; p_version?: number; p_subject?: string; p_body?: string; p_attachment?: string };
+        Returns: string;
+      };
+      admin_client_owner_save: {
+        Args: { p_company_id: string; p_owner_id: string | null; p_revision: number };
+        Returns: number;
+      };
       drive_documenti_clienti: { Args: Record<string, never>; Returns: RigaDriveCliente[] };
+      drive_allegati_commesse: {
+        Args: { p_company_id: string; p_offset?: number; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
+      drive_storico_gruppo: {
+        Args: { p_company_id: string; p_orders: string[]; p_until: string; p_after_order: string | null; p_after_id: string | null };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
+      drive_allegati_commesse_pagina: {
+        Args: { p_company_id: string; p_prima_data?: string | null; p_dopo_id?: string | null; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
       registra_dispositivo_push: { Args: { p_utente: string; p_chiave: string; p_token: string; p_piattaforma: "ios" | "android" }; Returns: undefined };
       disattiva_dispositivo_push: { Args: { p_utente: string; p_chiave: string }; Returns: undefined };
       campo_cantieri_tecnici: { Args: { p_azienda: string }; Returns: CantiereTecnico[] };
@@ -246,6 +284,14 @@ export type AppDatabase = Omit<Database, "public"> & {
       };
     };
     Tables: Omit<Database["public"]["Tables"], "staff_permissions" | "tasks" | "order_attachments" | "media_library_folders" | "quotes" | "mezzi_giornate"> & {
+      platform_support_threads: ReadOnlyTable<SupportThread>;
+      platform_support_posts: ReadOnlyTable<SupportPost>;
+      admin_client_owners: {
+        Row: { company_id: string; owner_id: string | null; revision: number; updated_at: string; updated_by: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       mezzi_giornate: Omit<GiornataMezzo,"Row"> & { Row: GiornataMezzo["Row"] & { ore_lavorate: number | null; litri_riforniti: number | null; litri_consumati: number | null } };
       tasks: Tasks & { Row: Tasks["Row"] & { fish_call_id: string | null } };
       ai_fish_assistance: { Row: { [K in keyof FishAssistanceCase]: FishAssistanceCase[K] }; Insert: never; Update: never; Relationships: [] };
@@ -280,8 +326,8 @@ export type AppDatabase = Omit<Database, "public"> & {
       };
       media_library_files: {
         Row: DriveFileRow;
-        Insert: Omit<DriveFileRow, "created_at" | "created_by">;
-        Update: Pick<DriveFileRow, "folder_id">;
+        Insert: Omit<DriveFileRow, "created_at" | "created_by" | "trashed_at">;
+        Update: Partial<Pick<DriveFileRow, "folder_id" | "name" | "trashed_at">>;
         Relationships: [];
       };
       order_attachments: Omit<OrderAttachment, "Row" | "Insert" | "Update"> & {

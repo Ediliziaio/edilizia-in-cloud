@@ -15,7 +15,7 @@ export default function AttivitaAiWhatsApp() {
   const dati = useAttivitaAi(true);
   return (
     <div className="space-y-3">
-      <p className="max-w-3xl text-sm text-muted-foreground">
+      <p className="rounded-xl border-l-4 border-primary bg-primary/5 px-4 py-3 text-sm text-foreground">
         {t("Tutto quello che fa Silvio su WhatsApp, in diretta: messaggi letti, foto e bolle, vocali, risposte, conferme ed errori, con i passaggi di ogni attività.")}
       </p>
       <Suspense fallback={<Skeleton className="h-80 w-full rounded-xl" />}>

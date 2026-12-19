@@ -45,7 +45,21 @@ export function intestazioniPsu(req: Request, onScreen: unknown, owner: unknown,
 }
 
 export class DistyraError extends Error {
-  constructor(public status: number, public code: string, message: string, public retryAfter?: number, public resetsAt?: string) { super(message); }
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public retryAfter?: number,
+    public resetsAt?: string,
+  ) { super(message); }
+}
+
+/**
+ * Un guasto del fornitore o della banca, non una nostra richiesta sbagliata: vale
+ * la pena riprovare con una finestra piu' corta prima di arrendersi.
+ */
+export function erroreDaRiprovare(e: unknown): boolean {
+  return e instanceof DistyraError && (e.status >= 500 || e.code === "upstream_error" || e.code === "bank_fetch_failed");
 }
 
 export function erroreDistyra(status: number, body: Record<string, unknown> | null): DistyraError {

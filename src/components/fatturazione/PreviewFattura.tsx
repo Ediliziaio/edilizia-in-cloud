@@ -1,5 +1,5 @@
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
-import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "@/lib/fatturazione/addebitoCliente";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
 import type { AnagraficaAzienda } from "@/types/fatturazione";
 import { nativePdfSnapshot } from "../../../supabase/functions/_shared/nativePdfSnapshot";
@@ -58,11 +58,12 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
   const isDdt = doc.tipo === "ddt";
   const righe: Dati[] = doc.righe ?? [];
   const riepilogo: Dati[] = doc.riepilogo_iva ?? [];
-  const scadenze: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const snap: Dati = doc.cliente_snapshot ?? {};
   const az: Dati = azienda ?? {};
-  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
-  const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
+  const scadenze: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
+  const piano = pianoStampa(doc.metodo_pagamento_codice, scadenze);
+  const beneficiario = (piano.usaBase || doc.origine === "importata") && mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
+  const addebito = piano.usaBase && doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;
   const tema = temaFattura(az.colore_primario);
@@ -227,10 +228,10 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
                 </table>
               </div>
             )}
-            {doc.metodo_pagamento_codice && (
+            {(doc.metodo_pagamento_codice || piano.diversi) && (
               <div className="fd-riquadro fd-pagamento">
                 <div className="fd-etichetta">Pagamento</div>
-                <div className="fd-metodo">{nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome)}</div>
+                <div className="fd-metodo">{piano.diversi ? "Metodi per rata" : nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome)}</div>
                 {beneficiario && doc.iban_pagamento && <div>IBAN del beneficiario <span className="fd-iban">{ibanLeggibile(doc.iban_pagamento)}</span></div>}
                 {beneficiario && doc.intestatario_conto && <div>Intestatario: {doc.intestatario_conto}</div>}
                 {beneficiario && doc.nome_banca && <div>Banca: {doc.nome_banca}</div>}
@@ -243,7 +244,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
                     <tbody>
                       {scadenze.map((sc, i) => (
                         <tr key={i}>
-                          <td>{sc.numero_rata}{sc.pagato ? " · pagata" : ""}</td>
+                          <td>{sc.numero_rata}{piano.dettaglio(sc)}{sc.pagato ? " · pagata" : ""}</td>
                           <td>{dataBreve(sc.data_scadenza)}</td>
                           <td className="fd-d">{euro(sc.importo)}</td>
                         </tr>

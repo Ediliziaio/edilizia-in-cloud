@@ -17,14 +17,19 @@ describe('Accesso aziendale: errori espliciti e nessun rimbalzo',()=>{
     expect(await erroreImpersonazione({context:new Response(null,{status:403})})).toContain('Non sei autorizzato');
     expect(await erroreImpersonazione(new Error('rete'))).toContain('resti in questa pagina');
   });
-  for(const file of ['src/components/layouts/AdminLayout.tsx','src/components/admin/CompanyQuickEnterPopover.tsx','src/pages/admin/CompaniesList.tsx','src/pages/admin/CompanyDetail.tsx']) {
+  for(const file of ['src/components/admin/CompanyQuickEnterPopover.tsx','src/pages/admin/CompaniesList.tsx','src/pages/admin/CompanyDetail.tsx']) {
     it(`${file}: un token assente non naviga`,()=>{
       const code=read(file);
-      expect(code).toContain('if (!impToken) return;');
+      expect(code).toMatch(/if \(!impToken(?: \|\| [^\n]+)?\) return;/);
       expect(code).not.toContain('navigateToSubdomain(');
-      expect(code.indexOf('if (!impToken) return;')).toBeLessThan(code.indexOf('_it: impToken'));
+      expect(code.indexOf('if (!impToken')).toBeLessThan(code.indexOf('_it: impToken'));
     });
   }
+  it('la sidebar riusa il selettore canonico senza un secondo flusso di accesso',()=>{
+    const code=read('src/components/layouts/AdminLayout.tsx');
+    expect(code).toContain('<CompanyQuickEnterPopover placement="sidebar" />');
+    expect(code).not.toContain('impersonateCompany(');
+  });
   it('la protezione atomica viene dopo autenticazione, ruolo e allowlist',()=>{
     const code=read('supabase/functions/secure-impersonation/index.ts');
     expect(code.indexOf('impersonation_start_burst')).toBeGreaterThan(code.indexOf('isSuperAdminEmailAllowed(user.email)'));

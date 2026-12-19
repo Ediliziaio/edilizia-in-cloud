@@ -143,6 +143,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   private async reportError(error: Error, errorInfo: React.ErrorInfo) {
     try {
+      if (import.meta.env.DEV) return;
       // Il crash può avvenire proprio prima del login. Non inviare INSERT anon
       // destinate a fallire; il reporter Sentry indipendente è chiamato sopra.
       const { data } = await supabase.auth.getSession();
@@ -273,6 +274,20 @@ export class ErrorBoundary extends React.Component<Props, State> {
         const MAX_AUTO_ATTEMPTS = MAX_CHUNK_RELOADS;
         const tooManyAttempts = attemptInfo.count >= MAX_AUTO_ATTEMPTS;
 
+        // Disponibile anche quando la navigazione automatica viene annullata.
+        const ricarica = (t: ReturnType<typeof useT>) => (
+            <button
+              type="button"
+              onClick={() => {
+                this.cancelChunkReload();
+                if (resetChunkRecovery()) this.triggerChunkReload();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-medium"
+            >
+              <RefreshCw className="h-4 w-4" /> {t("Ricarica adesso")}
+            </button>
+        );
+
         // Auto-reload SOLO se sotto la soglia, con backoff crescente: i chunk
         // mancano tipicamente per la finestra di propagazione del deploy
         // (secondi); reload immediati bruciano i 3 tentativi dentro la
@@ -288,6 +303,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
               <p className="text-muted-foreground text-sm mb-6 max-w-md">
                 {t("Tentativo {n} di {max}. La pagina si ricaricherà automaticamente tra pochi secondi.", { n: attemptInfo.count + 1, max: MAX_AUTO_ATTEMPTS })}
               </p>
+              {ricarica(t)}
             </div>
             )}</ConLingua>
           );
@@ -302,18 +318,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
             </div>
             <h2 className="text-xl font-semibold mb-2">{t("Aggiornamento richiesto")}</h2>
             <p className="text-muted-foreground text-sm mb-6 max-w-md">
-              {t("L'app è stata aggiornata. Clicca per scaricare la nuova versione.")}
+              {t("Non è stato possibile aprire la pagina. Verifica la connessione e riprova.")}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                this.cancelChunkReload();
-                if (resetChunkRecovery()) this.triggerChunkReload();
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-medium"
-            >
-              <RefreshCw className="h-4 w-4" /> {t("Ricarica adesso")}
-            </button>
+            {ricarica(t)}
           </div>
           )}</ConLingua>
         );

@@ -129,6 +129,16 @@ describe("useAziendaDelServer", () => {
     expect(result.current.esito.stato).toBe("allineata");
   });
 
+  it("una vecchia conferma non riapre il conflitto dopo il riallineamento", async () => {
+    let rispondi: (v: unknown) => void = () => undefined;
+    s.rpc.mockResolvedValueOnce(server("b")).mockReturnValueOnce(new Promise(r => { rispondi = r; })).mockResolvedValue(server("a"));
+    const { result } = renderHook(() => useAziendaDelServer("a"));
+    await scorri(ATTESA_CONFERMA_MS);
+    await act(() => result.current.ricontrolla());
+    await act(async () => rispondi(server("b")));
+    expect(result.current.esito.stato).toBe("allineata");
+  });
+
   it("al ritorno sulla scheda rilegge, ma non a raffica", async () => {
     s.rpc.mockResolvedValue(server("a"));
     renderHook(() => useAziendaDelServer("a"));

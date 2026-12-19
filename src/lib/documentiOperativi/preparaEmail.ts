@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { leggiModelloPdf } from "@/lib/modelliPdf/repository";
-import { applicaModelloAlDocumento, corpoDocumento, erroriDocumento, nomeFileDocumento, titoloDocumento, type DocumentoOperativo, type AziendaDocumento } from "./modello";
+import { applicaModelloAlDocumento, tipoModelloDocumento, corpoDocumento, erroriDocumento, nomeFileDocumento, titoloDocumento, type DocumentoOperativo, type AziendaDocumento } from "./modello";
 import type { ComposeContext, ComposeAttachment } from "@/pages/azienda/email/components/EmailComposeDialog";
 
 /** Prepara una bozza completa. L'invio resta esclusivamente nel compositore email. */
@@ -13,7 +13,7 @@ export async function preparaEmailDocumento({documento:d,azienda,context,modo,us
   signal?.throwIfAborted();
   let uploaded:string | null=null;
   try {
-    const modello=await leggiModelloPdf(azienda.id,d.tipo);
+    const modello=await leggiModelloPdf(azienda.id,tipoModelloDocumento(d));
     signal?.throwIfAborted();
     const documento=applicaModelloAlDocumento(d,modello);
     const allegati:ComposeAttachment[]=[];

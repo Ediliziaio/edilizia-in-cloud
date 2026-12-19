@@ -6,6 +6,7 @@ import {
 } from "@/hooks/useRegistroPersonale";
 import {
   CAUSALI_EDILI,
+  oreInMinuti,
   type CausaleEdile,
 } from "@/lib/personale/contrattoApplicabile";
 import {
@@ -62,7 +63,7 @@ export function SaldiCassaSection({
   return (
     <section className="space-y-3 border-t pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Ore e Cassa Edile</h3>
+        <h3 className="text-sm font-semibold">Ferie, permessi e Cassa Edile</h3>
         <div className="inline-flex rounded-lg bg-muted p-1">
           {[
             ["saldi", "Saldi e movimenti"],
@@ -81,7 +82,7 @@ export function SaldiCassaSection({
           ))}
         </div>
       </div>
-      {
+      {area === "cassa" &&
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
@@ -94,7 +95,7 @@ export function SaldiCassaSection({
       <Registro
         key={companyId + profiloId + area + azienda}
         company={companyId}
-        profile={azienda ? null : profiloId}
+        profile={area === "cassa" && azienda ? null : profiloId}
         area={area}
       />
     </section>
@@ -267,7 +268,7 @@ function Registro({
                     : ore(s.residuo)}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Maturato {ore(s.configurato ? s.maturato : null)} · Fruito{" "}
+                  Iniziale e maturato {ore(s.configurato ? s.maturato : null)} · Fruito{" "}
                   {ore(s.fruito)} · Prenotato {ore(s.prenotato)}
                 </p>
               </div>
@@ -289,7 +290,7 @@ function Registro({
               </summary>
               <p className="max-w-lg pb-2 text-muted-foreground">
                 Le quote sono scelte dall’azienda. Nessuna maturazione viene
-                inventata. Gli importi sono espressi in minuti e non cambiano i
+                inventata. Le durate si inseriscono in ore e non cambiano i
                 saldi storici in giorni.
               </p>
               <Button
@@ -599,11 +600,11 @@ function Registro({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="mov-minuti">Minuti (60 = 1 ora)</Label>
+                  <Label htmlFor="mov-minuti">Ore</Label>
                   <Input
                     id="mov-minuti"
                     type="number"
-                    step="1"
+                    step="any"
                     value={minuti}
                     onChange={(e) => {
                       setMinuti(e.target.value);
@@ -633,11 +634,14 @@ function Registro({
                     );
                     return;
                   }
+                  let durata: number;
+                  try { durata = Math.sign(Number(minuti)) * oreInMinuti(Math.abs(Number(minuti))); }
+                  catch (e) { toast.error((e as Error).message); return; }
                   void command("movimento", {
                     causale,
                     tipo,
                     stato: tipo === "assenza" ? "approvata" : "consuntivata",
-                    giorni: [{ data, minuti: Number(minuti), orderId: null }],
+                    giorni: [{ data, minuti: durata, orderId: null }],
                     nota,
                     origine: null,
                   });

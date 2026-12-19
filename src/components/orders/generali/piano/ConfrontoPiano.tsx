@@ -57,7 +57,14 @@ export function ConfrontoPiano({
   permessi,
   onApriRighe,
   onCategoria,
+  soloScostamenti = false,
 }: {
+  /**
+   * Solo «Scostamenti da controllare» (07/12/2026): nella scheda Voci «Dal budget alla stima
+   * finale» ripeteva i numeri delle caselle sopra (budget, registrato, stima). Il conto
+   * «registrato + a finire = stima» è passato sotto la casella dei costi.
+   */
+  soloScostamenti?: boolean;
   piano: PianoCalcolato;
   permessi: { costi: boolean; importi: boolean };
   onApriRighe: (titolo: string, righe: RigaReale[]) => void;
@@ -106,8 +113,8 @@ export function ConfrontoPiano({
         : tr("{importo} sotto il budget", { importo: formatCurrency(Math.abs(t.scostamento)) });
 
   return (
-    <div className="generale-plan-reading">
-      <section
+    <div className={soloScostamenti ? undefined : "generale-plan-reading"}>
+      {!soloScostamenti && <section
         className="generale-panel"
         aria-labelledby="confronto-piano-titolo"
       >
@@ -221,9 +228,10 @@ export function ConfrontoPiano({
               : tr("L’a finire è quanto resta da registrare: non coincide con le fatture ancora da pagare.")}
           </small>
         </footer>
-      </section>
+      </section>}
       <section
         className="generale-panel generale-plan-priorities"
+        data-largo={soloScostamenti || undefined}
         aria-labelledby="scostamenti-piano-titolo"
       >
         <header className="generale-panel-heading">
@@ -287,6 +295,12 @@ export function ConfrontoPiano({
                     {tr("Vai alle voci")} <ArrowUpRight aria-hidden="true" />
                   </em>
                 </button>
+                {r.righe.length > 0 && <div className="px-2 pt-1">
+                  <button type="button" className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    onClick={() => onApriRighe(r.etichetta, r.righe)}>
+                    {tr("Movimenti")} ({r.righe.length}) · {tr("Registrato {importo}", { importo: formatCurrency(r.reale) })}
+                  </button>
+                </div>}
               </li>
             ))}
           </ul>

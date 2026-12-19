@@ -105,7 +105,9 @@ describe("budget da completare", () => {
         spesoSenzaPrevisto={[{ voce: v, reale: 15600 }]}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Budget da controllare" })).toBeInTheDocument();
+    // Un problema solo: niente testata, l'avviso comincia col titolo (07/12/2026).
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByText("Budget da controllare")).toBeInTheDocument();
     expect(screen.getByText(/1 voce ha già spese per 15\.600/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Usa lo speso come previsto" }));
     expect(m.modifica.mock.calls[0][0]).toEqual({ id: v.id, modifica: { importo: 15600 } });

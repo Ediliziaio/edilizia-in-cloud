@@ -19,6 +19,15 @@ describe("testo del bot scritto per WhatsApp", () => {
   it("asterischi doppi spaiati e righe vuote in eccesso spariscono", () => {
     expect(formatoWhatsApp("Totale **€ 3.000\n\n\n\nfine  ")).toBe("Totale € 3.000\n\nfine");
   });
+  it("i link non restano in grassetto: l'asterisco finale romperebbe il link", () => {
+    const url = "https://app.ediliziaincloud.com/azienda/ordini/abc?tab=cantiere";
+    expect(formatoWhatsApp(`Cantiere: *${url}*`)).toBe(`Cantiere: ${url}`);
+    expect(formatoWhatsApp(`Cantiere: **${url}**.`)).toBe(`Cantiere: ${url}.`);
+    expect(formatoWhatsApp(`_${url}_`)).toBe(url);
+    expect(formatoWhatsApp(`*Apri il cantiere: ${url}*`)).toBe(`*Apri il cantiere:* ${url}`);
+    expect(formatoWhatsApp(`[*Cantiere*](${url})`)).toBe(`*Cantiere*: ${url}`);
+    expect(formatoWhatsApp(`Vedi ${url} e *fatto*`)).toBe(`Vedi ${url} e *fatto*`);
+  });
   it("il testo già giusto per WhatsApp resta uguale", () => {
     const giusto = "*Fatto* — rapportino di _oggi_ registrato.";
     expect(formatoWhatsApp(giusto)).toBe(giusto);

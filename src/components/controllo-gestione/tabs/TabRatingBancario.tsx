@@ -128,3 +128,5 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
     </div>
   );
 }
+
+export default TabRatingBancario;

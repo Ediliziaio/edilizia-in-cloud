@@ -1,4 +1,9 @@
-import { Fragment, useEffect, useCallback, useMemo, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { duplicateCandidates, planDraft, planRows } from "@/lib/attivita/adminQueue";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { compactTitle } from "@/lib/attivita/compactTitle";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { adminTasksQueryKey, fetchAdminTasks, type AdminTask as CSTask } from "@/lib/adminTasks";
@@ -15,22 +20,45 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Plus, CheckCircle, Clock, AlertCircle, RefreshCw, Search, X, Play, Undo2,
-  ExternalLink, Users2, Flag, CalendarClock, Trash2, ArrowRight,
+  Trash2, ArrowRight,
 } from "lucide-react";
 import { format, startOfDay, addDays, isToday, isTomorrow, isPast } from "date-fns";
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { NewTaskDialog, getTaskTypeConfig } from "@/components/admin/tasks/NewTaskDialog";
+import { NewTaskDialog, getTaskTypeConfig, TASK_TYPES, useTaskAssignees } from "@/components/admin/tasks/NewTaskDialog";
 
 type DateRangePreset = "all" | "overdue" | "today" | "tomorrow" | "week" | "nodate";
 type GroupBy = "none" | "company" | "priority" | "duedate";
 
+const columns=[["title","Titolo",246],["type","Tipo",88],["company","Azienda",135],["owner","Responsabile",132],["priority","Priorità",84],["due_date","Scadenza",128],["created_at","Creata",84],["status","Stato",120]] as const;
+type Layout = {hidden:string[]; widths:Record<string,number>};
+const defaults:Layout={hidden:["created_at"],widths:{}};
+function loadLayout(key:string):Layout {
+  try {
+    const saved=JSON.parse(localStorage.getItem(key) || "null");
+    if(!Array.isArray(saved?.hidden)) return defaults;
+    const hidden:string[]=[], widths:Record<string,number>={};
+    for(const [id,,base] of columns){
+      if(id!=="title" && saved.hidden.includes(id)) hidden.push(id);
+      const width=saved.widths?.[id];
+      if(Number.isInteger(width) && width>=Math.max(70,base-40) && width<=base+260) widths[id]=width;
+    }
+    return {hidden,widths};
+  } catch {return defaults}
+}
+
 export default function AdminCSTasks() {
+  const {user}=useAuth();
+  const storageKey="admin:tasks:columns:v1:"+user?.id;
+  return <TeamTable key={storageKey} storageKey={storageKey}/>;
+}
+
+function TeamTable({storageKey}:{storageKey:string}) {
   const { permissions } = useSuperAdminPermissions();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -39,9 +67,14 @@ export default function AdminCSTasks() {
   // Filters
   const [showNew, setShowNew] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("active");
+  const [unassignedOnly,setUnassignedOnly]=useState(false);
   const [filterPriority, setFilterPriority] = useState<string>("all");
   const [filterDate, setFilterDate] = useState<DateRangePreset>("all");
-  const [filterCompany, setFilterCompany] = useState<string>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterCompany = searchParams.get("company") || "all";
+  const setFilterCompany = useCallback((value: string) => {
+    setSearchParams(previous => { const next = new URLSearchParams(previous); if (value === "all") next.delete("company"); else next.set("company", value); return next; });
+  }, [setSearchParams]);
   const [search, setSearch] = useState("");
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
 
@@ -71,6 +104,37 @@ export default function AdminCSTasks() {
     enabled: canManageTasks,
     staleTime: 5 * 60 * 1000,
   });
+
+  const {data:people=[],isError:peopleError}=useTaskAssignees(canManageTasks);
+  const [kind,setKind]=useState("all");
+  const [queue,setQueue]=useState("all");
+  const [sort,setSort]=useState({key:"due_date",dir:1});
+  const [{hidden,widths},setLayout]=useState(()=>loadLayout(storageKey));
+  const [localOnly,setLocalOnly]=useState(false);
+  function saveLayout(layout:Layout){
+    setLayout(layout);
+    try {localStorage.setItem(storageKey,JSON.stringify(layout));setLocalOnly(false)}
+    catch {setLocalOnly(true)}
+  }
+  const [assignee,setAssignee]=useState("all");
+  const [plan,setPlan]=useState<{intent:string;rows:CSTask[];start:number}|null>(null);
+  const [settings,setSettings]=useState(false);
+  const [move,setMove]=useState<string[] | null>(null);
+  const [date,setDate]=useState("");
+  const duplicates=useMemo(()=>duplicateCandidates(tasks),[tasks]);
+  const edit=useMutation({
+    mutationFn:async ({ids,patch}:{ids:string[];patch:{due_date?:string|null;assigned_to?:string|null;priority?:string}})=>{
+      if(!ids.length) throw new Error("Seleziona almeno una attività");
+      const {data,error}=await supabase.from("cs_tasks").update({...patch,updated_at:new Date().toISOString()}).in("id",ids).select("id");
+      if(error) throw error;
+      if(data.length!==ids.length) throw new Error("Aggiornamento incompleto. Verifica le attività prima di riprovare.");
+      return data.length;
+    },
+    onSuccess:n=>{setMove(null);setSelected(new Set());toast.success(n===1?"Attività aggiornata":n+" attività aggiornate")},
+    onError:e=>toast.error(e.message),
+    onSettled:async()=>{await Promise.all([queryKeys.csTasks.all,["admin-sidebar-badges"],["admin-attivita-tasks"]].map(queryKey=>queryClient.invalidateQueries({queryKey})))}
+  });
+  const schedule=(ids:string[],initial="")=>{setDate(initial);setMove(ids)};
 
   // ─── Mutations ────────────────────────────────────────────
 
@@ -123,7 +187,7 @@ export default function AdminCSTasks() {
     onSuccess: (n) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.csTasks.all });
       queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
-      toast.success(`Priorità aggiornata su ${n} task`);
+      toast.success(`Priorità aggiornata su ${n} attività`);
       setSelected(new Set());
     },
     onError: (error) => toast.error(error.message || "Errore bulk"),
@@ -156,14 +220,28 @@ export default function AdminCSTasks() {
   [todayKey]);
 
   // Multi-filter client-side: search, priority, date range, company
+  const matching=useMemo(()=>{
+    const q=search.trim().toLowerCase();
+    const cutoff=format(addDays(new Date(),-30),"yyyy-MM-dd");
+    return tasks.filter(t=>{
+      if(assignee!=="all" && t.assigned_to!==assignee) return false;
+      if(filterCompany!=="all" && t.company_id!==filterCompany) return false;
+      if(kind!=="all" && (t.task_type??"manual")!==kind) return false;
+      if(queue==="duplicate" && !duplicates.has(t.id)) return false;
+      if(queue==="old" && (!isOverdue(t) || !t.due_date || t.due_date>cutoff)) return false;
+      if(queue==="urgent" && (!isOverdue(t)||t.priority!=="high")) return false;
+      return !q || [t.title,t.description,companyMap.get(t.company_id??"")].join(" ").toLowerCase().includes(q);
+    });
+  },[tasks,search,kind,queue,duplicates,isOverdue,companyMap,filterCompany,assignee]);
+
   const visibleTasks = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const start = startOfDay(new Date());
     const endWeek = addDays(start, 7);
-    return tasks.filter((t) => {
+    return matching.filter((t) => {
+      if (unassignedOnly && (t.assigned_to || t.status==="completed")) return false;
       if (!matchesAdminTaskStatus(t.status, filterStatus)) return false;
       if (filterPriority !== "all" && t.priority !== filterPriority) return false;
-      if (filterCompany !== "all" && t.company_id !== filterCompany) return false;
+
       // Date range
       if (filterDate === "overdue" && !isOverdue(t)) return false;
       if (filterDate === "today" && (!t.due_date || !isToday(new Date(t.due_date)))) return false;
@@ -174,27 +252,39 @@ export default function AdminCSTasks() {
         if (d < start || d > endWeek) return false;
       }
       if (filterDate === "nodate" && t.due_date) return false;
-      // Text search
-      if (q) {
-        const hay = `${t.title} ${t.description ?? ""} ${companyMap.get(t.company_id ?? "") ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
+    }).sort((a,b)=>{
+      const value=(t:CSTask)=>{
+        switch(sort.key){
+          case "title":return compactTitle(t.title);
+          case "company":return companyMap.get(t.company_id??"")??"";
+          case "priority":return t.priority==="high"?"1":t.priority==="medium"?"2":"3";
+          case "created_at":return t.created_at;
+          default:return t.due_date??"";
+        }
+      };
+      const x=value(a), y=value(b);
+      return x && y ? sort.dir*x.localeCompare(y,"it",{sensitivity:"base"}) : Number(!x)-Number(!y);
     });
-  }, [tasks, filterStatus, filterPriority, filterCompany, filterDate, search, companyMap, isOverdue]);
+  }, [matching,sort,unassignedOnly, filterStatus, filterPriority, filterDate, companyMap, isOverdue]);
 
   const taskStats = useMemo(() => {
-    const open = tasks.filter((t) => t.status === "open").length;
-    const inProgress = tasks.filter((t) => t.status === "in_progress").length;
-    const urgent = tasks.filter((t) => t.priority === "high" && t.status !== "completed").length;
-    const overdue = tasks.filter(isOverdue).length;
-    const dueToday = tasks.filter((t) => t.due_date && isToday(new Date(t.due_date)) && t.status !== "completed").length;
-    const unassigned = tasks.filter((t) => !t.assigned_to && t.status !== "completed").length;
+    const open = matching.filter((t) => t.status === "open").length;
+    const inProgress = matching.filter((t) => t.status === "in_progress").length;
+    const urgent = matching.filter((t) => t.priority === "high" && t.status !== "completed").length;
+    const overdue = matching.filter(isOverdue).length;
+    const dueToday = matching.filter((t) => t.due_date && isToday(new Date(t.due_date)) && t.status !== "completed").length;
+    const unassigned = matching.filter((t) => !t.assigned_to && t.status !== "completed").length;
     return { open, inProgress, urgent, overdue, dueToday, unassigned };
-  }, [tasks, isOverdue]);
+  }, [matching, isOverdue]);
 
   // Evita azioni collettive su righe nascoste dopo un cambio filtro.
-  useEffect(() => { setSelected(new Set()); }, [filterStatus, filterPriority, filterDate, filterCompany, search]);
+  const selectionScope = JSON.stringify([assignee,kind,queue,visibleTasks.map(t=>t.id).sort(),unassignedOnly, filterStatus, filterPriority, filterDate, filterCompany, search]);
+  const [previousSelectionScope, setPreviousSelectionScope] = useState(selectionScope);
+  if (previousSelectionScope !== selectionScope) {
+    setPreviousSelectionScope(selectionScope);
+    setSelected(new Set());
+  }
 
   // Group tasks by selected key
   const groupedTasks = useMemo(() => {
@@ -222,7 +312,7 @@ export default function AdminCSTasks() {
   // Selection helpers
   const allVisibleSelected = visibleTasks.length > 0 && visibleTasks.every(t => selected.has(t.id));
   const someSelected = visibleTasks.some(t => selected.has(t.id)) && !allVisibleSelected;
-  const hasActiveFilters = filterPriority !== "all" || filterCompany !== "all"
+  const hasActiveFilters = assignee!=="all" || kind!=="all" || queue!=="all" || unassignedOnly || filterStatus !== "active" || groupBy !== "none" || filterPriority !== "all" || filterCompany !== "all"
     || filterDate !== "all" || search.trim() !== "";
 
   const toggleAll = () => {
@@ -249,32 +339,76 @@ export default function AdminCSTasks() {
     return <AlertCircle className="h-4 w-4 text-blue-600" />;
   };
 
+  const [detailId,setDetailId] = useState<string | null>(null);
+  const detail = visibleTasks.find(t=>t.id===detailId);
+  const owner=(t:CSTask)=><select aria-label={"Responsabile · "+t.title} disabled={peopleError||edit.isPending} className="w-full truncate bg-transparent py-1 text-xs" title={people.find(p=>p.id===t.assigned_to)?.email??undefined} value={t.assigned_to??""} onChange={e=>edit.mutate({ids:[t.id],patch:{assigned_to:e.target.value||null}})}>
+    <option value="">Non assegnata</option>
+    {t.assigned_to&&!people.some(p=>p.id===t.assigned_to)&&<option value={t.assigned_to}>Assegnata</option>}
+    {people.map(p=><option key={p.id} value={p.id}>{[p.first_name,p.last_name].filter(Boolean).join(" ")||p.email}</option>)}
+  </select>;
+  const priority=(t:CSTask)=><select aria-label={"Priorità · "+t.title} disabled={edit.isPending} className={cn("w-full bg-transparent py-1 text-xs",t.priority==="high"&&"text-rose-700")} value={t.priority} onChange={e=>edit.mutate({ids:[t.id],patch:{priority:e.target.value}})}>
+    <option value="high">Alta</option><option value="medium">Media</option><option value="low">Bassa</option>
+  </select>;
+  const status=(t:CSTask)=><select aria-label={"Stato · "+t.title} disabled={updateStatus.isPending} className="w-full bg-transparent py-1 text-xs" value={t.status} onChange={e=>updateStatus.mutate({id:t.id,status:e.target.value})}>
+    <option value="open">Da fare</option><option value="in_progress">In corso</option><option value="completed">Completata</option>
+  </select>;
+  const shown=columns.filter(([key])=>!hidden.includes(key));
+  const scope=visibleTasks.filter(t=>!selected.size||selected.has(t.id));
+  const advise=(intent:string)=>{
+    const rows=intent.includes("arretrati")?scope.filter(isOverdue):intent.includes("duplicati")?scope.filter(t=>duplicates.has(t.id)):scope;
+    if(!rows.some(t=>t.status!=="completed")) return toast.info("Nessuna attività aperta corrispondente nei risultati.");
+    setPlan({intent,rows:planRows(rows),start:0});
+  };
   if (!canManageTasks) return <AccessDenied />;
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="hidden md:block">
-          <h1 className="text-2xl font-bold">Task</h1>
-          <p className="text-muted-foreground text-sm">
-            Tutte le attività del team — follow-up, supporto, vendita, onboarding, billing
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={() => setShowNew(true)}>
-            <Plus className="h-4 w-4 mr-2" /> Nuovo Task
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-2">
+      {permissions.super_admin && plan && <Dialog open onOpenChange={open=>{if(!open)setPlan(null)}}>
+        <DialogContent>
+          <DialogTitle>{plan.intent}</DialogTitle>
+          <DialogDescription>Attività {plan.start+1}–{Math.min(plan.start+20,plan.rows.length)} di {plan.rows.length} · La bozza include titolo, priorità e scadenza. Potrai modificarla prima di inviarla.</DialogDescription>
+          <ol start={plan.start+1} className="max-h-[45vh] list-inside list-decimal divide-y overflow-auto text-sm">
+            {plan.rows.slice(plan.start,plan.start+20).map(t=><li key={t.id} className="py-2 break-words">{compactTitle(t.title).slice(0,110)} <span className="text-xs text-muted-foreground">· {t.priority==="high"?"Alta":t.priority==="low"?"Bassa":"Media"} · {t.due_date||"Senza data"}</span></li>)}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            {plan.rows.length>20 && <><Button variant="outline" size="sm" disabled={!plan.start} onClick={()=>setPlan({...plan,start:plan.start-20})}>Precedenti</Button>
+            <Button variant="outline" size="sm" disabled={plan.start+20>=plan.rows.length} onClick={()=>setPlan({...plan,start:plan.start+20})}>Successive</Button></>}
+            <Button size="sm" className="ml-auto" onClick={()=>{
+              const draft=planDraft(plan.intent,plan.rows.slice(plan.start,plan.start+20),todayKey);
+              setPlan(null);
+              window.dispatchEvent(new CustomEvent("silvio:open-chat",{detail:{draft}}));
+            }}>Apri bozza in Silvio</Button>
+          </div>
+        </DialogContent>
+      </Dialog>}
+      <Sheet open={!!detail} onOpenChange={open=>{if(!open)setDetailId(null)}}>
+        <SheetContent className="overflow-y-auto break-words">
+          <SheetTitle className="pr-6">{detail?.title}</SheetTitle>
+          <SheetDescription className="mt-4 whitespace-pre-wrap">{detail?.description || "Nessuna descrizione"}</SheetDescription>
+          {detail && <div className="mt-6 grid gap-3 text-sm">
+            <p>{companyMap.get(detail.company_id??"") || (!detail.company_id||detail.company_id===PLATFORM_ADMIN_COMPANY_ID?"Attività interna":"Azienda non disponibile")} · {getTaskTypeConfig(detail.task_type??"manual").label}</p>
+            <p>Creata il {format(new Date(detail.created_at),"dd/MM/yyyy")}</p>
+            <Button variant="outline" onClick={()=>schedule([detail.id],detail.due_date??"")}>{detail.due_date?"Scadenza "+format(new Date(detail.due_date),"dd/MM/yyyy"):"Imposta scadenza"}</Button>
+            {owner(detail)}{priority(detail)}{status(detail)}
+          </div>}
+        </SheetContent>
+      </Sheet>
+      <Dialog open={!!move} onOpenChange={open=>{if(!open&&!edit.isPending)setMove(null)}}>
+        <DialogContent>
+          <DialogTitle>Riprogramma attività</DialogTitle>
+          <DialogDescription>La nuova data sarà applicata a {move?.length} attività. Lo stato resterà invariato.</DialogDescription>
+          <div className="max-h-40 overflow-auto text-sm">{tasks.filter(t=>move?.includes(t.id)).map(t=><p key={t.id}>{compactTitle(t.title)} · {t.due_date||"Senza data"}</p>)}</div>
+          <Input type="date" aria-label="Nuova scadenza" value={date} onChange={event=>setDate(event.target.value)}/>
+          <Button disabled={!date || edit.isPending} onClick={()=>move && edit.mutate({ids:move,patch:{due_date:date}})}>Conferma scadenza</Button>
+        </DialogContent>
+      </Dialog>
       <NewTaskDialog open={showNew} onOpenChange={setShowNew} />
 
-      {/* KPI — 6 card cliccabili come filtri rapidi */}
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
+      {isLoading ? <Skeleton className="h-10 w-full"/> : !isError && (
+      <div className="flex items-center gap-1 overflow-x-auto rounded-lg border bg-card p-1">
         <KpiCard
           label="Da fare"
           value={taskStats.open}
-          icon={<AlertCircle className="h-4 w-4" />}
           accent="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
           active={filterStatus === "open"}
           onClick={() => setFilterStatus(filterStatus === "open" ? "all" : "open")}
@@ -282,7 +416,6 @@ export default function AdminCSTasks() {
         <KpiCard
           label="In lavorazione"
           value={taskStats.inProgress}
-          icon={<Clock className="h-4 w-4" />}
           accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
           active={filterStatus === "in_progress"}
           onClick={() => setFilterStatus(filterStatus === "in_progress" ? "all" : "in_progress")}
@@ -290,7 +423,6 @@ export default function AdminCSTasks() {
         <KpiCard
           label="Alta priorità"
           value={taskStats.urgent}
-          icon={<Flag className="h-4 w-4" />}
           accent={filterPriority === "high"
             ? "bg-rose-200 text-rose-800 dark:bg-rose-900 dark:text-rose-200"
             : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"}
@@ -300,15 +432,13 @@ export default function AdminCSTasks() {
         <KpiCard
           label="In scadenza oggi"
           value={taskStats.dueToday}
-          icon={<CalendarClock className="h-4 w-4" />}
           accent="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
           active={filterDate === "today"}
           onClick={() => setFilterDate(filterDate === "today" ? "all" : "today")}
         />
         <KpiCard
-          label="Scaduti"
+          label="Scadute"
           value={taskStats.overdue}
-          icon={<AlertCircle className="h-4 w-4" />}
           accent={taskStats.overdue > 0
             ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
             : "bg-muted text-muted-foreground"}
@@ -318,15 +448,17 @@ export default function AdminCSTasks() {
         <KpiCard
           label="Senza responsabile"
           value={taskStats.unassigned}
-          icon={<Users2 className="h-4 w-4" />}
+          active={unassignedOnly}
+          onClick={()=>{setAssignee("all");setFilterStatus("active");setUnassignedOnly(!unassignedOnly)}}
           accent="bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300"
         />
-      </div>
+        <Button size="sm" className="ml-auto shrink-0" onClick={()=>setShowNew(true)}>Nuova attività</Button>
+      </div>)}
 
       {/* Filters toolbar */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <div className="relative min-w-[180px] flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Cerca titolo, descrizione, azienda…"
@@ -344,8 +476,8 @@ export default function AdminCSTasks() {
               </button>
             )}
           </div>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-[140px] h-9"><SelectValue /></SelectTrigger>
+          <Select value={filterStatus} onValueChange={value=>{setFilterStatus(value);if(value==="completed")setUnassignedOnly(false)}}>
+            <SelectTrigger className="w-[120px] h-9"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tutti gli stati</SelectItem>
               <SelectItem value="active">Aperte</SelectItem>
@@ -354,13 +486,43 @@ export default function AdminCSTasks() {
               <SelectItem value="completed">Completati</SelectItem>
             </SelectContent>
           </Select>
+          <select aria-label="Categoria" className="h-9 rounded-md border bg-background px-2 text-sm" value={kind} onChange={e=>setKind(e.target.value)}>
+            <option value="all">Tutte le categorie</option>{TASK_TYPES.map(t=><option key={t.value} value={t.value}>{t.value==="support"?"Assistenza":t.label}</option>)}
+          </select>
+          <select aria-label="Verifiche" className="h-9 rounded-md border bg-background px-2 text-sm" value={queue} onChange={e=>setQueue(e.target.value)}>
+            <option value="all">Tutte le verifiche</option><option value="urgent">Scadute urgenti</option><option value="old">Scadute da 30+ giorni</option><option value="duplicate">Possibili duplicati</option>
+          </select>
+          <Button variant="outline" size="sm" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}>Filtri e colonne</Button>
+          {permissions.super_admin && <select aria-label="Chiedi a Silvio" className="h-9 rounded-md border bg-background px-2 text-sm text-primary" value="" disabled={!scope.some(t=>t.status!=="completed")} onChange={e=>advise(e.target.value)}>
+            <option value="" disabled>Silvio AI</option>{["Organizza la giornata","Chi devo richiamare?","Verifica possibili duplicati","Pianifica il recupero degli arretrati","Quali attività potrebbero essere superate?"].map(q=><option key={q}>{q}</option>)}
+          </select>}
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => {
+              setAssignee("all");setKind("all");setQueue("all");setUnassignedOnly(false); setFilterStatus("active"); setGroupBy("none"); setFilterPriority("all"); setFilterCompany("all"); setFilterDate("all"); setSearch("");
+            }}>
+              <X className="h-3.5 w-3.5 mr-1" /> Azzera filtri
+            </Button>
+          )}
+          <span className="ml-auto text-xs text-muted-foreground">
+            {visibleTasks.length === tasks.length
+              ? `${tasks.length} attività`
+              : `${visibleTasks.length}/${tasks.length} attività`}
+          </span>
+        </div>
+
+        {settings && <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+          <div className="flex flex-wrap gap-2">
+          <select aria-label="Filtra per responsabile" className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm" value={assignee} onChange={e=>{setAssignee(e.target.value);setUnassignedOnly(false)}}>
+            <option value="all">Tutti i responsabili</option>
+            {people.map(p=><option key={p.id} value={p.id}>{[p.first_name,p.last_name].filter(Boolean).join(" ")||p.email}</option>)}
+          </select>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Priorità" /></SelectTrigger>
+            <SelectTrigger className="w-[120px] h-9"><SelectValue placeholder="Priorità" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Ogni priorità</SelectItem>
-              <SelectItem value="high">🔴 Alta</SelectItem>
-              <SelectItem value="medium">🟡 Media</SelectItem>
-              <SelectItem value="low">⚪️ Bassa</SelectItem>
+              <SelectItem value="high">Alta</SelectItem>
+              <SelectItem value="medium">Media</SelectItem>
+              <SelectItem value="low">Bassa</SelectItem>
             </SelectContent>
           </Select>
           <Select value={filterDate} onValueChange={(v) => setFilterDate(v as DateRangePreset)}>
@@ -384,35 +546,32 @@ export default function AdminCSTasks() {
             </SelectContent>
           </Select>
           <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
-            <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="Raggruppa" /></SelectTrigger>
+            <SelectTrigger className="w-[130px] h-9"><SelectValue placeholder="Raggruppa" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Nessun raggruppamento</SelectItem>
+              <SelectItem value="none">Raggruppa</SelectItem>
               <SelectItem value="company">Per azienda</SelectItem>
               <SelectItem value="priority">Per priorità</SelectItem>
               <SelectItem value="duedate">Per scadenza</SelectItem>
             </SelectContent>
           </Select>
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => {
-              setFilterPriority("all"); setFilterCompany("all"); setFilterDate("all"); setSearch("");
-            }}>
-              <X className="h-3.5 w-3.5 mr-1" /> Reset filtri
-            </Button>
-          )}
-          <span className="ml-auto text-xs text-muted-foreground">
-            {visibleTasks.length === tasks.length
-              ? `${tasks.length} task`
-              : `${visibleTasks.length}/${tasks.length} task`}
-          </span>
-        </div>
-
+          </div>
+          {!isMobile && <div className="flex flex-wrap gap-3 text-xs">{columns.map(([key,label,width])=><div key={key} className="flex items-center gap-1"><label className="flex items-center gap-1">
+            <input type="checkbox" checked={!hidden.includes(key)} disabled={key==="title"} onChange={e=>saveLayout({widths,hidden:e.target.checked?hidden.filter(x=>x!==key):[...hidden,key]})}/>{label}</label>
+            <input type="range" className="w-14" aria-label={"Larghezza "+label} min={Math.max(70,width-40)} max={width+260} value={widths[key]??width} onChange={e=>saveLayout({hidden,widths:{...widths,[key]:Number(e.target.value)}})}/>
+          </div>)}
+          <Button size="sm" variant="ghost" onClick={()=>saveLayout(defaults)}>Ripristina colonne</Button>
+          <span className="self-center text-muted-foreground">{localOnly?"Preferenze temporanee · memoria locale non disponibile":"Preferenze su questo dispositivo"}</span></div>}
+        </div>}
+        {queue==="duplicate" && <p className="text-xs text-muted-foreground">Da verificare · stesso titolo, azienda, tipo, responsabile e data. Nessuna eliminazione automatica.</p>}
+        {peopleError && <p role="alert">Responsabili non disponibili. Riprova più tardi.</p>}
         {/* Bulk action bar */}
         {selected.size > 0 && (
           <div className="flex items-center justify-between bg-primary/5 border border-primary/20 rounded-lg px-3 py-2 gap-2 flex-wrap">
             <span className="text-sm font-medium">
-              {selected.size} task selezionat{selected.size === 1 ? "o" : "i"}
+              {selected.size} attività selezionat{selected.size === 1 ? "a" : "e"}
             </span>
             <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={()=>schedule([...selected])}>Riprogramma</Button>
               <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "in_progress" })} disabled={bulkUpdateStatus.isPending}>
                 <Play className="h-3 w-3 mr-1" /> Avvia
               </Button>
@@ -425,12 +584,12 @@ export default function AdminCSTasks() {
               <Select onValueChange={(v) => bulkUpdatePriority.mutate({ ids: Array.from(selected), priority: v })}>
                 <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Priorità…" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="high">🔴 Alta</SelectItem>
-                  <SelectItem value="medium">🟡 Media</SelectItem>
-                  <SelectItem value="low">⚪️ Bassa</SelectItem>
+                  <SelectItem value="high">Alta</SelectItem>
+                  <SelectItem value="medium">Media</SelectItem>
+                  <SelectItem value="low">Bassa</SelectItem>
                 </SelectContent>
               </Select>
-              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => bulkDelete.mutate(Array.from(selected))} disabled={bulkDelete.isPending}>
+              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => {if(window.confirm("Eliminare le "+selected.size+" attività selezionate?"))bulkDelete.mutate(Array.from(selected))}} disabled={bulkDelete.isPending}>
                 <Trash2 className="h-3 w-3 mr-1" /> Elimina
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
@@ -460,22 +619,17 @@ export default function AdminCSTasks() {
             <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
               <CheckCircle className="h-9 w-9 text-muted-foreground" />
               <div>
-                <p className="font-medium">Nessun task trovato</p>
+                <p className="font-medium">Nessuna attività trovata</p>
                 <p className="text-sm text-muted-foreground">Crea un follow-up CS o cambia filtro.</p>
               </div>
               <Button variant="outline" size="sm" onClick={() => setShowNew(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Nuovo Task
+                <Plus className="h-4 w-4 mr-2" /> Nuova attività
               </Button>
             </div>
           ) : visibleTasks.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
               <AlertCircle className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Nessun task corrisponde ai filtri.</p>
-              <Button variant="outline" size="sm" onClick={() => {
-                setFilterPriority("all"); setFilterCompany("all"); setFilterDate("all"); setSearch("");
-              }}>
-                Reset filtri
-              </Button>
+              <p className="text-sm text-muted-foreground">Nessuna attività corrisponde ai filtri.</p>
             </div>
           ) : isMobile ? (
             <div className="divide-y">
@@ -504,8 +658,8 @@ export default function AdminCSTasks() {
               ))}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
+            <Table wrapperClassName="max-h-[65vh]" style={{minWidth:shown.reduce((sum,[key,,w])=>sum+(widths[key]??w),40)}} className="table-fixed text-xs [&_td]:whitespace-nowrap [&_td]:px-2 [&_td]:py-1 [&_th]:h-9 [&_th]:px-2">
+              <TableHeader className="sticky top-0 z-10 bg-muted">
                 <TableRow>
                   <TableHead className="w-10">
                     <Checkbox
@@ -513,14 +667,10 @@ export default function AdminCSTasks() {
                       onCheckedChange={toggleAll}
                     />
                   </TableHead>
-                  <TableHead className="w-8"></TableHead>
-                  <TableHead>Titolo</TableHead>
-                  <TableHead className="w-24">Tipo</TableHead>
-                  <TableHead>Azienda</TableHead>
-                  <TableHead>Priorità</TableHead>
-                  <TableHead>Scadenza</TableHead>
-                  <TableHead>Creato</TableHead>
-                  <TableHead className="w-24">Azioni</TableHead>
+
+                  {shown.map(([key,label,width])=><TableHead key={key} style={{width:widths[key]??width}} aria-sort={sort.key===key?(sort.dir===1?"ascending":"descending"):undefined}>
+                    {["title","company","priority","due_date","created_at"].includes(key)?<button onClick={()=>setSort({key,dir:sort.key===key?-sort.dir:1})}>{label}{sort.key===key?(sort.dir===1?" ↑":" ↓"):""}</button>:label}
+                  </TableHead>)}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -528,7 +678,7 @@ export default function AdminCSTasks() {
                   <Fragment key={`group-${group.key || "_default"}`}>
                     {group.label && (
                       <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableCell colSpan={8} className="py-2 text-xs font-medium text-muted-foreground">
+                        <TableCell colSpan={shown.length+1} className="py-2 text-xs font-medium text-muted-foreground">
                           {group.label} · {group.tasks.length}
                         </TableCell>
                       </TableRow>
@@ -538,82 +688,25 @@ export default function AdminCSTasks() {
                         key={task.id}
                         className={cn(
                           selected.has(task.id) && "bg-muted/40",
-                          isOverdue(task) && "bg-red-50/30 dark:bg-red-950/10",
+                          "hover:bg-muted/50",
                         )}
                       >
                         <TableCell>
                           <Checkbox
-                            checked={selected.has(task.id)}
+                            aria-label={`Seleziona ${task.title}`} checked={selected.has(task.id)}
                             onCheckedChange={() => toggleOne(task.id)}
                           />
                         </TableCell>
-                        <TableCell>{statusIcon(task.status)}</TableCell>
                         <TableCell>
-                          <div>
-                            <p className="font-medium">{task.title}</p>
-                            {task.description && <p className="text-xs text-muted-foreground truncate max-w-[260px]">{task.description}</p>}
-                          </div>
+                          <button className="block w-full truncate text-left font-medium hover:text-primary hover:underline" title={task.title} onClick={()=>setDetailId(task.id)}>{compactTitle(task.title)}</button>
                         </TableCell>
-                        <TableCell>
-                          {(() => {
-                            const cfg = getTaskTypeConfig(task.task_type ?? "manual");
-                            const Icon = cfg.icon;
-                            return (
-                              <span
-                                className={cn(
-                                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium",
-                                  cfg.tone
-                                )}
-                                title={cfg.label}
-                              >
-                                <Icon className="h-3 w-3" />
-                                <span className="hidden lg:inline">{cfg.label}</span>
-                              </span>
-                            );
-                          })()}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {task.company_id && companyMap.has(task.company_id) ? <Link
-                            to={`/admin/aziende/${task.company_id}`}
-                            className="inline-flex items-center gap-1 text-primary hover:underline"
-                            title="Apri scheda azienda"
-                          >
-                            {companyMap.get(task.company_id ?? "") ?? "—"}
-                            <ExternalLink className="h-3 w-3 opacity-60" />
-                          </Link> : <span className="text-muted-foreground">{!task.company_id || task.company_id === PLATFORM_ADMIN_COMPANY_ID ? "Attività interna" : "Azienda non disponibile"}</span>}
-                        </TableCell>
-                        <TableCell>{priorityBadge(task.priority)}</TableCell>
-                        <TableCell className={cn(
-                          "text-sm",
-                          isOverdue(task) ? "text-destructive font-medium" : "text-muted-foreground",
-                        )}>
-                          <div className="flex items-center gap-2">
-                            <span>{task.due_date ? format(new Date(task.due_date), "dd/MM/yy") : "—"}</span>
-                            {isOverdue(task) && <Badge variant="destructive" className="text-[10px]">Scaduto</Badge>}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {format(new Date(task.created_at), "dd/MM", { locale: it })}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1">
-                            {task.status === "open" && (
-                              <Button variant="outline" size="sm" className="h-7 text-xs" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: task.id, status: "in_progress" })}>
-                                <Play className="h-3 w-3 mr-1" /> Inizia
-                              </Button>
-                            )}
-                            {task.status === "in_progress" && (
-                              <Button variant="outline" size="sm" className="h-7 text-xs" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: task.id, status: "completed" })}>
-                                <CheckCircle className="h-3 w-3 mr-1" /> Completa
-                              </Button>
-                            )}
-                            {task.status === "completed" && (
-                              <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: task.id, status: "open" })}>
-                                <Undo2 className="h-3 w-3 mr-1" /> Riapri
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
+                        {!hidden.includes("type")&&<TableCell className="truncate">{getTaskTypeConfig(task.task_type??"manual").label}</TableCell>}
+                        {!hidden.includes("company")&&<TableCell className="truncate">{task.company_id && companyMap.has(task.company_id)?<Link className="text-primary hover:underline" to={`/admin/aziende/${task.company_id}`}>{companyMap.get(task.company_id)}</Link>:<span className="text-muted-foreground">{!task.company_id||task.company_id===PLATFORM_ADMIN_COMPANY_ID?"Attività interna":"Azienda non disponibile"}</span>}</TableCell>}
+                        {!hidden.includes("owner")&&<TableCell>{owner(task)}</TableCell>}
+                        {!hidden.includes("priority")&&<TableCell>{priority(task)}</TableCell>}
+                        {!hidden.includes("due_date")&&<TableCell><button className={cn("py-1 hover:underline",isOverdue(task)&&"text-destructive")} aria-label={"Scadenza · "+task.title} onClick={()=>schedule([task.id],task.due_date??"")}>{task.due_date?format(new Date(task.due_date),"dd/MM/yy"):"Imposta"}{isOverdue(task)?" · Scaduta":""}</button></TableCell>}
+                        {!hidden.includes("created_at")&&<TableCell>{format(new Date(task.created_at),"dd/MM/yy")}</TableCell>}
+                        {!hidden.includes("status")&&<TableCell>{status(task)}</TableCell>}
                       </TableRow>
                     ))}
                   </Fragment>
@@ -632,33 +725,20 @@ export default function AdminCSTasks() {
 // ============================================================================
 
 function KpiCard({
-  label, value, icon, accent, active, onClick,
+  label, value, accent, active, onClick,
 }: {
   label: string;
   value: number;
-  icon: React.ReactNode;
+
   accent: string;
   active?: boolean;
   onClick?: () => void;
 }) {
   return (
-    <Card
-      className={cn(
-        "transition-all",
-        onClick && "cursor-pointer hover:shadow-md",
-        active && "ring-2 ring-primary/50",
-      )}
-      onClick={onClick}
-    >
-      <CardContent className="p-3 flex items-start gap-2.5">
-        <div className={cn("p-1.5 rounded-lg shrink-0", accent)}>{icon}</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground uppercase tracking-wide">{label}</p>
-          <p className="text-xl font-bold leading-tight mt-0.5">{value}</p>
-          {active && <p className="text-[10px] text-primary mt-0.5">Filtro attivo</p>}
-        </div>
-      </CardContent>
-    </Card>
+    <button type="button" aria-label={label+" "+value} aria-pressed={active} onClick={onClick}
+      className={cn("flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs hover:bg-muted", active && "bg-primary/10 text-primary ring-1 ring-inset ring-primary/30")}>
+      {label}<span className={cn("rounded px-1.5 font-semibold tabular-nums",accent)}>{value}</span>
+    </button>
   );
 }
 

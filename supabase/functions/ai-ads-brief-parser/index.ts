@@ -146,12 +146,14 @@ Deno.serve(async (req) => {
     // Carica company profile per dare contesto all'AI
     const { data: company } = await admin
       .from("companies")
-      .select("name, city, vat_number, business_sector, description")
+      // Solo colonne che esistono: city, business_sector e description non ci sono, la lettura falliva
+      // (400) e all'AI arrivava «dati non disponibili» per tutte le aziende (08/12/2026).
+      .select("name, legal_city, vat_number, sector")
       .eq("id", body.company_id)
       .maybeSingle();
 
     const companyContext = company
-      ? `DATI AZIENDA:\n- Nome: ${company.name ?? "—"}\n- Città: ${company.city ?? "—"}\n- Settore: ${body.hint_segment ?? company.business_sector ?? "edilizia generica"}\n- Descrizione: ${company.description ?? "—"}`
+      ? `DATI AZIENDA:\n- Nome: ${company.name ?? "—"}\n- Città: ${company.legal_city ?? "—"}\n- Settore: ${body.hint_segment ?? company.sector ?? "edilizia generica"}`
       : "DATI AZIENDA: non disponibili (usa default ragionevoli per edilizia IT)";
 
     const userMessage = `${companyContext}\n\nBRIEF UTENTE:\n${body.brief.trim()}`;

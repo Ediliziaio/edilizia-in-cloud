@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { FattureCommessaCard } from '@/components/orders/FattureCommessaCard';
 import type { FatturaCommessa } from '@/lib/orders/fattureCommessa';
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 
 describe('Quote di fattura non verificabili', () => {
  it('mostra il documento da correggere senza presentare un totale intero duplicato', () => {

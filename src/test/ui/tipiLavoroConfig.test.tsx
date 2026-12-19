@@ -6,16 +6,17 @@ const state = vi.hoisted(() => ({
   settore: "serramenti" as string | null,
   tipiLavoro: null as string[] | null,
   misureRegola: {} as Record<string, string>,
+  inLettura: false,
   salva: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1", sector: state.settore } }) }));
 vi.mock("@/hooks/useImpostazioniAvvio", () => ({
-  useImpostazioniAvvio: () => ({ tipiLavoro: state.tipiLavoro, modelloFasi: null as string | null, controlli: [] as string[], misureRegola: state.misureRegola, isLoading: false, salva: { mutate: state.salva, isPending: false } }),
+  useImpostazioniAvvio: () => ({ tipiLavoro: state.tipiLavoro, modelloFasi: null as string | null, controlli: [] as string[], misureRegola: state.misureRegola, isLoading: false, inLettura: state.inLettura, salva: { mutate: state.salva, isPending: false } }),
 }));
 
 import TipiLavoroConfig from "@/components/settings/TipiLavoroConfig";
 
-beforeEach(() => { vi.clearAllMocks(); Object.assign(state, { settore: "serramenti", tipiLavoro: null, misureRegola: {} }); });
+beforeEach(() => { vi.clearAllMocks(); Object.assign(state, { settore: "serramenti", tipiLavoro: null, inLettura: false, misureRegola: {} }); });
 afterEach(cleanup);
 
 describe("I lavori che facciamo", () => {
@@ -53,4 +54,13 @@ describe("I lavori che facciamo", () => {
     render(<TipiLavoroConfig puoModificare={false} />);
     expect(screen.getByRole("checkbox", { name: "Bagni" })).toBeDisabled();
   });
+});
+
+it("regole assenti dopo la commessa non bloccano la pagina e non consentono scritture durante la lettura", () => {
+  Object.assign(state, { settore:"altro", misureRegola:undefined, inLettura:true });
+  render(<TipiLavoroConfig puoModificare />);
+  const casella = screen.getByRole("checkbox", { name: "Bagni" });
+  expect(casella).toBeDisabled();
+  fireEvent.click(casella);
+  expect(state.salva).not.toHaveBeenCalled();
 });

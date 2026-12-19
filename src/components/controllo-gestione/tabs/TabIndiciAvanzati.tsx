@@ -10,6 +10,7 @@
  */
 
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
+import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,7 +77,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
     queryFn: async (): Promise<{ media: number; n: number } | null> => {
       const unAnnoFa = new Date();
       unAnnoFa.setFullYear(unAnnoFa.getFullYear() - 1);
-      const { data, error } = await supabase
+      const data = await allPaymentRows<{work_start_date: string | null; work_end_date: string | null}>((from, to) => supabase
         .from("orders")
         .select("work_start_date, work_end_date")
         .eq("company_id", effectiveCompany!.id)
@@ -84,8 +85,11 @@ export function TabIndiciAvanzati({ anno }: Props) {
         .not("work_start_date", "is", null)
         .not("work_end_date", "is", null)
         .gte("work_end_date", unAnnoFa.toLocaleDateString("en-CA"))
-        .limit(300);
-      if (error) throw error;
+        .lte("work_end_date", new Date().toLocaleDateString("en-CA"))
+        .is("deleted_at", null)
+        .order("work_end_date", { ascending: false })
+        .order("id")
+        .range(from, to));
       const giorni = (data ?? [])
         .map((o) => (new Date(o.work_end_date!).getTime() - new Date(o.work_start_date!).getTime()) / 86400000)
         .filter((g) => g >= 0 && g <= 730);
@@ -99,7 +103,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
 
   if (q.isLoading) return <Skeleton className="h-96 w-full rounded-2xl" />;
   if (q.isError) return <ErrorBlock onRetry={() => q.refetch()} />;
-  if (!q.data) return null;
+  if (!q.data) return <ErrorBlock onRetry={() => void q.refetch()} />;
 
   const { rotazione: rotRpc, altman, dscr: dscrRpc } = q.data;
   const giorni = rotRpc.giorni_periodo !== undefined ? rotRpc.giorni_periodo : giorniPeriodo(anno);
@@ -157,6 +161,8 @@ export function TabIndiciAvanzati({ anno }: Props) {
       )}
 
       {/* Imposte IRES + IRAP */}
+      {imp.isError && <ErrorBlock onRetry={() => void imp.refetch()} />}
+      {sp.isError && <ErrorBlock onRetry={() => void sp.refetch()} />}
       {imp.data && (
         <Card className="rounded-2xl">
           <CardHeader className="pb-3">
@@ -255,8 +261,13 @@ export function TabIndiciAvanzati({ anno }: Props) {
                     {t("Non calcolabile senza i giorni di pagamento.")}
                   </p>
                 )}
+                {giorniPosa.isError && (
+                  <button className="mt-1 text-xs underline" type="button" onClick={() => void giorniPosa.refetch()}>
+                    {t("Durata dei lavori non disponibile. Riprova")}
+                  </button>
+                )}
                 {giorniPosa.data && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">{t("Durata media dei lavori: {media} giorni su {n} commesse chiuse. È la parte del ciclo che si accorcia organizzandosi.", { media: String(giorniPosa.data.media ?? ""), n: String(giorniPosa.data.n ?? "") })}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{t("Ultimi 12 mesi · {n} commesse chiuse · durata media dei lavori {media} giorni", { media: String(giorniPosa.data.media ?? ""), n: String(giorniPosa.data.n ?? "") })}</p>
                 )}
                 <p className="mt-2 text-xs font-medium">{t(TESTO_GIUDIZIO[giudizioCcc(rot.ccc)])}</p>
               </CardContent>
@@ -466,3 +477,5 @@ function RigaDscr({ label, valore, forte, tenue, ultima }: {
     </tr>
   );
 }
+
+export default TabIndiciAvanzati;

@@ -33,14 +33,17 @@ export function OutreachQueueStatus({ companyId }: { companyId: string }) {
     queryKey: ["outreach-ultimi-giri", companyId],
     refetchInterval: 30_000,
     queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: runs, error } = await (supabase as any).from("outreach_runs")
-        .select("funzione,started_at,esito,errore").order("started_at", { ascending: false }).limit(40);
-      if (error) throw error;
+      // L'ultimo giro di OGNI funzione: con un elenco unico degli ultimi 40 il
+      // warm-up, che gira di rado, spariva dietro i giri delle altre due.
       const ultimi: Record<string, Giro> = {};
-      for (const r of runs ?? []) {
-        if (!ultimi[r.funzione]) ultimi[r.funzione] = { at: r.started_at, esito: r.esito, errore: r.errore };
-      }
+      await Promise.all(NOMI_GIRI.map(async ([funzione]) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: r, error } = await (supabase as any).from("outreach_runs")
+          .select("started_at,esito,errore").eq("funzione", funzione)
+          .order("started_at", { ascending: false }).limit(1).maybeSingle();
+        if (error) throw error;
+        if (r) ultimi[funzione] = { at: r.started_at, esito: r.esito, errore: r.errore };
+      }));
       return ultimi;
     },
   });
@@ -59,7 +62,7 @@ export function OutreachQueueStatus({ companyId }: { companyId: string }) {
           </div>
         ) : d ? (
           <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 min-[1800px]:grid-cols-2">
               <Tile icon={Clock} label="Pronti ora" value={d.pronti} hint={d.pronti > 0 ? "Soggetti a orari e capacità" : undefined} />
               <Tile icon={Clock} label="Programmati" value={d.programmati} hint={d.prossimo ? data.format(new Date(d.prossimo)) : undefined} />
               <Tile icon={PauseCircle} label="In pausa" value={d.in_pausa} tone={d.in_pausa ? "warn" : "default"} />
@@ -75,11 +78,11 @@ export function OutreachQueueStatus({ companyId }: { companyId: string }) {
               <ul className="mt-2 divide-y">
                 {d.campagne.map((c) => (
                   <li key={JSON.stringify([c.sequenza_id, c.brand, c.motivo])} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-xs">
-                    <span className="min-w-36 font-medium">{c.sequenza ?? "Invii singoli"}{c.brand && ` · \${c.brand}`}</span>
+                    <span className="min-w-36 font-medium">{c.sequenza ?? "Invii singoli"}{c.brand && ` · ${c.brand}`}</span>
                     <span className="tabular-nums">{c.n.toLocaleString("it-IT")} in coda</span>
                     <span className="text-muted-foreground">
-                      {c.motivo ?? [c.pronti > 0 && `\${c.pronti.toLocaleString("it-IT")} pronti`,
-                        c.prima_data && `Prossima data \${data.format(new Date(c.prima_data))}`].filter(Boolean).join(" · ")}
+                      {c.motivo ?? [c.pronti > 0 && `${c.pronti.toLocaleString("it-IT")} pronti`,
+                        c.prima_data && `Prossima data ${data.format(new Date(c.prima_data))}`].filter(Boolean).join(" · ")}
                     </span>
                   </li>
                 ))}
@@ -93,7 +96,7 @@ export function OutreachQueueStatus({ companyId }: { companyId: string }) {
   );
 }
 
-const NOMI_GIRI: Array<[string, string]> = [["outreach-dispatch", "Invii"], ["outreach-imap-poll", "Risposte"], ["outreach-warmup", "Warm-up"]];
+const NOMI_GIRI: Array<[string, string]> = [["outreach-dispatch", "Invii"], ["outreach-imap-poll", "Risposte"], ["outreach-warmup", "Riscaldamento"]];
 function UltimiGiri({ giri }: { giri: Record<string, { at: string; esito: Record<string, unknown> | null; errore: string | null }> }) {
   const righe = NOMI_GIRI.map(([k, label]) => ({ label, g: giri[k] })).filter((r) => r.g);
   if (righe.length === 0) return null;

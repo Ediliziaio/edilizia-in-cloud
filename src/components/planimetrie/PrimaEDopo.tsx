@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { esportaSvg, vistaDaPlanimetria } from "@/lib/planimetrie/esporta";
+import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { avanzamento, chiaveLavoro, euro, lavoriDaPianta, nomeGenere, scriviQuantita, stessoRiquadro } from "@/lib/planimetrie/primaEDopo";
 import { useSalvaVersionePlanimetria } from "@/lib/planimetrie/archivio";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -63,6 +64,8 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
   const [preventivo, setPreventivo] = useState(false);
   // Avanzamento: i lavori spuntati come fatti (bozza finché non si salva)
   const salva = useSalvaVersionePlanimetria();
+  const [mostraOpere, setMostraOpere] = useState(false);
+  const [soloResidui, setSoloResidui] = useState(false);
   const [fattiBozza, setFattiBozza] = useState<Set<string> | null>(null);
   const { effectiveCompany, user } = useAuth();
   const queryClient = useQueryClient();
@@ -77,19 +80,20 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
   const [idea, setIdea] = useState(IDEE_PRONTE[0].id);
   const riquadro = useRef<HTMLDivElement>(null);
 
-  const livello = documento.livelli.find((l) => l.id === livelloId) ?? documento.livelli[0];
-  const proposta = livello?.proposte.find((p) => p.id === propostaId) ?? livello?.proposte[0];
+  const livello = livelloId ? documento.livelli.find((l) => l.id === livelloId) : documento.livelli[0];
+  const proposta = propostaId ? livello?.proposte.find((p) => p.id === propostaId) : livello?.proposte[0];
 
   const piante = useMemo(() => {
     if (!livello || !proposta) return null;
     try {
       const prima = esportaSvg(vistaDaPlanimetria(documento, { modo: "fatto", livelloId: livello.id }), { scala: 50, stile: "presentazione", sfondo: "bianco" }).svg;
-      const dopo = esportaSvg(vistaDaPlanimetria(documento, { modo: "progetto", livelloId: livello.id, propostaId: proposta.id }), { scala: 50, stile: "presentazione", sfondo: "bianco" }).svg;
+      const dopo = esportaSvg(vistaDaPlanimetria(documento, { modo: mostraOpere ? "confronto" : "progetto", livelloId: livello.id, propostaId: proposta.id }), { scala: 50, stile: "presentazione", sfondo: "bianco" }).svg;
       return stessoRiquadro(prima, dopo);
     } catch {
       return null;
     }
-  }, [documento, livello, proposta]);
+  }, [documento, livello, proposta, mostraOpere]);
+  const controllo = useMemo(() => controlloPrimaDellUso(documento, "computo"), [documento]);
   const lavori = useMemo(() => (livello && proposta ? lavoriDaPianta(documento, livello.id, proposta.id) : null), [documento, livello, proposta]);
   const stanzeProgetto = proposta?.locali ?? [];
   const stanzaScelta = stanzeProgetto.find(l => l.id === stanzaRender)?.id || stanzeProgetto.find((l) => livello?.fatto.locali.some((x) => x.id === l.id))?.id || stanzeProgetto[0]?.id || "";
@@ -107,14 +111,14 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
     try {
       const [prima, dopo] = await Promise.all([pngDaSvg(piante[0]), pngDaSvg(piante[1])]);
       const { pdfPrimaEDopo } = await import("@/lib/planimetrie/primaEDopoPdf");
-      const dati = await pdfPrimaEDopo({ titolo, sottotitolo: `${livello.nome} — com'è oggi e ${proposta.nome}`, azienda: effectiveCompany?.name ?? undefined, prima, dopo, nomeProgetto: proposta.nome, lavori });
+      const dati = await pdfPrimaEDopo({ mostraOpere, bozza: !controllo.ok, titolo, sottotitolo: `${livello.nome} — com'è oggi e ${proposta.nome}`, azienda: effectiveCompany?.name ?? undefined, prima, dopo, nomeProgetto: proposta.nome, lavori });
       const url = URL.createObjectURL(new Blob([new Uint8Array(dati).buffer as ArrayBuffer], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${titolo.replace(/[^\w-]+/g, "-").toLowerCase() || "pianta"}-prima-e-dopo.pdf`;
+      a.download = `${titolo.replace(/[^\w-]+/g, "-").toLowerCase() || "pianta"}-prima-e-dopo${controllo.ok ? "" : "-bozza"}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      toast.success(tr("PDF prima e dopo pronto"));
+      toast.success(tr(controllo.ok ? "PDF prima e dopo pronto" : "Bozza PDF pronta"));
     } catch (e) {
       toast.error(tr("PDF non creato"), { description: messaggioErrore(e) });
     } finally {
@@ -144,7 +148,7 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
     : esisteOggi ? "Render prima e dopo (2 crediti)" : "Render del progetto (1 credito)";
   const renderPrimaEDopo = async () => {
     const l = stanzeProgetto.find((x) => x.id === stanzaScelta);
-    if (sola || !l || !effectiveCompany?.id || !user?.id || invioRender.current || confrontoInAttesa) return;
+    if (!controllo.prontoPerRender || sola || !l || !effectiveCompany?.id || !user?.id || invioRender.current || confrontoInAttesa) return;
     if (!window.confirm(tr(soloPrima ? "Render di «{nome}» nello stato di fatto. Costa 1 credito render. Procedo?" : generaPrima && generaDopo ? "Due render di «{nome}»: com'è oggi e con il progetto. Costano 2 crediti render. Procedo?" : "Render di «{nome}» nel progetto. Costa 1 credito render. Procedo?", { nome: l.nome }))) return;
     invioRender.current = true;
     setRenderInCorso(true);
@@ -175,14 +179,17 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
   const fattiSalvati = new Set(documento.lavoriFatti?.[proposta.id] ?? []);
   const fatti = fattiBozza ?? fattiSalvati;
   const av = avanzamento(lavori, fatti);
+  const visibili = soloResidui ? lavori.stanze.map(s => ({
+    ...s, lavori: s.lavori.filter(l => !fatti.has(chiaveLavoro(s.stanza, l))),
+  })).filter(s => s.lavori.length) : lavori.stanze;
   const spunta = (k: string, v: boolean) => setFattiBozza(() => { const n = new Set(fatti); if (v) n.add(k); else n.delete(k); return n; });
   const salvaAvanzamento = async () => {
     if (!fattiBozza) return;
     const lavoriFatti = { ...(documento.lavoriFatti ?? {}), [proposta.id]: [...fattiBozza].sort() };
     try {
-      await salva.mutateAsync({ planimetriaId, documento: { ...documento, lavoriFatti }, origine: "manuale", nota: `Avanzamento lavori ${av.percento}%`, versioneAttesa: versione });
+      await salva.mutateAsync({ planimetriaId, documento: { ...documento, lavoriFatti }, origine: "manuale", nota: `Avanzamento lavori ${av.percentoLavori}%`, versioneAttesa: versione });
       setFattiBozza(null);
-      toast.success(tr("Avanzamento salvato: {percento}%", { percento: String(av.percento ?? "") }));
+      toast.success(tr("Avanzamento salvato: {percento}%", { percento: String(av.percentoLavori ?? "") }));
     } catch (e) {
       toast.error(tr("Avanzamento non salvato"), { description: messaggioErrore(e) });
     }
@@ -196,15 +203,16 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{tr("Prima e dopo")}</h2>
         <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs"><Checkbox checked={mostraOpere} onCheckedChange={v => setMostraOpere(!!v)} />{tr("Evidenzia demolizioni e nuove opere")}</label>
           <ToggleGroup type="single" value={modo} onValueChange={(v) => v && setModo(v as typeof modo)} variant="outline" size="sm">
             <ToggleGroupItem value="cursore">{tr("Cursore")}</ToggleGroupItem>
             <ToggleGroupItem value="affiancate">{tr("Affiancate")}</ToggleGroupItem>
           </ToggleGroup>
           {prezzi && <Button size="sm" variant="outline" onClick={scaricaPdf} disabled={pdfInCorso}>
             {pdfInCorso ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
-            {tr("PDF prima e dopo")}
+            {tr(controllo.ok ? "PDF prima e dopo" : "PDF prima e dopo · Bozza")}
           </Button>}
-          {creaPreventivo && prezzi && <Button size="sm" onClick={() => setPreventivo(true)} disabled={!lavori || lavori.totale <= 0}>
+          {creaPreventivo && prezzi && <Button size="sm" onClick={() => setPreventivo(true)} disabled={!controllo.ok || !lavori?.stanze.some(s=>s.lavori.some(l=>l.quantita>0))}>
             <FileText className="mr-1.5 h-4 w-4" />
             {tr("Crea il preventivo")}
           </Button>}
@@ -243,43 +251,52 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
           ))}
         </div>
       )}
-      <p className="text-xs text-muted-foreground">{tr("In giallo ciò che si demolisce, in rosso ciò che si costruisce. Trascina il cursore per confrontare.")}</p>
+      {!controllo.ok && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-950">
+        {tr(controllo.prontoPerRender ? "Completa i controlli tecnici prima del preventivo. Il PDF è una bozza." : "Completa le verifiche sulla pianta prima del render e del preventivo. Il PDF è una bozza.")}
+      </p>}
+      <p className="text-xs text-muted-foreground">{mostraOpere ? tr("In giallo ciò che si demolisce, in rosso ciò che si costruisce.") : tr("Confronta lo stato di fatto con il progetto finito.")}</p>
 
       <Card>
         <CardContent className="space-y-2 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-semibold">{tr("Lavori del {piano}, stanza per stanza", { piano: livello.nome.toLowerCase() })}</p>
-            {prezzi && <p className="text-sm">{tr("Stima del piano")} <span className="font-semibold">{eur(lavori.totale)}</span> <span className="text-xs text-muted-foreground">{tr("IVA esclusa")}</span></p>}
+            {prezzi && <p className="text-sm">{tr("Stima del piano")} <span className="font-semibold">{lavori.totale>0?eur(lavori.totale):tr("Da quotare")}</span> <span className="text-xs text-muted-foreground">{tr("Solo voci con prezzo · IVA esclusa")}</span></p>}
           </div>
           {lavori.stanze.length > 0 && (
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span>{tr("Lavori fatti:")} <span className="font-semibold">{av.percento}%</span>{prezzi && <>{" "}{tr("({eseguito} di {totale})", { eseguito: String(eur(av.eseguito) ?? ""), totale: String(eur(lavori.totale) ?? "") })}</>}</span>
+                <span role="status">{tr("Lavori fatti:")} <strong>{av.completati}/{av.totali} · {av.percentoLavori}%</strong></span>
+                <label className="flex items-center gap-2"><Checkbox checked={soloResidui} onCheckedChange={v => setSoloResidui(!!v)} />{tr("Solo da fare")} ({av.totali - av.completati})</label>
+                {fattiBozza && !sola && <Button size="sm" variant="ghost" className="h-7" disabled={salva.isPending} onClick={() => setFattiBozza(null)}>{tr("Annulla modifiche")}</Button>}
                 {fattiBozza && !sola && (
                   <Button size="sm" variant="outline" className="h-7" onClick={salvaAvanzamento} disabled={salva.isPending}>
                     {salva.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{tr("Salva l'avanzamento")}
                   </Button>
                 )}
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${av.percento}%` }} /></div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${av.percentoLavori}%` }} /></div>
+              {prezzi && lavori.totale > 0 && <p className="text-xs tabular-nums text-muted-foreground">
+                {tr("Valore eseguito")} {eur(av.eseguito)} ({av.percento}%) · {tr("Residuo stimato")} {eur(Math.max(0, lavori.totale - av.eseguito))} · {tr("Solo voci con prezzo")}
+              </p>}
+              {soloResidui && !visibili.length && <p role="status" className="text-sm text-emerald-700">{tr("Tutte le lavorazioni sono completate.")}</p>}
             </div>
           )}
           {lavori.stanze.length === 0 ? (
             <p className="text-sm text-muted-foreground">{tr("Il progetto non cambia niente rispetto a oggi: disegna demolizioni, pareti nuove o impianti nella proposta.")}</p>
           ) : (
             <ul className="divide-y">
-              {lavori.stanze.map((s) => (
+              {visibili.map((s) => (
                 <li key={s.stanza}>
                   <button type="button" className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm" onClick={() => apri(s.stanza)} aria-expanded={aperte.has(s.stanza)}>
                     <span className="font-medium">{s.stanza} <span className="text-xs font-normal text-muted-foreground">· {tr(s.lavori.length === 1 ? "{n} lavoro" : "{n} lavori", { n: s.lavori.length })}</span></span>
-                    <span className="flex items-center gap-2 tabular-nums">{(() => { const a = av.stanze.find((x) => x.stanza === s.stanza); return a && a.fatti > 0 ? <span className="text-xs text-emerald-700">{tr("{percento}% fatto", { percento: String(a.percento ?? "") })}</span> : null; })()}{eur(s.totale)}<ChevronDown className={`h-4 w-4 transition-transform ${aperte.has(s.stanza) ? "rotate-180" : ""}`} /></span>
+                    <span className="flex items-center gap-2 tabular-nums">{(() => { const a = av.stanze.find((x) => x.stanza === s.stanza); return a && a.fatti > 0 ? <span className="text-xs text-emerald-700">{a.fatti + "/" + a.totali}</span> : null; })()}{eur(soloResidui ? s.lavori.reduce((n, l) => n + l.importo, 0) : s.totale)}<ChevronDown className={`h-4 w-4 transition-transform ${aperte.has(s.stanza) ? "rotate-180" : ""}`} /></span>
                   </button>
                   {aperte.has(s.stanza) && (
                     <table className="mb-2 w-full text-xs">
                       <tbody>
                         {s.lavori.map((l, i) => (
                           <tr key={i} className="border-t">
-                            <td className="w-6 py-1"><Checkbox disabled={sola} checked={fatti.has(chiaveLavoro(s.stanza, l))} onCheckedChange={(v) => spunta(chiaveLavoro(s.stanza, l), !!v)} aria-label={tr("Fatto")} /></td>
+                            <td className="w-6 py-1"><Checkbox disabled={sola || salva.isPending} checked={fatti.has(chiaveLavoro(s.stanza, l))} onCheckedChange={(v) => spunta(chiaveLavoro(s.stanza, l), !!v)} aria-label={[tr("Fatto"), s.stanza, l.descrizione].join(" · ")} /></td>
                             <td className={`py-1 pr-2 ${fatti.has(chiaveLavoro(s.stanza, l)) ? "text-muted-foreground line-through" : ""}`}>{l.descrizione}<span className="ml-1 text-muted-foreground">({nomeGenere(l.genere)})</span></td>
                             <td className="whitespace-nowrap py-1 pr-2 text-right tabular-nums">{scriviQuantita(l)}</td>
                             <td className="whitespace-nowrap py-1 text-right tabular-nums">{!prezzi ? "" : l.prezzo == null ? tr("a parte") : eur(l.importo)}</td>
@@ -309,7 +326,7 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
               <SelectTrigger className="h-9 w-52" aria-label={tr("Stile del progetto")}><SelectValue /></SelectTrigger>
               <SelectContent>{IDEE_PRONTE.map((i) => <SelectItem key={i.id} value={i.id}>{i.nome}</SelectItem>)}</SelectContent>
             </Select>
-            <Button size="sm" className="gap-1.5 bg-primary hover:bg-primary/90" onClick={renderPrimaEDopo} disabled={sola || renderInCorso || confrontoInAttesa || !stanzaScelta}>
+            <Button size="sm" className="gap-1.5 bg-primary hover:bg-primary/90" onClick={renderPrimaEDopo} disabled={!controllo.prontoPerRender || sola || renderInCorso || confrontoInAttesa || !stanzaScelta}>
               {renderInCorso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {tr(etichetta)}
             </Button>

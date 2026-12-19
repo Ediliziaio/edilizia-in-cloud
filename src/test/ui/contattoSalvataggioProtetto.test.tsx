@@ -40,3 +40,14 @@ it("se il controllo duplicati fallisce conserva la bozza e non salva senza contr
   expect(screen.getByLabelText("Nome *")).toHaveValue("Demo");
   expect(screen.getByRole("button", { name: "Aggiungi" })).toBeEnabled();
 });
+it("il campo obbligatorio prevale sulla visibilità rapida e conserva zero", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  render(<ContactDialog open onOpenChange={vi.fn()} onSave={save} initialData={{first_name:"Mario",email:"a@b.test"}}
+    campi={[{id:"zona",name:"Zona",field_type:"number",is_required:true,anagrafica:{rapido:false},help_text:"Zona operativa"}]} />);
+  fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));
+  expect(await screen.findByText("Compila il campo Zona")).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("spinbutton"),{target:{value:"0"}});
+  fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.objectContaining({valoriExtra:{zona:"0"}})));
+});

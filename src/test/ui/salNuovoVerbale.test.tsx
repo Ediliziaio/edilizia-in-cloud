@@ -10,6 +10,7 @@ const stato = vi.hoisted(() => ({
   fasi: [] as Array<Record<string, unknown>>,
   sottofasi: [] as Array<Record<string, unknown>>, vociCommessa: [] as Array<Record<string, unknown>>,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => stato.conferma }));
 vi.mock("@/components/shared/PrintPreviewModal", () => ({ PrintPreviewModal: (): null => null }));

@@ -1,3 +1,5 @@
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
+import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TemplateSectionNavigation } from "@/components/preventivi/TemplateSectionNavigation";
 import { edileSectionExcluded } from "@/components/preventivi/templateNavigationState";
@@ -92,7 +94,7 @@ import { GalleryLavoriEditor } from "@/components/shared/GalleryLavoriEditor";
 import type { GalleryLavoroItem } from "@/types/gallery";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { FinanziamentoPromoField } from "@/components/preventivi/FinanziamentoPromoField";
-import { readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
+import { fotoPresentazione, readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
 import { createFullRstTemplate, buildRstModulePreview, type FullRstModuleId } from "@/lib/moduli-vendita/fullRstModules";
 import { rstCopyChoices } from "@/lib/moduli-vendita/rstInterventionCopy";
 import { InterventionTextPicker } from "@/components/preventivi/modules/InterventionTextPicker";
@@ -444,7 +446,7 @@ export function RistrutturazioneTemplateEditor({ embedded = false, localModule }
       } else await upsert.mutateAsync(patch);
       setDirty(false);
       toast.success(localModule ? t("Modello salvato") : t("Template salvato"), {
-        description: localModule ? t("Salvato per l'azienda: lo usano i nuovi preventivi con questo intervento.") : t("Verrà applicato ai nuovi preventivi ristrutturazione."),
+        description: localModule ? (import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" ? t("Salvato nella copia locale di prova.") : t("Salvato per l'azienda: lo usano i nuovi preventivi con questo intervento.")) : t("Verrà applicato ai nuovi preventivi ristrutturazione."),
       });
     } catch (e) {
       toast.error(t("Salvataggio non riuscito"), {
@@ -589,7 +591,9 @@ export function RistrutturazioneTemplateEditor({ embedded = false, localModule }
       label: t("PAGINE DEL PDF"),
       // Una sezione per pagina, nell'ordine in cui escono nel documento: le pagine nuove
       // stanno qui come le altre, non solo in «Ordine e pagine» (vedi pagineEditor.ts).
-      items: PAGINE_EDITOR_EDILI.map((p) => ({ id: p.id as RstSection, label: p.voce, emoji: p.emoji, descr: p.descrizione })),
+      items: PAGINE_EDITOR_EDILI.map((p) => isSport(localModule?.id) && p.id === "page_protezione"
+        ? { id: p.id as RstSection, label: t("Organizzazione e sicurezza"), emoji: "🚧", descr: t("Accessi e attività durante il cantiere") }
+        : ({ id: p.id as RstSection, label: p.voce, emoji: p.emoji, descr: p.descrizione })),
     },
     {
       label: t("DATI & CONTENUTI"),
@@ -704,7 +708,10 @@ export function RistrutturazioneTemplateEditor({ embedded = false, localModule }
         </div>
       </div>
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":ristrutturazione:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         {/* ── SIDEBAR ──────────────────────────────────────────────── */}
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>
@@ -846,7 +853,7 @@ export function RistrutturazioneTemplateEditor({ embedded = false, localModule }
                   <Link to="/azienda/impostazioni/profilo" className="font-medium underline">
                     {t("Profilo azienda")}
                   </Link>
-                  {". "}{t("Lascia un campo vuoto per usarli in automatico; compila solo per sovrascriverli nei preventivi ristrutturazione.")}
+                  {". "}{isSport(localModule?.id) ? "" : t("Lascia un campo vuoto per usarli in automatico; compila solo per sovrascriverli nei preventivi ristrutturazione.")}
                 </span>
               </div>
               {!anagraficaPdfCompleta && (
@@ -1022,7 +1029,7 @@ if (field === "subtitle") { set("cover_subtitle", (value ?? "")); } }}   placeho
                   <RichTextEditorSafe
                     value={form.chi_siamo ?? ""}
                     onChange={(html) => set("chi_siamo", html)}
-                    placeholder={t("Da oltre 20 anni realizziamo ristrutturazioni complete...")}
+                    placeholder={isSport(localModule?.id) ? t("Presenta le competenze della tua impresa negli impianti sportivi.") : t("Da oltre 20 anni realizziamo ristrutturazioni complete...")}
                     minHeight={160}
                   />
                 </div>
@@ -1170,7 +1177,7 @@ if (field === "subtitle") { set("cover_subtitle", (value ?? "")); } }}   placeho
                 onChange={(v) => (set as unknown as (k: string, val: unknown) => void)("finanziamento_promo", v)}
               />
               </SectionCard>
-              <SectionCard icon={Percent} title={t("Default economici")} description={t("Valori precompilati sui nuovi preventivi ristrutturazione.")}>
+              <SectionCard icon={Percent} title={t("Default economici")} description={isSport(localModule?.id) ? undefined : t("Valori precompilati sui nuovi preventivi ristrutturazione.")}>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs">{t("IVA predefinita (%)")}</Label>
@@ -1286,7 +1293,7 @@ if (field === "subtitle") { set("cover_subtitle", (value ?? "")); } }}   placeho
               {t("Galleria immagini copertina")}
             </DialogTitle>
             <DialogDescription>
-              {localModule ? t("Immagini illustrative dedicate al modulo. Non documentano lavori aziendali né sostituiscono il progetto del tuo immobile.") : t("Scegli una foto per la copertina o carica una tua immagine.")}
+              {isSport(localModule?.id) ? t("Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.") : localModule ? t("Immagini illustrative dedicate al modulo. Non documentano lavori aziendali né sostituiscono il progetto del tuo immobile.") : t("Scegli una foto per la copertina o carica una tua immagine.")}
             </DialogDescription>
           </DialogHeader>
           {/* Filtro categorie */}
@@ -1526,7 +1533,7 @@ function ImageUploadField({ label, hint, value, companyId, onChange, aspect = "a
       const path = `${companyId}/ristrutturazione/template/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .upload(path, await fotoPresentazione(file), { contentType: file.type, upsert: false });
       if (upErr) {
         toast.error(t("Upload fallito"), { description: upErr.message });
         return;

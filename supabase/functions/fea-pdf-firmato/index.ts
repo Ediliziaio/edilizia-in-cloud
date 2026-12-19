@@ -1,3 +1,4 @@
+// 09/12/2026: ripubblicata per il verbale SAL in firma elettronica (_shared/pdfFirmato.ts, titolo «Verbale SAL n. X»).
 // Tocco del 31/10/2026: clausole del contratto di subappalto nuove (_shared/clausoleFirma.ts, testo standard
 // di Dimora reso generico). Il deploy guarda solo la cartella della funzione: senza questa riga resterebbero le vecchie.
 /**

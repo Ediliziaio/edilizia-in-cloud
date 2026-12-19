@@ -69,7 +69,7 @@ export function AgentiTab() {
   const updateStatus = useUpdateUnifiedAgentStatus();
   const duplicateAgent = useDuplicateUnifiedAgent();
 
-  const handleCrea = (tipo: TipoAgente = "vocale") => {
+  const handleCrea = (tipo: TipoAgente | null = null) => {
     setTipoPreselezionato(tipo);
     setShowCreate(true);
   };
@@ -85,9 +85,20 @@ export function AgentiTab() {
       : `${basePath}/${agente.id}?tab=conversazioni`);
   };
 
+  const controlli = agenti.filter(a=>a.stato!=="archiviato").flatMap(a=>{
+    const motivo=a.stato==="bozza"?"Completa la bozza":a.stato==="pausa"?"In pausa · verifica prima di riattivare":
+      !a.system_prompt?.trim()?"Verifica le istruzioni":null;
+    return motivo ? [{a,motivo}] : [];
+  });
   return (
     // Da 768 niente px-6/py-6: il margine lo dà il layout (prima si sommava).
     <div className="max-md:py-3">
+      {controlli.length>0 && !isError && <details className="mb-3 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm text-orange-950">
+        <summary className="cursor-pointer font-medium">{t("Da verificare")} · {controlli.length} {t("tra gli agenti visualizzati")}</summary>
+        {controlli.map(({a,motivo})=><button key={a.id} onClick={()=>handleNavigate(a)} className="mt-2 flex w-full flex-wrap justify-between gap-2 border-t border-orange-200 pt-2 text-left">
+          <span>{a.nome}</span><span className="font-medium">{t(motivo)} →</span>
+        </button>)}
+      </details>}
       <div className="mb-4 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
         <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />

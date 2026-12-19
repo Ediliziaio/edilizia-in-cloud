@@ -3,6 +3,7 @@ import type { ModelloPdf } from "../../../supabase/functions/_shared/modelliPdfO
 export {
   TIPI_MODELLI_PDF,
   NOMI_MODELLI_PDF,
+  RAGGRUPPAMENTI_PERIODO,
   modelloPdfStandard,
   normalizzaModelloPdf,
 } from "../../../supabase/functions/_shared/modelliPdfOperativi";
@@ -10,6 +11,7 @@ export type {
   ModelloPdf,
   TipoModelloPdf,
   SceltaClausola,
+  RaggruppamentoPeriodo,
 } from "../../../supabase/functions/_shared/modelliPdfOperativi";
 /** I valori da trasferire tra due tipi di documento quando si copia l'impaginazione. */
 export function aspettoDelModello(modello: ModelloPdf) {

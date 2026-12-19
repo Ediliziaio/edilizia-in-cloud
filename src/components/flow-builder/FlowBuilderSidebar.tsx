@@ -109,15 +109,15 @@ export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors 
                   {t("Assistente workflow")}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t("Usa questo pannello come checklist mentre costruisci il flusso: trigger, condizioni, azioni e controlli finali.")}
+                  {t("Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.")}
                 </p>
               </div>
               <div className="space-y-2 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">{t("Sequenza consigliata")}</p>
                 <ol className="list-decimal space-y-1 pl-4">
-                  <li>{t("Scegli un solo trigger chiaro.")}</li>
+                  <li>{t("Scegli un solo punto di partenza, chiaro.")}</li>
                   <li>{t("Aggiungi condizioni prima delle azioni critiche.")}</li>
-                  <li>{t("Configura mittenti, template e variabili.")}</li>
+                  <li>{t("Configura mittenti, modelli e dati da inserire.")}</li>
                   <li>{t("Controlla il pannello Errori prima di pubblicare.")}</li>
                   <li>{t("Verifica i filtri in anteprima. Collauda gli invii separatamente, con destinatari di prova.")}</li>
                 </ol>

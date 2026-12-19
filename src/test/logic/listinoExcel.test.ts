@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { interpretaListino, leggiFoglio, vociGiaPresenti, type VoceEsistente } from "@/lib/appalto/listinoExcel";
+import { nettoCommittente, percentualeListino, interpretaListino, leggiFoglio, vociGiaPresenti, type VoceEsistente } from "@/lib/appalto/listinoExcel";
 
 const testa = ["Descrizione", "U.M.", "Prezzo unitario", "Tipo", "Codice"];
 
@@ -117,5 +117,31 @@ describe("la scrittura nel database", () => {
   it("gira coi permessi di chi carica", () => {
     expect(sql).toMatch(/security invoker/);
     expect(sql).toMatch(/revoke all on function public\.appalto_listino_carica\(uuid, boolean, jsonb\) from public, anon/);
+  });
+});
+
+describe("sconti del committente", () => {
+  const intestazione = ["Descrizione", "Unità", "Prezzo vendita", "Sconto %"];
+  it("applica lo sconto alla tariffa, rispetta le eccezioni e non modifica il listino", () => {
+    const {righe} = interpretaListino([intestazione, ["A","mq",10,""],["B","mq",10,"12,5%"],["C","mq",10,0]]);
+    expect(righe.map(r => nettoCommittente(r, 20).prezzo_unitario)).toEqual([8,8.75,10]);
+    expect(righe.map(r => nettoCommittente(r, 10).prezzo_unitario)).toEqual([9,8.75,10]);
+    expect(righe.map(r => r.prezzo_unitario)).toEqual([10,10,10]);
+  });
+  it.each(["101", "-1", "5+10", "20%%", "1,234"])("scarta %s", valore => {
+    expect(percentualeListino(valore)).toBeNull();
+    expect(interpretaListino([intestazione,["A","mq",10,valore]]).righe[0].problema).toMatch(/Sconto/);
+  });
+  it("legge una percentuale Excel nativa e arrotonda a quattro decimali", async () => {
+    const Excel = (await import("exceljs")).default;
+    const wb = new Excel.Workbook();
+    const ws = wb.addWorksheet("Listino");
+    ws.addRow(intestazione);
+    ws.addRow(["A","mq",10.1234,0.25]);
+    ws.getCell("D2").numFmt = "0%";
+    const file = { name:"test.xlsx", arrayBuffer:()=>wb.xlsx.writeBuffer() } as File;
+    const [r] = interpretaListino(await leggiFoglio(file)).righe;
+    expect(r.scontoPct).toBe(25);
+    expect(nettoCommittente(r, 10).prezzo_unitario).toBe(7.5926);
   });
 });

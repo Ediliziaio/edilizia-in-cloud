@@ -247,6 +247,18 @@ export function leggiBollettaDeterministica(
         (m) => ({ valore: parse(m[1]), pagina: p.page }),
       )
     ).filter((v) => Number.isFinite(v.valore));
+    if (k === "consumo_annuo_kwh") {
+      // Il PDF può ordinare le tre colonne diversamente. Verifichiamo la somma.
+      const tabella = /consumo annuo\*? (?:\(dal [\d/]+ al [\d/]+\) )?F1 F2 F3 ([\d.,]+) kWh ([\d.,]+) kWh ([\d.,]+) kWh totale consumo ([\d.,]+) kWh somma dei consumi negli ultimi 12 mesi/gi;
+      for (const p of pagine) {
+        for (const m of p.text.replace(/\s+/g, " ").matchAll(tabella)) {
+          const [a,b,c,totale] = m.slice(1).map(parse);
+          if (Math.abs(a+b+c-totale) < 0.001) {
+            trovati.push({ valore: totale, pagina: p.page });
+          }
+        }
+      }
+    }
     if (trovati.length && new Set(trovati.map((x) => x.valore)).size === 1) {
       const key = k as keyof typeof etichette;
       out[key] = trovati[0].valore;

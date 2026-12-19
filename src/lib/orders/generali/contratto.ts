@@ -680,6 +680,7 @@ export function messaggioContratto(e: unknown, cosa: string): string {
   return `Non è stato possibile salvare ${cosa}. Riprova tra poco.`;
 }
 
-const EURO = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// it-IT non raggruppa i numeri di quattro cifre («1247,15 €»): il separatore delle migliaia va chiesto.
+const EURO = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as Intl.NumberFormatOptions);
 /** Importi del contratto con i centesimi: ritenute e netti si leggono al centesimo. */
 export const formattaEuroContratto = (n: number) => EURO.format(n);

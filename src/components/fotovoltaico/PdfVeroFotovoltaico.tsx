@@ -1,3 +1,4 @@
+import {indiceDocumentoFv, costruisciPagineSchedeTecniche,inserisciPagineSchede} from "@/lib/fotovoltaico/schedeTecnichePreventivo";
 /**
  * Il documento vero del fotovoltaico, a destra del wizard (07/11/2026).
  *
@@ -54,10 +55,13 @@ export function PdfVeroFotovoltaico({ progettoId, versione, extra, attivo }: Pro
         const dettaglio = await (error as { context?: Response }).context?.json?.().catch((): null => null);
         throw new Error((dettaglio as { error?: string } | null)?.error || t("La pagina non si è aggiornata: riprova."));
       }
-      const d = (data ?? {}) as { html?: string; pages_count?: number };
+      const d = (data ?? {}) as { html?: string; pages_count?: number; allegati?:{azienda:string;kit:string|null;articoli:string[]} };
       if (typeof d.html !== "string" || !d.html) throw new Error(t("Il server non ha restituito la pagina."));
-      setHtml(d.html);
-      setPagine(typeof d.pages_count === "number" ? d.pages_count : null);
+      const a=d.allegati;
+      const allegati=a?await costruisciPagineSchedeTecniche(a.articoli,a.azienda,a.kit):"";
+      const documento=inserisciPagineSchede(d.html,allegati);
+      setHtml(documento);
+      setPagine(allegati?new DOMParser().parseFromString(documento,"text/html").querySelectorAll(".page").length:typeof d.pages_count === "number" ? d.pages_count : null);
       setErrore("");
       setAggiornatoAlle(new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {
@@ -79,6 +83,8 @@ export function PdfVeroFotovoltaico({ progettoId, versione, extra, attivo }: Pro
   // sarebbe minuscola su telefono e non può stampare dentro questo sandbox.
   const documento = useMemo(() => html?.replace(/<\/head>/i,
     '<style>@media screen{.pdf-action-bar{display:none!important}}</style></head>'), [html]);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const indice = useMemo(() => html ? indiceDocumentoFv(new DOMParser().parseFromString(html, "text/html")) : [], [html]);
   const scala = fit.scala;
   return (
     <div className="flex h-[68dvh] min-h-[260px] flex-col rounded-md border border-slate-200 bg-slate-100 xl:h-[calc(100dvh-11rem)] xl:min-h-[420px]">
@@ -102,6 +108,23 @@ export function PdfVeroFotovoltaico({ progettoId, versione, extra, attivo }: Pro
         <Button type="button" variant="ghost" className="h-11" onClick={fit.adatta} aria-label={t("Adatta documento alla larghezza")}>{t("Adatta · {percentuale}%", { percentuale: fit.percentuale })}</Button>
         <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label={t("Ingrandisci documento")} onClick={fit.aumenta} disabled={!fit.puoAumentare}><ZoomIn className="h-4 w-4" /></Button>
       </div>
+      {indice.length > 0 && (
+        <nav aria-label="Indice del preventivo" className="flex shrink-0 gap-2 overflow-x-auto border-b bg-white px-2 py-1.5">
+          {indice.map(({ pagina, nome }) => (
+            <button type="button" key={pagina} title={nome}
+              className="max-w-60 shrink-0 truncate rounded-md border px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
+              onClick={() => {
+                const doc = frame.current?.contentDocument;
+                const foglio = doc?.querySelectorAll<HTMLElement>(".page")[pagina - 1];
+                if (foglio && doc?.defaultView) {
+                  doc.defaultView.scrollBy(0, foglio.getBoundingClientRect().top);
+                }
+              }}>
+              {pagina} · {nome}
+            </button>
+          ))}
+        </nav>
+      )}
       {mappe.errore && <p role="alert" className="border-b bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
       <div ref={fit.ref} className="min-h-0 flex-1 overflow-auto overscroll-contain">
         {errore && !html ? (
@@ -115,7 +138,7 @@ export function PdfVeroFotovoltaico({ progettoId, versione, extra, attivo }: Pro
           // Due livelli, come in FvLivePreviewPanel: fuori lo spazio già ridotto, dentro il foglio vero rimpicciolito.
           <div style={{ width: LARGHEZZA_A4_PX * scala, height: "100%", overflow: "hidden" }}>
             <div style={{ width: LARGHEZZA_A4_PX, height: `${100 / scala}%`, transform: `scale(${scala})`, transformOrigin: "top left" }}>
-              <iframe
+              <iframe ref={frame}
                 srcDoc={documento}
                 onLoad={e => mappe.carica(e.currentTarget.contentDocument)}
                 sandbox="allow-same-origin"

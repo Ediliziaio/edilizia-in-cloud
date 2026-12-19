@@ -25,8 +25,8 @@ export interface TetWizardStepDef {
 export const TET_WIZARD_STEPS: readonly TetWizardStepDef[] = [
   { key: "cliente", label: "Cliente" },
   { key: "immobile", label: "Dati copertura" },
-  { key: "computo", label: "Computo" },
   { key: "media", label: "Foto" },
+  { key: "computo", label: "Computo" },
   { key: "economia", label: "Economia" },
   { key: "pdf", label: "PDF" },
 ];

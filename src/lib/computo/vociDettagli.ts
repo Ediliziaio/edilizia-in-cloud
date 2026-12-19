@@ -11,6 +11,8 @@ import { leggiProvenienzaPrezzo, type ProvenienzaPrezzo } from "@/lib/preventivi
  *  - note_interne: solo per l'impresa, mai nel PDF del cliente.
  *  - marca, modello: del materiale, per l'ordine al fornitore.
  *  - opzionale: proposta al cliente ma non inclusa nel totale.
+ *  - oneri_sicurezza: voce di sicurezza del cantiere, da riconoscere a colpo d'occhio.
+ *    ("a corpo" non serve qui: è già "Valutazione · A corpo" nella progressione del prezzo.)
  */
 export interface MisuraRiga {
   descrizione: string;
@@ -33,6 +35,7 @@ export interface DettagliVoce {
   marca?: string | null;
   modello?: string | null;
   opzionale?: boolean;
+  oneri_sicurezza?: boolean;
 }
 
 export const MAX_MISURE_PER_VOCE = 60;
@@ -89,6 +92,7 @@ export function dettagliPerSalvataggio(v: DettagliVoce) {
     marca: testo(v.marca, MAX_TESTO),
     modello: testo(v.modello, MAX_TESTO),
     opzionale: v.progressione_dati ? !voceProgressivaInclusa(v.progressione_dati) : v.opzionale === true,
+    oneri_sicurezza: v.oneri_sicurezza === true,
   };
 }
 

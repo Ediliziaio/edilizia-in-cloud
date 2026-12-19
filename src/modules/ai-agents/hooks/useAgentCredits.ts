@@ -1,3 +1,5 @@
+import {leggiReport} from "@/lib/reporting/reportRows";
+import {periodoVoce,riepilogaVoce} from "@/lib/agentVoiceCosts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -113,56 +115,20 @@ export function useCreditUsage(limit = 20) {
 
 export function useUsageByAgent() {
   const companyId = useEffectiveCompanyId();
+  const periodo=periodoVoce(new Date());
   return useQuery({
-    queryKey: [...queryKeys.aiCredits.usageByAgent(), companyId],
-    enabled: !!companyId,
-    queryFn: async () => {
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-
-      const { data: usage, error } = await supabase
-        .from("ai_credit_usage" as never)
-        .select("agent_id, duration_min, cost_billed_total, llm_model, tts_model")
-        .eq("company_id" as never, companyId as never)
-        .gte("created_at", startOfMonth.toISOString())
-        .order("created_at", { ascending: false })
-        .limit(1000);
-      if (error) throw error;
-
-      const { data: agents } = await supabase
-        .from("ai_agents" as never)
-        .select("id, name")
-        .eq("company_id" as never, companyId as never);
-
-      const agentMap = new Map(
-        ((agents as { id: string; name: string }[]) ?? []).map((a) => [a.id, a.name])
-      );
-
-      const grouped = new Map<
-        string,
-        { name: string; calls: number; minutes: number; cost: number; llm: string; tts: string }
-      >();
-
-      for (const u of (usage as { agent_id: string; duration_min: number; cost_billed_total: number; llm_model: string; tts_model: string }[]) ?? []) {
-        const existing = grouped.get(u.agent_id) || {
-          name: agentMap.get(u.agent_id) || "Sconosciuto",
-          calls: 0,
-          minutes: 0,
-          cost: 0,
-          llm: u.llm_model,
-          tts: u.tts_model,
-        };
-        existing.calls += 1;
-        existing.minutes += u.duration_min;
-        existing.cost += u.cost_billed_total;
-        grouped.set(u.agent_id, existing);
-      }
-
-      return Array.from(grouped.entries()).map(([agentId, data]) => ({
-        agent_id: agentId,
-        ...data,
-      }));
+    queryKey:[...queryKeys.aiCredits.usageByAgent(),companyId,periodo.oggi],
+    enabled:!!companyId,
+    queryFn:async()=>{
+      const [righe,precedenti,attuali]=await Promise.all([
+        leggiReport((da,a)=>supabase.from("ai_credit_usage")
+          .select("agent_id,agent_v2_id,created_at,duration_min,cost_billed_total,llm_model,tts_model")
+          .eq("company_id",companyId!).gte("created_at",periodo.inizio).lte("created_at",new Date().toISOString())
+          .order("created_at").order("id").range(da,a)),
+        leggiReport((da,a)=>supabase.from("ai_agents").select("id,name").eq("company_id",companyId!).order("id").range(da,a)),
+        leggiReport((da,a)=>supabase.from("ai_agents_v2").select("id,nome").eq("company_id",companyId!).order("id").range(da,a))
+      ]);
+      return riepilogaVoce(righe,precedenti,attuali,periodo.oggi);
     },
   });
 }

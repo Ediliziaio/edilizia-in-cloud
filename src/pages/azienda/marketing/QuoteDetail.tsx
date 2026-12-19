@@ -16,7 +16,8 @@ import { toast } from "sonner";
 import { formatCurrency } from "@/lib/formatters";
 import { queryKeys } from "@/lib/queryKeys";
 import { PreventivoDaAggiornare } from "@/components/marketing/preventivi/PreventivoDaAggiornare";
-import { QUOTE_STATUS_CONFIG } from "@/lib/quoteStatus";
+import { configStatoPreventivo, preventivoInviabile, preventivoModificabile } from "@/lib/quoteStatus";
+import { normalizzaStatoPreventivo } from "../../../../supabase/functions/_shared/statoPreventivo";
 import { useSignatureActions } from "@/hooks/useSignatureActions";
 import { duplicaPreventivo } from "@/lib/quotes/duplicaPreventivo";
 import { convertiPreventivoInCantiere } from "@/lib/quotes/convertiPreventivoInCantiere";
@@ -141,7 +142,9 @@ export default function QuoteDetail() {
       if (error) throw new Error(await messaggioDaErroreFirma(error, "Riprova tra qualche istante."));
       if (!data?.success) throw new Error(data?.error ?? "Invio non riuscito");
       toast.success(t("Preventivo inviato in PDF"), { description: t("Email con allegato mandata a {email}.", { email: String(email ?? "") }) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
+      queryClient.invalidateQueries({ queryKey: ["preventivo-invii"] });
+    queryClient.invalidateQueries({ queryKey: ["hub-documento"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
     } catch (e) {
       toast.error(t("Invio non riuscito"), { description: messaggioErrore(e) });
     } finally {
@@ -184,19 +187,23 @@ export default function QuoteDetail() {
     if (!id || !companyId || duplicando) return;
     setDuplicando(true);
     try {
+      if (!comeRevisione) {
+        const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
+        const percorso = await copiaInComputo(id, companyId);
+        if (percorso) navigate(percorso);
+        return;
+      }
       const { id: nuovoId, nonAllegate, analisiNonCopiata } = await duplicaPreventivo(id, companyId, {
         comeRevisione,
         conAnalisiCosti: accessoAnalisi.accessLevel === "enabled" && permessi.canViewCosts && permessi.canViewMargins && permessi.canEditPreventivi,
       });
-      const titolo = comeRevisione ? "Nuova revisione creata" : "Preventivo duplicato";
+      const titolo = "Nuova revisione creata";
       const avviso = avvisoSchedeNonAllegate(nonAllegate);
       if (avviso) {
         toast.warning(`${titolo}: ${avviso.conteggio}`, { description: avviso.descrizione, duration: 10000 });
       } else {
         toast.success(titolo, {
-          description: comeRevisione
-            ? t("La revisione parte in bozza, agganciata a questo preventivo.")
-            : t("La copia parte in bozza: aprila e adattala."),
+          description: t("La revisione parte in bozza, agganciata a questo preventivo."),
         });
       }
       if (analisiNonCopiata) toast.warning(t("La revisione è stata creata. L’analisi costi è disponibile sull’originale."));
@@ -327,13 +334,31 @@ export default function QuoteDetail() {
     </section>;
   }
 
-  const sc = QUOTE_STATUS_CONFIG[quote.status as keyof typeof QUOTE_STATUS_CONFIG] || QUOTE_STATUS_CONFIG.bozza;
+  const sc = configStatoPreventivo(quote.status);
   // Documento di firma di un preventivo di modulo (Tetti, Bagni…): voci, prezzi e
   // commessa stanno nel modulo. Modificarlo, duplicarlo o convertirlo da qui
   // lavorava su un preventivo classico vuoto (commessa senza righe).
   const rigaDiModulo = eRigaDiModulo(quote.source);
   const moduloDellaRiga = preventivoDelModulo(quote.source);
-  const puoModificareBozza = quote.status === "bozza" && !rigaDiModulo;
+  const giorno = (d: string | null) => d ? new Date(d).toLocaleDateString("it-IT") : null;
+  const dataPassata = !!quote.expires_at && new Date(quote.expires_at) < new Date();
+  const datiCliente = ([
+    [t("Nome"), quote.client_name],
+    [t("Azienda"), quote.client_company],
+    [t("Telefono"), quote.client_phone],
+    ["Email", quote.client_email],
+    [t("Indirizzo"), quote.client_address || quote.indirizzo_lavori],
+    [t("Codice Fiscale"), quote.client_fiscal_code],
+    ["P.IVA", quote.client_vat_number],
+    [t("Inviato il"), giorno(quote.sent_at)],
+    [t("Aperto dal cliente il"), giorno(quote.viewed_at)],
+    // Segnato scaduto con una data futura: la data smentirebbe lo stato, quindi non si mostra.
+    [dataPassata ? t("Scaduto il") : t("Vale fino al"), quote.sent_at && !quote.signed_at && (dataPassata || normalizzaStatoPreventivo(quote.status) !== "scaduta") ? giorno(quote.expires_at) : null],
+  ] as Array<[string, string | null]>).filter(([, valore]) => valore);
+  const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;
+  const puoMandare = preventivoInviabile(quote.status) && puoInviare && !rigaDiModulo;
+  // Fatto col preventivatore: si corregge e si manda da lì, dove il documento è sempre quello aggiornato.
+  const modificaEInvia = rigaDiModulo && preventivoInviabile(quote.status) && puoInviare && !!(moduloDellaRiga || idComputoNativo(quote.source));
 
   return (
     <div className="space-y-3">
@@ -364,14 +389,6 @@ export default function QuoteDetail() {
                 return fetchQuotePdf(pdf?.signed_url);
               },
             }} compact />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="hidden h-9 lg:inline-flex"
-              onClick={() => navigate("/azienda/marketing/preventivi")}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" /> {t("Lista")}
-            </Button>
             <Button variant="outline" onClick={handleGeneratePdf} disabled={generating} className="h-9 px-3 max-lg:hidden" aria-label={t("Genera PDF")}>
               {generating ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <FileDown className="h-4 w-4 sm:mr-2" />}
               <span className="hidden sm:inline">{generating ? "Generando..." : "Genera PDF"}</span>
@@ -387,7 +404,7 @@ export default function QuoteDetail() {
                 <DropdownMenuItem className="lg:hidden" disabled={generating} onSelect={() => void handleGeneratePdf()}>
                   <FileDown className="mr-2 h-4 w-4" />{t("Genera PDF")}
                 </DropdownMenuItem>
-                {puoModificareBozza && puoInviare && (
+                {puoModificare && (
                   <DropdownMenuItem className="lg:hidden" onSelect={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)}>
                     <Pencil className="mr-2 size-4" />{t("Modifica")}
                   </DropdownMenuItem>
@@ -461,11 +478,11 @@ export default function QuoteDetail() {
               </AlertDialogContent>
             </AlertDialog>
 
-            {puoModificareBozza && (
+            {puoModificare && (
               <Button
                 variant="outline"
                 onClick={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)}
-                className={cn("h-9 px-3 max-lg:min-h-11", puoInviare && "max-lg:hidden")}
+                className="h-9 px-3 max-lg:hidden"
                 aria-label={t("Modifica")}
               >
                 <Pencil className="h-4 w-4 sm:mr-2" />
@@ -473,14 +490,20 @@ export default function QuoteDetail() {
               </Button>
             )}
 
-            {(quote.status === "bozza" || quote.status === "inviata") && puoInviare && (
+            {modificaEInvia && (
+              <Button onClick={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)} className="h-9 flex-1 bg-orange-500 font-bold text-white hover:bg-orange-600 max-lg:min-h-11 sm:flex-none">
+                <Pencil className="mr-2 size-4" />{t("Modifica e invia")}
+              </Button>
+            )}
+
+            {puoMandare && (
               <button
                 type="button"
                 onClick={() => setSendDialogOpen(true)}
                 className={cn("inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-orange-500 to-eic-amber shadow-[0_4px_12px_rgba(249,115,22,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(249,115,22,0.4)] h-9 max-lg:min-h-11")}
               >
                 <Send className="h-4 w-4" />
-                {quote.status === "inviata" ? "Reinvia" : "Invia per firma"}
+                {quote.status === "bozza" ? "Invia per firma" : "Reinvia"}
               </button>
             )}
 
@@ -581,14 +604,14 @@ export default function QuoteDetail() {
       />
 
       <PlanimetrieAssociate companyId={companyId} tipo="preventivo" schedaId={id} nascondiSeVuoto />
-      {permessi.canEditPreventivi && idComputoNativo(quote.source) && <Button variant="outline" onClick={() => navigate(percorsoComputoNativo(idComputoNativo(quote.source)!))}><FileText className="mr-2 h-4 w-4" />{t("Apri computo del preventivo")}</Button>}
+      {permessi.canEditPreventivi && !modificaEInvia && idComputoNativo(quote.source) && <Button variant="outline" onClick={() => navigate(percorsoComputoNativo(idComputoNativo(quote.source)!))}><FileText className="mr-2 h-4 w-4" />{t("Apri computo del preventivo")}</Button>}
 
       {/* Pianta o computo cambiati dopo il preventivo: quantità da aggiornare (o revisione). */}
       {id && companyId && !rigaDiModulo && (
         <PreventivoDaAggiornare quoteId={id} companyId={companyId} bozza={quote.status === "bozza" && !(quote as Record<string, unknown>).signed_at} />
       )}
 
-      {rigaDiModulo && (
+      {rigaDiModulo && !modificaEInvia && (
         // Telefono: una riga sola, testo breve e «Apri».
         <div role="status" className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:p-2 max-sm:text-xs">
           <p className="max-sm:min-w-0 max-sm:flex-1">
@@ -614,12 +637,11 @@ export default function QuoteDetail() {
           <TabsTrigger value="offerta" className="tap-compact data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm gap-1.5">
             <Package className="h-3.5 w-3.5 max-sm:hidden" /> {t("Offerta")}
           </TabsTrigger>
-          <TabsTrigger value="cliente" className="tap-compact data-[state=active]:bg-white gap-1.5">
-            <User className="h-3.5 w-3.5 max-sm:hidden" /> {t("Cliente")}
-          </TabsTrigger>
+          {attachments.length > 0 && (
           <TabsTrigger value="documenti" className="tap-compact data-[state=active]:bg-white gap-1.5">
             <FileText className="h-3.5 w-3.5 max-sm:hidden" /> {t("Documenti (")}{attachments.length})
           </TabsTrigger>
+          )}
           <TabsTrigger value="attivita" className="tap-compact data-[state=active]:bg-white">{t("Attività")}</TabsTrigger>
           <TabsTrigger value="versioni" className="tap-compact gap-1.5 data-[state=active]:bg-white">
             {t("Versioni")}
@@ -630,6 +652,27 @@ export default function QuoteDetail() {
         </TabsList>
 
         <TabsContent value="offerta" className="space-y-4 mt-4 sm:space-y-6">
+          <QuoteCard
+            title={t("Cliente")}
+            icon={<User className="h-4 w-4" />}
+            className="max-sm:p-3"
+            action={quote.contact_id ? (
+              <Button variant="outline" size="sm" onClick={() => navigate(`/azienda/marketing/contatti/${quote.contact_id}`)}>
+                <User className="mr-2 h-4 w-4" />{t("Vedi nel CRM")}
+              </Button>
+            ) : null}
+          >
+            {/* Solo i dati che ci sono: prima una scheda a parte mostrava una fila di trattini. */}
+            <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
+              {datiCliente.map(([etichetta, valore]) => (
+                <div key={etichetta} className="min-w-0">
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{etichetta}</dt>
+                  <dd className="break-words font-medium text-slate-900">{valore}</dd>
+                </div>
+              ))}
+            </dl>
+          </QuoteCard>
+
           <QuoteCard title={t("Prodotti e lavorazioni")} icon={<Package className="h-4 w-4" />} className="max-sm:p-3">
               {items.length === 0 ? (
                 <p className="text-slate-500 text-sm">{t("Nessuna voce")}</p>
@@ -721,56 +764,6 @@ export default function QuoteDetail() {
           )}
         </TabsContent>
 
-        <TabsContent value="cliente" className="mt-4">
-          <QuoteCard
-            title={t("Dati Cliente")}
-            icon={<User className="h-4 w-4" />}
-            action={
-              quote.contact_id ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/azienda/marketing/contatti/${quote.contact_id}`)}
-                >
-                  <User className="h-4 w-4 mr-2" />
-                  {t("Vedi nel CRM")}
-                </Button>
-              ) : null
-            }
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("Nome")}</p>
-                <p className="font-medium text-slate-900">{quote.client_name || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Email</p>
-                <p className="font-medium text-slate-900">{quote.client_email || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("Telefono")}</p>
-                <p className="font-medium text-slate-900">{quote.client_phone || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("Azienda")}</p>
-                <p className="font-medium text-slate-900">{quote.client_company || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("Codice Fiscale")}</p>
-                <p className="font-medium text-slate-900">{quote.client_fiscal_code || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">P.IVA</p>
-                <p className="font-medium text-slate-900">{quote.client_vat_number || "—"}</p>
-              </div>
-              <div className="md:col-span-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("Indirizzo")}</p>
-                <p className="font-medium text-slate-900">{quote.client_address || "—"}</p>
-              </div>
-            </div>
-          </QuoteCard>
-        </TabsContent>
-
         <TabsContent value="documenti" className="mt-4">
           <QuoteCard title={t("Documenti Allegati")} icon={<FileText className="h-4 w-4" />}>
             {attachments.length === 0 ? (
@@ -819,7 +812,7 @@ export default function QuoteDetail() {
 
       {/* Send Signature Dialog */}
       <SendSignatureDialog
-        open={sendDialogOpen && puoInviare && (quote.status === "bozza" || quote.status === "inviata")}
+        open={sendDialogOpen && puoMandare}
         onOpenChange={setSendDialogOpen}
         clientEmail={quote.client_email}
         clientName={quote.client_name}

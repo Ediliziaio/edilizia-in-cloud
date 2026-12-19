@@ -107,6 +107,17 @@ export function useScriviFascicolo(tabella: Tabella, companyId: string) {
         verificato_il: _verificatoIl,
         ...dati
       } = campi;
+      // Un unico INSERT per l'intera squadra. Se una riga non è valida, PostgreSQL annulla tutto.
+      if (tabella === "subappaltatori_assegnazioni" && Array.isArray(dati.squadra)) {
+        const { squadra, ...periodo } = dati;
+        if (id || !squadra.length || squadra.some(x=>typeof x!=="string"||!x) || new Set(squadra).size!==squadra.length)
+          throw new Error("Selezione della squadra non valida.");
+        const {data,error}=await supabase.from(tabella as never)
+          .insert(squadra.map(operaio_id=>({...periodo,operaio_id,company_id:companyId})) as never).select("id");
+        if(error)throw error;
+        if(data?.length!==squadra.length)throw new Error("Controlla le assegnazioni prima di riprovare.");
+        return data[0] as unknown as {id:string};
+      }
       const query = id
         ? supabase
             .from(tabella as never)

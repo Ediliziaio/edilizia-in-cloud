@@ -280,24 +280,20 @@ describe("l'elenco dei calendari", () => {
     }
   });
 
-  it("sul telefono restano Nome, Stato e Azioni: durata e tipo stanno sotto il nome, e l'interruttore ha una zona da 44 px", async () => {
+  it("una riga per calendario, tutte le colonne scorrevoli e controlli touch", async () => {
     monta();
-    await screen.findByText("Sopralluogo Milano");
-    const tabella = screen.getAllByRole("table")[0];
-    const intestazioni = within(tabella).getAllByRole("columnheader");
-    for (const nome of ["Durata", "Tipo", "Responsabile"]) {
-      const colonna = intestazioni.find((h) => h.textContent === nome) as HTMLElement;
-      expect(colonna.className, nome).toMatch(/hidden/);
-      expect(colonna.className, nome).toMatch(/sm:table-cell/);
-    }
-    for (const nome of ["Nome", "Stato", "Azioni"]) {
-      const colonna = intestazioni.find((h) => h.textContent === nome) as HTMLElement;
-      expect(colonna.className, nome).not.toMatch(/(^|\s)hidden/);
-      expect(colonna.className, nome).toMatch(/max-sm:px-2/);
-    }
-    const riga = screen.getByText("Sopralluogo Milano").closest("tr") as HTMLElement;
-    const sotto = within(riga).getByText("60 min · Commerciale");
-    expect(sotto.className).toMatch(/sm:hidden/);
+    const nome = await screen.findByText("Sopralluogo Milano");
+    const tabella = nome.closest("table")!;
+    expect(tabella.className).toContain("whitespace-nowrap");
+    expect(tabella.parentElement?.className).toContain("overflow-auto");
+    const titoli = within(tabella).getAllByRole("columnheader");
+    expect(titoli.map(h => h.textContent)).toEqual(["Nome","Responsabile","Durata","Tipo","Stato","Configurazione","Link di prenotazione","Calendario esterno","Account","Sede base","Appuntamenti","Aggiornato","Azioni"]);
+    const celle = within(nome.closest("tr")!).getAllByRole("cell");
+    expect(celle).toHaveLength(titoli.length);
+    expect(celle[0]).toHaveTextContent(/^Sopralluogo Milano$/);
+    expect(celle[2]).toHaveTextContent("60 min");
+    expect(celle[3]).toHaveTextContent("Commerciale");
+    expect(celle.every(c=>!c.classList.contains("hidden"))).toBe(true);
     // L'interruttore è alto 24 px: la zona che risponde al dito si allarga a 44 senza spostare niente.
     const interruttore = screen.getByRole("switch", { name: "Attivo: Sopralluogo Milano" });
     expect(interruttore.className).toMatch(/max-md:before:absolute/);
@@ -819,4 +815,62 @@ describe("messaggi di errore", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Scrivi la parte finale del link, per esempio sopralluogo-milano."));
     expect(scritture("update", "marketing_calendars")).toHaveLength(0);
   });
+});
+
+describe("Orari aperti da Opportunità", () => {
+  it("apre il secondo calendario vuoto e lascia la settimana chiusa finché non viene configurata", async () => {
+    db.stato.orari.c2 = [];
+    monta("/azienda/impostazioni/calendari?tab=availability&calendarId=c2");
+    expect(await screen.findByText("Nessun orario settimanale salvato.")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Calendario" })).toHaveTextContent("Commerciale Roma");
+    expect(screen.getByText("0 giorni attivi su 7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", {name: "Lunedì-venerdì 9-18"}));
+    expect(screen.getByText("5 giorni attivi su 7")).toBeTruthy();
+    expect(scritture("insert", "marketing_calendar_availability")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", {name: "Salva gli orari"}));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Orari salvati"));
+    const [insert] = scritture("insert", "marketing_calendar_availability");
+    const rows = argomenti(insert, "insert")[0] as Riga[];
+    expect(rows.filter(r => r.is_enabled)).toHaveLength(5);
+    expect(rows.every(r => r.calendar_id === "c2")).toBe(true);
+  });
+  it("un link inesistente non permette di modificare il primo calendario", async () => {
+    monta("/azienda/impostazioni/calendari?tab=availability&calendarId=inesistente");
+    expect(await screen.findByText("Calendario non disponibile")).toBeTruthy();
+    expect(screen.queryByLabelText("Lunedì: dalle")).toBeNull();
+  });
+  it("copia la pausa pranzo e ripristina la settimana senza duplicare fasce", async () => {
+    monta("/azienda/impostazioni/calendari?tab=availability&calendarId=c1");
+    await screen.findByLabelText("Lunedì: dalle");
+    fireEvent.click(screen.getAllByRole("button", { name: /Aggiungi una seconda fascia/ })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Copia gli orari di Lunedì a tutti i giorni aperti" }));
+    expect(screen.getByLabelText("Venerdì, seconda fascia: dalle")).toHaveValue("14:30");
+    fireEvent.click(screen.getByRole("button", { name: "Lunedì-venerdì 9-18" }));
+    expect(screen.queryByLabelText("Venerdì, seconda fascia: dalle")).toBeNull();
+    expect(screen.getByLabelText("Venerdì: alle")).toHaveValue("18:00");
+  });
+});
+
+it("filtra i soli calendari attivi senza orari e apre la loro configurazione", async () => {
+  db.stato.orari = {};
+  monta();
+  fireEvent.click(await screen.findByRole("button", { name: /Orari mancanti.*1/ }));
+  expect(screen.queryByText("Commerciale Roma")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: "Imposta gli orari"}));
+  expect(await screen.findByText("Nessun orario settimanale salvato.")).toBeTruthy();
+  expect(screen.getByRole("combobox", {name: "Calendario"})).toHaveTextContent("Sopralluogo Milano");
+});
+
+it("la ricerca per città distingue un filtro vuoto dal primo accesso", async () => {
+  db.stato.calendari[1].base_address_city = "Frascati";
+  monta();
+  const search = await screen.findByLabelText("Cerca un calendario");
+  fireEvent.change(search, {target: {value:" frascati "}});
+  expect(await screen.findByText("Commerciale Roma")).toBeTruthy();
+  expect(screen.queryByText("Sopralluogo Milano")).toBeNull();
+  fireEvent.change(search, {target: {value:"inesistente"}});
+  expect(await screen.findByText("Nessun risultato")).toBeTruthy();
+  expect(screen.queryByText("Crea il tuo primo calendario per iniziare")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: "Azzera filtri"}));
+  expect(await screen.findByText("Sopralluogo Milano")).toBeTruthy();
 });

@@ -103,14 +103,14 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 const MODULI: Array<{ slug: string; p: string; fasi: string[]; wizard: () => Promise<{ default: ComponentType }> }> = [
-  { slug: "bagni", p: "bgn", fasi: ["Cliente", "Dati bagno", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/bagni/BagniWizard") },
-  { slug: "tetti", p: "tet", fasi: ["Cliente", "Dati copertura", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/tetti/TettiWizard") },
-  { slug: "climatizzazione", p: "clm", fasi: ["Cliente", "Dati impianto", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/climatizzazione/ClimatizzazioneWizard") },
-  { slug: "elettrico", p: "ele", fasi: ["Cliente", "Dati impianto", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/elettrico/ElettricoWizard") },
-  { slug: "termoidraulico", p: "idr", fasi: ["Cliente", "Dati impianto", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/termoidraulico/TermoidraulicoWizard") },
-  { slug: "pavimenti", p: "pav", fasi: ["Cliente", "Dati intervento", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/pavimenti/PavimentiWizard") },
-  { slug: "piscine", p: "pis", fasi: ["Cliente", "Dati piscina", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/piscine/PiscineWizard") },
-  { slug: "ristrutturazione", p: "rst", fasi: ["Cliente", "Immobile", "Computo", "Foto", "Economia", "PDF"], wizard: () => import("@/pages/azienda/ristrutturazione/RistrutturazioneWizard") },
+  { slug: "bagni", p: "bgn", fasi: ["Cliente", "Dati bagno", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/bagni/BagniWizard") },
+  { slug: "tetti", p: "tet", fasi: ["Cliente", "Dati copertura", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/tetti/TettiWizard") },
+  { slug: "climatizzazione", p: "clm", fasi: ["Cliente", "Dati impianto", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/climatizzazione/ClimatizzazioneWizard") },
+  { slug: "elettrico", p: "ele", fasi: ["Cliente", "Dati impianto", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/elettrico/ElettricoWizard") },
+  { slug: "termoidraulico", p: "idr", fasi: ["Cliente", "Dati impianto", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/termoidraulico/TermoidraulicoWizard") },
+  { slug: "pavimenti", p: "pav", fasi: ["Cliente", "Dati intervento", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/pavimenti/PavimentiWizard") },
+  { slug: "piscine", p: "pis", fasi: ["Cliente", "Dati piscina", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/piscine/PiscineWizard") },
+  { slug: "ristrutturazione", p: "rst", fasi: ["Cliente", "Immobile", "Foto", "Computo", "Economia", "PDF"], wizard: () => import("@/pages/azienda/ristrutturazione/RistrutturazioneWizard") },
 ];
 
 async function monta(m: (typeof MODULI)[number], nuovo = false) {

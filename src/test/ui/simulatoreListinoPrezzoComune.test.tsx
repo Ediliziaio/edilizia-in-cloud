@@ -155,3 +155,10 @@ describe("simulatore listino: stessi importi del preventivo generico", () => {
     expect(screen.queryByText(/Totale vendita/)).toBeNull();
   });
 });
+
+it("mostra la superficie totale insieme al prezzo di tutte le unità", () => {
+  render(<FamilyPricePreview family={family({ modalita_prezzo_base: "mq", prezzo_base_vendita: 19 })} />);
+  change("Quantità", "3");
+  total("3", 95.76);
+  expect(screen.getByText("5,04 m² totali")).toBeTruthy();
+});

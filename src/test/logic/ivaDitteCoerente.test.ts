@@ -32,7 +32,6 @@ describe("IVA delle ditte esterne: un solo valore quando manca", () => {
   it.each([
     ["src/lib/orders/economics.ts", "t"],
     ["src/lib/costsUtils.ts", "item"],
-    ["src/hooks/useBreakEvenHistorical.ts", "team"],
     ["src/components/orders/DitteContrattiCommessa.tsx", "ditta"],
   ])("%s non riprende il 22%% per le ditte", (file, nome) => {
     const src = readFileSync(file, "utf8");

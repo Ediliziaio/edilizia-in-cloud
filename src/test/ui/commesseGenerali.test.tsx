@@ -1,3 +1,5 @@
+import { calcolaPianoEconomico } from "@/lib/orders/generali/pianoConti";
+import { ipotesiDiPartenza, vociPiano } from "@/lib/orders/generali/simulatore";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +12,8 @@ import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
  */
 const m = vi.hoisted(() => ({
   riepilogo: null as RiepilogoGenerale | null,
-  unita: undefined as undefined | { unita: { mq: number | null }[] },
+  unita: undefined as undefined | { unita: { mq: number | null; divisaIl?: string }[] },
+  piano: null as ReturnType<typeof calcolaPianoEconomico> | null,
   mobile: false,
   contratto: undefined as undefined | { contratto: { importoBase: number; ribassoPct: number; oneriSicurezza: number }; atti: never[]; sal: { diContratto: boolean; stato: string; numero: number; cumulativo: number; netto: number; al: string | null }[] },
   canEditOrders: true,
@@ -30,12 +33,12 @@ vi.mock("@/hooks/useQuoteCostiComuni", () => ({
 
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
 vi.mock("@/hooks/useGeneralePiano", () => ({
-  useGeneralePianoNumeri: (): { piano: null } => ({ piano: null }),
+  useGeneralePianoNumeri: () => ({ piano: m.piano, voci: [] as never[], inVista: m.piano ? { stato: "bozza" } : null }),
   // Il confronto computo / business plan della scheda Progetto: qui nessuna versione del piano.
   useVersioniPiano: (): { data: [] } => ({ data: [] }),
   useVociPiano: (): { data: [] } => ({ data: [] }),
 }));
-vi.mock("@/hooks/useGeneraleContratto", () => ({ useDatiContratto: () => ({ data: m.contratto }) }));
+vi.mock("@/hooks/useGeneraleContratto", () => ({ useDatiContratto: () => ({ data: m.contratto && { ...m.contratto, permessi: { importi: true, modifica: false } } }) }));
 // Il documento originale ha i suoi test in contrattoAppaltoOriginale.test.tsx.
 vi.mock("@/components/orders/generali/contratto/DocumentoContrattoAppalto", () => ({ DocumentoContrattoAppalto: (): null => null }));
 vi.mock("@/components/orders/generali/PerPartire", () => ({ PerPartire: (): ReactElement => <p>Per partire</p> }));
@@ -108,6 +111,7 @@ const apriImportiLavori = () => fireEvent.click(screen.getByRole("button", { nam
 const IndirizzoAttuale = () => <output aria-label="Indirizzo attuale">{useLocation().search}</output>;
 
 beforeEach(() => {
+  m.piano = null;
   m.riepilogo = riepilogo();
   m.mobile = false;
   m.contratto = undefined;
@@ -200,9 +204,22 @@ describe("la pagina della commessa generale", () => {
     m.unita = { unita: [{ mq: 600 }, { mq: 400 }, { mq: null }] };
     disegna();
     expect(screen.getByRole("table", { name: "Previsionale e reale" })).toBeVisible();
+    expect(screen.getAllByRole("link", { name: "Unità e vendite" })[0]).toHaveAttribute("href", "/azienda/ordini/g?scheda=unita&vista-unita=tabella");
+    expect(screen.getByRole("link", { name: "Fatture e costi" })).toHaveAttribute("href", "/azienda/ordini/g?scheda=cantiere&vista-cantiere=contabilita");
+    expect(screen.getByRole("link", { name: "Piano economico" })).toHaveAttribute("href", "/azienda/ordini/g?scheda=piano&vista-piano=voci");
     // 1.000 m² da due unità; la terza non ha la superficie e lo si dice.
     expect(screen.getByText(/1000 m²/, { selector: ".quadro-prev-mq" })).toBeVisible();
     expect(screen.getByText(/2 unità, 1 senza metri quadri/)).toBeVisible();
+    expect(screen.getByText(/Superficie parziale/)).toBeVisible();
+    expect(screen.queryByText("2970 €/m²")).toBeNull();
+    expect(screen.queryByText(/1194 €\/m²/)).toBeNull();
+    expect(screen.queryByText(/1120 €\/m²/)).toBeNull();
+  });
+
+  it("usa solo le parti attive e mostra i prezzi al m² con la superficie completa", () => {
+    m.riepilogo!.generale.modello = "sviluppo";
+    m.unita = { unita: [{ mq: 600 }, { mq: 400 }, { mq: 1000, divisaIl: "2026-01-01" }] };
+    disegna();
     // Previsto: il valore della generale (2.970.000) su 1.000 m².
     expect(screen.getByText("2970 €/m²")).toBeVisible();
     // Reale: fatturato 1.194.000 e costi 1.120.000, sempre su 1.000 m².
@@ -298,7 +315,7 @@ describe("le schede dei moduli", () => {
     expect(within(numeri).getByRole("button", { name: "Dettaglio dei numeri" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("un'operazione che costruisce e non vende ancora: spesa in testata e «Apri il cantiere» come bottone", () => {
+  it("un'operazione che costruisce e non vende ancora: spesa nei numeri una volta sola e «Apri il cantiere» come bottone", () => {
     const base = riepilogo();
     m.riepilogo = {
       ...base,
@@ -306,7 +323,11 @@ describe("le schede dei moduli", () => {
       figlie: base.figlie.map((f) => ({ ...f, statoVendita: "libera", fatturato: 0, incassato: 0 })),
     };
     disegna();
-    expect(screen.getByText("Speso finora").closest(".generale-kpi")).toHaveTextContent(/1\.120\.000/);
+    // Un solo blocco di numeri (07/12/2026): col quadro «Previsionale e reale» aperto lo speso sta lì,
+    // e la casella «Speso finora» che lo ripeteva non c'è più.
+    const numeri = screen.getByRole("region", { name: "La commessa in numeri" });
+    expect(numeri.textContent?.match(/1\.120\.000/g)).toHaveLength(1);
+    expect(within(numeri).queryByText("Speso finora")).not.toBeInTheDocument();
     // Senza piano non c'è un budget: niente barre (prima: prezzi, fatturato e incassato a zero).
     expect(screen.queryByText("Ancora da spendere")).not.toBeInTheDocument();
     expect(screen.queryByText("Da incassare")).not.toBeInTheDocument();
@@ -326,6 +347,37 @@ describe("le schede dei moduli", () => {
     disegna();
     expect(screen.getByText("Acquisto").parentElement).toHaveTextContent(/185\.000/);
     expect(screen.getByText("Rivendita").parentElement).toHaveTextContent(/320\.000/);
+  });
+
+  it.each([true, false])("mostra il confronto del margine in bozza solo con i permessi necessari (%s)", margini => {
+    const base = riepilogo();
+    m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo" }, permessi: { ...base.permessi, margini } };
+    m.piano = calcolaPianoEconomico({
+      oggi: "2026-01-01", generaleId: "g", voci: vociPiano(ipotesiDiPartenza("sviluppo", "2026-01")),
+      righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
+    });
+    disegna();
+    const confronto = screen.queryByText("Margine a fine operazione · Bozza");
+    if (!margini) expect(confronto).not.toBeInTheDocument();
+    else {
+      expect(confronto).toBeVisible();
+      expect(confronto!.closest("a")).toHaveAttribute("href", "/azienda/ordini/g?scheda=piano&vista-piano=voci");
+      expect(confronto!.closest("a")).toHaveTextContent("Stima aggiornata");
+    }
+  });
+
+  it("mostra come provvisoria la stima a finire separandola dal budget originario",()=>{
+    const base=riepilogo();
+    m.riepilogo={...base,generale:{...base.generale,modello:"sviluppo"}};
+    m.piano=calcolaPianoEconomico({oggi:"2026-01-01",generaleId:"g",
+      voci:vociPiano(ipotesiDiPartenza("sviluppo","2026-01")),righe:[],incassi:[],immobiliare:true,figlie:[],unita:null});
+    m.piano.budgetCompleto=false;
+    disegna();
+    const area=screen.getByText("Margine a fine operazione · Bozza").closest("a")!;
+    expect(area).toHaveTextContent("Stima provvisoria");
+    expect(area).toHaveTextContent("Margine a budget");
+    expect(area).toHaveTextContent("Variazione sul budget");
+    expect(area).toHaveTextContent("Costi registrati");
   });
 
   it("appena un'unità è prenotata la testata torna a parlare di vendite", () => {
@@ -412,4 +464,13 @@ describe("costi comuni nella panoramica", () => {
     expect(within(rodari).getByText(/68\.750\s+€/)).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Margine a oggi" })).toBeInTheDocument();
   });
+});
+
+it("mostra il rapporto completo tra prezzi e stima anche oltre il 100% in sviluppo", () => {
+  const base = riepilogo();
+  m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo", valore: 620000 },
+    figlie: base.figlie.map((f, i) => ({ ...f, importo: i === 0 ? 402000 : 410000, statoVendita: i === 0 ? "rogitata" : "libera", costo: 0 })) };
+  disegna();
+  expect(screen.getByText("Prezzi delle unità").parentElement).toHaveTextContent("131%");
+  expect(screen.getByText("costi da verificare")).toBeVisible();
 });

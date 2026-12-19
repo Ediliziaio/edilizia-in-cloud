@@ -87,6 +87,42 @@ function ConfidenceBadge({ value }: { value: number }) {
   );
 }
 
+/**
+ * Campo numerico che mostra il testo digitato così com'è (il valore arrotondato
+ * rientra solo quando si esce dal campo). Un <input type="number"> cancella da
+ * solo un valore a metà come "12." (non è un numero valido per il browser) prima
+ * ancora che il codice lo veda: scrivere "12,5" un carattere alla volta diventava
+ * "125" — pericoloso su quantità, prezzi e ricarichi del computo.
+ */
+function CampoNumeroTesto({
+  value, onCommit, clamp, format, className, ariaLabel,
+}: {
+  value: number;
+  onCommit: (v: number) => void;
+  clamp: (v: number) => number;
+  format?: (v: number) => string;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const [bozza, setBozza] = useState<string | null>(null);
+  const mostrato = bozza ?? (format ? format(value) : String(value));
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      value={mostrato}
+      onChange={(e) => {
+        setBozza(e.target.value);
+        const n = Number(e.target.value.trim().replace(",", "."));
+        onCommit(clamp(Number.isFinite(n) ? n : 0));
+      }}
+      onBlur={() => setBozza(null)}
+      className={className}
+      aria-label={ariaLabel}
+    />
+  );
+}
+
 /** Colore di sfondo riga basato sulla confidenza AI */
 function rowBg(v: ComputoVoceLocal): string {
   if (!v._isIncluded) return "";
@@ -350,13 +386,11 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
           </div>
         ) : null}
         <div className="flex items-center gap-1 ml-auto">
-          <Input
-            type="number"
+          <CampoNumeroTesto
             value={bulkRicarico}
-            onChange={(e) => setBulkRicarico(Math.max(0, Math.min(200, Number(e.target.value))))}
+            onCommit={setBulkRicarico}
+            clamp={(v) => Math.max(0, Math.min(200, v))}
             className="w-16 h-7 text-xs"
-            min={0}
-            max={200}
           />
           <span className="text-xs">%</span>
           <Button variant="outline" size="sm" onClick={applyBulkRicaricoToAll}>
@@ -594,16 +628,12 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
                       <span className="text-[10px] text-muted-foreground">{v.unita_misura}</span>
 
                       {/* Fix 13: step + min su quantità */}
-                      <Input
-                        type="number"
+                      <CampoNumeroTesto
                         value={v.quantita}
-                        onChange={(e) =>
-                          updateVoce(v.id, { quantita: Math.max(0, Number(e.target.value)) })
-                        }
+                        onCommit={(n) => updateVoce(v.id, { quantita: n })}
+                        clamp={(n) => Math.max(0, n)}
                         className="h-6 text-[11px] text-right px-1"
-                        step="0.01"
-                        min="0"
-                        aria-label={t("Quantità")}
+                        ariaLabel={t("Quantità")}
                       />
 
                       {/* Prezzo computo (read-only) */}
@@ -612,30 +642,23 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
                       </span>
 
                       {/* Fix 2: Prezzo impresa — min="0" blocca negativi */}
-                      <Input
-                        type="number"
-                        value={Math.round(v._prezzoImpresa * 100) / 100}
-                        onChange={(e) =>
-                          updateVoce(v.id, { _prezzoImpresa: Math.max(0, Number(e.target.value)) })
-                        }
+                      <CampoNumeroTesto
+                        value={v._prezzoImpresa}
+                        onCommit={(n) => updateVoce(v.id, { _prezzoImpresa: n })}
+                        clamp={(n) => Math.max(0, n)}
+                        format={(n) => String(Math.round(n * 100) / 100)}
                         className="h-6 text-[11px] text-right px-1 border-orange-200 focus:border-orange-400"
-                        step="0.01"
-                        min="0"
-                        aria-label={t("Prezzo impresa")}
+                        ariaLabel={t("Prezzo impresa")}
                       />
 
                       {/* Fix 2: Ricarico — min="0" max="200" */}
-                      <Input
-                        type="number"
-                        value={Math.round(v._ricarico * 10) / 10}
-                        onChange={(e) =>
-                          updateVoce(v.id, { _ricarico: Math.max(0, Math.min(200, Number(e.target.value))) })
-                        }
+                      <CampoNumeroTesto
+                        value={v._ricarico}
+                        onCommit={(n) => updateVoce(v.id, { _ricarico: n })}
+                        clamp={(n) => Math.max(0, Math.min(200, n))}
+                        format={(n) => String(Math.round(n * 10) / 10)}
                         className="h-6 text-[10px] text-right px-1"
-                        step="0.5"
-                        min="0"
-                        max="200"
-                        aria-label={t("Ricarico %")}
+                        ariaLabel={t("Ricarico %")}
                       />
 
                       {/* Importo impresa (calculated) */}

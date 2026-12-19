@@ -1,3 +1,6 @@
+import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
+import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * RistrutturazioneWizard — shell a step per creare/modificare un progetto di
  * ristrutturazione. Come il Fotovoltaico e Serramenti:
@@ -125,7 +128,7 @@ export default function RistrutturazioneWizard() {
   const urlContactId = searchParams.get("contact_id");
   const urlOpportunityId = searchParams.get("opportunity_id");
 
-  const [currentStep, setCurrentStep] = useState<RstWizardStepKey>("cliente");
+  const [currentStep, setCurrentStep] = useState<RstWizardStepKey>(() => id && searchParams.get("step") === "pdf" ? "pdf" : "cliente");
   const [creating, setCreating] = useState(false);
   // Il computo come lo vede chi lo sta scrivendo: lo step lo comunica a ogni modifica
   // e l'anteprima a destra si ricalcola con quello. Finché non c'è, vale il salvato.
@@ -134,6 +137,7 @@ export default function RistrutturazioneWizard() {
   const [statoComputo, setStatoComputo] = useState<StatoSalvataggio | null>(null);
 
   const { data: detail, isLoading, isError, refetch } = useRistrutturazioneProgetto(id);
+  const statoMeta = useStatoPreventivoModulo("rst", detail?.progetto, RST_STATI_LABEL[(detail?.progetto.stato as RstProgetto["stato"]) ?? "bozza"]);
   const upsertMut = useUpsertProgetto();
   const savedModel = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: detail ? leggiModelloPreventivo("ristrutturazione", detail.progetto.modello_snapshot, detail.progetto.company_id) : null, error: null }; }
@@ -325,19 +329,18 @@ export default function RistrutturazioneWizard() {
   // Col modello il tipo d'intervento è già scelto: lo step Immobile si completa
   // coi dati dell'immobile, non col tipo preimpostato. Senza useMemo, come Tetti:
   // il compilatore di React non riesce a conservarlo con il modello tra le dipendenze.
-  const completion = stepCompletion(model ? { ...form, tipo_intervento: null } : form, vociAnteprima);
+  const spec = specializzazione(model?.id);
+  const completion = stepCompletion(model ? { ...form, tipo_intervento: spec ? "altro" : null, immobile_tipo: isSport(model.id) && form.immobile_superficie_mq ? "altro" : form.immobile_tipo } : form, vociAnteprima);
 
   const { data: templatePdf } = useRstTemplatePdf();
   // «Come mostrare il computo nel PDF»: le usano il passo PDF e il PDF vero a destra, quindi stanno qui.
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
-  const datiAnteprima = useMemo(
-    () => anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliRst, {
+  const titoloModello = model?.title ?? null;
+  const datiAnteprima = anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliRst, {
       emittente: templatePdf?.ragione_sociale ?? effectiveCompany?.name ?? null,
-      titolo: model?.title ?? null,
+      titolo: titoloModello,
       ivaDefault: IVA_PREDEFINITA_PCT,
-    }),
-    [vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
-  );
+    });
   const statoSalvataggio: StatoSalvataggio = isNew
     ? "nuovo"
     : (upsertMut.isPending || statoComputo === "salvando") ? "salvando"
@@ -432,7 +435,6 @@ export default function RistrutturazioneWizard() {
 
   if (savedModel.error || (isNew && requestedModel && !model)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{tr("Intervento non disponibile")}</h1><p>{savedModel.error ?? tr("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=ristrutturazioni")}>{tr("Scegli un intervento")}</Button></div>;
 
-  const statoMeta = RST_STATI_LABEL[(detail?.progetto.stato as RstProgetto["stato"]) ?? "bozza"];
   const ultimoPasso = currentStepIndex === RST_WIZARD_STEPS.length - 1;
 
   // Lo step Computo dice come sta salvando (il suo autosave è suo): il piede lo riporta.
@@ -522,7 +524,7 @@ export default function RistrutturazioneWizard() {
           ),
           onEsci: () => { void esci(); },
         }}
-        passi={RST_WIZARD_STEPS.map((s) => ({ key: s.key, label: tr(s.label) }))}
+        passi={RST_WIZARD_STEPS.map((s) => ({ key: s.key, label: s.key === "immobile" && spec ? spec.area.title : s.key === "immobile" && isSport(model?.id) ? tr("Impianto sportivo") : tr(s.label) }))}
         corrente={currentStep}
         completati={new Set(RST_WIZARD_STEPS.filter((s) => s.key !== currentStep && completion[s.key]).map((s) => s.key))}
         conAvviso={new Set(RST_WIZARD_STEPS.filter((s, idx) => idx < currentStepIndex && (
@@ -538,7 +540,7 @@ export default function RistrutturazioneWizard() {
         ) : undefined}
         statoSalvataggio={statoSalvataggio}
         testoSalvataggio={savedLabel}
-        ariaLabelFasi={tr("Fasi del preventivo ristrutturazione")}
+        ariaLabelFasi={spec || isSport(model?.id) ? model?.title : tr("Fasi del preventivo ristrutturazione")}
         piede={{
           onIndietro: handleBack,
           indietroDisabilitato: currentStepIndex === 0,
@@ -567,8 +569,13 @@ export default function RistrutturazioneWizard() {
             <EsigenzeCliente
               valore={esigenzeDelPreventivo(form)}
               onChange={(v) => onChange("esigenze", v)}
-              libreria={leggiEsigenze(templatePdf?.esigenze)}
-              dellaCasa={ESIGENZE_DI_SERIE.ristrutturazione}
+              libreria={leggiEsigenze(spec || isSport(model?.id) ? (savedModel.snapshot?.template as { esigenze?: unknown } | undefined)?.esigenze : templatePdf?.esigenze)}
+              dellaCasa={spec ? [{titolo:spec.focus},{titolo:spec.area.start},{titolo:spec.area.end}] : isSport(model?.id) ? [
+                { titolo: "Ridurre i giorni di chiusura", descrizione: "Coordinare i lavori con il calendario di gare e allenamenti." },
+                { titolo: "Mantenere gli accessi aperti", descrizione: "Separare i percorsi degli atleti dalle aree di lavoro." },
+                { titolo: "Semplificare la manutenzione", descrizione: "Definire le attività di cura e la loro frequenza." },
+                { titolo: "Programmare la riapertura", descrizione: "Concordare i controlli da completare prima di riprendere le attività." },
+              ] : ESIGENZE_DI_SERIE.ristrutturazione}
             />
             <StepImmobile form={form} onChange={onChange} model={model} />
           </>
@@ -586,6 +593,7 @@ export default function RistrutturazioneWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "ristrutturazione", title: model?.title ?? "Ristrutturazione", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

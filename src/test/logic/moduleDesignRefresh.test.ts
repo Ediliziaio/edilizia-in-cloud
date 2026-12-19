@@ -12,7 +12,13 @@ describe.each(FULL_FV_MODULES)("Edizione FV %s", id => {
   it("ha contenuti propri e immagini esistenti", () => {
     const t = createFullFvTemplate({}, "test-company", id);
     expect(t.pdf_blocchi?.modulo_intervento).toBe(id);
-    expect(t.faq_items!.length).toBeGreaterThanOrEqual(7);
+    if (id === "aziendale" || id === "aziendale-noleggio") {
+      const questions = t.faq_items!.filter(item => item.risposta.trim()).map(item => item.domanda);
+      expect(new Set(questions).size).toBeGreaterThanOrEqual(6);
+      expect(questions).toContain(id === "aziendale" ? "Posso scegliere finanziamento o leasing?" : "Cosa comprende il canone?");
+    } else {
+      expect(t.faq_items!.length).toBeGreaterThanOrEqual(7);
+    }
     expect(t.cronoprogramma).toHaveLength(4);
     expect(existsSync(`public${t.pdf_cover_image_url}`)).toBe(true);
   });

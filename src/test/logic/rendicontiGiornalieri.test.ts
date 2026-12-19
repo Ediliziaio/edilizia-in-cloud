@@ -1,9 +1,10 @@
+import { prezzoScontato } from "@/lib/appalto/listinoExcel";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (f: string, a: object) => rpc(f, a) } }));
 import {
-  avvisoUnitaVoce, importoRiga, payloadSalva, puoCopiare, rendicontoCopia, salvaPrezzoPerCommittente, senzaPrezzo, unisciVoci,
+  avvisoUnitaVoce, campiDaPredefinita, importoRiga, payloadSalva, puoCopiare, rendicontoCopia, salvaPrezzoPerCommittente, senzaPrezzo, unisciVoci,
   type RigaRendiconto, type VoceListinoCommittente,
 } from "@/lib/rendiconti/rendicontiGiornalieri";
 
@@ -66,4 +67,30 @@ it("l'avviso di unità scatta solo se le unità differiscono", () => {
   expect(avvisoUnitaVoce("ora", "giornata")).toBe(true);
   expect(avvisoUnitaVoce("Ora", "ora")).toBe(false);
   expect(avvisoUnitaVoce("ora", null)).toBe(false);
+});
+
+it("propone solo prezzi di computo riproducibili nella stessa unità", async () => {
+  const { prezzoDaComputo } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  const voce = {importo:5000,quantita:100,unita:"m²"};
+  expect(prezzoDaComputo(voce,"m²")).toBe(50);
+  expect(prezzoDaComputo(voce,"pz")).toBeNull();
+  expect(prezzoDaComputo({...voce,quantita:0},"m²")).toBeNull();
+  expect(prezzoDaComputo({...voce,quantita:3},"m²")).toBeNull();
+  expect(prezzoDaComputo({...voce,importo:null},"m²")).toBeNull();
+});
+
+it("il netto manuale viaggia con la riga del rapportino e non sconta la maggiorazione due volte", () => {
+  const voce = riga({prezzo_a_mano:true, prezzo_unitario:prezzoScontato(10,15), quantita:8,
+    maggiorazione_pct:25, da_rapportino_id:"rp1", listino_voce_id:"l1"});
+  expect(payloadSalva(bozza([voce])).righe[0]).toMatchObject({
+    prezzo_unitario:8.5, prezzo_a_mano:true, da_rapportino_id:"rp1", listino_voce_id:"l1",
+  });
+  expect(importoRiga(voce)).toBe(85);
+});
+it.each(["h", "H", "ore", " Ora "])("con unità %s mantiene le otto ore a 32 euro", unita => {
+  const campi = campiDaPredefinita({ unita, listino_voce_id: null, appalto_tariffa_id: "at", prezzo: 32, fonte: "committente" });
+  expect(campi).toMatchObject({ unita: "ora", quantita: 8, appalto_tariffa_id: "at" });
+  expect(importoRiga(riga(campi))).toBe(256);
+  expect(avvisoUnitaVoce("ora", unita)).toBe(false);
+  expect(avvisoUnitaVoce("giornata", unita)).toBe(true);
 });

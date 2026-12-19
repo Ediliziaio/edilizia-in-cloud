@@ -311,7 +311,7 @@ export default function MarketingCalendarWeekView({
                           const sMin = timeToMin(startHM);
                           const cellMin = timeToMin(slotTime);
                           const isStartCell = sMin >= cellMin && sMin < cellMin + slotDurationMinutes;
-                          const label = busy.summary || (isApple ? tr("Occupato (Apple)") : isOutlook ? tr("Occupato (Outlook)") : tr("Occupato (Google)"));
+                          const label = busy.summary || (isApple ? tr("Occupato (Apple)") : isOutlook ? tr("Occupato (Outlook)") : tr("Occupato"));
                           const busyPlacement = overlapLayout.get(`busy-${busy.id}`);
                           const busyCols = busyPlacement?.columnsCount ?? 1;
                           const busyCol = busyPlacement?.column ?? 0;

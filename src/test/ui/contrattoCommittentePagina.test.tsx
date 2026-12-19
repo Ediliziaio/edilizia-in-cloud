@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ContrattoCommittentePagina from "@/pages/azienda/ContrattoCommittentePagina";
 
-const stato = vi.hoisted(() => ({ scritture: [] as Array<{ tabella: string; riga: Record<string, unknown> }>, colonne: true }));
+const stato = vi.hoisted(() => ({ scritture: [] as Array<{ tabella: string; riga: Record<string, unknown> }>, colonne: true, voci: [] as Array<{ id: string; codice: string | null; nome: string }> }));
 
 vi.mock("@/integrations/supabase/client", () => {
   const tabella = (nome: string) => {
@@ -17,6 +17,7 @@ vi.mock("@/integrations/supabase/client", () => {
       ? { id: "c", business_name: "Colombo Spa", vat_number: "01234567890", address: "Via Roma 1", postal_code: "20100", city: "Milano", province: "MI" }
       : null, error: null as null });
     q.single = async () => ({ data: { id: "nuovo-id" }, error: null as null });
+    q.range = async () => ({ data: nome === "tariffe_aziendali" ? stato.voci : [], error: null as null });
     q.then = (ok: (v: unknown) => unknown) => ok({ data: [] as unknown[], error: null as null });
     q.insert = (riga: Record<string, unknown>) => { stato.scritture.push({ tabella: nome, riga }); return q; };
     return q;
@@ -42,7 +43,7 @@ const disegna = () => render(
 );
 
 describe("nuovo contratto col committente", () => {
-  beforeEach(() => { stato.scritture = []; stato.colonne = true; URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn(); });
+  beforeEach(() => { stato.scritture = []; stato.colonne = true; stato.voci = []; URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn(); });
 
   it("oggetto, tariffa e condizioni dal modello: salva il contratto e le tariffe", async () => {
     disegna();
@@ -77,6 +78,28 @@ describe("nuovo contratto col committente", () => {
     await screen.findByText("scheda committente");
     expect(stato.scritture.find((s) => s.tabella === "appalto_tariffe" && s.riga.descrizione === "Trasporto con motrice")!.riga)
       .toMatchObject({ tipo: "trasporto", unita_misura: "viaggio", prezzo_unitario: 90 });
+  });
+
+  it("le voci non collegate al listino generale sono contate e si possono vedere da sole (10/12/2026)", async () => {
+    stato.voci = [{ id: "g1", codice: null, nome: "Escavatore 16qli - a freddo" }];
+    disegna();
+    fireEvent.change(await screen.findByLabelText("Oggetto dei lavori"), { target: { value: "Lavori" } });
+    fireEvent.click(screen.getByRole("tab", { name: /Tariffe e pagamento/ }));
+    fireEvent.change(screen.getByLabelText("Descrizione tariffa 1"), { target: { value: "RENAULT MIDLUM GRU - A FREDDO" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Noli$/ }));
+    fireEvent.change(screen.getByLabelText("Descrizione tariffa 2"), { target: { value: "ESCAVATORE 16 QLI - A FREDDO" } });
+    // Lo stesso nome della voce generale basta; l'altra no.
+    expect(await screen.findByText("Voci non collegate al listino generale: 1")).toBeTruthy();
+    expect(screen.getByText("vale per «Escavatore 16qli - a freddo», stesso nome")).toBeTruthy();
+    expect(screen.getByText("non collegata")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra solo queste" }));
+    expect(screen.queryByLabelText("Descrizione tariffa 2")).toBeNull();
+    expect(screen.getByLabelText("Descrizione tariffa 1")).toBeTruthy();
+    // La riga che si sistema mentre è filtrata resta lì, e l'avviso resta finché il filtro è acceso.
+    fireEvent.change(screen.getByLabelText("Descrizione tariffa 1"), { target: { value: "Escavatore 16 qli a freddo" } });
+    expect(screen.getByLabelText("Descrizione tariffa 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra tutte" }));
+    expect(screen.getByLabelText("Descrizione tariffa 2")).toBeTruthy();
   });
 
   it("senza oggetto non si salva", async () => {

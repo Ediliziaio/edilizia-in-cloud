@@ -18,7 +18,7 @@
  * Se la macro non ha schema definito (fields vuoto), mostra un hint per
  * configurare la scheda tecnica nelle impostazioni.
  */
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Loader2, Settings2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +40,9 @@ interface Props {
   values: DynamicFieldValues;
   onChange?: (values: DynamicFieldValues) => void;
   mode?: "edit" | "display";
+  /** Solo in lettura: la cornice (titolo, riquadro) attorno alle caratteristiche. Si disegna soltanto se c'è almeno
+   *  una caratteristica compilata da mostrare: senza, restava un riquadro col solo titolo. */
+  intorno?: (contenuto: ReactNode) => ReactNode;
 }
 
 export function DynamicFieldsRenderer({
@@ -47,6 +50,7 @@ export function DynamicFieldsRenderer({
   values,
   onChange,
   mode = "edit",
+  intorno,
 }: Props) {
   const t = useT();
   const { data: schema = [], isLoading } = useMacroFields(macroId);
@@ -76,6 +80,7 @@ export function DynamicFieldsRenderer({
   }
 
   if (isLoading) {
+    if (intorno) return null;
     return (
       <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin mr-2" /> {t("Carico scheda tecnica…")}
@@ -102,25 +107,27 @@ export function DynamicFieldsRenderer({
     // Variant="outline" con classi custom: prima si usava "secondary" (scuro),
     // che su card slate-50 creava pillole nere stilisticamente scollegate dal
     // resto del dialog (chips quasi "isola scura" nel dialog chiaro).
-    return (
+    const compilati = visibleFields.filter((f) => {
+      const v = values[f.field_key];
+      return v !== undefined && v !== null && v !== "";
+    });
+    if (intorno && compilati.length === 0) return null;
+    const contenuto = (
       <div className="flex flex-wrap gap-1.5">
-        {visibleFields.map((f) => {
-          const v = values[f.field_key];
-          if (v === undefined || v === null || v === "") return null;
-          return (
-            <Badge
-              key={f.id}
-              variant="outline"
-              className="font-normal bg-white border-slate-300 text-slate-800 text-[10.5px] py-0.5"
-            >
-              <span className="font-semibold mr-1 text-slate-600">{f.field_label}:</span>
-              <span>{formatDisplayValue(f, v)}</span>
-              {f.field_unit && <span className="ml-0.5 text-muted-foreground">{f.field_unit}</span>}
-            </Badge>
-          );
-        })}
+        {compilati.map((f) => (
+          <Badge
+            key={f.id}
+            variant="outline"
+            className="font-normal bg-white border-slate-300 text-slate-800 text-[10.5px] py-0.5"
+          >
+            <span className="font-semibold mr-1 text-slate-600">{f.field_label}:</span>
+            <span>{formatDisplayValue(f, values[f.field_key])}</span>
+            {f.field_unit && <span className="ml-0.5 text-muted-foreground">{f.field_unit}</span>}
+          </Badge>
+        ))}
       </div>
     );
+    return intorno ? <>{intorno(contenuto)}</> : contenuto;
   }
 
   // Edit mode

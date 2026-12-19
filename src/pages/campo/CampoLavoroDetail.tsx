@@ -55,6 +55,8 @@ import { campoDayWindow } from "@/lib/campo/timeSummary";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { rapportinoConsegnato, rapportinoDaRifare, statoRapportino } from "@/lib/campo/rapportinoStato";
 import { RapportinoCardCampo } from "@/components/campo/RapportinoCardCampo";
+import { TestiModuloProvider } from "@/lib/campo/lingua/TestiModulo";
+import { useModuloRapportino } from "@/hooks/useModuliCantiere";
 import { RapportiniInCoda } from "@/components/campo/RapportiniInCoda";
 import { linkChiediCorrezione } from "@/lib/campo/chiediCorrezione";
 import { chiaveFasiCommessa, leggiFasiCommessa } from "@/lib/campo/fasiCommessa";
@@ -289,6 +291,8 @@ function periodoFase(f: Pick<FaseMia, "dal" | "al">, t: ReturnType<typeof useT>)
 export default function CampoLavoroDetail() {
   const t = useT();
   const { orderId } = useParams<{ orderId: string }>();
+  const { schema: moduloCantiere } = useModuloRapportino(orderId);
+  const schemiModulo = useMemo(() => [moduloCantiere], [moduloCantiere]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, profile } = useAuth();
@@ -909,6 +913,9 @@ export default function CampoLavoroDetail() {
   // una striscia bianca sotto la pagina e il gesto non raggiungeva mai il
   // blocco interno.
   return (
+    // I campi propri dell'azienda si rileggono nella lingua dell'operaio: le traduzioni stanno nel modulo del
+    // cantiere, non nei dizionari. L'etichetta salvata nei rapportini non cambia (vedi TestiModulo.tsx).
+    <TestiModuloProvider schemi={schemiModulo}>
     <div ref={pageRef} className="mx-auto flex max-w-6xl flex-col">
       {/* Testata (24/11/2026): prima era tutta fissa in alto e sul telefono si prendeva un terzo dello schermo.
           Ora scorre con la pagina; in alto resta solo la fila delle schede. */}
@@ -1393,6 +1400,7 @@ export default function CampoLavoroDetail() {
         </button>
       </div>}
     </div>
+    </TestiModuloProvider>
   );
 }
 

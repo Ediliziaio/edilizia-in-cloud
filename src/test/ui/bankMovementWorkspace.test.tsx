@@ -130,6 +130,19 @@ beforeEach(() => {
   });
 });
 describe("popup e registro dei movimenti", () => {
+  it("isola le colonne per azienda quando si cambia contesto senza ricaricare", async () => {
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const feed = (id: string) => <MemoryRouter><QueryClientProvider client={client}>
+      <TransactionsFeed companyId={id} />
+    </QueryClientProvider></MemoryRouter>;
+    localStorage.setItem("eic:bank-columns:v2:user:company", JSON.stringify(["notes"]));
+    localStorage.setItem("eic:bank-columns:v2:user:other", JSON.stringify(["value_date"]));
+    const page = render(feed("company"));
+    expect(await screen.findByRole("columnheader",{name:"Note interne"})).toBeInTheDocument();
+    page.rerender(feed("other"));
+    expect(await screen.findByRole("columnheader",{name:"Data valuta"})).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader",{name:"Note interne"})).not.toBeInTheDocument();
+  });
   it("mantiene la causale originale, anche se somiglia a un codice tecnico", () => {
     expect(bankCausale({ description: "sepa_credit_transfer" })).toBe(
       "sepa_credit_transfer",
@@ -172,7 +185,7 @@ describe("popup e registro dei movimenti", () => {
     expect(screen.getByLabelText("Importo per Fattura Alfa")).toHaveValue("300,00");
     expect(screen.getByLabelText("Importo per Fattura Beta")).toHaveValue("200,00");
     expect(screen.getByRole("button", { name: "Conferma" })).toBeEnabled();
-    expect(mock.rpc.mock.calls.every(c => ["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0]))).toBe(true);
+    expect(mock.rpc.mock.calls.every(c => ["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0]))).toBe(true);
   });
 
   // 27/11/2026: distinta RiBa da 94.856 €, decine di scadenze spuntate, una ricerca in
@@ -219,6 +232,23 @@ describe("popup e registro dei movimenti", () => {
   const nuovoTx = () => { const tx = structuredClone(movement); tx.links.financial = []; return tx; };
   const cand = (k: string, r: number) => ({ key: k, tipo: "documento", id: k, titolo: `Fattura ${k.toUpperCase()}`, residuo: r });
   const cerca = (v: string) => fireEvent.change(screen.getByRole("textbox", { name: "Cerca documenti da collegare" }), { target: { value: v } });
+
+  it("carica la pagina successiva mantenendo le quote già scritte", async () => {
+    const tx = nuovoTx();
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name === "bank_movimento_dettaglio") return structuredClone(tx);
+      if (name === "bank_candidati_movimento") return Array.from({length: 100}, (_, i) =>
+        ({...cand(i ? String(i) : "a", 300), cursore: [i]}));
+      if (name === "bank_candidati_pagina") return [cand("ultima", 50)];
+      return [];
+    });
+    fireEvent.click(await apriCollega(tx));
+    fireEvent.change(screen.getByLabelText("Importo per Fattura A"), {target: {value: "110,00"}});
+    fireEvent.click(screen.getByRole("button", {name: "Mostra altri risultati"}));
+    expect(await screen.findByRole("checkbox", {name: "Scegli Fattura ULTIMA"})).toBeInTheDocument();
+    expect(screen.getByLabelText("Importo per Fattura A")).toHaveValue("110,00");
+    expect(mock.rpc.mock.calls.find(c => c[0] === "bank_candidati_pagina")?.[1].p_dopo).toEqual([99]);
+  });
 
   it("blocca una quota ambigua e permette di correggerla prima della conferma", async () => {
     const tx = nuovoTx();
@@ -295,15 +325,13 @@ describe("popup e registro dei movimenti", () => {
     await waitFor(() => expect(screen.queryByLabelText("Importo per Fattura A")).not.toBeInTheDocument());
   });
 
-  // 28/11/2026 (revisione): il server scrive, la risposta si perde. Prima di ridare il pulsante si
-  // rilegge il movimento: il resto è sceso, quindi niente seconda conferma e niente quote doppie.
-  it("risposta persa dopo una conferma riuscita: non si conferma due volte", async () => {
+  it.each([1, 250])("una variazione di %i euro non prova che la nostra conferma sia arrivata", async (delta) => {
     const tx = nuovoTx();
     let conferme = 0;
     mock.rpc.mockImplementation(async (name: string) => {
       if (name === "bank_movimento_dettaglio") {
         const copia = structuredClone(tx);
-        if (conferme > 0) copia.links.remaining = Number(copia.links.remaining) - 250;
+        if (conferme > 0) copia.links.remaining = Number(copia.links.remaining) - delta;
         return copia;
       }
       if (name === "bank_candidati_movimento") return [cand("a", 300)];
@@ -316,15 +344,16 @@ describe("popup e registro dei movimenti", () => {
     fireEvent.click(await apriCollega(tx));
     fireEvent.change(screen.getByLabelText("Importo per Fattura A"), { target: { value: "250,00" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
-    await waitFor(() => expect(mock.toast.warning).toHaveBeenCalledWith(expect.stringMatching(/conferma era già arrivata/)));
-    expect(mock.toast.error).not.toHaveBeenCalled();
+    await screen.findByRole("alert");
+    expect(mock.toast.warning).not.toHaveBeenCalledWith(expect.stringMatching(/conferma era già arrivata/));
+    expect(screen.getByLabelText("Importo per Fattura A")).toHaveValue("250,00");
+    expect(screen.getByRole("button", { name: "Conferma" })).toBeDisabled();
     expect(conferme).toBe(1);
-    await waitFor(() => expect(screen.queryByLabelText("Importo per Fattura A")).not.toBeInTheDocument());
   });
 
   // Lotto D (28/11/2026): dopo una conferma a mano, gli altri movimenti della stessa controparte con
   // una proposta forte si offrono nella conferma in blocco. Solo un avviso: niente si conferma da sé.
-  it("dopo una conferma a mano offre i movimenti simili e apre la conferma in blocco già pronta, senza confermare", async () => {
+  it.each([false, true])("dopo una conferma a mano offre i movimenti simili senza perdere modifiche (nota da salvare: %s)", async (conNota) => {
     const tx = nuovoTx();
     const forte = { ...cand("z", 1000), forte: true, incongruenze: [] as string[] };
     mock.rpc.mockImplementation(async (name: string, args: { p_tx?: string; p_ids?: string[] }) => {
@@ -346,8 +375,17 @@ describe("popup e registro dei movimenti", () => {
     // s2 non ha una proposta forte: resta fuori dal conteggio.
     expect(await screen.findByText("C'è un movimento simile: riconciliarlo allo stesso modo?")).toBeInTheDocument();
     expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_simili", { p_company: "company", p_tx: "tx" });
+    if (conNota) fireEvent.change(screen.getByLabelText("Note interne"), { target: { value: "Da conservare" } });
     fireEvent.click(screen.getByRole("button", { name: "Apri la conferma in blocco" }));
-    expect(await screen.findByText(/Movimenti simili a quello appena riconciliato/)).toBeInTheDocument();
+    if (conNota) {
+      expect(screen.getByRole("alertdialog", { name: "Chiudere senza salvare?" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Continua a modificare" }));
+      expect(screen.getByLabelText("Note interne")).toHaveValue("Da conservare");
+      expect(mock.rpc.mock.calls.some(([n]) => n === "bank_conferma_lotto")).toBe(false);
+      return;
+    }
+    expect(screen.queryByRole("alertdialog", { name: "Chiudere senza salvare?" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Movimenti simili a quello appena riconciliato/, {}, { timeout: 5000 })).toBeInTheDocument();
     await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("bank_movimento_dettaglio", { p_company: "company", p_tx: "s1" }));
     expect(await screen.findByText("Nel lotto")).toBeInTheDocument();
     expect(mock.rpc.mock.calls.some(([n]) => n === "bank_conferma_lotto")).toBe(false);
@@ -420,7 +458,7 @@ describe("popup e registro dei movimenti", () => {
     );
     // Aprire il popup legge soltanto: il dettaglio e i documenti aperti per i suggerimenti.
     expect(
-      mock.rpc.mock.calls.filter((c) => !["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0])),
+      mock.rpc.mock.calls.filter((c) => !["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0])),
     ).toHaveLength(0);
   });
   it("un salvataggio fallito mantiene la nota e non mostra successo", async () => {
@@ -484,6 +522,15 @@ describe("popup e registro dei movimenti", () => {
       screen.queryByRole("button", { name: "Gestisci collegamenti" }),
     ).not.toBeInTheDocument();
   });
+  it("mostra un conflitto della pagina senza scrivere pagamenti", async () => {
+    mock.rpc.mockImplementation(async (name: string) => name === "tesoreria_esiti_pagina"
+      ? { tx: { esito: "conflitto", natura: "documento" } } : []);
+    view(<TransactionsFeed companyId="company" mode="reconcile" />);
+    fireEvent.click(await screen.findByText(/Regole automatiche/));
+    expect(screen.getByText("Conflitto")).toBeVisible();
+    expect(mock.rpc).toHaveBeenCalledWith("tesoreria_esiti_pagina", { p_company: "company", p_ids: ["tx"] });
+    expect(mock.rpc.mock.calls.some(([name]) => name === "bank_conferma_lotto")).toBe(false);
+  });
   it("la vista di riconciliazione parte dai movimenti da lavorare e non riconcilia automaticamente", async () => {
     view(<TransactionsFeed companyId="company" mode="reconcile" />);
     await screen.findByText("Bonifico Alfa Beta");
@@ -491,9 +538,10 @@ describe("popup e registro dei movimenti", () => {
       "company",
       expect.objectContaining({ state: "work" }),
       0,
+      expect.any(AbortSignal),
     );
     // Leggere le categorie e le controparti della pagina è lecito; scrivere o riconciliare no.
-    expect(mock.rpc.mock.calls.filter((c) => !["cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_conti"].includes(c[0]))).toHaveLength(0);
+    expect(mock.rpc.mock.calls.filter((c) => !["cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti"].includes(c[0]))).toHaveLength(0);
     fireEvent.click(
       screen.getByRole("button", { name: "Trova corrispondenze" }),
     );
@@ -503,4 +551,64 @@ describe("popup e registro dei movimenti", () => {
       }),
     );
   });
+});
+
+describe("Esportazione movimenti", () => {
+  it("mantiene gli identificativi e distingue il nome bancario da una deduzione", async () => {
+    const rows = [movement, { ...movement, id: "tx2", debtor_name: null, description: "Bonifico *ALFA SRL SALDO FT 1" }];
+    mock.rpc.mockImplementation(async (name: string) =>
+      name === "bank_movimenti_elenco" ? { rows, count: rows.length } : []);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
+    try {
+      view(<TransactionsFeed companyId="company" />);
+      const button = await screen.findByRole("button", { name: /Esporta risultati/ });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(click).toHaveBeenCalledOnce());
+      const file = url.mock.calls[0][0] as Blob;
+      const csv = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(file);
+      });
+      expect(csv).toContain('"ID azienda";"ID conto";"ID movimento"');
+      expect(csv).toContain('"company";"account";"tx";"0";"banca";"No"');
+      expect(csv).toContain('"company";"account";"tx2";"0";"causale";"Sì"');
+    } finally { click.mockRestore(); url.mockRestore(); }
+  });
+
+  it("interrompe il download quando cambia il contesto durante la lettura", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name !== "bank_movimenti_elenco") return [];
+      await pending;
+      return { rows: [movement], count: 1 };
+    });
+    const page = view(<TransactionsFeed companyId="company" />);
+    const button = await screen.findByRole("button", { name: /Esporta risultati/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_elenco", expect.anything());
+    page.unmount();
+    mock.rpc.mockClear();
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mock.rpc).not.toHaveBeenCalled();
+    expect(mock.toast.success).not.toHaveBeenCalled();
+  });
+});
+
+it("filtra le quote di una distinta parziale senza cambiare il totale", async () => {
+  const tx={...movement,amount:-12000,transaction_type:"debit",description:"RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0043",links:{...movement.links,matched:6000,remaining:6000,
+    financial:Array.from({length:12},(_,i)=>({id:"f"+i,kind:"quota_fornitore",amount:500,label:"Rata fornitore n. "+(100+i)}))}};
+  mock.rpc.mockImplementation(async (name:string)=>name==="bank_movimento_dettaglio"?tx:[]);
+  view(<BankMovementDetail company="company" id="tx" onClose={vi.fn()} />);
+  const filtro=await screen.findByLabelText("Cerca nelle quote");
+  fireEvent.change(filtro,{target:{value:"108"}});
+  expect(screen.getByText("Rata fornitore n. 108")).toBeVisible();
+  expect(screen.queryByText("Rata fornitore n. 109")).toBeNull();
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value","6000");
 });

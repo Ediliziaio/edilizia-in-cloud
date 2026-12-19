@@ -1,3 +1,5 @@
+import { checkSendConsent } from "./consent.ts";
+import { assertOperationsSendApproval } from "../_shared/operationsApprovals.ts";
 import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isTrustedInternalSender, metaSendOutcome } from "./safety.ts";
@@ -21,6 +23,7 @@ type TemplateLanguageInput = string | { code?: string } | undefined;
 
 interface SendBody {
   commercialQueueId?: string;
+  operationsApprovalToken?: string;
   commercialRenderFence?:unknown;
   commercialOpportunityId?: string;
   commercialCalendarId?: string;
@@ -233,6 +236,13 @@ serveConMetriche("whatsapp-send", async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       serviceKey,
     );
+
+    const consent = await checkSendConsent(adminClient, companyId, to,
+      typeof body.idempotency_key === "string" && body.idempotency_key.startsWith("wa-care:"));
+    if (consent !== "allowed") {
+      return new Response(JSON.stringify({ success: false, code: consent === "unavailable" ? "consent_unavailable" : "whatsapp_opt_out" }),
+        { status: consent === "unavailable" ? 503 : 403, headers: jsonHeaders });
+    }
 
     const commercialInput={companyId,channel:'whatsapp' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:body.reply_to_id,contactId:body.contact_id,to,actorId:actualActorId,internal:!clienteUtente};
     const commercial=await assertCommercialMessageSend(adminClient,commercialInput);
@@ -476,6 +486,16 @@ serveConMetriche("whatsapp-send", async (req) => {
     if (body.idempotency_key != null && (typeof body.idempotency_key !== "string" || !body.idempotency_key.trim() || body.idempotency_key.length > 200)) {
       return new Response(JSON.stringify({ error: "invalid_idempotency_key" }), { status: 400, headers: jsonHeaders });
     }
+    await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
+    if (body.idempotency_key?.startsWith("wa-care:")) {
+      const gate = await adminClient.rpc("wa_care_ready", {
+        p_company: companyId, p_line: body.wa_number_id, p_contact: body.contact_id,
+        p_message: body.idempotency_key.slice("wa-care:".length), p_phone: to, p_text: logContent,
+      });
+      if (gate.error || gate.data !== true) {
+        return new Response(JSON.stringify({success:false,code:"care_review_required"}), {status: gate.error ? 503 : 409,headers:jsonHeaders});
+      }
+    }
     operationDb = adminClient;
     operation = await claimWhatsAppOperation(adminClient, companyId, "send", commercialWhatsAppOperationKey(body.commercialQueueId,body.idempotency_key) ?? crypto.randomUUID(),
       canonicalJson({ payload, number: body.wa_number_id ?? null, phoneNumberId }),
@@ -502,6 +522,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     }
 
     await assertCommercialMessageSend(adminClient,commercialInput);
+    await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
     providerAttempted = true;
     const metaRes = await fetch(
       `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
@@ -519,7 +540,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     const metaResult = await metaRes.json();
     const outcome = metaSendOutcome(metaRes.status, metaResult);
     if (outcome.kind === "rejected") {
-      console.error("[whatsapp-send] Meta API error:",commercial.scope?{code:metaResult.error?.code}:metaResult);
+      console.error("[whatsapp-send] Meta API error:", metaRes.status, metaResult.error?.code);
       // Il messaggio non è partito: il credito torna indietro.
       await finishWhatsAppOperation(adminClient, operation, "rejected", { success: false, meta_error: commercial.scope?{code:metaResult.error?.code}:metaResult.error ?? null });
       return new Response(

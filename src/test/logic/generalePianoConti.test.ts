@@ -396,6 +396,16 @@ describe("tutto insieme", () => {
       .toEqual([["2026-10", 20_000], ["2027-05", 30_000], ["2027-08", 50_000]]);
   });
 
+  it("sospende i valori al m² su tutte le stime se manca una superficie", () => {
+    const unita = new Map(input.unita);
+    unita.delete("f2");
+    const p = calcolaPianoEconomico({ ...input, unita, scenario: { prezzoPct: 0, ritardoMesi: 1, costiPct: 10 } });
+    expect(p.mq).toBeNull();
+    expect(p.indicatori.stima.pareggioMq).toBeNull();
+    expect(p.indicatori.scenario?.costoMq).toBeNull();
+    expect(p.avvisi.join(" ")).toContain("Superfici mancanti per 1 unità su 2");
+  });
+
   it("stima, capitale, costi comuni, m² e avvisi", () => {
     const p = calcolaPianoEconomico(input);
     expect(p.oggi).toBe("2026-10");

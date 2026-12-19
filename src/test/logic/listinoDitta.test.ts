@@ -88,3 +88,17 @@ describe("voci proprie di una ditta", () => {
     expect(vociListinoPerDitta(voci, null).map((v) => v.id)).toEqual(["aziendale"]);
   });
 });
+
+import { variazioniListino } from "@/lib/subappaltatori/listinoDitta";
+it("simula aumenti, riduzioni e ricarico solo dove esiste un accordo",()=>{
+  const voci=[{id:"posa",nome:"Posa",tipo:"lavoro",costo:10},{id:"extra",nome:"Extra",tipo:"altro",costo:15}];
+  const prezzi=prezziPerVoce([p({costo:20})],"2026-12-15");
+  const calcola=(pct:string,tipo="",costo=false)=>variazioniListino(voci,prezzi,tipo,pct,costo).map(r=>r.nuovo);
+  expect(calcola("+5")).toEqual([21]);
+  expect(calcola("-10","lavoro")).toEqual([18]);
+  expect(calcola("12,5","",true)).toEqual([11.25]);
+  expect(calcola("10","altro")).toEqual([]);
+  expect(calcola("-100")).toEqual([]);
+  expect(calcola("abc")).toEqual([]);
+  expect(prezzi.get("posa")?.principale?.costo).toBe(20);
+});

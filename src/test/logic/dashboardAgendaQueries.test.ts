@@ -11,19 +11,24 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: s
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin, canViewTeamTasks: state.team, canViewAllTeamCalendar: state.teamCalendar, canViewPersone: state.people, canViewOrders: true, canViewScadenzario: true, canViewMarketingAppointments: true, isLoading: state.loading }) }));
 vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async () => [] as string[], excludeArchivedOrders: (query: unknown) => query }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
-  let range = [0, 249]; let isField = false; let userLeave = false;
+  let range = [0, 249]; let cursor = 0; let isField = false; let userLeave = false;
   const b: Record<string, unknown> = {};
   for (const method of ["select", "eq", "neq", "gte", "lte", "is", "not", "or", "order", "range", "in"]) b[method] = (...args: unknown[]) => {
+    if (method === "or" && table === "tasks" && String(args[0]).includes("id.gt.")) {
+      cursor = Number(String(args[0]).slice(-13,-1)) + 1;
+    }
     state.calls.push({ table, method, args }); if (method === "range") range = args as number[]; if (method === "in") isField = true; if (method === "eq" && table === "hr_richieste" && args[0] === "user_id") userLeave = true; return b;
   };
   b.then = (ok: (value: unknown) => unknown) => {
-    const rows = table === "hr_richieste" && state.profileLeaves ? userLeave ? state.userLeaves : state.profileLeaves : table === "order_campo_assignments" ? state.assignments : table === "orders" && state.ownOrders ? isField ? state.fieldOrders : state.ownOrders : Array.from({ length: state.count }, (_, i) => ({ id: `${table}-${i}` }));
-    return Promise.resolve({ data: rows.slice(range[0], range[1] + 1), error: table === "order_campo_assignments" && state.assignmentError ? { message: "Accessi non disponibili" } : null }).then(ok);
+    const rows = table === "hr_richieste" && state.profileLeaves ? userLeave ? state.userLeaves : state.profileLeaves : table === "order_campo_assignments" ? state.assignments : table === "orders" && state.ownOrders ? isField ? state.fieldOrders : state.ownOrders : Array.from({ length: state.count }, (_, i) => (table === "tasks" && state.calls.some(c => c.table === table && c.method === "select" && String(c.args[0]).includes("planned_start"))
+      ? { id: "00000000-0000-0000-0000-" + String(i).padStart(12,"0"), created_at: "2026-12-15T12:15:00.123456+00:00" }
+      : { id: `${table}-${i}` }));
+    return Promise.resolve({ data: rows.slice(cursor + range[0], cursor + range[1] + 1), error: table === "order_campo_assignments" && state.assignmentError ? { message: "Accessi non disponibili" } : null }).then(ok);
   };
   return b;
 } } }));
 import { QueryClient } from "@tanstack/react-query";
-import { useDashboardTasks } from "@/hooks/useDashboardTasks";
+import { dashboardTaskOptions, useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useDashboardAgenda } from "@/hooks/useDashboardAgenda";
 
 beforeEach(() => {
@@ -41,6 +46,7 @@ describe("Dashboard: agenda personale e team autorizzato", () => {
     const campi = state.calls.find(c => c.method === "select")?.args[0];
     expect(campi).toContain("order_id, stock_item_id");
     expect(campi).toContain("area_mia");
+    expect(campi).toContain("updated_at");
   });
   it.each(["admin", "team", "teamCalendar", "people"] as const)("il permesso %s non allarga le attività personali", async permission => {
     state[permission] = true; useDashboardTasks(); await state.options[0].queryFn();
@@ -70,7 +76,7 @@ describe("Dashboard: agenda personale e team autorizzato", () => {
     called("tasks", "neq", ["status", "completata"]);
     expect(state.calls.some(c => c.method === "eq" && c.args[0] === "assigned_to")).toBe(false);
     const campi = state.calls.find(c => c.method === "select")?.args[0];
-    expect(campi).toBe("id, title, status, priority, due_date, category, assigned_to, assignee:profiles!tasks_assigned_to_fkey(first_name, last_name)");
+    expect(campi).toBe("id, title, status, priority, due_date, category, assigned_to, estimated_hours, actual_hours, assignee:profiles!tasks_assigned_to_fkey(first_name, last_name)");
   });
   it.each(["company", "user", "loading"] as const)("non carica attività con %s mancante/non pronto", async condition => {
     if (condition === "loading") state.loading = true; else state[condition] = null;
@@ -119,5 +125,37 @@ describe("Dashboard: agenda personale e team autorizzato", () => {
   it("le fonti spente e le query senza utente rimangono disabilitate", () => {
     useDashboardAgenda("2026-10-14", "2026-10-14", new Set()); expect(state.options.slice(0, 3).every(o => !o.enabled)).toBe(true);
     state.options = []; state.user = null; useDashboardAgenda("2026-10-14", "2026-10-14", layers()); expect(state.options.every(o => !o.enabled)).toBe(true);
+  });
+});
+
+describe("Progetti e Pipeline", () => {
+  it("riusa un solo caricamento tra anteprima, apertura e cambio vista", async () => {
+    const client = new QueryClient();
+    state.team = true;
+    const options = dashboardTaskOptions("projects", "me", "company", true, false);
+    const prefetch = client.prefetchQuery(options);
+    useDashboardTasks("projects");
+    expect(state.options[0].queryKey).toEqual(options.queryKey);
+    const rows = await client.fetchQuery(options);
+    await prefetch;
+    expect(rows).toHaveLength(1101);
+    expect(await client.fetchQuery(options)).toBe(rows);
+    expect(state.calls.filter(c => c.method === "range").map(c => c.args))
+      .toEqual([[0,499],[0,499],[0,499]]);
+    expect(state.calls.filter(c => c.method === "or").map(c => c.args[0])).toEqual([499,999].map(i =>
+      `created_at.lt.2026-12-15T12:15:00.123456+00:00,and(created_at.eq.2026-12-15T12:15:00.123456+00:00,id.gt.00000000-0000-0000-0000-${String(i).padStart(12,"0")})`));
+    for (const [user, company] of [["me","other"],["other","company"]]) {
+      expect(client.getQueryData(dashboardTaskOptions("projects", user, company, true, false).queryKey)).toBeUndefined();
+    }
+    client.clear();
+  });
+
+  it("non anticipa i dati di squadra senza permessi confermati", async () => {
+    for (const options of [dashboardTaskOptions("projects","me","company",false,false),
+      dashboardTaskOptions("projects","me","company",true,true)]) {
+      expect(options.enabled).toBe(false);
+      await expect(options.queryFn()).rejects.toThrow();
+    }
+    expect(state.calls).toHaveLength(0);
   });
 });

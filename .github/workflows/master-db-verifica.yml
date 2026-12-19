@@ -12,7 +12,7 @@ permissions:
 jobs:
   invoice-cost-account:
     name: Invoice cost account / native PostgreSQL
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +39,7 @@ jobs:
           done
   database:
     name: Complete offline database and financial contracts
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

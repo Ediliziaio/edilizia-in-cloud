@@ -1,4 +1,5 @@
 import HeroRete from "@/components/landing/HeroRete";
+import { GooglePreferiti } from "@/components/blog/GooglePreferiti";
 import { getBlogProductPaths } from "@/lib/seo/blogProductPaths";
 import { BLOG_AUTHOR } from "@/data/blogAuthorProfile";
 import { buildBlogHowTo } from "@/lib/seo/blogHowTo";
@@ -452,6 +453,9 @@ export default function BlogPost() {
               </time>
             )}
           </div>
+          <div className="mt-6">
+            <GooglePreferiti />
+          </div>
         </div>
       </header>
 
@@ -538,7 +542,7 @@ export default function BlogPost() {
                         ? { box: "border-emerald-300 bg-emerald-50", title: "text-emerald-900", body: "text-emerald-800" }
                         : { box: "border-eic-orange/30 bg-eic-orange/5", title: "text-[#111111]", body: "text-gray-700" };
                   return (
-                    <aside key={i} className={`my-10 rounded-xl border-l-4 p-5 ${tone.box}`}>
+                    <aside key={i} id={section.heading ? slugifyHeading(section.heading) : undefined} className={`scroll-mt-32 my-10 rounded-xl border-l-4 p-5 ${tone.box}`}>
                       {section.heading && (
                         <p className={`mb-2 text-sm font-black uppercase tracking-wide ${tone.title}`}>
                           {section.heading}

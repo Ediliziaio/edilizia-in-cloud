@@ -1,0 +1,43 @@
+/* La larghezza utile dipende anche dalla barra laterale e dal pannello di commessa. */
+.documenti-cantiere {
+  container: documenti / inline-size;
+}
+.documenti-cantiere .etichetta-foto {
+  display: none;
+}
+@container documenti (width < 1000px) {
+  .documenti-cantiere > table,
+  .documenti-cantiere > table > :is(thead, tbody) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .documenti-cantiere > table > :is(thead, tbody) > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    padding: .625rem .875rem;
+    height: auto;
+  }
+  .documenti-cantiere > table > thead > tr > th {
+    padding: .125rem 0;
+    width: auto;
+  }
+  .documenti-cantiere > table > tbody > tr > td {
+    min-width: 0;
+    padding: 0;
+  }
+  .documenti-cantiere td[data-voce]:not([data-voce="azioni"]) {
+    flex-basis: 100%;
+  }
+  .documenti-cantiere td[data-voce="cantiere"] > :is(button, a) {
+    padding: .375rem 0;
+  }
+  .documenti-cantiere td[data-voce="azioni"] {
+    margin-left: auto;
+  }
+  .documenti-cantiere .etichetta-foto {
+    display: inline;
+  }
+}

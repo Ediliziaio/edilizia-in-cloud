@@ -1,14 +1,18 @@
 /**
  * useResolveLayoutLive — preview live in-memory durante l'editing.
  *
- * Chiama `get_metric` per ogni widget del layout fornito (tramite useQueries)
- * così la preview si aggiorna in tempo reale anche su dashboard NON salvate.
- * Per dashboard salvate si può continuare a usare `useResolveDashboard`
+ * Legge il valore di ogni widget con `get_metric`, così la preview si aggiorna in tempo
+ * reale anche su dashboard NON salvate. Per dashboard salvate c'è `useResolveDashboard`
  * (batch RPC `resolve_dashboard`), che è più efficiente.
+ *
+ * Le letture passano da `richiesteCondivise`: la chiave è la richiesta, non il widget.
+ * Dieci widget sulla stessa metrica, con lo stesso periodo, fanno UNA chiamata; e la stessa
+ * chiamata serve anche alla formula che usa quella metrica come operando.
  */
 
+import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { getMetric } from "./api";
+import { chiaveRichiesta, opzioniRichiesta, pianiDelLayout, richiesteDeiValori } from "./richiesteCondivise";
 import type {
   DashboardLayout,
   ResolvedWidget,
@@ -37,58 +41,17 @@ export function useResolveLayoutLive({
   enabled = true,
 }: Args): Result {
   const widgets = layout?.widgets ?? [];
-  const globalFilters = layout?.globalFilters ?? {};
 
-  const queries = widgets.map((w) => {
-    const cfg = w.config ?? {};
-    const isStatic = w.type === "text_markdown" || w.type === "divider";
-    const hasMetric = !isStatic && !!cfg.metric;
-    const filters: WidgetFilter = {
-      ...globalFilters,
-      ...(cfg.filter ?? {}),
-      ...(overrideFilters ?? {}),
-    };
-    return {
-      queryKey: [
-        "dashboard-builder",
-        "live-widget",
-        w.id,
-        cfg.metric ?? null,
-        cfg.aggregation ?? null,
-        cfg.breakdown ?? "none",
-        filters,
-      ] as const,
-      queryFn: async (): Promise<ResolvedWidget> => {
-        try {
-          const r = await getMetric({
-            metricId: cfg.metric as string,
-            filters,
-            aggregation: cfg.aggregation ?? null,
-            breakdown: cfg.breakdown,
-          });
-          return {
-            status: "ok",
-            value: r.value,
-            breakdown: r.breakdown,
-            meta: r.meta,
-          };
-        } catch (e) {
-          return {
-            status: "error",
-            error: (e as Error).message,
-            metric: cfg.metric,
-          };
-        }
-      },
-      enabled: enabled && hasMetric,
-      staleTime: 15_000,
-    };
-  });
+  const piani = useMemo(() => pianiDelLayout(layout, overrideFilters), [layout, overrideFilters]);
+  const richieste = useMemo(() => richiesteDeiValori(piani), [piani]);
 
-  const results = useQueries({ queries });
+  const results = useQueries({ queries: richieste.map((r) => opzioniRichiesta(r, enabled)) });
+
+  const perChiave = new Map(richieste.map((r, i) => [chiaveRichiesta(r), results[i]] as const));
+  const basePerWidget = new Map(piani.map((p) => [p.widget.id, p.base] as const));
 
   const map: Record<string, ResolvedWidget> = {};
-  widgets.forEach((w, i) => {
+  widgets.forEach((w) => {
     const cfg = w.config ?? {};
     const isStatic = w.type === "text_markdown" || w.type === "divider";
     if (isStatic) {
@@ -99,9 +62,12 @@ export function useResolveLayoutLive({
       map[w.id] = { status: "skipped", reason: "no_metric" };
       return;
     }
-    const q = results[i];
+    const base = basePerWidget.get(w.id);
+    const q = base ? perChiave.get(chiaveRichiesta(base)) : undefined;
     if (q?.data) {
-      map[w.id] = q.data;
+      map[w.id] = { status: "ok", value: q.data.value, breakdown: q.data.breakdown, meta: q.data.meta };
+    } else if (q?.error) {
+      map[w.id] = { status: "error", error: (q.error as Error).message, metric: cfg.metric };
     } else if (q?.isLoading) {
       map[w.id] = { status: "skipped", reason: "loading" };
     } else {

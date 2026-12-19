@@ -2,33 +2,49 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePeriodoDate, type PeriodoVendor } from "@/hooks/useVendorReport";
+import { giornoLocale } from "@/lib/kpi/definizioniComuni";
+import { conChiamateAlGiorno } from "@/lib/reporting/callCenterNumeri";
 
+/**
+ * Il giorno di calendario locale, non quello UTC: `toISOString()` portava il primo
+ * del mese (mezzanotte italiana) all'ultimo giorno del mese prima, e il periodo
+ * del report cominciava un giorno indietro.
+ */
 function fmtDate(d: Date) {
-  return d.toISOString().slice(0, 10);
+  return giornoLocale(d);
 }
 
+/**
+ * Una riga per operatore. I tassi e i tempi arrivano `null` dal database quando
+ * il divisore è zero (nessun lead lavorato, nessun appuntamento fissato…): vuol
+ * dire «nessun dato», e a schermo è «—», non 0.
+ */
 export interface CallCenterKPI {
   operatore_id: string;
   nome_operatore: string;
   email_operatore: string;
   lead_assegnati: number;
   lead_lavorati: number;
-  pct_lead_lavorati: number;
+  /** Lavorati ogni 100 lead assegnati. */
+  pct_lead_lavorati: number | null;
   lead_contattati: number;
-  tasso_contatto: number;
+  /** Contattati ogni 100 lead LAVORATI (non sui lead assegnati). */
+  tasso_contatto: number | null;
   tentativi_totali: number;
-  tentativi_per_contatto: number;
-  avg_speed_to_lead_min: number;
-  median_speed_to_lead_min: number;
-  pct_entro_5min: number;
-  pct_entro_1ora: number;
-  pct_oltre_24ore: number;
+  tentativi_per_contatto: number | null;
+  avg_speed_to_lead_min: number | null;
+  median_speed_to_lead_min: number | null;
+  pct_entro_5min: number | null;
+  pct_entro_1ora: number | null;
+  pct_oltre_24ore: number | null;
   appuntamenti_fissati: number;
-  tasso_app_su_contattati: number;
-  tasso_app_su_assegnati: number;
+  tasso_app_su_contattati: number | null;
+  /** Appuntamenti fissati ogni 100 lead assegnati: il tasso di fissaggio comune. */
+  tasso_app_su_assegnati: number | null;
   show_up_count: number;
-  tasso_show_up: number;
-  durata_media_min: number;
+  /** Presentati ogni 100 appuntamenti fissati. */
+  tasso_show_up: number | null;
+  durata_media_min: number | null;
   chiamate_per_giorno: number;
   giorni_lavorati: number;
 }
@@ -47,8 +63,10 @@ export interface TrendGiornaliero {
   nr_chiamate: number;
   nr_contatti: number;
   nr_appuntamenti: number;
-  tasso_contatto: number;
-  tasso_appuntamento: number;
+  /** Chiamate con risposta ogni 100 chiamate del giorno (sulle chiamate, non sui lead). */
+  tasso_contatto: number | null;
+  /** Appuntamenti creati nel giorno ogni 100 chiamate con risposta. */
+  tasso_appuntamento: number | null;
 }
 
 export interface FonteLeadPerf {
@@ -66,7 +84,7 @@ export function useCallCenterKPI(periodo: PeriodoVendor, operatoreId?: string) {
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["callcenter-kpi", companyId, periodo, operatoreId],
+    queryKey: ["callcenter-kpi", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_kpi_per_operatore" as any, {
         p_company_id: companyId,
@@ -75,7 +93,7 @@ export function useCallCenterKPI(periodo: PeriodoVendor, operatoreId?: string) {
         p_operatore_id: operatoreId ?? null,
       });
       if (error) throw error;
-      return (data ?? []) as CallCenterKPI[];
+      return conChiamateAlGiorno((data ?? []) as CallCenterKPI[], fmtDate(inizio), fmtDate(fine), giornoLocale());
     },
     enabled: !!companyId,
     staleTime: 3 * 60_000,
@@ -95,7 +113,7 @@ export function useCallCenterKPIRange(inizio: Date, fine: Date, enabled = true) 
         p_operatore_id: null,
       });
       if (error) throw error;
-      return (data ?? []) as CallCenterKPI[];
+      return conChiamateAlGiorno((data ?? []) as CallCenterKPI[], fmtDate(inizio), fmtDate(fine), giornoLocale());
     },
     enabled: !!companyId && enabled,
     staleTime: 3 * 60_000,
@@ -106,7 +124,7 @@ export function useSpeedToLeadDistribuzione(periodo: PeriodoVendor, operatoreId?
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["speed-distribuzione", companyId, periodo, operatoreId],
+    queryKey: ["speed-distribuzione", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_speed_to_lead_distribuzione" as any, {
         p_company_id: companyId,
@@ -126,7 +144,7 @@ export function useTrendGiornaliero(periodo: PeriodoVendor, operatoreId?: string
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["callcenter-trend-giornaliero", companyId, periodo, operatoreId],
+    queryKey: ["callcenter-trend-giornaliero", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_trend_giornaliero" as any, {
         p_company_id: companyId,
@@ -146,7 +164,7 @@ export function useFonteLeadPerformance(periodo: PeriodoVendor, enabled = true) 
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["fonte-lead-perf", companyId, periodo],
+    queryKey: ["fonte-lead-perf", companyId, periodo, fmtDate(inizio), fmtDate(fine)],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_fonte_lead_performance" as any, {
         p_company_id: companyId,
@@ -184,7 +202,7 @@ export function useCallCenterLeadHandling(periodo: PeriodoVendor, operatoreId?: 
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["callcenter-lead-handling", companyId, periodo, operatoreId],
+    queryKey: ["callcenter-lead-handling", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async (): Promise<LeadHandling | null> => {
       const { data, error } = await supabase.rpc("get_callcenter_lead_handling" as any, {
         p_company_id: companyId,

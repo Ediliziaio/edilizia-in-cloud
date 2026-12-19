@@ -1,6 +1,6 @@
 /** Stable identities. Labels are presentation only, never filter or storage keys. */
 export const CUSTOM_FIELD_OBJECTS = [
-  ["contact", "Contatto"], ["opportunity", "Opportunità"], ["appointment", "Appuntamento"],
+  ["contact", "Contatto"], ["customer", "Cliente e committente"], ["opportunity", "Opportunità"], ["appointment", "Appuntamento"],
   ["order", "Ordine"], ["invoice", "Fattura"], ["quote", "Preventivo"], ["ticket", "Ticket"],
   ["task", "Task"], ["employee", "Dipendente"], ["candidato", "Candidato (Selezione)"],
   ["colloquio", "Colloquio Candidato"], ["warehouse", "Magazzino"], ["user", "Utente"],
@@ -20,7 +20,7 @@ export const CUSTOM_FIELD_OBJECTS = [
 export const OBJECT_NAME_MAP: Record<string, string> = Object.fromEntries(CUSTOM_FIELD_OBJECTS);
 export const GROUP_OPTIONS = [{ value: "all", label: "Tutto" }, ...CUSTOM_FIELD_OBJECTS.map(([value, label]) => ({ value, label }))];
 export const RENDERED_OBJECT_TYPES = new Set<string>([
-  "contact", "opportunity", "appointment", "task", "employee", "warehouse",
+  "customer", "contact", "opportunity", "appointment", "task", "employee", "warehouse",
   "ordini_variazione", "giornale_lavori", "duvri_document", "quote", "order",
 ]);
 export const isObjectRendered = (type: string) => RENDERED_OBJECT_TYPES.has(type);
@@ -29,7 +29,7 @@ export function customFieldCapabilities(type: string) {
   return {
     editor: type === "quote" ? "Testata interna dei preventivi salvati: classico e moduli nativi" : isObjectRendered(type) ? "Scheda del record" : "Da collegare alla scheda nativa",
     email: type === "contact" ? "Variabile contatto tramite ID stabile" : "Non disponibile automaticamente nei testi",
-    automation: isObjectRendered(type) && type !== "quote" ? "Filtri per ID del campo nel contesto previsto dal flusso" : "Richiede un adattatore del contesto",
+    automation: isObjectRendered(type) && type !== "customer" && type !== "quote" ? "Filtri per ID del campo nel contesto previsto dal flusso" : "Richiede un adattatore del contesto",
     pdf: "Solo con mappatura esplicita nel modello: non viene stampato automaticamente",
     ai: "Nessuna lettura automatica: serve un contesto autorizzato e confermato",
   };

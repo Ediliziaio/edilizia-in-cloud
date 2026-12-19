@@ -5,6 +5,8 @@ export interface NumeriCommittente {
   rendicontato: number;
   da_rendicontare: number;
   da_fatturare: number;
+  sal_fatturati?: number | null;
+  incassato?: number | null;
   ritenute: number;
   /** null = chi guarda non può leggere le fatture. */
   da_incassare: number | null;

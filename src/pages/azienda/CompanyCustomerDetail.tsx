@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { useMemo, lazy, Suspense } from "react";
 import { PlanimetrieAssociate } from "@/components/planimetrie/PlanimetrieAssociate";
@@ -118,7 +119,7 @@ export default function CompanyCustomerDetail() {
   const tr = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, role, viewAsUserId } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   // 2026-05-26: compose email dialog integrato (richiesta utente "vorrei che
@@ -152,7 +153,7 @@ export default function CompanyCustomerDetail() {
 
   // ── Core customer data ──────────────────────────────────────────────────────
   const { data: customer, isLoading, isError: customerError, refetch: refetchCustomer } = useQuery({
-    queryKey: ["company-customer-detail", id, effectiveCompany?.id],
+    queryKey: ["company-customer-detail", id, effectiveCompany?.id, user?.id, role, viewAsUserId],
     queryFn: async () => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
       const query = supabase
@@ -175,7 +176,7 @@ export default function CompanyCustomerDetail() {
   // ripreparava le regole di accesso, oltre 200 ms a tabella. La funzione
   // scheda_cliente le legge con i permessi di chi guarda e prepara una volta.
   const { data: scheda, error: schedaError, isLoading: schedaLoading, refetch: refetchScheda } = useQuery({
-    queryKey: ["scheda-cliente", id, effectiveCompany?.id],
+    queryKey: ["scheda-cliente", id, effectiveCompany?.id, user?.id, role, viewAsUserId],
     enabled: !!id && !!effectiveCompany?.id && !!customer,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -203,7 +204,7 @@ export default function CompanyCustomerDetail() {
     invii: inviiEmailScheda,
     chiamate: chiamateScheda,
   } = useComunicazioniScheda(id, effectiveCompany?.id, customer?.email, customer?.marketing_contact_id);
-  const { data: linkedContact } = useContattoCollegato(customer?.marketing_contact_id);
+  const { data: linkedContact, isError: erroreCRM, refetch: riprovaCRM } = useContattoCollegato(customer?.marketing_contact_id);
 
   // Il tipo fiscale vero (Privato, Azienda, PA, Estero) e, per un ente, i suoi uffici:
   // la testata e i riferimenti d'appalto lo leggono da qui, non da profiles.is_business.
@@ -636,8 +637,8 @@ export default function CompanyCustomerDetail() {
       <PlanimetrieAssociate companyId={effectiveCompany?.id} tipo="cliente" schedaId={customer.id} nascondiSeVuoto />
       <div className="flex flex-col lg:flex-row gap-3 lg:gap-4 lg:h-[calc(100dvh-14rem)]">
         {/* ─── LEFT 280px (su mobile va dopo center → order-2) ─── */}
-        <ColonnaAnagrafica chiusa={anagraficaChiusa} onApri={() => setAnagraficaChiusa(false)}>
-          <CustomerProfileCard
+        <ColonnaAnagrafica chiusa={anagraficaChiusa} cediSpazio={!!rightTab} onApri={() => { setAnagraficaChiusa(false); if (window.innerWidth < 1536) setRightTab(null); }}>
+          <CustomerProfileCard riprovaCRM={erroreCRM ? () => void riprovaCRM() : undefined}
             customer={customer}
             linkedContact={linkedContact}
             onSaved={() => refetchCustomer()}
@@ -778,7 +779,8 @@ export default function CompanyCustomerDetail() {
             defaultProvince={customer.site_province || customer.province || null}
             onSaved={() => {
               setAppointmentDialogOpen(false);
-              queryClient.invalidateQueries({ queryKey: ["scheda-cliente", id, effectiveCompany?.id] });
+              queryClient.invalidateQueries({ queryKey: ["scheda-cliente", id, effectiveCompany?.id, user?.id, role, viewAsUserId] });
+              commessaModificata(queryClient, effectiveCompany?.id);
               queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
             }}
           />

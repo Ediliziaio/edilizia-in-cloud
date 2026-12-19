@@ -33,6 +33,12 @@ BEGIN
  r=public.variation_workflow_commit('approve_offline',actor,oid,vid,0,jsonb_build_object('evidence_id',evid,'signer_name','TEST CUSTOMER','signed_on',(now() AT TIME ZONE 'Europe/Rome')::date,'confirmed',true));
  IF r->'variation'->>'status'<>'approvato' OR r->'variation'->>'approval_channel'<>'offline' OR r->'variation'->>'firmato_il' IS NOT NULL THEN RAISE EXCEPTION 'Bad offline approval'; END IF;
  PERFORM public.variation_workflow_commit('approve_offline',actor,oid,vid,0,jsonb_build_object('evidence_id',evid,'signer_name','TEST CUSTOMER','signed_on',(now() AT TIME ZONE 'Europe/Rome')::date,'confirmed',true));
+ IF (SELECT count(*) FROM public.order_work_phase_voci WHERE order_id=oid AND origine='variante' AND origine_codice=vid::text)<>1 THEN
+   RAISE EXCEPTION 'Approved lump sum should produce exactly one work item';
+ END IF;
+ IF (private.commercial_storage_path_sources('order-variation-documents',path)#>>'{0,source_type}') IS DISTINCT FROM 'orders'
+    OR (private.commercial_storage_path_sources('order-attachments',path)#>>'{0,source_type}') IS DISTINCT FROM 'order_items'
+ THEN RAISE EXCEPTION 'Variation and item storage paths must resolve to different parents'; END IF;
  IF (SELECT total_amount FROM public.orders WHERE id=oid) IS DISTINCT FROM before_net THEN RAISE EXCEPTION 'Base contract double increased'; END IF;
  IF public.odv_view_by_token(tok)->>'valid'<>'false' THEN RAISE EXCEPTION 'Offline approval keeps token active'; END IF;
  IF has_function_privilege('anon','public.odv_sign_with_token(text,text,text)','execute') OR has_function_privilege('authenticated','public.variation_workflow_commit(text,uuid,uuid,uuid,integer,jsonb)','execute') THEN RAISE EXCEPTION 'Public mutation bypass'; END IF;

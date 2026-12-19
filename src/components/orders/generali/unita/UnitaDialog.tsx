@@ -13,7 +13,7 @@ import { DatiUnita } from "@/components/orders/generali/unita/DatiUnita";
 import { MargineUnita } from "@/components/orders/generali/unita/MargineUnita";
 import { PagamentiUnita } from "@/components/orders/generali/unita/PagamentiUnita";
 import { VariantiUnita } from "@/components/orders/generali/varianti/VariantiUnita";
-import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
+import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
 import { MaterialeUnita } from "@/components/orders/generali/vendita/MaterialeUnita";
 import { SchedaVendita } from "@/components/orders/generali/vendita/SchedaVendita";
 import { NOMI_STATO, etichettaPiano, prezzoConVarianti, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
@@ -22,7 +22,11 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./unita-dialog.css";
 
+import type { RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
+
 interface Props {
+  stima?: RigaEconomica;
+  provvisoria?: boolean;
   generaleId: string;
   /** Il nome dell'operazione, per la scheda vendita. */
   operazione: string;
@@ -33,6 +37,8 @@ interface Props {
   gestisci: boolean;
   telefono: boolean;
   linkCantiere?: string;
+  /** La scheda con cui si apre (di serie «vendita»; dagli incassi «pagamenti»). */
+  schedaIniziale?: string;
   onChiudi: () => void;
   onDividi: (orderId: string) => void;
 }
@@ -53,10 +59,10 @@ export function UnitaDialog({ unita, onChiudi, ...props }: Props) {
   </Dialog>;
 }
 
-function Contenuto({ generaleId, operazione, u, elenco, conti, gestisci, telefono, linkCantiere, onDividi }: Omit<Props, "unita" | "onChiudi"> & { u: UnitaGenerale }) {
+function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, conti, gestisci, telefono, linkCantiere, onDividi, schedaIniziale = "vendita" }: Omit<Props, "unita" | "onChiudi"> & { u: UnitaGenerale }) {
   const t = useT();
   const corpo = useRef<HTMLDivElement>(null);
-  const [scheda, setScheda] = useState("vendita");
+  const [scheda, setScheda] = useState(schedaIniziale);
   const cambiaScheda = (id: string) => {
     setScheda(id);
     if (corpo.current) corpo.current.scrollTop = 0;
@@ -93,7 +99,7 @@ function Contenuto({ generaleId, operazione, u, elenco, conti, gestisci, telefon
       <VariantiUnita generaleId={generaleId} unita={u} elenco={elenco} gestisci={gestisci} /> },
     { id: "dati", nome: "Dati", icona: ClipboardList, contenuto: gestisci &&
       <DatiUnita generaleId={generaleId} unita={u} vedeImporti={permessi.importi} /> },
-    { id: "margine", nome: "Margine", icona: TrendingUp, contenuto: conMargine && <MargineUnita unita={u} conti={conti} /> },
+    { id: "margine", nome: "Margine", icona: TrendingUp, contenuto: conMargine && <MargineUnita stima={stima} provvisoria={provvisoria} unita={u} conti={conti} /> },
   ].filter(s => s.contenuto);
   const schedaAttiva = schede.some(s => s.id === scheda) ? scheda : "vendita";
 
@@ -135,10 +141,11 @@ function IntestazioneUnita({ u, vedeImporti }: { u: UnitaGenerale; vedeImporti: 
   const posizione = [u.edificio, u.piano ? etichettaPiano(u.piano) : null, u.mq !== null ? `${formattaNumero(u.mq)} m²` : null,
     u.millesimi !== null ? `${formattaNumero(u.millesimi)} ‰` : null].filter(Boolean).join(" · ");
   const libera = u.stato === "libera";
+  const soloListino = u.rogito === null && u.trattato === null;
   const prezzo = prezzoConVarianti(u);
   const pag = pagamentiUnita(u);
   const cifre = [
-    { titolo: u.variantiAccettate ? "Prezzo con varianti" : libera ? "Listino" : u.stato === "rogitata" ? "Prezzo di rogito" : "Prezzo trattato", valore: prezzo },
+    { titolo: u.variantiAccettate ? "Prezzo con varianti" : libera || soloListino ? "Listino" : u.stato === "rogitata" ? "Prezzo di rogito" : "Prezzo trattato", valore: prezzo },
     ...(!libera ? [{ titolo: "Pagato", valore: pag.pagato }, { titolo: "Da incassare", valore: pag.residuo }] : []),
   ].filter(c => c.valore !== null);
   return <DialogHeader className="unita-dettaglio-testata flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 space-y-0 bg-muted/20 px-4 py-4 pr-12 sm:px-6 sm:py-5 sm:pr-14">

@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -73,8 +74,8 @@ function validateAutomationForPublish(nodes: AutomationNodeRow[] | null | undefi
 
   // Senza trigger il flusso è "ricevente": si pubblica se ha almeno uno step
   // (ci si entra dall'azione "Passa a un'altra automazione").
-  if (!hasTrigger && !hasPublishableStep) errors.push("Aggiungi un trigger o almeno un'azione: il flusso è vuoto.");
-  if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo il trigger.");
+  if (!hasTrigger && !hasPublishableStep) errors.push("Il flusso è vuoto: scegli da cosa parte e aggiungi almeno un'azione.");
+  if (hasTrigger && !hasPublishableStep) errors.push("Aggiungi almeno un'azione dopo la partenza.");
 
   const incompleteAction = rows.find(n => {
     if (n.node_type !== "action") return false;
@@ -103,7 +104,7 @@ function nomeTrigger(nodo: AutomationNodeRow): string {
   const nome = nodo.label
     ?? (typeof nodo.config_json?.label === "string" ? nodo.config_json.label : null)
     ?? (id ? TRIGGER_MAP[id]?.label : null);
-  return nome?.trim() || "Trigger";
+  return nome?.trim() || "Partenza";
 }
 
 // Cosa fa un'azione, in una parola: [una, più di una]. Le altre azioni prendono
@@ -243,7 +244,8 @@ const STATUS_CHIPS: { key: StatusChip; label: string; icon: ReactNode; colorClas
 const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   draft: { label: "Bozza", className: "bg-muted text-muted-foreground border-border" },
   published: { label: "Pubblicata", className: "bg-green-100 text-green-700 border-green-200 hover:bg-green-100" },
-  archived: { label: "Archiviata", className: "border text-muted-foreground" },
+  // Its own background: without it the Badge kept the primary blue with grey text (unreadable).
+  archived: { label: "Archiviata", className: "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700" },
 };
 
 interface Props {
@@ -478,7 +480,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       toast({ title: t("Spostata nel cestino"), description: t("La ritrovi in Cestino: da lì si ripristina con un clic.") });
       setDeleteId(null);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   const deleteFolderMutation = useMutation({
@@ -502,7 +504,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       toast({ title: t("Cartella eliminata") });
       setDeleteFolderId(null);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   const duplicateMutation = useMutation({
@@ -564,7 +566,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       invalidateAutomationData();
       toast({ title: t("Automazione duplicata") });
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   useEffect(() => {
@@ -615,7 +617,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       }
     },
     onSuccess: () => invalidateAutomationData(),
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   const bulkDeleteMutation = useMutation({
@@ -639,7 +641,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       setSelectedIds(new Set());
       setBulkDeleteOpen(false);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   // Folder lookup map
@@ -777,7 +779,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
 
   const hasContent = (allFolders && allFolders.length > 0) || (allFlows && allFlows.length > 0);
   const inErrore = flowsError || foldersError;
-  const messaggioErrore = (flowsQueryError as Error | null)?.message || (foldersQueryError as Error | null)?.message || t("Impossibile caricare le automazioni.");
+  const erroreElenco = (flowsQueryError as Error | null)?.message || (foldersQueryError as Error | null)?.message || t("Impossibile caricare le automazioni.");
   const inAggiornamento = flowsFetching || foldersFetching;
   const riprova = () => {
     void refetchFlows();
@@ -806,7 +808,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-destructive" />
         <h3 className="font-semibold">{t("Automazioni non caricate")}</h3>
         <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
-          {messaggioErrore}
+          {erroreElenco}
         </p>
         <Button
           variant="outline"
@@ -1008,7 +1010,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       {inErrore && (
         <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{t("Elenco non aggiornato: {errore}", { errore: messaggioErrore })}</span>
+          <span className="min-w-0 flex-1 truncate">{t("Elenco non aggiornato: {errore}", { errore: erroreElenco })}</span>
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" disabled={inAggiornamento} onClick={riprova}>
             <RefreshCw className={cn("mr-1 h-3 w-3", inAggiornamento && "animate-spin")} />
             {t("Riprova")}

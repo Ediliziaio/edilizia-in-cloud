@@ -14,12 +14,11 @@
 
 import { getPlatformSetting, leggiImpostazionePiattaforma } from "../_shared/getPlatformSetting.ts";
 import { chiamataInternaValida } from "../_shared/chiamataInterna.ts";
+import { leggiFirmaElastic } from "../_shared/firmaElastic.ts";
 import { pianoDnsMittente, type RecordDns } from "../_shared/dnsMittente.ts";
 
 const MARKETING_DOMAIN = "mkt.ediliziaincloud.com";
 const CF_ZONE_NAME = "ediliziaincloud.com";
-const ELASTIC_DKIM_PUBLIC_KEY =
-  "k=rsa;t=s;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCbmGbQMzYeMvxwtNQoXN0waGYaciuKx8mtMh5czguT4EZlJXuCt6V+l56mmt3t68FEX5JJ0q4ijG71BGoFRkl87uJi7LrQt1ZZmZCvrEII0YO4mp8sDLXC8g1aUAoi8TJgxq2MJqCaMyj5kAm3Fdy2tzftPCV/lbdiJqmBnWKjtwIDAQAB";
 const ELASTIC_SPF_VALUE = "v=spf1 a mx include:_spf.elasticemail.com ~all";
 
 interface CfRecord {
@@ -64,6 +63,10 @@ async function ensureCfRecord(
   if (match) return "already_present";
   if (existing.length > 0 && record.type === "CNAME") {
     return "conflict_existing_cname"; // non sovrascriviamo CNAME altrui
+  }
+  // Due firme diverse sullo stesso nome le invalidano entrambe: si segnala e basta.
+  if (existing.length > 0 && record.name.includes("._domainkey.")) {
+    return "conflict_existing_dkim";
   }
   await cfApi(token, `/zones/${zoneId}/dns_records`, {
     method: "POST",
@@ -254,6 +257,10 @@ Deno.serve(async (req) => {
         }, 500);
       }
 
+      // La firma è diversa per ogni dominio: la dice il provider.
+      const firma = await leggiFirmaElastic(eeKey, MARKETING_DOMAIN);
+      if (!firma) return json({ error: "Firma DKIM del dominio non letta da Elastic Email: riprova" }, 502);
+
       // 2. Cloudflare: zona + record
       const zones = await cfApi(cfToken, `/zones?name=${CF_ZONE_NAME}`);
       const zone = (zones.result as Array<Record<string, unknown>>)?.[0];
@@ -264,8 +271,8 @@ Deno.serve(async (req) => {
         { type: "TXT", name: MARKETING_DOMAIN, content: ELASTIC_SPF_VALUE },
         {
           type: "TXT",
-          name: `api._domainkey.${MARKETING_DOMAIN}`,
-          content: ELASTIC_DKIM_PUBLIC_KEY,
+          name: firma.host,
+          content: firma.value,
         },
         {
           type: "CNAME",

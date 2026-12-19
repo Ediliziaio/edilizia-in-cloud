@@ -1,3 +1,4 @@
+import { normalizzaSede } from "../../../../../supabase/functions/_shared/sedeFiscale";
 import { normalizzaCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { useCallback, useReducer, useEffect, useRef, useState } from "react";
 import type {
@@ -13,7 +14,7 @@ import { ConflittoDocumento, eConflittoDocumento } from "@/lib/fatturazione/salv
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
-import { primaScadenzaPiano } from "@/lib/fatturazione/scadenzeFattura";
+import { primaScadenzaPiano, riallineaScadenzeAlTotale } from "@/lib/fatturazione/scadenzeFattura";
 import type { UfficioPaFattura } from "@/types/fatturazione";
 import {
   allineaRighe, cigValido, colonneCompatibili, cupValido, normalizzaRiferimenti, proponiDallaCommessa,
@@ -164,7 +165,7 @@ export function buildSavePayload(state: EditorState) {
   const campi = pickTracked(state);
   // Il cliente rimosso va scritto come oggetto vuoto: la colonna è NOT NULL
   // e il valore undefined verrebbe omesso dall'update, lasciando il vecchio cliente.
-  campi.cliente_snapshot = state.cliente_snapshot ?? {};
+  campi.cliente_snapshot = state.stato === "bozza" ? normalizzaSede(state.cliente_snapshot ?? {}) : state.cliente_snapshot ?? {};
   for (const k of VUOTO_E_NULL) {
     const v = campi[k];
     if (v === "" || v === undefined || (typeof v === "number" && Number.isNaN(v))) campi[k] = null;
@@ -220,9 +221,20 @@ function recalculate(state: EditorState): EditorState {
     splitPayment: splitPayment,
   });
 
+  // Le scadenze erano scelte su un totale che può essere cambiato dopo (un articolo
+  // aggiunto o modificato dopo aver premuto un preset, o scelto prima che ci fosse un
+  // totale): si riallineano da sole, a meno che l'utente non le abbia già scostate a mano.
+  const scadenze_pagamento = riallineaScadenzeAlTotale(
+    state.scadenze_pagamento ?? [],
+    state.totale_da_pagare ?? 0,
+    totali.totale_da_pagare,
+  );
+
   return {
     ...state,
     righe,
+    scadenze_pagamento,
+    data_scadenza: scadenze_pagamento.length ? primaScadenzaPiano(scadenze_pagamento) : state.data_scadenza,
     subtotale: totali.subtotale,
     sconto_globale_valore: totali.scontoGlobaleValore,
     imponibile_totale: totali.imponibile_totale,
@@ -337,7 +349,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
       // Un documento emesso conserva i valori salvati. Aprire il calendario
       // non deve ricalcolare importi storici o cambiare i campi fiscali.
       return action.payload.stato === "bozza"
-        ? recalculate({ ...action.payload, _initialized: true })
+        ? recalculate({ ...action.payload, cliente_snapshot: action.payload.cliente_snapshot ? normalizzaSede(action.payload.cliente_snapshot) : action.payload.cliente_snapshot, _initialized: true })
         : { ...action.payload, _initialized: true };
     case "VERSIONE_SALVATA":
       return { ...state, version: action.version };
@@ -455,7 +467,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
 
     case "SET_METODO_PAGAMENTO": {
       const precedente = state.metodo_pagamento_codice ?? "MP05";
-      if (precedente === action.metodo) return state;
+      if (state.metodo_pagamento_codice === action.metodo) return state;
       const addebito = eAddebitoSulCliente(action.metodo);
       return recalculate({
         ...state,
@@ -464,7 +476,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
         _precompilaCoordinateAddebito: addebito && (state._precompilaCoordinateAddebito || !eAddebitoSulCliente(precedente)),
         scadenze_pagamento: state.scadenze_pagamento?.map((rata) =>
           !rata.metodo_pagamento || rata.metodo_pagamento === precedente
-            ? { ...rata, metodo_pagamento: action.metodo }
+            ? { ...rata, metodo_pagamento: action.metodo, iban: undefined, istituto_finanziario: undefined }
             : rata),
       });
     }
@@ -536,7 +548,9 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
     if (azione.type === "INIT") {
       annullaAutosave();
       versioneRef.current = azione.payload.version;
+      // Il confronto deve partire dai valori letti, prima della normalizzazione in bozza.
       persistitoRef.current = buildSavePayload(azione.payload);
+      if (azione.payload.cliente_snapshot) persistitoRef.current.cliente_snapshot = azione.payload.cliente_snapshot;
       originaleRef.current = azione.payload;
       conflittoRef.current = false;
       setConflitto(false);

@@ -1,3 +1,4 @@
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TemplateSectionNavigation } from "@/components/preventivi/TemplateSectionNavigation";
 import { edileSectionExcluded } from "@/components/preventivi/templateNavigationState";
@@ -468,7 +469,7 @@ export function TermoidraulicoTemplateEditor({ embedded = false, localModule }: 
       } else await upsert.mutateAsync(patch);
       setDirty(false);
       toast.success(localModule ? t("Modello salvato") : t("Template salvato"), {
-        description: localModule ? t("Salvato per l'azienda: lo usano i nuovi preventivi con questo intervento.") : t("Verrà applicato ai nuovi preventivi termoidraulico."),
+        description: localModule ? (import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" ? t("Salvato nella copia locale di prova.") : t("Salvato per l'azienda: lo usano i nuovi preventivi con questo intervento.")) : t("Verrà applicato ai nuovi preventivi termoidraulico."),
       });
     } catch (e) {
       toast.error(t("Salvataggio non riuscito"), {
@@ -719,7 +720,10 @@ export function TermoidraulicoTemplateEditor({ embedded = false, localModule }: 
         </div>
       </div>
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":termoidraulico:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         {/* ── SIDEBAR ──────────────────────────────────────────────── */}
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>

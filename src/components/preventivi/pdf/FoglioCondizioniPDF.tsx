@@ -22,10 +22,12 @@ const A4_LARGHEZZA = 595.28;
  * Il piè di pagina di ogni documento: i dati societari centrati, in alto, e sotto il numero di pagina
  * (Florin, 09/11/2026). `fixed`: su ogni foglio.
  */
-export function PieSocietario({ righe, font: fontBase = "Helvetica", margine = MARGINE, colore: coloreBase = GRIGIO, companyId }: {
+export function PieSocietario({ righe, font: fontBase = "Helvetica", margine = MARGINE, colore: coloreBase = GRIGIO, companyId, numerazione = true }: {
   righe: string[]; font?: string; margine?: number; colore?: string;
   /** L'azienda del documento: carattere e colore propri, se ne ha (personalizzazioneDocumenti). */
   companyId?: string | null;
+  /** «Pag. n / m» sotto il piè. I Modelli PDF la possono spegnere; di serie c'è. */
+  numerazione?: boolean;
 }) {
   const veste = personalizzazioneDocumento(companyId);
   const font = veste.piedeFont ? fontPiedeRegistrato(veste.piedeFont) : fontBase;
@@ -44,8 +46,10 @@ export function PieSocietario({ righe, font: fontBase = "Helvetica", margine = M
             </Text>
           ))}
         </View>
-        <Text fixed style={{ position: "absolute", top: A4_ALTEZZA - misure.cimaPaginaDalFondo, left: margine, right: margine, fontFamily: font, fontSize: misure.corpoPagina, color: colore, textAlign: "center" }}
-          render={({ pageNumber, totalPages }) => `Pag. ${pageNumber} / ${totalPages}`} />
+        {numerazione ? (
+          <Text fixed style={{ position: "absolute", top: A4_ALTEZZA - misure.cimaPaginaDalFondo, left: margine, right: margine, fontFamily: font, fontSize: misure.corpoPagina, color: colore, textAlign: "center" }}
+            render={({ pageNumber, totalPages }) => `Pag. ${pageNumber} / ${totalPages}`} />
+        ) : null}
       </>
     );
   }
@@ -58,8 +62,10 @@ export function PieSocietario({ righe, font: fontBase = "Helvetica", margine = M
       <View fixed style={{ position: "absolute", top: cimaDati, height: altezzaDati, left: margine, right: margine, borderTopWidth: 0.5, borderTopColor: "#D1D5DB", paddingTop: 5 }}>
         {righe.map((r, i) => <Text key={i} style={{ fontFamily: font, fontSize: 7, color: colore, lineHeight: 1.35, textAlign: "center" }}>{r}</Text>)}
       </View>
-      <Text fixed style={{ position: "absolute", top: A4_ALTEZZA - 29, left: margine, right: margine, fontFamily: font, fontSize: 7, color: colore, textAlign: "center" }}
-        render={({ pageNumber, totalPages }) => `Pag. ${pageNumber} / ${totalPages}`} />
+      {numerazione ? (
+        <Text fixed style={{ position: "absolute", top: A4_ALTEZZA - 29, left: margine, right: margine, fontFamily: font, fontSize: 7, color: colore, textAlign: "center" }}
+          render={({ pageNumber, totalPages }) => `Pag. ${pageNumber} / ${totalPages}`} />
+      ) : null}
     </>
   );
 }

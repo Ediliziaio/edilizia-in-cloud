@@ -69,7 +69,7 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
   // Suppliers: lookup table semi-statica → cache 10min, fetch solo a dialog
   // aperto. Prima un'effect mutavo setState anche dopo unmount (no cleanup)
   // e potevo overflow di righe (no .limit()).
-  const { data: suppliers = [] } = useQuery<SupplierOption[]>({
+  const { data: suppliers = [], isError: erroreFornitori } = useQuery<SupplierOption[]>({
     queryKey: ["scadenza-suppliers", companyId],
     enabled: open && !!companyId,
     staleTime: 10 * 60 * 1000,
@@ -88,7 +88,7 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
 
   // Orders: gli ultimi 50 sono già un buon default per combobox; user può
   // sempre cercare via search input del Command. Cache 2min (dati piu' volatili).
-  const { data: orders = [] } = useQuery<OrderOption[]>({
+  const { data: orders = [], isError: erroreOrdini } = useQuery<OrderOption[]>({
     queryKey: ["scadenza-orders", companyId],
     enabled: open && !!companyId,
     staleTime: 2 * 60 * 1000,
@@ -105,7 +105,11 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
     },
   });
 
-  const isValid = description.trim() && Number(amount) > 0 && dueDate;
+  const importoValido = /^(?:\d+|\d*\.\d{1,2})$/.test(amount)
+    && Number(amount) > 0 && Number.isSafeInteger(Math.round(Number(amount) * 100));
+  const preavviso = alertDays === "" ? 7 : Number(alertDays);
+  const preavvisoValido = Number.isInteger(preavviso) && preavviso >= 0 && preavviso <= 90;
+  const isValid = companyId && description.trim() && importoValido && dueDate && preavvisoValido;
   const showSupplier = tipo === "pagamento_fornitore";
   const showOrder = tipo === "incasso_cliente";
 
@@ -118,7 +122,6 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
         <DialogHeader>
           <DialogTitle>{t("Nuova Scadenza")}</DialogTitle>
         </DialogHeader>
-        {/* Mobile: via metodo, preavviso e note (restano i valori predefiniti). */}
         <div className="space-y-4 max-sm:space-y-3">
           <div className="space-y-2">
             <Label htmlFor="nuova-scadenza-tipo">{t("Tipo")}</Label>
@@ -165,6 +168,10 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
             </div>
           )}
 
+          {((showSupplier && erroreFornitori) || (showOrder && erroreOrdini)) && (
+            <p role="alert">{t("Elenco non disponibile. Riprova prima di collegare la scadenza.")}</p>
+          )}
+
           {/* Order combobox */}
           {showOrder && (
             <div className="space-y-2">
@@ -205,7 +212,8 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="nuova-scadenza-importo">{t("Importo (€)")}</Label>
-              <Input id="nuova-scadenza-importo" type="number" inputMode="decimal" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input id="nuova-scadenza-importo" aria-invalid={amount !== "" && !importoValido} aria-describedby={amount !== "" && !importoValido ? "errore-importo" : undefined} type="number" inputMode="decimal" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              {amount !== "" && !importoValido && <p id="errore-importo" role="alert">{t("Inserisci un importo positivo con al massimo due decimali.")}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="nuova-scadenza-data">{t("Scadenza")}</Label>
@@ -213,7 +221,7 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 max-sm:hidden">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="nuova-scadenza-metodo">{t("Metodo pagamento")}</Label>
               <Select value={method} onValueChange={setMethod}>
@@ -230,11 +238,12 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="nuova-scadenza-preavviso">{t("Alert (giorni prima)")}</Label>
-              <Input id="nuova-scadenza-preavviso" type="number" min="0" max="90" value={alertDays} onChange={(e) => setAlertDays(e.target.value)} />
+              <Input id="nuova-scadenza-preavviso" aria-invalid={!preavvisoValido} aria-describedby={!preavvisoValido ? "errore-preavviso" : undefined} type="number" min="0" max="90" value={alertDays} onChange={(e) => setAlertDays(e.target.value)} />
+              {!preavvisoValido && <p id="errore-preavviso" role="alert">{t("Inserisci un numero intero da 0 a 90.")}</p>}
             </div>
           </div>
 
-          <div className="space-y-2 max-sm:hidden">
+          <div className="space-y-2">
             <Label htmlFor="nuova-scadenza-note">{t("Note (opzionale)")}</Label>
             <Textarea id="nuova-scadenza-note" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
           </div>
@@ -251,9 +260,9 @@ function ModuloScadenza({ open, onOpenChange, onConfirm, isPending }: Props) {
               due_date: dueDate,
               notes: notes || undefined,
               payment_method: method,
-              alert_days_before: Number(alertDays) || 7,
-              supplier_id: supplierId || null,
-              order_id: orderId || null,
+              alert_days_before: preavviso,
+              supplier_id: showSupplier && supplierId || null,
+              order_id: showOrder && orderId || null,
             })}
           >
             {isPending ? t("Salvataggio...") : t("Crea Scadenza")}

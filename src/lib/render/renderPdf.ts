@@ -20,6 +20,8 @@ export interface DownloadRenderPdfArgs {
   metadata?: RenderPdfMetadataItem[];
   companyLogoUrl?: string | null;
   includeAllMetadata?: boolean;
+  quote?: File;
+  proposals?: {url:string;name:string;amount:string;description:string}[];
   /** @deprecated The platform logo is intentionally not rendered in the PDF footer. */
   platformLogoUrl?: string | null;
 }
@@ -184,6 +186,39 @@ export function appendRenderMetadataPages(doc: JsPdfDoc, metadata: RenderPdfMeta
   }
 }
 
+export async function joinRenderQuote(render:ArrayBuffer, quote:File) {
+ if(quote.size>20*1024*1024)throw new Error("Il preventivo supera 20 MB")
+ const {PDFDocument}=await import("pdf-lib")
+ const result=await PDFDocument.load(render)
+ const attachment=await PDFDocument.load(await quote.arrayBuffer()).catch(()=>{throw new Error("Scegli un preventivo PDF valido senza password")})
+ if(!attachment.getPageCount())throw new Error("Preventivo senza pagine")
+ const pages=await result.copyPages(attachment,attachment.getPageIndices())
+ for(const page of pages)result.addPage(page)
+ return result.save()
+}
+export async function addProposalFeedback(bytes:ArrayBuffer, names:string[]){
+  const {PDFDocument,rgb}=await import("pdf-lib")
+  const pdf=await PDFDocument.load(bytes)
+  const page=pdf.addPage([842,595])
+  const form=pdf.getForm()
+  const navy=rgb(.08,.16,.29)
+  page.drawText("La tua preferenza",{x:45,y:530,size:22,color:navy})
+  page.drawText("Seleziona una soluzione, aggiungi le note e restituisci una copia salvata del PDF.",{x:45,y:496,size:12})
+  const choices=form.createRadioGroup("preferenza")
+  for(const [i,name] of names.entries()){
+    const y=441-40*i
+    choices.addOptionToPage(String(i+1),page,{x:46,y,width:18,height:18})
+    page.drawText((i+1)+"   "+name.replace(/[^\x20-\x7e\xa0-\xff]/g," "),{x:80,y:y+4,size:14,color:navy})
+  }
+  page.drawText("Materiali, colori o dettagli da rivedere",{x:45,y:305,size:14,color:navy})
+  const comments=form.createTextField("note_cliente")
+  comments.enableMultiline()
+  comments.setMaxLength(600)
+  comments.addToPage(page,{x:45,y:100,width:750,height:180,borderColor:rgb(.75,.8,.85)})
+  comments.setFontSize(12)
+  page.drawText("Questa preferenza serve per la revisione del progetto e non costituisce accettazione del preventivo.",{x:45,y:53,size:11})
+  return pdf.save()
+}
 export async function downloadRenderBeforeAfterPdf(args: DownloadRenderPdfArgs): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -289,5 +324,49 @@ export async function downloadRenderBeforeAfterPdf(args: DownloadRenderPdfArgs):
   doc.text("Edilizia in Cloud", creditX, footerY + 11.2, { align: "right" });
 
   if (args.includeAllMetadata) appendRenderMetadataPages(doc, visibleMeta, args.title);
-  doc.save(args.filename.endsWith(".pdf") ? args.filename : `${args.filename}.pdf`);
+  if(args.proposals?.length){
+    const options=args.proposals.slice(0,3)
+    doc.addPage()
+    doc.setFillColor(241,245,249)
+    doc.rect(0,0,pageW,pageH,"F")
+    doc.setFont("helvetica","bold")
+    doc.setFontSize(18)
+    doc.setTextColor(15,35,60)
+    doc.text("Confronto delle soluzioni",margin,24)
+    if(companyLogoData)addImageSafe(doc,companyLogoData,pageW-margin-42,12,40,16)
+    const col=(contentW-(options.length-1)*gap)/options.length
+    for(const [index,proposal] of options.entries()){
+      const x=margin+(col+gap)*index
+      drawRoundedBox(doc,x,34,col,138,[255,255,255],[215,226,240],4)
+      fitImage(doc,await imageUrlToDataUrl(proposal.url),x+4,39,col-8,70)
+      doc.setFont("helvetica","bold")
+      doc.setFontSize(13)
+      doc.setTextColor(15,35,60)
+      doc.text(proposal.name,x+6,119)
+      doc.setFontSize(10)
+      doc.setFont("helvetica","normal")
+      doc.text(doc.splitTextToSize(proposal.description,col-12).slice(0,5),x+6,128)
+      doc.setFont("helvetica","bold")
+      doc.setTextColor(30,85,155)
+      doc.text(proposal.amount,x+6,162)
+    }
+    doc.setTextColor(71,85,105)
+    doc.setFont("helvetica","normal")
+    doc.setFontSize(8)
+    doc.text("Importi indicativi, IVA esclusa. Per condizioni e prezzi definitivi fa fede il preventivo.",margin,182)
+    doc.text(doc.splitTextToSize(RENDER_AI_DISCLAIMER,contentW),margin,190)
+  }
+  if(args.quote||args.proposals?.length){
+    let render=doc.output("arraybuffer")
+    if(args.proposals?.length)render=new Uint8Array(await addProposalFeedback(render,args.proposals.slice(0,3).map(p=>p.name))).buffer
+    const bytes=args.quote?await joinRenderQuote(render,args.quote):new Uint8Array(render)
+    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}))
+    const a=document.createElement("a")
+    a.href=url
+    a.download=args.filename.replace(/\.pdf$/i,"")+(args.quote?"-preventivo.pdf":".pdf")
+    document.body.appendChild(a)
+    try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+    return
+  }
+  doc.save(args.filename.endsWith(".pdf") ? args.filename : args.filename+".pdf");
 }

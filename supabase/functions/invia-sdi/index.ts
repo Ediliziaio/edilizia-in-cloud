@@ -1,3 +1,5 @@
+import { planBlock } from "../_shared/freePlan.ts";
+import { riscontroInvioXml } from "../_shared/riscontroInvioXml.ts";
 import { erroriFatturaRiferimento } from "../_shared/fatturaRiferimento.ts";
 import { validateCodiceFiscale } from "../_shared/italianFiscalValidation.ts";
 import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
@@ -102,6 +104,8 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Per inviare allo SDI serve il permesso «Fatturazione»." }), { status: 403, headers: getCorsHeaders(req) });
     }
 
+    const blocked = await planBlock(supabase, doc.company_id, "sdi_live");
+    if (blocked) return Response.json(blocked, {status:403, headers:getCorsHeaders(req)});
     // Gate "carta obbligatoria": l'invio della fattura elettronica a SDI ha un costo per documento.
     // In sandbox (collaudo super_admin) l'invio è gratuito → gate saltato.
     if (!isSandbox) {
@@ -123,7 +127,7 @@ Deno.serve(async (req) => {
     }
 
     const preInvio = valutaPreInvio(doc);
-    if (!preInvio.ok) {
+    if (preInvio.ok === false) {
       return new Response(
         JSON.stringify({ error: preInvio.error, code: preInvio.code }),
         { status: preInvio.status, headers: getCorsHeaders(req) },
@@ -282,8 +286,8 @@ Deno.serve(async (req) => {
         sdi_stato: doc.sdi_stato,
         sdi_id_trasmissione: doc.sdi_id_trasmissione,
       });
-      const error = esito.ok ? "Invio già in corso o documento non più inviabile." : esito.error;
-      const status = esito.ok ? 409 : esito.status;
+      const error = esito.ok === true ? "Invio già in corso o documento non più inviabile." : esito.error;
+      const status = esito.ok === true ? 409 : esito.status;
       return new Response(
         JSON.stringify({ error, code: "claim_negato" }),
         { status, headers: getCorsHeaders(req) },
@@ -342,6 +346,7 @@ Deno.serve(async (req) => {
     }
     // Generate XML
     const xml = generateXML(docXml, azienda, progressivoInvio);
+    riscontroInvioXml(xml, docXml);
 
     // Save XML to storage
     const xmlPath = `${doc.company_id}/IT${azienda.partita_iva}_${(doc.numero || "").replace(/[^a-zA-Z0-9-]/g, "_")}.xml`;
@@ -592,7 +597,7 @@ Deno.serve(async (req) => {
               signal: controller.signal,
             });
             if (rifiutoEsplicito(r.status)) invioPossibile = false;
-            const j = await r.json().catch(() => null);
+            const j = await r.json().catch((): null => null);
             return { status: r.status, ok: r.ok, json: j as any };
           } finally {
             clearTimeout(timeout);
@@ -616,7 +621,7 @@ Deno.serve(async (req) => {
                   headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
                   body: JSON.stringify({ fiscal_id: regPiva, name: azienda.ragione_sociale, email: regEmail }),
                 });
-                const regJson = await regRes.json().catch(() => null) as any;
+                const regJson = await regRes.json().catch((): null => null) as any;
                 const regOk = regRes.ok || regJson?.error === 111 || /already exists/i.test(String(regJson?.message || ""));
                 if (regOk) {
                   res = await sendOnce();

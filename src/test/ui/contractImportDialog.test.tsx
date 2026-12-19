@@ -76,7 +76,11 @@ describe("import contratto dalla lettura all'applicazione",()=>{
   it("riapre una lettura recente senza riselezionare il documento",async()=>{
     const {parseContractExtract}=await import("@/lib/orders/contractExtract");
     mocks.recenti.mockResolvedValue([{versione:1,contesto:"contesto",salvata_il:"2026-11-19T15:00:00Z",estratto:parseContractExtract(extracted),originale:{bucket:"documenti-smart",path:"demo/ai-contratti/originale.pdf",name:"originale.pdf",mime:"application/pdf"}}]);
-    apri();fireEvent.click(await screen.findByRole("button",{name:/originale.pdf ·/}));
+    apri();
+    await screen.findByText("originale.pdf");
+    const precedenti = screen.queryByText(/Letture precedenti/);
+    if (precedenti) fireEvent.click(precedenti);
+    fireEvent.click(await screen.findByRole("button",{name:/originale.pdf ·/}));
     expect(await screen.findByRole("button",{name:"Applica alla commessa"})).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.download).not.toHaveBeenCalled();
@@ -85,7 +89,11 @@ describe("import contratto dalla lettura all'applicazione",()=>{
     const {parseContractExtract}=await import("@/lib/orders/contractExtract");
     const {contestoLetturaContratto}=await import("@/lib/orders/lettureContrattoSalvate");
     mocks.recenti.mockResolvedValue([{versione:1,contesto:contestoLetturaContratto("cliente","Demo Azienda S.r.l.","IVA da verificare"),salvata_il:"2026-11-19T15:00:00Z",estratto:parseContractExtract(extracted),originale:{bucket:"documenti-smart",path:"demo/ai-contratti/originale.pdf",name:"originale.pdf",mime:"application/pdf"}}]);
-    apri();fireEvent.click(await screen.findByRole("button",{name:/originale.pdf ·/}));
+    apri();
+    await screen.findByText("originale.pdf");
+    const precedenti = screen.queryByText(/Letture precedenti/);
+    if (precedenti) fireEvent.click(precedenti);
+    fireEvent.click(await screen.findByRole("button",{name:/originale.pdf ·/}));
     fireEvent.click(screen.getByRole("button",{name:"Ricarica un altro"}));
     expect(screen.getByLabelText("Indicazioni per l'AI (facoltative)")).toHaveValue("IVA da verificare");
   });
@@ -103,11 +111,17 @@ describe("import contratto dalla lettura all'applicazione",()=>{
     const onApply=apri();await leggi();
     expect(mocks.invoke).not.toHaveBeenCalled();expect(mocks.upload).not.toHaveBeenCalled();
     expect(screen.getByRole("tab",{name:/Voci di lavoro/})).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Unità di misura 1"),{target:{value:"m²"}});
+    fireEvent.change(screen.getByLabelText("Quantità 1"),{target:{value:""}});
+    expect(screen.getByRole("button",{name:"Applica alla commessa"})).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Quantità 1"),{target:{value:"3,5"}});
+    fireEvent.change(screen.getByLabelText("Prezzo unitario 1"),{target:{value:"10.5"}});
     fireEvent.click(screen.getByRole("button",{name:"Applica alla commessa"}));
     await waitFor(()=>expect(onApply).toHaveBeenCalledOnce());
     expect(mocks.upload).toHaveBeenCalledOnce();
     expect(mocks.rpc).toHaveBeenCalledWith("commercial_storage_stage", {p_company_id:"demo",p_bucket:"documenti-smart",p_path:mocks.upload.mock.calls[0][0],p_source_type:"personal_upload",p_source_id:"verified-user"});
     expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(mocks.upload.mock.invocationCallOrder[0]);
+    expect(onApply.mock.calls[0][0]).toMatchObject({voci:[{unita:"m²",quantita:3.5,prezzo_unitario_eur:10.5,importo_eur:36.75}]});
     expect(onApply.mock.calls[0][2]).toMatchObject({bucket:"documenti-smart",name:"contratto.pdf"});
   });
   it("rifiuta un file vuoto prima di chiamare l'AI",()=>{
@@ -182,4 +196,26 @@ describe("import contratto dalla lettura all'applicazione",()=>{
     fireEvent.click(await screen.findByRole("tab",{name:/Articoli0/}));
     expect(screen.getByText(/20 voci senza unità dichiarata/)).toBeInTheDocument();
   });
+});
+
+it("sposta, rinomina e unisce le fasi senza perdere righe omonime", async () => {
+  const {parseContractExtract, fasiComputo}=await import("@/lib/orders/contractExtract");
+  const voci = ["Prima","Prima","Seconda"].map((capitolo,indice_computo)=>({
+    capitolo,indice_computo,descrizione:"Ripetuta",quantita:1,prezzo_unitario_eur:10,unita:"m",
+  }));
+  const ex=parseContractExtract({...extracted,voci,origine_lettura:"computo",fasi_lavoro:fasiComputo(voci)});
+  expect(ex.fasi_lavoro?.[0].sottofasi).toHaveLength(2);
+  mocks.leggiComputo.mockResolvedValue(ex);
+  const onApply=apri();await leggi();
+  fireEvent.change(screen.getByLabelText("Fase 1"),{target:{value:"Seconda"}});
+  fireEvent.click(screen.getByRole("tab",{name:/Lavorazioni/}));
+  fireEvent.click(screen.getByLabelText("Rinomina Seconda"));
+  fireEvent.change(screen.getByLabelText("Nome fase"),{target:{value:"Nuovo gruppo"}});
+  fireEvent.click(screen.getByText("Salva nome"));
+  fireEvent.click(screen.getByLabelText("Seleziona voce 2"));
+  fireEvent.change(screen.getByLabelText("Fase di destinazione"),{target:{value:"Nuovo gruppo"}});
+  fireEvent.click(screen.getByText("Sposta"));
+  fireEvent.click(screen.getByRole("button",{name:"Applica alla commessa"}));
+  await waitFor(()=>expect(onApply).toHaveBeenCalledOnce());
+  expect(onApply.mock.calls[0][0].fasi_lavoro).toMatchObject([{nome:"Nuovo gruppo",sottofasi:["Ripetuta","Ripetuta","Ripetuta"]}]);
 });

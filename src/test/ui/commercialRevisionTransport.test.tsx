@@ -47,3 +47,29 @@ it('keeps errors fail closed and recovers after focus/retry with a fresh real SD
  fireEvent.focus(window);const failed=await request(1);act(()=>failed.respond(0,403));const verification=await request(2);act(()=>verification.respond(0,403));await screen.findByRole('alert');expect(screen.queryByLabelText('Private draft')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Riprova'}));const fresh=await request(3);fireEvent.focus(window);expect(screen.queryByLabelText('Private draft')).toBeNull();expect(fresh.signal).toBeDefined();act(()=>fresh.respond(1));await screen.findByLabelText('Private draft');expect(screen.getByLabelText('Private draft')).toHaveValue('');expect(screen.queryByRole('alert')).toBeNull();
 });
+it('reopens after a successful automatic revision read following a failed recovery',async()=>{
+ const {client}=setup();const first=await request(0);act(()=>first.respond(1));await screen.findByLabelText('Private draft');
+ fireEvent.change(screen.getByLabelText('Private draft'),{target:{value:'Old private draft'}});
+ fireEvent.focus(window);const failed=await request(1);act(()=>failed.respond(0,403));
+ const verification=await request(2);act(()=>verification.respond(0,403));await screen.findByRole('alert');
+ expect(screen.queryByLabelText('Private draft')).toBeNull();
+ // The same query used by the 30-second refresh succeeds without a manual button.
+ let refreshed!:Promise<unknown>;
+ act(()=>{refreshed=client.refetchQueries({queryKey:['commercial-revision-schema']});});
+ const fresh=await request(3);act(()=>fresh.respond(1));await act(async()=>{await refreshed;});
+ expect(await screen.findByLabelText('Private draft')).toHaveValue('');
+ expect(screen.queryByRole('alert')).toBeNull();
+});
+it('does not reopen an automatic recovery while a newer revocation is purging',async()=>{
+ const {client}=setup();const first=await request(0);act(()=>first.respond(1));await screen.findByLabelText('Private draft');
+ fireEvent.focus(window);const failed=await request(1);act(()=>failed.respond(0,403));
+ const verification=await request(2);act(()=>verification.respond(0,403));await screen.findByRole('alert');
+ act(()=>{void client.refetchQueries({queryKey:['commercial-revision-schema']});});
+ const recovery=await request(3);
+ let finish!: (ok:boolean)=>void;mock.disk.mockImplementationOnce(()=>new Promise<boolean>(resolve=>{finish=resolve;}));
+ act(()=>mock.change!({new:{company_id:'company',revision:2,affected_user_id:'user',affected_revision:2}}));
+ await waitFor(()=>expect(recovery.aborted).toBe(true));act(()=>recovery.respond(1));
+ expect(screen.queryByLabelText('Private draft')).toBeNull();
+ act(()=>finish(true));const fresh=await request(4);expect(screen.queryByLabelText('Private draft')).toBeNull();
+ act(()=>fresh.respond(2));await screen.findByLabelText('Private draft');
+});

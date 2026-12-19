@@ -1,6 +1,9 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
+import type {RenderBox} from "../../../shared/render-quality/regions";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -105,7 +108,7 @@ export default function RenderBagnoNew() {
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   // ── Step 3: Config ─────────────────────────────────────────────────
-  const [config, setConfig] = useState<BathroomConfig>(DEFAULT_BATHROOM_CONFIG);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<BathroomConfig & {zone_foto?:RenderBox[]}>(DEFAULT_BATHROOM_CONFIG);
   const hasActiveBathroomChange = useMemo(
     () => Object.values(config.sostituzione).some(Boolean),
     [config.sostituzione],
@@ -223,6 +226,7 @@ export default function RenderBagnoNew() {
       return;
     }
     const previewUrl = URL.createObjectURL(file);
+    resetConfig(c=>({...c,zone_foto:undefined}));
     setPhoto(file);
     setPhotoPreview(previewUrl);
     setAnalisi(null);
@@ -448,11 +452,11 @@ export default function RenderBagnoNew() {
     setPollState({ dots: 0, elapsedSec: 0, status: "pending" });
 
     try {
-    const renderPayload = buildBathroomRenderConfig(config, {
+    const renderPayload = {...buildBathroomRenderConfig(config, {
       sceneAnalysis: analisi ?? undefined,
       photoMeta,
       notes: config.note_libere,
-    });
+    }),zone_foto:config.zone_foto};
 
     let activeSessionId = sessionId;
     if (!activeSessionId && sourceOriginalPath) {
@@ -613,7 +617,7 @@ export default function RenderBagnoNew() {
     setSourceOriginalPath(null);
     setResultUrl(null);
     setSavedToGallery(false);
-    setConfig(DEFAULT_BATHROOM_CONFIG);
+    resetConfig(DEFAULT_BATHROOM_CONFIG);
   };
 
   const isMobile = useIsMobile();
@@ -666,6 +670,7 @@ export default function RenderBagnoNew() {
         currentStep={step}
         accent="blue"
       />
+      {step === 1 && <p className="text-xs text-muted-foreground">{t("Hai una pianta del bagno? Il render dal progetto rispetta le misure.")} <Link className="font-medium underline" to={percorsiPlanimetrie.elenco}>{t("Apri le planimetrie")}</Link></p>}
       {/* Telefono: il saldo non occupa una riga (se finisce, avvisa il RenderCreditGate). */}
       <div className="flex justify-end max-md:hidden">
         <RenderCreditsWidget />
@@ -810,20 +815,9 @@ export default function RenderBagnoNew() {
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
           {/* Foto preview */}
-          {photoPreview && (
-            <div className="relative overflow-hidden rounded-xl border border-border/60 bg-muted/20">
-              <div className="flex max-h-[22rem] min-h-[180px] items-center justify-center">
-                <img loading="lazy" src={photoPreview} alt={t("Bagno")} className="max-h-[22rem] w-full object-contain" />
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-              <div className="absolute bottom-2 left-3 text-white text-xs font-medium max-md:text-[11px]">{t("Foto caricata")}</div>
-              {photoMetaLabel ? (
-                <div className="absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white max-md:hidden">
-                  {photoMetaLabel}
-                </div>
-              ) : null}
-            </div>
-          )}
+          {photoPreview && <ZoneFoto moduleId="bagno" key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
+          {photoMetaLabel && <p className="text-xs text-muted-foreground">{photoMetaLabel}</p>}
 
           {/* Analysis card */}
           <Card>

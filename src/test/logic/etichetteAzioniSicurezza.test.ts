@@ -56,6 +56,11 @@ function azioniScritteDalCodice(): Set<string> {
   for (const nome of readdirSync(migrazioni).filter((n) => n.endsWith(".sql"))) {
     const sql = readFileSync(join(migrazioni, nome), "utf8");
     if (!/insert into public\.user_audit_log/i.test(sql)) continue;
+    // La cancellazione atomica sceglie fra due azioni con CASE.
+    for (const m of sql.matchAll(/insert into public\.user_audit_log[^;]*?values\s*\([^;]*?case\s+when\s+secondary_only\s+then\s+'([a-z_]+)'\s+else\s+'([a-z_]+)'/gis)) {
+      trovate.add(m[1]);
+      trovate.add(m[2]);
+    }
     for (const m of sql.matchAll(/insert into public\.user_audit_log[^;]*?values\s*\([^;]*?'([a-z]+(?:_[a-z]+)+)'/gis)) trovate.add(m[1]);
   }
   return trovate;

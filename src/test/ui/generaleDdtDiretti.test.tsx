@@ -5,6 +5,7 @@ import { RiconciliazioneGenerale } from "@/components/orders/generali/moduli/Ric
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 
 const m = vi.hoisted(() => ({ fatture: [] as unknown[], legami: [] as unknown[], collega: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditOrders: true, canViewBilling: true }),
 }));

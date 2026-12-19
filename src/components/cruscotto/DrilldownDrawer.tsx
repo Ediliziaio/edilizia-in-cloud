@@ -13,6 +13,14 @@ import { agreedContractValue } from "@/lib/orders/contractValue";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import type { OrderMarginRow } from "@/lib/orders/listScope";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { tonoMargine } from "@/lib/cruscottoMargine";
+import { giornoLocale } from "@/lib/kpi/definizioniComuni";
+
+/** Quante righe mostra un dettaglio. Se ce ne sono di più lo dice `ElencoParziale`. */
+const RIGHE_DETTAGLIO = 50;
+
+/** Le righe lette e quante ce ne sono in tutto (dal conteggio della stessa richiesta). */
+interface Dettaglio<T> { righe: T[]; totale: number | null }
 
 export type DrilldownType = "revenue" | "margin" | "late-orders" | "tickets" | null;
 
@@ -33,7 +41,7 @@ export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, da
       <SheetContent {...focusReturn} side="right" className="w-full sm:max-w-lg overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{t(TITLES[type])}</SheetTitle>
-          <SheetDescription>{t("Il dettaglio mostra fino a 50 righe.")}</SheetDescription>
+          <SheetDescription>{t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}</SheetDescription>
         </SheetHeader>
         <div className="mt-4">
           {type === "revenue" && <RevenueDrill dateFrom={dateFrom} dateTo={dateTo} />}
@@ -68,28 +76,28 @@ function RevenueDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
     queryKey: ["drill-revenue", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
     queryFn: async () => {
       // Come il KPI: commesse non nel cestino, contratto più varianti approvate (IVA esclusa).
-      const { data, error } = await supabase.from("orders")
-        .select("id, order_code, description, total_amount, created_at, customer:profiles!orders_customer_id_fkey(first_name, last_name), variazioni:ordini_variazione(status, impatto_economico)")
+      const { data, error, count } = await supabase.from("orders")
+        .select("id, order_code, description, total_amount, created_at, customer:profiles!orders_customer_id_fkey(first_name, last_name), variazioni:ordini_variazione(status, impatto_economico)", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
         .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
         .is("deleted_at", null)
         .gte("created_at", dateFrom.toISOString())
         .lte("created_at", dateTo.toISOString())
         .order("created_at", { ascending: false })
-        .limit(50);
+        .limit(RIGHE_DETTAGLIO);
       if (error) throw error;
-      return data;
+      return { righe: data ?? [], totale: count ?? null } as Dettaglio<any>;
     },
     enabled: !!effectiveCompany?.id,
   });
 
   if (isLoading) return <DrillSkeleton />;
   if (isError) return <DrillError onRetry={() => { void refetch(); }} />;
-  if (!data?.length) return <EmptyDrill />;
+  if (!data?.righe.length) return <EmptyDrill />;
 
   return (
     <div className="space-y-2">
-      {data.map((o: any) => (
+      {data.righe.map((o: any) => (
         <div key={o.id} className="flex items-center justify-between p-3 rounded-lg border text-sm">
           <div className="min-w-0">
             <div className="font-medium truncate">{o.order_code || o.description || t("Ordine")}</div>
@@ -98,6 +106,7 @@ function RevenueDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
           <div className="font-semibold tabular-nums shrink-0 ml-4">{fmtCur(agreedContractValue(safeNumber(o.total_amount), o.variazioni ?? []))}</div>
         </div>
       ))}
+      <ElencoParziale mostrate={data.righe.length} totale={data.totale} ordine={t("le più recenti")} />
       <p className="text-xs text-muted-foreground">{t("Contratto più varianti approvate, IVA esclusa.")}</p>
     </div>
   );
@@ -110,39 +119,42 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
     queryKey: ["drill-margin", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
     queryFn: async ({ signal }) => {
       // Le commesse come nel dettaglio del venduto; gli stessi numeri della scheda commessa.
-      const { data: orders, error } = await supabase.from("orders")
-        .select("id, order_code, description")
+      const { data: orders, error, count } = await supabase.from("orders")
+        .select("id, order_code, description", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
         .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
         .is("deleted_at", null)
         .gte("created_at", dateFrom.toISOString())
         .lte("created_at", dateTo.toISOString())
         .order("total_amount", { ascending: false })
-        .limit(50)
+        .limit(RIGHE_DETTAGLIO)
         .abortSignal(signal);
       if (error) throw error;
-      if (!orders?.length) return [];
+      type RigaMargine = NonNullable<typeof orders>[number] & { economia?: OrderMarginRow };
+      if (!orders?.length) return { righe: [] as RigaMargine[], totale: count ?? null };
       const margini = await leggiEconomiaCommesse<OrderMarginRow>(orders.map(o => o.id), {
         companyId: effectiveCompany!.id,
         colonne: COLONNE_MARGINI_COMMESSE,
         signal,
       });
       const perId = new Map(margini.map(m => [m.id, m]));
-      return orders.map((o) => ({ ...o, economia: perId.get(o.id) }));
+      return { righe: orders.map((o): RigaMargine => ({ ...o, economia: perId.get(o.id) })), totale: count ?? null };
     },
     enabled: !!effectiveCompany?.id,
   });
 
   if (isLoading) return <DrillSkeleton />;
   if (isError) return <DrillError onRetry={() => { void refetch(); }} />;
-  if (!data?.length) return <EmptyDrill />;
+  if (!data?.righe.length) return <EmptyDrill />;
 
   return (
     <div className="space-y-2">
-      {data.map((o) => {
+      {data.righe.map((o) => {
         const revenue = safeNumber(o.economia?.preventivo_totale);
         const cost = safeNumber(o.economia?.consuntivo);
         const margin = safeNumber(o.economia?.margine);
+        // La percentuale è quella della vista (scheda commessa); il colore dalle fasce uniche
+        // del margine (0, 10, 25): prima qui era verde da 20 in su e rosso sotto.
         const marginPct = safeNumber(o.economia?.margine_perc);
         // Senza costi registrati il margine non è il 100%: è da completare, come nella scheda.
         const senzaCosti = cost <= 0;
@@ -154,7 +166,7 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
               {senzaCosti ? (
                 <span className="text-xs text-muted-foreground">{t("Costi da registrare")}</span>
               ) : (
-                <span className={cn("font-bold tabular-nums", marginPct >= 20 ? "text-emerald-600" : "text-destructive")}>
+                <span className={cn("font-bold tabular-nums", tonoMargine(marginPct).testo)}>
                   {marginPct.toFixed(1)}%
                 </span>
               )}
@@ -167,6 +179,7 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
           </div>
         );
       })}
+      <ElencoParziale mostrate={data.righe.length} totale={data.totale} ordine={t("quelle di importo più alto")} />
     </div>
   );
 }
@@ -177,29 +190,30 @@ function LateOrdersDrill() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["drill-late", effectiveCompany?.id],
     queryFn: async () => {
-      const todayStr = new Date().toISOString().split("T")[0];
-      const { data, error } = await supabase.from("orders")
-        .select("id, order_code, description, expected_date, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
+      // il giorno di calendario di chi guarda: in UTC, dopo mezzanotte, era ancora ieri
+      const todayStr = giornoLocale();
+      const { data, error, count } = await supabase.from("orders")
+        .select("id, order_code, description, expected_date, customer:profiles!orders_customer_id_fkey(first_name, last_name)", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
         .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
         .lt("expected_date", todayStr)
         .is("work_end_date", null)
         .order("expected_date", { ascending: true })
-        .limit(50);
+        .limit(RIGHE_DETTAGLIO);
       if (error) throw error;
-      return data;
+      return { righe: data ?? [], totale: count ?? null } as Dettaglio<any>;
     },
     enabled: !!effectiveCompany?.id,
   });
 
   if (isLoading) return <DrillSkeleton />;
   if (isError) return <DrillError onRetry={() => { void refetch(); }} />;
-  if (!data?.length) return <EmptyDrill />;
+  if (!data?.righe.length) return <EmptyDrill />;
 
   const today = new Date();
   return (
     <div className="space-y-2">
-      {data.map((o: any) => {
+      {data.righe.map((o: any) => {
         const daysLate = o.expected_date ? Math.ceil((today.getTime() - new Date(o.expected_date).getTime()) / 86400000) : 0;
         return (
           <div key={o.id} className="flex items-center justify-between p-3 rounded-lg border text-sm">
@@ -214,6 +228,7 @@ function LateOrdersDrill() {
           </div>
         );
       })}
+      <ElencoParziale mostrate={data.righe.length} totale={data.totale} ordine={t("quelle in ritardo da più tempo")} />
     </div>
   );
 }
@@ -224,25 +239,25 @@ function TicketsDrill() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["drill-tickets", effectiveCompany?.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("tickets")
-        .select("id, subject, priority, created_at")
+      const { data, error, count } = await supabase.from("tickets")
+        .select("id, subject, priority, created_at", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
         .eq("status", "aperto")
         .order("created_at", { ascending: false })
-        .limit(50);
+        .limit(RIGHE_DETTAGLIO);
       if (error) throw error;
-      return data;
+      return { righe: data ?? [], totale: count ?? null } as Dettaglio<any>;
     },
     enabled: !!effectiveCompany?.id,
   });
 
   if (isLoading) return <DrillSkeleton />;
   if (isError) return <DrillError onRetry={() => { void refetch(); }} />;
-  if (!data?.length) return <EmptyDrill />;
+  if (!data?.righe.length) return <EmptyDrill />;
 
   return (
     <div className="space-y-2">
-      {data.map((t: any) => (
+      {data.righe.map((t: any) => (
         <div key={t.id} className="flex items-center justify-between p-3 rounded-lg border text-sm">
           <div className="min-w-0">
             <div className="font-medium truncate">{t.subject || tr("Ticket")}</div>
@@ -256,7 +271,26 @@ function TicketsDrill() {
           </span>
         </div>
       ))}
+      <ElencoParziale mostrate={data.righe.length} totale={data.totale} ordine={tr("i più recenti")} />
     </div>
+  );
+}
+
+/**
+ * Dice quando l'elenco è tagliato: «Prime 50 di 137». Prima il taglio a 50 era
+ * scritto solo nell'intestazione, senza dire se l'elenco davanti era intero o no.
+ * Senza conteggio (totale sconosciuto) e con l'elenco pieno lo dice lo stesso.
+ */
+function ElencoParziale({ mostrate, totale, ordine }: { mostrate: number; totale: number | null; ordine: string }) {
+  const t = useT();
+  if (totale !== null && totale <= mostrate) return null;
+  if (totale === null && mostrate < RIGHE_DETTAGLIO) return null;
+  return (
+    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+      {totale === null
+        ? t("Elenco parziale: solo le prime {n} righe ({ordine}). Potrebbero essercene altre.", { n: mostrate, ordine })
+        : t("Elenco parziale: {n} righe su {totale} ({ordine}).", { n: mostrate, totale, ordine })}
+    </p>
   );
 }
 

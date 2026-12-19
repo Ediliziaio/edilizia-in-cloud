@@ -105,7 +105,7 @@ function pointer(el: Element, tipo: string, x: number, y: number) {
   fireEvent(el, e);
 }
 const poligoni = (el: Element) =>
-  [...el.querySelectorAll("polygon")].map((p) => p.getAttribute("points")!);
+  [...el.querySelectorAll("polygon[aria-pressed]")].map((p) => p.getAttribute("points")!);
 const usa = () =>
   fireEvent.click(
     screen.getByRole("button", {
@@ -360,4 +360,30 @@ describe("pin e falde sulla mappa", () => {
     expect(m.falde[0].punti.slice(1)).toEqual(mappa().falde[0].punti.slice(1));
     expect(m.falde[1]).toEqual(mappa().falde[1]);
   });
+});
+
+it("posa rapida: dal pin direttamente al contorno e alla quantità",()=>{
+  const conferma=vi.fn();
+  function Host(){
+    const [pin,setPin]=useState<typeof riferimento|null>(null);
+    const [numero,cambia]=useState(12);
+    return <FvMappaTetto ricerca={posizione} indirizzo="Milano" riferimento={pin}
+      piano={null} modificabile onChange={vi.fn()} onConferma={conferma}
+      posaRapida={{numero,cambia,fisso:false}} onPosizione={r=>setPin(r as typeof riferimento)}/>;
+  }
+  render(<Host/>);
+  const el=screen.getByRole("group",{name:/Mappa satellitare: scegli/});
+  vi.spyOn(el,"getBoundingClientRect").mockReturnValue({left:0,top:0,width:640,height:440} as DOMRect);
+  Object.defineProperty(el,"setPointerCapture",{value:vi.fn(),configurable:true});
+  pointer(el,"pointerdown",310,210);
+  pointer(el,"pointerup",310,210);
+  expect(screen.getByRole("button",{name:"Disegna falda"})).toHaveAttribute("aria-pressed","true");
+  for(const [x,y] of [[250,150],[370,150],[370,270],[250,270]])pointer(el,"pointerdown",x,y);
+  fireEvent.click(screen.getByRole("button",{name:"Chiudi falda"}));
+  const n=screen.getByLabelText("Pannelli");
+  fireEvent.change(n,{target:{value:"0"}});
+  expect(screen.getByRole("button",{name:"Disponi pannelli"})).toBeDisabled();
+  fireEvent.change(n,{target:{value:"12"}});
+  fireEvent.click(screen.getByRole("button",{name:"Disponi pannelli"}));
+  expect(conferma.mock.calls[0][0].falde).toHaveLength(1);
 });

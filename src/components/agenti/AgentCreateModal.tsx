@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { ELEVENLABS_VOICES_IT } from "@/constants/elevenlabsVoices";
 import { VOICE_AGENT_TEMPLATES } from "@/lib/voice-agent-templates";
 
@@ -53,9 +53,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const TIPO_OPTIONS: { value: TipoAgente; label: string; icon: typeof Phone; desc: string; examples: string }[] = [
   { value: "vocale", label: "Vocale", icon: Phone, desc: "Gestisce chiamate in/out via AI", examples: "Assistente clienti, prenotazioni, qualificazione lead" },
   { value: "chat", label: "Chat", icon: MessageSquare, desc: "Widget chat per il sito web", examples: "Supporto live, FAQ, raccolta contatti" },
-  { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, desc: "Bot per WhatsApp Business", examples: "Notifiche, supporto, ordini" },
+  { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, desc: "Bot per WhatsApp Business", examples: "Lead, sopralluoghi, rapportini e DDT" },
   { value: "interno", label: "Interno", icon: Users, desc: "Assistente AI per il team", examples: "Ricerca documenti, FAQ interne, onboarding" },
-  { value: "campagna", label: "Campagna", icon: Megaphone, desc: "Outbound automatizzato", examples: "Follow-up, recall, sondaggi" },
+  { value: "campagna", label: "Campagna", icon: Megaphone, desc: "Chiamate in uscita su conferma", examples: "Follow-up, recall, sondaggi" },
 ];
 
 // ─── Purpose chips with default prompts ───
@@ -71,6 +71,8 @@ const PURPOSE_OPTIONS: Record<TipoAgente, { id: string; label: string; prompt: s
     { id: "faq", label: "FAQ automatiche", prompt: "Sei un assistente chat specializzato nelle FAQ. Rispondi alle domande più frequenti in modo preciso e conciso, utilizzando la knowledge base aziendale." },
   ],
   whatsapp: [
+    {id:"lead_edilizia",label:"Qualifica lead e prenota",prompt:"Presentati come assistente virtuale. Chiedi una cosa alla volta: intervento, comune, tempi e recapito. Verifica la zona servita. Proponi solo orari restituiti dal calendario e conferma dopo la prenotazione riuscita. Se manca un dato o la persona lo chiede, passa a un collega. Rispetta le richieste di non essere ricontattati."},
+    {id:"cantiere",label:"Rapportini e DDT",prompt:"Assisti il personale di cantiere. Chiedi commessa, data, ore, materiali e lavorazioni. Riepiloga e chiedi conferma prima di registrare. Non dichiarare salvati rapportini, foto o DDT senza un esito positivo dal gestionale. Se mancano strumenti, passa la richiesta all’ufficio."},
     { id: "notifiche", label: "Notifiche", prompt: "Sei un bot WhatsApp per l'invio di notifiche e aggiornamenti ai clienti. Comunica in modo chiaro e conciso." },
     { id: "ordini", label: "Gestione ordini", prompt: "Sei un bot WhatsApp per la gestione degli ordini. Aiuta i clienti a verificare lo stato degli ordini, effettuare resi e richiedere assistenza." },
   ],
@@ -79,6 +81,7 @@ const PURPOSE_OPTIONS: Record<TipoAgente, { id: string; label: string; prompt: s
     { id: "onboarding", label: "Onboarding", prompt: "Sei un assistente per l'onboarding dei nuovi membri del team. Guida i nuovi colleghi attraverso le procedure aziendali e rispondi alle loro domande." },
   ],
   campagna: [
+    {id:"preventivo",label:"Recupera preventivi",prompt:"Presentati come assistente virtuale. Chiedi se il cliente ha ricevuto il preventivo, chiarisci i dubbi usando solo dati verificati e proponi un contatto con il consulente. Non promettere sconti. Se rifiuta ulteriori chiamate registra l’opposizione e termina."},
     { id: "followup", label: "Follow-up", prompt: "Sei un agente per campagne di follow-up telefonico. Ricontatta i clienti che hanno mostrato interesse, rispondi alle domande e cerca di fissare un appuntamento." },
     { id: "sondaggio", label: "Sondaggi", prompt: "Sei un agente per sondaggi telefonici. Fai le domande del sondaggio in modo naturale, registra le risposte e ringrazia il partecipante." },
   ],
@@ -159,7 +162,11 @@ interface Props {
   onSuccess: (id: string) => void;
 }
 
-export function AgentCreateModal({ open, tipoPreselezionato, onClose, onSuccess }: Props) {
+export function AgentCreateModal(props: Props) {
+  return props.open ? <WizardAgente key={props.tipoPreselezionato??"tipo"} {...props}/> : null;
+}
+
+function WizardAgente({ open, tipoPreselezionato, onClose, onSuccess }: Props) {
   const t = useT();
   const [fishWizard,setFishWizard]=useState(tipoPreselezionato==="vocale");
   const [currentStep, setCurrentStep] = useState(0);
@@ -241,13 +248,6 @@ export function AgentCreateModal({ open, tipoPreselezionato, onClose, onSuccess 
     setState({ ...INITIAL_STATE, tipo: tipoPreselezionato || "vocale" });
   };
 
-  useEffect(() => {
-    if (!open) return;
-    setFishWizard(tipoPreselezionato==="vocale");
-    setCurrentStep(0);
-    setState({ ...INITIAL_STATE, tipo: tipoPreselezionato || "vocale" });
-  }, [open, tipoPreselezionato]);
-
   const handleOpenChange = (v: boolean) => {
     if (!v) {
       resetWizard();
@@ -267,7 +267,7 @@ export function AgentCreateModal({ open, tipoPreselezionato, onClose, onSuccess 
         </DialogHeader>
 
         {/* Progress */}
-        <div className="space-y-2">
+        {stepId!=="tipo" && <div className="space-y-2">
           <Progress value={progress} className="h-1.5" />
           <div className="flex items-center gap-1">
             {steps.map((s, i) => (
@@ -287,11 +287,11 @@ export function AgentCreateModal({ open, tipoPreselezionato, onClose, onSuccess 
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Step content */}
         <div className="py-2 min-h-[280px]">
-          {stepId === "tipo" && <StepTipo state={state} update={update} onSelectAndNext={() => setCurrentStep(1)} />}
+          {stepId === "tipo" && <StepTipo state={state} update={update} onSelectAndNext={tipo=>tipo==="vocale"?setFishWizard(true):setCurrentStep(1)} />}
           {stepId === "identita" && <StepIdentita state={state} update={update} />}
           {stepId === "voce" && <StepVoce state={state} update={update} />}
           {stepId === "comportamento" && <StepComportamento state={state} update={update} />}
@@ -323,11 +323,11 @@ export function AgentCreateModal({ open, tipoPreselezionato, onClose, onSuccess 
 // Step Components
 // ═══════════════════════════════════════
 
-function StepTipo({ state, update, onSelectAndNext }: { state: WizardState; update: (p: Partial<WizardState>) => void; onSelectAndNext: () => void }) {
+function StepTipo({ state, update, onSelectAndNext }: { state: WizardState; update: (p: Partial<WizardState>) => void; onSelectAndNext: (tipo:TipoAgente) => void }) {
   const t = useT();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{t("Seleziona il tipo di agente che vuoi creare.")}</p>
+      <p className="text-sm text-muted-foreground">{t("Dove deve lavorare l’assistente? Seleziona un canale per configurarlo.")}</p>
       <div className="grid grid-cols-1 gap-2">
         {TIPO_OPTIONS.map((opt) => {
           const Icon = opt.icon;
@@ -338,7 +338,7 @@ function StepTipo({ state, update, onSelectAndNext }: { state: WizardState; upda
               type="button"
               onClick={() => {
                 update({ tipo: opt.value });
-                onSelectAndNext();
+                onSelectAndNext(opt.value);
               }}
               className={`flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all ${
                 selected

@@ -36,9 +36,9 @@ async function tutteLePagine<T>(crea: () => QueryPagina<T>, signal: AbortSignal)
   }
 }
 
-export function useVociListinoFornitore(supplierId: string | null | undefined) {
+export function useVociListinoFornitore(supplierId: string | null | undefined, dataFattura?: string) {
   const query = useQuery({
-    queryKey: ["listino-fornitore-voci", supplierId],
+    queryKey: ["listino-fornitore-voci", supplierId, dataFattura],
     retry: false,
     queryFn: async ({ signal }): Promise<VoceListinoFornitore[]> => {
       if (!supplierId) return [];
@@ -48,8 +48,8 @@ export function useVociListinoFornitore(supplierId: string | null | undefined) {
         .eq("supplier_id", supplierId)
         .eq("attivo", true).order("id"), signal);
       const usabili = ((listini ?? []) as Array<{ id: string; valido_dal: string | null; valido_al: string | null; attivo: boolean }>)
-        .map((l) => ({ id: l.id, stato: statoListino(l), scadutoIl: l.valido_al }))
-        .filter((l) => l.stato === "in_vigore" || l.stato === "scaduto");
+        .map((l) => ({ id: l.id, stato: statoListino(l, dataFattura), scadutoIl: l.valido_al }))
+        .filter((l) => l.stato === "in_vigore" || (!dataFattura && l.stato === "scaduto"));
       if (usabili.length === 0) return [];
       const scadenzaDi = new Map(usabili.map((l) => [l.id, l.stato === "scaduto" ? l.scadutoIl : null]));
       const voci: Array<VoceListinoFornitore & { listino_id: string }> = [];

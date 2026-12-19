@@ -310,3 +310,72 @@ describe("voce senza importo", () => {
     expect(testi(d, "PrezzoUnitario")).toEqual(["100.00", "0.00"]);
   });
 });
+
+it("ricava ABI e CAB solo dal conto italiano valido della rata", () => {
+  const conto = (iban: string) => fattura([riga("Servizio", 1, 100, "22")], {}, {
+    scadenze_pagamento: [{ importo: 122, iban }],
+  });
+  const xml = conto("IT60 X05428 11101 000000123456");
+  expect(xml.querySelector("ABI")?.textContent).toBe("05428");
+  expect(xml.querySelector("CAB")?.textContent).toBe("11101");
+  expect(conto("IT00X0542811101000000123456").querySelector("ABI")).toBeNull();
+  expect(conto("DE89370400440532013000").querySelector("CAB")).toBeNull();
+});
+
+describe("Metodi e condizioni del pagamento", () => {
+  const iban = "IT60X0542811101000000123456";
+  const crea = (extra: Record<string, unknown>) => fattura([riga("Test", 1, 100, "22")], {}, { iban_pagamento: iban, ...extra });
+  it("mantiene tutti i 23 codici e limita le coordinate al bonifico", () => {
+    for (let i = 1; i <= 23; i++) {
+      const codice = "MP" + String(i).padStart(2, "0");
+      const d = crea({ metodo_pagamento_codice: codice });
+      expect(testi(d, "ModalitaPagamento")).toEqual([codice]);
+      expect(testi(d, "IBAN")).toEqual(i === 5 ? [iban] : []);
+      expect(testi(d, "ABI")).toEqual(i === 5 ? ["05428"] : []);
+      expect(testi(d, "CAB")).toEqual(i === 5 ? ["11101"] : []);
+    }
+  });
+  it("rifiuta un codice sconosciuto o una rata senza metodo risolvibile", () => {
+    expect(() => crea({ metodo_pagamento_codice: "MP99" })).toThrow(/pagamento/);
+    expect(() => crea({ metodo_pagamento_codice: null, scadenze_pagamento: [{ importo: 122 }] })).toThrow(/pagamento/);
+  });
+  it("rilegge anticipo e rate miste con data, metodo e conto separati", async () => {
+    const d = crea({ scadenze_pagamento: [
+      { anticipo_xml: true, importo: 22, metodo_pagamento: "MP01" },
+      { importo: 40, metodo_pagamento: "MP12", iban },
+      { importo: 60, metodo_pagamento: "MP05", data_scadenza: "2027-01-31" },
+    ] });
+    expect(testi(d, "CondizioniPagamento")).toEqual(["TP03", "TP01"]);
+    const { leggiFatturaPA } = await import("../../../supabase/functions/_shared/fatturapaReader");
+    const f = leggiFatturaPA(new XMLSerializer().serializeToString(d), new DOMParser());
+    expect(f?.rate.map(r => [r.condizionePagamento, r.modalita, r.importo, r.iban, r.scadenza])).toEqual([
+      ["TP03", "MP01", 22, null, null], ["TP01", "MP12", 40, null, null], ["TP01", "MP05", 60, iban, "2027-01-31"],
+    ]);
+  });
+  it("blocca date impossibili e checksum errato prima di inviare", async () => {
+    const { verificaPianoXml } = await import("../../../supabase/functions/_shared/pagamentiXml");
+    expect(verificaPianoXml({ metodo_pagamento_codice: "MP05", iban_pagamento: iban, data_scadenza: "2028-02-29" })).toEqual([]);
+    expect(verificaPianoXml({ metodo_pagamento_codice: "MP05", iban_pagamento: iban.slice(0,-1)+"7", data_scadenza: "2027-02-29" })).toHaveLength(2);
+    expect(verificaPianoXml({ scadenze_pagamento: [{ importo: 100 }] })).toHaveLength(1);
+  });
+});
+
+it("rifiuta differenze introdotte nel file definitivo prima del provider", async () => {
+  const { riscontroInvioXml } = await import("../../../supabase/functions/_shared/riscontroInvioXml");
+  const xml = new XMLSerializer().serializeToString(fattura([riga("Test", 1, 100, "22")]));
+  const doc = { numero:"FT-2026-0001", data_emissione:"2026-09-24", totale_documento:122, totale_da_pagare:122,
+    metodo_pagamento_codice:"MP05", riepilogo_iva:[{ aliquota:22, imponibile:100, imposta:22 }] };
+  riscontroInvioXml(xml,doc);
+  for (const tag of ["Numero","Data","ImportoTotaleDocumento","AliquotaIVA","Imposta","ImponibileImporto","ImportoPagamento","ModalitaPagamento","CondizioniPagamento"]) {
+    const alterato = xml.replace(new RegExp("<"+tag+">[^<]*</"+tag+">","g"),"<"+tag+">99</"+tag+">");
+    expect(() => riscontroInvioXml(alterato,doc)).toThrow(/Invio sospeso/);
+  }
+});
+
+it("scrive la sigla sia per la sede aziendale sia per il cliente salvato con nome esteso o provincia assente", () => {
+  const sede = { indirizzo_comune: "Varese", indirizzo_cap: "21100" };
+  const xml = fattura([riga("Prova",1,100,"22")], {}, {},
+    { ...b2b, ...sede, indirizzo_provincia:"Varese" },
+    { ...renova, ...sede, indirizzo_provincia:"" });
+  expect(testi(xml,"Provincia")).toEqual(["VA","VA"]);
+});

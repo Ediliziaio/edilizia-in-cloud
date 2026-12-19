@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 const sql = readFileSync("supabase/migrations/20261015112550_quote_items_superadmin_company_scope.sql", "utf8");
 describe("Quote item superadmin scope", () => {
   it("keeps RLS and the invoker RPC instead of bypassing authorization", () => {
-    expect(sql).not.toMatch(/disable row level security|security definer/i);
+    // Native permission helpers are legitimately definer; the policies must
+    // not disable RLS or introduce a new definer write path.
+    expect(sql).not.toMatch(/disable row level security/i);
+    const policies = sql.slice(sql.toLowerCase().indexOf("drop policy"));
+    expect(policies).not.toMatch(/security definer/i);
     expect(sql).toContain("to authenticated");
     expect(sql.match(/q.company_id = quote_items.company_id/g)).toHaveLength(5);
     expect(sql.match(/check_staff_visibility/g)).toHaveLength(4);

@@ -1,3 +1,4 @@
+import { tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { idComputoValido, percorsoComputoNativo } from "@/lib/computo/percorsiComputo";
@@ -59,7 +60,7 @@ export default function ComputoPreventivo() {
       if (!piantaId || !idComputoValido(piantaId) || !livelloId || livelloId.length > 250 || (propostaId !== null && (!propostaId || propostaId.length > 250))) {
         throw new Error("Scegli il piano dalla scheda della planimetria.");
       }
-      const [{ caricaPlanimetria }, { idComputoDallaPianta, misureDalProgetto, tipiDaQuotare, vociDallaPianta }, { esigiVerificaDocumento }, { caricaFontiPrezzi }] = await Promise.all([
+      const [{ caricaPlanimetria }, { idComputoDallaPianta, misureDalProgetto, righeOpere, vociInizialiDaPianta }, { esigiVerificaDocumento }, { caricaFontiPrezzi }] = await Promise.all([
         import("@/lib/planimetrie/archivio"), import("@/lib/computo/computoDallaPianta"), import("../../../../shared/planimetrie/verificaDocumento"),
         import("@/lib/planimetrie/fontiPrezzi"),
       ]);
@@ -73,9 +74,10 @@ export default function ComputoPreventivo() {
           ...collegamento, titolo: riga.titolo.slice(0, 160), versione: versione.numero,
         };
         // Le voci nascono quotate come nello studio della variante, per chi vede gli importi.
-        const fonti = propostaId && permessi.canViewPreventivi
-          ? await caricaFontiPrezzi(effectiveCompany!.id, tipiDaQuotare(versione.documento, piantaOrigine)) : null;
-        const proposte = propostaId ? vociDallaPianta(misureDalProgetto(versione.documento, piantaOrigine, fonti).filter(m => m.chiavePrecedente), versione.numero) : [];
+        const opere = propostaId ? righeOpere(versione.documento, livelloId, propostaId) : undefined;
+        const fonti = opere && permessi.canViewPreventivi
+          ? await caricaFontiPrezzi(effectiveCompany!.id, tipiDaCercare(opere)) : null;
+        const proposte = propostaId ? vociInizialiDaPianta(misureDalProgetto(versione.documento, piantaOrigine, fonti, opere), versione.numero) : [];
         if (proposte.length > 5000) throw new Error("Apri un piano con un massimo di 5.000 lavorazioni per computo.");
         const contesto = await contestoComputoDaPianta(effectiveCompany.id, riga, versione.documento, permessi);
         return { idComputo, bozza: { ...contesto, contestoPiantaAcquisito: true as const, piantaOrigine, titolo: `Lavori — ${riga.titolo}`.slice(0, 160),
@@ -126,18 +128,16 @@ export default function ComputoPreventivo() {
     firmaOnline: cloudAttivo ? { companyId: effectiveCompany.id, draftId: id, userId: user.id,
       onApriCommessa: (quoteId: string) => { void navigate(`/azienda/ordini/nuovo?quote_id=${quoteId}`); } } : undefined,
     onFaseChange: (n: number) => { const next = new URLSearchParams(params); next.set("fase", String(n + 1)); setParams(next); },
-    onBack: () => { void navigate("/azienda/marketing/preventivi"); } };
-  const collegamenti = <CollegamentiComputoNativo companyId={effectiveCompany.id} draftId={id} />;
+    onBack: () => { void navigate("/azienda/marketing/preventivi"); },
+    azioniCollegate: <CollegamentiComputoNativo companyId={effectiveCompany.id} draftId={id} /> };
   return <div className={`mx-auto w-full min-w-0 ${fase === 2 ? "max-w-none" : "max-w-[1440px]"} space-y-2 md:flex md:h-full md:min-h-full md:flex-col`}>
     {prefill.error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("{message} Puoi selezionare il destinatario nel passo Dati.", { message: String(prefill.error.message ?? "") })}</p>}
     {daPianta && !attesaPianta && (!puoCollegarePianta || prefillPianta.error || prefillPianta.data?.errorePianta) &&
       <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{prefillPianta.error?.message ?? prefillPianta.data?.errorePianta ?? t("Il collegamento richiede l’accesso alle planimetrie e la modifica dei preventivi.")}</p>}
     {cloudAttivo ? (
       <ComputoCloudEditor key={key} {...editorProps} companyId={effectiveCompany.id} draftId={id}
-        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento}>
-        {collegamenti}
-      </ComputoCloudEditor>
-    ) : <>{collegamenti}<ComputoNativoEditor key={key} {...editorProps} companyId={effectiveCompany.id} /></>}
+        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento} />
+    ) : <ComputoNativoEditor key={key} {...editorProps} companyId={effectiveCompany.id} />}
     {daPlanimetria && puoUsarePlanimetria && <ComputoDaVarianteDialog companyId={effectiveCompany.id} userId={user.id}
       onChiudi={()=>setDaPlanimetria(false)} onApri={bozzaId=>{
         setDaPlanimetria(false);

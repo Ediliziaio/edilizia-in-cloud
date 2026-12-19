@@ -1,3 +1,5 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -78,9 +80,9 @@ export function TaskCard({ task, statusOptions, onSelect }: TaskCardProps) {
   })();
 
   const correlation = (() => {
-    if (task.order) return { label: task.order.order_code || task.order.description?.slice(0, 20), to: `/azienda/ordini/${task.order_id}` };
-    if (task.contact) return { label: `${task.contact.first_name} ${task.contact.last_name}`, to: `/azienda/marketing/contatti/${task.contact_id}` };
-    if (task.opportunity) return { label: task.opportunity.name, to: `/azienda/marketing/opportunita` };
+    if (task.order && companyId !== PLATFORM_ADMIN_COMPANY_ID) return { label: task.order.order_code || task.order.description?.slice(0, 20), to: `/azienda/ordini/${task.order_id}` };
+    if (task.contact) return { label: `${task.contact.first_name} ${task.contact.last_name}`, to: linkContatto(companyId === PLATFORM_ADMIN_COMPANY_ID ? "/admin/marketing" : "/azienda/marketing", task.contact_id) };
+    if (task.opportunity) return { label: task.opportunity.name, to: linkOpportunita(companyId === PLATFORM_ADMIN_COMPANY_ID ? "/admin/marketing" : "/azienda/marketing", task.opportunity_id) };
     if (task.stock_item) return { label: task.stock_item.name, to: null };
     if (task.cost) return { label: task.cost.name, to: null };
     return null;

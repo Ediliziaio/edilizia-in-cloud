@@ -10,7 +10,7 @@ import type { SrEditorialContent } from "./fullSerramentiFactory";
 
 export const portoniGarageContent: SrEditorialContent = {
   id: "portoni-garage", cover: "/pdf-stock/serramenti/installazione.jpg",
-  hero: "Il garage.\nAperto con un gesto.", subtitle: "Portone sezionale, basculante o scorrevole scelto sul vano reale: motore, sicurezze e coibentazione definiti prima.", eyebrow: "PORTONI GARAGE",
+  hero: "Il portone del garage\ne il suo sistema di apertura", subtitle: "Portone sezionale, basculante o scorrevole scelto sul vano reale: motore, sicurezze e coibentazione definiti prima.", eyebrow: "PORTONI GARAGE",
   needs: [
     ["Scegliere il tipo giusto", "Sezionale, basculante, a libro o scorrevole si scelgono sul vano, sullo spazio interno e su come si usa il garage. Non sono intercambiabili."],
     ["Motorizzare in sicurezza", "L'automazione richiede sicurezze contro schiacciamento e un'alimentazione dedicata: si prevedono, non si aggiungono dopo."],
@@ -45,7 +45,7 @@ export const portoniGarageContent: SrEditorialContent = {
     ["Le immagini mostrano il prodotto definitivo?", "No, sono illustrative. Fanno fede la scheda, i pannelli e il colore approvati nell'offerta."],
   ],
   blocks: {
-    comeFunziona: { title: "Il portone è *tipo, motore e sicurezze*.", intro: "Non conta solo l'estetica: tipo di apertura, spazio disponibile e protezioni definiscono la soluzione. La proposta lo dice.", photo: "/module-art/serramenti-porte-ingresso-dettaglio-v1.jpg", items: [
+    comeFunziona: { title: "Il portone è *tipo, motore e sicurezze*.", intro: "Il passaggio utile può essere più stretto del vano in muratura. Guide, motore e movimento del portone richiedono spazio anche sopra il veicolo e lungo le pareti laterali.", photo: "/module-art/serramenti-porte-ingresso-dettaglio-v1.jpg", items: [
       ["Tipo di apertura", "Sezionale, basculante, a libro o scorrevole: si sceglie su vano, spazio interno e uso."],
       ["Pannelli e coibentazione", "Materiale, finitura e livello di coibentazione dei pannelli si definiscono in scheda."],
       ["Motore e comandi", "Motore, telecomandi e sblocco manuale sono specificati, con l'alimentazione necessaria."],
@@ -79,7 +79,7 @@ export const portoniGarageContent: SrEditorialContent = {
 
 export const grateContent: SrEditorialContent = {
   id: "grate", cover: "/pdf-stock/serramenti/risultato.jpg",
-  hero: "Più sicurezza.\nSenza rinunciare alla luce.", subtitle: "Grate e inferriate fisse o apribili, fissate sul supporto giusto: sicurezza, via di fuga e finitura definite prima.", eyebrow: "GRATE E INFERRIATE",
+  hero: "Grate per finestre\ne ingressi", subtitle: "Grate e inferriate fisse o apribili, fissate sul supporto giusto: sicurezza, via di fuga e finitura definite prima.", eyebrow: "GRATE E INFERRIATE",
   needs: [
     ["Proteggere le aperture", "Finestre, portefinestre e accessi al piano terra o su ballatoi vogliono una barriera solida. Il livello di protezione va commisurato al caso reale."],
     ["Non chiudersi dentro", "Su una via di fuga la grata deve poter essere aperta dall'interno senza chiave: è una scelta di sicurezza, non un dettaglio."],
@@ -114,7 +114,7 @@ export const grateContent: SrEditorialContent = {
     ["Le immagini mostrano il prodotto definitivo?", "No, sono illustrative. Fanno fede la scheda, il disegno e la finitura approvati nell'offerta."],
   ],
   blocks: {
-    comeFunziona: { title: "La grata è *sicurezza, uscita e ancoraggio*.", intro: "Non conta solo il disegno: apertura dall'interno, supporto e fissaggi definiscono la protezione reale. La proposta lo dice.", photo: "/pdf-stock/serramenti/dettaglio.jpg", items: [
+    comeFunziona: { title: "La grata è *sicurezza, uscita e ancoraggio*.", intro: "Il tipo di apertura dipende da come usi la finestra. Considera lo spazio necessario per raggiungere la maniglia, muovere le ante e utilizzare gli oscuranti esistenti.", photo: "/pdf-stock/serramenti/dettaglio.jpg", items: [
       ["Fissa o apribile", "A battente, scorrevole o a scomparsa: si sceglie su uso del vano e via di fuga."],
       ["Disegno e materiale", "Maglie, sezioni, materiale e finitura uniscono sicurezza, luce e aspetto."],
       ["Serratura e sblocco", "Sulle vie di fuga l'apertura interna senza chiave è specificata, non sottintesa."],

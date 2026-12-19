@@ -1,8 +1,11 @@
+import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, secureHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess, requireInternalSecret } from "../_shared/auth.ts";
 import { romaVersoUtc } from "../_shared/appuntamentiPubblici.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
+import { arretratoDaSaltare } from "../_shared/automationGuards.ts";
+import { giorniSituazione, inizioComeData, righeDellaSituazione } from "../_shared/automationSituazioni.ts";
 
 /**
  * 2026-05-27 SECURITY FIX: prima accettava QUALSIASI Bearer senza validare.
@@ -69,6 +72,8 @@ const SCHEDULED_EVENT_MAP: Record<string, string> = {
   compleanno_contatto: "birthday_reminder",
   costo_in_scadenza: "cost_due",
   data_personalizzata: "custom_date",
+  // 18/12/2026: un controllo solo per le situazioni che durano troppo (_shared/automationSituazioni.ts).
+  situazione_che_dura: "situation_lasting",
 };
 
 // Emette un evento UNA SOLA VOLTA per (company, evento, entity): evita spam giornaliero
@@ -101,6 +106,33 @@ function scheduledRomeDate(days = 0, now = new Date()): string {
   const day = new Date(`${today}T12:00:00Z`);
   day.setUTCDate(day.getUTCDate() + days);
   return day.toISOString().slice(0, 10);
+}
+
+// Quanto indietro guardano «fattura scaduta» e «ordine in ritardo» quando il flusso non dice
+// niente: un ritardo più vecchio è pregresso da guardare a mano, non un avviso automatico.
+const PREGRESSO_MAX_GIORNI = 60;
+// Come stanno insieme le tre regole sul passato (unione del 18/12/2026), senza doppioni:
+//  1. questo tetto e periodicLowerBound restringono la LETTURA (quante righe si guardano);
+//  2. arretratoDaSaltare (_shared/automationGuards.ts) decide riga per riga: ciò che era già in
+//     ritardo prima dell'accensione si salta, a meno di «Considera anche le situazioni già aperte»;
+//  3. anche con quella scelta accesa il tetto resta: mai più indietro di PREGRESSO_MAX_GIORNI.
+
+// OS360 catalogue (07/12/2026): lower bound of the periodic checks. finestra_giorni (node) and
+// operations_attivo_dal (flow, stamped on publish): a delay counts only if it started from
+// activation onwards and within the last N days. Without either, unchanged behaviour.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function periodicLowerBound(cfg: any, flowConfig: any, toleranceDays = 0): string | null {
+  const bounds: string[] = [];
+  // Minimum 1 day: 0 would give an always-empty interval [today, today).
+  if (cfg?.finestra_giorni != null) bounds.push(scheduledRomeDate(-(Math.max(1, integerSetting(cfg.finestra_giorni, 7)) + toleranceDays)));
+  const activated = typeof flowConfig?.operations_attivo_dal === "string" ? new Date(flowConfig.operations_attivo_dal) : null;
+  if (activated && !Number.isNaN(activated.getTime())) {
+    // With a tolerance, a job becomes "late" N days after its end: the bound moves back by N.
+    const day = new Date(`${activated.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - toleranceDays);
+    bounds.push(day.toISOString().slice(0, 10));
+  }
+  return bounds.length ? bounds.sort().at(-1)! : null;
 }
 
 // Arruola direttamente UN flusso specifico (bypassa il fan-out per-evento). Usato dai
@@ -351,7 +383,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
     // Get all published flows
     const { data: flows, error: flowsError } = await supabase
       .from("automation_flows")
-      .select("id, company_id")
+      .select("id, company_id, config_json")
       .eq("status", "published").is("deleted_at", null);
     if (flowsError) throw flowsError;
 
@@ -403,15 +435,32 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
           case "opportunity_stale": {
             const days = integerSetting(cfg.stale_days, 30);
-            const { data: opportunities, error } = await supabase.from("marketing_opportunities")
-              .select("id, contact_id, pipeline_id, stage_id, updated_at").eq("company_id", flow.company_id)
-              .eq("status", "open").is("deleted_at", null).lt("updated_at", new Date(Date.now() - days * 86400000).toISOString());
+            const cutoff = new Date(Date.now() - days * 86400000).toISOString();
+            // conta_da = "attivita": i giorni partono dall'ultimo contatto col cliente o
+            // dall'ultimo cambio di fase. Il valore di sempre ("modifica") guarda
+            // updated_at, che si azzera a ogni ritocco (un tag, una nota): resta il
+            // predefinito per non cambiare i flussi già pubblicati.
+            const daAttivita = cfg.conta_da === "attivita";
+            let query = supabase.from("marketing_opportunities")
+              .select("id, contact_id, pipeline_id, stage_id, updated_at, created_at, last_activity_at, stage_changed_at")
+              .eq("company_id", flow.company_id).eq("status", "open").is("deleted_at", null);
+            query = daAttivita
+              ? query.lt("created_at", cutoff)
+                .or(`last_activity_at.lt.${cutoff},last_activity_at.is.null`)
+                .or(`stage_changed_at.lt.${cutoff},stage_changed_at.is.null`)
+              : query.lt("updated_at", cutoff);
+            const { data: opportunities, error } = await query;
             if (error) throw error;
             for (const opp of opportunities ?? []) {
               if (!opp.contact_id) continue;
+              const riferimento = daAttivita
+                ? [opp.last_activity_at, opp.stage_changed_at, opp.created_at].filter(Boolean).sort().pop()
+                : opp.updated_at;
+              // Niente arretrato alla prima accensione (18/12/2026): conta solo ciò che va in ritardo da quando l'automazione è accesa.
+              if (arretratoDaSaltare(cfg, flow.config_json, riferimento, days)) continue;
               if (await emitForTrigger(supabase, flow.company_id, "opportunity_stale", opp.contact_id, "contact", {
                 opportunity_id: opp.id, pipeline_id: opp.pipeline_id, stage_id: opp.stage_id, stale_days: days,
-                _automation_occurrence: opp.id + ":" + opp.updated_at,
+                _automation_occurrence: opp.id + ":" + riferimento,
               })) results.opportunity_stale++;
             }
             break;
@@ -424,17 +473,25 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             const giorniTolleranza = integerSetting(cfg.giorni_tolleranza, 1);
             const cutoffStr = scheduledRomeDate(-giorniTolleranza);
 
+            // Limite di data (18/12/2026): senza, alla prima attivazione partiva un avviso per ogni
+            // ordine in ritardo da sempre. Vale finestra_giorni o la data di attivazione del flusso;
+            // in mancanza di entrambe, gli ultimi PREGRESSO_MAX_GIORNI giorni.
+            const dalOrdini = periodicLowerBound(cfg, flow.config_json, giorniTolleranza)
+              ?? scheduledRomeDate(-(giorniTolleranza + PREGRESSO_MAX_GIORNI));
+
             const { data: overdueOrders, error: overdueError } = await supabase
               .from("orders")
               .select("id, description, order_code, status, customer_id, expected_date")
               .eq("company_id", flow.company_id)
               .not("expected_date", "is", null)
-              .lt("expected_date", cutoffStr);
+              .lt("expected_date", cutoffStr)
+              .gte("expected_date", dalOrdini);
             if (overdueError) throw overdueError;
 
             for (const order of overdueOrders || []) {
               const st = String(order.status || "").toLowerCase();
               if (["completato", "consegnato", "chiuso", "annullato", "completed", "delivered", "closed", "cancelled"].includes(st)) continue;
+              if (arretratoDaSaltare(cfg, flow.config_json, order.expected_date, giorniTolleranza)) continue;
               const giorni = Math.max(0, Math.floor((Date.now() - new Date(order.expected_date).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "order_overdue", order.id, "order", {
                 order_id: order.id, order_code: order.order_code, description: order.description,
@@ -445,19 +502,39 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             break;
           }
 
+          case "situation_lasting": {
+            // Una situazione che dura da troppo: elenco chiuso, un avviso per ogni «inizio»
+            // (se si sblocca e si ripresenta, riparte). L'arretrato si salta come per gli altri.
+            const giorni = giorniSituazione(cfg);
+            for (const riga of await righeDellaSituazione(supabase, flow.company_id, cfg)) {
+              if (arretratoDaSaltare(cfg, flow.config_json, inizioComeData(riga.inizio), giorni)) continue;
+              if (await emitForTrigger(supabase, flow.company_id, "situation_lasting", riga.entityId, riga.entityType, {
+                ...riga.payload, situazione: cfg.situazione, _automation_occurrence: `${cfg.situazione}:${riga.entityId}:${riga.inizio}`,
+              })) results.situation_lasting = (results.situation_lasting ?? 0) + 1;
+            }
+            break;
+          }
+
           case "task_overdue": {
             // task_scaduto: due_date passata e task non completato (valore reale 'completato').
             const todayStr = scheduledRomeDate();
-            const { data: overdueTasks, error: overdueError } = await supabase
+            // finestra_giorni (OS360 catalogue, 07/12/2026): only delays that started in the last N
+            // days. Without it, activating the flow enrolled ALL old overdue tasks at once (131
+            // in Demo Azienda 2). Absent = behaviour unchanged for existing flows.
+            const finestraTask = periodicLowerBound(cfg, flow.config_json);
+            let overdueQuery = supabase
               .from("tasks")
               .select("id, title, due_date, assigned_to, status")
               .eq("company_id", flow.company_id)
               .not("due_date", "is", null)
               .lt("due_date", todayStr)
               .not("status", "in", "(completata,completato,completed,done,fatto,annullata)");
+            if (finestraTask) overdueQuery = overdueQuery.gte("due_date", finestraTask);
+            const { data: overdueTasks, error: overdueError } = await overdueQuery;
             if (overdueError) throw overdueError;
 
             for (const task of overdueTasks || []) {
+              if (arretratoDaSaltare(cfg, flow.config_json, task.due_date, 1)) continue;
               const giorni = Math.max(0, Math.floor((Date.now() - new Date(task.due_date).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "task_overdue", task.id, "task", {
                 task_id: task.id, title: task.title, assigned_to: task.assigned_to, due_date: task.due_date, giorni_ritardo: giorni,
@@ -513,18 +590,26 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             // fattura_scaduta: fattura non pagata oltre N giorni dalla scadenza.
             const giorni = integerSetting(cfg.giorni_dopo_scadenza, 3);
             const cutoffStr = scheduledRomeDate(-giorni);
+            // Limite di data (18/12/2026): senza, un flusso appena attivato sollecitava ogni
+            // fattura scaduta da sempre (centinaia, anche di anni prima). Stessa regola di sopra.
+            const dalFatture = periodicLowerBound(cfg, flow.config_json, giorni)
+              ?? scheduledRomeDate(-(giorni + PREGRESSO_MAX_GIORNI));
 
             const { data: overdue, error: overdueError } = await supabase
               .from("invoices")
-              .select("id, invoice_number, total, client_company_name, client_email, due_date, status")
+              .select("id, invoice_number, total, paid_amount, document_type, client_company_name, client_email, due_date, status")
+              .is("deleted_at", null)
               .eq("company_id", flow.company_id)
               .not("due_date", "is", null)
-              .lte("due_date", cutoffStr);
+              .lte("due_date", cutoffStr)
+              .gte("due_date", dalFatture);
             if (overdueError) throw overdueError;
 
             for (const inv of overdue || []) {
+              if (!avvisoScadenza(inv, scheduledRomeDate())) continue;
               const st = String(inv.status || "").toLowerCase();
               if (["paid", "pagata", "cancelled", "canceled", "annullata", "draft", "bozza", "credited"].includes(st)) continue;
+              if (arretratoDaSaltare(cfg, flow.config_json, inv.due_date, giorni)) continue;
               const giorniScaduta = Math.max(0, Math.floor((Date.now() - new Date(inv.due_date).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "invoice_overdue", inv.id, "invoice", {
                 invoice_id: inv.id, invoice_number: inv.invoice_number, total: inv.total,
@@ -546,6 +631,9 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
               .from("quotes")
               .select("id, quote_number, total, client_name, client_email, expires_at, signed_at, refused_at")
               .eq("company_id", flow.company_id)
+              // Solo preventivi davvero mandati: bozze e cestinati non hanno un cliente che aspetta.
+              .eq("status", "inviata")
+              .is("deleted_at", null)
               .not("expires_at", "is", null)
               .is("signed_at", null)
               .is("refused_at", null)
@@ -582,6 +670,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             if (responseReadError) throw responseReadError;
 
             for (const q of senzaRisposta || []) {
+              if (arretratoDaSaltare(cfg, flow.config_json, q.sent_at, giorniAttesa)) continue;
               const giorniDaInvio = Math.max(0, Math.floor((Date.now() - new Date(q.sent_at).getTime()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "quote_unanswered", q.id, "quote", {
                 preventivo_id: q.id, quote_number: q.quote_number, total: q.total,
@@ -690,16 +779,19 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
             // NB: .lte esclude i NULL → un ticket MAI risposto (last_message_at
             // null) non scattava mai: fallback su created_at. Esclusi anche i
-            // ticket chiusi (prima solo 'risolto' → i chiusi rifiravano l'SLA).
+            // ticket chiusi (prima solo 'risolto' → i chiusi rifiravano l'SLA):
+            // tutti gli stati che l'assistenza considera chiusi (TICKET_STATI_CHIUSI),
+            // quindi anche annullato e preventivo rifiutato.
             const { data: stale, error: ticketsError } = await supabase
               .from("tickets")
               .select("id, subject, customer_id, assigned_to, created_at, last_message_at, status")
               .eq("company_id", flow.company_id)
-              .not("status", "in", "(risolto,chiuso,closed,resolved)")
+              .not("status", "in", "(risolto,chiuso,annullato,preventivo_rifiutato,closed,resolved)")
               .or(`last_message_at.lte.${cutoff},and(last_message_at.is.null,created_at.lte.${cutoff})`);
             if (ticketsError) throw ticketsError;
 
             for (const t of stale || []) {
+              if (arretratoDaSaltare(cfg, flow.config_json, t.last_message_at ?? t.created_at, oreSla / 24)) continue;
               const oreApertura = Math.max(0, Math.floor((Date.now() - new Date(t.created_at).getTime()) / 3600000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "ticket_unanswered", t.id, "ticket", {
                 ticket_id: t.id, subject: t.subject, customer_id: t.customer_id,
@@ -743,19 +835,24 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             // cantiere_in_ritardo: ordine/cantiere oltre la data di fine prevista (work_end_date).
             const giorniTolleranza = integerSetting(cfg.giorni_tolleranza, 0);
             const cutoffStr = scheduledRomeDate(-giorniTolleranza);
+            // finestra_giorni: as for tasks, only jobs that went late in the last N days.
+            const finestraSite = periodicLowerBound(cfg, flow.config_json, giorniTolleranza);
 
-            const { data: lateSites, error: sitesError } = await supabase
+            let lateQuery = supabase
               .from("orders")
               .select("id, order_code, description, status, assigned_to, work_end_date")
               .eq("company_id", flow.company_id)
               .not("work_end_date", "is", null)
               .lt("work_end_date", cutoffStr);
+            if (finestraSite) lateQuery = lateQuery.gte("work_end_date", finestraSite);
+            const { data: lateSites, error: sitesError } = await lateQuery;
             if (sitesError) throw sitesError;
 
             for (const o of lateSites || []) {
               const st = String(o.status || "").toLowerCase();
               if (["completato", "consegnato", "chiuso", "annullato", "completed", "delivered", "closed", "cancelled"].includes(st)) continue;
               const giorni = Math.max(0, Math.floor((Date.now() - new Date(o.work_end_date).getTime()) / 86400000));
+              if (arretratoDaSaltare(cfg, flow.config_json, o.work_end_date, giorniTolleranza + 1)) continue;
               const emitted = await emitForTrigger(supabase, flow.company_id, "site_overdue", o.id, "order", {
                 cantiere_id: o.id, nome: o.order_code || o.description, giorni_ritardo: giorni, responsabile_id: o.assigned_to,
               });

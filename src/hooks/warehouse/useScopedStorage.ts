@@ -4,9 +4,14 @@ const decodeJson = <T,>(raw: string): T => JSON.parse(raw) as T;
 const encodeJson = <T,>(value: T): string => JSON.stringify(value);
 /** Carica prima di renderizzare il nuovo ambito; non persiste mai il valore
  * dell'azienda precedente sotto la chiave di quella appena selezionata. */
-export function useScopedStorage<T>(key: string | null, fallback: T, decode = decodeJson<T>, encode = encodeJson<T>): [T, Dispatch<SetStateAction<T>>] {
+export function useScopedStorage<T>(key: string | null, fallback: T, decode = decodeJson<T>, encode = encodeJson<T>, legacyKey?: string): [T, Dispatch<SetStateAction<T>>] {
   const read = () => {
-    try { const raw = key ? window.localStorage.getItem(key) : null; return raw === null ? fallback : decode(raw); }
+    try {
+      if (!key) return fallback;
+      // Una preferenza condivisa preesistente è solo un valore iniziale.
+      const raw = window.localStorage.getItem(key) ?? (legacyKey ? window.localStorage.getItem(legacyKey) : null);
+      return raw === null ? fallback : decode(raw);
+    }
     catch { return fallback; }
   };
   const [entry, setEntry] = useState(() => ({ key, value: read() }));

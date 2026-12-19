@@ -139,13 +139,14 @@ export default function CampoSegnalaSicurezza() {
   const cantiereScelto = cantiere || (cantieri.length === 1 ? cantieri[0].id : "");
 
   const mie = useQuery({
-    queryKey: ["campo-sicurezza-mie", user?.id],
-    enabled: !!user?.id,
+    queryKey: ["campo-sicurezza-mie", user?.id, companyId],
+    enabled: !!user?.id && !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("sicurezza_eventi")
         .select("id, tipo, descrizione, stato, accaduto_il, azioni_correttive")
         .eq("segnalato_da", user!.id)
+        .eq("company_id", companyId!)
         .order("accaduto_il", { ascending: false })
         .limit(10);
       if (error) throw error;

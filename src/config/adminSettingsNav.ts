@@ -67,6 +67,14 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
         permission: "can_manage_admins",
       },
       {
+        id: "modelli-cantiere",
+        label: "Modelli di cantiere",
+        description: "La libreria di settore dei moduli di rapportino e verbale che le aziende trovano nell'editor",
+        icon: Variable,
+        url: "/admin/impostazioni/modelli-cantiere",
+        permission: "can_manage_admins",
+      },
+      {
         id: "prodotti-servizi",
         label: "Prodotti & Servizi",
         description: "Catalogo dei servizi venduti oltre a Edilizia in Cloud (consulenza, agenzia, performance…)",

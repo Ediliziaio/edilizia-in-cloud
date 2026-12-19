@@ -5,7 +5,8 @@
  * Le voci libere e quelle del listino aziendale restano dove erano.
  */
 import { useMemo, useState } from "react";
-import { parseDecimalIT, formatDecimalIT } from "@/lib/parseDecimalIT";
+import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
+import { formatDecimalIT } from "@/lib/parseDecimalIT";
 import { sceltaIniziale, unitaVoce, type SceltaVoce, type TariffaContratto } from "@/lib/preventivi/preventiviCommittente";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,18 +26,25 @@ export function VociContrattoDialog({ open, onClose, contratto, tariffe, onAggiu
   const tr = useT();
   const iniziali = useMemo(() => Object.fromEntries(tariffe.map((t) => {
     const s = sceltaIniziale(t);
-    return [t.id, { scelta: false, quantita: "1", prezzo: formatDecimalIT(s.prezzo), nota: "" } satisfies Riga];
+    return [t.id, { scelta: false, quantita: "1", prezzo: s.prezzo > 0 ? formatDecimalIT(s.prezzo).replaceAll(".", "") : "", nota: "" } satisfies Riga];
   })), [tariffe]);
   const [righe, setRighe] = useState<Record<string, Riga>>(iniziali);
   const riga = (id: string): Riga => righe[id] ?? iniziali[id];
   const cambia = (id: string, parte: Partial<Riga>) => setRighe((r) => ({ ...r, [id]: { ...riga(id), ...parte } }));
   const scelte = tariffe.filter((t) => riga(t.id)?.scelta);
 
+  const pronte: SceltaVoce[] = [];
+  for (const t of scelte) {
+    const r = riga(t.id);
+    const quantita = parseAssignmentAmount(r.quantita, 4);
+    const prezzo = /^\d+(?:[.,]\d{1,2})?$/.test(r.prezzo.trim()) ? parseAssignmentAmount(r.prezzo) : null;
+    if (prezzo != null && prezzo > 0 && quantita != null && quantita > 0)
+      pronte.push({ tariffa: t, quantita, prezzo, nota: r.nota });
+  }
+  const errore = pronte.length !== scelte.length;
   const conferma = () => {
-    onAggiungi(scelte.map((t) => {
-      const r = riga(t.id);
-      return { tariffa: t, quantita: parseDecimalIT(r.quantita) || 1, prezzo: parseDecimalIT(r.prezzo) || 0, nota: r.nota };
-    }));
+    if (errore || !pronte.length) return;
+    onAggiungi(pronte);
     setRighe(iniziali);
     onClose();
   };
@@ -59,14 +67,14 @@ export function VociContrattoDialog({ open, onClose, contratto, tariffe, onAggiu
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium">{t.descrizione}</p>
                     <p className="text-xs text-muted-foreground">
-                      {[unitaVoce(t.unita_misura), t.qualifica, t.codice, `contratto ${formatDecimalIT(t.prezzo_unitario)} €`].filter(Boolean).join(" · ")}
+                      {[unitaVoce(t.unita_misura), t.qualifica, t.codice, `contratto ${formatDecimalIT(t.prezzo_unitario, { maxDecimals: 4 })} €`].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <Input className="h-8 max-sm:col-start-2" inputMode="decimal" aria-label={tr("Quantità di {nome}", { nome: String(t.descrizione ?? "") })} disabled={t.unita_misura === "corpo"}
                     value={t.unita_misura === "corpo" ? "1" : r.quantita} onChange={(e) => cambia(t.id, { quantita: e.target.value, scelta: true })} />
                   <Input className="h-8 max-sm:col-start-2" inputMode="decimal" aria-label={tr("Prezzo di {voce}", { voce: String(t.descrizione ?? "") })}
                     value={r.prezzo} onChange={(e) => cambia(t.id, { prezzo: e.target.value, scelta: true })}
-                    onBlur={() => cambia(t.id, { prezzo: formatDecimalIT(parseDecimalIT(r.prezzo)) })} />
+                    placeholder={tr("Da definire")} />
                   <Input className="col-start-2 h-8 sm:col-span-3" placeholder={tr("Nota di riga (facoltativa)")} aria-label={tr("Nota di {descrizione}", { descrizione: String(t.descrizione ?? "") })}
                     value={r.nota} onChange={(e) => cambia(t.id, { nota: e.target.value })} />
                 </li>
@@ -74,9 +82,10 @@ export function VociContrattoDialog({ open, onClose, contratto, tariffe, onAggiu
             })}
           </ul>
         )}
+        {errore && <p role="alert" className="text-sm text-destructive">{tr("Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.")}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{tr("Annulla")}</Button>
-          <Button disabled={scelte.length === 0} onClick={conferma}>
+          <Button disabled={errore || scelte.length === 0} onClick={conferma}>
             {scelte.length <= 1 ? tr("Aggiungi la voce") : tr("Aggiungi {n} voci", { n: scelte.length })}
           </Button>
         </DialogFooter>

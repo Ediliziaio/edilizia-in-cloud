@@ -4,18 +4,31 @@ import { useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup"
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CreditCard, Download, ExternalLink, FileCode, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, CreditCard, Download, ExternalLink, FileCode, FileWarning, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBillingMode } from "@/contexts/BillingModeContext";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { pagamentoDaMostrare } from "@/lib/fatturazione/pagamentoFatturaRicevuta";
 import { leggiOriginaleEmessa, scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
+import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImportata";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { EmessaImportataDettaglio } from "@/components/fatturazione/EmessaImportataDettaglio";
 import { CollegamentiEmessaImportata } from "@/components/fatturazione/CollegamentiEmessaImportata";
-import { PROVIDER_LABELS, SegnaPagataImportataDialog, importataPagabile, residuoImportata } from "@/components/fatturazione/GestionaleEsterno";
+import { PROVIDER_LABELS, SegnaPagataImportataDialog, importataPagabile, ncImportataDisponibile, residuoImportata } from "@/components/fatturazione/GestionaleEsterno";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { RiportaDaIncassareDialog, siRiportaDaIncassare } from "@/components/fatturazione/RiportaDaIncassare";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { IncassiFatturaImportata } from "@/components/fatturazione/IncassiFattura";
@@ -33,8 +46,10 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /**
  * Il dettaglio di una fattura emessa con un altro programma e importata. Stessa
  * impaginazione del dettaglio nativo (titolo, azioni in fila, anteprima del foglio,
- * informazioni e pagamenti sotto), ma in sola lettura: niente modifica, duplica,
- * nota di credito o invio allo SDI — li fa il gestionale da cui la fattura arriva.
+ * informazioni e pagamenti sotto), ma in sola lettura per il documento in sé: niente
+ * modifica, duplica o invio allo SDI — li fa il gestionale da cui la fattura arriva.
+ * Una Nota di Credito su di essa si può invece creare qui (09/12/2026): nasce nativa
+ * in `documenti_fiscali`, con numero e invio SDI propri — vedi notaCreditoImportata.ts.
  */
 
 const TIPO_LABELS: Partial<Record<TipoDocumento, string>> = {
@@ -102,6 +117,8 @@ export default function DettaglioFatturaImportata() {
   const [daRiaprire, setDaRiaprire] = useState(false);
   const [xmlAperto, setXmlAperto] = useState(false);
   const [scarico, setScarico] = useState(false);
+  const [ncLoading, setNcLoading] = useState(false);
+  const esterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
 
   // La riga dell'elenco (stato, dovuto, incassato) e la fattura con le righe.
   const elenco = useQuery({
@@ -166,6 +183,18 @@ export default function DettaglioFatturaImportata() {
     }
   };
 
+  const handleCreaNC = async (modalita: "totale" | "parziale") => {
+    try {
+      setNcLoading(true);
+      const prefilled = await creaNotaCreditoDaImportata(f.id, modalita);
+      navigate("/azienda/documenti/nuovo?tipo=nota_credito", { state: { prefilled } });
+    } catch (err: unknown) {
+      toast.error(t("Errore nella creazione della NC"), { description: messaggioErrore(err) });
+    } finally {
+      setNcLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6 p-6 max-w-7xl mx-auto max-sm:space-y-3 max-sm:p-0">
       {/* Titolo e ritorno ai documenti, come nel dettaglio nativo. */}
@@ -212,6 +241,32 @@ export default function DettaglioFatturaImportata() {
           <Button variant="outline" size="sm" onClick={() => setDaRiaprire(true)} className="gap-1.5">
             <RotateCcw className="h-4 w-4" /> {t("Riporta da incassare")}
           </Button>
+        )}
+        {!esterna && !permessi.solaLettura && ncImportataDisponibile(doc) && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm" disabled={ncLoading} className="gap-1.5">
+                <FileWarning className="h-4 w-4" /> {ncLoading ? t("Creazione...") : t("Crea nota di credito")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("Crea Nota di Credito")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("Nasce come documento nuovo di questo sistema, con numero proprio: va allo SDI come qualunque nota di credito. Scegli la modalità di storno per la fattura N° {numero}.", { numero: String(doc.numero ?? "") })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="space-y-3 py-2 max-sm:space-y-2 max-sm:py-0">
+                <Button variant="outline" className="w-full justify-start h-auto py-3 max-sm:py-2" onClick={() => handleCreaNC("totale")}>
+                  <div className="text-left"><div className="font-medium">{t("Storno totale automatico")}</div><div className="text-xs text-muted-foreground">{t("Tutte le righe importate, con cliente e totali della fattura")}</div></div>
+                </Button>
+                <Button variant="outline" className="w-full justify-start h-auto py-3 max-sm:py-2" onClick={() => handleCreaNC("parziale")}>
+                  <div className="text-left"><div className="font-medium">{t("Storno parziale")}</div><div className="text-xs text-muted-foreground">{t("Apri l'editor per inserire le righe")}</div></div>
+                </Button>
+              </div>
+              <AlertDialogFooter><AlertDialogCancel>{t("Annulla")}</AlertDialogCancel></AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </div>
 
@@ -335,7 +390,7 @@ export default function DettaglioFatturaImportata() {
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between gap-2"><span className="text-muted-foreground">{t("Emessa con")}</span><span>{gestionale}</span></div>
             {f.external_sdi_id && <div className="flex justify-between gap-2"><span className="text-muted-foreground">{t("Identificativo SdI")}</span><span className="font-mono text-xs truncate">{f.external_sdi_id}</span></div>}
-            <p className="text-xs text-muted-foreground">{t("Invio allo SDI, modifiche e note di credito si fanno nel gestionale: qui arrivano a ogni sincronizzazione.")}</p>
+            <p className="text-xs text-muted-foreground">{t("La fattura si modifica solo nel gestionale: qui arriva a ogni sincronizzazione. Una nota di credito su di essa si può invece creare ed emettere da qui («Crea nota di credito» sopra).")}</p>
           </CardContent>
         </Card>
 

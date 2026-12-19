@@ -11,7 +11,7 @@ export function textureCoperturaFv(tipo: CoperturaFv) {
   for (let r = -1; r < 5; r++) for (let c = -1; c < 5; c++) {
     const x = c * 64 + (r % 2 ? 32 : 0), y = r * 64;
     const g = ctx.createLinearGradient(x, 0, x + 64, 0);
-    g.addColorStop(0, "rgba(0,0,0,.22)"); g.addColorStop(.3, "rgba(255,255,255,.10)"); g.addColorStop(1, "rgba(0,0,0,.08)");
+    g.addColorStop(0, "rgba(0,0,0,.22)"); g.addColorStop(.3, "rgba(255,255,255,.24)"); g.addColorStop(1, "rgba(0,0,0,.08)");
     ctx.fillStyle = g; ctx.fillRect(x, y, 64, 64);
     ctx.strokeStyle = "rgba(40,35,30,.38)"; ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y, 64, 64);
@@ -22,8 +22,9 @@ export function textureCoperturaFv(tipo: CoperturaFv) {
   if (tipo === "lamiera") {
     ctx.fillStyle = aspettoTettoFv(tipo).colore; ctx.fillRect(0, 0, 256, 256);
     bump.fillStyle = "#888"; bump.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 32) {
-      ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x, 0, 2, 256);
+    for (let x = 0; x < 256; x += 128) {
+      ctx.fillStyle = "rgba(0,0,0,.43)"; ctx.fillRect(x, 0, 19, 256);
+      ctx.fillStyle = "rgba(255,255,255,.46)"; ctx.fillRect(x+19, 0, 12, 256);
       bump.fillStyle = "#ccc"; bump.fillRect(x, 0, 3, 256);
     }
   } else {

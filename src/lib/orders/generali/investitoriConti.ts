@@ -83,6 +83,9 @@ export function movimentiAmmessi(tipo: TipoFonte): TipoMovimento[] {
 }
 
 export interface Fonte {
+  assicurato?: boolean | null;
+  garanzia?: string | null;
+  scadenzaPolizza?: string | null;
   id: string;
   tipo: TipoFonte;
   nome: string;
@@ -398,7 +401,9 @@ function base(fonte: Fonte, movimenti: Movimento[], oggi: string, fine: string):
  */
 function prelievi(basi: ReturnType<typeof base>[], numeri: NumeriOperazione | null, oggi: string): Map<string, Passo[]> {
   const fuori = new Map<string, Passo[]>(basi.map((b): [string, Passo[]] => [b.fonte.id, b.programmati.filter(m => m.tipo === "versamento").map(m => ({ ...m, data: maxData(m.data, oggi) }))]));
-  const disponibile = (b: ReturnType<typeof base>) => Math.max(0, b.daVersare - somma(b.programmati.filter(m => m.tipo === "versamento").map(m => m.importo)));
+  // Una fonte scaduta (o un'operazione già finita) non eroga più: quello che non ha versato non entra,
+  // e non va proiettato con una data nel passato (interessi su soldi mai arrivati, copertura finta).
+  const disponibile = (b: ReturnType<typeof base>) => b.fineConteggio < oggi ? 0 : Math.max(0, b.daVersare - somma(b.programmati.filter(m => m.tipo === "versamento").map(m => m.importo)));
   const quando = (b: ReturnType<typeof base>, data: string) => {
     const d = maxData(data, b.inizio);
     return minData(d, maxData(b.fineConteggio, b.inizio));
@@ -664,10 +669,22 @@ export function calcolaInvestitori(input: {
     if (previsti.length) avvisi.push(`${c.fonte.nome}: ${previsti.length} ${previsti.length === 1 ? "movimento previsto, escluso" : "movimenti previsti, esclusi"} dai versamenti e pagamenti effettivi ad oggi. ${previsti.length === 1 ? "Confermalo quando viene effettuato" : "Confermali quando vengono effettuati"}.`);
     if (previsti.some(m => m.data < oggi)) avvisi.push(`${c.fonte.nome}: ci sono movimenti previsti scaduti ancora da confermare. Le proiezioni li collocano da oggi.`);
     if (c.versato + somma(previsti.filter(m => m.tipo === "versamento").map(m => m.importo)) > c.fonte.impegno + .01) avvisi.push(`${c.fonte.nome}: versamenti effettivi e tranche future superano l'impegno. Verifica importi e date.`);
+    if (c.fineConteggio < oggi && c.daVersare - somma(previsti.filter(m => m.tipo === "versamento").map(m => m.importo)) >= 1) {
+      avvisi.push(`${c.fonte.nome}: ${aPrestito(c.fonte.tipo) && c.fonte.scadenza ? `è scaduto il ${dataIt(c.fineConteggio)}` : `l'operazione è finita il ${dataIt(c.fineConteggio)}`} e ${eur(c.daVersare)} dell'impegno non sono mai entrati: non li conto più.`);
+    }
     if (aPrestito(c.fonte.tipo) && !c.fonte.tassoPct) avvisi.push(`${c.fonte.nome}: manca il tasso, gli interessi sono a zero.`);
     if (c.versato - c.fonte.impegno >= 1 && c.fonte.impegno > 0) avvisi.push(`${c.fonte.nome} ha versato ${eur(c.versato)}, più dell'impegno di ${eur(c.fonte.impegno)}.`);
     if (c.rimborsato - c.versato >= 1) avvisi.push(`${c.fonte.nome}: i rimborsi superano i versamenti, controlla i movimenti.`);
-    if (aPrestito(c.fonte.tipo) && c.fonte.scadenza && c.fonte.scadenza < fine && c.fonte.rimborso !== "vendite") {
+    const estinto = c.versato > 0 && c.capitaleDentro === 0 && c.daVersare === 0 && c.spettaAFine <= 0
+      && !c.programmati?.some(m => m.tipo === "versamento");
+    const polizza = c.fonte.scadenzaPolizza;
+    if (!estinto && c.fonte.assicurato && polizza && giorniTra(oggi, polizza) <= 30) {
+      avvisi.push(`${c.fonte.nome}: polizza ${polizza < oggi ? "scaduta il" : "in scadenza il"} ${dataIt(polizza)}. Verifica la copertura.`);
+    }
+    if (aPrestito(c.fonte.tipo) && c.capitaleDentro > 0 && c.fonte.scadenza && giorniTra(oggi, c.fonte.scadenza) <= 30) {
+      avvisi.push(`${c.fonte.nome}: prestito ${c.fonte.scadenza < oggi ? "scaduto il" : "in scadenza il"} ${dataIt(c.fonte.scadenza)}. Capitale residuo ${eur(c.capitaleDentro)}, interessi esclusi.`);
+    }
+    if (!estinto && aPrestito(c.fonte.tipo) && c.fonte.scadenza && c.fonte.scadenza < fine && c.fonte.rimborso !== "vendite") {
       avvisi.push(`${c.fonte.nome} scade il ${dataIt(c.fonte.scadenza)}, prima della fine dell'operazione (${dataIt(fine)}): serve la cassa per rimborsarlo.`);
     }
   }

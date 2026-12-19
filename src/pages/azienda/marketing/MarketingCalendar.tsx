@@ -1,3 +1,5 @@
+import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
+import { calendarSummary } from "@/lib/marketing/calendarSummary";
 import type { PropostaAppuntamentoMappa, TipoCandidato } from "@/components/calendar/mappa/servizio";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from "react";
@@ -41,6 +43,7 @@ import {
   Link2,
   Clock,
   Users,
+  ChartColumn,
   RefreshCw,
   Loader2,
   Map as MapIcon,
@@ -49,6 +52,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { cn } from "@/lib/utils";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { supabase } from "@/integrations/supabase/client";
+import { commercialRpc } from "@/lib/commercial/api";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -74,10 +78,10 @@ import { useDataMappaCalendario, useMappaCalendario } from "@/components/calenda
 import { preparaSfondoMappa } from "@/components/calendar/mappa/caricaSfondo";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 const MappaOperativa = lazy(() => import("@/components/calendar/mappa/MappaOperativa"));
-type TabKey = "calendar" | "list" | "map";
+const AgendaCommerciale = lazy(() => import("@/components/marketing/AgendaCommerciale"));
+type TabKey = "calendar" | "list" | "map" | "team" | "stats";
 type CalendarView = "day" | "week" | "month";
 const CAMPI_MAPPA = "id,title,appointment_date,appointment_time,appointment_end_time,appointment_type,status,calendar_id,assigned_to,contact_id,is_blocked_slot,meeting_provider,meeting_url,cancelled_at,lat,lng,formatted_address,place_id,address_line,address_city,address_country,address_postal_code,address_province";
-const CAMPI_SCHEDA = `${CAMPI_MAPPA},description,is_completed,internal_notes,address_notes,opportunity_id,meeting_status,meeting_created_at`;
 
 export default function MarketingCalendar() {
   const tr = useT();
@@ -92,6 +96,9 @@ export default function MarketingCalendar() {
   const outlookSync = useOutlookCalendarSync();
   const { isAppleConnected } = appleSync;
   const { isOutlookConnected } = outlookSync;
+  const canViewSettings = isAdminContext || permissions.isAdmin || permissions.canViewSettingsCustomization;
+  const canManageSettings = canViewSettings && !permissions.solaLettura &&
+    (isAdminContext || permissions.isAdmin || permissions.canEditSettingsCustomization);
   const calendarSettingsPath = isAdminContext
     ? "/admin/impostazioni/calendari"
     : "/azienda/impostazioni/calendari";
@@ -116,7 +123,7 @@ export default function MarketingCalendar() {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!companyId && googleSync.hasGoogleConnection,
+    enabled: !!companyId && (googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection),
     staleTime: 2 * 60 * 1000,
   });
 
@@ -126,17 +133,17 @@ export default function MarketingCalendar() {
   // una come impegno Google. Qui gli id degli eventi Google che sono un nostro
   // appuntamento, per non ridisegnarli come impegno esterno.
   const { data: crmGoogleEventIds = [] } = useQuery({
-    queryKey: ["gcal-crm-event-ids", companyId],
+    queryKey: ["gcal-crm-event-ids", companyId, user?.id, permissions.onlyAssigned],
     queryFn: async () => {
-      if (!companyId) return [] as string[];
+      if (!companyId) return [];
       const { data, error } = await supabase
         .from("google_calendar_event_map")
-        .select("google_event_id")
+        .select("google_event_id,appointment_id")
         .eq("company_id", companyId);
       if (error) throw error;
-      return (data ?? []).map((r: { google_event_id: string }) => r.google_event_id).filter(Boolean);
+      return data ?? [];
     },
-    enabled: !!companyId && googleSync.hasGoogleConnection,
+    enabled: !!companyId && (googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection),
     staleTime: 2 * 60 * 1000,
   });
 
@@ -187,20 +194,15 @@ export default function MarketingCalendar() {
     staleTime: 2 * 60 * 1000,
   });
 
-  const busySlots = useMemo(
-    () => {
-      const idsCrm = new Set(crmGoogleEventIds);
-      // Un impegno Google che è già un nostro appuntamento non va ridisegnato
-      // come "occupato" (sarebbe un doppione all'ora sbagliata).
-      const googleFiltrati = googleBusySlots.filter(
-        (s: any) => !s.google_event_id || !idsCrm.has(s.google_event_id),
-      );
-      return [...googleFiltrati, ...appleBusySlots, ...outlookBusySlots];
-    },
-    [googleBusySlots, appleBusySlots, outlookBusySlots, crmGoogleEventIds],
-  );
-
   const [searchParams] = useSearchParams();
+  const [wide, setWide] = useState(false);
+  const [hideFilters, setHideFilters] = useState(false);
+  useEffect(() => {
+    if (!wide) return;
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setWide(false); };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [wide]);
   const [activeTab, setActiveTab] = useState<TabKey>(() => searchParams.get("mappa") === "giorno" ? "map" : "calendar");
   // 2026-05-27: ripristinato lo switcher Day/Week/Month dopo bug in cui mancava
   // il setter — la vista era hardcoded "month" e i tasti non facevano nulla.
@@ -223,17 +225,28 @@ export default function MarketingCalendar() {
   // Filter state
   const [selectedCalendarIds, setSelectedCalendarIds] = useState<string[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const calendarFiltersInitialized = useRef(false);
-  const userFiltersInitialized = useRef(false);
+  const previousFilters = useRef<{scope: string; calendars: string[]; users: string[]}>({scope: "", calendars: [], users: []});
 
   const weekStart = useMemo(
     () => startOfWeek(currentDate, { weekStartsOn: 1 }),
     [currentDate]
   );
 
+  // Le condivisioni esplicite del calendario si aggiungono ai propri appuntamenti.
+  // La RPC controlla sia il permesso sia il modulo dei calendari riservati.
+  const { data: sharedCalendarIds = [] } = useQuery({
+    queryKey: ["marketing-shared-calendar-ids", companyId, user?.id],
+    queryFn: async () => {
+      if (!companyId) return [] as string[];
+      return await commercialRpc<string[]>("marketing_shared_calendar_ids", { p_company_id: companyId });
+    },
+    enabled: !!companyId && !!user?.id && permissions.onlyAssigned,
+    staleTime: 60 * 1000,
+  });
+
   // Fetch calendars
-  const { data: calendars = [], error: calendarsError, refetch: refetchCalendars } = useQuery({
-    queryKey: ["marketing-calendars", companyId, permissions.onlyAssigned, user?.id],
+  const { data: calendars = [], isLoading: loadingCalendars, error: calendarsError, refetch: refetchCalendars } = useQuery({
+    queryKey: ["marketing-calendars", companyId, permissions.onlyAssigned, user?.id, sharedCalendarIds],
     queryFn: async () => {
       if (!companyId) return [];
       let q = supabase
@@ -244,7 +257,11 @@ export default function MarketingCalendar() {
       // Ruolo ristretto (only_assigned): nel filtro vede solo i calendari di cui
       // è owner. (I suoi appuntamenti restano comunque visibili: per i ristretti
       // il sotto-filtro calendario è bypassato — vedi filteredAppointments.)
-      if (permissions.onlyAssigned && user?.id) q = q.eq("owner_id", user.id);
+      if (permissions.onlyAssigned && user?.id) {
+        q = sharedCalendarIds.length
+          ? q.or(`owner_id.eq.${user.id},id.in.(${sharedCalendarIds.join(",")})`)
+          : q.eq("owner_id", user.id);
+      }
       const { data, error } = await q.order("name");
       if (error) throw error;
       return data || [];
@@ -300,17 +317,24 @@ export default function MarketingCalendar() {
     [rawStaffUsers]
   );
 
-  // Initialize each filter group once when its own data arrives.
+  // Quando l'azienda cambia o si aggiunge un calendario, conserva le selezioni
+  // manuali e aggiorna automaticamente la scelta "tutti".
   useEffect(() => {
-    if (!calendarFiltersInitialized.current && calendars.length > 0) {
-      setSelectedCalendarIds(calendars.map((c) => c.id));
-      calendarFiltersInitialized.current = true;
-    }
-    if (!userFiltersInitialized.current && users.length > 0) {
-      setSelectedUserIds(users.map((u) => u.id));
-      userFiltersInitialized.current = true;
-    }
-  }, [calendars, users]);
+    const scope = JSON.stringify([companyId, user?.id, permissions.onlyAssigned]);
+    const prev = previousFilters.current;
+    const ids = calendars.map(c => c.id);
+    const staff = users.map(u => u.id);
+    const reconcile = (old: string[], next: string[], selected: string[]) => {
+      if (scope === prev.scope && old.length === next.length && old.every((id,i) => id === next[i])) return selected;
+      return scope !== prev.scope || old.every(id => selected.includes(id))
+        ? next : selected.filter(id => next.includes(id));
+    };
+    if (scope !== prev.scope || ids.join() !== prev.calendars.join())
+      setSelectedCalendarIds(selected => reconcile(prev.calendars, ids, selected));
+    if (scope !== prev.scope || staff.join() !== prev.users.join())
+      setSelectedUserIds(selected => reconcile(prev.users, staff, selected));
+    previousFilters.current = {scope, calendars: ids, users: staff};
+  }, [calendars, users, companyId, user?.id, permissions.onlyAssigned]);
 
   // 2026-05-26: Realtime bidirezionale.
   //
@@ -385,15 +409,19 @@ export default function MarketingCalendar() {
 
   // Compute date range for query based on view
   const dateRange = useMemo(() => {
+    if (activeTab === "stats") return {
+      start: format(startOfMonth(currentDate), "yyyy-MM-dd"),
+      end: format(endOfMonth(currentDate), "yyyy-MM-dd"),
+    };
     if (activeTab === "list") {
       // For list view, fetch a wide range (1 year back + 1 year ahead)
       const start = format(subMonths(currentDate, 12), "yyyy-MM-dd");
       const end = format(addMonths(currentDate, 12), "yyyy-MM-dd");
       return { start, end };
     }
-    if (activeTab === "map" || calendarView === "day") {
-      const start = format(subDays(currentDate, 1), "yyyy-MM-dd");
-      const end = format(addDays(currentDate, 1), "yyyy-MM-dd");
+    if (activeTab === "map" || activeTab === "team" || calendarView === "day") {
+      const start = format(weekStart, "yyyy-MM-dd");
+      const end = format(addDays(weekStart, 6), "yyyy-MM-dd");
       return { start, end };
     }
     if (calendarView === "week") {
@@ -426,17 +454,16 @@ export default function MarketingCalendar() {
 
   // Fetch appointments with date range filter
   const { data: rawAppointments = [], isLoading: appuntamentiInCaricamento, error: appointmentsError, refetch: refetchAppointments } = useQuery({
-    queryKey: ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, activeTab === "map"],
+    queryKey: ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, activeTab === "map", sharedCalendarIds],
     queryFn: async () => {
       if (!companyId) return [];
       const archivedIds = await loadArchivedOrderIds(companyId);
-      let query = supabase
-        .from("appointments")
-        .select(activeTab === "map" ? CAMPI_MAPPA : "*")
+      const source = supabase.from("appointments");
+      let query = (activeTab === "map" ? source.select(CAMPI_MAPPA) : source.select("*"))
         .eq("company_id", companyId)
         .gte("appointment_date", dateRange.start)
         .lte("appointment_date", dateRange.end)
-        .order("appointment_date", { ascending: true });
+        .order("appointment_date", { ascending: true }).order("appointment_time").order("id");
       // Quando "showOperativi" è OFF, restringi ai soli appointment
       // legati a un calendario marketing (calendar_id NOT NULL).
       // Quando è ON, mostra TUTTO: marketing + operativi (legati a un
@@ -446,19 +473,29 @@ export default function MarketingCalendar() {
       }
       // Permission enforcement: restrict to assigned appointments only
       if (permissions.onlyAssigned && user?.id) {
-        query = query.eq("assigned_to", user.id);
+        query = sharedCalendarIds.length
+          ? query.or(`assigned_to.eq.${user.id},calendar_id.in.(${sharedCalendarIds.join(",")})`)
+          : query.eq("assigned_to", user.id);
       }
       query = excludeArchivedOrders(query, archivedIds, "order_id");
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as any[];
+      // PostgREST limita le righe per richiesta. Un elenco di due anni può
+      // altrimenti terminare prima di arrivare alla data odierna.
+      const rows: Array<{id:string;appointment_date: string; contact_id: string | null}> = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await query.range(offset, offset + 499);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if (!data || data.length < 500) break;
+      }
+      return rows;
     },
     // Quando si passa alla mappa, riusa subito l’agenda già letta con lo stesso perimetro.
     // La query leggera del giorno si aggiorna in parallelo.
     placeholderData: (precedenti, queryPrecedente) => {
       if (activeTab !== "map" || !precedenti || !queryPrecedente) return undefined;
-      const [, azienda, da, a, assegnati, utente, operativi] = queryPrecedente.queryKey;
+      const [, azienda, da, a, assegnati, utente, operativi, , precedentiCondivisi] = queryPrecedente.queryKey;
       if (azienda !== companyId || utente !== user?.id || assegnati !== permissions.onlyAssigned || operativi !== showOperativi ||
+          JSON.stringify(precedentiCondivisi) !== JSON.stringify(sharedCalendarIds) ||
           typeof da !== "string" || typeof a !== "string" || da > dateRange.start || a < dateRange.end) return undefined;
       return precedenti.filter(r => r.appointment_date >= dateRange.start && r.appointment_date <= dateRange.end);
     },
@@ -467,10 +504,24 @@ export default function MarketingCalendar() {
     gcTime: 10 * 60 * 1000,
   });
 
+  const busySlots = useMemo(
+    () => {
+      const visible = new Set(rawAppointments.map((a) => a.id));
+      const idsCrm = new Set(crmGoogleEventIds.filter(m=>m.appointment_id && visible.has(m.appointment_id)).map(m=>m.google_event_id));
+      // Un impegno Google che è già un nostro appuntamento non va ridisegnato
+      // come "occupato" (sarebbe un doppione all'ora sbagliata).
+      const googleFiltrati = googleBusySlots.filter(
+        (s: any) => !s.google_event_id || !idsCrm.has(s.google_event_id),
+      );
+      return [...googleFiltrati, ...appleBusySlots, ...outlookBusySlots];
+    },
+    [googleBusySlots, appleBusySlots, outlookBusySlots, crmGoogleEventIds, rawAppointments],
+  );
+
   // Extract unique contact IDs from loaded appointments
   const contactIds = useMemo(() => {
     const ids = rawAppointments
-      .map((a: any) => a.contact_id)
+      .map(a => a.contact_id)
       .filter((id: string | null): id is string => !!id);
     return [...new Set(ids)];
   }, [rawAppointments]);
@@ -480,13 +531,15 @@ export default function MarketingCalendar() {
     queryKey: ["marketing-contacts-lookup", companyId, contactIds],
     queryFn: async () => {
       if (!companyId || contactIds.length === 0) return [];
-      const { data, error } = await supabase
-        .from("marketing_contacts")
-        .select("id, first_name, last_name")
-        .eq("company_id", companyId)
-        .in("id", contactIds);
-      if (error) throw error;
-      return data || [];
+      const contacts = [];
+      for (let i = 0; i < contactIds.length; i += 100) {
+        const { data, error } = await supabase.from("marketing_contacts")
+          .select("id, first_name, last_name").eq("company_id", companyId)
+          .in("id", contactIds.slice(i, i + 100));
+        if (error) throw error;
+        contacts.push(...(data ?? []));
+      }
+      return contacts;
     },
     enabled: !!companyId && contactIds.length > 0,
     staleTime: 5 * 60 * 1000,
@@ -507,13 +560,32 @@ export default function MarketingCalendar() {
     [calendars]
   );
 
+  // L’origine viene dalla prima importazione, anche se il venditore non è il titolare Google.
+  const { data: importedIds, isError: originError } = useQuery({
+    queryKey: ["calendar-origins",companyId,user?.id,rawAppointments.map(a=>a.id)],
+    enabled: activeTab==="list" && !!companyId && rawAppointments.length>0,
+    queryFn: async () => {
+      const ids:string[]=[];
+      for(let offset=0;offset<rawAppointments.length;offset+=150){
+        const {data,error}=await supabase.from("calendar_google_origins").select("appointment_id")
+          .eq("company_id",companyId!).in("appointment_id",rawAppointments.slice(offset,offset+150).map(a=>a.id));
+        if(error) throw error;
+        ids.push(...data.map(row=>row.appointment_id));
+      }
+      return ids;
+    },
+    retry:1,
+  });
+
   // Enrich with names
   const appointments = useMemo(() => {
+    const google = importedIds && !originError ? new Set(importedIds) : null;
     return rawAppointments.map((a: any) => {
       const u = a.assigned_to ? userMap.get(a.assigned_to) : null;
       const contact = a.contact_id ? contactMap.get(a.contact_id) : null;
       return {
         ...a,
+        calendarOrigin: google ? (google.has(a.id) ? "google" : "crm") : undefined,
         calendar_name: calendarMap.get(a.calendar_id)?.name || null,
         assigned_name: u ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() : null,
         contact_name: contact
@@ -521,7 +593,7 @@ export default function MarketingCalendar() {
           : null,
       };
     });
-  }, [rawAppointments, calendarMap, userMap, contactMap]);
+  }, [rawAppointments, calendarMap, userMap, contactMap, importedIds, originError]);
 
   // Filtered
   // 2026-05-27: quando showOperativi è ON, lasciamo passare anche gli
@@ -603,7 +675,7 @@ export default function MarketingCalendar() {
           isSameDay(parseISO(a.appointment_date), targetDate) &&
           a.lat != null &&
           a.lng != null &&
-          !a.is_blocked_slot
+          !a.is_blocked_slot && a.status !== "annullato" && !a.meeting_url
       )
       .sort((a: any, b: any) => (a.appointment_time || "09:00").localeCompare(b.appointment_time || "09:00"));
   }, [filteredAppointments]);
@@ -761,77 +833,25 @@ export default function MarketingCalendar() {
   // KPI header: appuntamenti visibili / oggi / settimana / da assegnare /
   // conflitti. 2026-05-27 (UX request): allineato al pattern del Calendario
   // Lavori operativo per consistenza visiva tra le due viste calendario.
+  const sharedAppointments = useMemo(() => filteredAppointments.filter(a =>
+    (!statoMappa.state.risorsa || statoMappa.state.risorsa === `commerciale:${a.assigned_to}`) &&
+    (!statoMappa.state.stato || statoMappa.state.stato === a.status?.toLowerCase()) &&
+    (activeTab !== "map" || !!a.calendar_id)
+  ), [filteredAppointments, statoMappa.state.risorsa, statoMappa.state.stato, activeTab]);
+  const [summaryTime, setSummaryTime] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setSummaryTime(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const headerStats = useMemo(() => {
-    const today = new Date();
-    const wkStart = startOfWeek(today, { weekStartsOn: 1 });
-    // 2026-05-27 (audit fix): endOfWeek invece di addDays(wkStart, 6)
-    // — quest'ultimo termina la domenica alle 00:00:00, escludendo gli
-    // appuntamenti di domenica con orario > mezzanotte. endOfWeek dà 23:59:59.999.
-    const wkEnd = endOfWeek(today, { weekStartsOn: 1 });
-
-    let todayCount = 0;
-    let weekCount = 0;
-    let unassigned = 0;
-    // Conflitti = appuntamenti con stesso assigned_to e orari sovrapposti
-    // (stessa data, intervalli [start,end] che si toccano). Calcolato sui
-    // filteredAppointments — riflette ciò che l'utente sta vedendo.
-    type SlotKey = { date: string; start: number; end: number; aptId: string };
-    const slots: Map<string, SlotKey[]> = new Map(); // key = assigned_to
-    const conflictAptIds = new Set<string>();
-    // Fallback durata per appuntamenti senza end_time: usa lo slot del
-    // calendario (default 15min) invece di 30 hardcoded — meno falsi positivi.
-    const fallbackDuration = slotDurationMinutes;
-
-    for (const a of filteredAppointments as any[]) {
-      if (a.appointment_date) {
-        const dt = parseISO(a.appointment_date);
-        if (isSameDay(dt, today)) todayCount++;
-        if (dt >= wkStart && dt <= wkEnd) weekCount++;
-      }
-      if (!a.assigned_to && !a.is_blocked_slot) unassigned++;
-
-      const ownerKey = a.assigned_to;
-      if (!ownerKey || !a.appointment_date || !a.appointment_time) continue;
-      const start = timeToMin(a.appointment_time.slice(0, 5));
-      const end = a.appointment_end_time
-        ? timeToMin(a.appointment_end_time.slice(0, 5))
-        : start + fallbackDuration;
-      if (start < 0 || end <= start) continue;
-      const arr = slots.get(ownerKey) || [];
-      arr.push({ date: a.appointment_date, start, end, aptId: a.id });
-      slots.set(ownerKey, arr);
-    }
-
-    // Per ogni venditore, ordina per inizio e segna overlap
-    for (const list of slots.values()) {
-      const byDate = new Map<string, SlotKey[]>();
-      for (const s of list) {
-        const arr = byDate.get(s.date) || [];
-        arr.push(s);
-        byDate.set(s.date, arr);
-      }
-      for (const arr of byDate.values()) {
-        arr.sort((a, b) => a.start - b.start);
-        for (let i = 1; i < arr.length; i++) {
-          if (arr[i].start < arr[i - 1].end) {
-            conflictAptIds.add(arr[i].aptId);
-            conflictAptIds.add(arr[i - 1].aptId);
-          }
-        }
-      }
-    }
-
-    return {
-      todayCount,
-      weekCount,
-      visible: filteredAppointments.length,
-      unassigned,
-      conflicts: conflictAptIds.size,
-      conflictIds: conflictAptIds,
-    };
-    // slotDurationMinutes nei deps: senza, cambiando calendario selezionato il
-    // fallback durata dei conflitti restava quello vecchio (stale closure).
-  }, [filteredAppointments, slotDurationMinutes]);
+    const day = format(currentDate, "yyyy-MM-dd");
+    const visible = activeTab === "map" || activeTab === "team" || (activeTab === "calendar" && calendarView === "day")
+      ? {start: day, end: day}
+      : activeTab === "calendar" && calendarView === "week"
+        ? {start: format(weekStart, "yyyy-MM-dd"), end: format(addDays(weekStart, 6), "yyyy-MM-dd")}
+        : dateRange;
+    return calendarSummary(sharedAppointments, visible, dateRange, slotDurationMinutes, summaryTime);
+  }, [activeTab, calendarView, currentDate, dateRange, sharedAppointments, slotDurationMinutes, weekStart, summaryTime]);
 
   // Filtri attivi (per badge pulsante filtri)
   const activeFilterCount = useMemo(() => {
@@ -841,24 +861,51 @@ export default function MarketingCalendar() {
     return count;
   }, [calendars.length, selectedCalendarIds.length, users.length, selectedUserIds.length]);
 
+  const preferenceKey = JSON.stringify(["agenda-filtri-v1", companyId, user?.id, permissions.onlyAssigned]);
+  const salvaFiltri = () => {
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify({
+        staff: selectedUserIds.length === users.length ? null : selectedUserIds,
+        calendars: selectedCalendarIds.length === calendars.length ? null : selectedCalendarIds,
+      }));
+      toast.success(tr("Selezione salvata su questo dispositivo"));
+    } catch { toast.error(tr("Salvataggio non disponibile")); }
+  };
+  const ripristinaFiltri = () => {
+    try {
+      const salvati = JSON.parse(localStorage.getItem(preferenceKey) || "null");
+      if (!salvati) return toast.info(tr("Salva prima una selezione"));
+      const limita = (elenco: {id:string}[], scelta: unknown) =>
+        elenco.map(item=>item.id).filter(id=>scelta === null || (Array.isArray(scelta) && scelta.includes(id)));
+      setSelectedUserIds(limita(users,salvati.staff));
+      setSelectedCalendarIds(limita(calendars,salvati.calendars));
+      setKpiFilter("all");
+      statoMappa.onState({risorsa:"", stato:"", id:null});
+    } catch { toast.error(tr("Selezione non disponibile")); }
+  };
   // Mobile filters drawer
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
+  const monthly = activeTab === "calendar" && calendarView === "month";
+  const monthKey = format(currentDate, "yyyy-MM");
+  const inMonthCount = monthly ? sharedAppointments.filter(a =>
+    a.appointment_date.startsWith(monthKey) && !a.is_blocked_slot && a.status !== "annullato"
+  ).length : 0;
+  const onlyPastConflicts = headerStats.conflicts > 0 && headerStats.pastConflicts === headerStats.conflicts;
   // KPI cliccabili: "Da assegnare" e "Conflitti" filtrano la griglia sul
   // sottoinsieme corrispondente (toggle). I numeri delle card restano calcolati
   // su filteredAppointments (pre-filtro KPI) così non cambiano cliccandole.
   const [kpiFilter, setKpiFilter] = useState<"all" | "unassigned" | "conflicts">("all");
   const displayAppointments = useMemo(() => {
-    const condivisi = filteredAppointments.filter(a => (!statoMappa.state.risorsa || statoMappa.state.risorsa === `commerciale:${a.assigned_to}`)
-      && (!statoMappa.state.stato || statoMappa.state.stato === a.status?.toLowerCase()));
+    const condivisi = sharedAppointments;
     if (kpiFilter === "unassigned") {
-      return condivisi.filter((a: any) => !a.assigned_to && !a.is_blocked_slot);
+      return condivisi.filter((a: any) => !a.assigned_to && !a.is_blocked_slot && a.status !== "annullato");
     }
     if (kpiFilter === "conflicts") {
       return condivisi.filter((a: any) => headerStats.conflictIds.has(a.id));
     }
     return condivisi;
-  }, [filteredAppointments, kpiFilter, headerStats.conflictIds, statoMappa.state.risorsa, statoMappa.state.stato]);
+  }, [sharedAppointments, kpiFilter, headerStats.conflictIds]);
 
   const openNewDialog = (date?: Date, hour?: number, minute?: number, proposta?: PropostaAppuntamentoMappa) => {
     // In sola lettura clic su slot e giorni non aprono un modulo che non salverebbe.
@@ -954,6 +1001,7 @@ export default function MarketingCalendar() {
   // L'item si sposta immediatamente nel nuovo slot, e se il backend errore
   // facciamo rollback puntuale.
   const handleDropAppointment = useCallback(async (appointmentId: string, newDate: string, newTime?: string) => {
+    if (permissions.solaLettura) return;
     const current = appointments.find((a: any) => a.id === appointmentId);
     if (current) {
       const sameDate = current.appointment_date === newDate;
@@ -984,7 +1032,7 @@ export default function MarketingCalendar() {
     // 2026-05-27 (audit fix): queryKey deve includere showOperativi, altrimenti
     // l'optimistic update scrive su una key che nessuna view sta osservando
     // → l'item rimbalza alla vecchia posizione fino al refetch.
-    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false];
+    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false, sharedCalendarIds];
     const previousData = queryClient.getQueryData<any[]>(queryKey);
     queryClient.setQueryData<any[]>(queryKey, (old) => {
       if (!old) return old;
@@ -1009,7 +1057,7 @@ export default function MarketingCalendar() {
       .from("appointments")
       .update(updateData)
       .eq("id", appointmentId)
-      .eq("company_id", companyId).select("id").single();
+      .eq("company_id", companyId).select("id,booking_outbox_managed").single();
 
     if (error || !moved?.id) {
       // Rollback optimistic update.
@@ -1035,7 +1083,7 @@ export default function MarketingCalendar() {
             .eq("company_id", companyId!).eq("appointment_date", newDate);
           if (updateData.appointment_time) undoQuery = undoQuery.eq("appointment_time", updateData.appointment_time);
           if (updateData.appointment_end_time) undoQuery = undoQuery.eq("appointment_end_time", updateData.appointment_end_time);
-          const { data: undone, error: undoError } = await undoQuery.select("id").single();
+          const { data: undone, error: undoError } = await undoQuery.select("id,booking_outbox_managed").single();
           if (undoError || !undone?.id) {
             toast.error(tr("Errore nell'annullamento"));
           } else {
@@ -1043,7 +1091,7 @@ export default function MarketingCalendar() {
             // Ri-sincronizza anche i calendari esterni: il drop aveva già
             // spinto il NUOVO orario su Google/Apple — senza questo, l'evento
             // esterno restava spostato mentre il DB era tornato indietro.
-            void syncExternalCalendarsForAppointment(appointmentId);
+            if (!undone.booking_outbox_managed) void syncExternalCalendarsForAppointment(appointmentId);
             refetchAppointments();
             queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
             queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
@@ -1052,7 +1100,7 @@ export default function MarketingCalendar() {
         },
       },
     });
-    void syncExternalCalendarsForAppointment(appointmentId);
+    if (!moved.booking_outbox_managed) void syncExternalCalendarsForAppointment(appointmentId);
     // refetch in background per allineare con eventuali side-effect dei trigger
     refetchAppointments();
     queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
@@ -1061,17 +1109,17 @@ export default function MarketingCalendar() {
     // showOperativi nei deps: la queryKey dell'optimistic update lo contiene —
     // senza, dopo un toggle il drop scriveva sulla cache key VECCHIA e l'item
     // "rimbalzava" alla posizione precedente fino al refetch.
-  }, [appointments, refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, syncExternalCalendarsForAppointment]);
+  }, [appointments, refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.solaLettura, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment, tr]);
 
   // ── Resize handler ── (stesso pattern optimistic update)
   const handleResizeAppointment = useCallback(async (appointmentId: string, newEndTime: string) => {
-    if (!companyId) return;
+    if (!companyId || permissions.solaLettura) return;
 
     // Optimistic
     // 2026-05-27 (audit fix): queryKey deve includere showOperativi, altrimenti
     // l'optimistic update scrive su una key che nessuna view sta osservando
     // → l'item rimbalza alla vecchia posizione fino al refetch.
-    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false];
+    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false, sharedCalendarIds];
     const previousData = queryClient.getQueryData<any[]>(queryKey);
     // Guard: il drag-resize bypassa la validazione del dialog → evita di salvare
     // un orario di fine ≤ inizio (range non valido).
@@ -1094,7 +1142,7 @@ export default function MarketingCalendar() {
       .from("appointments")
       .update({ appointment_end_time: newEndTime })
       .eq("id", appointmentId)
-      .eq("company_id", companyId).select("id").single();
+      .eq("company_id", companyId).select("id,booking_outbox_managed").single();
 
     if (error || !resized?.id) {
       queryClient.setQueryData(queryKey, (rows: typeof previousData) => rollbackAppointmentTiming(rows, previousData, appointmentId, { appointment_end_time: newEndTime }));
@@ -1103,13 +1151,13 @@ export default function MarketingCalendar() {
       return;
     }
     toast.success(tr("Durata aggiornata fino alle {newEndTime}", { newEndTime: String(newEndTime ?? "") }));
-    void syncExternalCalendarsForAppointment(appointmentId);
+    if (!resized.booking_outbox_managed) void syncExternalCalendarsForAppointment(appointmentId);
     refetchAppointments();
     queryClient.invalidateQueries({ queryKey: ["marketing_opportunities"] });
     queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
     queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
     // showOperativi nei deps per lo stesso motivo del drop (queryKey optimistic).
-  }, [refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, syncExternalCalendarsForAppointment]);
+  }, [refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.solaLettura, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment, tr]);
 
   // 2026-05-26: il sync resta INLINE — niente più navigate. Se non c'è
   // connessione mostriamo solo toast con CTA "Apri impostazioni" che apre
@@ -1122,10 +1170,10 @@ export default function MarketingCalendar() {
     if (!hasAny) {
       toast(tr("Nessun calendario esterno collegato"), {
         description: tr("Collega Google Calendar, Outlook o Apple Calendar dalle impostazioni del tuo profilo."),
-        action: {
+        action: !canViewSettings ? undefined : {
           label: tr("Apri impostazioni"),
           onClick: () => {
-            window.open(`${calendarSettingsPath}?tab=calendari`, "_blank", "noopener");
+            window.open(`${calendarSettingsPath}?tab=connections`, "_blank", "noopener");
           },
         },
       });
@@ -1135,7 +1183,10 @@ export default function MarketingCalendar() {
     setSyncingExternal(true);
     try {
       const tasks: Promise<unknown>[] = [];
-      if (googleSync.hasGoogleConnection) tasks.push(googleSync.pullBusySlots());
+      if (googleSync.hasGoogleConnection) tasks.push(googleSync.pullBusySlots().then(result => {
+        if (result == null || result.ok === false || result.error || result.skipped) throw new Error("Google Calendar");
+        return queryClient.invalidateQueries({queryKey:queryKeys.googleCalendar.connection(companyId, user?.id)});
+      }));
       if (appleSync.hasAppleConnection) tasks.push(appleSync.pullBusySlots());
       if (outlookSync.hasOutlookConnection) tasks.push(outlookSync.pullBusySlots());
 
@@ -1167,19 +1218,24 @@ export default function MarketingCalendar() {
     }
   }, [
     appleSync,
+    companyId, queryClient, user?.id,
     calendarSettingsPath,
+    canViewSettings,
     googleSync,
     outlookSync,
     refetchAppleBusySlots,
     refetchAppointments,
     refetchGoogleBusySlots,
     refetchOutlookBusySlots,
+    tr,
   ]);
 
   const tabs = [
     { key: "calendar" as const, label: tr("Calendario"), icon: CalendarIcon },
     ...(!isAdminContext ? [{ key: "map" as const, label: tr("Mappa"), icon: MapIcon }] : []),
     { key: "list" as const, label: tr("Elenco"), icon: ListIcon },
+    { key: "team" as const, label: tr("Per venditore"), icon: Users },
+    { key: "stats" as const, label: tr("Statistiche"), icon: ChartColumn },
   ];
 
   // 2026-05-27: helper per stato sync. Se l'utente ha collegato Google
@@ -1193,8 +1249,8 @@ export default function MarketingCalendar() {
 
   const giornoMappa = format(currentDate, "yyyy-MM-dd");
   const appuntamentiDelGiorno = useMemo(() => activeTab === "map"
-    ? appuntamentiMappa(filteredAppointments, giornoMappa, calendars, user?.id) : [],
-  [activeTab, filteredAppointments, giornoMappa, calendars, user?.id]);
+    ? appuntamentiMappa(kpiFilter === "all" ? filteredAppointments : displayAppointments, giornoMappa, calendars, user?.id) : [],
+  [activeTab, kpiFilter, displayAppointments, filteredAppointments, giornoMappa, calendars, user?.id]);
 
   return (
     <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden max-sm:space-y-3">
@@ -1234,7 +1290,7 @@ export default function MarketingCalendar() {
             <p className="text-sm text-muted-foreground max-sm:text-xs sm:hidden">
               {/* Telefono (founder, 23/11/2026): niente riquadri, una riga sola — quanti oggi e,
                   se ce ne sono, quanti da assegnare (tocco = filtro). */}
-              <span className="font-medium text-foreground">{headerStats.todayCount}</span> {headerStats.todayCount === 1 ? tr("appuntamento") : tr("appuntamenti")} {tr("oggi")}
+              <span className="font-medium text-foreground">{headerStats.todayCount ?? "—"}</span> {headerStats.todayCount === 1 ? tr("appuntamento") : tr("appuntamenti")} {tr("oggi")}
               {headerStats.unassigned > 0 && (
                 <>
                   {" "}·{" "}
@@ -1242,6 +1298,13 @@ export default function MarketingCalendar() {
                     onClick={() => setKpiFilter((f) => (f === "unassigned" ? "all" : "unassigned"))}
                     className={cn("font-medium text-amber-700 underline-offset-2 hover:underline", kpiFilter === "unassigned" && "underline")}>{tr("{unassigned} da assegnare", { unassigned: String(headerStats.unassigned ?? "") })}</button>
                 </>
+              )}
+              {headerStats.conflicts > 0 && (
+                <button type="button" aria-pressed={kpiFilter === "conflicts"}
+                  onClick={() => setKpiFilter(f => f === "conflicts" ? "all" : "conflicts")}
+                  className={cn("ml-1 font-medium underline", !onlyPastConflicts && "text-red-700 dark:text-red-400")}>
+                  {onlyPastConflicts ? tr("Conflitti passati") : tr("Conflitti")} · {headerStats.conflicts}
+                </button>
               )}
               {activeFilterCount > 0 && (
                 <>
@@ -1270,6 +1333,7 @@ export default function MarketingCalendar() {
             size="sm"
             variant="ghost"
             onClick={() => navigate(calendarSettingsPath)}
+            disabled={!canViewSettings}
             className={cn(BOTTONE_SECONDARIO, "text-muted-foreground hover:text-foreground max-md:hidden")}
             title={tr("Impostazioni calendari")}
           >
@@ -1279,7 +1343,7 @@ export default function MarketingCalendar() {
           <Button
             size="sm"
             onClick={() => (hasCalendars ? openNewDialog() : navigate(calendarSettingsPath))}
-            disabled={hasCalendars && permissions.solaLettura}
+            disabled={loadingCalendars || !!calendarsError || (hasCalendars ? permissions.solaLettura : !canManageSettings)}
             title={hasCalendars && permissions.solaLettura ? tr("Sei in sola lettura") : undefined}
             // Senza calendari il bottone porta alla configurazione, che dal telefono non si fa.
             aria-label={hasCalendars ? tr("Nuovo appuntamento") : tr("Configura calendario")}
@@ -1309,8 +1373,12 @@ export default function MarketingCalendar() {
       {/* Telefono: i riquadri non ci sono, i numeri stanno nella riga sotto il titolo. */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5 max-sm:hidden">
         <div className="rounded-lg border bg-card px-3 py-2 max-sm:hidden">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{tr("Visibili")}</p>
-          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.visible}</p>
+          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{monthly ? tr("Nel mese") : activeTab === "list" ? tr("Nel periodo") : tr("Visibili")}</p>
+          <p className="text-lg font-bold tabular-nums max-md:text-base">{monthly ? inMonthCount : headerStats.visible}</p>
+          <p className="text-xs text-muted-foreground">
+            {monthly ? tr("{n} nella griglia", { n: String(headerStats.visible) }) :
+              activeTab === "list" ? [dateRange.start, dateRange.end].map(d => format(parseISO(d), "dd/MM/yy")).join(" – ") : null}
+          </p>
         </div>
         <button
           type="button"
@@ -1319,11 +1387,11 @@ export default function MarketingCalendar() {
           title={tr("Vai a oggi")}
         >
           <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{tr("Oggi")}</p>
-          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.todayCount}</p>
+          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.todayCount ?? "—"}</p>
         </button>
         <div className="rounded-lg border bg-card px-3 py-2 max-sm:hidden">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{tr("Settimana")}</p>
-          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.weekCount}</p>
+          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{tr("Questa settimana")}</p>
+          <p className="text-lg font-bold tabular-nums max-md:text-base">{headerStats.weekCount ?? "—"}</p>
         </div>
         {/* KPI-filtro (toggle): mostra solo il sottoinsieme sulla griglia/elenco. */}
         <button
@@ -1354,30 +1422,33 @@ export default function MarketingCalendar() {
             : tr("Conflitti: appuntamenti della stessa persona che si accavallano negli orari, lo stesso giorno. Clicca per vedere solo quelli.")}
           className={cn(
             "col-span-2 rounded-lg border px-3 py-2 text-left transition-colors hover:bg-red-50/70 dark:hover:bg-red-950/40 md:col-span-1",
-            headerStats.conflicts > 0 ? "border-red-200 bg-red-50 dark:bg-red-950/30" : "bg-card max-sm:hidden",
+            onlyPastConflicts ? "bg-muted/30" : headerStats.conflicts > 0 ? "border-red-200 bg-red-50 dark:bg-red-950/30" : "bg-card max-sm:hidden",
             kpiFilter === "conflicts" && "ring-2 ring-red-400 ring-offset-1",
           )}
         >
           <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">
-            {tr("Conflitti")}{kpiFilter === "conflicts" && ` ${tr("· filtro attivo")}`}
+            {onlyPastConflicts ? tr("Conflitti passati") : tr("Conflitti")}{kpiFilter === "conflicts" && ` ${tr("· filtro attivo")}`}
           </p>
           <p className={cn(
             "text-lg font-bold tabular-nums max-md:text-base",
-            headerStats.conflicts > 0 ? "text-red-700 dark:text-red-400" : "text-foreground"
-          )}>{headerStats.conflicts}</p>
+            headerStats.conflicts > 0 && !onlyPastConflicts ? "text-red-700 dark:text-red-400" : "text-foreground"
+          )}>{headerStats.conflicts}
+            <span className="ml-1 text-xs font-normal text-muted-foreground">{tr("appuntamenti coinvolti")}</span>
+          </p>
         </button>
       </div>
 
       {/* Striscia di stato del filtro KPI: rende evidente perché la griglia è
           "vuota" quando il filtro nasconde tutto, con uscita a un click. */}
+      {!isAdminContext && <AgendaRichiami giorno={format(currentDate,"yyyy-MM-dd")}/>}
       {kpiFilter !== "all" && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
           <span>
             {tr("Stai vedendo solo")}{" "}
             <strong>{kpiFilter === "unassigned" ? tr("gli appuntamenti da assegnare") : tr("gli appuntamenti in conflitto")}</strong>{" "}
-            ({displayAppointments.length}).
+            ({kpiFilter === "unassigned" ? headerStats.unassigned : headerStats.conflicts}).
             {kpiFilter === "conflicts" && (
-              <span className="block text-xs text-muted-foreground">{tr("Un conflitto è una persona con due appuntamenti che si accavallano negli orari, lo stesso giorno. Senza ora di fine, l'appuntamento conta per {slotDurationMinutes} minuti. Sposta o riassegna uno dei due.", { slotDurationMinutes: String(slotDurationMinutes ?? "") })}</span>
+              <span className="block text-xs text-muted-foreground">{tr("Un conflitto è una persona con due appuntamenti che si accavallano negli orari, lo stesso giorno. Senza ora di fine, l'appuntamento conta per {slotDurationMinutes} minuti.", { slotDurationMinutes: String(slotDurationMinutes ?? "") })}</span>
             )}
           </span>
           <Button variant="ghost" size="sm" className="h-7 shrink-0" onClick={() => setKpiFilter("all")}>
@@ -1386,9 +1457,38 @@ export default function MarketingCalendar() {
         </div>
       )}
 
+      {kpiFilter === "conflicts" && displayAppointments.length > 0 && (
+        <div className="max-h-44 overflow-y-auto rounded-lg border divide-y">
+          {displayAppointments.map(a => (
+            <button type="button" key={a.id} onClick={() => activeTab === "map" ? void apriSchedaMappa(a.id) : openEditDialog(a)}
+              className="flex w-full flex-wrap gap-x-3 px-3 py-2 text-left text-sm hover:bg-muted">
+              <strong>{format(parseISO(a.appointment_date), "dd/MM/yyyy")} {a.appointment_time?.slice(0,5)}{a.appointment_end_time && "–" + a.appointment_end_time.slice(0,5)}</strong>
+              <span>{a.assigned_name}</span><span className="truncate">{a.title}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {(activeFilterCount > 0 || statoMappa.state.risorsa || statoMappa.state.stato) && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-1 text-sm">
+          <span>{tr("Filtri attivi")}</span>
+          <Button type="button" size="sm" variant="ghost" onClick={() => {
+            setSelectedCalendarIds(calendars.map(c => c.id));
+            setSelectedUserIds(users.map(u => u.id));
+            statoMappa.onState({risorsa: "", stato: "", id: null});
+            setKpiFilter("all");
+          }}>{tr("Azzera filtri")}</Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+      {googleSync.connection?.last_sync_at && <div className="text-xs text-muted-foreground">
+        {tr("Il mio Google Calendar")} · {tr("Ultimo aggiornamento")} {format(parseISO(googleSync.connection.last_sync_at),"dd/MM/yyyy HH:mm")}
+      </div>}
+      {canViewSettings && <button type="button" className="self-start text-xs text-primary hover:underline"
+        onClick={() => navigate(calendarSettingsPath+"?tab=connections")}>{tr("Collegamenti e sincronizzazione")}</button>}
+      </div>
       {/* Tab bar con icona */}
       <div className="border-b">
-        <nav className="-mb-px flex min-h-0 items-center gap-1 max-sm:justify-between" role="tablist" aria-label={tr("Viste appuntamenti")}>
+        <nav className="-mb-px flex min-h-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label={tr("Viste appuntamenti")}>
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -1396,6 +1496,7 @@ export default function MarketingCalendar() {
               aria-selected={activeTab === t.key}
               onClick={() => {
                 if (t.key === "map") preparaSfondoMappa();
+                setKpiFilter("all");
                 setActiveTab(t.key);
               }}
               className={cn(
@@ -1439,6 +1540,17 @@ export default function MarketingCalendar() {
         </div>
       )}
 
+      {(activeTab === "team" || activeTab === "stats") && !appointmentsError && (
+        appuntamentiInCaricamento ? <p role="status">{tr("Caricamento…")}</p> :
+        <Suspense fallback={<p role="status">{tr("Caricamento…")}</p>}>
+          <AgendaCommerciale key={JSON.stringify([companyId,user?.id,activeTab])}
+            report={!isAdminContext && permissions.canViewMarketingReports}
+            statistiche={activeTab === "stats"} giorno={format(currentDate,"yyyy-MM-dd")}
+            onGiorno={d => setCurrentDate(parseISO(d))}
+            utenti={users.filter(u => selectedUserIds.includes(u.id) && (!statoMappa.state.risorsa || statoMappa.state.risorsa === "commerciale:"+u.id))}
+            eventi={displayAppointments} apri={openEditDialog} conflitti={headerStats.conflictIds}/>
+        </Suspense>
+      )}
       {activeTab === "map" && (
         <Suspense fallback={<p role="status" className="p-3 text-sm">{tr("Caricamento mappa…")}</p>}>
           <MappaOperativa key={`${companyId}:${user?.id}:vendite`} {...statoMappa} ambito="vendite"
@@ -1464,11 +1576,20 @@ export default function MarketingCalendar() {
       )}
 
       {/* Content */}
+      {activeTab === "calendar" && companyId && user?.id && !wide && (
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="text-muted-foreground">{tr("Utenti e calendari")}</span>
+          <button type="button" className="text-primary hover:underline" onClick={salvaFiltri}>{tr("Salva selezione")}</button>
+          <button type="button" className="text-primary hover:underline" onClick={ripristinaFiltri}>{tr("Richiama selezione")}</button>
+        </div>
+      )}
       {activeTab === "calendar" && (
         // Colonna dei filtri a destra solo da 1280: tra 768 e 1280 lasciava al
         // calendario 436px e la barra di navigazione scorreva di lato. Lì i
         // filtri si aprono dal bottone «Filtri», come sul telefono.
-        <div className="grid h-[calc(100vh-240px)] min-h-[560px] grid-cols-1 gap-3 overflow-hidden md:h-[calc(100vh-220px)] xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className={cn("grid grid-cols-1 gap-3 overflow-hidden",
+          wide ? "fixed inset-0 z-40 bg-background p-3" : "h-[calc(100vh-240px)] min-h-[560px] md:h-[calc(100vh-220px)]",
+          !hideFilters && "xl:grid-cols-[minmax(0,1fr)_18rem]")}>
           <div className="flex min-w-0 flex-col gap-3 overflow-hidden">
             {/* Navigation bar — redesign responsive */}
             <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-0.5 max-sm:flex-wrap max-sm:overflow-visible">
@@ -1527,6 +1648,10 @@ export default function MarketingCalendar() {
               <div className="flex-1" />
 
               {/* Mobile: filtri drawer */}
+              <Button size="sm" variant="outline" className="hidden xl:inline-flex" aria-pressed={!hideFilters}
+                onClick={() => setHideFilters(v=>!v)}>{hideFilters ? tr("Mostra filtri") : tr("Nascondi filtri")}</Button>
+              <Button size="sm" variant="outline" className="hidden md:inline-flex" aria-pressed={wide}
+                onClick={() => setWide(v=>!v)}>{wide ? tr("Riduci") : tr("Espandi")}</Button>
               <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -1562,7 +1687,7 @@ export default function MarketingCalendar() {
                       selectedUserIds={selectedUserIds}
                       onToggleCalendar={handleToggleCalendar}
                       onToggleUser={handleToggleUser}
-                      onConfigureCalendars={() => navigate(calendarSettingsPath)}
+                      onConfigureCalendars={canManageSettings ? () => navigate(calendarSettingsPath) : undefined}
                       inSheet
                     />
                   </div>
@@ -1647,7 +1772,9 @@ export default function MarketingCalendar() {
               )}
             </div>
 
-            {!hasCalendars ? (
+            {loadingCalendars ? <p role="status">{tr("Caricamento…")}</p> :
+              !hasCalendars && (calendarsError || !canManageSettings) ? <p role="status">{tr("Calendario non disponibile")}</p> :
+              !hasCalendars ? (
               <>
               <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-[13px] text-muted-foreground md:hidden">
                 {tr("Il calendario si imposta da computer o tablet.")}
@@ -1706,9 +1833,9 @@ export default function MarketingCalendar() {
                 onClickAppointment={openEditDialog}
                 onClickSlot={(date, hour, minute) => openNewDialog(date, hour, minute)}
                 travelLegs={weekTravelLegs}
-                onDropAppointment={(id, date, time) => handleDropAppointment(id, date, time)}
+                onDropAppointment={permissions.solaLettura ? undefined : (id, date, time) => handleDropAppointment(id, date, time)}
                 slotDurationMinutes={slotDurationMinutes}
-                onResizeAppointment={handleResizeAppointment}
+                onResizeAppointment={permissions.solaLettura ? undefined : handleResizeAppointment}
                 busySlots={filteredBusySlots}
                 onClickBusySlot={handleClickBusySlot}
                 colorMap={calendarColorMap}
@@ -1721,9 +1848,9 @@ export default function MarketingCalendar() {
                 onClickAppointment={openEditDialog}
                 onClickSlot={(date, hour, minute) => openNewDialog(date, hour, minute)}
                 travelLegs={travelLegs}
-                onDropAppointment={(id, date, time) => handleDropAppointment(id, date, time)}
+                onDropAppointment={permissions.solaLettura ? undefined : (id, date, time) => handleDropAppointment(id, date, time)}
                 slotDurationMinutes={slotDurationMinutes}
-                onResizeAppointment={handleResizeAppointment}
+                onResizeAppointment={permissions.solaLettura ? undefined : handleResizeAppointment}
                 busySlots={filteredBusySlots}
                 onClickBusySlot={handleClickBusySlot}
                 colorMap={calendarColorMap}
@@ -1735,7 +1862,7 @@ export default function MarketingCalendar() {
                 calendarIds={calendars.map((c) => c.id)}
                 onClickAppointment={openEditDialog}
                 onClickDay={(date) => openNewDialog(date)}
-                onDropAppointment={(id, date) => handleDropAppointment(id, date)}
+                onDropAppointment={permissions.solaLettura ? undefined : (id, date) => handleDropAppointment(id, date)}
                 busySlots={filteredBusySlots}
                 onClickBusySlot={handleClickBusySlot}
                 colorMap={calendarColorMap}
@@ -1743,7 +1870,7 @@ export default function MarketingCalendar() {
             )}
           </div>
 
-          <div className="hidden min-w-0 overflow-hidden rounded-lg border bg-background xl:block">
+          <div className={cn("hidden min-w-0 overflow-hidden rounded-lg border bg-background", !hideFilters && "xl:block")}>
             <MarketingCalendarFilters
               calendars={calendars.map(calendar => ({ ...calendar, default_meeting_provider: calendar.default_meeting_provider === "google_meet" ? "google_meet" as const : "none" as const }))}
               users={users}
@@ -1751,7 +1878,7 @@ export default function MarketingCalendar() {
               selectedUserIds={selectedUserIds}
               onToggleCalendar={handleToggleCalendar}
               onToggleUser={handleToggleUser}
-              onConfigureCalendars={() => navigate(calendarSettingsPath)}
+              onConfigureCalendars={canManageSettings ? () => navigate(calendarSettingsPath) : undefined}
             />
           </div>
         </div>
@@ -1759,8 +1886,14 @@ export default function MarketingCalendar() {
 
       {activeTab === "list" && (
         <MarketingAppointmentsList
+          key={kpiFilter}
+          showAllInitially={kpiFilter !== "all"}
           appointments={displayAppointments}
-          onRefresh={() => refetchAppointments()}
+          readOnly={permissions.solaLettura}
+          onRefresh={() => {
+            for (const key of ["marketing-appointments", "appointments_for_slot", "contact_future_appointment", "contact_appointments", "marketing_opportunities"])
+              void queryClient.invalidateQueries({queryKey: [key]});
+          }}
           onClickAppointment={openEditDialog}
         />
       )}

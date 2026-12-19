@@ -1,8 +1,10 @@
+import { pagineArchivio } from "./pagineArchivio";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { progressionePubblica, statoCostoProgressivoSchema } from "@/lib/preventivi/progressioneVoce";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ritiraOffertaSeCambia, stessaOfferta } from "@/lib/moduli/modificaDopoInvio";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { leggiBozzaComputo, type BozzaComputo } from "./editorNativo";
 import { totaleElencoComputo } from "./economiaComputo";
@@ -95,8 +97,7 @@ export async function primoComputoCloudEsistente(companyId: string, ids: string[
 }
 export async function elencaComputiCloud(companyId: string): Promise<RiepilogoComputoCloud[]> {
   verifica(companyId);
-  const { data, error } = await db.from("computo_preventivo_drafts").select("id,title,client_name,items_count,total,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).limit(200);
-  if (error) throw new Error("L'elenco dei computi salvati non si apre adesso.");
+  const data = await pagineArchivio((da,a)=>db.from("computo_preventivo_drafts").select("id,title,client_name,items_count,total,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).order("id").range(da,a));
   const totali = new Map((data ?? []).map(r => [r.id, r.total == null ? null : Number(r.total)]));
   // Il totale si scrive a ogni salvataggio dal 30/10/2026: per i computi salvati prima, e mai
   // più toccati, lo si calcola qui leggendoli interi (pochi, e sempre meno).
@@ -116,6 +117,19 @@ export async function elencaComputiCloud(companyId: string): Promise<RiepilogoCo
  * a 50 MB per una virgola cambiata nella descrizione.
  */
 const allegatiCaricati = new Map<string, Set<string>>();
+
+/** Numero, collegamenti interni e storia delle revisioni cambiano senza che cambi l'offerta. */
+const offertaDelComputo = (payload: unknown) => {
+  const { numero: _n, revisioni: _r, clienteId: _c, clienteAnagraficaId: _a, opportunitaId: _o, commessaOrigine: _co, ...resto } = leggiBozzaComputo(JSON.stringify(payload));
+  return resto;
+};
+/** Se il cliente ha già in mano questo computo e l'offerta cambia, il vecchio link di firma si spegne. */
+const ritiraComputoSeCambia = (companyId: string, id: string, payload: unknown) =>
+  ritiraOffertaSeCambia(companyId, "computo", id, async () => {
+    const { data, error } = await db.from("computo_preventivo_drafts").select("payload").eq("company_id", companyId).eq("id", id).maybeSingle();
+    if (error) throw new Error("Non riesco a confrontare le modifiche con il preventivo inviato: riprova.");
+    return !!data && !stessaOfferta(offertaDelComputo(data.payload), offertaDelComputo(payload));
+  });
 
 export async function salvaComputoCloud(companyId: string, id: string, scope: string, bozza: BozzaComputo, revision: number): Promise<ComputoCloud> {
   verifica(companyId, id);
@@ -141,6 +155,7 @@ export async function salvaComputoCloud(companyId: string, id: string, scope: st
   const costi = Object.fromEntries(valida.voci.filter(v => (v.costo ?? "").trim() || v.progressione_dati?.costo).map(v => [v.id, v.progressione_dati?.costo ? {valore:v.costo.trim(),stato:v.progressione_dati.costo} : v.costo.trim()]));
   const payload = { ...valida, voci: valida.voci.map(v => ({...v,costo:"",...(v.progressione_dati!==undefined?{progressione_dati:progressionePubblica(v.progressione_dati)}:{})})) } as unknown as Json;
   const total = totaleElencoComputo(valida);
+  if (revision > 0) await ritiraComputoSeCambia(companyId, id, payload);
   const {data,error,status}=await supabase.rpc("computo_preventivo_salva_progressivo" as never,{
     p_company_id:companyId,p_id:id,p_revision:revision,p_payload:payload,p_total:total,
     p_costi:Object.keys(costi).length||costiPresenti.has(id)?costi:null,
@@ -176,6 +191,7 @@ export async function confermaProgettoComputo(
   const valida = documentoValido(documento);
   const payload = { ...bozza, voci: bozza.voci.map(v => ({...v,costo:"",...(v.progressione_dati!==undefined?{progressione_dati:progressionePubblica(v.progressione_dati)}:{})})) };
   if (new Blob([JSON.stringify(payload)]).size > 6 * 1024 * 1024) throw new Error("Il computo supera il limite di 6 MB di dati.");
+  await ritiraComputoSeCambia(companyId, id, payload);
   const { data, error, status } = await supabase.rpc("planimetria_computo_conferma" as never, {
     p_company_id: companyId, p_planimetria_id: origine.id, p_versione_attesa: versioneAttesa,
     p_documento: valida, p_quantita: calcolaQuantita(valida), p_bozza_id: id,

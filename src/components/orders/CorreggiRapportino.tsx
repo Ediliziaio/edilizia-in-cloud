@@ -38,7 +38,7 @@ const db = supabase as unknown as {
   from: (t: string) => { select: (c: string) => Lettura };
   rpc: (f: string, a: object) => Promise<{ error: Error | null }>;
 };
-const NUOVO_MATERIALE = { nome: "", quantita: "1", unita: "", provenienza: "acquistato", fase_id: "" };
+const NUOVO_MATERIALE = { nome: "", quantita: "1", unita: "", provenienza: "", fase_id: "" };
 const titolo = "text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 
 // Fuori dal componente: dentro, ogni tasto ricreerebbe il campo e toglierebbe il cursore.
@@ -217,6 +217,9 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                       <Input aria-label={t("Quantità")} inputMode="decimal" placeholder={t("Q.tà")} className="col-span-1 h-8 px-1.5 text-[13px]" value={nuovo.quantita} onChange={(e) => setNuovo({ ...nuovo, quantita: e.target.value })} />
                       <Input aria-label={t("Unità")} placeholder={t("Unità")} className="col-span-1 h-8 px-1.5 text-[13px]" value={nuovo.unita} onChange={(e) => setNuovo({ ...nuovo, unita: e.target.value })} />
                       <UniformSelect aria-label={t("Da dove viene")} className="col-span-2 h-8 rounded-md border bg-background px-1 text-[13px]" value={nuovo.provenienza} onChange={(e) => setNuovo({ ...nuovo, provenienza: e.target.value })}>
+                        <option value="">{t("Origine da verificare")}</option>
+                        <option value="cliente">{t("Fornito dal cliente")}</option>
+                        <option value="fornitore">{t("Consegnato dal fornitore")}</option>
                         <option value="acquistato">{t("Comprato")}</option>
                         <option value="magazzino">{t("Da magazzino")}</option>
                         <option value="consumo">{t("Consumo minuto")}</option>
@@ -240,7 +243,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                   }}><option value="">{t("Aggiungi mezzo…")}</option>{mezzi.data?.filter((x) => !b.mezzi.some((m) => m.mezzo_id === x.id)).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</UniformSelect>}
                   <p className="text-xs text-muted-foreground">{t("Per sostituire un mezzo, rimuovilo e aggiungi quello corretto. Ore vuote o pari a zero: si usa la stima prevista dal sistema. Togli i mezzi non utilizzati.")}</p>
                 </div>
-                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
+                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino compatto valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
                   mezzi={(mezzi.data ?? []).filter(mezzoStradale)} caricamento={mezzi.isLoading} errore={mezzi.isError}
                   riprova={() => void mezzi.refetch()} />}
                 <div><p className={titolo}>{t("Note")}</p><Textarea aria-label={t("Note del rapportino")} rows={2} className="mt-1 text-[13px]" value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} /></div>

@@ -17,11 +17,11 @@ const STAT_CONFIG = [
   },
   {
     key: "conv_totali" as const,
-    label: "Conversazioni (30gg)",
+    label: "Conversazioni AI (30gg)",
     icon: MessageSquare,
     format: (v: number) => v.toLocaleString(intlCampo()),
-    color: "text-violet-600",
-    bg: "bg-violet-50 ring-1 ring-inset ring-violet-100",
+    color: "text-orange-600",
+    bg: "bg-orange-50 ring-1 ring-inset ring-orange-100",
   },
   {
     key: "minuti_totali" as const,
@@ -33,7 +33,7 @@ const STAT_CONFIG = [
   },
   {
     key: "chat_totali" as const,
-    label: "Sessioni chat (30gg)",
+    label: "Chat e sito (30gg)",
     icon: MessageSquare,
     format: (v: number) => v.toLocaleString(intlCampo()),
     color: "text-sky-600",
@@ -41,7 +41,7 @@ const STAT_CONFIG = [
   },
   {
     key: "tasso_risposta" as const,
-    label: "Risposte outbound",
+    label: "Completate in uscita",
     icon: TrendingUp,
     format: (v: number) => `${Math.round(v)}%`,
     color: "text-emerald-600",
@@ -49,7 +49,7 @@ const STAT_CONFIG = [
   },
   {
     key: "crediti_usati" as const,
-    label: "Costo addebitato",
+    label: "Costo conversazioni",
     icon: CreditCard,
     format: (v: number) =>
       v.toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }),
@@ -81,7 +81,7 @@ export function AgentiAIStatsBar({ stats }: { stats: AICompanyStats }) {
             </div>
             <div className="min-w-0">
               <p className="text-lg font-bold leading-tight text-slate-900 tabular-nums max-md:text-base">
-                {cfg.format(val)}
+                {cfg.key==="tasso_risposta" && !stats.conv_totali ? "—" : cfg.format(val)}
               </p>
               {/* Da 768 l'etichetta può andare a capo: «Chiamate (30gg)» a 1024
                   veniva tagliata anche senza icona. */}

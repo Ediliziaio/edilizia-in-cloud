@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /**
  * Pagina di consenso OAuth per il connettore AI.
  *
@@ -12,7 +14,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Bot, Building2, Check, Crown, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Bot, Building2, Check, Crown, ListChecks, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,7 @@ function hostDa(uri: string | undefined): string | null {
 }
 
 export default function OAuthConsent() {
+  const t = useT();
   const [params] = useSearchParams();
   const authorizationId = params.get("authorization_id") ?? "";
   const navigate = useNavigate();
@@ -45,22 +48,26 @@ export default function OAuthConsent() {
 
   const companyId = effectiveCompany?.id ?? profile?.company_id ?? null;
   const companyName = effectiveCompany?.name ?? "la tua azienda";
+  // «Demo S.r.l.» + «.» dava «S.r.l..»: il punto finale si aggiunge solo se manca.
+  const puntoDopoAzienda = companyName.trim().endsWith(".") ? "" : ".";
   const superAdmin = role === "super_admin";
   const amministratore = role === "company_admin" || superAdmin;
   // I dipendenti collegano il PROPRIO assistente solo se l'azienda lo permette;
   // l'assistente farà solo ciò che il dipendente può fare nell'app (server MCP).
-  const [dipendentiAmmessi, setDipendentiAmmessi] = useState(false);
-  useEffect(() => {
-    if (amministratore || !companyId || !role || !RUOLI_DIPENDENTI.includes(role)) return;
-    let vivo = true;
-    (supabase as unknown as LetturaAzienda).from("companies")
-      .select("ai_connettore_dipendenti").eq("id", companyId).maybeSingle()
-      .then(({ data }) => {
-        if (vivo) setDipendentiAmmessi(data?.ai_connettore_dipendenti === true);
-      });
-    return () => { vivo = false; };
-  }, [amministratore, companyId, role]);
-  const puoAutorizzare = amministratore || dipendentiAmmessi;
+  const dipendente = !!user?.id && !!companyId && !!role && RUOLI_DIPENDENTI.includes(role);
+  const autorizzazione = useQuery({
+    queryKey: ["ai-connettore-dipendenti", companyId, user?.id, role, authorizationId],
+    enabled: !amministratore && dipendente,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { data } = await (supabase as unknown as LetturaAzienda).from("companies")
+        .select("ai_connettore_dipendenti").eq("id", companyId!).maybeSingle();
+      return data?.ai_connettore_dipendenti === true;
+    },
+  });
+  const puoAutorizzare = amministratore || (dipendente && autorizzazione.isSuccess
+    && autorizzazione.fetchStatus === "idle" && autorizzazione.data === true);
   // Il super admin può collegare l'assistente alla propria area (statistiche,
   // aziende, piani, CRM della piattaforma) invece che a un'azienda.
   const [ambitoScelto, setAmbito] = useState<AmbitoConnettore | null>(null);
@@ -127,14 +134,14 @@ export default function OAuthConsent() {
         ? await supabase.rpc("mcp_oauth_upsert_grant_piattaforma" as never, {
           p_client_id: dettagli.clientId,
           p_livello: livello,
-          p_invii: livello === "operativo" && invii,
+          p_invii: livello !== "consulente" && invii,
           p_client_name: dettagli.clientName,
         } as never)
         : await supabase.rpc("mcp_oauth_upsert_grant" as never, {
           p_client_id: dettagli.clientId,
           p_company_id: companyId,
           p_livello: livello,
-          p_invii: amministratore && livello === "operativo" && invii,
+          p_invii: amministratore && livello !== "consulente" && invii,
           p_client_name: dettagli.clientName,
         } as never);
       if (errGrant) throw new Error(errGrant.message);
@@ -208,7 +215,11 @@ export default function OAuthConsent() {
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Dove lavora l'assistente">
               {([
                 { id: "piattaforma" as const, icona: Crown, titolo: "Area superadmin", sotto: "Tutta la piattaforma" },
-                { id: "azienda" as const, icona: Building2, titolo: companyName, sotto: "Solo questa azienda" },
+                // Senza un'azienda aperta il super admin non ha «la sua azienda»: gli
+                // si dice come sceglierne una, invece di un pulsante spento senza motivo.
+                companyId
+                  ? { id: "azienda" as const, icona: Building2, titolo: companyName, sotto: "Solo questa azienda" }
+                  : { id: "azienda" as const, icona: Building2, titolo: "Un'azienda", sotto: "Prima aprila con «Visualizza come», poi ricollega" },
               ]).map((o) => {
                 const attivo = ambito === o.id;
                 return (
@@ -244,7 +255,7 @@ export default function OAuthConsent() {
             ) : (
               <>
                 <strong>{dettagli.clientName}</strong> chiede di collegarsi al gestionale di{" "}
-                <strong>{companyName}</strong>. L'assistente lavorerà <strong>solo sui dati di questa azienda</strong>.
+                <strong>{companyName}</strong>{puntoDopoAzienda} L'assistente lavorerà <strong>solo sui dati di questa azienda</strong>.
                 Scegli cosa può fare.
               </>
             )}{" "}
@@ -290,11 +301,13 @@ export default function OAuthConsent() {
                     aria-pressed={attivo}
                   >
                     <div className="flex items-center gap-2">
-                      {l.id === "operativo" ? <Sparkles className="h-4 w-4 text-primary" /> : <Bot className="h-4 w-4 text-primary" />}
+                      {l.id === "operativo" ? <Sparkles className="h-4 w-4 text-primary" />
+                        : l.id === "proponi" ? <ListChecks className="h-4 w-4 text-primary" />
+                        : <Bot className="h-4 w-4 text-primary" />}
                       <span className="text-sm font-semibold">{l.titolo}</span>
                       {attivo && <Check className="ml-auto h-4 w-4 text-primary" />}
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{l.descrizione}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{t(l.descrizione)}</p>
                   </button>
                 );
               })}
@@ -303,12 +316,11 @@ export default function OAuthConsent() {
 
           {!amministratore && puoAutorizzare && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              L'assistente farà solo ciò che puoi fare tu nel gestionale, con i tuoi permessi. Gli invii reali restano
-              agli amministratori.
+              {t("L’assistente rispetta i tuoi permessi aggiornati. Solo gli amministratori possono inviare messaggi.")}
             </p>
           )}
 
-          {amministratore && livello === "operativo" && (
+          {amministratore && livello !== "consulente" && (
             <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:bg-amber-950/20">
               <input
                 type="checkbox"
@@ -319,14 +331,16 @@ export default function OAuthConsent() {
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">Permetti invii reali e strumenti a pagamento</span>
                 <span className="block text-xs text-muted-foreground">
-                  Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI. Spento di serie.
+                  {livello === "proponi"
+                    ? "Anche gli invii finiscono in coda da approvare: non parte nulla senza un tuo clic."
+                    : "Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI."} Spento di serie.
                 </span>
               </span>
             </label>
           )}
 
           <p className="text-[11px] text-muted-foreground">
-            Potrai revocare questo collegamento in qualsiasi momento da {piattaforma ? "Impostazioni → Integrazioni" : "Impostazioni → API"}.
+            Potrai revocare questo collegamento in qualsiasi momento da Impostazioni → Integrazioni, nella scheda dell'assistente.
             {livelloScelto ? ` Esempio: « ${livelloScelto.esempi[0]} »` : ""}
           </p>
 

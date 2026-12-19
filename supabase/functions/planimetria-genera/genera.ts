@@ -10,7 +10,8 @@ import { validaQuoteOcrVani, type QuotaOcrVano } from "../../../shared/planimetr
 // se non regge, il secondo tentativo riceve gli errori nel prompt; se non regge
 // ancora, all'utente arriva una frase semplice, non la pianta rotta.
 
-import { controlliQuoteVani } from "./riscontroQuoteVani.ts";
+import { applicaCateneQuote, controlliQuoteVani } from "./riscontroQuoteVani.ts";
+import { avvisoFotoPiccola, dimensioniDaDataUrl } from "./dimensioniImmagine.ts";
 import { verificaApertureDocumento } from "./verificaAperture.ts";
 import { collegaControlliDocumento } from "./controlliDocumento.ts";
 import type { PiantaGenerata } from "./generazione.ts";
@@ -142,9 +143,17 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   }
   const letta = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
   const pulita = req.ingresso === "documento" || req.ingresso === "schizzo" ? pulisciLocali(letta) : { risposta: letta, scartati: [] as string[], rinominati: [] as string[] };
-  const risposta = req.ingresso === "documento" && req.autoRaster?.length
+  const conAuto = req.ingresso === "documento" && req.autoRaster?.length
     ? associaAutoAlGarage(pulita.risposta, req.autoRaster)
     : pulita.risposta;
+  // Rilievo di cantiere: le catene di quote si riscontrano a codice; i punti impianto valgono solo
+  // dove il modello lavora in metri su un rilievo; lo stato di fatto solo se le foto ci sono davvero.
+  const rilievo = req.ingresso === "schizzo" || req.ingresso === "rilievo";
+  const catene = rilievo ? applicaCateneQuote(conAuto) : { risposta: conAuto, note: [] as string[] };
+  const risposta = { ...catene.risposta,
+    punti_impianto: rilievo ? catene.risposta.punti_impianto : [],
+    stato_di_fatto: req.ingresso === "rilievo" && req.foto?.length ? catene.risposta.stato_di_fatto : null,
+  };
   try {
     const costruita = costruisciPiani(risposta, {
       ingresso: req.ingresso,
@@ -154,6 +163,9 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
     });
     const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : costruita;
     const g = req.ingresso === "documento" ? controllaScala(controllaSuperfici(conControlli)) : conControlli;
+    g.generazione.avvisi.push(...catene.note);
+    const piccola = rilievo && req.file?.mime.startsWith("image/") ? avvisoFotoPiccola(dimensioniDaDataUrl(req.file.dataUrl), "foto dello schizzo") : null;
+    if (piccola) g.generazione.avvisi.unshift(piccola);
     if (pulita.scartati.length) g.generazione.avvisi.push(`Ho tolto dalle stanze ciò che sembrava un arredo: ${pulita.scartati.slice(0, 6).join(", ")}.`);
     if (pulita.rinominati.length) g.generazione.avvisi.push(`Ho dato un nome alle sigle del disegno: ${pulita.rinominati.slice(0, 6).join(", ")}. Controlla che siano giuste.`);
     return { pianta: g, errori: controllaGenerata(g.planimetria), nonLeggibile: null };

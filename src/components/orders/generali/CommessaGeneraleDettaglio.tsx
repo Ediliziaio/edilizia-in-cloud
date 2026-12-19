@@ -1,3 +1,4 @@
+import { euroPreciso } from "./unita/aspetto";
 import "../commessa-workspace.css";
 // src/components/orders/generali/CommessaGeneraleDettaglio.tsx
 // La pagina di una commessa generale: la regia. In alto quanto del valore è assegnato,
@@ -6,7 +7,7 @@ import "../commessa-workspace.css";
 // Da telefono si legge soltanto: creare, collegare e modificare si fa da tablet o computer.
 // I moduli (contratto, piano economico, unità, investitori, documenti) aggiungono le loro
 // schede accanto a «Panoramica», solo quando sono pronti e accesi dal modello (schede.tsx).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRightLeft, ArrowUpRight, Banknote, Building2, CalendarRange, ChartNoAxesCombined, ChevronDown, ClipboardList, CircleDollarSign, FileCheck2, FolderOpen, HardHat, Info, Landmark, LayoutDashboard, Link2, ListChecks, MoreHorizontal, Pencil, Plus, Search, TrendingUp, Unlink, Wallet } from "lucide-react";
 import { ComposizioneCosti } from "@/components/orders/generali/design/ComposizioneCosti";
@@ -20,7 +21,6 @@ import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
 import { useAvanzamentoCantiere } from "@/hooks/useAvanzamentoCantiere";
 import { AvvisiPiano } from "@/components/orders/generali/design/AvvisiPiano";
 import { RiquadroCantiereOperazione } from "@/components/orders/generali/design/RiquadroCantiereOperazione";
-import { ArchivioDocumentiPanoramica } from "@/components/orders/generali/documenti/RiquadroDocumenti";
 import { STILE_STATO } from "@/components/orders/generali/unita/aspetto";
 import { STATI_VENDITA, statoVenditaConfermato, type StatoVendita } from "@/lib/orders/generali/unita";
 import "./design/commessa-generale.css";
@@ -60,6 +60,8 @@ const dataIt = (d: string) => (/^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}
 const percento = (n: number | null) => (n === null ? "" : `${Math.round(n)}%`);
 const NESSUNA_SIGLA: string[] = [];
 
+const VerificaOperazione = lazy(() => import("./VerificaOperazione"));
+
 export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }) {
   const { data: r, isLoading, isError, refetch } = useRiepilogoGenerale(generaleId);
   const costiComuni = useQuoteCostiComuni(r);
@@ -68,6 +70,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const t = useT();
+  const [verifica, setVerifica] = useState(false);
   const [collega, setCollega] = useState(false);
   const [modifica, setModifica] = useState(false);
   const [analisiUnita, setAnalisiUnita] = useState(false);
@@ -257,9 +260,15 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
     <>
       {immobiliare && <ProgettoOperazioneImmobiliare dati={r.generale.dati} generaleId={generaleId} puoDocumenti={schede.some(s => s.id === "documenti")} />}
 
+      {immobiliare && r.permessi.margini && r.permessi.costi && r.permessi.importi &&
+        <details className="generale-panel p-3 text-sm" open={verifica} onToggle={e => setVerifica(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-semibold">Verifica operazione e chiusura</summary>
+          {verifica && <Suspense fallback={<p>Caricamento…</p>}><VerificaOperazione key={generaleId} r={r} telefono={isMobile} /></Suspense>}
+        </details>}
+
       <section className="generale-priorita-panoramica generale-panel" aria-labelledby="generale-da-seguire">
         <h2 id="generale-da-seguire" className="flex items-center gap-2 border-b bg-muted/25 px-3 py-2 text-sm font-semibold sm:px-4">
-          <ListChecks className="size-4 text-primary" aria-hidden="true" /> {t("Da seguire")}
+          <ListChecks className="size-4 text-primary" aria-hidden="true" /> {t("Da fare")}
         </h2>
         <ul className="generale-priorita-panoramica-lista">
           {avvisi.filter(a => a.tono === "attenzione").map(a => {
@@ -271,11 +280,13 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
             </li>;
           })}
           <li>{riquadro("documenti")}</li>
-          <li><AvvisiPiano riepilogo={r} dalPiano={dalPiano} puoModificare={puoModificare} /></li>
+          <li><AvvisiPiano riepilogo={r} dalPiano={dalPiano} puoModificare={puoModificare} inLista /></li>
           {puoModificare && <>
             <li><PerPartire riepilogo={r} nuovaFiglia={nuovaFiglia} /></li>
             <li><PerLavorare riepilogo={r} /></li>
           </>}
+          {/* «Costi aziendali da attribuire» non sta più qui (07/12/2026): sono di tutta l'azienda,
+              non di questa commessa. */}
           {avvisi.filter(a => a.tono === "info").map(a => (
             <li key={a.id} className="generale-priorita-avviso">
               <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -287,14 +298,14 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       </section>
 
       {immobiliare && schede.some(s => s.id === "cantiere") && <RiquadroCantiereOperazione riepilogo={r} puoModificare={puoModificare} />}
-      {schede.some(s => s.id === "documenti") && <ArchivioDocumentiPanoramica {...propsScheda} />}
+      {/* «Documenti dell'operazione» tolto dalla Panoramica (07/12/2026): ripeteva la riga di «Da fare». */}
       {immobiliare && r.figlie.length > 0 ? (
         <>
           {riquadro("unita")}
           {puoModificare && (
             <details className="generale-panel generale-panoramica-dettagli" open={collegamentiVisibili}
               onToggle={event => setCollegamentiVisibili(event.currentTarget.open)}>
-              <summary>{t("Gestisci i collegamenti delle unità")}</summary>
+              <summary>{t("Commesse delle singole unità")}</summary>
               {collegamentiVisibili && elencoCommesse}
             </details>
           )}
@@ -372,8 +383,9 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
         </div>
       </header>
 
-      <QuadroGenerale key={generaleId} inPanoramica={schedaAttiva === "panoramica"} telefono={isMobile}
-        r={r} t={totali} costiComuni={costiComuni} puoModificare={puoModificare} />
+      {/* Nel Piano economico le stesse cifre stanno in grande nelle caselle del piano (07/12/2026). */}
+      {schedaAttiva !== "piano" && <QuadroGenerale key={generaleId} inPanoramica={schedaAttiva === "panoramica"} telefono={isMobile}
+        r={r} t={totali} costiComuni={costiComuni} puoModificare={puoModificare} />}
 
       {schede.length === 0 ? panoramica : (
         <Tabs value={schedaAttiva} onValueChange={apriScheda}>
@@ -398,19 +410,26 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       {puoModificare && (
         <>
           <CollegaCommesseDialog open={collega} onOpenChange={setCollega} riepilogo={r} />
-          <ModificaGeneraleDialog open={modifica} onOpenChange={setModifica} riepilogo={r} />
+          <ModificaGeneraleDialog open={modifica || parametri.get("modifica-generale") === "1"} onOpenChange={aperta => {
+            setModifica(aperta);
+            if (!aperta && parametri.has("modifica-generale")) {
+              const dopo = new URLSearchParams(parametri);
+              dopo.delete("modifica-generale");
+              setParametri(dopo, { replace: true });
+            }
+          }} riepilogo={r} />
         </>
       )}
     </div>
   );
 }
 
-function Numero({ etichetta, valore, nota, tono, tipo = "valore" }: { etichetta: string; valore: string; nota?: string; tono?: "rosso" | "verde"; tipo?: "valore" | "incasso" | "capitale" | "margine" | "avanzamento" | "fatturato" }) {
+function Numero({ etichetta, valore, nota, tono, href, tipo = "valore" }: { etichetta: string; valore: string; nota?: string; href?: string; tono?: "rosso" | "verde"; tipo?: "valore" | "incasso" | "capitale" | "margine" | "avanzamento" | "fatturato" }) {
   const Icona = { valore: CircleDollarSign, incasso: Banknote, capitale: Wallet, margine: TrendingUp, avanzamento: HardHat, fatturato: FileCheck2 }[tipo];
   return (
     <div className={cn("generale-kpi", `generale-kpi--${tipo}`, tono === "verde" && "generale-kpi--positive", tono === "rosso" && "generale-kpi--negative")}>
       <p className="generale-kpi-label"><Icona aria-hidden="true" />{etichetta}</p>
-      <p className={cn("generale-kpi-value tabular-nums", tono === "rosso" && "generale-negative", tono === "verde" && "generale-positive")}>{valore}</p>
+      <p className={cn("generale-kpi-value tabular-nums", tono === "rosso" && "generale-negative", tono === "verde" && "generale-positive")}>{href ? <Link to={href} aria-label={etichetta} className="rounded underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}</p>
       {nota && <p className="generale-kpi-note">{nota}</p>}
     </div>
   );
@@ -429,6 +448,10 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const [apertoNelleSchede, setApertoNelleSchede] = useState(false);
   const def = DEFINIZIONI_MODELLI[r.generale.modello];
   const appalto = r.generale.modello === "appalto";
+  const base = `/azienda/ordini/${r.generale.id}`;
+  const linkUnita = appalto ? undefined : `${base}?scheda=unita&vista-unita=tabella`;
+  const linkCosti = r.permessi.costi ? `${base}?scheda=cantiere&vista-cantiere=contabilita` : undefined;
+  const linkPiano = r.permessi.margini ? `${base}?scheda=piano&vista-piano=voci` : undefined;
   // Un'operazione immobiliare che non ha ancora venduto né fatturato sta costruendo: la testata
   // parla di spesa contro budget, non di «da incassare 0 €» e barre di vendita vuote (14/11/2026).
   const inVendita = r.figlie.some((f) => !f.divisa && !!f.statoVendita && f.statoVendita !== "libera") || (t.fatturato ?? 0) > 0 || (t.incassato ?? 0) > 0;
@@ -445,7 +468,11 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const piano = pianoPerNumeri(n.piano);
   // Il SAL è del contratto: senza il valore del contratto non c'è né la riga né il residuo.
   const contratto = useDatiContratto(r.generale.id, appalto && dettagliAperti && r.permessi.importi);
-  const aSal = contratto.data && valoreContratto(contratto.data.contratto, contratto.data.atti) ? totaliSal(contratto.data.sal).aSal : null;
+  const valoreAppalto = appalto && r.permessi.importi && contratto.data?.permessi?.importi && !contratto.isError
+    ? valoreContratto(contratto.data.contratto, contratto.data.atti)?.aggiornato : null;
+  const aSal = contratto.data && valoreAppalto != null ? totaliSal(contratto.data.sal).aSal : null;
+  const quotaSal = aSal !== null && valoreAppalto && valoreAppalto > 0
+    ? (100 * aSal / valoreAppalto).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + "%" : null;
   const numeri = numeriChiave(r.generale.modello, t, piano, { costiComuni: quote?.totale ?? 0, aSal });
   const di = (id: NumeroChiave["id"]) => numeri.find((x) => x.id === id)?.valore ?? null;
   // Senza un costo registrato il margine sarebbe tutto il ricavo: un numero verde che non dice niente.
@@ -473,7 +500,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   // zero per tutti (16/11/2026).
   const lavori = useAvanzamentoCantiere(r.generale.id, r.figlie.map((f) => f.id), !appalto);
   const superficie = superficieOperazione({
-    unitaMq: unita.data?.unita?.map((u) => u.mq),
+    unitaMq: unita.data?.unita?.filter(u => !u.divisaIl).map((u) => u.mq),
     mqVendibili: r.generale.dati?.area?.mq_vendibili,
     immobileMq: r.generale.dati?.immobile?.mq,
   });
@@ -533,6 +560,19 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const notaValore = r.generale.valore === null ? (appalto ? tr("Valore del contratto principale non indicato") : tr("somma delle {tipo}", { tipo: tr(def.figlia.tante).toLowerCase() })) : undefined;
 
   const avanzamento = appalto ? t.avanzamento : lavori.percento;
+  // Un solo blocco di numeri (07/12/2026): col quadro «Previsionale e reale» aperto, le caselle di
+  // sintesi che lo ripetono si tolgono. Prima Via Callimaco 28 mostrava 2.496.000 € e 739.837 €
+  // due volte, e il margine «—» in alto e 578.391 € sotto. Restano le caselle con numeri propri.
+  // Solo per l'operazione immobiliare in costruzione: nell'appalto e con le vendite avviate il
+  // quadro parla di fatturato e le caselle dicono cose che lì non ci sono (valore del contratto,
+  // da incassare).
+  const quadroCompleto = dettagliAperti && conPrevReale && costruzione && !appalto;
+  const barraLavori = conBudget && !catena;
+  const mostraValore = !quadroCompleto;
+  const mostraAvanzamento = !(quadroCompleto && barraLavori);
+  const mostraSpeso = !quadroCompleto;
+  const mostraVendite = !quadroCompleto;
+  const mostraMargine = !quadroCompleto;
 
   return (
     <section aria-labelledby="generale-numeri-titolo" className="generale-hero">
@@ -547,19 +587,19 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
       </header>
       <div id="generale-numeri-sintesi" className={cn("generale-kpi-grid", compatto && !aperto && "!hidden")}>
         {r.permessi.importi
-          ? <Numero etichetta={nomeValore} valore={euro(r.generale.valore ?? t.assegnato)} nota={notaValore} />
+          ? mostraValore && <Numero etichetta={nomeValore} valore={euro(r.generale.valore ?? t.assegnato)} nota={notaValore} href={linkUnita} />
           : <Numero etichetta={tr(def.figlia.tante)} valore={String(t.figlie)} />}
-        <Numero tipo="avanzamento" etichetta={tr("Avanzamento")} valore={avanzamento === null ? "—" : percento(avanzamento)} nota={avanzamento === null ? tr("Dalle fasi di cantiere") : undefined} />
+        {mostraAvanzamento && <Numero tipo="avanzamento" etichetta={appalto ? tr("Avanzamento lavori") : tr("Avanzamento")} href={quotaSal ? base + "?scheda=contratto&sezione=sal" : undefined} valore={avanzamento === null ? "—" : percento(avanzamento)} nota={quotaSal ? tr("A SAL") + " · " + quotaSal : avanzamento === null ? tr("Dalle fasi di cantiere") : undefined} />}
         {costruzione ? (
           <>
-            {r.permessi.costi && <Numero tipo="capitale" etichetta={tr("Speso finora")} valore={euro(speso)}
+            {r.permessi.costi && mostraSpeso && <Numero tipo="capitale" etichetta={tr("Speso finora")} valore={euro(speso)} href={linkCosti}
               nota={budget !== null && budget > 0 ? `${budgetInBozza ? tr("su {importo} di costi in bozza", { importo: euro(budget) }) : tr("su {importo} di budget", { importo: euro(budget) })}${budgetCompleto ? "" : ` · ${tr("stime da completare")}`}` : undefined} />}
             {r.permessi.importi && conCapitale && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={tr("picco di capitale previsto")} />}
           </>
         ) : r.permessi.importi && (
           <>
-            <Numero tipo="fatturato" etichetta={nomeVendite} valore={euro(venduto)}
-              nota={t.incassato !== null ? tr("Incassato {importo}", { importo: euro(t.incassato) }) : undefined} />
+            {mostraVendite && <Numero tipo="fatturato" etichetta={nomeVendite} valore={euro(venduto)} href={linkUnita}
+              nota={t.incassato !== null ? tr("Incassato {importo}", { importo: euro(t.incassato) }) : undefined} />}
             <Numero tipo="incasso" etichetta={tr("Da incassare")} valore={euro(daIncassare)} />
           </>
         )}
@@ -579,14 +619,14 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               {!costruzione && numeri.some((x) => x.id === "capitale") && r.permessi.margini && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={n.piano?.calendarioCompleto === false ? (n.voci.some((v) => v.importo > 0 && !v.mese) ? tr("completa il calendario del piano") : tr("completa le stime del piano")) : tr("picco di capitale previsto")} />}
               {numeri.some((x) => x.id === "assegnare") && (
                 <Numero
-                  etichetta={tr("Da assegnare")}
+                  etichetta={appalto ? tr("Da assegnare") : tr("Stima meno prezzi unità")}
                   valore={euro(t.daAssegnare)}
                   tono={t.daAssegnare !== null && t.daAssegnare < 0 ? "rosso" : undefined}
                   nota={t.daAssegnare === null ? tr("manca il valore") : undefined}
                 />
               )}
             </>}
-            {r.permessi.margini && (
+            {r.permessi.margini && mostraMargine && (
               <Numero
                 tipo="margine"
                 etichetta={piano ? tr("Margine a finire") : tr("Margine dell'operazione")}
@@ -615,14 +655,48 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             </div>
           )}
 
+          {appalto && linkPiano && r.permessi.costi && r.permessi.importi && !n.isError && !n.isLoading && n.piano && (
+            <details className="rounded-lg border border-current/20 p-3 text-sm tabular-nums">
+              <summary className="cursor-pointer font-medium">Costi e rischio sul margine · {budgetInBozza || !budgetCompleto ? "Stima provvisoria" : "Stima finale"}</summary>
+              <div className="my-3 grid gap-2 sm:grid-cols-3">
+                <div>Registrati <strong className="block">{euroPreciso(n.piano.confronto.totali.costi.reale)}</strong></div>
+                <div>Da sostenere <strong className="block">{euroPreciso(n.piano.confronto.totali.costi.aFinire)}</strong></div>
+                <div>Stima finale <strong className="block">{euroPreciso(n.piano.confronto.totali.costi.stima)}</strong></div>
+              </div>
+              <p className="text-xs">Margine se aumentano solo i costi residui, a ricavi invariati · IVA esclusa</p>
+              <div className="my-2 flex flex-wrap gap-2">{[0,5,10,20].map(pct => {
+                const tot = n.piano!.confronto.totali;
+                const margine = (Math.round(tot.margine.stima*100)-Math.round(tot.costi.aFinire*pct))/100;
+                return <span key={pct} className="rounded-md bg-white/10 px-2 py-1">{pct ? "+"+pct+"%" : "Base"} · <strong>{euroPreciso(margine)}</strong>{margine < 0 ? " · Perdita" : ""}</span>;
+              })}</div>
+              <Link className="underline" to={base+"?scheda=piano&vista-piano=cassa"}>Simula ritardi negli incassi e fabbisogno di cassa →</Link>
+            </details>
+          )}
+          {!appalto && !n.isError && !n.isLoading && linkPiano && r.permessi.costi && r.permessi.importi && n.piano && (
+            <Link to={linkPiano} className="block rounded-md border border-current/20 p-3 text-sm hover:underline">
+              <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
+              {!budgetCompleto && <p className="mt-1 text-xs font-medium">Stima provvisoria · mancano voci da quantificare. Il margine può cambiare.</p>}
+              {n.piano.confronto.totali.ricavi.stima > 0 && n.piano.confronto.totali.costi.stima > 0 &&
+                <div className="mt-2 grid gap-2 tabular-nums sm:grid-cols-3">
+                  <div><span className="block text-xs">Margine a budget</span>{euroPreciso(n.piano.confronto.totali.margine.previsto)}</div>
+                  <div><span className="block text-xs">Stima aggiornata</span><strong>{euroPreciso(n.piano.confronto.totali.margine.stima)}</strong></div>
+                  <div><span className="block text-xs">Variazione sul budget</span>{euroPreciso(n.piano.confronto.totali.margine.scostamento)}</div>
+                </div>}
+              <p className="mt-2 text-xs">Costi registrati {euroPreciso(n.piano.confronto.totali.costi.reale)} + a finire {euroPreciso(n.piano.confronto.totali.costi.aFinire)} = {euroPreciso(n.piano.confronto.totali.costi.stima)}.</p>
+              <p className="mt-1 text-xs">{n.inVista?.criteri && Object.keys(n.inVista.criteri).length ? "Residui comuni ripartiti per categoria." : n.piano.costiComuni.ripartizione.motivo} Apri il dettaglio del piano →</p>
+            </Link>
+          )}
           {conPrevReale && (
             <QuadroPrevisionale
               n={numeriPrevReale}
               etichettaVendita={nomeVendite}
               incassato={t.incassato}
+              origineVendita={r.generale.valore === null ? tr("dalle commesse") : tr("dalla commessa generale")}
               budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza}
               notaCostiPrevisti={r.permessi.costi ? tr("il piano non ha ancora un budget") : tr("costi non visibili")}
               appalto={appalto}
+              spesoInBarra={conBudget && !catena}
+              linkVendite={linkUnita} linkCosti={linkCosti} linkPiano={linkPiano}
               superficieAMano={puoModificare ? { generaleId: r.generale.id, area: r.generale.dati?.area } : undefined}
             />
           )}
@@ -630,7 +704,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
           {/* In costruzione: speso contro lavori fatti, non due barre di cui una sempre al 100%. */}
           {/* La compravendita tiene la sua catena acquisto → lavori → rivendita. */}
           {conBudget && !catena ? (
-            <SpesaControLavori speso={speso!} budget={budget!} avanzamento={lavori.percento} fasi={lavori.fasi} budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza} />
+            <SpesaControLavori speso={speso!} budget={budget!} avanzamento={lavori.percento} fasi={lavori.fasi} avviate={lavori.avviate} budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza} linkCosti={linkCosti} linkPiano={linkPiano} />
           ) : r.permessi.importi && barre.length > 0 && (
             <div className="generale-hero-progress">
               <dl className={cn("space-y-1 lg:grid lg:gap-4 lg:space-y-0", colonne)}>
@@ -640,7 +714,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
                     <div key={riga.etichetta} className="grid min-w-0 grid-cols-[6.5rem_1fr] items-center gap-2 text-xs lg:flex lg:flex-col lg:items-stretch lg:gap-0.5">
                       <dt className="generale-progress-label lg:order-1">{riga.etichetta}</dt>
                       <dd className="text-right tabular-nums lg:order-2 lg:flex lg:items-baseline lg:justify-between lg:text-left">
-                        <span className="font-medium">{euro(riga.valore)}</span> <span className="generale-progress-percent">{percento(q)}</span>
+                        <span className="font-medium">{euro(riga.valore)}</span> <span className="generale-progress-percent">{percento(riga.valore !== null && baseBarre !== null && baseBarre > 0 ? riga.valore / baseBarre * 100 : null)}</span>
                       </dd>
                       {/* Da telefono bastano i numeri: la riga resta densa. */}
                       <div className="generale-progress-track h-1.5 overflow-hidden rounded-full max-lg:hidden lg:order-3" aria-hidden="true">

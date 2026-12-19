@@ -1,3 +1,8 @@
+import {useFishNumberConnectionStatus} from "@/hooks/useFishNumberConnectionStatus";
+import {usePermissions} from "@/hooks/usePermissions";
+import {useAuth} from "@/contexts/AuthContext";
+import {connectionStatusLabel} from "@/lib/fishOnboarding";
+import type {UnifiedAgent} from "@/types/unifiedAgent.types";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +80,7 @@ export function TelephonyTab() {
     },
   });
 
-  const { data: allAgentsRaw = [] } = useUnifiedAgents();
+  const { data: allAgentsRaw = [], isError:erroreAgenti, refetch:rileggiAgenti } = useUnifiedAgents();
   const allAgents = allAgentsRaw.filter(a => a.tipo === "vocale" || a.tipo === "campagna");
   const fishAgents = allAgents.filter(agent => agent.tools_config?.voice_provider === "fish_audio");
 
@@ -146,8 +151,8 @@ export function TelephonyTab() {
       const elNumbers = result?.phone_numbers || [];
       toast.success(t("{n} numeri trovati su ElevenLabs", { n: elNumbers.length }));
       queryClient.invalidateQueries({ queryKey: ["ai-phone-numbers-v2"] });
-    } catch (e: any) {
-      toast.error(e.message || t("Errore nella sincronizzazione"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("Errore nella sincronizzazione"));
     } finally {
       setSyncing(false);
     }
@@ -155,14 +160,16 @@ export function TelephonyTab() {
 
   return (
     <div className="space-y-6">
+      <p className="rounded-lg border bg-muted/40 p-3 text-sm">{t("Verifica la richiesta nella scheda dell’assistente, poi controlla l’assegnazione della linea. Una richiesta inviata non rende attivo il numero.")}</p>
       <NumberConnectionGuide />
+      {erroreAgenti && <p role="alert">{t("Elenco assistenti non disponibile.")} <Button onClick={()=>void rileggiAgenti()}>{t("Riprova")}</Button></p>}
       {fishAgents.length > 0 && (
         <section className="rounded-xl border bg-card p-4">
           <h2 className="text-sm font-semibold">{t("Collega un numero a un assistente Fish")}</h2>
           <ul className="mt-3 divide-y">
             {fishAgents.map(agent => (
               <li key={agent.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="text-sm">{agent.nome}</span>
+                {companyId && <StatoLinea key={companyId+agent.id} agente={agent} azienda={companyId}/>}
                 <Button asChild size="sm" variant="outline">
                   <Link to={agentsPath + "/" + agent.id + "?tab=telefonia&origine=telefonia"} aria-label={t("Collegamento numero per {nome}", { nome: String(agent.nome ?? "") })}>
                     {t("Collegamento numero")}
@@ -203,7 +210,7 @@ export function TelephonyTab() {
           <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mb-3">
             <Phone className="h-7 w-7 text-primary" />
           </div>
-          <p className="text-foreground font-medium">{t("Nessun numero configurato")}</p>
+          <p className="text-foreground font-medium">{t(fishAgents.length?"Nessun numero nella rubrica telefonica AI":"Nessun numero configurato")}</p>
           <p className="text-sm text-muted-foreground mt-1 max-w-sm">
             {isAdminContext
               ? t("Per le chiamate AI occorre un numero della piattaforma configurato nel provider e assegnato a un agente. Le impostazioni dei numeri aziendali non gestiscono i numeri del superadmin.")
@@ -315,4 +322,28 @@ export function TelephonyTab() {
       )}
     </div>
   );
+}
+
+function StatoLinea({agente,azienda}:{agente:UnifiedAgent;azienda:string}) {
+  const t=useT(), {isAdmin}=usePermissions(), auth=useAuth(), path=useAiAgentsBasePath();
+  const gestore=isAdmin || (auth.role==="super_admin" && !auth.viewAsRole);
+  const stato=useFishNumberConnectionStatus(azienda,agente.id,gestore);
+  const linea=stato.data?.line, richiesta=stato.data?.request;
+  const cfg=agente.tools_config as {fish?:{calendar_id?:string;routing_hours?:{enabled?:boolean;start?:string;end?:string}};edilizia_tools?:{create_appointment?:{enabled?:boolean}}}|null;
+  const ore=cfg?.fish?.routing_hours;
+  const messaggio=linea ? (linea.outbound?"Entrata e uscita configurate":"Solo entrata configurata")
+    : richiesta?.status==="ready"?"Collegamento da verificare":richiesta && richiesta.status!=="cancelled" ? connectionStatusLabel[richiesta.status]||"Richiesta in corso" : "Da collegare";
+  return <div className="min-w-0 flex-1 space-y-2">
+    <p className="font-semibold">{agente.nome} · {t(agente.stato==="attivo"?"Agente attivo":agente.stato==="pausa"?"In pausa":"Non attivo")}</p>
+    {gestore ? <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="rounded-md bg-muted px-2 py-1">{t(stato.isError?"Stato non disponibile":stato.isPending?"Controllo linea…":messaggio)}</span>
+      {richiesta && !linea && richiesta.status!=="cancelled" && <span>{new Date(richiesta.created_at).toLocaleDateString("it-IT")}</span>}
+      <button className="text-primary underline" disabled={stato.isFetching} onClick={()=>void stato.refetch()}>{t("Aggiorna stato")}</button>
+    </div>:<p>{t("Linea gestita dall’amministratore")}</p>}
+    <div className="flex flex-wrap gap-3 text-xs">
+      {cfg?.edilizia_tools?.create_appointment?.enabled && <Link className="underline" to={path+"/"+agente.id}>{t(cfg?.fish?.calendar_id?"Agenda selezionata":"Seleziona un calendario")}</Link>}
+      <Link to={path+"/"+agente.id+"?tab=strumenti"} className="underline">{t("Passaggio a operatore")} {ore?.enabled?ore.start+" – "+ore.end:t("· verifica orari")}</Link>
+      <Link to={path+"/"+agente.id+"?tab=simulazioni"} className="text-primary underline">{t("Prova il flusso")}</Link>
+    </div>
+  </div>;
 }

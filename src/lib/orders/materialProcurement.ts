@@ -2,6 +2,9 @@ import { errorePrecisioneOda } from "./preparazioneForniture";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import { valoreAsse } from "@/lib/surveys/misureRilievo";
 
+// La selezione dal fabbisogno e la verifica prima del salvataggio devono usare gli stessi dati.
+export const CAMPI_MATERIALE_ODA = "id, name, quantity, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, warehouse_supply_quantity, status, posizioni, unita_misura, origini, product_code, riferimento, specifiche, measure_status, misure_preventivo, misure_da_ordinare, axis_selections, orders!inner(company_id)";
+
 export const STATI_DDT: Record<string, string> = {
   atteso: "Attesa", attesa: "Attesa", parziale: "Arrivata in parte", ricevuto: "Arrivata, da controllare",
   verificato: "Controllata", non_conforme: "Non conforme",
@@ -88,6 +91,10 @@ export function issuedPurchaseOrderNumber(order: { oda_number: string; status: s
   return order && (ODA_STATI_EMESSI as string[]).includes(order.status) ? order.oda_number : null;
 }
 
+function distintaIncoerente(item: ProcurementItem) {
+  return item.posizioni?.length && (item.posizioni.some(p => !positive(p.quantita)) || Math.abs(item.posizioni.reduce((n, p) => n + Number(p.quantita), 0) - Number(item.quantity)) > 0.000001);
+}
+
 export function planMaterial(item: ProcurementItem, rows: ProcurementCoverage[]) {
   const active = rows.filter(r => r.order_item_id === item.id && r.purchase_orders.status !== "annullato");
   const drafted = roundQty(active.filter(r => r.purchase_orders.status === "bozza").reduce((n, r) => n + Number(r.quantity), 0));
@@ -114,9 +121,9 @@ export function planMaterial(item: ProcurementItem, rows: ProcurementCoverage[])
     // da calcolare: «1 a corpo» su «1» non è una differenza, è un'unità mai scritta.
     review = `Unità di misura diversa: ordine in «${unitaOrdine}», articolo in «${unitaScritta || "pz"}»`;
   }
-  else if (item.posizioni?.length && (item.posizioni.some(p => !positive(p.quantita)) || Math.abs(item.posizioni.reduce((n, p) => n + Number(p.quantita), 0) - required) > 0.000001)) {
+  else if (distintaIncoerente(item)) {
     review = "La distinta non coincide con la quantità prevista";
-  } else if (item.posizioni?.length && covered > 0 && remaining > 0) {
+  } else if (item.posizioni?.length && (covered > 0 || daScorta > 0) && remaining > 0) {
     // No position ID in purchase_order_items: never guess which openings remain.
     review = "Distinta parzialmente coperta: verifica le posizioni nell’OdA";
   } else if ((!item.stock_item_id || daScorta > 0) && remaining > 0 && item.status && item.status !== "da_ordinare" && covered === 0) {
@@ -124,7 +131,7 @@ export function planMaterial(item: ProcurementItem, rows: ProcurementCoverage[])
   }
   return { item, drafted, issued, received, covered, daScorta, remaining, review, ordini,
     ricevuto: positive(required) && received >= required,
-    overOrdered: positive(required) && covered + daScorta > required,
+    overOrdered: positive(required) && roundQty(covered + daScorta) > roundQty(required),
     canOrder: !!item.id && (!item.stock_item_id || daScorta > 0) && remaining > 0 && !review,
   };
 }
@@ -144,9 +151,21 @@ export function avanzamentoOrdine(
   };
 }
 
+export function coperturaPerArticolo(rows: ProcurementCoverage[]) {
+  const perArticolo = new Map<string, ProcurementCoverage[]>();
+  for (const row of rows) {
+    if (!row.order_item_id) continue;
+    const gruppo = perArticolo.get(row.order_item_id);
+    if (gruppo) gruppo.push(row);
+    else perArticolo.set(row.order_item_id, [row]);
+  }
+  return perArticolo;
+}
+
 export function pendingMaterials<T extends ProcurementItem>(items: T[], rows: ProcurementCoverage[]): T[] {
+  const perArticolo = coperturaPerArticolo(rows);
   return items.flatMap(item => {
-    const plan = planMaterial(item, rows);
+    const plan = planMaterial(item, perArticolo.get(item.id ?? "") ?? []);
     return plan.canOrder ? [{ ...item, quantity: plan.remaining }] : [];
   });
 }
@@ -158,6 +177,7 @@ export function prezzoAcquistoDaDefinire(item: Pick<ProcurementItem,"purchase_pr
 export function procurementLines(items: ProcurementItem[]) {
   return items.flatMap(item => {
     if (!item.id || !positive(item.quantity)) throw new Error("Articolo non salvato o quantità non valida");
+    if (distintaIncoerente(item)) throw new Error("La distinta non coincide con la quantità da ordinare");
     const price = Number(item.purchase_price ?? 0);
     // La RPC esistente confronta l'IVA della riga di commessa. Il trigger
     // dell'OdA applica l'aliquota d'acquisto al salvataggio dei serramenti.

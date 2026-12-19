@@ -18,9 +18,10 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  * Sicurezza: l'HTML viene sanitizzato in input via DOMPurify (vedi onUpdate).
  * Nessuno script/style/iframe può passare attraverso.
  */
-import { useEffect, useState, useRef, forwardRef, useImperativeHandle } from "react";
+import { StudioWriting } from "./studioWriting";
+import { useContext, useEffect, useState, useRef, forwardRef, useImperativeHandle } from "react";
 import DOMPurify from "dompurify";
-import { useEditor, EditorContent, type Editor } from "@tiptap/react";
+import { useEditor, useEditorState, EditorContent, type Editor } from "@tiptap/react";
 import { Extension, Node } from '@tiptap/core';
 import { StarterKit } from "@tiptap/starter-kit";
 import { Underline } from "@tiptap/extension-underline";
@@ -143,6 +144,8 @@ function sanitize(html: string): string {
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({
   value, onChange, placeholder, minHeight = 120, className, readOnly = false, documentMode = false, senzaFont = false,
 }, ref) {
+  const writing = useContext(StudioWriting) && !documentMode && !readOnly;
+  const [expanded, setExpanded] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   // Record the sanitized emission before the parent echoes it back. Merge-field
   // DOM contains presentation attributes deliberately stripped by sanitize(),
@@ -226,17 +229,35 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className={cn("rounded-md border border-slate-200 bg-white overflow-hidden", documentMode&&'max-h-[65vh] overflow-y-auto', className)}>
+      <div data-expanded={writing && expanded} className={cn("rounded-md border border-slate-200 bg-white overflow-hidden", writing && "studio-writing", documentMode&&'max-h-[65vh] overflow-y-auto', className)}>
         {!readOnly && (
           <Toolbar editor={editor} linkUrl={linkUrl} setLinkUrl={setLinkUrl} documentMode={documentMode} senzaFont={senzaFont} />
         )}
-        <EditorContent editor={editor} />
+        <EditorContent editor={editor} data-writing-body={writing || undefined} />
+        {writing && <WritingTools editor={editor} expanded={expanded} toggle={() => setExpanded(open => !open)} />}
       </div>
     </TooltipProvider>
   );
 });
 
 /* ─── Toolbar ─────────────────────────────────────────────────────────────── */
+
+function WritingTools({ editor, expanded, toggle }: { editor: Editor; expanded: boolean; toggle: () => void }) {
+  const t = useT();
+  const count = useEditorState({
+    editor,
+    selector: ({ editor }) => Array.from(editor.getText({ blockSeparator: "\n" })).length,
+  });
+  return <div className="flex items-center justify-between border-t bg-slate-50 px-3 py-1 text-xs text-slate-600">
+    <span className="tabular-nums">{t("{n} caratteri", { n: count })}</span>
+    <button type="button" aria-expanded={expanded} onClick={() => {
+      toggle();
+      editor.commands.focus();
+    }} className="rounded px-2 py-2 font-medium text-teal-800 hover:bg-teal-100">
+      {expanded ? t("Riduci") : t("Espandi")}
+    </button>
+  </div>;
+}
 
 function Toolbar({
   editor, linkUrl, setLinkUrl, documentMode = false, senzaFont = false,

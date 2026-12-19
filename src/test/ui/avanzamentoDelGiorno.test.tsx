@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
   salvate: [] as unknown[],
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/rendiconti/avanzamentoDelGiorno", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rendiconti/avanzamentoDelGiorno")>()),
@@ -43,13 +44,13 @@ const fase = (p: Partial<LavorazioneDelGiorno> = {}): LavorazioneDelGiorno => ({
   voci_disponibili: 0, altrove_quantita: null, altrove_percentuale: null, altrove_da: null, ...p,
 });
 
-const disegna = (righe: LavorazioneDelGiorno[], importi = new Map<string, number>()) => {
+const disegna = (righe: LavorazioneDelGiorno[], importi = new Map<string, number>(), origine: "rendiconto" | "rapportino" = "rendiconto") => {
   m.lavorazioni = righe;
   m.importi = importi;
   m.salvate = [];
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AvanzamentoDelGiorno orderId="o1" documentoId="g1" data="2026-11-29" origine="rendiconto" puoModificare />
+      <AvanzamentoDelGiorno orderId="o1" documentoId="g1" data="2026-11-29" origine={origine} puoModificare />
     </QueryClientProvider>,
   );
 };
@@ -63,6 +64,20 @@ describe("le quantità si vedono", () => {
     for (const colonna of ["Oggi", "Quantità a oggi", "% a oggi", "Residuo", "Contrattuale €", "Eseguito €"]) {
       expect(screen.getByRole("columnheader", { name: colonna })).toBeInTheDocument();
     }
+  });
+
+  // I soldi stanno dove si parla col committente. Sul rapportino di cantiere il lavoro si misura in quantità:
+  // Contrattuale ed Eseguito lì non compaiono, e la fase a sinistra conta le lavorazioni invece degli euro.
+  it("sul rapportino di cantiere le colonne degli importi non ci sono", async () => {
+    disegna([sottofase()], new Map([["sottofase:s2", 2480]]), "rapportino");
+    await screen.findByText("Posa pavimento gres 60x60");
+    for (const colonna of ["Oggi", "Quantità a oggi", "% a oggi", "Residuo"]) {
+      expect(screen.getByRole("columnheader", { name: colonna })).toBeInTheDocument();
+    }
+    for (const soldi of ["Contrattuale €", "Eseguito €"]) {
+      expect(screen.queryByRole("columnheader", { name: soldi })).toBeNull();
+    }
+    expect(screen.queryByText("2.480,00 €")).toBeNull();
   });
 
   it("dice su quanto si sta lavorando accanto al campo: «su 40 m²»", async () => {
@@ -139,4 +154,16 @@ describe("non contare due volte lo stesso lavoro", () => {
     await screen.findByText("Posa pavimento gres 60x60");
     expect(screen.queryByText(/ha già dichiarato/)).not.toBeInTheDocument();
   });
+});
+
+it.each([false,true])("rilegge prima del salvataggio e richiede conferma per una seconda squadra (%s)", async conferma => {
+  const domanda = vi.spyOn(window, "confirm").mockReturnValue(conferma);
+  try {
+    disegna([sottofase()]);
+    fireEvent.change(await screen.findByLabelText("Quantità fatta oggi di Posa pavimento gres 60x60"), {target:{value:"12"}});
+    m.lavorazioni = [sottofase({altrove_da:"rapportino",altrove_quantita:12,quantita_fatta:12})];
+    fireEvent.click(screen.getByRole("button",{name:"Salva 1 lavorazione"}));
+    await waitFor(() => expect(domanda).toHaveBeenCalledWith(expect.stringContaining("12 m²")));
+    expect(m.salvate).toEqual(conferma ? [{sottofase_id:"s2",quantita:12}] : []);
+  } finally { domanda.mockRestore(); }
 });

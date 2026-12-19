@@ -1,7 +1,8 @@
 import type { CampoResolvedAssignment } from "@/lib/campo/assignments";
 
 /** Stati in cui la commessa non è più un cantiere aperto (i valori reali in orders.status). */
-const STATI_CHIUSI = new Set(["completato", "chiuso", "annullato", "completed", "cancelled"]);
+export const STATI_COMMESSA_CHIUSA = ["completato", "chiuso", "annullato", "completed", "cancelled"] as const;
+const STATI_CHIUSI = new Set<string>(STATI_COMMESSA_CHIUSA);
 
 /** true se la commessa è completata, chiusa o annullata: nell'app cantiere non compare più. */
 export function commessaChiusa(stato: string | null | undefined): boolean {

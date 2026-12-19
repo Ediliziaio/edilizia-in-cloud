@@ -288,6 +288,33 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(box.getByRole("row", { name: /Commessa · C-1.*50%.*50,00/ })).toBeVisible();
   });
 
+  it("riassume lo stato in una riga di chip sotto la testata (11/12/2026)", async () => {
+    apri();
+    const chip = await screen.findByRole("list", { name: "Stato" });
+    expect(within(chip).getByText("Nei costi: Non ancora contabilizzata")).toBeInTheDocument();
+    expect(within(chip).getByText(/^Verifica: /)).toBeInTheDocument();
+  });
+  it("chip: scadenza passata in rosso con «Scaduta»; pagamento da fare", async () => {
+    finto.dati["rate_fornitori[]"] = [{ id: "r1", numero: 1, stato: "da_pagare", scadenza: "2025-10-10", importo: 120, updated_at: "2025-09-01T10:00:00Z" }];
+    apri();
+    const chip = within(await screen.findByRole("list", { name: "Stato" }));
+    const scad = await chip.findByText(/Scadenza pagamento: 10 ott 2025 · Scaduta/);
+    expect(scad).toHaveAttribute("data-tono", "critico");
+    expect(chip.getByText(/^Pagamento: /)).toBeInTheDocument();
+  });
+  it("chip: una nota di credito non ha chip di pagamento né di scadenza", async () => {
+    finto.dati.fatture_ricevute = { ...FIC, tipo_documento: "TD04" };
+    apri();
+    const chip = within(await screen.findByRole("list", { name: "Stato" }));
+    expect(chip.queryByText(/^Pagamento: /)).toBeNull();
+    expect(chip.queryByText(/^Scadenza pagamento: /)).toBeNull();
+  });
+  it("chip: senza il permesso sui costi non compare nessun chip di stato", async () => {
+    finto.canViewCosts = false;
+    apri();
+    await screen.findByText("A cosa è collegata");
+    expect(screen.queryByRole("list", { name: "Stato" })).toBeNull();
+  });
   it("mostra la prima rata ancora aperta, anche se scaduta, con importo e Ri.Ba.", async () => {
     finto.dati["rate_fornitori[]"] = [
       { numero: 1, stato: "pagata", scadenza: "2026-09-10", pagata_il: "2026-09-12" },
@@ -413,4 +440,16 @@ it.each([0,1])('rimozione della spunta richiede fonte canonica e nessun moviment
  apri();await screen.findByText('Segnata, non registrata');
  await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith('dettaglio_pagamento_costo',{p_costo:'cost1'}));
  if(n===0)await screen.findByRole('button',{name:/Togli il pagamento/});else expect(screen.queryByRole('button',{name:/Togli il pagamento/})).not.toBeInTheDocument();
+});
+
+it("mostra l'incoerenza del piano senza trasformare la differenza in saldo",async()=>{
+  finto.dati.fatture_ricevute = {...FIC,netto_a_pagare:0,piano_pagamento:[{importo:0,scadenza:null}]};
+  apri();
+  expect(await screen.findByText(/Il piano indica zero/)).toBeInTheDocument();
+});
+
+it("avverte quando il totale proviene da un calcolo e manca nel corpo XML",async()=>{
+  finto.dati.fatture_ricevute = {...conXml(),xml_raw:XML_DETTAGLI.replace("<ImportoTotaleDocumento>434.32</ImportoTotaleDocumento>","")};
+  apri();
+  expect(await screen.findByText(/Totale non dichiarato/)).toBeInTheDocument();
 });

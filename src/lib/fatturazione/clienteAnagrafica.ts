@@ -1,3 +1,4 @@
+import { sedeFiscale } from "../../../supabase/functions/_shared/sedeFiscale";
 // Il cliente nuovo creato dall'editor del documento (01/10/2026).
 //
 // Prima «Crea e seleziona» metteva i dati solo sul documento: il cliente non entrava
@@ -41,7 +42,7 @@ export function pulisciNuovoCliente(f: NuovoClienteForm): NuovoClienteForm {
     indirizzo_via: t(f.indirizzo_via),
     indirizzo_cap: senzaSpazi(f.indirizzo_cap),
     indirizzo_comune: t(f.indirizzo_comune),
-    indirizzo_provincia: senzaSpazi(f.indirizzo_provincia).toUpperCase(),
+    indirizzo_provincia: sedeFiscale(f).sigla || t(f.indirizzo_provincia).toUpperCase(),
     indirizzo_nazione: senzaSpazi(f.indirizzo_nazione).toUpperCase() || "IT",
   };
 }
@@ -52,6 +53,7 @@ export function problemiNuovoCliente(form: NuovoClienteForm): string[] {
   const p: string[] = [];
   const italia = f.indirizzo_nazione === "IT";
 
+  if (italia && f.indirizzo_comune && sedeFiscale(f).errore) p.push(sedeFiscale(f).errore!);
   if (f.tipo === "B2C") {
     if (!f.nome) p.push("il nome");
     if (!f.cognome) p.push("il cognome");

@@ -1,7 +1,8 @@
+import { CampaignInsights } from "./CampaignInsights";
 import { useState, useMemo } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -99,7 +100,7 @@ export function EmailCampaignsTab() {
   // Una sola lista. Le sezioni «Campagne di flusso» e «Azione in blocco»
   // filtravano su tipi che nessuna schermata crea (24/09/2026): erano sempre
   // vuote. I flussi stanno in Automazioni.
-  const { data: campaignData, isLoading } = useEmailCampaignsPaginated(
+  const { data: campaignData, isLoading, isError, refetch } = useEmailCampaignsPaginated(
     company?.id,
     { search, category: "all", folderId: currentFolderId, status: statusFilter },
     { page, perPage }
@@ -143,14 +144,40 @@ export function EmailCampaignsTab() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const [scheduled, setScheduled] = useState<(typeof campaigns)[number] | null>(null);
+  const withdraw = useMutation({
+    mutationFn: async (row: (typeof campaigns)[number]) => {
+      if (!company?.id || !row.updated_at) throw new Error(t("La riga è cambiata durante la verifica. Aggiorna e riprova."));
+      const { data, error } = await supabase.from("email_campaigns")
+        .update({ status: "draft", scheduled_at: null, send_mode: "immediate" })
+        .eq("id", row.id)
+        .eq("company_id", company.id)
+        .eq("status", "scheduled")
+        .eq("updated_at", row.updated_at)
+        .select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error(t("La riga è cambiata durante la verifica. Aggiorna e riprova."));
+    },
+    onSuccess: () => toast.success(t("Bozza")),
+    onError: (error: Error) => toast.error(error.message),
+    onSettled: (_, __, row) => {
+      setScheduled(null);
+      qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.sendSettings(row.id) });
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.detail(row.id) });
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.builder(row.id) });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase
         .from("email_campaigns")
         .delete()
+        .neq("status", "sending")
         .eq("id", id)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -188,7 +215,10 @@ export function EmailCampaignsTab() {
         folder_id: campaign.folder_id,
         json_content: campaign.json_content,
         // Advanced settings (Bug 4 fix)
+        attachment_manifest: campaign.attachment_manifest ?? [],
         segment_json: campaign.segment_json,
+        recipient_filter: campaign.recipient_filter ?? {},
+        ab_html_content_b: campaign.ab_html_content_b ?? null,
         ab_test_enabled: campaign.ab_test_enabled ?? false,
         ab_subject_b: campaign.ab_subject_b,
         ab_split_percent: campaign.ab_split_percent ?? 50,
@@ -220,7 +250,7 @@ export function EmailCampaignsTab() {
         .from("email_campaigns")
         .update({ name })
         .eq("id", id)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -238,7 +268,7 @@ export function EmailCampaignsTab() {
         .from("email_campaigns")
         .update({ folder_id })
         .eq("id", id)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -282,6 +312,7 @@ export function EmailCampaignsTab() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder={t("Cerca in tutte le cartelle…")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(0); }} />
         </div>
+        {company?.id && <CampaignInsights companyId={company.id} onResult={row=>setDetailTarget({id:row.id,name:row.name})} />}
         {/* Tra 768 e 1280 le sei pillole non stavano in riga con ricerca e
             bottoni (i bottoni finivano su una riga tutta loro): lì lo stato si
             sceglie da un menu. Sul telefono e da 1280 restano le pillole. */}
@@ -347,7 +378,9 @@ export function EmailCampaignsTab() {
       )}
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? (
+        <div role="alert" className="p-6 text-center"><Button variant="outline" onClick={() => refetch()}>{t("Riprova")}</Button></div>
+      ) : isLoading ? (
         <div className="py-12 text-center text-muted-foreground">{t("Caricamento...")}</div>
       ) : campaigns.length === 0 ? (
         <Card>
@@ -405,6 +438,10 @@ export function EmailCampaignsTab() {
                 return (
                   <TableRow
                     key={c.id}
+                    tabIndex={partita || !isMobile ? 0 : undefined}
+                    onKeyDown={event => {
+                      if (event.key === "Enter" && event.target === event.currentTarget) event.currentTarget.click();
+                    }}
                     className={partita || !isMobile ? "cursor-pointer" : undefined}
                     onClick={() => partita
                       ? setDetailTarget({ id: c.id, name: c.name })
@@ -425,7 +462,18 @@ export function EmailCampaignsTab() {
                       <Badge variant={badge.variant} className={badge.className}>{t(badge.label)}</Badge>
                     </TableCell>
                     <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                      {esitoInvio(c, t)}
+                      {c.status === "scheduled" && !isMobile ? (
+                        <Button size="sm" variant="outline" onClick={event => {
+                          event.stopPropagation();
+                          setScheduled(c);
+                        }}>{t("Riporta in bozza")}</Button>
+                      ) : c.status === "draft" && c.html_content && !isMobile ? (
+                        <Link className="inline-flex items-center gap-1 text-primary hover:underline"
+                          onClick={event => event.stopPropagation()}
+                          to={`${emailBase}/campagna/${c.id}/impostazioni`}>
+                          <Send className="h-3.5 w-3.5" />{t("Rivedi e invia")}
+                        </Link>
+                      ) : esitoInvio(c, t)}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {dataInvio ? format(new Date(dataInvio), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() }) : "—"}
@@ -436,7 +484,7 @@ export function EmailCampaignsTab() {
                       <TableCell onClick={(e) => e.stopPropagation()} className="max-md:hidden">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
+                            <Button aria-label={t("Azioni") + " · " + c.name} size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {["sent", "sending", "completed"].includes(c.status) && (
@@ -510,6 +558,26 @@ export function EmailCampaignsTab() {
         campaignName={detailTarget?.name}
         onClose={() => setDetailTarget(null)}
       />
+
+      <AlertDialog open={!!scheduled} onOpenChange={open => {
+        if (!open && !withdraw.isPending) setScheduled(null);
+      }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Riporta in bozza")}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {scheduled?.name} · {t("Pianificata")} {scheduled?.scheduled_at &&
+                format(new Date(scheduled.scheduled_at), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() })}
+              {" → "}{t("Bozza")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={withdraw.isPending}>{t("Annulla")}</AlertDialogCancel>
+            <Button disabled={!scheduled || withdraw.isPending}
+              onClick={() => scheduled && withdraw.mutate(scheduled)}>{t("Riporta in bozza")}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

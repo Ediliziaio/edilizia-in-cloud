@@ -135,7 +135,7 @@ function elementoVista(e: Elemento, modo: ModoVista): ElementoVista {
 
 /** Lo stato da disegnare, già filtrato per il modo. */
 function statoDaDisegnare(livello: Livello, modo: ModoVista, propostaId?: string) {
-  const proposta = livello.proposte.find((x) => x.id === propostaId) ?? livello.proposte[0];
+  const proposta = propostaId ? livello.proposte.find(x => x.id === propostaId) : livello.proposte[0];
   if (modo === "fatto" || !proposta) return { stato: livello.fatto, ambito: "fatto", modo: "fatto" as ModoVista };
   const ambito = `progetto:${proposta.id}`;
   if (modo === "confronto") return { stato: proposta as StatoPianta, ambito, nomeProposta: proposta.nome, modo };
@@ -155,7 +155,7 @@ export function vistaDaPlanimetria(p: Planimetria, scelta: SceltaVista = { modo:
   const q = quantita ?? calcolaQuantita(p);
   const piuProposte = livello.proposte.length > 1 && nomeProposta ? ` — ${nomeProposta}` : "";
   return {
-    opere: primitiveOpere(stato, modo === "fatto" ? [] : (livello.proposte.find(pr => pr.id === scelta.propostaId) ?? livello.proposte[0])?.interventiEdilizi ?? []),
+    opere: primitiveOpere(stato, modo === "fatto" ? [] : (scelta.propostaId ? livello.proposte.find(pr => pr.id === scelta.propostaId) : livello.proposte[0])?.interventiEdilizi ?? []),
     titolo: p.titolo?.trim() || "Pianta",
     livello: `${livello.nome} · ${NOMI_MODO[modo]}${piuProposte}`,
     muri: stato.muri.map((m) => muroVista(m, modo)),

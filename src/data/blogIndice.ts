@@ -49,6 +49,129 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261218-rapportino-offline-qa",
+    "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
+    "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
+    "excerpt": "Un rapportino compilato senza rete è davvero arrivato? Prova salvataggio, sincronizzazione e controllo delle ore con due utenti e una commessa fittizia.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "rapportino di cantiere offline",
+      "gestionale edile",
+      "sincronizzazione ore cantiere",
+      "test software edile"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+    "publishedAt": "2026-12-18",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261218-chiusura-commessa",
+    "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
+    "title": "Come chiudere una commessa edile quando mancano ancora dei costi",
+    "excerpt": "Lavori finiti, ma manca una fattura? Distingui costi confermati, stime e scadenze. Prova la chiusura di commessa con un caso da 48.000 euro.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "chiusura commessa edile",
+      "consuntivo di commessa",
+      "costi di cantiere",
+      "gestionale edile"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+    "publishedAt": "2026-12-18",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261215-cambio-costo-orario",
+    "slug": "cambio-costo-orario-manodopera-gestionale-edile",
+    "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
+    "excerpt": "Prova un gestionale edile con due tariffe, un rapportino tardivo e due commesse. Controlla che ore, decorrenza e costi effettivi tornino.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "costo orario manodopera",
+      "costo cantiere",
+      "gestionale edile",
+      "rapportini"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+    "publishedAt": "2026-12-17",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261214-prova-permessi",
+    "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
+    "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
+    "excerpt": "Prova i permessi di un gestionale edile con capocantiere, tecnico e amministrazione: due commesse fittizie, un rapportino e un cambio di squadra.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "permessi gestionale edile",
+      "ruoli e commesse",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
+    "publishedAt": "2026-12-14",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261213-esportare-dati",
+    "slug": "esportare-dati-gestionale-edile-test-commessa",
+    "title": "Esportare i dati da un gestionale edile: la prova su una commessa",
+    "excerpt": "Verifica l’export di una commessa prima di scegliere un gestionale edile: ricostruisci fatture, incassi e allegati fuori dall’account.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "esportazione dati gestionale edile",
+      "archivio commessa",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/esportare-dati-gestionale-edile-test-commessa.jpg",
+    "publishedAt": "2026-12-13",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261212-riconciliare-acquisti",
+    "slug": "riconciliare-ordine-ddt-fattura-fornitore",
+    "title": "Come testare un gestionale edile con due consegne parziali",
+    "excerpt": "Collauda un gestionale edile con due DDT, due fatture e un pagamento. Verifica costi, quantità residue e quanto resta da pagare.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "test gestionale edile",
+      "consegne parziali",
+      "costi commessa"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/riconciliare-ordine-ddt-fattura-fornitore.jpg",
+    "publishedAt": "2026-12-12",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "seo-20261117-varianti",
     "slug": "registro-varianti-cantiere-versioni-costi",
     "title": "Registro varianti di cantiere: versioni, quantità e costi",
@@ -1214,8 +1337,8 @@ export const blogIndice: BlogPostScheda[] = [
       "busta paga operai"
     ],
     "publishedAt": "2026-01-24",
-    "readTime": 15,
-    "updatedAt": "2026-11-04",
+    "readTime": 23,
+    "updatedAt": "2026-12-11",
     "author": {
       "name": "Florin Andriciuc",
       "role": "Co-fondatore di Edilizia in Cloud",

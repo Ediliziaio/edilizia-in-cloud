@@ -1,7 +1,7 @@
-vi.mock("@/components/orders/NewPhaseMaterial", () => ({NewPhaseMaterial: () => <button>Nuovo materiale</button>}));
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/components/orders/NewPhaseMaterial", () => ({NewPhaseMaterial: () => <button>Nuovo materiale</button>}));
 import { OrderWorkPhases } from "@/components/orders/OrderWorkPhases";
 import { assignment, phase } from "../fixtures/workPlanning";
 import type { WorkPhase, PhaseAssignment, PhaseMaterial } from "@/hooks/useOrderWorkPhases";
@@ -68,7 +68,7 @@ vi.mock("@/hooks/useCalendarioCantiere", () => ({ useCalendarioCantiere: () => (
 vi.mock("@/hooks/useSottofasi", () => ({
   useSottofasi: () => ({
     sottofasi: [] as unknown[], perFase: state.sottofasiPerFase, isLoading: false, isError: false,
-    segna: { mutate: state.segnaSottofase }, aggiungi: { mutate: state.aggiungiSottofase },
+    riordina: { mutate: vi.fn(), isPending: false }, segna: { mutate: state.segnaSottofase }, aggiungi: { mutate: state.aggiungiSottofase },
     rinomina: { mutate: vi.fn() }, elimina: { mutate: vi.fn() },
   }),
 }));
@@ -83,7 +83,7 @@ vi.mock("@/hooks/useOrderWorkPhases", () => ({
     phases: state.phases, unassigned: state.unassigned, isLoading: state.loading, isError: state.error, refetch: state.refetch,
     employees: [{ id: "e1", label: "Mario Rossi" }], externalTeams: [{ id: "s1", label: "Edil Alfa", kind: "esterna" }, { id: "si", label: "Squadra dipendenti", kind: "interna" }],
     totals: { preventivo: 200, consuntivo: 120, scostamento: -80 },
-    addPhase: { mutate: state.addPhase }, applyTemplate: { mutate: state.applyTemplate }, updatePhase: { mutate: state.updatePhase }, deletePhase: { mutate: state.remove },
+    riordinaFasi: { mutate: vi.fn(), isPending: false }, addPhase: { mutate: state.addPhase }, applyTemplate: { mutate: state.applyTemplate }, updatePhase: { mutate: state.updatePhase }, deletePhase: { mutate: state.remove },
     addAssignment: { mutate: state.add }, updateAssignment: { mutateAsync: state.update }, deleteAssignment: { mutateAsync: state.remove },
     materialsByPhase: state.materials, unassignedMaterials: [] as unknown[], setMaterialPhase: { mutate: vi.fn() }, splitMaterial: { mutate: vi.fn() },
   }),
@@ -135,6 +135,21 @@ const chooseEmployee = () => {
 };
 
 describe("Lavorazioni e squadra", () => {
+  it("sposta il destinatario della ditta sulla sola fase rimasta selezionata", async () => {
+    state.phases = [phase({ assignments: [] }), phase({ id: "p2", name: "Collaudo", assignments: [] })];
+    render(<OrderWorkPhases modo="schede" orderId="order" view="lavorazioni" />);
+    fireEvent.click(screen.getByRole("button", { name: /^Assegna$/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Organizza il lavoro" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Opere murarie" }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: "Seleziona Collaudo" }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: "Seleziona Opere murarie" }));
+    expect(dialog.getByRole("button", { name: "Collaudo" })).toHaveAttribute("aria-current", "true");
+    fireEvent.click(dialog.getByRole("button", { name: "Ditte e subappaltatori" }));
+    fireEvent.click(dialog.getByRole("radio", { name: "Impresa Beta" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Assegna ditta" }));
+    expect(state.add).toHaveBeenCalledWith(expect.objectContaining({ phase_id: "p2", subappaltatore_id: "beta" }), expect.any(Object));
+  });
+
   it("assegna un subappaltatore senza squadra dalla sezione Chi lavora", async () => {
     state.phases = [phase({ start_date: null, end_date: null })];
     render(<OrderWorkPhases modo="schede" orderId="order" view="lavorazioni" />);
@@ -280,7 +295,8 @@ describe("Lavorazioni e squadra", () => {
     expect(within(dialogo).getByRole("heading", { name: "Opere murarie" })).toBeInTheDocument();
     expect(within(dialogo).getByRole("button", { name: "Riepilogo" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Note" }));
-    expect(within(dialogo).getByRole("button", { name: "Note" })).toHaveAttribute("aria-current", "page");
+    expect(within(dialogo).getByRole("button", { name: "Note" })).toHaveAttribute("aria-current","page");
+    expect(within(dialogo).queryByText("Altro")).toBeNull();
     fireEvent.click(within(dialogo).getByRole("button", { name: "Fase dopo" }));
     expect(within(dialogo).getByRole("heading", { name: "Collaudo" })).toBeInTheDocument();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -297,10 +313,10 @@ describe("Lavorazioni e squadra", () => {
     };
     state.piani = [piano, { ...piano, ambito: { tipo: "sottofase", id: "s1", faseId: "p1" }, oreGiorno: 4, microOreGiorno: 4e6 }];
     const apri = () => render(<OrderWorkPhases orderId="order" view="lavorazioni" />);
-    let vista = apri();
+    const vista = apri();
     fireEvent.click(screen.getByRole("button", { name: "Scheda di Opere murarie" }));
     vista.unmount();
-    vista = apri();
+    apri();
     fireEvent.click(screen.getByRole("button", { name: "Scheda di Opere murarie" }));
     const dialogo = screen.getByRole("dialog", { name: "Organizza il lavoro" });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Previsionale" }));

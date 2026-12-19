@@ -37,6 +37,18 @@ describe("«finito il massetto»", () => {
     expect(faseNominata(fasi, "impianto").fase).toMatchObject({ id: "f4" });
   });
 
+  it("trova la fase anche al singolare e con parole in più (08/12/2026)", () => {
+    const fasi = [
+      { id: "p1", name: "Massetti e impermeabilizzazione", status: "in_corso" },
+      { id: "p2", name: "Pavimenti e rivestimenti", status: "da_iniziare" },
+      { id: "p3", name: "Tinteggiature", status: "da_iniziare" },
+    ] as never[];
+    expect(faseNominata(fasi, "rivestimento del bagno").fase).toMatchObject({ id: "p2" });
+    expect(faseNominata(fasi, "il massetto della cucina").fase).toMatchObject({ id: "p1" });
+    expect(faseNominata(fasi, "tinteggiatura").fase).toMatchObject({ id: "p3" });
+    expect(faseNominata(fasi, "cappotto esterno").fase).toBeNull();
+  });
+
   it("segna la fase completata sul cantiere confermato", async () => {
     const esito = await segnaFase(ctx, { fase: "massetto piano terra", order_id: "o1" });
     expect(esito.ok).toBe(true);

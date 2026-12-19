@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { storicoPareggio } from "@/hooks/useBreakEvenHistorical";
+import { valutaMargineSicurezza } from "@/lib/indicatoriGuida";
+
+describe("Storico annuale del pareggio", () => {
+  it("margine sui totali delle sole commesse con costi; il venduto le conta tutte", () => {
+    const anni = storicoPareggio([
+      { anno: 2025, venduto: 100_000, costi: 60_000, margine: 40_000 },
+      { anno: 2025, venduto: 300_000, costi: 270_000, margine: 30_000 },
+      { anno: 2025, venduto: 50_000, costi: 0, margine: 50_000 }, // senza costi: non è margine 100%
+    ], 35_000);
+    expect(anni).toHaveLength(1);
+    const a = anni[0];
+    expect(a.totalRevenue).toBe(450_000);
+    expect(a.marginPercent).toBeCloseTo(17.5, 5); // 70.000 / 400.000, non la media di 40% e 10%
+    expect(a.breakEven).toBeCloseTo(200_000, 5); // 35.000 / 0,175
+    expect(a.reachedBreakEven).toBe(true);
+    // contributo mensile 450.000/12 × 17,5% = 6.562,5 → 35.000 coperti al sesto mese
+    expect(a.breakEvenMonthOfYear).toBe(6);
+  });
+
+  it("con margine non positivo il pareggio non esiste e l'anno non è «raggiunto»", () => {
+    const [a] = storicoPareggio([{ anno: 2026, venduto: 100_000, costi: 120_000, margine: -20_000 }], 10_000);
+    expect(a.marginPercent).toBe(-20);
+    expect(a.breakEven).toBeNull();
+    expect(a.reachedBreakEven).toBe(false);
+    expect(a.breakEvenMonthOfYear).toBe(13);
+  });
+
+  it("senza commesse valutabili o senza costi fissi non inventa un pareggio", () => {
+    const [senzaCosti] = storicoPareggio([{ anno: 2024, venduto: 80_000, costi: 0, margine: 80_000 }], 10_000);
+    expect(senzaCosti.marginPercent).toBeNull();
+    expect(senzaCosti.breakEven).toBeNull();
+    expect(senzaCosti.reachedBreakEven).toBe(false);
+    const [senzaFissi] = storicoPareggio([{ anno: 2024, venduto: 80_000, costi: 40_000, margine: 40_000 }], 0);
+    expect(senzaFissi.breakEven).toBeNull();
+    expect(senzaFissi.reachedBreakEven).toBe(false);
+  });
+
+  it("gli anni escono in ordine", () => {
+    const anni = storicoPareggio([
+      { anno: 2026, venduto: 1, costi: 1, margine: 0 },
+      { anno: 2024, venduto: 1, costi: 1, margine: 0 },
+    ], 1);
+    expect(anni.map((a) => a.year)).toEqual([2024, 2026]);
+  });
+});
+
+describe("Margine di sicurezza", () => {
+  it("con margine non positivo dice il motivo vero, non «mancano i costi fissi»", () => {
+    const i = valutaMargineSicurezza(500_000, 0, "margine_non_positivo");
+    expect(i.stato).toBe("allarme");
+    expect(i.valore).toBeNull();
+    expect(i.valoreAssente).toBe(true);
+    expect(i.mancanti).toBeUndefined();
+    expect(i.dettaglio).toMatch(/margine positivo/);
+  });
+
+  it("senza costi fissi resta «dato mancante»", () => {
+    const i = valutaMargineSicurezza(500_000, 0, "dati_mancanti");
+    expect(i.stato).toBe("nd");
+    expect(i.mancanti?.length).toBe(1);
+  });
+
+  it("col pareggio calcolabile il numero è quello di prima", () => {
+    expect(valutaMargineSicurezza(200_000, 100_000, "calcolabile").valore).toBe(50);
+    expect(valutaMargineSicurezza(200_000, 100_000).valore).toBe(50);
+  });
+});

@@ -32,6 +32,8 @@ export interface Indicatore {
   dettaglio?: string;
   /** Compilato solo con stato "nd": cosa inserire per accendere il numero. */
   mancanti?: DatoMancante[];
+  /** Allarme senza numero che NON è «infinito»: il valore non esiste (es. pareggio non calcolabile). Si mostra «—». */
+  valoreAssente?: boolean;
 }
 
 // ── Soglie (prassi di controllo di gestione edile) ──────────────────────────
@@ -253,7 +255,19 @@ export function valutaSaturazione(
 export function valutaMargineSicurezza(
   venduto12m: number,
   breakEvenAnnuo: number,
+  /** Perché il pareggio c'è o non c'è (`useMarginData().statoPareggio`). */
+  pareggio?: "calcolabile" | "margine_non_positivo" | "dati_mancanti",
 ): Indicatore {
+  // 18/12/2026: con margine non positivo il pareggio non esiste. Prima usciva «mancano i
+  // costi fissi» a chi i costi fissi li aveva inseriti e perdeva su ogni commessa.
+  if (pareggio === "margine_non_positivo") {
+    return {
+      valore: null,
+      stato: "allarme",
+      valoreAssente: true,
+      dettaglio: "Le commesse con costi registrati non hanno un margine positivo: con questi margini il venduto non copre i costi fissi a nessun volume.",
+    };
+  }
   const mancanti: DatoMancante[] = [];
   if (breakEvenAnnuo <= 0) {
     mancanti.push({

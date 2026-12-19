@@ -1,3 +1,5 @@
+import { SalExtra } from "./SalExtra";
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
@@ -25,6 +27,8 @@ import type { WorkflowVariation } from "@/hooks/useVariationWorkflow";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface OdVSectionProps {
+  onArea?: (area:"sal"|"fatture"|"cronoprogramma")=>void;
+  onFase?: (id: string) => void;
   orderId: string;
   companyId: string;
   context?: VariationContext;
@@ -43,7 +47,7 @@ const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
   annullato: { label: "Annullato", tono: "grigio" },
 };
 
-export function OdVSection({ orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, bozzaIniziale, onBozzaChiusa }: OdVSectionProps) {
+export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, bozzaIniziale, onBozzaChiusa }: OdVSectionProps) {
   const t = useT();
   // Senza i dati dell'impresa il riquadro nel PDF restava col solo nome.
   const anagrafica = useCompanyAnagraficaForTemplate();
@@ -67,7 +71,9 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
     .filter(o => o.status === "approvato")
     .reduce((sum, o) => sum + Number(o.impatto_economico || 0), 0);
   // Riepilogo in testa: da dove si parte, cosa è approvato, cosa aspetta la firma, dove si arriva.
-  const inAttesa = odvList.filter(o => o.status === "in_attesa" || o.status === "bozza");
+  const [cerca, setCerca] = useState("");
+  const [filtro, setFiltro] = useState("tutti");
+  const inAttesa = odvList.filter(o => o.status === "in_attesa");
   const totaleInAttesa = inAttesa.reduce((sum, o) => sum + Number(o.impatto_economico || 0), 0);
   const giorniApprovati = odvList.filter(o => o.status === "approvato").reduce((sum, o) => sum + Number(o.impatto_giorni || 0), 0);
   const contrattoAggiornato = typeof context.currentNet === "number" ? context.currentNet : null;
@@ -81,20 +87,31 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
   const approvate = odvList.filter(o => o.status === "approvato");
   // La fase che ogni variante approvata ha creato nelle Lavorazioni (06/11/2026): dalle sue voci, origine «variante».
   const fasiDaVarianti = useQuery({
-    queryKey: ["varianti-fasi", orderId],
+    queryKey: ["varianti-fasi", orderId, companyId, approvate.map(v => v.id).sort()],
     enabled: approvate.length > 0,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: 30000,
     queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const db = supabase as any;
-      const { data, error } = await db.from("order_work_phase_voci").select("origine_codice, phase:order_work_phases(id,name)")
-        .eq("order_id", orderId).eq("origine", "variante").limit(1000);
-      if (error) throw error;
-      const m = new Map<string, { id: string; name: string }>();
-      for (const v of (data ?? []) as Array<{ origine_codice: string | null; phase: { id: string; name: string } | null }>) if (v.origine_codice && v.phase) m.set(v.origine_codice, v.phase);
+      type Fase = { id: string; name: string; status: string; percentuale: number };
+      const data = await tutteLePagine<{origine_codice: string | null; phase: Fase | null}>((from,to) =>
+        supabase.from("order_work_phase_voci").select("origine_codice, phase:order_work_phases(id,name,status,percentuale)")
+          .eq("company_id", companyId).eq("order_id", orderId).eq("origine", "variante").order("id").range(from,to));
+      const m = new Map<string, Fase>();
+      for (const v of data) if (v.origine_codice && v.phase) m.set(v.origine_codice, v.phase);
       return m;
     },
   });
+  const stati = [
+    ["tutti", "Tutti"], ["bozza", "Bozze"], ["in_attesa", "In attesa di firma"],
+    ["approvato", "Approvati"], ["completati", "Fasi completate"], ["archivio", "Rifiutati e annullati"],
+  ];
+  const corrisponde = (o: WorkflowVariation, stato: string) => stato === "tutti" || o.status === stato ||
+    (stato === "completati" && o.status === "approvato" && fasiDaVarianti.data?.get(o.id)?.status === "completata") ||
+    (stato === "archivio" && ["rifiutato","annullato"].includes(o.status));
+  const termini = cerca.trim().toLowerCase().split(/\s+/);
+  const visibili = (odvList as WorkflowVariation[]).filter(o => corrisponde(o, filtro) &&
+    termini.every(termine => [o.titolo, o.descrizione, o.richiesto_da, "#"+o.numero_odv, fasiDaVarianti.data?.get(o.id)?.name]
+      .join(" ").toLowerCase().includes(termine))).reverse();
   const creaFase = useMutation({
     mutationFn: async (id: string) => {
       const { data, error } = await (supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("variante_crea_lavori_da_ufficio", { p_variante: id });
@@ -125,16 +142,24 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
       const lavori = odv.status === "approvato" && Number(odv.impatto_economico) >= 0;
       return <><StatoPill tono={cfg.tono}>{t(cfg.label)}</StatoPill>{quando && <p className="mt-0.5 text-xs text-muted-foreground">{odv.status === "approvato" ? t("Approvato") : odv.status === "rifiutato" ? t("Rifiutato") : t("Elaborato")} {quando}</p>}
         {lavori && fase && <p className="mt-0.5 text-xs text-emerald-700">{t("Nelle Lavorazioni: {fase}", { fase: fase.name })}</p>}
+        {lavori && fase && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+          <span>{fase.status === "completata" ? t("Fase completata") : fase.status === "in_corso" ? t("Fase in corso") : t("Fase da iniziare")} · {fase.status === "completata" ? 100 : fase.percentuale}%</span>
+          {onFase && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={()=>onFase(fase.id)}>{t("Apri fase")}</Button>}
+        </div>}
+        {lavori && fase && onArea && <SalExtra order={orderId} company={companyId} extra={odv.id} fatture={permissions.canViewBilling} apri={onArea}/>}
         {lavori && !fase && fasiDaVarianti.isSuccess && permissions.canEditOrders && <Button variant="outline" size="sm" className="mt-1 h-7 text-xs" disabled={creaFase.isPending} onClick={() => creaFase.mutate(odv.id)}>
           {creaFase.isPending && creaFase.variables === odv.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}{t("Crea la fase nelle Lavorazioni")}</Button>}
         {odv.status === "in_attesa" && <p className="mt-0.5 text-xs text-muted-foreground">{t("Quando il cliente accetta diventa una fase delle Lavorazioni")}</p>}</>;
     } },
     { titolo: t("Azioni"), intestazione: <span className="sr-only">{t("Azioni")}</span>, destra: true, senzaEtichetta: true, cella: odv => {
-      const linkAttivo = odv.status === "in_attesa" && odv.firma_token && !odv.link_revoked_at && (!odv.link_expires_at || new Date(odv.link_expires_at).getTime() > Date.now());
+      const scadenza = odv.link_expires_at ? Date.parse(odv.link_expires_at) : Date.parse(odv.created_at ?? "") + 30 * 86400000;
+      const linkAttivo = odv.status === "in_attesa" && odv.firma_token && !odv.link_revoked_at && scadenza > Date.now();
       return (
         <div className="flex flex-wrap items-center justify-end gap-1">
           {permissions.canEditOrders && odv.status === "in_attesa" && !odv.current_document_id && <PendingVariationPdf variation={odv} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} />}
           {permissions.canEditOrders && <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditing({id:odv.id,existing:true})}>{odv.status === "bozza" ? t("Riprendi bozza") : t("Documento e approvazione")}</Button>}
+          {odv.status==="in_attesa" && odv.firma_token && !linkAttivo &&
+            <span className="text-xs text-amber-700">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</span>}
           {permissions.canEditOrders && linkAttivo && <>
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => copyFirmaLink(odv.firma_token as string)}><Copy className="mr-1 h-3 w-3" /> {t("Copia link")}</Button>
             <Button variant="ghost" size="sm" className="h-8 text-xs text-blue-600 hover:text-blue-700" disabled={invioEmailLoading === odv.id}
@@ -167,7 +192,7 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
 
   return (
     <>
-      <RiquadroCommessa icona={<GitBranch className="h-4 w-4 shrink-0 text-primary" aria-hidden />} titolo={t("Lavori extra e varianti")} conteggio={odvList.length}
+      <RiquadroCommessa icona={<GitBranch className="h-4 w-4 shrink-0 text-primary" aria-hidden />} titolo={t("Registro varianti")} conteggio={odvList.length}
         azioni={permissions.canEditOrders ? <div className="flex gap-2">
           {!isLoading && !isError && <VarianteDaDocumento companyId={companyId} orderId={orderId} context={context}
             onBozza={(bozza) => { const id = crypto.randomUUID(); setBozzaAi({ id, bozza }); setEditing({ id, existing: false }); }} />}
@@ -180,9 +205,9 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
             <RiepilogoVoce titolo={t("Contratto iniziale")} valore={contrattoIniziale == null ? "—" : formatCurrency(contrattoIniziale)} />
             <RiepilogoVoce titolo={t("Varianti approvate ({n})", { n: approvate.length })}
               valore={`${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`} tono={totaleApprovato < 0 ? "rosso" : totaleApprovato > 0 ? "verde" : undefined}
-              nota={giorniApprovati > 0 ? t("+{n} giorni di lavoro", { n: giorniApprovati }) : undefined} />
-            <RiepilogoVoce titolo={t("Da approvare ({n})", { n: inAttesa.length })} valore={formatCurrency(totaleInAttesa)} tono={inAttesa.length > 0 ? "ambra" : undefined}
-              nota={inAttesa.length > 0 ? t("non ancora nel contratto") : t("niente in sospeso")} />
+              nota={giorniApprovati > 0 ? t("+{n} giorni dichiarati", { n: giorniApprovati }) : undefined} />
+            <RiepilogoVoce titolo={t("In attesa di firma ({n})", { n: inAttesa.length })} valore={formatCurrency(totaleInAttesa)} tono={inAttesa.length > 0 ? "ambra" : undefined}
+              nota={inAttesa.length > 0 ? t("non ancora nel contratto") : t("bozze escluse")} />
             <RiepilogoVoce titolo={t("Contratto aggiornato")} valore={contrattoAggiornato == null ? "—" : formatCurrency(contrattoAggiornato)} forte nota={t("iniziale + approvate, IVA esclusa")} />
           </div>
         ) : undefined}>
@@ -196,7 +221,17 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
             {t("Nessuna variante registrata.")}<span className="max-sm:hidden"> {t("Il PDF ha voci, totali, condizioni contrattuali e firme: si stampa da firmare oppure si manda col link di firma online.")}</span>
           </p>
         ) : (
-          <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={odvList as WorkflowVariation[]} chiave={odv => odv.id} />
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-1">
+              <input type="search" className="mr-2 h-9 min-w-48 flex-1 rounded-md border bg-background px-3 text-sm" aria-label={t("Cerca lavori extra")} placeholder={t("Numero, titolo, fase o richiedente")} value={cerca} onChange={e=>setCerca(e.target.value)}/>
+              {stati.map(([id,nome])=><Button type="button" size="sm" key={id} variant={filtro===id?"default":"ghost"} aria-pressed={filtro===id} onClick={()=>setFiltro(id)}>
+                {t(nome)} · {(odvList as WorkflowVariation[]).filter(o=>corrisponde(o,id)).length}
+              </Button>)}
+            </div>
+            {fasiDaVarianti.isError && <p role="alert" className="text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
+            {visibili.length ? <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id} /> :
+              <p className="py-4 text-sm">{t("Nessuna corrispondenza.")} <Button variant="link" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button></p>}
+          </div>
         )}
       </RiquadroCommessa>
 

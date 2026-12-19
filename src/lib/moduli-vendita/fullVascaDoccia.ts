@@ -1,6 +1,6 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 export const vascaDocciaContent: TetEditorialContent = {
-  title: "Dalla vasca alla doccia.\nPiù spazio al quotidiano.",
+  title: "Dalla vasca\nalla doccia",
   subtitle: "Una trasformazione mirata: nuova zona doccia, raccordi e finiture definiti, con attenzione alle parti del bagno da conservare.",
   eyebrow: "DA VASCA A DOCCIA", cover: "/module-art/bagni-vasca-doccia-cover.jpg", closingPhoto: null,
   images: [
@@ -51,7 +51,7 @@ export const vascaDocciaContent: TetEditorialContent = {
     ["Che cosa ricevo alla consegna?", "Indicazioni d'uso e manutenzione dei prodotti forniti, riscontri concordati e documenti pertinenti alle opere eseguite. Non viene attestato automaticamente l'intero impianto esistente o l'accessibilità del bagno."],
   ],
   blocks: {
-    comeFunziona: { title: "Una zona cambia. *Il resto si conserva*.", intro: "La trasformazione parte dallo spazio della vasca. La soluzione collega piatto, scarico, superfici e chiusura alle condizioni reali, senza promettere quote o tempi standard.", photo: "/pdf-stock/bagni/installazione.jpg", items: [
+    comeFunziona: { title: "Una zona cambia. *Il resto si conserva*.", intro: "Tolto l’ingombro della vasca, una parte delle pareti e del pavimento può restare scoperta. Verifica fino a dove arriva il nuovo rivestimento e come si raccorda a quello esistente.", photo: "/pdf-stock/bagni/installazione.jpg", items: [
       ["Rimozione", "Individuare la vasca e le parti da rimuovere o mantenere."],
       ["Attacchi e quote", "Verificare collegamenti e configurazione del nuovo piatto."],
       ["Supporti e raccordi", "Definire preparazioni, protezioni dall'acqua e finiture locali."],

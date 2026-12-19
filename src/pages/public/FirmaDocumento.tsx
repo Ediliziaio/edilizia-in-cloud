@@ -172,7 +172,7 @@ export default function FirmaDocumento() {
         setStep('gia_firmato');
         return;
       }
-      setSessione(data as FEASessionePubblica);
+      setSessione(data.tipo_documento === "verbale_sub" ? { ...data, documento_titolo: "Verbale SAL di subappalto" } : data as FEASessionePubblica);
       if (['expired', 'cancelled'].includes(data.status)) { setStep('errore'); setErroreMsg('Questo link è scaduto o è stato annullato.'); return; }
       setStep('riepilogo');
     } catch (err) {

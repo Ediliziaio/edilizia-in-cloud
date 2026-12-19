@@ -1,4 +1,6 @@
-import { useState, useEffect, useId, useRef } from "react";
+import { regole, verifica, valoriCompilati, type Campo } from "@/lib/custom-fields/anagrafica";
+import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
+import { useState, useId, useRef } from "react";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -16,6 +18,7 @@ import { avvisiDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface ContactFormData {
+  valoriExtra?: Record<string, string>;
   first_name: string;
   last_name: string;
   phone: string;
@@ -34,6 +37,7 @@ export interface ContactFormData {
 }
 
 interface ContactDialogProps {
+  campi?: Campo[]; caricamento?: boolean; riprova?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (data: ContactFormData) => Promise<void>;
@@ -75,11 +79,13 @@ function isValidItalianPhone(phone: string): boolean {
   return /^(\+39)?[03]\d{8,10}$/.test(cleaned);
 }
 
-export function ContactDialog({ open, onOpenChange, onSave, initialData, isEditing, companyId, editingContactId }: ContactDialogProps) {
+export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenChange, onSave, initialData, isEditing, companyId, editingContactId }: ContactDialogProps) {
   const t = useT();
   const formId = useId();
   const savingRef = useRef(false);
-  const [form, setForm] = useState<ContactFormData>(emptyForm);
+  const rapidi = isEditing ? [] : campi.filter(c => c.field_type !== "file" && (c.is_required || regole(c).rapido !== false));
+  const [extra, setExtra] = useState<Record<string, unknown>>({});
+  const [form, setForm] = useState<ContactFormData>(() => ({...emptyForm, ...initialData}));
   const avvisi = avvisiDatiFiscali({ tipo: "azienda", codiceFiscale: form.fiscal_code, partitaIva: form.vat_number });
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -88,14 +94,14 @@ export function ContactDialog({ open, onOpenChange, onSave, initialData, isEditi
   // dipendenza sull'oggetto qualsiasi aggiornamento della pagina mentre il
   // dialog è aperto (refetch, focus della finestra) cancellava quello che
   // l'utente stava scrivendo. Si resetta solo se cambia il CONTENUTO.
-  const chiaveDati = JSON.stringify(initialData ?? null);
-  useEffect(() => {
-    if (open) {
-      setForm({ ...emptyForm, ...initialData });
-      setErrors({});
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, chiaveDati]);
+  const chiaveDati = JSON.stringify([open, companyId, editingContactId, initialData]);
+  const [iniziale, setIniziale] = useState(chiaveDati);
+  if (chiaveDati !== iniziale) {
+    setIniziale(chiaveDati);
+    setExtra({});
+    setForm({ ...emptyForm, ...initialData });
+    setErrors({});
+  }
 
   const hasEmailOrPhone = form.email.trim() !== "" || form.phone.trim() !== "";
 
@@ -155,7 +161,10 @@ export function ContactDialog({ open, onOpenChange, onSave, initialData, isEditi
 
   const handleSubmit = async () => {
     if (savingRef.current) return;
+    if (!isEditing && (caricamento || riprova)) return;
     const validationErrors = validate();
+    const problema = verifica(rapidi, extra);
+    if (problema) validationErrors.general = problema;
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -175,7 +184,7 @@ export function ContactDialog({ open, onOpenChange, onSave, initialData, isEditi
         phone: form.phone.trim() ? cleanPhone(form.phone) : "",
         email: form.email.trim().toLowerCase(),
       };
-      await onSave(normalizedForm);
+      await onSave(rapidi.length ? {...normalizedForm, valoriExtra: valoriCompilati(rapidi, extra)} : normalizedForm);
       onOpenChange(false);
     } catch {
       setErrors({ general: t("Impossibile salvare il contatto. Riprova.") });
@@ -281,10 +290,12 @@ export function ContactDialog({ open, onOpenChange, onSave, initialData, isEditi
             <Label htmlFor={`${formId}-notes`}>{t("Note")}</Label>
             <Textarea id={`${formId}-notes`} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} rows={3} className="max-sm:min-h-[60px]" />
           </div>
+          {!isEditing && riprova && <div role="alert">Campi non disponibili <Button type="button" onClick={riprova}>Riprova</Button></div>}
+          {rapidi.map(c => <CustomFieldInput key={c.id} fieldId={formId + c.id} label={c.name} type={c.field_type} required={c.is_required} helpText={c.help_text} options={c.options} value={extra[c.id]} onChange={v => setExtra(prev => ({...prev, [c.id]: v}))} />)}
         </fieldset>
         <DialogFooter>
           <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-          <Button onClick={handleSubmit} disabled={saving || !form.first_name.trim() || !hasEmailOrPhone}>
+          <Button onClick={handleSubmit} disabled={saving || (!isEditing && !!(caricamento || riprova)) || !form.first_name.trim() || !hasEmailOrPhone}>
             {saving ? t("Salvataggio...") : isEditing ? t("Salva") : t("Aggiungi")}
           </Button>
         </DialogFooter>

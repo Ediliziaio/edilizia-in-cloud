@@ -1,4 +1,6 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
+import { commercialRpc } from "@/lib/commercial/api";
+import { useState, useMemo, useCallback } from "react";
 import { format, parseISO } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,8 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   appointments: MarketingAppointment[];
+  readOnly?: boolean;
+  showAllInitially?: boolean;
   onRefresh: () => void;
   onClickAppointment: (apt: MarketingAppointment) => void;
 }
@@ -29,19 +33,33 @@ interface Props {
 const ROWS_OPTIONS = [10, 25, 50];
 const FOLLOW_UP_STATUS_SET = new Set<string>(MARKETING_APPOINTMENT_FOLLOW_UP_STATUSES);
 
-export default function MarketingAppointmentsList({ appointments, onRefresh, onClickAppointment }: Props) {
+export default function MarketingAppointmentsList({ appointments, onRefresh, onClickAppointment, showAllInitially = false, readOnly = false }: Props) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const googleSync = useGoogleCalendarSync();
   const appleSync = useAppleCalendarSync();
-  const [subTab, setSubTab] = useState<"prossimo" | "followup" | "annullato" | "tutti">("prossimo");
+  const [subTab, setSubTab] = useState<"esito" | "prossimo" | "followup" | "annullato" | "tutti">(showAllInitially ? "tutti" : "prossimo");
+  const [sort, setSort] = useState<{key:"title"|"appointment_date"|"assigned_name"|"calendar_name"|"status"|"contact_name"; desc:boolean}>({key:"appointment_date",desc:false});
+  const sortable = (key:typeof sort.key, label:string) => (
+    <button className="whitespace-nowrap hover:text-primary" type="button" onClick={()=>{
+      setSort({key,desc:sort.key === key && !sort.desc}); setPage(0);
+    }}>{label} {sort.key === key ? sort.desc ? "↓" : "↑" : "↕"}</button>
+  );
+  const [unlinked, setUnlinked] = useState(false);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [requestedPage, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
+  const [origin, setOrigin] = useState<"all"|"crm"|"google">("all");
+  const byOrigin = useMemo(() => origin==="all" ? appointments : appointments.filter(a=>a.calendarOrigin===origin), [appointments, origin]);
+  const originLabel = (a:MarketingAppointment) => a.calendarOrigin==="google" ? tr("Google Calendar") : a.calendarOrigin==="crm" ? tr("Gestionale") : "—";
+
+  const oggi = format(new Date(), "yyyy-MM-dd");
+  const senzaEsito = useCallback((a: MarketingAppointment) =>
+    a.appointment_date < oggi && !a.is_blocked_slot && !a.is_completed && a.status === "confermato", [oggi]);
   const filtered = useMemo(() => {
-    let list = [...appointments];
+    let list = [...byOrigin];
 
     if (subTab === "prossimo") {
       const todayStart = new Date();
@@ -49,34 +67,35 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
       list = list.filter(
         (a) => a.status !== "annullato" && parseISO(a.appointment_date).getTime() >= todayStart.getTime()
       );
+    } else if (subTab === "esito") {
+      list = list.filter(senzaEsito);
     } else if (subTab === "followup") {
       list = list.filter((a) => FOLLOW_UP_STATUS_SET.has(a.status));
     } else if (subTab === "annullato") {
       list = list.filter((a) => a.status === "annullato");
     }
 
+    if (unlinked) list = list.filter(a => !a.contact_id && !a.is_blocked_slot);
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       list = list.filter(
         (a) =>
           a.title.toLowerCase().includes(q) ||
-          (a.contact_name && a.contact_name.toLowerCase().includes(q))
+          [a.contact_name, a.assigned_name, a.calendar_name, a.formatted_address].some(name => name?.toLowerCase().includes(q))
       );
     }
 
-    return list.sort(
-      (a, b) => new Date(a.appointment_date).getTime() - new Date(b.appointment_date).getTime()
-    );
-  }, [appointments, subTab, search]);
+    return list.sort((a,b) => {
+      const primary = (a[sort.key] || "").localeCompare(b[sort.key] || "", "it", {numeric:true});
+      const time = a.appointment_date.localeCompare(b.appointment_date) ||
+        (a.appointment_time ?? "24:00").localeCompare(b.appointment_time ?? "24:00");
+      return (primary || time) * (sort.desc ? -1 : 1);
+    });
+  }, [byOrigin, subTab, search, unlinked, sort, senzaEsito]);
 
   const totalPages = Math.ceil(filtered.length / rowsPerPage);
+  const page = Math.min(requestedPage, Math.max(0, totalPages - 1));
   const paged = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
-
-  useEffect(() => {
-    if (page > 0 && page >= totalPages) {
-      setPage(Math.max(totalPages - 1, 0));
-    }
-  }, [page, totalPages]);
 
   const syncExternalCalendarsForStatus = useCallback(async (appointmentId: string, status: string) => {
     const tasks: Promise<unknown>[] = [];
@@ -102,21 +121,33 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   }, [appleSync, googleSync]);
 
   const handleStatusChange = async (id: string, newStatus: string) => {
+    if (readOnly) return;
     if (!companyId) {
       toast({ title: tr("Azienda non disponibile"), variant: "destructive" });
       return;
     }
-
-    const current = appointments.find((a) => a.id === id);
-    if (current?.status === newStatus) return; // early return se lo status non cambia
-
-    const { data: saved, error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", id).eq("company_id", companyId).select("id").single();
-    if (error || !saved?.id) {
-      toast({ title: tr("Stato non aggiornato"), description: error?.message || tr("Appuntamento non modificabile: ricarica la lista e riprova."), variant: "destructive" });
-    } else {
-      void syncExternalCalendarsForStatus(id, newStatus);
+    const current = appointments.find(a => a.id === id);
+    if (!current || current.status === newStatus) return;
+    try {
+      let managed = false;
+      if (newStatus === "annullato") {
+        const result = await commercialRpc<{id: string; outbox_managed: boolean}>("commercial_cancel_booking", {
+          p_appointment: id, p_company_id: companyId,
+        });
+        if (result?.id !== id) throw new Error(tr("Appuntamento non modificabile: ricarica la lista e riprova."));
+        managed = result.outbox_managed;
+      } else {
+        const { data: saved, error } = await supabase.from("appointments").update({status: newStatus})
+          .eq("company_id", companyId).eq("id", id).eq("status", current.status)
+          .select("id,booking_outbox_managed").single();
+        if (error || !saved?.id) throw new Error(error?.message || tr("Appuntamento non modificabile: ricarica la lista e riprova."));
+        managed = saved.booking_outbox_managed && current.status === "annullato";
+      }
+      if (!managed) void syncExternalCalendarsForStatus(id, newStatus);
       toast({ title: tr("Stato aggiornato") });
       onRefresh();
+    } catch (error) {
+      toast({ title: tr("Stato non aggiornato"), description: error instanceof Error ? error.message : tr("Appuntamento non modificabile: ricarica la lista e riprova."), variant: "destructive" });
     }
   };
 
@@ -124,16 +155,17 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   const counts = useMemo(() => {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-    const prossimo = appointments.filter(
+    const prossimo = byOrigin.filter(
       (a) => a.status !== "annullato" && parseISO(a.appointment_date).getTime() >= todayStart.getTime()
     ).length;
-    const followup = appointments.filter((a) => FOLLOW_UP_STATUS_SET.has(a.status)).length;
-    const annullato = appointments.filter((a) => a.status === "annullato").length;
-    return { prossimo, followup, annullato, tutti: appointments.length };
-  }, [appointments]);
+    const followup = byOrigin.filter((a) => FOLLOW_UP_STATUS_SET.has(a.status)).length;
+    const annullato = byOrigin.filter((a) => a.status === "annullato").length;
+    return { prossimo, followup, annullato, tutti: byOrigin.length };
+  }, [byOrigin]);
 
   const subTabs = [
     { key: "prossimo" as const, label: tr("Prossimi"), count: counts.prossimo },
+    { key: "esito" as const, label: tr("Senza esito"), count: byOrigin.filter(senzaEsito).length },
     { key: "followup" as const, label: tr("Da seguire"), count: counts.followup },
     { key: "annullato" as const, label: tr("Annullati"), count: counts.annullato },
     { key: "tutti" as const, label: tr("Tutti"), count: counts.tutti },
@@ -141,8 +173,8 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
 
   return (
     <div className="space-y-4 max-sm:space-y-3">
-      {/* Sub-tabs con count badge — telefono: quattro in riga, più strette. */}
-      <div className="flex items-center gap-1 border-b max-sm:gap-0">
+      {/* Sub-tabs con count badge — telefono: scorrimento orizzontale, più strette. */}
+      <div className="flex items-center gap-1 overflow-x-auto border-b max-sm:gap-0">
         {subTabs.map((t) => {
           const active = subTab === t.key;
           return (
@@ -176,16 +208,30 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
       </div>
 
       {/* Search */}
-      <div className="relative max-w-sm">
+      <div className="flex flex-wrap items-center gap-3">
+      <div role="group" aria-label={tr("Origine")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        {(["all","crm","google"] as const).map(key=>(
+          <button type="button" key={key} aria-pressed={origin===key} onClick={()=>{setOrigin(key);setPage(0)}}
+            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium max-sm:px-2 max-sm:text-xs",origin===key?"bg-background shadow-sm":"text-muted-foreground hover:text-foreground")}>
+            {key==="google" && <CalendarBrand provider="google" className="size-4"/>}
+            {key==="all"?tr("Tutte"):key==="crm"?tr("Gestionale"):tr("Google Calendar")}
+          </button>
+        ))}
+      </div>
+      <Button type="button" variant={unlinked ? "secondary" : "outline"} aria-pressed={unlinked}
+        onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
+      <span className="text-xs text-muted-foreground" aria-live="polite">{tr("Risultati")} · {filtered.length}</span>
+      <div className="relative w-full max-w-sm">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder={tr("Cerca per titolo o contatto...")}
+          placeholder={tr("Titolo, cliente, venditore o indirizzo…")}
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(0); }}
           className="pl-9"
         />
       </div>
 
+      </div>
       {/* Telefono: righe (titolo, cliente · giorno e ora, stato); la tabella a 7 colonne al computer. */}
       <div className="divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
         {paged.length === 0 ? (
@@ -209,6 +255,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                 onClick={() => onClickAppointment(apt)}
                 titolo={apt.title || apt.contact_name || tr("Appuntamento")}
                 sottotitolo={[
+                  originLabel(apt),
                   apt.contact_name && apt.contact_name !== apt.title ? apt.contact_name : null,
                   `${format(parseISO(apt.appointment_date), "d MMM", { locale: dateFnsCampo() })}${apt.appointment_time ? ` ${apt.appointment_time.slice(0, 5)}` : ""}`,
                   apt.assigned_name ?? tr("non assegnato"),
@@ -222,24 +269,25 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
 
       {/* Table */}
       <div className="border rounded-lg max-sm:hidden">
-        <Table>
+        <Table className="min-w-max whitespace-nowrap [&_td]:py-2">
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">#</TableHead>
-              <TableHead>{tr("Titolo")}</TableHead>
+              <TableHead>{sortable("title",tr("Titolo"))}</TableHead>
+              <TableHead>{tr("Origine")}</TableHead>
               <TableHead>
                 <span className="inline-flex items-center gap-1">
                   <User className="h-3 w-3 text-muted-foreground" />
-                  {tr("Cliente")}
+                  {sortable("contact_name",tr("Cliente"))}
                 </span>
               </TableHead>
-              <TableHead>{tr("Stato")}</TableHead>
-              <TableHead>{tr("Data / Ora")}</TableHead>
-              <TableHead>{tr("Calendario")}</TableHead>
+              <TableHead>{sortable("status",tr("Stato"))}</TableHead>
+              <TableHead>{sortable("appointment_date",tr("Data / Ora"))}</TableHead>
+              <TableHead>{sortable("calendar_name",tr("Calendario"))}</TableHead>
               <TableHead>
                 <span className="inline-flex items-center gap-1">
                   <UserCircle2 className="h-3 w-3 text-primary" />
-                  {tr("Venditore assegnato")}
+                  {sortable("assigned_name",tr("Venditore assegnato"))}
                 </span>
               </TableHead>
             </TableRow>
@@ -247,7 +295,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
           <TableBody>
             {paged.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-12">
+                <TableCell colSpan={8} className="py-12">
                   <div className="flex flex-col items-center gap-2 text-muted-foreground">
                     {search.trim() ? (
                       <Search className="h-10 w-10 opacity-40" />
@@ -288,7 +336,8 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                   <TableCell className="text-muted-foreground text-xs">
                     {page * rowsPerPage + idx + 1}
                   </TableCell>
-                  <TableCell className="font-medium">{apt.title}</TableCell>
+                  <TableCell className="font-medium"><span className="block max-w-[22rem] truncate" title={apt.title}>{apt.title}</span></TableCell>
+                  <TableCell><span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">{apt.calendarOrigin==="google" && <CalendarBrand provider="google" className="size-4"/>}{originLabel(apt)}</span></TableCell>
                   <TableCell className="text-sm">
                     {apt.contact_name ? (
                       <span className="inline-flex items-center gap-1.5">
@@ -298,11 +347,15 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                         {apt.contact_name}
                       </span>
                     ) : (
-                      <span className="text-muted-foreground/60">—</span>
+                      !readOnly && !apt.contact_id && !apt.is_blocked_slot ?
+                        <button type="button" className="text-xs text-primary hover:underline"
+                          onClick={e => { e.stopPropagation(); onClickAppointment(apt); }}>{tr("Associa cliente")}</button>
+                        : <span className="text-muted-foreground/60">—</span>
                     )}
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Select
+                      disabled={readOnly}
                       value={apt.status}
                       onValueChange={(v) => handleStatusChange(apt.id, v)}
                     >
@@ -324,7 +377,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                     {format(parseISO(apt.appointment_date), "dd/MM/yyyy", { locale: dateFnsCampo() })}
                     {apt.appointment_time && (
                       <span className="text-muted-foreground ml-1">
-                        {apt.appointment_time.slice(0, 5)}
+                        {apt.appointment_time.slice(0, 5)}{apt.appointment_end_time && "–" + apt.appointment_end_time.slice(0, 5)}
                       </span>
                     )}
                   </TableCell>
@@ -370,7 +423,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               variant="outline"
               size="sm"
               disabled={page === 0}
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => setPage(page - 1)}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -381,7 +434,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               variant="outline"
               size="sm"
               disabled={page >= totalPages - 1}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage(page + 1)}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

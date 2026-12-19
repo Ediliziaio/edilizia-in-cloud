@@ -15,6 +15,7 @@ interface Args {
   order_id?: string;
   categoria?: string;
   pagato_da?: "operaio" | "azienda";
+  numero_documento?: string;
 }
 
 export const caricaScontrinoDef = {
@@ -28,6 +29,7 @@ export const caricaScontrinoDef = {
     properties: {
       importo: { type: "number", description: "Totale pagato in euro — OBBLIGATORIO" },
       esercente: { type: "string", description: "Nome del negozio/fornitore sullo scontrino" },
+      numero_documento: { type: "string", description: "Numero del documento stampato sullo scontrino (es. DOC.N.), se leggibile" },
       data: { type: "string", description: "Data YYYY-MM-DD (o gg/mm/aaaa); se assente oggi" },
       cantiere: { type: "string", description: "Cantiere/commessa di destinazione, se indicato (nome o codice)" },
       order_id: { type: "string", description: "ID della commessa verificata nella conferma" },
@@ -73,6 +75,7 @@ export async function caricaScontrino(ctx: ToolCtx, args: Args): Promise<ToolRes
       modalita: args.pagato_da === "operaio" ? "pagato_da_me" : "conto_azienda",
       tipo: "scontrino",
       fornitore: esercente || null,
+      numero: String(args.numero_documento ?? "").trim().slice(0, 60) || null,
       data: dataIso,
       totale: importo,
       righe: [],

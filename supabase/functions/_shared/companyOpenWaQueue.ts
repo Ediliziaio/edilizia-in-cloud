@@ -27,6 +27,7 @@ export interface CompanyOpenWaJobInput {
   flowId?: string | null;
   enrollmentId?: string | null;
   sourceQueueId?: string | null;
+  scheduled?: { at: string; chat: string };
   commercialRenderFence?:unknown;
 }
 export interface CompanyOpenWaJob extends Record<string, any> {
@@ -140,6 +141,18 @@ export async function enqueueCompanyOpenWa(
       ),
     ),
   ].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (input.scheduled) {
+    if (input.mediaId || input.flowId || input.enrollmentId || input.sourceQueueId ||
+        !Number.isFinite(Date.parse(input.scheduled.at)) ||
+        Date.parse(input.scheduled.at) <= Date.now() ||
+        !/^[0-9]+@c[.]us$/.test(input.scheduled.chat)) throw new Error("Programmazione non valida");
+    return data(admin.rpc("company_openwa_schedule", {
+      p_company: input.companyId, p_session: input.sessionId, p_contact: input.contactId,
+      p_actor: input.actorId, p_source: input.sourceKey, p_fingerprint: fingerprint,
+      p_purpose: input.purpose, p_body: text, p_start: start, p_end: end,
+      p_timezone: timezone, p_at: input.scheduled.at, p_chat: input.scheduled.chat,
+    }));
+  }
   return data(admin.rpc("company_openwa_enqueue_job", {
     p_company: input.companyId,
     p_session: input.sessionId,

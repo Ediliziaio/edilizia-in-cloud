@@ -1,0 +1,57 @@
+Edilizia in Cloud
+Copyright (c) 2026 Andriciuc Florin Ovidiu. Tutti i diritti riservati.
+All rights reserved.
+
+── ITALIANO ──────────────────────────────────────────────────────────────────
+
+Questo programma per elaboratore, il suo codice sorgente, la sua
+documentazione e ogni materiale contenuto in questo repository sono opera
+protetta dalla legge 22 aprile 1941 n. 633 e successive modifiche, e sono di
+titolarità esclusiva dell'autore sopra indicato.
+
+Nessuna licenza è concessa. In particolare non sono consentiti, senza il
+preventivo consenso scritto del titolare:
+
+  - la riproduzione, totale o parziale, del codice sorgente;
+  - la modifica, l'adattamento, la traduzione e l'elaborazione dell'opera;
+  - la distribuzione, la comunicazione al pubblico, la messa a disposizione e
+    il noleggio, anche a titolo gratuito;
+  - l'uso del codice, in tutto o in parte, per addestrare sistemi di
+    intelligenza artificiale o per costruirne insiemi di dati;
+  - l'uso del programma per erogare servizi a terzi.
+
+Il fatto che questo repository sia, o sia stato, consultabile pubblicamente
+non costituisce concessione di alcuna licenza né rinuncia ad alcun diritto.
+
+L'accesso al prodotto in modalità software come servizio è regolato dai
+contratti di abbonamento, che concedono una licenza d'uso non esclusiva e non
+trasferiscono alcun diritto sul programma.
+
+I componenti software di terzi incorporati nel programma restano soggetti alle
+rispettive licenze, elencate in THIRD_PARTY_NOTICES.md e nella distinta
+docs/sbom.json. Nulla in questa licenza modifica i termini di quelle.
+
+I marchi, i nomi commerciali, i loghi e i domini citati restano di titolarità
+dei rispettivi proprietari.
+
+Contatti per le autorizzazioni: vedi README.md.
+
+── ENGLISH ───────────────────────────────────────────────────────────────────
+
+This computer program, its source code, its documentation and all material in
+this repository are proprietary works owned exclusively by the author named
+above, protected under Italian Law 633/1941 as amended and under applicable
+international copyright treaties.
+
+No license is granted. Without the prior written consent of the owner you may
+not reproduce (in whole or in part), modify, adapt, translate, distribute,
+communicate to the public, make available, rent or sublicense this work, use
+it to train artificial-intelligence systems or to build datasets, or use the
+program to provide services to third parties.
+
+Public visibility of this repository does not grant any license and does not
+waive any right.
+
+Third-party components remain subject to their own licenses, listed in
+THIRD_PARTY_NOTICES.md and in docs/sbom.json. Nothing herein alters those
+terms.

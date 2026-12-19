@@ -1,3 +1,7 @@
+import { codificaPdf, leggiFirma, scaricaOriginale } from "./originaleFirmato.ts";
+import { modelloSincronizzato } from "./modelliVendita.mjs";
+import { createFullFvTemplate } from "./modelloFv.mjs";
+import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // Strumenti dell'assistente per il lavoro vero di un'azienda (25/11/2026).
 //
@@ -16,17 +20,18 @@ import { assertCommercialServiceSurface } from "../_shared/commercialService.ts"
 // prima di arrivare qui.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { type KeyCtx, type ToolDef, ToolError, resolveCompany, UUID_RE, str, num, intLimit } from "./lib.ts";
+import { type KeyCtx, type ToolDef, ToolError, resolveCompany, PLATFORM_COMPANY_ID, UUID_RE, str, num, intLimit } from "./lib.ts";
 import { SILVIO_TOOLS as STRUMENTI_SILVIO } from "../_shared/silvioTools.ts";
 import { planimetriaDaSopralluogo } from "../planimetria-genera/daSopralluogo.ts";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
+import { intestatarioPreventivo } from "./clientiTools.ts";
 
 const URL_BASE = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 // L'app sta sul sottodominio app.: il dominio del sito risponde 404 alle pagine interne.
-const URL_APP = (Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com").replace(/\/$/, "");
+export const URL_APP = (Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com").replace(/\/$/, "");
 
 /** Chiamata a un'altra nostra funzione come servizio, per conto dell'utente (per_utente). */
-async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   const risposta = await fetch(`${URL_BASE}/functions/v1/${nome}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
@@ -38,9 +43,9 @@ async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Pr
 }
 
 /** Chiamata col token dell'utente: la funzione applica le sue regole come se fosse nell'app. */
-async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!ctx.tokenUtente) {
-    throw new ToolError("Disponibile solo collegando l'assistente con l'accesso (Claude.ai o ChatGPT), non con una chiave API.");
+    throw new ToolError(messaggioTokenUtenteMancante(ctx));
   }
   const risposta = await fetch(`${URL_BASE}/functions/v1/${nome}`, {
     method: "POST",
@@ -56,19 +61,70 @@ async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<strin
   return dati;
 }
 
+type TipoFile = "planimetria" | "computo" | "foto_render" | "contratto_firmato";
+function tipoFile(v: unknown): TipoFile {
+  const t = str(v);
+  return t === "computo" || t === "foto_render" || t === "contratto_firmato" ? t : "planimetria";
+}
+
+/** La scansione del contratto firmato sta nella cartella del SUO preventivo: serve sapere quale. */
+async function preventivoDelContratto(admin: SupabaseClient, companyId: string, tipo: TipoFile, raw: unknown): Promise<string | null> {
+  if (tipo !== "contratto_firmato") return null;
+  if (!str(raw)) throw new ToolError("Per il contratto firmato indica il preventivo (numero o UUID) nel parametro «preventivo».");
+  return (await preventivoDa(admin, companyId, raw)).id;
+}
+
+/** Dove va un file portato dalla chat e cosa farne dopo: da solo, sullo storage, non compare nell'app. */
+function destinazioneFile(tipo: TipoFile, aziendaId: string, nome: string, estensione: string, preventivoId: string | null = null): { bucket: string; percorso: string; prossimo: string } {
+  const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
+    : tipo === "foto_render" ? ["jpg", "jpeg", "png", "webp"]
+    : tipo === "contratto_firmato" ? ["pdf", "jpg", "jpeg", "png"]
+    : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
+  if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
+  if (tipo === "computo") {
+    return { bucket: "computi", percorso: `${aziendaId}/${Date.now()}-${nome}`,
+      prossimo: "Usa importa_computo con questo percorso: da solo il file non compare nell'app." };
+  }
+  if (tipo === "contratto_firmato") {
+    return { bucket: "quote-pdfs", percorso: `${aziendaId}/contratti-carta/${preventivoId}/${Date.now()}-${nome}`,
+      prossimo: "Usa accetta_preventivo_firmato con scansione = questo percorso, la data della firma e il nome di chi ha firmato." };
+  }
+  if (tipo === "foto_render") {
+    return { bucket: "stanza-originals", percorso: `${aziendaId}/${Date.now()}_original.${estensione === "jpeg" ? "jpg" : estensione}`,
+      prossimo: "Usa genera_render con foto = questo percorso." };
+  }
+  return { bucket: "planimetrie", percorso: `${aziendaId}/assistente/${crypto.randomUUID()}-${nome}`,
+    prossimo: "Usa disegna_planimetria con file = questo percorso: crea la pianta nel modulo Planimetrie e allega il file. Da solo il file non compare nell'app." };
+}
+
+/** Messaggio per chi non ha un token utente in questa chiamata: a livello "proponi" il token
+ *  originale non si conserva fino all'esecuzione approvata (sarebbe un segreto in chiaro), quindi
+ *  qui l'assenza non vuol dire "stai usando una chiave API" ma "questo strumento non è disponibile
+ *  a livello proponi" — messaggio diverso, altrimenti confonde chi approva in "Da approvare". */
+function messaggioTokenUtenteMancante(ctx: KeyCtx): string {
+  if (ctx.livello === "proponi") {
+    return "Questo strumento serve il token di chi ha collegato l'assistente, che non si conserva per l'esecuzione approvata in coda: non è disponibile a livello \"proponi\". Usa il livello \"operativo\", oppure esegui questa azione direttamente in chat.";
+  }
+  return "Disponibile solo collegando l'assistente con l'accesso (Claude.ai o ChatGPT), non con una chiave API.";
+}
+
 /** Il database visto dall'utente collegato (OAuth): valgono le sue regole sulle righe e
  *  auth.uid() è lui. Serve per le scritture che nell'app partono dal browser. */
-function clienteUtente(ctx: KeyCtx): SupabaseClient {
+export function clienteUtente(ctx: KeyCtx): SupabaseClient {
   if (!ctx.tokenUtente) {
-    throw new ToolError("Disponibile solo collegando l'assistente con l'accesso (Claude.ai o ChatGPT), non con una chiave API.");
+    throw new ToolError(messaggioTokenUtenteMancante(ctx));
   }
   return createClient(URL_BASE, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
-    global: { headers: { Authorization: `Bearer ${ctx.tokenUtente}` } },
+    // «x-azienda-scheda»: l'azienda su cui lavora la chiamata. Senza, un super admin che
+    // lavora su un'azienda cliente restava sulla propria e ogni regola sulle righe lo
+    // respingeva. Il database accetta l'header solo se l'utente può davvero arrivarci
+    // (get_effective_company_id): per chi lavora sulla sua azienda non cambia niente.
+    global: { headers: { Authorization: `Bearer ${ctx.tokenUtente}`, ...(ctx.aziendaScheda ? { "x-azienda-scheda": ctx.aziendaScheda } : {}) } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
 
-async function preventivoDa(admin: SupabaseClient, companyId: string, raw: unknown) {
+export async function preventivoDa(admin: SupabaseClient, companyId: string, raw: unknown) {
   const testo = str(raw);
   if (!testo) throw new ToolError('Parametro "preventivo" obbligatorio (UUID o numero, es. OFF-2026-012)');
   const q = admin.from("quotes").select("id, quote_number, client_name, client_email, status, total").eq("company_id", companyId);
@@ -90,9 +146,46 @@ async function eseguiSilvio(admin: SupabaseClient, ctx: KeyCtx, companyId: strin
   return esito;
 }
 
+async function moduloFv(admin: SupabaseClient, ctx: KeyCtx, args: Record<string, unknown>) {
+  const az = await resolveCompany(admin, ctx, args);
+  const db = clienteUtente(ctx);
+  const { data, error } = await db.rpc("resolve_company_feature", {
+    p_company_id: az.id, p_feature_key: "modulo_fotovoltaico_attivo",
+  }).maybeSingle();
+  if (error || (data as {access_level?:string}|null)?.access_level !== "enabled") {
+    throw new ToolError("Modulo Fotovoltaico non disponibile per questa azienda.");
+  }
+  return { db, az };
+}
+
+// Come il wizard: prima la personalizzazione sincronizzata, altrimenti il
+// modello editoriale dell’intervento. Mai accettare il layout dalla chat.
+async function modelloFvPerBozza(db: SupabaseClient, companyId: string, modelId: string) {
+  const { data: copia, error } = await db.from("modelli_libreria_azienda").select("contenuto")
+    .eq("company_id", companyId).eq("chiave", `eic:full-fv-module:v1:${companyId}:${modelId}`).maybeSingle();
+  if (error) throw new ToolError("Impossibile leggere il modello fotovoltaico personalizzato.");
+  let template;
+  if(copia){
+    try{template=modelloSincronizzato("fotovoltaico",companyId,modelId,copia.contenuto);}
+    catch{throw new ToolError("Personalizzazione fotovoltaica non valida.");}
+  }
+  if (!copia) {
+    const { data: base, error: erroreBase } = await db.from("fv_template_pdf").select("*").eq("company_id", companyId).maybeSingle();
+    if (erroreBase) throw new ToolError("Modello di base fotovoltaico non disponibile.");
+    template = createFullFvTemplate(base ?? {}, companyId, modelId);
+  }
+  const modello = modelloFotovoltaico({version:1,companyId,modelId,capturedAt:new Date().toISOString(),template},companyId);
+  if (!modello || !Array.isArray(template.pdf_pages_order) || !template.pdf_pages_order.length ||
+    (copia && (copia.contenuto?.companyId !== companyId || copia.contenuto?.moduleId !== modelId))) {
+    throw new ToolError("Modello fotovoltaico non valido. Nessun preventivo creato.");
+  }
+  return modello;
+}
+
 const VOCE = {
   type: "object",
   properties: {
+    famiglia_id: { type: "string", format: "uuid", description: "ID di lista_listino o carica_voce_listino. Ometti solo per voci libere." },
     nome: { type: "string" },
     descrizione: { type: "string" },
     quantita: { type: "number" },
@@ -105,7 +198,232 @@ const VOCE = {
   additionalProperties: false,
 };
 
+const FILTRI_DOCUMENTI = {
+  type: "object", additionalProperties: false,
+  properties: {
+    company: { type: "string" }, numero: { type: "string" }, stato: { type: "string" },
+    dal: { type: "string", format: "date" }, al: { type: "string", format: "date" },
+    offset: { type: "integer", minimum: 0 },
+  },
+};
+
 export const AZIENDA_TOOLS: ToolDef[] = [
+  {
+    name: "ordini_acquisto",
+    description: "Consulta gli ordini fornitori per numero, stato e data di emissione. Mostra le quantità ordinate e ricevute, senza costi.",
+    scope: "orders:read",
+    inputSchema: FILTRI_DOCUMENTI,
+    handler: async (admin,ctx,args) => {
+      const az = await resolveCompany(admin,ctx,args);
+      let q = clienteUtente(ctx).from("purchase_orders")
+        .select("id,oda_number,status,issue_date,expected_delivery_date,actual_delivery_date,purchase_order_items(quantity,quantity_received)")
+        .eq("company_id",az.id);
+      if (str(args.numero)) q=q.eq("oda_number",str(args.numero));
+      if (str(args.stato)) q=q.eq("status",str(args.stato));
+      if (args.dal) q=q.gte("issue_date",args.dal);
+      if (args.al) q=q.lte("issue_date",args.al);
+      const da=num(args.offset)??0;
+      const {data,error}=await q.order("issue_date",{ascending:false}).order("id").range(da,da+50);
+      if (error) throw new ToolError(error.message);
+      return { ordini:(data??[]).slice(0,50).map(o=>({...o,apri:`${URL_APP}/azienda/ordini-acquisto/${o.id}`})),
+        prossimo_offset:(data??[]).length>50 ? da+50:null };
+    },
+  },
+  {
+    name: "ddt_ricevuti",
+    description: "DDT in entrata per numero, stato o data di ricezione, con anomalie e collegamenti agli ordini. Non registra movimenti.",
+    scope: "orders:read",
+    inputSchema: FILTRI_DOCUMENTI,
+    handler: async (admin,ctx,args) => {
+      const az = await resolveCompany(admin,ctx,args);
+      let q = clienteUtente(ctx).from("ddt_ricezione")
+        .select("id,numero_ddt,stato,data_ricezione,has_damages,purchase_order_id,ddt_righe(quantita,unita_misura)")
+        .eq("company_id",az.id);
+      if (str(args.numero)) q=q.eq("numero_ddt",str(args.numero));
+      if (str(args.stato)) q=q.eq("stato",str(args.stato));
+      if (args.dal) q=q.gte("data_ricezione",args.dal);
+      if (args.al) q=q.lte("data_ricezione",args.al);
+      const da=num(args.offset)??0;
+      const {data,error}=await q.order("data_ricezione",{ascending:false}).order("id").range(da,da+50);
+      if (error) throw new ToolError(error.message);
+      const pagina = (data ?? []).slice(0,50);
+      if (!pagina.length) return { ddt:[], prossimo_offset:null };
+      // È una vista con UNION, non una relazione PostgREST incorporabile.
+      const legami = await clienteUtente(ctx).from("ddt_ordini_collegati")
+        .select("ddt_id,purchase_order_id").eq("company_id",az.id).in("ddt_id",pagina.map(d=>d.id));
+      if (legami.error) throw new ToolError(legami.error.message);
+      return { ddt:pagina.map(d=>({...d,ordini:legami.data.filter(l=>l.ddt_id===d.id).map(l=>l.purchase_order_id),apri:`${URL_APP}/azienda/ddt/${d.id}`})),
+        prossimo_offset:(data??[]).length>50 ? da+50:null };
+    },
+  },
+  {
+    name: "gare_in_archivio",
+    description: "Elenca le gare già salvate nell'area Gare e appalti, per titolo e termine. Riporta fonte, data e fuso orario originali.",
+    scope: "orders:read",
+    inputSchema: {type:"object",properties:{titolo:{type:"string"},entro:{type:"string",format:"date"},offset:{type:"integer",minimum:0}},additionalProperties:false},
+    handler: async (_admin,ctx,args) => {
+      if (!ctx.company_id || !ctx.attore?.gare) throw new ToolError("Gare e appalti non abilitato.");
+      let q=clienteUtente(ctx).from("gare_tenders")
+        .select("id,title,authority,official_id,official_url,territory,deadline_date,deadline_time,timezone")
+        .eq("company_id",ctx.company_id);
+      if (str(args.titolo)) q=q.ilike("title",`%${str(args.titolo)}%`);
+      if (args.entro) q=q.lte("deadline_date",args.entro);
+      const da=num(args.offset)??0;
+      const {data,error}=await q.order("deadline_date").order("id").range(da,da+50);
+      if (error) throw new ToolError(error.message);
+      return { gare:(data??[]).slice(0,50),apri:URL_APP+"/azienda/gare",prossimo_offset:(data??[]).length>50?da+50:null };
+    },
+  },
+  {
+    name: "modelli_preventivo",
+    description: "Modelli attivi di offerta classica. Per ogni intervento specializzato cerca prima in catalogo_modelli_vendita.",
+    scope: "quotes:read",
+    inputSchema: { type: "object", properties: { company: { type: "string" } }, additionalProperties: false },
+    handler: async (admin, ctx, args) => {
+      const az = await resolveCompany(admin, ctx, args);
+      const { data, error } = await admin.from("quote_templates").select("id,name,is_default")
+        .eq("company_id", az.id).eq("kind", "offerta").eq("is_active", true).order("name");
+      if (error) throw new ToolError(error.message);
+      return { azienda: az.name, modelli: data };
+    },
+  },
+  {
+    name: "catalogo_fotovoltaico",
+    scope: "products:read",
+    description: "Componenti del modulo FV con prezzi di vendita. Cerca per codice o descrizione. Usa gli ID per il preventivo fotovoltaico.",
+    inputSchema: { type: "object", properties: { company: { type: "string" }, cerca: { type: "string" }, categoria: { type: "string" }, offset: { type: "integer", minimum: 0 } }, additionalProperties: false },
+    handler: async (admin, ctx, args) => {
+      const { db, az } = await moduloFv(admin,ctx,args);
+      let q = db.from("articoli_native").select("id,codice,descrizione,categoria_fv,prezzo_vendita,potenza_w,potenza_kw,capacita_kwh,marca_fv,modello_fv")
+        .eq("company_id",az.id).eq("attivo",true).not("categoria_fv","is",null);
+      if (str(args.categoria)) q = q.eq("categoria_fv",str(args.categoria));
+      const cerca = str(args.cerca)?.replace(/[^\p{L}\p{N} -]/gu," ").trim();
+      if (cerca) q = q.or(`descrizione.ilike.%${cerca}%,codice.ilike.%${cerca}%`);
+      const da = num(args.offset) ?? 0;
+      const {data,error} = await q.order("id").range(da,da+49);
+      if (error) throw new ToolError(error.message);
+      return {componenti:data, prossimo_offset:data?.length===50 ? da+50 : null,
+        ...(!data?.length && da===0 ? {nota: cerca || str(args.categoria)
+          ? "Nessun componente con questi filtri: riprova senza filtri."
+          : "Il catalogo FV dell'azienda è vuoto. Chiedi all'utente marca, modello, potenza e prezzo dei componenti e salvali con crea_componente_fotovoltaico, poi crea il preventivo."} : {})};
+    },
+  },
+  {
+    name: "crea_componente_fotovoltaico",
+    scope: "products:write",
+    description: "Salva nel catalogo FV un prodotto mancante dopo aver verificato codice, modello e prezzi con l'utente. Prezzi unitari IVA esclusa.",
+    inputSchema: {type:"object",properties:{
+      company:{type:"string"}, codice:{type:"string"}, descrizione:{type:"string"}, marca:{type:"string"}, modello:{type:"string"},
+      categoria:{type:"string",enum:["pannello","inverter","accumulo","wallbox","ottimizzatore","struttura","cavi","altro"]},
+      prezzo_vendita:{type:"number",minimum:0.01},prezzo_acquisto:{type:"number",minimum:0},
+      potenza_w:{type:"number",minimum:1},potenza_kw:{type:"number",minimum:0.01},capacita_kwh:{type:"number",minimum:0.01}
+    }, required:["codice","descrizione","categoria","prezzo_vendita"],additionalProperties:false},
+    handler: async (admin, ctx, args) => {
+      const {db,az}=await moduloFv(admin,ctx,args);
+      const codice=str(args.codice);
+      if (!codice || !str(args.descrizione) || (args.categoria==="pannello" && !args.potenza_w) ||
+        (args.categoria==="accumulo" && !args.capacita_kwh)) throw new ToolError("Verifica codice, descrizione, potenza del pannello o capacità della batteria.");
+      const {data:esistenti,error:err}=await db.from("articoli_native").select("id").eq("company_id",az.id).eq("codice",codice).limit(1);
+      if (err || esistenti?.length) throw new ToolError("Codice già presente o non verificabile. Controlla il catalogo prima di continuare.");
+      const {data,error}=await db.from("articoli_native").insert({
+        company_id:az.id,codice,descrizione:str(args.descrizione),categoria_fv:args.categoria,marca_fv:str(args.marca),
+        modello_fv:str(args.modello),prezzo_acquisto:num(args.prezzo_acquisto),prezzo_vendita:args.prezzo_vendita,
+        potenza_w:num(args.potenza_w),potenza_kw:num(args.potenza_kw),capacita_kwh:num(args.capacita_kwh),attivo:true,unita_misura:"pz",
+      }).select("id,codice,prezzo_vendita").single();
+      if(error) throw new ToolError(error.message);
+      return data;
+    },
+  },
+  {
+    name: "crea_preventivo_fotovoltaico",
+    description: "Crea nel modulo Fotovoltaico una bozza con il modello aziendale FV. Pannelli, inverter e accumuli si prendono da catalogo_fotovoltaico; cavi, struttura e accessori possono essere componenti liberi (descrizione e prezzo, senza articolo_id). Il prezzo di un articolo di catalogo si può cambiare per questo cliente con prezzo_libero=true; prezzo_finale fissa l'imponibile a corpo dell'intero impianto. Per manutenzione e sola fornitura di componenti consumi, costo dell'energia e ore di sole sono facoltativi; per gli altri modelli chiedili, non inventarli. Mostra prima le righe. Poi documento_fotovoltaico.",
+    scope: "quotes:write",
+    inputSchema: { type:"object",properties:{
+      company:{type:"string"},cliente_nome:{type:"string"},indirizzo:{type:"string"},
+      modello:{type:"string",enum:["nuovo","aziendale","aziendale-noleggio","accumulo","ampliamento","componenti","manutenzione"],description:"ID esatto da catalogo_modelli_vendita"},
+      archetipo:{type:"string",enum:["privato_prima","privato_seconda","privato_isee","pmi","condominio","cer","industriale_grande"]},
+      iva:{type:"number",minimum:0,maximum:100,description:"Percentuale, es. 10"},
+      pannelli_finali:{type:"integer",minimum:1,maximum:100000,description:"Obbligatorio per interventi su impianti esistenti. Numero totale dopo i lavori."},
+      potenza_finale_kwp:{type:"number",minimum:0.01,maximum:100000,description:"Obbligatorio per interventi su impianti esistenti. Potenza complessiva dopo i lavori."},
+      ore_sole_annue:{type:"number",minimum:1,maximum:8760},consumo_annuo_kwh:{type:"number",minimum:1},costo_kwh:{type:"number",minimum:0.0001},
+      prezzo_finale:{type:"number",minimum:0.01,description:"Facoltativo: prezzo a corpo dell'impianto, IVA esclusa, deciso dall'utente. Sostituisce la somma delle righe."},
+      servizi:{type:"array",description:"Posa e altri servizi extra a preventivo, importi IVA esclusa",maxItems:100,
+        items:{type:"object",properties:{descrizione:{type:"string",minLength:1},quantita:{type:"number",minimum:0.01},
+          costo_unitario:{type:"number",minimum:0},prezzo_unitario:{type:"number",minimum:0}},
+          required:["descrizione","quantita","prezzo_unitario"],additionalProperties:false}},
+      componenti:{type:"array",minItems:0,maxItems:200,description:"Articoli del catalogo (con articolo_id) oppure componenti liberi (senza articolo_id, con descrizione). Per la sola manutenzione passa [] e specifica i servizi.",items:{type:"object",properties:{
+        articolo_id:{type:"string",format:"uuid",description:"Dal catalogo FV. Obbligatorio per pannelli, inverter e accumuli"},
+        quantita:{type:"number",minimum:0.01,description:"Pezzi interi per pannelli, inverter e accumuli; decimali ammessi per il resto (es. metri di cavo)"},
+        prezzo_unitario:{type:"number",minimum:0,description:"IVA esclusa. Per un articolo di catalogo deve essere il suo prezzo, salvo prezzo_libero"},
+        prezzo_libero:{type:"boolean",description:"true = prezzo deciso dall'utente per questo preventivo, diverso dal catalogo"},
+        descrizione:{type:"string",description:"Solo componenti liberi"},
+        categoria:{type:"string",enum:["wallbox","ottimizzatore","struttura","cavi","altro"],description:"Solo componenti liberi (default altro)"},
+        unita:{type:"string",description:"Solo componenti liberi (default pz)"},
+        costo_unitario:{type:"number",minimum:0,description:"Solo componenti liberi: costo d'acquisto, se noto"}
+      },required:["quantita","prezzo_unitario"],additionalProperties:false}}
+    },required:["modello","cliente_nome","indirizzo","archetipo","iva","componenti"],additionalProperties:false},
+    handler:async(admin,ctx,args)=>{
+      const {db,az}=await moduloFv(admin,ctx,args);
+      if (!str(args.cliente_nome)||!str(args.indirizzo)) throw new ToolError("Indica cliente e indirizzo.");
+      const modello_snapshot = await modelloFvPerBozza(db,az.id,String(args.modello));
+      const {data,error}=await db.rpc("mcp_bozza_fotovoltaico",{p_company_id:az.id,p_dati:{...args,modello_snapshot}});
+      if(error||!data?.progetto_id) throw new ToolError(error?.message??"Bozza non salvata");
+      return {...data, modello:"Fotovoltaico", intervento:modello_snapshot.modelId,chiave:"fotovoltaico/"+modello_snapshot.modelId,apri:`${URL_APP}/azienda/marketing/fotovoltaico/${data.progetto_id}`,prossimo_passo:"documento_fotovoltaico"};
+    },
+  },
+  {
+    name:"cerca_progetto_fotovoltaico",
+    scope:"quotes:read",
+    description:"Ritrova preventivi FV attivi per numero, cliente o stato. Mostra il modello salvato, il totale e il link alla scheda. Prima di ricreare una bozza verifica qui.",
+    inputSchema:{type:"object",additionalProperties:false,properties:{
+      numero:{type:"string"},cliente:{type:"string",maxLength:100},stato:{type:"string"},offset:{type:"integer",minimum:0},
+    }},
+    handler:async(admin,ctx,args)=>{
+      if(!ctx.company_id) throw new ToolError("Usa il collegamento aziendale.");
+      const {db,az}=await moduloFv(admin,ctx,args);
+      let q=db.from("fv_progetti").select("id,numero,cliente_nome,cliente_cognome,cliente_ragione_sociale,stato,potenza_kwp,prezzo_vendita_iva_inclusa,intervento:modello_snapshot->>modelId,pdf_vendita_url,updated_at")
+        .eq("company_id",az.id).eq("annullato",false);
+      if(str(args.numero)) q=q.eq("numero",str(args.numero));
+      if(str(args.stato)) q=q.eq("stato",str(args.stato));
+      const cliente=str(args.cliente);
+      if(cliente){
+        if(!/^[\p{L}\p{M}0-9 '&-]+$/u.test(cliente)) throw new ToolError("Cerca con una parte semplice del nome o per numero.");
+        q=q.or(`cliente_nome.ilike.*${cliente}*,cliente_cognome.ilike.*${cliente}*,cliente_ragione_sociale.ilike.*${cliente}*`);
+      }
+      const da=num(args.offset)??0;
+      const {data,error}=await q.order("updated_at",{ascending:false}).order("id").range(da,da+25);
+      if(error) throw new ToolError("Ricerca fotovoltaico non disponibile.");
+      return {progetti:data.slice(0,25).map(({pdf_vendita_url,...r})=>({...r,chiave:r.intervento?"fotovoltaico/"+r.intervento:null,documento_disponibile:!!pdf_vendita_url,
+        apri:`${URL_APP}/azienda/marketing/fotovoltaico/${r.id}`})),prossimo_offset:data.length>25?da+25:null};
+    },
+  },
+  {
+    name:"documento_fotovoltaico",
+    description:"Calcola la bozza FV e prepara il documento commerciale con il modello Fotovoltaico dell'azienda. Poi usa pdf_preventivo_chat con chiave e progetto_id. Nessun invio.",
+    scope:"quotes:write",
+    inputSchema:{type:"object",properties:{company:{type:"string"},progetto_id:{type:"string",format:"uuid"}},required:["progetto_id"],additionalProperties:false},
+    handler:async(admin,ctx,args)=>{
+      const {db,az}=await moduloFv(admin,ctx,args);
+      const id=str(args.progetto_id);
+      const {data:p,error}=await db.from("fv_progetti").select("id,numero,stato,pdf_vendita_url,prezzo_vendita_iva_inclusa")
+        .eq("company_id",az.id).eq("id",id).eq("annullato",false).maybeSingle();
+      if(error||!p) throw new ToolError("Progetto non disponibile.");
+      const apri=`${URL_APP}/azienda/marketing/fotovoltaico/${p.id}`;
+      const risultato={modello:"Fotovoltaico",numero:p.numero,apri,formato:"Documento stampabile in PDF dalla scheda"};
+      if(p.pdf_vendita_url) return {...risultato,totale:p.prezzo_vendita_iva_inclusa};
+      if(p.stato!=="bozza") throw new ToolError("Solo le bozze possono essere calcolate qui.");
+      if(p.prezzo_vendita_iva_inclusa==null) await funzioneComeUtente(ctx,"fv-calcolo-finanziario",{progetto_id:p.id});
+      const {data:calcolato}=await db.from("fv_progetti").select("prezzo_vendita_iva_inclusa,cliente_tipo,economia_azienda").eq("id",p.id).eq("company_id",az.id).eq("stato","bozza").single();
+      if(!calcolato || !(calcolato.prezzo_vendita_iva_inclusa>0)) throw new ToolError("Calcolo incompleto. Verifica la bozza in "+apri);
+      if (calcolato.cliente_tipo === "azienda" && !calcolato.economia_azienda) {
+        return { numero:p.numero, modello:"Fotovoltaico aziendale", stato:"bozza", totale:calcolato.prezzo_vendita_iva_inclusa,
+          apri:apri+"/modifica", prossimo_passo:"Conferma il prospetto economico aziendale nel wizard prima di generare il PDF. Non ricreare la bozza." };
+      }
+      const doc=await funzioneComeUtente(ctx,"fv-genera-pdf",{progetto_id:p.id,tipo:"vendita"});
+      if(!doc.url) throw new ToolError("Documento non disponibile. Bozza salvata in "+apri);
+      return {...risultato,totale:calcolato.prezzo_vendita_iva_inclusa,pagine:doc.pages_count};
+    },
+  },
   {
     name: "proponi_voci_preventivo",
     description: "Propone le voci di un preventivo prendendo prezzi e articoli dal LISTINO dell'azienda, da una descrizione del lavoro e dalle misure (anche quelle che leggi tu da una planimetria o da una foto). Non salva niente: mostra le voci all'utente, poi usa crea_preventivo. Consuma crediti AI dell'azienda.",
@@ -136,13 +454,16 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "crea_preventivo",
-    description: "Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
+    description: "Solo offerte classiche. Per i modelli specializzati usa catalogo_modelli_vendita e lo strumento indicato. Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Le voci possono essere del listino (famiglia_id) oppure LIBERE, con descrizione e prezzo decisi dall'utente. Il preventivo viene collegato al cliente in anagrafica o al contatto del CRM (cercato per email, telefono o nome; creato se manca): non serve crearlo prima. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
     scope: "quotes:write",
     inputSchema: {
       type: "object",
       properties: {
         company: { type: "string" },
+        modello_id: { type: "string", format: "uuid", description: "ID da modelli_preventivo. Se richiesto non sostituirlo con il predefinito." },
         cliente_nome: { type: "string" }, cliente_email: { type: "string" }, cliente_telefono: { type: "string" },
+        cliente_id: { type: "string", description: "Id del cliente da cerca_clienti (facoltativo)" },
+        contatto_id: { type: "string", description: "Id del contatto CRM da cerca_contatti (facoltativo)" },
         cliente_indirizzo: { type: "string" }, titolo: { type: "string" }, descrizione: { type: "string" },
         tipo_lavoro: { type: "string" }, indirizzo_lavori: { type: "string" },
         validita_giorni: { type: "integer", minimum: 1, maximum: 365 },
@@ -156,39 +477,85 @@ export const AZIENDA_TOOLS: ToolDef[] = [
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
       const voci = (Array.isArray(args.voci) ? args.voci : []) as Record<string, unknown>[];
-      const { data, error } = await admin.rpc("silvio_create_quote_draft", {
-        p_company_id: az.id, p_user_id: ctx.created_by,
+      // Il rimando al modulo Fotovoltaico vale solo per chi quel modulo lo ha:
+      // un'azienda senza modulo deve poter fare il suo preventivo FV a voci libere.
+      if (ctx.attore?.moduli?.has("modulo_fotovoltaico_attivo")
+        && [args.tipo_lavoro,args.titolo].some(v=>/\b(?:fotovoltaic[oaie]|fv)\b/i.test(String(v)))) {
+        throw new ToolError("Questa azienda ha il modulo Fotovoltaico: usa crea_preventivo_fotovoltaico (catalogo_fotovoltaico per i componenti).");
+      }
+      if (voci.some(v=>v.famiglia_id) && !ctx.attore?.admin && !ctx.attore?.permessi?.can_view_settings_pricing) {
+        throw new ToolError("Non hai accesso al listino.");
+      }
+      const p_dati = {
         p_client_name: str(args.cliente_nome), p_client_email: str(args.cliente_email), p_client_phone: str(args.cliente_telefono),
         p_client_address: str(args.cliente_indirizzo), p_title: str(args.titolo), p_description: str(args.descrizione),
         p_tipo_lavoro: str(args.tipo_lavoro), p_indirizzo_lavori: str(args.indirizzo_lavori),
         p_items: voci.map((v) => ({
-          item_type: str(v.tipo) ?? "other", name: str(v.nome), description: str(v.descrizione),
+          family_id: str(v.famiglia_id), item_type: str(v.tipo) ?? "other", name: str(v.nome), description: str(v.descrizione),
           quantity: num(v.quantita), unit_price: num(v.prezzo_unitario), unit_of_measure: str(v.unita) ?? "pz",
           vat_rate: num(v.iva),
         })),
         p_validity_days: intLimit(args.validita_giorni, 30, 365),
         p_default_vat_rate: num(args.iva_predefinita) ?? 22,
         p_internal_notes: str(args.note_interne) ?? "Creato dall'assistente AI",
+      };
+      const { data, error } = await admin.rpc("mcp_bozza_con_modello", {
+        p_company_id: az.id, p_user_id: ctx.created_by, p_modello: str(args.modello_id), p_dati,
       });
       if (error) throw new ToolError(error.message === "Quote permission denied" ? "Non hai il permesso di creare preventivi." : error.message);
       const esito = (data ?? {}) as Record<string, unknown>;
-      return { azienda: az.name, ...esito, apri: esito.quote_id ? `${URL_APP}/azienda/marketing/preventivi/${esito.quote_id}` : null };
+      // Il legame col cliente o col contatto: senza, la commessa che nasce dal
+      // preventivo resta senza intestatario. Un legame mancato non butta via la bozza.
+      let intestatario: string | null = null;
+      if (typeof esito.quote_id === "string") {
+        try {
+          const a = await intestatarioPreventivo(admin, az.id, {
+            cliente_id: str(args.cliente_id), contatto_id: str(args.contatto_id),
+            nome: str(args.cliente_nome) ?? "", email: str(args.cliente_email), telefono: str(args.cliente_telefono),
+          });
+          intestatario = a.nota;
+          if (a.customer_id || a.contact_id) {
+            const { error: errLegame } = await admin.from("quotes")
+              .update({ customer_id: a.customer_id, contact_id: a.contact_id } as never)
+              .eq("id", esito.quote_id).eq("company_id", az.id);
+            if (errLegame) intestatario = "Bozza salvata, ma non collegata al cliente: collegala dalla scheda del preventivo.";
+          }
+        } catch (e) {
+          intestatario = `Bozza salvata, ma non collegata: ${e instanceof ToolError ? e.message : "collegala dalla scheda del preventivo."}`;
+        }
+      }
+      return { azienda: az.name, ...esito, ...(intestatario ? { intestatario } : {}), apri: esito.quote_id ? `${URL_APP}/azienda/marketing/preventivi/${esito.quote_id}` : null };
     },
   },
   {
     name: "pdf_preventivo",
-    description: "Genera il PDF di un preventivo e restituisce un link per scaricarlo (valido 1 ora).",
+    description: "Genera il PDF classico. Per il documento firmato usa solo_firmato=true con il collegamento aziendale. Usa incorpora solo per client MCP con supporto ai file binari. Per i modelli specializzati usa pdf_preventivo_chat.",
     scope: "quotes:read",
     inputSchema: {
       type: "object",
-      properties: { company: { type: "string" }, preventivo: { type: "string", description: "UUID o numero" } },
+      properties: { solo_firmato:{type:"boolean"}, incorpora: {type:"boolean"}, company: { type: "string" }, preventivo: { type: "string", description: "UUID o numero" } },
       required: ["preventivo"],
       additionalProperties: false,
     },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
       const p = await preventivoDa(admin, az.id, args.preventivo);
+      if(ctx.kind==="oauth" && ctx.ambito==="azienda" && ctx.company_id===az.id){
+        const db=clienteUtente(ctx);
+        const q=await db.from("quotes").select("id,source,status").eq("company_id",az.id).eq("id",p.id).maybeSingle();
+        if(q.error||!q.data)throw new ToolError("Preventivo non disponibile.");
+        if(/^modulo:(sr|bagni|tetti|clm|rst|ele|idr|pav|pis|fv):/.test(q.data.source??""))throw new ToolError("Usa pdf_preventivo_chat con progetto e modello del modulo.");
+        const firma=await leggiFirma(db,az.id,"quote",p.id);
+        if(firma){
+          const originale=await scaricaOriginale(admin,db,ctx,firma);
+          return {preventivo:p.quote_number,firmato:true,sha256:originale.sha256,link_pdf:originale.link_pdf,
+            valido_per:originale.valido_per,blob:args.incorpora===true?codificaPdf(originale.bytes):undefined};
+        }
+        if(["signed","accepted","firmato","firmata","accettato","accettata"].includes(q.data.status))throw new ToolError("Consulta l’originale archiviato. PDF non rigenerato.");
+      }
+      if(args.solo_firmato===true)throw new ToolError("Originale firmato non disponibile per questo collegamento.");
       const esito = await funzioneInterna("generate-quote-pdf", { quote_id: p.id, per_utente: ctx.created_by });
+      if(!esito.signed_url) throw new ToolError("Link del preventivo non disponibile.");
       return { preventivo: p.quote_number, cliente: p.client_name, link_pdf: esito.signed_url ?? null, valido_per: "1 ora" };
     },
   },
@@ -267,7 +634,8 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         company: { type: "string" },
-        tipo: { type: "string", enum: ["planimetria", "computo"] },
+        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render", "contratto_firmato"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render; contratto_firmato = scansione del preventivo firmato dal cliente (serve anche «preventivo»)" },
+        preventivo: { type: "string", description: "Solo per contratto_firmato: numero o UUID del preventivo firmato" },
         nome_file: { type: "string", description: "Nome del file con estensione, es. pianta.pdf" },
       },
       required: ["tipo", "nome_file"],
@@ -275,19 +643,15 @@ export const AZIENDA_TOOLS: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
-      const tipo = str(args.tipo) === "computo" ? "computo" : "planimetria";
+      const tipo = tipoFile(args.tipo);
       const nome = (str(args.nome_file) ?? "file").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
       const estensione = nome.split(".").pop()?.toLowerCase() ?? "";
-      const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
-        : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
-      if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
-      const bucket = tipo === "computo" ? "computi" : "planimetrie";
-      const percorso = tipo === "computo" ? `${az.id}/${Date.now()}-${nome}` : `${az.id}/assistente/${crypto.randomUUID()}-${nome}`;
+      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione, await preventivoDelContratto(admin, az.id, tipo, args.preventivo));
       const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(percorso);
       if (error || !data?.token) throw new ToolError(`Link di caricamento non creato: ${error?.message ?? "nessun token"}`);
       const link = `${URL_APP}/carica-file?b=${bucket}&p=${encodeURIComponent(percorso)}&t=${encodeURIComponent(data.token)}&n=${encodeURIComponent(nome)}`;
       return {
-        percorso, bucket, valido_per: "2 ore",
+        percorso, bucket, valido_per: "2 ore", dopo_il_caricamento: prossimo,
         // Claude.ai: il file allegato sta nella sandbox dell'esecuzione del codice; da lì si carica con curl
         // (il dominio di Supabase va tra i domini consentiti dell'esecuzione del codice).
         caricamento_diretto: {
@@ -303,14 +667,15 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   {
     // ChatGPT: con «openai/fileParams» il file allegato in chat arriva come link temporaneo da scaricare.
     name: "carica_file_dalla_chat",
-    description: "Porta in Edilizia in Cloud un file che l'utente ha allegato in questa chat (planimetria o computo). Passa il file nel parametro «file». Poi leggi_file_caricato o importa_computo con il percorso restituito.",
+    description: "Porta in Edilizia in Cloud un file che l'utente ha allegato in questa chat (planimetria, computo o foto per un render). Passa il file nel parametro «file». Poi, col percorso restituito: disegna_planimetria (file=…) per la pianta, importa_computo per il computo, genera_render per la foto; leggi_file_caricato per leggere un PDF.",
     scope: "quotes:write",
     meta: { "openai/fileParams": ["file"] },
     inputSchema: {
       type: "object",
       properties: {
         company: { type: "string" },
-        tipo: { type: "string", enum: ["planimetria", "computo"] },
+        tipo: { type: "string", enum: ["planimetria", "computo", "foto_render", "contratto_firmato"], description: "planimetria = pianta da portare nel modulo Planimetrie; computo = computo metrico; foto_render = foto di una stanza da trasformare con genera_render; contratto_firmato = scansione del preventivo firmato dal cliente (serve anche «preventivo»)" },
+        preventivo: { type: "string", description: "Solo per contratto_firmato: numero o UUID del preventivo firmato" },
         file: {
           type: "object",
           description: "Il file allegato in chat",
@@ -334,12 +699,10 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       if (url.protocol !== "https:" || !/(^|\.)(oaiusercontent\.com|openai\.com|chatgpt\.com)$/i.test(url.hostname)) {
         throw new ToolError("Indirizzo del file non ammesso.");
       }
-      const tipo = str(args.tipo) === "computo" ? "computo" : "planimetria";
+      const tipo = tipoFile(args.tipo);
       const nome = (str(file.file_name) ?? "file").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
       const estensione = nome.split(".").pop()?.toLowerCase() ?? "";
-      const ammesse = tipo === "computo" ? ["pdf", "xlsx", "xls", "xpwe", "dcf", "xml", "jpg", "jpeg", "png", "webp"]
-        : ["pdf", "jpg", "jpeg", "png", "webp", "dwg", "dxf"];
-      if (!ammesse.includes(estensione)) throw new ToolError(`Formato non ammesso per ${tipo}: ${ammesse.join(", ")}`);
+      const { bucket, percorso, prossimo } = destinazioneFile(tipo, az.id, nome, estensione, await preventivoDelContratto(admin, az.id, tipo, args.preventivo));
       // Niente reindirizzamenti (il dominio controllato è quello vero), 60 secondi al massimo,
       // e la lettura si ferma a 50 MB anche se il server non dichiara la dimensione.
       const MASSIMO = 50 * 1024 * 1024;
@@ -360,13 +723,11 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const byte = new Uint8Array(totale);
       let posizione = 0;
       for (const pezzo of pezzi) { byte.set(pezzo, posizione); posizione += pezzo.byteLength; }
-      const bucket = tipo === "computo" ? "computi" : "planimetrie";
-      const percorso = tipo === "computo" ? `${az.id}/${Date.now()}-${nome}` : `${az.id}/assistente/${crypto.randomUUID()}-${nome}`;
       const { error } = await admin.storage.from(bucket).upload(percorso, byte, {
         contentType: str(file.mime_type) ?? risposta.headers.get("content-type") ?? undefined,
       });
       if (error) throw new ToolError(`File non salvato: ${error.message}`);
-      return { caricato: true, percorso, bucket, nome, dimensione_kb: Math.round(byte.byteLength / 1024) };
+      return { caricato: true, percorso, bucket, nome, dimensione_kb: Math.round(byte.byteLength / 1024), prossimo_passo: prossimo };
     },
   },
   {
@@ -570,11 +931,14 @@ const giornoValido = (v: unknown): string | null => (typeof v === "string" && /^
 async function commessaDa(admin: SupabaseClient, companyId: string, raw: unknown) {
   const testo = str(raw);
   if (!testo) throw new ToolError('Parametro "commessa" obbligatorio (codice, es. GE-0012, o UUID)');
-  const q = admin.from("orders").select("id, order_code, title").eq("company_id", companyId);
-  const { data } = UUID_RE.test(testo) ? await q.eq("id", testo).limit(1) : await q.ilike("order_code", testo).limit(2);
+  // `orders` non ha `title`: chiederla faceva fallire la query, l'errore restava muto e
+  // ogni commessa risultava «non trovata», anche per UUID (09/12/2026).
+  const q = admin.from("orders").select("id, order_code, description").eq("company_id", companyId);
+  const { data, error } = UUID_RE.test(testo) ? await q.eq("id", testo).limit(1) : await q.ilike("order_code", testo).limit(2);
+  if (error) throw new ToolError(`Ricerca della commessa non riuscita: ${error.message}`);
   if (!data || data.length === 0) throw new ToolError(`Commessa «${testo}» non trovata`);
   if (data.length > 1) throw new ToolError(`Più commesse corrispondono a «${testo}»: usa il codice esatto.`);
-  return data[0] as { id: string; order_code: string | null; title: string | null };
+  return data[0] as { id: string; order_code: string | null; description: string | null };
 }
 
 const VOCE_MODIFICA = {
@@ -624,6 +988,17 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       const p = await preventivoDa(admin, az.id, args.preventivo);
       const { data: righe, error } = await admin.from("quote_items").select("*").eq("quote_id", p.id).eq("company_id", az.id).order("sort_order");
       if (error) throw new ToolError(error.message);
+      // L'IVA delle voci nuove è quella del preventivo, non un 22 fisso; e un
+      // preventivo già firmato o diventato commessa è un contratto: non si ritocca da qui.
+      const { data: testata } = await admin.from("quotes").select("status").eq("id", p.id).eq("company_id", az.id).maybeSingle();
+      const statoPreventivo = String((testata as { status?: string } | null)?.status ?? "");
+      if (["accettata", "convertita", "firmata"].includes(statoPreventivo)) {
+        throw new ToolError(`Il preventivo è «${statoPreventivo}»: è già un contratto e le voci non si cambiano da qui. Per un lavoro in più usa una variante dalla commessa, oppure duplica il preventivo dall'app.`);
+      }
+      // Il preventivo non ha un'aliquota di testata: vale quella più usata dalle sue voci.
+      const conteggio = new Map<number, number>();
+      for (const r of righe ?? []) { const a = num(r.vat_rate); if (a != null) conteggio.set(a, (conteggio.get(a) ?? 0) + 1); }
+      const ivaPreventivo = [...conteggio.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 22;
       const corrisponde = (r: Record<string, unknown>, chiave: string) => r.id === chiave || String(r.name ?? "").toLowerCase() === chiave.toLowerCase();
       const togli = ((args.togli ?? []) as string[]).map((t) => String(t));
       const cambia = (args.cambia ?? []) as Record<string, unknown>[];
@@ -658,9 +1033,9 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         items.push({
           client_temp_id: crypto.randomUUID(), parent_temp_id: null, item_type: str(v.tipo) ?? "other", name: str(v.nome),
           description: str(v.descrizione), quantity: num(v.quantita), unit_price: num(v.prezzo_unitario), discount_percent: 0,
-          vat_rate: num(v.iva) ?? 22, unit_of_measure: str(v.unita) ?? "pz", article_template_id: null, item_category: null,
+          vat_rate: num(v.iva) ?? ivaPreventivo, unit_of_measure: str(v.unita) ?? "pz", article_template_id: null, item_category: null,
           tariffa_id: null, prezzo_acquisto: 0, mostra_nel_pdf: true, is_optional: false, misura_x: null, misura_y: null,
-          family_id: null, axis_selections: null, supplier_catalog_id: null, supplier_product_line_id: null, computo_voce_id: null,
+          family_id: str(v.famiglia_id), axis_selections: null, supplier_catalog_id: null, supplier_product_line_id: null, computo_voce_id: null,
           analisi_riga_id: null,
         });
       }
@@ -687,7 +1062,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
   },
   {
     name: "disegna_planimetria",
-    description: "Disegna una planimetria nel modulo Planimetrie: dalle stanze con i mq (gratis) oppure da una descrizione a parole (1 credito render). Può collegarla a un preventivo o a una commessa.",
+    description: "Crea una planimetria nel modulo Planimetrie: dalle stanze con i mq (gratis), da una descrizione a parole (1 credito render) oppure da un FILE caricato dalla chat con link_caricamento o carica_file_dalla_chat (PDF o immagine fino a 15 MB, 1 credito render: la pianta viene ridisegnata e il file resta allegato come sorgente). Può collegarla a un preventivo o a una commessa. Prima di usare un credito dillo all'utente.",
     scope: "quotes:write",
     inputSchema: {
       type: "object",
@@ -695,6 +1070,8 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         company: { type: "string" }, titolo: { type: "string" },
         stanze: { type: "array", items: { type: "object", properties: { nome: { type: "string" }, mq: { type: "number" }, altezza: { type: "number" } }, required: ["nome", "mq"] } },
         descrizione: { type: "string", description: "In alternativa alle stanze: «trilocale 75 mq, bagno 2x2,5…»" },
+        file: { type: "string", description: "In alternativa: il percorso restituito da link_caricamento o carica_file_dalla_chat (tipo planimetria)" },
+        nota_file: { type: "string", description: "Indicazioni per leggere il file: scala, piano, cosa ignorare" },
         preventivo: { type: "string" }, commessa: { type: "string" },
       },
       required: ["titolo"],
@@ -705,7 +1082,28 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       const stanze = Array.isArray(args.stanze) ? args.stanze as Record<string, unknown>[] : [];
       let documento: unknown;
       let origine: string;
-      if (stanze.length) {
+      const file = str(args.file);
+      let sorgente: { percorso: string; nome: string; formato: string; mime: string } | null = null;
+      if (file) {
+        // Il file caricato dalla chat restava sullo storage senza comparire da nessuna parte:
+        // qui diventa una pianta del modulo Planimetrie, con il file allegato come sorgente.
+        if (!file.startsWith(`${az.id}/`) || file.includes("..")) throw new ToolError("File non valido: usa il percorso restituito da link_caricamento.");
+        const nome = file.split("/").pop() ?? "planimetria";
+        const est = (nome.split(".").pop() ?? "").toLowerCase();
+        const mime = ({ pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" } as Record<string, string>)[est];
+        if (!mime) {
+          throw new ToolError(est === "dwg" || est === "dxf"
+            ? "I file DWG e DXF si importano dall'app: Planimetrie → Nuova → Importa DWG/DXF (il file è già caricato). Da qui si leggono PDF e immagini: se puoi, esporta la tavola in PDF."
+            : "Da qui si leggono PDF e immagini (JPG, PNG, WEBP).");
+        }
+        const esito = await funzioneComeUtente(ctx, "planimetria-genera", {
+          company_id: az.id, ingresso: "documento", file_path: file, mime, ...(str(args.nota_file) ? { nota: str(args.nota_file) } : {}),
+        });
+        if (esito.success === false || !esito.planimetria) throw new ToolError(String(esito.messaggio ?? "Pianta non letta dal file: prova con un PDF più nitido o descrivi le stanze."));
+        documento = esito.planimetria;
+        origine = mime === "application/pdf" ? "ai_pdf" : "ai_foto";
+        sorgente = { percorso: file, nome, formato: est === "jpeg" ? "jpg" : est, mime };
+      } else if (stanze.length) {
         try {
           documento = planimetriaDaSopralluogo(stanze.map((s) => ({ nome: str(s.nome) ?? "Locale", superficie_mq: num(s.mq), altezza_m: num(s.altezza) })), "assistente AI").planimetria;
         } catch (e) { throw new ToolError(e instanceof Error ? e.message : "Stanze non valide"); }
@@ -716,7 +1114,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         documento = esito.planimetria;
         origine = "ai_testo";
       } else {
-        throw new ToolError("Servono le stanze con i mq oppure una descrizione.");
+        throw new ToolError("Servono le stanze con i mq, una descrizione oppure un file caricato.");
       }
       const preventivo = str(args.preventivo) ? await preventivoDa(admin, az.id, args.preventivo) : null;
       const commessa = str(args.commessa) ? await commessaDa(admin, az.id, args.commessa) : null;
@@ -726,7 +1124,22 @@ export const COMPLETI_TOOLS: ToolDef[] = [
         p_nota: "Creata dall'assistente AI", p_quote_id: preventivo?.id ?? null, p_order_id: commessa?.id ?? null,
       });
       if (error) throw new ToolError(error.message);
-      return { planimetria_id: data, apri: `${URL_APP}/azienda/planimetrie/${data}`, origine };
+      // Il file di partenza va sotto la cartella della pianta (lo chiede il vincolo
+      // di planimetrie_file) e si registra come sorgente: così si ritrova nell'app.
+      let allegato: string | null = null;
+      if (sorgente && typeof data === "string") {
+        const destinazione = `${az.id}/${data}/sorgente-${sorgente.nome}`.slice(0, 400);
+        const { error: errCopia } = await admin.storage.from("planimetrie").copy(sorgente.percorso, destinazione);
+        if (!errCopia) {
+          const { error: errRiga } = await admin.from("planimetrie_file").insert({
+            company_id: az.id, planimetria_id: data, ruolo: "sorgente", formato: sorgente.formato,
+            file_name: sorgente.nome.slice(0, 200), mime_type: sorgente.mime, storage_path: destinazione, created_by: ctx.created_by,
+          } as never);
+          if (!errRiga) { allegato = "File originale allegato alla pianta."; await admin.storage.from("planimetrie").remove([sorgente.percorso]); }
+        }
+        allegato ??= "Pianta creata; il file originale non è stato allegato (resta caricato).";
+      }
+      return { planimetria_id: data, apri: `${URL_APP}/azienda/planimetrie/${data}`, origine, ...(allegato ? { file: allegato } : {}) };
     },
   },
   {
@@ -930,8 +1343,9 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
     handler: async (_admin, ctx, args) => {
-      const { data, error } = await clienteUtente(ctx).rpc("email_list_threads", {
-        p_folder: "inbox", p_search_text: str(args.cerca), p_is_unread: args.non_lette === true, p_limit: intLimit(args.limite, 20, 100),
+      const { data, error } = await clienteUtente(ctx).rpc("mcp_email_conversazioni", {
+        p_company_id: ctx.company_id ?? PLATFORM_COMPANY_ID, p_cerca: str(args.cerca),
+        p_non_lette: args.non_lette === true, p_limite: intLimit(args.limite, 20, 100),
       });
       if (error) throw new ToolError(error.message);
       return { conversazioni: data ?? [] };
@@ -945,7 +1359,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
     handler: async (_admin, ctx, args) => {
       const { data, error } = await clienteUtente(ctx).from("email_inbox")
         .select("id, from_name, from_email, to_email, subject, received_at, raw_text")
-        .eq("thread_id", str(args.thread_id)).eq("user_id", ctx.created_by).order("received_at").limit(30);
+        .eq("company_id", ctx.company_id ?? PLATFORM_COMPANY_ID).eq("thread_id", str(args.thread_id)).eq("user_id", ctx.created_by).order("received_at").limit(30);
       if (error) throw new ToolError(error.message);
       return { messaggi: (data ?? []).map((m) => ({ ...m, raw_text: String(m.raw_text ?? "").slice(0, 6000) })) };
     },
@@ -964,7 +1378,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       const utente = clienteUtente(ctx);
       const { data: ultimi, error } = await utente.from("email_inbox")
         .select("id, company_id, from_email, subject, oauth_connection_id, thread_id")
-        .eq("thread_id", str(args.thread_id)).eq("user_id", ctx.created_by).order("received_at", { ascending: false }).limit(1);
+        .eq("company_id", ctx.company_id ?? PLATFORM_COMPANY_ID).eq("thread_id", str(args.thread_id)).eq("user_id", ctx.created_by).order("received_at", { ascending: false }).limit(1);
       if (error) throw new ToolError(error.message);
       const ultimo = ultimi?.[0];
       if (!ultimo) throw new ToolError("Conversazione non trovata nella tua casella");

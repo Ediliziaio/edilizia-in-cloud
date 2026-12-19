@@ -1,4 +1,6 @@
 import { memo } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNowStrict, parseISO } from "date-fns";
 import { CalendarDays, Users } from "lucide-react";
@@ -57,6 +59,8 @@ interface AttivitaTeam {
   totale: Omit<Persona, "user_id" | "name" | "durata_media" | "ultima_attivita">;
 }
 
+import { percentuale } from "@/lib/kpi/definizioniComuni";
+import { tassoTestoDashboard } from "@/components/marketing/dashboard/tassiDashboard";
 interface Props {
   data: DashboardStats | undefined;
   isLoading: boolean;
@@ -64,7 +68,8 @@ interface Props {
   assignedUserIds: string[] | null;
 }
 
-const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "—");
+// regola comune: senza base «—», mai 0%
+const pct = (a: number, b: number) => tassoTestoDashboard(percentuale(a, b));
 /** show rate come in tutta la pagina: effettuati ÷ (effettuati + no-show) */
 const show = (e: number, n: number) => pct(e, e + n);
 
@@ -104,6 +109,24 @@ export const TabAttivita = memo(function TabAttivita({ filters, assignedUserIds 
     staleTime: 3 * 60 * 1000,
   });
 
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const quota = (a: number, b: number) => (b > 0 ? a / b : null);
+  const tab = useTabellaAScelta<Persona>("marketing_attivita_persone", [
+    { chiave: "persona", titolo: tr("Persona"), valore: (p) => p.name, prima: true },
+    { chiave: "contatti", titolo: tr("Contatti"), valore: (p) => p.contatti, destra: true },
+    { chiave: "chiamate", titolo: tr("Chiamate"), valore: (p) => p.chiamate, destra: true },
+    { chiave: "risposta", titolo: tr("Risposta"), valore: (p) => quota(p.risposte, p.chiamate), destra: true },
+    { chiave: "durata", titolo: tr("Durata"), valore: (p) => p.durata_media, destra: true },
+    { chiave: "note", titolo: tr("Note"), valore: (p) => p.note, destra: true },
+    { chiave: "messaggi", titolo: tr("Messaggi"), valore: (p) => p.messaggi, destra: true },
+    { chiave: "cambi", titolo: tr("Cambi fase"), valore: (p) => p.cambi_fase, destra: true },
+    { chiave: "fissati", titolo: tr("App. fissati"), valore: (p) => p.appuntamenti_fissati, destra: true },
+    { chiave: "agenda", titolo: tr("In agenda"), valore: (p) => p.appuntamenti, destra: true },
+    { chiave: "show", titolo: tr("Show rate"), valore: (p) => quota(p.effettuati, p.effettuati + p.no_show), destra: true },
+    { chiave: "daEsitare", titolo: tr("Da esitare"), valore: (p) => p.da_esitare, destra: true },
+    { chiave: "ultima", titolo: tr("Ultima attività"), valore: (p) => p.ultima_attivita, destra: true },
+  ]);
+
   // un errore non è un caricamento: prima lo scheletro restava lì per sempre
   if (error) {
     return <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">{tr("Non riesco a caricare le attività del team. Riprova tra poco.")}</p>;
@@ -122,8 +145,8 @@ export const TabAttivita = memo(function TabAttivita({ filters, assignedUserIds 
         <Cifra label={tr("Chiamate")} valore={fmt(t.chiamate)} nota={t.chiamate > 0 ? tr("{chiamateConRisposta} con risposta", { chiamateConRisposta: String(chiamateConRisposta ?? "") }) : undefined} />
         <Cifra soloComputer label={tr("Appuntamenti fissati")} valore={fmt(t.appuntamenti_fissati)} nota={tr("fissati nel periodo")} />
         <Cifra label={tr("In agenda")} valore={fmt(t.appuntamenti)} nota={tr("{effettuati} effettuati", { effettuati: fmt(t.effettuati) })} />
-        <Cifra soloComputer label={tr("Show rate")} valore={show(t.effettuati, t.no_show)} nota={`${fmt(t.no_show)} no-show`}
-          tono={t.effettuati + t.no_show >= 5 && t.effettuati / (t.effettuati + t.no_show) < 0.6 ? "giallo" : undefined} />
+        <Cifra soloComputer label={tr("Show rate (esitati)")} valore={show(t.effettuati, t.no_show)} nota={`${fmt(t.no_show)} no-show`}
+          tono={t.effettuati + t.no_show >= 5 && (percentuale(t.effettuati, t.effettuati + t.no_show) ?? 100) < 60 ? "giallo" : undefined} />
         <Cifra label={tr("Da esitare")} valore={fmt(t.da_esitare)} nota={tr("passati senza esito")} tono={t.da_esitare > 0 ? "giallo" : undefined} />
       </div>
 
@@ -148,42 +171,59 @@ export const TabAttivita = memo(function TabAttivita({ filters, assignedUserIds 
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <div className="flex justify-end pb-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-xs">{tr("Persona")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Contatti")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Chiamate")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Risposta")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Durata")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Note")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Messaggi")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Cambi fase")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("App. fissati")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("In agenda")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Show rate")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Da esitare")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{tr("Ultima attività")}</TableHead>
+                    {tab.teste("h-12 px-4 align-middle whitespace-nowrap text-xs font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.persone.map((p) => (
+                  {tab.ordina(data.persone).map((p) => (
                     <TableRow key={p.user_id}>
+                      {tab.celle({
+                        persona: (
                       <TableCell className="whitespace-nowrap text-sm font-medium">{p.name}</TableCell>
+                        ),
+                        contatti: (
                       <TableCell className="text-right text-sm font-semibold tabular-nums">{fmt(p.contatti)}</TableCell>
+                        ),
+                        chiamate: (
                       <TableCell className="text-right text-sm tabular-nums">{fmt(p.chiamate)}</TableCell>
+                        ),
+                        risposta: (
                       <TableCell className="text-right text-sm tabular-nums">{pct(p.risposte, p.chiamate)}</TableCell>
+                        ),
+                        durata: (
                       <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">{p.durata_media ? formatDuration(p.durata_media) : "—"}</TableCell>
+                        ),
+                        note: (
                       <TableCell className="text-right text-sm tabular-nums">{fmt(p.note)}</TableCell>
+                        ),
+                        messaggi: (
                       <TableCell className="text-right text-sm tabular-nums">{fmt(p.messaggi)}</TableCell>
+                        ),
+                        cambi: (
                       <TableCell className="text-right text-sm tabular-nums">{fmt(p.cambi_fase)}</TableCell>
+                        ),
+                        fissati: (
                       <TableCell className="text-right text-sm tabular-nums">{fmt(p.appuntamenti_fissati)}</TableCell>
+                        ),
+                        agenda: (
                       <TableCell className="text-right text-sm tabular-nums">{fmt(p.appuntamenti)}</TableCell>
+                        ),
+                        show: (
                       <TableCell className="text-right text-sm tabular-nums">{show(p.effettuati, p.no_show)}</TableCell>
+                        ),
+                        daEsitare: (
                       <TableCell className={cn("text-right text-sm tabular-nums", p.da_esitare > 0 && "font-semibold text-amber-700")}>{fmt(p.da_esitare)}</TableCell>
+                        ),
+                        ultima: (
                       <TableCell className="whitespace-nowrap text-right text-xs text-muted-foreground">
                         {p.ultima_attivita ? formatDistanceToNowStrict(parseISO(p.ultima_attivita), { locale: dateFnsCampo(), addSuffix: true }) : "—"}
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                   ))}
                 </TableBody>

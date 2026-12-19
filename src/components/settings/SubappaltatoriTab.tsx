@@ -1,3 +1,4 @@
+import { DEFAULT_PERMISSIONS, ROLE_PRESETS } from "@/components/users/permissionsDefaults";
 /**
  * Tab Subappaltatori:
  *  – rimando alle Squadre (Impostazioni → Calendari lavori, dal 08/09/2026)
@@ -24,13 +25,14 @@ import { userErrorMessage } from "@/lib/userErrorMessage";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boolean } = {}) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const dittaScelta=new URLSearchParams(useLocation().search).get("ditta");
   const queryClient = useQueryClient();
   const confirm = useConfirm();
 
@@ -40,7 +42,7 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
     queryFn: async () => {
       const { data, error } = await supabase
         .from("subappaltatori")
-        .select("id, ragione_sociale, responsabile, user_id, user_email")
+        .select("id, ragione_sociale, responsabile, user_id, user_email, is_active")
         .eq("company_id", companyId!)
         .order("ragione_sociale");
       // Prima l'errore veniva ignorato e comparivano «Nessuna anagrafica»: un
@@ -59,16 +61,17 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
     mutationFn: async ({ subId, email }: { subId: string; email: string }) => {
       // Le email degli account sono minuscole: «Mario@…» non trovava nessuno.
       const indirizzo = email.trim().toLowerCase();
-      const { data: profile } = await supabase
-        .from("profiles").select("id").eq("email", indirizzo).maybeSingle();
+      const { data: profile, error: erroreProfilo } = await supabase
+        .from("profiles").select("id").eq("company_id",companyId!).eq("email", indirizzo).maybeSingle();
+      if(erroreProfilo)throw erroreProfilo;
       if (profile?.id) {
         const { error } = await supabase.from("subappaltatori")
-          .update({ user_id: profile.id, user_email: indirizzo }).eq("id", subId);
+          .update({ user_id: profile.id, user_email: indirizzo }).eq("company_id",companyId!).eq("id", subId);
         if (error) throw error;
         return { collegato: true };
       }
       const { error } = await supabase.from("subappaltatori")
-        .update({ user_email: indirizzo }).eq("id", subId);
+        .update({ user_email: indirizzo }).eq("company_id",companyId!).eq("id", subId);
       if (error) throw error;
       return { collegato: false };
     },
@@ -77,8 +80,9 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
         toast.success(t("Accesso all'app cantiere collegato"));
       } else {
         // Il toast di successo diceva «collegato» anche quando c'era solo l'email.
-        toast.info(t("Ho salvato l'email, ma non c'è ancora un account con questo indirizzo. Crea l'utente con ruolo Subappaltatore per completare il collegamento."));
+        toast.info(t("Ho salvato l'email, ma non c'è ancora un account con questo indirizzo. Usa Invita nell’app per creare l’account e inviare il link."));
       }
+      queryClient.invalidateQueries({queryKey:["subappaltatore-campo-access"]});
       queryClient.invalidateQueries({ queryKey: ["sub-campo-list", companyId] });
       setCollegaDialogId(null);
       setCollegaEmail("");
@@ -87,14 +91,47 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
       toast.error(userErrorMessage(e, t("Non sono riuscito a collegare l'accesso. Riprova tra un attimo."))),
   });
 
+  type Ditta = { id: string; ragione_sociale: string; responsabile: string | null; user_id: string | null; user_email: string | null; is_active?: boolean | null };
+  const invita = useMutation({
+    networkMode:"always",retry:false,
+    mutationFn:async (sub:Ditta)=>{
+      const email=sub.user_email?.trim().toLowerCase();
+      if(soloLettura||!companyId||!email||!sub.is_active) throw Error(t("Controlla la ditta e il destinatario."));
+      if(!sub.user_id){
+        const {data,error}=await supabase.functions.invoke("create-company-staff",{body:{
+          company_id:companyId, ditta_id:sub.id, email_ditta:email,
+          first_name:sub.responsabile?.trim()||sub.ragione_sociale,role_type:"subcontractor",
+          permissions:{...DEFAULT_PERMISSIONS,...ROLE_PRESETS.subcontractor},inviaBenvenuto:false,
+        }});
+        if(error||!data?.success||!data?.user_id)throw Error(t("Creazione non confermata. Controlla se l’account esiste già prima di riprovare."));
+      }else{
+        const {data,error}=await supabase.from("profiles").select("id").eq("company_id",companyId)
+          .eq("id",sub.user_id).eq("email",email).maybeSingle();
+        if(error||!data)throw Error(t("L’indirizzo non corrisponde al profilo collegato."));
+      }
+      const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+"/reset-password"});
+      if(error)throw Error(t("Account collegato. Invio non confermato, usa Reinvia link."));
+    },
+    onSuccess:()=>toast.success(t("Richiesta di invio del link registrata.")),
+    onError:(e:Error)=>toast.error(e.message),
+    onSettled:async()=>{await Promise.all(["sub-campo-list","subappaltatore-campo-access","scambi-ditta","company-users"].map(k=>queryClient.invalidateQueries({queryKey:[k]})));},
+  });
+  const chiediInvito=async(sub:Ditta)=>{
+    const label=sub.user_id?t("Reinvia link"):t("Invita nell’app");
+    if(await confirm({title:label,description:[sub.ragione_sociale,sub.user_email,
+      sub.user_id?t("Invierai un link per cambiare la password dell’account esistente."):t("Creerai un account Subappaltatore collegato a questa ditta con accesso alle commesse assegnate. Il destinatario riceverà un link per scegliere la password.")].join(" · "),confirmLabel:label}))invita.mutate(sub);
+  };
+
   const revocaMutation = useMutation({
     mutationFn: async (subId: string) => {
       const { error } = await supabase.from("subappaltatori")
-        .update({ user_id: null, user_email: null }).eq("id", subId);
+        .update({ user_id: null, user_email: null }).eq("company_id",companyId!).eq("id", subId);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success(t("Accesso all'app cantiere tolto"));
+      queryClient.invalidateQueries({queryKey:["subappaltatore-campo-access"]});
+      queryClient.invalidateQueries({queryKey:["scambi-ditta"]});
+      toast.success(t("Collegamento alla ditta rimosso"));
       queryClient.invalidateQueries({ queryKey: ["sub-campo-list", companyId] });
     },
     onError: (e: unknown) =>
@@ -104,7 +141,7 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
   const chiediRevoca = async (sub: { id: string; ragione_sociale: string }) => {
     const ok = await confirm({
       title: t("Togliere l'accesso all'app cantiere a {ragione_sociale}?", { ragione_sociale: String(sub.ragione_sociale ?? "") }),
-      description: t("Non potrà più entrare finché non lo ricolleghi."),
+      description: t("La ditta verrà scollegata. L’account personale e gli eventuali altri accessi restano attivi."),
       confirmLabel: t("Togli l'accesso"),
       variant: "destructive",
     });
@@ -170,8 +207,8 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
             /* v8.6.73 — Card stack su mobile: prima icon+info+button erano in
                 flex-row forzato → su 375px il badge "App attiva — email" si
                 sovrapponeva al bottone Revoca/Collega. */
-            subCampo.map((sub: { id: string; ragione_sociale: string; responsabile: string | null; user_id: string | null; user_email: string | null }) => (
-                <div key={sub.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border">
+            subCampo.slice().sort((a,b)=>Number(b.id===dittaScelta)-Number(a.id===dittaScelta)).map((sub: Ditta) => (
+                <div key={sub.id} data-selezionata={sub.id===dittaScelta} className="data-[selezionata=true]:border-primary data-[selezionata=true]:bg-blue-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border">
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
                       <Building2 className="h-4 w-4 text-slate-500" aria-hidden="true" />
@@ -186,17 +223,18 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="mt-1 text-[10px] text-muted-foreground">
-                          <Link2Off className="h-2.5 w-2.5 mr-1" aria-hidden="true" />{t("Nessun accesso")}
+                          <Link2Off className="h-2.5 w-2.5 mr-1" aria-hidden="true" />{sub.user_email?t("In attesa")+" · "+sub.user_email:t("Nessun accesso")}
                         </Badge>
                       )}
                     </div>
                   </div>
+                  {sub.user_email&&sub.is_active&&<Button size="sm" variant="outline" disabled={soloLettura||invita.isPending||revocaMutation.isPending} onClick={()=>void chiediInvito(sub)}>{sub.user_id?t("Reinvia link"):t("Invita nell’app")}</Button>}
                   {sub.user_id ? (
                     <Button size="sm" variant="outline"
                       className="text-destructive border-destructive/30 hover:bg-destructive/10 w-full sm:w-auto shrink-0"
                       aria-label={t("Togli l'accesso all'app cantiere a {ragione_sociale}", { ragione_sociale: String(sub.ragione_sociale ?? "") })}
                       onClick={() => void chiediRevoca(sub)}
-                      disabled={soloLettura || revocaMutation.isPending}>
+                      disabled={soloLettura || revocaMutation.isPending || invita.isPending}>
                       <Link2Off className="h-3 w-3 mr-1" aria-hidden="true" />{t("Togli l'accesso")}
                     </Button>
                   ) : (
@@ -220,7 +258,7 @@ export function SubappaltatoriTab({ soloLettura = false }: { soloLettura?: boole
           <DialogHeader>
             <DialogTitle>{t("Collega un account all'app cantiere")}</DialogTitle>
             <DialogDescription>
-              {t("Scrivi l'email del subappaltatore. Se ha già un account, viene collegato subito.")}
+              {t("Un account esistente viene collegato subito. Per un nuovo account salva l’indirizzo e poi scegli Invita nell’app.")}
             </DialogDescription>
           </DialogHeader>
           <form

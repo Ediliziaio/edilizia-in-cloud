@@ -16,6 +16,7 @@
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
+import { anteprimaPeriodo, type RigaPeriodo } from "@/lib/rendiconti/anteprimaPeriodo";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,7 +131,33 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   );
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
+  const ordineAnteprima = form?.soloQuesta ? orderId : null;
+  const periodoValido = !!form?.dal && !!form.al && form.dal <= form.al;
+  const anteprima = useQuery({
+    queryKey: ["appalto-rendiconto", "anteprima", committenteId, ordineAnteprima, form?.dal, form?.al],
+    enabled: periodoValido && vedeImporti && puoModificare && !!committenteId,
+    queryFn: async ({signal}) => {
+      if (!form) throw new Error("Periodo mancante");
+      const righe: RigaPeriodo[] = [];
+      for (let da = 0; ; ) {
+        let q = supabase.from("appalto_rendiconto_righe_visibili")
+          .select("id,stato,sal_id,importo,categoria,orders!inner(customer_id,deleted_at)")
+          .eq("orders.customer_id", committenteId).is("orders.deleted_at", null)
+          .in("stato", ["bozza", "confermata"]).is("sal_id", null)
+          .gte("data", form.dal).lte("data", form.al).order("id");
+        if (ordineAnteprima) q = q.eq("order_id", ordineAnteprima);
+        const {data,error} = await q.range(da,da+499).abortSignal(signal);
+        if (error) throw error;
+        if (!data?.length) break;
+        righe.push(...data as unknown as RigaPeriodo[]);
+        if (data.length < 500) break;
+        da += data.length;
+      }
+      return anteprimaPeriodo(righe);
+    },
+  });
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
+  const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
   const [daFirmare, setDaFirmare] = useState<Sal | null>(null);
   const [daCollegare, setDaCollegare] = useState<Sal | null>(null);
@@ -161,13 +188,15 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
   // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
+  // Solo i rendiconti mostrati qui: senza, si leggevano le ritenute di tutte le aziende visibili.
+  const salMostrati = (sal.data ?? []).map((s) => s.id);
   const nelRegistro = useQuery({
-    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId],
-    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin,
+    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, salMostrati],
+    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin && salMostrati.length > 0,
     queryFn: async (): Promise<Set<string>> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).from("ritenute_garanzia")
-        .select("appalto_sal_id").not("appalto_sal_id", "is", null);
+        .select("appalto_sal_id").in("appalto_sal_id", salMostrati);
       if (error) throw error;
       return new Set(((data ?? []) as Array<{ appalto_sal_id: string }>).map((r) => r.appalto_sal_id));
     },
@@ -431,7 +460,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       action={puoModificare ? (
         <Button size="sm" variant="outline"
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Componi")}
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
         </Button>
       ) : undefined}
     >
@@ -560,7 +589,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
                   {puoModificare && s.stato === "bozza" && (
                     <>
-                      <Button size="sm" variant="outline" onClick={() => cambiaStato.mutate({ id: s.id, stato: "inviato" })}>
+                      <Button size="sm" variant="outline" onClick={() => setDaMandare(s)}>
                         <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Mandato al committente")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaAnnullare(s)}>
@@ -647,6 +676,21 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                   <Switch checked={form.soloQuesta} onCheckedChange={(v) => setForm({ ...form, soloQuesta: v })} />
                 </div>
               )}
+              <div role="status" className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
+                {!periodoValido ? t("Verifica i dati prima di salvare.") :
+                  anteprima.isFetching ? t("Caricamento…") :
+                  anteprima.isError ? <button type="button" className="underline" onClick={() => void anteprima.refetch()}>{t("Controllo non riuscito")} · {t("Riprova")}</button> :
+                  anteprima.data && <>
+                    <div className="flex justify-between font-semibold">
+                      <span>{t("Anteprima")} · {t("Confermate")} {anteprima.data.confermate}</span>
+                      <span>{euro(anteprima.data.importo, true)}</span>
+                    </div>
+                    {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
+                      <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
+                    </div>)}
+                    {anteprima.data.bozze > 0 && <p className="text-amber-700">{t("In bozza")} · {anteprima.data.bozze}</p>}
+                  </>}
+              </div>
               <div>
                 <Label htmlFor="s-note">{t("Note per il committente")}</Label>
                 <Textarea id="s-note" rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
@@ -655,7 +699,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setForm(null)}>{t("Annulla")}</Button>
-            <Button disabled={!form?.dal || !form?.al || componi.isPending} onClick={() => form && componi.mutate(form)}>
+            <Button disabled={!periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || componi.isPending} onClick={() => form && componi.mutate(form)}>
               {componi.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {t("Componi")}
             </Button>
@@ -707,6 +751,32 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Segnare mandato al committente ───
+          Prima bastava un clic: le righe si congelavano e non c'era modo di
+          tornare indietro. E il nome del pulsante faceva pensare a un invio,
+          che non c'è: lo stato cambia e basta. */}
+      <AlertDialog open={!!daMandare} onOpenChange={(o) => !o && setDaMandare(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Segnare il rendiconto n. {numero} come mandato al committente?", { numero: daMandare?.numero ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Lascia stare")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (daMandare) cambiaStato.mutate({ id: daMandare.id, stato: "inviato" });
+                setDaMandare(null);
+              }}
+            >
+              {t("Segna mandato")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ─── Annullare una bozza ─── */}
       <AlertDialog open={!!daAnnullare} onOpenChange={(o) => !o && setDaAnnullare(null)}>

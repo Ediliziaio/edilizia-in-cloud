@@ -1,3 +1,6 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { leggiPagine, ricostruisciStorico, type VoceStorico as RapportinoStorico } from "@/lib/manutenzione/storico";
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -41,21 +44,6 @@ interface ImpiantoCliente {
   customer?: { first_name: string | null; last_name: string | null } | null;
 }
 
-interface RapportinoStorico {
-  id: string;
-  ticket_id: string | null;
-  created_at: string;
-  stato: string | null;
-  stato_chiusura: string | null;
-  note_chiusura: string | null;
-  ore_lavoro: number | null;
-  ore_lavoro_effettive: number | null;
-  firma_tecnico_url: string | null;
-  foto_chiusura: string[] | null;
-  foto_urls: string[] | null;
-  ticket?: { subject: string; id: string } | null;
-}
-
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 const TIPO_IMPIANTO_ICONS: Record<string, React.ReactNode> = {
@@ -82,6 +70,7 @@ function getTipoIcon(tipo: string | null): React.ReactNode {
 }
 
 const STATO_CHIUSURA_CONFIG: Record<string, { label: string; className: string }> = {
+  risolto: { label: "Risolto", className: "bg-green-100 text-green-700" },
   aperto: { label: "Aperto", className: "bg-blue-100 text-blue-700" },
   in_lavorazione: { label: "In lavorazione", className: "bg-yellow-100 text-yellow-700" },
   completato: { label: "Completato", className: "bg-orange-100 text-orange-700" },
@@ -115,7 +104,7 @@ function TimelineItem({
   onFirmaOra,
 }: {
   rapportino: RapportinoStorico;
-  onFirmaOra: (ticketId: string) => void;
+  onFirmaOra?: (ticketId: string) => void;
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
@@ -158,6 +147,7 @@ function TimelineItem({
                 {rapportino.ticket?.subject ?? t("Intervento")}
               </span>
               {getStatoBadge(statoDisplay, t)}
+              {rapportino.id.startsWith("ticket-") && <Badge variant="outline">{t("Senza rapportino")}</Badge>}
               {isFirmato && (
                 <Badge className="bg-green-100 text-green-700 text-xs gap-1">
                   <CheckCircle2 className="h-3 w-3" />
@@ -180,7 +170,7 @@ function TimelineItem({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {!isFirmato && ticketId && (
+            {onFirmaOra && !isFirmato && ticketId && !rapportino.id.startsWith("ticket-") && (
               <Button
                 size="sm"
                 variant="outline"
@@ -246,117 +236,61 @@ function TimelineItem({
 
 export default function StoricoImpianto() {
   const tr = useT();
+  const { effectiveCompany, user, viewAsUserId, role } = useAuth();
+  const perm = usePermissions();
+  const modifica = perm.canEditTickets && !perm.solaLettura;
+  const azienda = effectiveCompany?.id;
+  const scope = [azienda, user?.id, viewAsUserId, role, perm.onlyAssignedWork];
   const { impiantoId } = useParams<{ impiantoId: string }>();
   const navigate = useNavigate();
 
   // ── Query impianto ────────────────────────────────────────────────────────
   const { data: impianto, isLoading: impiantoLoading, isError: impiantoError } = useQuery({
-    queryKey: ["impianto-storico-header", impiantoId],
+    queryKey: ["impianto-storico-header", impiantoId, ...scope],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("impianti_cliente")
         .select(
           "id, tipo_impianto, marca, modello, matricola, customer_id, customer:profiles!impianti_cliente_customer_id_fkey(first_name, last_name)"
         )
-        .eq("id", impiantoId!)
+        .eq("company_id", azienda!).eq("id", impiantoId!)
         .single();
       if (error) throw error;
       return data as ImpiantoCliente;
     },
-    enabled: !!impiantoId,
+    enabled: !!impiantoId && !!azienda,
   });
 
   // ── Query rapportini per impianto ─────────────────────────────────────────
   const { data: rapportini = [], isLoading: rapportiniLoading, isError: rapportiniError } = useQuery({
-    queryKey: ["storico-rapportini-impianto", impiantoId],
+    queryKey: ["storico-rapportini-impianto", impiantoId, ...scope],
     queryFn: async () => {
-      // Primary: rapportini with impianto_id
-      const { data: rapData, error: rapError } = await (supabase as any)
-        .from("rapportini_intervento")
-        .select(
-          "id, ticket_id, created_at, stato, stato_chiusura, note_chiusura, ore_lavoro, ore_lavoro_effettive, firma_tecnico_url, foto_chiusura, foto_urls"
-        )
-        .eq("impianto_id", impiantoId!)
-        .order("created_at", { ascending: false });
-      if (rapError) throw rapError;
-
-      let items: RapportinoStorico[] = (rapData ?? []) as RapportinoStorico[];
-
-      // If no rapportini found via impianto_id, try via tickets
-      if (items.length === 0) {
-        const { data: ticketData, error: ticketErr } = await supabase
-          .from("tickets")
-          .select("id, subject")
-          .eq("impianto_id", impiantoId!);
-        if (ticketErr) throw ticketErr;
-
-        if (ticketData && ticketData.length > 0) {
-          const ticketIds = ticketData.map((t) => t.id);
-          const { data: rapFromTickets, error: rapFromTicketsErr } = await (supabase as any)
-            .from("rapportini_intervento")
-            .select(
-              "id, ticket_id, created_at, stato, stato_chiusura, note_chiusura, ore_lavoro, ore_lavoro_effettive, firma_tecnico_url, foto_chiusura, foto_urls"
-            )
-            .in("ticket_id", ticketIds)
-            .order("created_at", { ascending: false });
-          if (rapFromTicketsErr) throw rapFromTicketsErr;
-
-          // Enrich with ticket subject
-          const ticketMap = Object.fromEntries(ticketData.map((t) => [t.id, t]));
-          items = ((rapFromTickets ?? []) as RapportinoStorico[]).map((r) => ({
-            ...r,
-            ticket: r.ticket_id ? ticketMap[r.ticket_id] ?? null : null,
-          }));
-        }
-
-        // Also add tickets without rapportini (virtual entries)
-        if (items.length === 0 && ticketData && ticketData.length > 0) {
-          items = ticketData.map((t) => ({
-            id: `ticket-${t.id}`,
-            ticket_id: t.id,
-            ticket: t,
-            created_at: new Date().toISOString(),
-            stato: "aperto",
-            stato_chiusura: null as null,
-            note_chiusura: null as null,
-            ore_lavoro: null as null,
-            ore_lavoro_effettive: null as null,
-            firma_tecnico_url: null as null,
-            foto_chiusura: null as null,
-            foto_urls: null as null,
-          }));
-        }
-      } else {
-        // Enrich with ticket subject via join
-        const ticketIds = [...new Set(items.map((r) => r.ticket_id).filter(Boolean))];
-        if (ticketIds.length > 0) {
-          const { data: ticketData, error: ticketEnrichErr } = await supabase
-            .from("tickets")
-            .select("id, subject")
-            .in("id", ticketIds as string[]);
-          if (ticketEnrichErr) throw ticketEnrichErr;
-          const ticketMap = Object.fromEntries((ticketData ?? []).map((t) => [t.id, t]));
-          items = items.map((r) => ({
-            ...r,
-            ticket: r.ticket_id ? (ticketMap[r.ticket_id] ?? null) : null,
-          }));
-        }
+      const campi = "id,ticket_id,created_at,stato,stato_chiusura,note_chiusura,ore_lavoro,ore_lavoro_effettive,firma_tecnico_url,foto_chiusura,foto_urls";
+      const base = () => supabase.from("rapportini_intervento").select(campi).eq("company_id",azienda!).order("id");
+      const [tickets, rapporti] = await Promise.all([
+        leggiPagine((da,a) => supabase.from("tickets").select("id,subject,status,created_at")
+          .eq("company_id",azienda!).eq("impianto_id",impiantoId!).order("id").range(da,a)),
+        leggiPagine((da,a) => base().eq("impianto_id",impiantoId!).range(da,a)),
+      ]);
+      for (let i=0;i<tickets.length;i+=100) {
+        const ids = tickets.slice(i,i+100).map(t => t.id);
+        rapporti.push(...await leggiPagine((da,a) => base().is("impianto_id",null).in("ticket_id",ids).range(da,a)));
       }
-
-      return items;
+      return ricostruisciStorico(tickets,rapporti as RapportinoStorico[]);
     },
-    enabled: !!impiantoId,
+    enabled: !!impiantoId && !!azienda,
   });
 
   // ── KPI calculation ───────────────────────────────────────────────────────
 
-  const totaleInterventi = rapportini.length;
+  const documenti = rapportini.filter(r => !r.id.startsWith("ticket-"));
+  const totaleInterventi = new Set(rapportini.map(r => r.ticket_id ?? r.id)).size;
   const oreTotali = rapportini.reduce((acc, r) => {
     return acc + (r.ore_lavoro_effettive ?? r.ore_lavoro ?? 0);
   }, 0);
   const firmati = rapportini.filter((r) => !!r.firma_tecnico_url).length;
   const percentualeFirmati =
-    totaleInterventi > 0 ? Math.round((firmati / totaleInterventi) * 100) : 0;
+    documenti.length > 0 ? Math.round((firmati / documenti.length) * 100) : 0;
 
   const ultimoIntervento =
     rapportini.length > 0
@@ -443,7 +377,7 @@ export default function StoricoImpianto() {
           </p>
         </div>
         <Button
-          onClick={handleNuovoIntervento}
+          disabled={!modifica} onClick={handleNuovoIntervento}
           size="sm"
           className="gap-2 bg-eic-navy hover:bg-[#162d4a] shrink-0"
         >
@@ -491,17 +425,17 @@ export default function StoricoImpianto() {
         />
         <KpiCard
           label={tr("% Firmati")}
-          value={totaleInterventi > 0 ? `${percentualeFirmati}%` : "—"}
-          sub={`${firmati} su ${totaleInterventi}`}
+          value={documenti.length > 0 ? `${percentualeFirmati}%` : "—"}
+          sub={`${firmati} su ${documenti.length} rapportini`}
         />
-        <KpiCard label={tr("Ultimo intervento")} value={ultimoIntervento} />
+        <KpiCard label={tr("Ultima attività")} value={ultimoIntervento} />
       </div>
 
       {/* Timeline */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-gray-800">{tr("Cronologia interventi")}</h2>
-          <span className="text-xs text-gray-400">{tr("{totaleInterventi} record", { totaleInterventi: String(totaleInterventi ?? "") })}</span>
+          <span className="text-xs text-gray-400">{tr("{totaleInterventi} record", { totaleInterventi: String(rapportini.length) })}</span>
         </div>
 
         {rapportiniError ? (
@@ -519,7 +453,7 @@ export default function StoricoImpianto() {
               </p>
               <Button
                 className="mt-4 gap-2 bg-eic-navy hover:bg-[#162d4a]"
-                onClick={handleNuovoIntervento}
+                disabled={!modifica} onClick={handleNuovoIntervento}
               >
                 <Plus className="h-4 w-4" />
                 {tr("Nuovo intervento")}
@@ -532,7 +466,7 @@ export default function StoricoImpianto() {
               <TimelineItem
                 key={r.id}
                 rapportino={r}
-                onFirmaOra={handleFirmaOra}
+                onFirmaOra={modifica ? handleFirmaOra : undefined}
               />
             ))}
           </div>

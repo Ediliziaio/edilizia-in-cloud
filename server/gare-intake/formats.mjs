@@ -1,10 +1,11 @@
 import {execFile} from '../gare-ai/runtime.mjs';
 import {promisify} from 'node:util';
-import {readFile,writeFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
+import {access,readFile,writeFile,mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { safePreviewCopy } from '../gare-templates/docx_fields.mjs';
 const exec=promisify(execFile);
 let visionBinary;
 async function compileVision() {
@@ -54,13 +55,25 @@ export async function unwrapP7m(buffer,dir,{signal}={}){
  }
  throw Error(`Estrazione P7M non riuscita: ${String(last?.message).slice(0,120)}`);
 }
-export async function convertLegacyDoc(buffer,dir,{signal}={}){
- if(!buffer.subarray(0,8).equals(Buffer.from('d0cf11e0a1b11ae1','hex')))throw Error('Il file non è un Word DOC binario riconosciuto');
- const folder=path.join(dir,randomUUID()),profile=path.join(folder,'profile');await mkdir(path.join(profile,'user'),{recursive:true});
+async function convertOfficeCopy(buffer,dir,sourceExtension,targetExtension,format,{signal}){
+ const folder=path.join(dir,randomUUID()),profile=path.join(folder,'profile');
+ await mkdir(path.join(profile,'user'),{recursive:true});
  await writeFile(path.join(profile,'user/registrymodifications.xcu'),'<?xml version="1.0"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item><item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item></oor:items>');
- const source=path.join(folder,'original.doc');await writeFile(source,buffer);
- await exec('soffice',[`-env:UserInstallation=file://${profile}`,'--headless','--norestore','--nodefault','--convert-to','docx:Office Open XML Text','--outdir',folder,source],{signal,timeout:60000,maxBuffer:200000});
- const converted=await readFile(path.join(folder,'original.docx'));
+ const source=path.join(folder,`original.${sourceExtension}`);
+ await writeFile(source,buffer);
+ await exec('soffice',[`-env:UserInstallation=${pathToFileURL(profile).href}`,'--headless','--norestore','--nodefault','--convert-to',format,'--outdir',folder,source],{signal,timeout:60000,maxBuffer:200000});
+ const converted=path.join(folder,`original.${targetExtension}`);
+ await access(converted);
+ return converted;
+}
+
+export async function renderDocxForReading(buffer,dir,options={}){
+ return convertOfficeCopy(await safePreviewCopy(buffer),dir,'docx','pdf','pdf:writer_pdf_Export',options);
+}
+
+export async function convertLegacyDoc(buffer,dir,options={}){
+ if(!buffer.subarray(0,8).equals(Buffer.from('d0cf11e0a1b11ae1','hex')))throw Error('Il file non è un Word DOC binario riconosciuto');
+ const converted=await readFile(await convertOfficeCopy(buffer,dir,'doc','docx','docx:Office Open XML Text',options));
  return{buffer:converted,ext:'.docx',warning:'Copia DOCX convertita localmente dal DOC. Controllare impaginazione, caselle e clausole con l’originale prima di utilizzare la bozza.'};
 }
 export async function normalizeSource(buffer,name,dir,options={}){

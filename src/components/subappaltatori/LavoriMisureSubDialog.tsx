@@ -1,3 +1,4 @@
+import { ConfrontoSalDitta } from "@/components/subappaltatori/ConfrontoSalDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useRef, useState } from "react";
 import { avanzamentoVociSalSub, type RigaAvanzamentoSalSub } from "../../../supabase/functions/_shared/righeLavoriSalSub";
@@ -5,7 +6,7 @@ import { puoConsultareSalSub, puoScrivereSalSub } from "@/lib/permessi/contabili
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
-import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { parseDecimalIT, parseDecimalITStrict } from "@/lib/parseDecimalIT";
 import { Button } from "@/components/ui/button";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { Input } from "@/components/ui/input";
@@ -129,6 +130,7 @@ export function LavoriMisureSubDialog({
     [riferimento, setRiferimento] = useState(""),
     [data, setData] = useState(oggi);
   const [storicoSelezionato, setStoricoSelezionato] = useState("");
+  const [riepilogoMisure,setRiepilogoMisure] = useState(false);
   const [selezionate, setSelezionate] = useState<string[]>([]),
     [dataSal, setDataSal] = useState(oggi),
     [ritenuta, setRitenuta] = useState(String(c.ritenuta_garanzia_pct ?? 0)),
@@ -392,6 +394,7 @@ export function LavoriMisureSubDialog({
       setTab("misure");
     });
   const preparaSal = () => {
+    setRiepilogoMisure(false);
     if (!risultato && (selezionate.length || noteSal)) {
       setTab("sal");
       return;
@@ -435,6 +438,10 @@ export function LavoriMisureSubDialog({
     ? quotaOneriSal(Number(c.oneri_sicurezza) || 0, Number(c.importo_contrattuale) || 0, q.data?.sal ?? [], lavoriSal)
     : 0;
   const totaleSal = Math.round((lavoriSal + oneriSal) * 100) / 100;
+  const percentualeSal=parseDecimalITStrict(ritenuta);
+  const ritenutaValida=percentualeSal>=0&&percentualeSal<=100;
+  const trattenutaSal=Math.round(totaleSal*percentualeSal)/100;
+  const selezioneValida = selezionate.length>0 && selezionate.every(id=>disponibiliSal.some(m=>m.id===id));
   const creaSal = () =>
     esegui(async () => {
       misurePerSalSub(misure, selezionate);
@@ -444,7 +451,7 @@ export function LavoriMisureSubDialog({
         p_id: richiesta.current,
         p_misure: selezionate,
         p_data: dataSal,
-        p_ritenuta: parseDecimalIT(ritenuta),
+        p_ritenuta: percentualeSal,
         p_note: noteSal.trim() || null,
       });
       setRisultato(r);
@@ -465,12 +472,12 @@ export function LavoriMisureSubDialog({
           className="flex h-[92dvh] max-h-[92dvh] max-w-6xl flex-col gap-0 overflow-hidden p-0"
           onPointerDownOutside={(e) => e.preventDefault()}
         >
-          <DialogHeader className="shrink-0 border-b p-4 pr-12">
+          <DialogHeader className="shrink-0 border-b bg-primary/5 p-4 pr-12">
             <DialogTitle>
               {tTesto("Lavori e quantità · {contratto}", { contratto: c.numero_contratto || tTesto("Subappalto") })}
             </DialogTitle>
             <DialogDescription>
-              {tTesto("Registra i lavori eseguiti, verifica le quantità e prepara il SAL.")}
+              {tab==="sal"?tTesto("Controlla le quantità del periodo e il netto prima di registrare il SAL verificato."):tTesto("Registra i lavori eseguiti, verifica le quantità e prepara il SAL.")}
             </DialogDescription>
           </DialogHeader>
           {!lettura ? (
@@ -1150,6 +1157,7 @@ export function LavoriMisureSubDialog({
                                             : tTesto("Da verificare")}
                                     </p>
                                     <div className="mt-2 flex flex-wrap gap-2">
+                                      {m.stato!=="annullata"&&<ConfrontoSalDitta contratto={c.id} misura={m.id} scrive={scrittura}/>}
                                       {m.sal_id && (
                                         <Button
                                           size="sm"
@@ -1254,9 +1262,26 @@ export function LavoriMisureSubDialog({
                   </div>
                 ) : (
                   <fieldset disabled={busy} className="space-y-4">
+                    {riepilogoMisure ? <div className="space-y-2 text-sm">
+                      <h3 className="font-semibold">{tTesto("Verifica il SAL prima di registrarlo")}</h3>
+                      <p>{tTesto("Data SAL")} · {dataSal.split("-").reverse().join("/")}</p>
+                      {noteSal && <p className="whitespace-pre-wrap break-words">{noteSal}</p>}
+                      <ul className="divide-y rounded-lg border">
+                        {disponibiliSal.filter(m=>selezionate.includes(m.id)).map(m=>{
+                          const voce=q.data?.quadri.find(b=>b.id===m.quadro_id)?.voci.find(v=>v.id===m.voce_id);
+                          return <li key={m.id} className="flex flex-wrap justify-between gap-2 p-3">
+                            <span>{voce?.descrizione || tTesto("Lavoro riconosciuto")} · {voce?quantitaSub(Number(m.quantita_riconosciuta),voce):m.quantita_riconosciuta}</span>
+                            <strong>{euroSub(Number(m.importo_riconosciuto))}</strong>
+                          </li>;
+                        })}
+                      </ul>
+                    </div> : <>
                     <p className="text-sm text-muted-foreground">
                       {tTesto("Seleziona soltanto i lavori riconosciuti da includere in questo SAL. Gli importi del periodo usano i prezzi della base lavori.")}
                     </p>
+                    <Button type="button" size="sm" variant="outline" onClick={()=>setSelezionate(selezioneValida&&selezionate.length===disponibiliSal.length?[]:disponibiliSal.map(m=>m.id))}>
+                      {selezioneValida&&selezionate.length===disponibiliSal.length?tTesto("Deseleziona tutte"):tTesto("Seleziona tutte le misure disponibili")}
+                    </Button>
                     <div className="divide-y rounded-lg border">
                       {misure
                         .filter(
@@ -1324,24 +1349,16 @@ export function LavoriMisureSubDialog({
                         onChange={(e) => setNoteSal(e.target.value)}
                       />
                     </label>
-                    <p className="font-semibold">{tTesto("Lordo del periodo: {totaleSal}", { totaleSal: euroSub(totaleSal) })}</p>
-                    {oneriSal > 0 && (
-                      <p className="text-xs text-muted-foreground">{tTesto("Lavori {lavoriSal} + oneri della sicurezza {oneriSal} (in proporzione ai lavori; l'ultimo SAL prende il residuo)", { lavoriSal: euroSub(lavoriSal), oneriSal: euroSub(oneriSal) })}</p>
-                    )}
-                    <p className="text-sm">{tTesto("Ritenuta: {valore} · Netto SAL: {valore2}", { valore: euroSub(
-                        Math.round(
-                          totaleSal * (parseDecimalIT(ritenuta) || 0),
-                        ) / 100,
-                      ), valore2: euroSub(
-                        totaleSal -
-                          Math.round(
-                            totaleSal * (parseDecimalIT(ritenuta) || 0),
-                          ) /
-                            100,
-                      ) })}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {tTesto("La numerazione viene assegnata dal server. Il SAL è registrato come verificato sulle misure riconosciute. Non genera fattura, scadenza o pagamento; la ritenuta segue i controlli fiscali esistenti.")}
-                    </p>
+                    </>}
+                    {selezionate.length>0 && !selezioneValida && <p role="alert">{tTesto("Le misure sono cambiate. Ricontrolla la selezione.")}</p>}
+                    <div className="space-y-2 rounded-xl border bg-muted/30 p-4 text-sm tabular-nums">
+                      <div className="flex flex-wrap justify-between gap-2"><span>{tTesto("Lavori selezionati")} · {selezionate.length}</span><strong>{euroSub(lavoriSal)}</strong></div>
+                      {oneriSal>0&&<div className="flex flex-wrap justify-between gap-2"><span>{tTesto("Oneri della sicurezza")}</span><strong>{euroSub(oneriSal)}</strong></div>}
+                      <div className="flex flex-wrap justify-between gap-2"><span>{tTesto("Lordo del periodo")}</span><strong>{euroSub(totaleSal)}</strong></div>
+                      {ritenutaValida?<><div className="flex flex-wrap justify-between gap-2"><span>{tTesto("Ritenuta di garanzia")}</span><strong>− {euroSub(trattenutaSal)}</strong></div>
+                      <div className="flex flex-wrap justify-between gap-2 border-t pt-2 font-semibold text-primary"><span>{tTesto("Netto prima degli acconti")}</span><span>{euroSub(totaleSal-trattenutaSal)}</span></div></>:<p role="alert" className="text-destructive">{tTesto("Indica una ritenuta da 0 a 100.")}</p>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{tTesto("La registrazione assegna il numero e approva le quantità selezionate. Fattura e pagamento restano separati.")}</p>
                   </fieldset>
                 )}
               </div>
@@ -1367,13 +1384,14 @@ export function LavoriMisureSubDialog({
                         <span className="text-muted-foreground">{tTesto("{n} selezionate · Lordo", { n: selezionate.length })}{" "}</span>
                         <strong>{euroSub(totaleSal)}</strong>
                       </span>
+                      {riepilogoMisure && <Button variant="outline" disabled={busy} onClick={()=>setRiepilogoMisure(false)}>{tTesto("Modifica selezione")}</Button>}
                       <Button
                         disabled={
-                          busy || !scrittura || !(totaleSal > 0) || !dataSal
+                          busy || !scrittura || !selezioneValida || !(totaleSal > 0) || !dataSal || dataSal>oggi() || !ritenutaValida
                         }
-                        onClick={() => void creaSal()}
+                        onClick={() => riepilogoMisure ? void creaSal() : setRiepilogoMisure(true)}
                       >
-                        {busy ? tTesto("Registrazione…") : tTesto("Registra SAL verificato")}
+                        {busy ? tTesto("Registrazione…") : riepilogoMisure ? tTesto("Registra SAL verificato") : tTesto("Rivedi SAL")}
                       </Button>
                     </div>
                   )}

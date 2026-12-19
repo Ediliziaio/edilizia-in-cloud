@@ -363,20 +363,18 @@ function SPConfrontoView({ anno }: { anno: number }) {
   const dataMap = new Map<number, SPResult | null>();
   for (const r of q.data) dataMap.set(r.anno, r.data);
 
-  const tutteVuote = q.data.every((r) => r.data === null);
-  if (tutteVuote) {
-    return (
-      <EmptyState
-        title={t("Nessun dato di confronto")}
-        description={t("Non ho stato patrimoniale per gli anni {anni}.", { anni: anni.join(", ") })}
-      />
-    );
-  }
+  const mancanti = q.data.filter(r => !r.data).map(r => r.anno);
 
   return (
     <Card className="rounded-2xl">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">{t("Confronto Stato Patrimoniale · {da} → {a}", { da: anni[0], a: anni[2] })}</CardTitle>
+        {mancanti.length > 0 && (
+          <div role="alert" className="flex items-center gap-3 text-sm text-amber-800">
+            {t("Dati non disponibili per {anniIndisponibili}.", { anniIndisponibili: mancanti.join(", ") })}
+            <button type="button" className="underline" disabled={q.isFetching} onClick={() => void q.refetch()}>{t("Riprova")}</button>
+          </div>
+        )}
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto rounded-xl border">
@@ -503,3 +501,4 @@ function RigaConfrontoRow({
   );
 }
 
+export default TabStatoPatrimoniale;

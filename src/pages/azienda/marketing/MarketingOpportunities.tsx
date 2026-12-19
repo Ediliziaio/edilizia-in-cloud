@@ -1,3 +1,5 @@
+import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
+import { STATUS_OPTIONS } from "@/types/opportunities";
 import { enrichCommercialOpportunities } from "@/lib/commercial/api";
 import { useCommercialCapabilities } from '@/hooks/useCommercialAccess';
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -35,7 +37,7 @@ import { exportToCSV } from "@/lib/csvExport";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 import {
   filterAndSortOpportunities,
-  filtriPerServer,
+  filtriPerServer, cambiaStatoFiltro, statiPreferiti,
   normalizeOpportunityUrlState,
   resolveOpportunityPipelineId,
   sanitizeOpportunitySearchTerm,
@@ -144,8 +146,9 @@ function MarketingOpportunitiesContent() {
     [pipelines, urlFilters.selectedPipelineId]
   );
   const commercialAccess = useCommercialCapabilities(companyId, 'pipeline', selectedPipelineId ? [selectedPipelineId] : []);
-  const canEditOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
-  const canCreateOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
+  const scrittura = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
+  const canEditOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
+  const canCreateOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
   const canExportClients = permissions.canExportClients && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
   const setSelectedPipelineId = useCallback((v: string | null) => {
     setURLParam("selectedPipelineId", v || "");
@@ -169,6 +172,7 @@ function MarketingOpportunitiesContent() {
 
   // Sprint 2: seed filters from drill-down URL params (status, assigned_to, source)
   const [searchParamsRaw, setSearchParamsRaw] = useSearchParams();
+  const preferenza = companyId && user?.id && !viewAsUserId ? `opp-stati:${companyId}:${user.id}` : null;
   const initialDrillRef = useRef<OpportunityFilters | null>(null);
   if (initialDrillRef.current === null) {
     const seeded: OpportunityFilters = { ...EMPTY_FILTERS };
@@ -177,12 +181,24 @@ function MarketingOpportunitiesContent() {
     const qpStatus = qpStatusRaw && VALID_STATUSES.has(qpStatusRaw) ? qpStatusRaw : null;
     const qpAssigned = searchParamsRaw.get("assigned_to");
     const qpSource = searchParamsRaw.get("source");
-    if (qpStatus) seeded.statuses = [qpStatus];
+    seeded.statuses = qpStatus ? [qpStatus] : statiPreferiti(preferenza);
     if (qpAssigned) seeded.assignedTo = qpAssigned;
     if (qpSource) seeded.source = qpSource;
     initialDrillRef.current = seeded;
   }
-  const [filters, setFilters] = useState<OpportunityFilters>(initialDrillRef.current);
+  const [filters, setFiltersState] = useState<OpportunityFilters>(initialDrillRef.current);
+  const [previousKey, setPreviousKey] = useState(preferenza);
+  if (previousKey !== preferenza) {
+    setPreviousKey(preferenza);
+    setFiltersState({ ...EMPTY_FILTERS, statuses: statiPreferiti(preferenza) });
+  }
+  const setFilters = (next: OpportunityFilters) => {
+    const normalized = STATUS_OPTIONS.every(o => next.statuses.includes(o.value)) ? { ...next, statuses: [] } : next;
+    setFiltersState(normalized);
+    if (preferenza) {
+      try { localStorage.setItem(preferenza, JSON.stringify(normalized.statuses)); } catch { /* Sessione privata */ }
+    }
+  };
 
   // Deep-link dalla scheda contatto: ?apri=<oppId> apre il dettaglio,
   // ?nuova_contatto=<contactId> apre la creazione col contatto gia' scelto.
@@ -324,11 +340,12 @@ function MarketingOpportunitiesContent() {
   // Fase scelta nelle schede in alto della lista su mobile (filtra sul database).
   const [mobileStageId, setMobileStageId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [pipelinePrecedente, setPipelinePrecedente] = useState(selectedPipelineId);
+  if (pipelinePrecedente !== selectedPipelineId) {
+    setPipelinePrecedente(selectedPipelineId);
     setActiveListId(null);
     setMobileStageId(null);
-    clearSelection();
-  }, [clearSelection, selectedPipelineId]);
+  }
 
   useEffect(() => {
     if (urlFilters.viewMode !== normalizedUrlState.viewMode) setURLParam("viewMode", normalizedUrlState.viewMode);
@@ -348,9 +365,11 @@ function MarketingOpportunitiesContent() {
     }
   }, [loadingPipelines, selectedPipelineId, setURLParam, urlFilters.selectedPipelineId]);
 
-  useEffect(() => {
+  const [ultimaRicercaUrl, setUltimaRicercaUrl] = useState(normalizedUrlState.searchInput);
+  if (ultimaRicercaUrl !== normalizedUrlState.searchInput) {
+    setUltimaRicercaUrl(normalizedUrlState.searchInput);
     setSearchInput(normalizedUrlState.searchInput);
-  }, [normalizedUrlState.searchInput]);
+  }
 
   useEffect(() => {
     if (safeSearchQuery !== normalizedUrlState.searchInput) {
@@ -406,6 +425,22 @@ function MarketingOpportunitiesContent() {
     enabled: viewMode === "list",
   });
 
+  // I contatori ignorano soltanto la selezione degli stati. A parità di filtri
+  // React Query riutilizza la stessa richiesta della bacheca.
+  const senzaStati = { ...filtriServer };
+  delete senzaStati.stati;
+  const { data: conteggi } = useOpportunitySummary(selectedPipelineId, senzaStati);
+  const totaleStati = filtroStrip === "stallo" ? conteggi?.in_stallo
+    : filtroStrip === "azioni_scadute" ? conteggi?.azioni_scadute : conteggi?.totale;
+  const contatori = conteggi && filtroStrip
+    ? { ...conteggi, totale: totaleStati ?? 0, aperte: totaleStati ?? 0, vinte: 0, perse: 0, abbandonate: 0 }
+    : conteggi;
+  const chiaveSelezione = JSON.stringify([chiaveIdsColonne, mobileStageId]);
+  const [ultimaSelezione, setUltimaSelezione] = useState(chiaveSelezione);
+  if (ultimaSelezione !== chiaveSelezione) {
+    setUltimaSelezione(chiaveSelezione);
+    clearSelection();
+  }
   const totaleFiltrate = riepilogo?.totale ?? 0;
   // Nella lista su mobile, con una fase scelta in alto, «tutte» sono quelle
   // della fase.
@@ -421,8 +456,8 @@ function MarketingOpportunitiesContent() {
 
   // Fetch dedicato per il deep-link ?apri=: l'opportunità potrebbe non stare
   // nelle pagine già caricate della lista paginata, quindi niente find sull'array.
-  const { data: oppDaAprire } = useQuery({
-    queryKey: queryKeys.opportunities.deepLink(companyId, apriOppId),
+  const { data: oppDaAprire, isError: erroreLink, isSuccess: linkLetto, refetch: riprovaLink } = useQuery({
+    queryKey: [...queryKeys.opportunities.deepLink(companyId, apriOppId), user?.id, role, viewAsUserId],
     enabled: !!apriOppId && !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -517,9 +552,16 @@ function MarketingOpportunitiesContent() {
       from += pageSize;
     }
 
+    if (filtroStrip || faseLista) {
+      const ids = new Set<string>();
+      for (const id of new Set<string>(allRows.map(row => row.pipeline_id).filter(Boolean))) {
+        for (const item of await idsOpportunita(id, filtriServer, tuttePipeline ? null : faseLista)) ids.add(item);
+      }
+      allRows = allRows.filter(row => ids.has(row.id));
+    }
     const authorized=await enrichCommercialOpportunities(allRows,companyId);
     return applyOpportunityFiltersAndSort(authorized.filter(row=>row.commercial_access?.export!==false));
-  }, [companyId, selectedPipelineId, permissions.onlyAssigned, currentUserId, applyOpportunityFiltersAndSort]);
+  }, [companyId, selectedPipelineId, permissions.onlyAssigned, currentUserId, applyOpportunityFiltersAndSort, filtroStrip, faseLista, filtriServer]);
 
   const handleExportOpportunities = useCallback(async (scelta: SceltaDialog) => {
     if (!canExportClients || !companyId) return;
@@ -543,13 +585,14 @@ function MarketingOpportunitiesContent() {
       const venditori = Object.fromEntries(staff.map((s: any) => [s.id, s.name]));
 
       // Campi personalizzati, a blocchi per i limiti di IN().
-      const { data: cfDefs } = await supabase
+      const { data: cfDefs, error: erroreCampi } = await supabase
         .from("marketing_custom_fields")
         .select("id, name")
         .eq("company_id", companyId!)
         .eq("object_type", "opportunity")
         .is("deleted_at", null)
         .order("position");
+      if (erroreCampi) throw erroreCampi;
       const campi = (cfDefs ?? []) as Array<{ id: string; name: string }>;
       const valoriCampi: Record<string, Record<string, string>> = {};
       if (campi.length > 0) {
@@ -646,9 +689,24 @@ function MarketingOpportunitiesContent() {
     }
   }, [canExportClients, fetchAllOpportunitiesForExport, selectedPipelineId, selectedPipeline, safeSearchQuery, filters, onlyMine, stages, staff, permissions.onlyAssigned, companyId, motiviPerdita, pipelines]);
 
+  const azzera = () => {
+    setFilters(EMPTY_FILTERS);
+    setOnlyMine(false);
+    setFiltroStrip(null);
+    setActiveListId(null);
+    setMobileStageId(null);
+    setSearchInput("");
+  };
+  const cambiaStati = (key: string) => {
+    setActiveListId(null);
+    setFilters({ ...filters, statuses: cambiaStatoFiltro(filters.statuses, key) });
+  };
   const activeFilterCount = countActiveFilters(filters);
   // Mobile: il numero sul bottone dei filtri (Miei, Da fare/In stallo, filtri avanzati o elenco).
   const filtriMobileAttivi = (onlyMine ? 1 : 0) + (filtroStrip ? 1 : 0) + activeFilterCount;
+  // Solo lo stato scelto: da computer basta la striscia, la riga delle etichette sparisce.
+  const soloStato = !onlyMine && !filtroStrip && !searchInput && !faseLista
+    && activeFilterCount === countActiveFilters({ ...EMPTY_FILTERS, statuses: filters.statuses });
   const ordineAttuale = `${sortField}:${sortDir}`;
 
   const contestoImportOpp = companyId && selectedPipelineId && stages.length > 0
@@ -786,7 +844,7 @@ function MarketingOpportunitiesContent() {
           {/* Il totale viene dal database: tutte le opportunità che passano i
               filtri, non solo quelle caricate nelle colonne. */}
           <Badge className="hidden h-6 shrink-0 gap-1 bg-orange-100 md:inline-flex px-2 text-xs tabular-nums text-orange-700 hover:bg-orange-100">
-            {riepilogo ? formatCount(totaleFiltrate) : <Loader2 className="h-3 w-3 animate-spin" />}
+            {riepilogo && totaleStati != null ? t("{n} di {totale}", { n: formatCount(totaleFiltrate), totale: formatCount(totaleStati) }) : <Loader2 className="h-3 w-3 animate-spin" />}
             {/* Tablet e fino a 1280: solo il numero, così la testata sta su una
                 riga (a 1024 con le etichette andava a capo). */}
             <span className="hidden xl:inline">{t("opportunità")}</span>
@@ -868,17 +926,31 @@ function MarketingOpportunitiesContent() {
           </DropdownMenu>
         </div>
       </div>
-      {/* KPI pipeline. Su mobile in vista Kanban li nascondiamo: le colonne mostrano
-          già i totali per fase e così la pipeline resta la vista principale (più
-          spazio verticale). In vista lista restano visibili. I numeri vengono
-          dal database e contano tutte le opportunità, non solo quelle caricate. */}
-      {/* Mobile no: nove riquadri di numeri prima della lista. Le fasi hanno il
-          loro numero nelle pillole, «Da fare» e «In stallo» stanno nel pannello dei filtri. */}
-      {!isMobile && (
-        <div className="shrink-0">
-          <OpportunityStatsStrip riepilogo={riepilogo} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip} />
+      <div className="shrink-0 space-y-1">
+        <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
+          stati={filters.statuses} onStato={cambiaStati} />
+        <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs">
+          {riepilogo && totaleStati != null && <span className="md:hidden">{t("{n} di {totale}", { n: formatCount(totaleFiltrate), totale: formatCount(totaleStati) })}</span>}
+          {STATUS_OPTIONS.filter(o => filters.statuses.includes(o.value)).map(o => (
+            // Da computer lo stato scelto è già acceso nella striscia qui sopra.
+            <button type="button" className="rounded-full bg-primary/10 px-2 py-1 text-primary md:hidden" key={o.value}
+              onClick={() => cambiaStati(o.value)}>{t(o.label)} ×</button>
+          ))}
+          {(["assignedTo", "callCenterId", "followerId", "source", "dateFrom", "dateTo", "valueMin", "valueMax"] as const).map(key => {
+            if (!filters[key]) return null;
+            const label = { assignedTo: "Venditore", callCenterId: "Call center", followerId: "Follower", source: "Fonte", dateFrom: "Dal", dateTo: "Al", valueMin: "Min €", valueMax: "Max €" }[key];
+            const value = staff.find((person: { id: string }) => person.id === filters[key])?.name ?? filters[key];
+            return <button type="button" className="rounded-full bg-muted px-2 py-1" key={key}
+              onClick={() => { setActiveListId(null); setFilters({ ...filters, [key]: "" }); }}>{t(label)} {value} ×</button>;
+          })}
+          {filters.tags.map(tag => <button key={tag} type="button" onClick={() => {
+            setActiveListId(null); setFilters({ ...filters, tags: filters.tags.filter(x => x !== tag) });
+          }}>{tag} ×</button>)}
+          {onlyMine && <button type="button" onClick={() => setOnlyMine(false)}>{t("Miei")} ×</button>}
+          {filtroStrip && <button type="button" onClick={() => setFiltroStrip(null)}>{t(filtroStrip === "stallo" ? "In stallo" : "Da fare")} ×</button>}
+          {(filtriMobileAttivi > 0 || searchInput || faseLista) && <button type="button" className={cn("text-primary underline", soloStato && "md:hidden")} onClick={azzera}>{t("Azzera filtri")}</button>}
         </div>
-      )}
+      </div>
       {riepilogoError && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <div className="flex items-center gap-2">
@@ -908,7 +980,7 @@ function MarketingOpportunitiesContent() {
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
         attivi={filtriMobileAttivi}
-        onAzzera={() => { setOnlyMine(false); setFiltroStrip(null); setActiveListId(null); setFilters(EMPTY_FILTERS); }}
+        onAzzera={azzera}
         risultati={riepilogo ? totaleFiltrate : undefined}
       >
         <PilloleFiltro
@@ -1134,6 +1206,11 @@ function MarketingOpportunitiesContent() {
         </div>
       </div>
 
+      <AgendaRichiami apri={setApriOppId}/>
+      {apriOppId && (erroreLink || (linkLetto && !oppDaAprire)) && <div role="alert" className="p-3 text-sm">
+        {erroreLink ? t("Impossibile aprire l’opportunità.") : t("Opportunità non trovata o non accessibile.")}
+        <Button variant="outline" onClick={() => void riprovaLink()}>{t("Riprova")}</Button>
+      </div>}
       {stages.length === 0 ? (
         <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground gap-2">
           <p className="text-sm">{t("Questa pipeline non ha fasi configurate.")}</p>
@@ -1173,7 +1250,11 @@ function MarketingOpportunitiesContent() {
           )}
           {viewMode === "list" ? (
             <div className="flex-1 min-h-0 overflow-y-auto">
-            <OpportunityListView
+            {lista.isError && <div role="alert" className="p-3 text-sm">
+              {t("Non è stato possibile caricare tutte le opportunità.")}
+              <Button variant="outline" onClick={() => void (lista.isFetchNextPageError ? lista.fetchNextPage() : lista.refetch())}>{t("Riprova")}</Button>
+            </div>}
+            {(!lista.isError || !!lista.opportunita.length) && <OpportunityListView
               stages={stages}
               opportunities={lista.opportunita}
               riepilogo={riepilogo}
@@ -1187,8 +1268,8 @@ function MarketingOpportunitiesContent() {
               onSelect={handleSelect}
               onSelectMany={handleSelectMany}
               onSelectStage={selezionaFase}
-              canEdit={permissions.canEditMarketingOpportunities}
-            />
+              canEdit={scrittura}
+            />}
             </div>
           ) : (
             <div className="flex-1 min-h-0">
@@ -1203,7 +1284,7 @@ function MarketingOpportunitiesContent() {
                 selectedIds={selectedIds}
                 onSelect={handleSelect}
                 onSelectStage={selezionaFase}
-                canEdit={permissions.canEditMarketingOpportunities}
+                canEdit={scrittura}
                 onQuickAdd={canCreateOpportunities?(stageId) => { setQuickAddStageId(stageId); setDialogOpen(true); }:undefined}
               />
             </div>
@@ -1220,15 +1301,15 @@ function MarketingOpportunitiesContent() {
             open
             onOpenChange={(o) => { if (!o) setApriOppId(null); }}
             stages={stages}
-            canEdit={permissions.canEditMarketingOpportunities}
+            canEdit={scrittura}
           />
         )}
         </>
       )}
 
-      <OpportunityFiltersSheet open={filtersOpen} onOpenChange={setFiltersOpen} filters={filters} onApply={(f) => { setFilters(f); setActiveListId(null); }} staff={staff} availableTags={availableTags} />
+      {filtersOpen && <OpportunityFiltersSheet open onOpenChange={setFiltersOpen} filters={filters} onApply={(f) => { setFilters(f); setActiveListId(null); }} staff={staff} availableTags={availableTags} />}
 
-      <BulkEditSheet open={bulkEditOpen} onOpenChange={setBulkEditOpen} selectedIds={[...selectedIds]} stages={stages} onDone={clearSelection} canEdit={permissions.canEditMarketingOpportunities} />
+      <BulkEditSheet open={bulkEditOpen} onOpenChange={setBulkEditOpen} selectedIds={[...selectedIds]} stages={stages} onDone={clearSelection} canEdit={scrittura} />
 
       <CardCustomizeSheet
         open={cardCustomizeOpen}

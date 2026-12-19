@@ -1,0 +1,10 @@
+/** Add only synthetic phases for the local daily brief; never overwrite existing work. */
+import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
+import {loadNativeRuntime,assertNativeIsolation,nativeSession,nativeRequest,nativeToken} from '../../dev/operations-os360-local/native-runtime.mjs';
+const v=loadNativeRuntime();assertNativeIsolation(v);assert.equal(v.companyId,'d2000000-0000-4000-a000-000000000002');
+const s=await nativeSession(v,'admin');const headers={Authorization:'Bearer '+s.access_token,'x-azienda-scheda':v.companyId,'Content-Type':'application/json',Prefer:'return=representation'};
+const rows=[{id:'d2000000-0000-4000-b000-000000011101',order_id:'d2000000-0000-4000-a000-000000000020',name:'Verificare il supporto e preparare le superfici',status:'in_corso'},{id:'d2000000-0000-4000-b000-000000011102',order_id:'d2000000-0000-4000-b000-000000008020',name:'Predisporre protezioni e accessi al cantiere',status:'da_iniziare'}];const report=[];
+for(const row of rows){const current=await nativeRequest(v,v.ports.rest,'/order_work_phases?select=id,order_id&company_id=eq.'+v.companyId+'&id=eq.'+row.id,'GET',undefined,headers);assert.equal(current.status,200);const found=JSON.parse(current.body);if(found.length){assert.equal(found[0].order_id,row.order_id);report.push({id:row.id,existing:true});continue;}
+ const r=await nativeRequest(v,v.ports.rest,'/order_work_phases','POST',{...row,company_id:v.companyId,start_date:'2026-12-04',end_date:'2026-12-04',position:0,percentuale:0,notes:'Lavorazione dimostrativa locale: verificare condizioni e indicazioni prima di iniziare. Non è un incarico reale.'},{...headers,Authorization:'Bearer '+nativeToken(v,'service_role')});assert.equal(r.status,201,r.body.toString());report.push({id:row.id,created:true});}
+writeFileSync('work/operations-os360/native/brief-preview.json',JSON.stringify({syntheticOnly:true,publication:false,rows:report},null,2));console.log(JSON.stringify({syntheticOnly:true,phases:report.length,publication:false}));

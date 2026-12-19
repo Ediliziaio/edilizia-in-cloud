@@ -2,7 +2,7 @@ import type { SrEditorialContent } from "./fullSerramentiFactory";
 
 export const porteIngressoContent: SrEditorialContent = {
   id: "porte-ingresso", cover: "/module-art/serramenti-porte-ingresso-cover.jpg",
-  hero: "Il tuo ingresso.\nUna scelta da conoscere.", subtitle: "Porta, serratura, rivestimenti e posa: una proposta definita nei dettagli che contano.", eyebrow: "PORTE D'INGRESSO",
+  hero: "La nuova porta\nd’ingresso", subtitle: "Porta, serratura, rivestimenti e posa: una proposta definita nei dettagli che contano.", eyebrow: "PORTE D'INGRESSO",
   needs: [
     ["Scegliere con informazioni concrete", "Definire le esigenze dell'ingresso e confrontarle con le caratteristiche documentate della porta proposta."],
     ["Curare accesso e utilizzo", "Verificare verso di apertura, ingombri, passaggio e soglia in relazione all'ambiente reale."],
@@ -37,7 +37,7 @@ export const porteIngressoContent: SrEditorialContent = {
     ["Quali controlli facciamo alla consegna?", "Corrispondenza della porta, aperture, chiusure, comandi, finiture e dotazione delle chiavi. Le eventuali regolazioni residue vengono annotate."],
   ],
   blocks: {
-    comeFunziona: { title: "La porta è un insieme di *scelte precise*.", intro: "Confrontare il solo pannello non basta: la proposta identifica la configurazione completa dell'ingresso.", items: [
+    comeFunziona: { title: "La porta è un insieme di *scelte precise*.", intro: "La porta si sceglie anche in base a ciò che c’è intorno. Il vano, la soglia e il verso di apertura incidono sul passaggio utile e sui raccordi con i pavimenti.", items: [
       ["Anta e telaio", "Modello, misure, struttura e senso di apertura sono definiti in relazione al vano rilevato."],
       ["Serratura e accessori", "Cilindro, maniglie, chiavi e dispositivi previsti devono essere riconoscibili nelle specifiche."],
       ["Rivestimenti", "Finitura interna ed esterna, campioni ed esposizione si valutano per il modello proposto."],

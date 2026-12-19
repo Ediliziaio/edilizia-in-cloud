@@ -555,7 +555,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
           fail(400, "Azienda non valida");
         }
-        if (["enqueue", "list_queue", "cancel_queue"].includes(action)) {
+        if (["schedule_chat", "enqueue", "list_queue", "cancel_queue"].includes(action)) {
           await deps.authorize(admin, userId, companyId, [
             "can_edit_marketing_automations",
             "can_edit_automazioni",
@@ -592,6 +592,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             windowStart: body.window_start,
             windowEnd: body.window_end,
             timezone: body.timezone,
+            ...(action === "schedule_chat" ? {scheduled: {at: body.at, chat: body.chat_id}} : {}),
           });
           return reply({ ok: true, job }, 202);
         }
@@ -599,7 +600,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           ? ["can_edit_settings_integrations"]
           : ["send_text", "send_media"].includes(action)
           ? sendPermissions
-          : ["messages", "media", "inbox", "threads", "thread_messages"]
+          : ["messages", "media", "inbox", "threads", "thread_messages", "update_chat"]
               .includes(action)
           ? conversationPermissions
           : ["connect", "disconnect", "refresh", "qr"].includes(action)
@@ -644,6 +645,43 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             max_sessions: access.max_sessions ?? 1,
             sessions,
           });
+        }
+        if (action === "update_chat") {
+          if (!allowed || !validUuid(body.session_id) || typeof body.chat_id !== "string" ||
+              body.chat_id.length > 255) fail(400,"Conversazione non valida.");
+          const visible = await result<any[]>(admin.rpc("commercial_openwa_history", {
+            p_company:companyId,p_actor:userId,p_session:body.session_id,p_chat:body.chat_id,
+            p_contact:null,p_before:null,p_before_id:null,p_limit:1,
+          }));
+          if (!visible?.length) fail(403,"Conversazione non disponibile.");
+          const key = {company_id:companyId,session_id:body.session_id,chat_id:body.chat_id};
+          if (body.field==="pinned" || body.field==="archived") {
+            if (typeof body.value!=="boolean") fail(400,"Preferenza non valida.");
+            if (body.field==="archived" && body.value && body.last_id!==visible[0].id)
+              fail(409,"Nuovo messaggio. Ricarica prima di archiviare.");
+            await result(admin.from("company_openwa_marks").upsert({...key,actor_id:userId,
+              [body.field]: body.field==="pinned"?body.value:body.value?visible[0].id:null
+            },{onConflict:"company_id,session_id,chat_id,actor_id",defaultToNull:false}));
+          } else {
+            await deps.authorize(admin,userId,companyId,sendPermissions);
+            if(body.field==="paused"){
+              if(typeof body.value!=="boolean") fail(400,"Stato non valido.");
+              const session=await result<any>(admin.from("company_openwa_sessions").select("purpose")
+                .eq("company_id",companyId).eq("id",body.session_id).maybeSingle());
+              if(session?.purpose!=="operativo") fail(400,"Numero non operativo.");
+            } else if(body.field==="assignee"){
+              if(body.value!==null){
+                if(!validUuid(body.value)) fail(400,"Collaboratore non valido.");
+                const staff=await result<any>(admin.from("profiles").select("id")
+                  .eq("company_id",companyId).eq("id",body.value).maybeSingle());
+                if(!staff) fail(400,"Collaboratore non disponibile.");
+                await deps.authorize(admin,body.value,companyId,conversationPermissions);
+              }
+            } else fail(400,"Modifica non valida.");
+            await result(admin.from("company_openwa_team").upsert({...key,[body.field]:body.value},
+              {onConflict:"company_id,session_id,chat_id",defaultToNull:false}));
+          }
+          return reply({ok:true});
         }
         // Historical messages remain available with conversation permission after
         // disabling the integration; all session operations and sends are denied.
@@ -696,6 +734,21 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
                 },
             ),
           );
+          if(action==="threads" && body.workspace===true && entries.length){
+            const chats=entries.map(e=>e.chat_id);
+            const [team,marks]=await Promise.all([
+              result<any[]>(admin.from("company_openwa_team").select("session_id,chat_id,assignee,paused")
+                .eq("company_id",companyId).in("chat_id",chats)),
+              result<any[]>(admin.from("company_openwa_marks").select("session_id,chat_id,pinned,archived")
+                .eq("company_id",companyId).eq("actor_id",userId).in("chat_id",chats)),
+            ]);
+            for(const row of entries){
+              const match=(r:any)=>r.session_id===row.session_id && r.chat_id===row.chat_id;
+              const shared=team.find(match), own=marks.find(match);
+              row.workspace={assignee:shared?.assignee??null,paused:!!shared?.paused,
+                pinned:!!own?.pinned,archived:own?.archived??null};
+            }
+          }
           // The actor-bound SQL filters before DISTINCT/LIMIT, so every row
           // and the cursor refer to the same visible page.
           const last = entries?.at(-1);
@@ -972,7 +1025,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         );
         if (
           existingHook?.id &&
-          !["message.ack", "message.failed"].every((e) =>
+          !["message.sent", "message.ack", "message.failed"].every((e) =>
             existingHook.events?.includes(e)
           )
         ) {
@@ -986,6 +1039,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               body: JSON.stringify({
                 events: [
                   "message.received",
+                  "message.sent",
                   "session.status",
                   "message.ack",
                   "message.failed",
@@ -1005,6 +1059,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
                 secret: hook.secret,
                 events: [
                   "message.received",
+                  "message.sent",
                   "session.status",
                   "message.ack",
                   "message.failed",
@@ -1241,6 +1296,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           "image/png": "png",
           "image/webp": "webp",
           "application/pdf": "pdf",
+          "audio/wav": "wav",
         };
         mediaType = String(body.media_type ?? "");
         if (!allowed[mediaType] || typeof body.media_base64 !== "string") {
@@ -1263,7 +1319,17 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         }
         // Manual sends must enforce the same byte-level contract as queued
         // attachments before persisting a file or invoking the provider.
-        validateQueueMedia(bytes, mediaType);
+        if (mediaType === "audio/wav") {
+          const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+          if (bytes.length<=44 || bytes.length>3840044 || bytes.length%2 ||
+              v.getUint32(0)!==0x52494646 || v.getUint32(4,true)!==bytes.length-8 ||
+              v.getUint32(8)!==0x57415645 || v.getUint32(12)!==0x666d7420 ||
+              v.getUint32(16,true)!==16 || v.getUint16(20,true)!==1 ||
+              v.getUint16(22,true)!==1 || v.getUint32(24,true)!==16000 ||
+              v.getUint32(28,true)!==32000 || v.getUint16(32,true)!==2 ||
+              v.getUint16(34,true)!==16 || v.getUint32(36)!==0x64617461 ||
+              v.getUint32(40,true)!==bytes.length-44) fail(400,"Audio non valido.");
+        } else validateQueueMedia(bytes, mediaType);
         mediaPath = `${companyId}/${session.id}/outbound-${body.request_id}.${
           allowed[mediaType]
         }`;
@@ -1305,7 +1371,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         fail(403, "Canale sospeso o disabilitato.");
       }
       const sendPath = mediaPath
-        ? (mediaType === "application/pdf"
+        ? (mediaType === "application/pdf" || mediaType === "audio/wav"
           ? OWA_PATHS.sendDocument(session.provider_session_id)
           : OWA_PATHS.sendImage(session.provider_session_id))
         : OWA_PATHS.sendText(session.provider_session_id);
@@ -1355,7 +1421,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               chatId,
               url: mediaUrl,
               caption: text || undefined,
-              filename: mediaType === "application/pdf"
+              filename: mediaType === "audio/wav" ? "vocale.wav" : mediaType === "application/pdf"
                 ? "documento.pdf"
                 : undefined,
             }

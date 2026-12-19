@@ -1,3 +1,5 @@
+import { SuggerimentoDocumento } from "@/components/subappaltatori/SuggerimentoDocumento";
+import { ScambiDitta } from "@/components/subappaltatori/ScambiDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Documenti subappaltatore — caricamento e gestione documenti propri.
@@ -9,7 +11,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  */
 import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { format, parseISO, differenceInDays } from "date-fns";
+import { format, parseISO, differenceInCalendarDays } from "date-fns";
 import {
   FileText, Upload, AlertTriangle, CheckCircle,
   Clock, Loader2, Trash2, Download, X, RefreshCcw,
@@ -22,7 +24,7 @@ import { ACCEPT_DOCUMENTO_PERSONALE, preparaFilePersonale } from "@/lib/document
 import { senzaRete } from "@/lib/campo/timbra";
 import { toast } from "sonner";
 import { PosDellaDitta } from "./PosDellaDitta";
-import { statoDocumentiDitta } from "@/lib/campo/documentiDitta";
+import { inviaDocumentoDitta, statoDocumentiDitta } from "@/lib/campo/documentiDitta";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TIPI_DOCUMENTO = [
@@ -90,7 +92,7 @@ export default function SubDocumenti() {
     staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("subappaltatori").select("id")
-        .eq("user_id", user!.id).eq("company_id", companyId!).limit(1).maybeSingle();
+        .eq("user_id", user!.id).eq("company_id", companyId!).maybeSingle();
       if (error) throw error;
       return (data as { id: string } | null)?.id ?? null;
     },
@@ -125,12 +127,15 @@ export default function SubDocumenti() {
   const getScadenzaStatus = (dataScad: string | null) => {
     if (!dataScad) return "nessuna";
     const d = parseISO(dataScad);
-    const diff = differenceInDays(d, today);
+    const diff = differenceInCalendarDays(d, today);
     if (diff < 0) return "scaduto";
     if (diff <= 30) return "in_scadenza";
     return "valido";
   };
 
+  const invio = useRef<{
+    file: File; chiave: string; id: string; path: string; avviato: boolean; caricato: boolean;
+  } | null>(null);
   const uploadMutation = useMutation({
     networkMode: "always",
     mutationFn: async () => {
@@ -144,27 +149,36 @@ export default function SubDocumenti() {
       const nome = (nomeFile.trim() || selectedFile.name).replace(/[^\w.-]+/g, "_").slice(0, 120);
       const ext = file.name.split(".").pop() ?? "pdf";
       const conEstensione = nome.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? nome : `${nome}.${ext}`;
-      const path = `${companyId}/${dittaId}/${Date.now()}-${conEstensione}`;
-
-      const { error: uploadErr } = await supabase.storage
-        .from(PRIVATE_DOC_BUCKET)
-        .upload(path, file, { contentType: file.type });
-      if (uploadErr) throw uploadErr;
-
-      const { error: dbErr } = await supabase.from("subappaltatori_documenti").insert({
-        company_id: companyId,
-        subappaltatore_id: dittaId,
-        tipo: tipoDoc,
-        storage_path: path,
-        scadenza: dataScadenza || null,
-        uploaded_by: user!.id,
-      });
-      if (dbErr) {
-        await supabase.storage.from(PRIVATE_DOC_BUCKET).remove([path]);
-        throw dbErr;
+      const chiave = JSON.stringify([companyId, dittaId, user!.id, conEstensione, tipoDoc, dataScadenza]);
+      if (invio.current?.file !== selectedFile || invio.current.chiave !== chiave) {
+        const id = crypto.randomUUID();
+        const prefisso = BigInt("0x" + id.replaceAll("-", "")).toString();
+        invio.current = { file: selectedFile, chiave, id, path: [companyId, dittaId, prefisso + "-" + conEstensione].join("/"), avviato: false, caricato: false };
       }
+      const { id, path } = invio.current;
+      await inviaDocumentoDitta(invio.current, {
+        registrato: async () => {
+          const { data, error } = await supabase.from("subappaltatori_documenti").select("id")
+            .eq("company_id", companyId).eq("subappaltatore_id", dittaId)
+            .eq("id", id).eq("storage_path", path).maybeSingle();
+          if (error) throw error;
+          return !!data;
+        },
+        carica: async () => {
+          const { error } = await supabase.storage.from(PRIVATE_DOC_BUCKET).upload(path, file, { contentType: file.type });
+          if (error) throw error;
+        },
+        registra: async () => {
+          const { error } = await supabase.from("subappaltatori_documenti").insert({
+            id, company_id: companyId, subappaltatore_id: dittaId, tipo: tipoDoc,
+            storage_path: path, scadenza: dataScadenza || null, uploaded_by: user!.id,
+          });
+          if (error) throw error;
+        },
+      });
     },
     onSuccess: () => {
+      invio.current = null;
       toast.success(tr("Documento caricato"));
       setShowForm(false);
       setSelectedFile(null);
@@ -196,6 +210,13 @@ export default function SubDocumenti() {
     onError: () => toast.error(tr("Errore nella rimozione")),
   });
 
+  const [cercaDoc,setCercaDoc]=useState("");
+  const [urgenti,setUrgenti]=useState(false);
+  const mostrati=documenti.filter(doc=>{
+    const tipo=TIPI_DOCUMENTO.find(t=>t.value===doc.tipo)?.label;
+    return (!urgenti||["scaduto","in_scadenza"].includes(getScadenzaStatus(doc.data_scadenza)))
+      && [doc.nome_file,tipo?tr(tipo):doc.tipo].join(" ").toLowerCase().includes(cercaDoc.trim().toLowerCase());
+  });
   const scadutiCount = documenti.filter((d: any) => getScadenzaStatus(d.data_scadenza) === "scaduto").length;
   const inScadenzaCount = documenti.filter((d: any) => getScadenzaStatus(d.data_scadenza) === "in_scadenza").length;
 
@@ -217,7 +238,7 @@ export default function SubDocumenti() {
       <div className="bg-muted border-b border-border px-4 py-3 flex items-center justify-between">
         <p className="font-bold text-foreground">{tr("I miei documenti")}</p>
         <button
-          onClick={() => setShowForm(true)}
+          disabled={!dittaId||ditta.isError} onClick={() => setShowForm(true)}
           className="flex items-center gap-1.5 bg-primary text-primary-foreground font-semibold px-3 py-1.5 rounded-xl text-sm"
         >
           <Upload className="w-4 h-4" />
@@ -226,20 +247,24 @@ export default function SubDocumenti() {
       </div>
 
       <div className="px-4 py-4 space-y-4">
+        {dittaId&&!ditta.isError&&<ScambiDitta key={dittaId} ambito="app" id={dittaId} files={documenti} carica={()=>setShowForm(true)}/>}
         {/* Cosa manca per entrare in cantiere (piano campo completo 3.1). */}
-        {!isLoading && !isError && (() => {
+        {dittaId&&!ditta.isError&&!isLoading && !isError && (() => {
           const stati = statoDocumentiDitta(documenti, format(today, "yyyy-MM-dd"));
           const daFare = stati.filter(d => d.stato !== "ok");
           return (
             <section aria-label={tr("Per entrare in cantiere")} className={cn("rounded-2xl border p-3", daFare.length ? "border-amber-300 bg-amber-50" : "border-emerald-300 bg-emerald-50")}>
-              <p className="text-sm font-semibold">{daFare.length ? tr("Per entrare in cantiere ti mancano:") : tr("Hai tutti i documenti per entrare in cantiere.")}</p>
+              <p className="text-sm font-semibold">{daFare.length ? tr("Documenti da controllare") : tr("Documenti presenti. La verifica spetta all’ufficio.")}</p>
               {daFare.length > 0 && (
                 <ul className="mt-1 space-y-0.5 text-sm">
                   {daFare.map(d => (
                     <li key={d.tipo} className="flex items-center justify-between gap-2">
-                      <span>{tr(d.label)}</span>
+                      <button type="button" className="min-h-11 text-start font-semibold underline" disabled={uploading||uploadMutation.isPending} onClick={()=>{
+                        if(selectedFile&&!window.confirm(tr("Sostituire il file selezionato?")))return;
+                        setSelectedFile(null);setNomeFile("");setDataScadenza("");setTipoDoc(d.tipo);setShowForm(true);
+                      }}>{tr(d.label)} · {tr("Carica")}</button>
                       <span className={cn("text-xs font-semibold", d.stato === "in_scadenza" ? "text-amber-800" : "text-red-700")}>
-                        {d.stato === "manca" ? tr("da caricare") : d.stato === "scaduto" ? tr("scaduto") : tr("scade presto")}
+                        {d.stato==="senza_data"?tr("scadenza mancante"):d.stato === "manca" ? tr("da caricare") : d.stato === "scaduto" ? tr("scaduto") : tr("scade presto")}
                       </span>
                     </li>
                   ))}
@@ -267,7 +292,7 @@ export default function SubDocumenti() {
           </div>
         )}
 
-        {isLoading ? (
+        {ditta.isError?<p role="alert">{tr("Impossibile identificare la ditta. Contatta l’ufficio o riprova.")} <button type="button" onClick={()=>void ditta.refetch()}>{tr("Riprova")}</button></p>:ditta.isLoading?<p role="status">{tr("Carico…")}</p>:!dittaId?<p>{tr("La tua ditta non è ancora collegata: chiedi all'ufficio.")}</p>:isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
@@ -306,7 +331,10 @@ export default function SubDocumenti() {
           </div>
         ) : (
           <div className="space-y-3">
-            {documenti.map((doc) => {
+            <input type="search" className="min-h-12 w-full rounded-xl border bg-background px-3" aria-label={tr("Cerca file o tipo di documento")} placeholder={tr("Cerca file o tipo di documento")} value={cercaDoc} onChange={e=>setCercaDoc(e.target.value)}/>
+            <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={urgenti} onChange={e=>setUrgenti(e.target.checked)}/>{tr("Scaduti o in scadenza entro 30 giorni")}</label>
+            {!mostrati.length&&<button type="button" className="min-h-11 text-sm font-medium text-primary" onClick={()=>{setCercaDoc("");setUrgenti(false)}}>{tr("Nessun risultato · Azzera filtri")}</button>}
+            {mostrati.map((doc) => {
               const status = getScadenzaStatus(doc.data_scadenza);
               const etichettaTipo = TIPI_DOCUMENTO.find(t => t.value === doc.tipo)?.label;
               const tipoLabel = etichettaTipo ? tr(etichettaTipo) : doc.tipo;
@@ -366,8 +394,9 @@ export default function SubDocumenti() {
                       <div className="flex gap-1">
                         {doc.url && (
                           <button
+                            aria-label={tr("Apri documento")+" "+doc.nome_file} title={tr("Apri documento")}
                             onClick={() => openDocumento(doc.url)}
-                            className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center"
+                            className="w-11 h-11 rounded-lg bg-muted flex items-center justify-center"
                           >
                             <Download className="w-3.5 h-3.5 text-muted-foreground" />
                           </button>
@@ -378,7 +407,7 @@ export default function SubDocumenti() {
                             onClick={() => deleteMutation.mutate(doc)}
                             disabled={deleteMutation.isPending}
                             aria-label={tr("Rimuovi documento")}
-                            className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center"
+                            className="w-11 h-11 rounded-lg bg-muted flex items-center justify-center"
                           >
                             <Trash2 className="w-3.5 h-3.5 text-red-600" />
                           </button>
@@ -397,17 +426,17 @@ export default function SubDocumenti() {
       {showForm && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-end">
           <div
-            className="w-full bg-background rounded-t-3xl border-t border-border px-4 pt-4"
+            className="max-h-[95dvh] overflow-y-auto w-full bg-background rounded-t-3xl border-t border-border px-4 pt-4"
             style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
           >
             <div className="flex items-center justify-between mb-4">
               <p className="font-bold text-foreground">{tr("Carica documento")}</p>
-              <button onClick={() => setShowForm(false)} className="w-8 h-8 flex items-center justify-center rounded-xl bg-muted">
+              <button aria-label={tr("Chiudi")} disabled={uploadMutation.isPending || uploading} onClick={() => setShowForm(false)} className="w-8 h-8 flex items-center justify-center rounded-xl bg-muted">
                 <X className="w-4 h-4 text-foreground" />
               </button>
             </div>
 
-            <div className="space-y-3">
+            <fieldset disabled={uploadMutation.isPending || uploading} className="min-w-0 space-y-3">
               {/* Tipo */}
               <div>
                 <label className="block text-xs text-muted-foreground mb-1">{tr("Tipo documento")}</label>
@@ -424,6 +453,7 @@ export default function SubDocumenti() {
 
               {/* Scadenza */}
               <div>
+                {tipoDoc==="durc"&&!dataScadenza&&<p role="status" className="mb-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-950">{tr("Indica la scadenza del DURC per visualizzare gli avvisi. Senza data l’ufficio dovrà completarla.")}</p>}
                 <label className="block text-xs text-muted-foreground mb-1">{tr("Data scadenza (opzionale)")}</label>
                 <input
                   type="date"
@@ -441,6 +471,7 @@ export default function SubDocumenti() {
                 className="hidden"
                 onChange={e => {
                   const f = e.target.files?.[0];
+                  e.target.value = "";
                   if (f) {
                     setSelectedFile(f);
                     if (!nomeFile) setNomeFile(f.name.replace(/\.[^.]+$/, ""));
@@ -448,11 +479,13 @@ export default function SubDocumenti() {
                 }}
               />
 
+              <SuggerimentoDocumento file={selectedFile} tipi={Object.fromEntries(TIPI_DOCUMENTO.map(x=>[x.value,x.label]))}
+                tipo={tipoDoc} senzaData={!dataScadenza} applica={(tipo,data)=>{setTipoDoc(tipo);if(data)setDataScadenza(data)}}/>
               {selectedFile ? (
                 <div className="flex items-center gap-2 p-3 bg-muted border border-border rounded-xl">
                   <FileText className="w-4 h-4 text-primary" />
                   <p className="text-sm text-foreground flex-1 truncate" dir="auto">{selectedFile.name}</p>
-                  <button onClick={() => setSelectedFile(null)}>
+                  <button type="button" aria-label={tr("Rimuovi file")} onClick={() => {setSelectedFile(null);setNomeFile("");setDataScadenza("");}}>
                     <X className="w-4 h-4 text-muted-foreground" />
                   </button>
                 </div>
@@ -467,15 +500,16 @@ export default function SubDocumenti() {
                 </button>
               )}
 
+              {uploadMutation.isError && <p role="alert" className="text-sm text-amber-800">{tr("Invio non confermato. Riprova senza cambiare file o dati per verificare la consegna.")}</p>}
               <button
                 onClick={() => uploadMutation.mutate()}
                 disabled={!selectedFile || uploading || uploadMutation.isPending}
                 className="w-full bg-primary text-primary-foreground font-bold py-3.5 rounded-xl disabled:opacity-40 flex items-center justify-center gap-2"
               >
                 {uploading && <Loader2 className="w-4 h-4 animate-spin" />}
-                {tr("CARICA DOCUMENTO")}
+                {uploadMutation.isError ? tr("Riprova") : tr("CARICA DOCUMENTO")}
               </button>
-            </div>
+            </fieldset>
           </div>
         </div>
       )}

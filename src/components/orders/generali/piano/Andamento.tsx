@@ -1,5 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   Camera,
@@ -29,8 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { DialogContentOperativo } from "../design/ContestoOperativo";
 import { IndicatoreScheda, IntestazioneScheda } from "../design/ElementiScheda";
-import { formatCurrency } from "@/lib/formatters";
-import { euroSegno, nomeMese, tonoScostamento } from "./formato";
+import { euro, euroSegno, nomeMese, tonoScostamento } from "./formato";
 import {
   messaggioPiano,
   useFotografaOra,
@@ -39,9 +38,27 @@ import {
 import type { FotografiaPiano } from "@/lib/orders/generali/pianoLettura";
 import { asseEuro } from "@/lib/orders/generali/cassaLettura";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
+import { ordinaPer, prossimoOrdinamento, type Ordinamento } from "@/lib/tabelle/ordinamento";
 import "./cassa-andamento.css";
 
 type Metrica = "margine" | "costi" | "capitale";
+/** Il valore con cui si ordina una fotografia. */
+function valoreFoto(f: FotografiaPiano, k: string): number | string | null {
+  switch (k) {
+    case "mese": return f.mese;
+    case "margine_previsto": return f.ricaviPrevisti - f.costiPrevisti;
+    case "margine_stimato": return f.ricaviStima - f.costiStima;
+    case "scostamento": return f.ricaviStima - f.costiStima - f.ricaviPrevisti + f.costiPrevisti;
+    case "costi_registrati": return f.costiReali;
+    case "capitale": return f.capitaleInvestito;
+    default: return null;
+  }
+}
+
 export function Andamento({
   generaleId,
   puoModificare,
@@ -59,6 +76,19 @@ export function Andamento({
   const [periodo, setPeriodo] = useState(0);
   const [stato, setStato] = useState("tutte");
   const [aperta, setAperta] = useState<FotografiaPiano | null>(null);
+  // Le fotografie mensili con colonne a scelta e ordinamento col clic sulla testa (07/12/2026,
+  // richiesta di Florin: «fai lo stesso anche nell'andamento»). Senza ordinamento, la più recente
+  // in cima come prima. Il dettaglio di una fotografia resta un confronto fisso a tre righe.
+  const formaFoto = useMemo<ColonnaTabella[]>(() => [
+    { chiave: "mese", etichetta: t("Mese e versione"), fissa: true, ancorata: "inizio" },
+    { chiave: "margine_previsto", etichetta: t("Margine previsto") },
+    { chiave: "margine_stimato", etichetta: t("Margine stimato") },
+    { chiave: "scostamento", etichetta: t("Scostamento") },
+    { chiave: "costi_registrati", etichetta: t("Costi registrati") },
+    { chiave: "capitale", etichetta: t("Capitale investito") },
+  ], [t]);
+  const colonneFoto = useColonneTabella("andamento_fotografie", formaFoto);
+  const [ordineFoto, setOrdineFoto] = useState<Ordinamento | null>(null);
   const foto = [...(data ?? [])].sort((a, b) => a.mese.localeCompare(b.mese));
   const filtrate = foto.filter(
     (f) => stato === "tutte" || f.versioneStato === stato,
@@ -103,7 +133,7 @@ export function Andamento({
       ) : (
         <Camera className="mr-2 h-4 w-4" />
       )}
-      {t("Fotografa adesso")}
+      {t("Aggiorna questo mese")}
     </Button>
   );
   if (isLoading) return <Skeleton className="h-64 w-full rounded-lg" />;
@@ -124,7 +154,7 @@ export function Andamento({
       <IntestazioneScheda
         icona={History}
         titolo={t("Andamento dell’operazione")}
-        descrizione={t("Fotografie mensili dei valori economici, al netto dell’IVA. Le rilevazioni storiche restano distinte dal piano corrente.")}
+        descrizione={t("Come cambiano margine, costi e capitale mese per mese. Senza IVA.")}
       >
         {azione}
       </IntestazioneScheda>
@@ -143,7 +173,8 @@ export function Andamento({
         </div>
       ) : (
         <>
-          <div className="generale-toolbar generale-history-filters">
+          {/* I filtri servono quando c'è uno storico da filtrare (07/12/2026). */}
+          {foto.length > 1 && <div className="generale-toolbar generale-history-filters">
             <label>
               {t("Rilevazioni")}
               <UniformSelect
@@ -176,11 +207,11 @@ export function Andamento({
                 { n: visibili.length, totale: foto.length },
               )}
             </span>
-          </div>
+          </div>}
           {ultima ? (
             <>
               <p className="generale-history-date">
-                {t("Ultima fotografia in vista:")}{" "}
+                {t("Situazione di")}{" "}
                 <strong>{nomeMese(ultima.mese)}</strong> ·{" "}
                 {t("versione {numero}", { numero: ultima.versioneNumero ?? t("non indicata") })}{" "}
                 {ultima.versioneStato ? t(ultima.versioneStato) : ""}
@@ -190,8 +221,8 @@ export function Andamento({
                 aria-label={t("Valori dell’ultima fotografia in vista")}
               >
                 <IndicatoreScheda
-                  titolo={t("Margine stimato nella fotografia")}
-                  valore={formatCurrency(
+                  titolo={t("Margine stimato")}
+                  valore={euro(
                     ultima.ricaviStima - ultima.costiStima,
                   )}
                   tono={
@@ -199,7 +230,7 @@ export function Andamento({
                   }
                 />
                 <IndicatoreScheda
-                  titolo={t("Scostamento dal budget del mese")}
+                  titolo={t("Scostamento dal budget")}
                   tono={
                     ultima.ricaviStima - ultima.costiStima <
                     ultima.ricaviPrevisti - ultima.costiPrevisti
@@ -215,16 +246,19 @@ export function Andamento({
                   nota={t("stima finale meno margine previsto")}
                 />
                 <IndicatoreScheda
-                  titolo={t("Costi registrati alla rilevazione")}
-                  valore={formatCurrency(ultima.costiReali)}
+                  titolo={t("Costi registrati")}
+                  valore={euro(ultima.costiReali)}
                 />
                 <IndicatoreScheda
-                  titolo={t("Capitale investito alla rilevazione")}
-                  valore={formatCurrency(ultima.capitaleInvestito)}
-                  nota={t("base economica: costi registrati meno incassi")}
+                  titolo={t("Capitale investito")}
+                  valore={euro(ultima.capitaleInvestito)}
+                  nota={t("costi registrati meno incassi")}
                 />
               </div>
-              <div className="generale-panel">
+              {/* Con un mese solo il grafico era un punto: compare dal secondo (07/12/2026). */}
+              {visibili.length < 2 ? (
+                <p className="text-xs text-muted-foreground">{t("Il grafico compare dal secondo mese: l'ultimo giorno di ogni mese il piano si salva da solo.")}</p>
+              ) : <div className="generale-panel">
                 <header className="generale-panel-heading">
                   <div className="generale-panel-title">
                     <span className="generale-section-icon">
@@ -296,7 +330,7 @@ export function Andamento({
                       />
                       <Tooltip
                         formatter={(v, n) => [
-                          formatCurrency(Number(v)),
+                          euro(Number(v)),
                           n === "previsto" ? nomi[0] : nomi[1],
                         ]}
                       />
@@ -318,76 +352,64 @@ export function Andamento({
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-                <footer className="generale-panel-footer">
-                  <span>
-                    {visibili.length === 1
-                      ? t("Una sola fotografia: il grafico mostra un punto, non una tendenza.") + " "
-                      : ""}
-                    {t("Il capitale investito è distinto dal capitale versato dalle fonti e dal saldo bancario.")}
-                  </span>
-                </footer>
-              </div>
-              <div className="generale-panel generale-cash-table">
+              </div>}
+              <div className="generale-panel">
+                <div className="flex justify-end px-3 pt-2 max-sm:hidden">
+                  <SceltaColonne colonne={colonneFoto} />
+                </div>
+                <div className="generale-cash-table">
                 <table aria-label={t("Fotografie mensili del piano")}>
                   <thead>
                     <tr>
-                      {[
-                        "Mese e versione",
-                        "Margine previsto",
-                        "Margine stimato",
-                        "Scostamento",
-                        "Costi registrati",
-                        "Capitale investito",
-                      ].map((x) => (
-                        <th key={x}>{t(x)}</th>
+                      {colonneFoto.colonne.map((c) => (
+                        <TestaOrdinabile
+                          key={c.chiave}
+                          chiave={c.chiave}
+                          etichetta={c.etichetta}
+                          destra={c.chiave !== "mese"}
+                          ordinamento={ordineFoto}
+                          onOrdina={(k) => setOrdineFoto((o) => prossimoOrdinamento(o, k))}
+                        />
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {[...visibili].reverse().map((f) => (
-                      <tr key={f.mese}>
-                        <th scope="row">
-                          <button
-                            type="button"
-                            className="generale-legend-link"
-                            aria-label={t("Apri fotografia di {mese}", { mese: nomeMese(f.mese) })}
-                            onClick={() => setAperta(f)}
-                          >
-                            {nomeMese(f.mese)}{" "}
-                            <ArrowUpRight aria-hidden="true" />
-                          </button>
-                          <small className="generale-history-meta">
-                            v{f.versioneNumero ?? "—"} ·{" "}
-                            {f.versioneStato ? t(f.versioneStato) : t("stato non indicato")} ·{" "}
-                            {f.origine === "manuale" ? t("manuale") : t("automatica")}
-                          </small>
-                        </th>
-                        <td>
-                          {formatCurrency(f.ricaviPrevisti - f.costiPrevisti)}
-                        </td>
-                        <td>{formatCurrency(f.ricaviStima - f.costiStima)}</td>
-                        <td
-                          className={tonoScostamento(
-                            f.ricaviStima -
-                              f.costiStima -
-                              f.ricaviPrevisti +
-                              f.costiPrevisti,
-                            "margine",
-                          )}
-                        >
-                          {euroSegno(
-                            f.ricaviStima -
-                              f.costiStima -
-                              f.ricaviPrevisti +
-                              f.costiPrevisti,
-                          )}
-                        </td>
-                        <td>{formatCurrency(f.costiReali)}</td>
-                        <td>{formatCurrency(f.capitaleInvestito)}</td>
-                      </tr>
-                    ))}
+                    {ordinaPer([...visibili].reverse(), ordineFoto, (f, k) => valoreFoto(f, k)).map((f) => {
+                      const scarto = valoreFoto(f, "scostamento") as number;
+                      const celle: Record<string, ReactNode> = {
+                        mese: (
+                          <th scope="row">
+                            <button
+                              type="button"
+                              className="generale-legend-link"
+                              aria-label={t("Apri fotografia di {mese}", { mese: nomeMese(f.mese) })}
+                              onClick={() => setAperta(f)}
+                            >
+                              {nomeMese(f.mese)}{" "}
+                              <ArrowUpRight aria-hidden="true" />
+                            </button>
+                            <small className="generale-history-meta">
+                              v{f.versioneNumero ?? "—"} ·{" "}
+                              {f.versioneStato ? t(f.versioneStato) : t("stato non indicato")} ·{" "}
+                              {f.origine === "manuale" ? t("manuale") : t("automatica")}
+                            </small>
+                          </th>
+                        ),
+                        margine_previsto: <td>{euro(f.ricaviPrevisti - f.costiPrevisti)}</td>,
+                        margine_stimato: <td>{euro(f.ricaviStima - f.costiStima)}</td>,
+                        scostamento: <td className={tonoScostamento(scarto, "margine")}>{euroSegno(scarto)}</td>,
+                        costi_registrati: <td>{euro(f.costiReali)}</td>,
+                        capitale: <td>{euro(f.capitaleInvestito)}</td>,
+                      };
+                      return (
+                        <tr key={f.mese}>
+                          {colonneFoto.colonne.map((c) => <Fragment key={c.chiave}>{celle[c.chiave]}</Fragment>)}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
+                </div>
               </div>
               {onInvestitori && (
                 <div className="generale-toolbar generale-history-link">
@@ -445,23 +467,23 @@ export function Andamento({
                   <tbody>
                     <tr>
                       <th>{t("Ricavi")}</th>
-                      <td>{formatCurrency(aperta.ricaviPrevisti)}</td>
-                      <td>{formatCurrency(aperta.ricaviStima)}</td>
+                      <td>{euro(aperta.ricaviPrevisti)}</td>
+                      <td>{euro(aperta.ricaviStima)}</td>
                     </tr>
                     <tr>
                       <th>{t("Costi")}</th>
-                      <td>{formatCurrency(aperta.costiPrevisti)}</td>
-                      <td>{formatCurrency(aperta.costiStima)}</td>
+                      <td>{euro(aperta.costiPrevisti)}</td>
+                      <td>{euro(aperta.costiStima)}</td>
                     </tr>
                     <tr>
                       <th>{t("Margine")}</th>
                       <td>
-                        {formatCurrency(
+                        {euro(
                           aperta.ricaviPrevisti - aperta.costiPrevisti,
                         )}
                       </td>
                       <td>
-                        {formatCurrency(aperta.ricaviStima - aperta.costiStima)}
+                        {euro(aperta.ricaviStima - aperta.costiStima)}
                       </td>
                     </tr>
                   </tbody>

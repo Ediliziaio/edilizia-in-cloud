@@ -3,7 +3,11 @@
  * Da telefono la tabella diventa una scheda per riga: stesso DOM, così niente è scritto due volte.
  */
 import { useAspettoOperativo } from "./generali/design/ContestoOperativo";
-import type { ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -20,10 +24,71 @@ export interface ColonnaTabella<T> {
   soloComputer?: boolean;
   /** Da telefono senza etichetta a sinistra (per i bottoni: «Azioni» accanto a «Registra pagamento» non dice niente). */
   senzaEtichetta?: boolean;
+  /**
+   * Con `nome` sulla tabella (07/12/2026): la chiave stabile della colonna, che finisce nella
+   * scelta salvata. Senza, vale il titolo — che però cambia con la lingua.
+   */
+  chiave?: string;
+  /** Il valore su cui si ordina cliccando la testa: senza, la colonna non si ordina. */
+  valore?: (riga: T) => ValoreOrdinabile;
+  /** C'è ma parte spenta: si accende da «Colonne». */
+  spenta?: boolean;
+  /** Non si spegne (la colonna che dice cos'è la riga). */
+  fissa?: boolean;
+  /** Sta sempre in fondo e non si sposta (i pulsanti). */
+  inFondo?: boolean;
 }
 
-export function TabellaCommessa<T>({ etichetta, colonne, righe, chiave, onRiga }: {
+/**
+ * Con `nome` la tabella si personalizza (07/12/2026): quali colonne e in che ordine (pulsante
+ * «Colonne», scelta ricordata per persona e azienda) e l'ordinamento cliccando la testa delle
+ * colonne che hanno un `valore`. Senza `nome` resta com'era. Da telefono non cambia niente:
+ * lì la riga è una scheda e le colonne sono le stesse di sempre.
+ */
+export function TabellaCommessa<T>(props: Parameters<typeof TabellaFissa<T>>[0] & {
+  nome?: string;
+  /** Ordine di partenza, prima che qualcuno clicchi una testa. */
+  ordinamentoIniziale?: Ordinamento | null;
+}) {
+  const { nome, ordinamentoIniziale = null, ...resto } = props;
+  if (!nome) return <TabellaFissa {...resto} />;
+  return <TabellaAScelta nome={nome} ordinamentoIniziale={ordinamentoIniziale} {...resto} />;
+}
+
+function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, ...resto }: Parameters<typeof TabellaFissa<T>>[0] & {
+  nome: string; ordinamentoIniziale: Ordinamento | null;
+}) {
+  const chiaveDi = (c: ColonnaTabella<T>) => c.chiave ?? c.titolo;
+  const firma = colonne.map((c) => `${chiaveDi(c)}:${c.titolo}:${c.spenta ? 1 : 0}${c.fissa || c.principale ? 1 : 0}${c.inFondo ? 1 : 0}`).join("|");
+  const forma = useMemo(() => colonne.map((c) => ({
+    chiave: chiaveDi(c), etichetta: c.titolo, spentaDiSerie: c.spenta, fissa: c.fissa || c.principale,
+    ancorata: c.inFondo ? ("fine" as const) : undefined,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  })), [firma]);
+  const scelta = useColonneTabella(`commessa_${nome}`, forma);
+  const [ordinamento, setOrdinamento] = useState<Ordinamento | null>(ordinamentoIniziale);
+  const perChiave = new Map(colonne.map((c) => [chiaveDi(c), c]));
+  const visibili = scelta.colonne.map((c) => perChiave.get(c.chiave)).filter((c): c is ColonnaTabella<T> => !!c);
+  const valoreDi = new Map(colonne.filter((c) => c.valore).map((c) => [chiaveDi(c), c.valore!]));
+  const ordinate = ordinaPer(righe, ordinamento && valoreDi.has(ordinamento.chiave) ? ordinamento : null,
+    (r, k) => valoreDi.get(k)!(r));
+  return (
+    <div>
+      <div className="mb-1.5 flex justify-end max-sm:hidden">
+        <SceltaColonne colonne={scelta} />
+      </div>
+      <TabellaFissa {...resto} colonne={visibili} righe={ordinate}
+        testa={(c) => <TestaOrdinabile chiave={chiaveDi(c)} etichetta={c.intestazione ?? c.titolo} destra={c.destra}
+          ordinamento={ordinamento} onOrdina={c.valore ? (k) => setOrdinamento((o) => prossimoOrdinamento(o, k)) : undefined}
+          className="whitespace-nowrap px-2 pb-2 text-xs font-medium text-muted-foreground" />} />
+    </div>
+  );
+}
+
+function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
   etichetta: string; colonne: ColonnaTabella<T>[]; righe: T[]; chiave: (riga: T) => string;
+  /** La testa di una colonna, se diversa da quella semplice (le colonne che ordinano). */
+  testa?: (c: ColonnaTabella<T>) => ReactNode;
   /**
    * Clic sulla riga: apre quello che la riga rappresenta (26/11/2026). Prima bisognava
    * centrare il numero scritto piccolo nella prima colonna, e ovunque nel gestionale la
@@ -41,15 +106,16 @@ export function TabellaCommessa<T>({ etichetta, colonne, righe, chiave, onRiga }
       <table aria-label={etichetta} className="commessa-table w-full text-sm max-sm:block">
         <thead className="max-sm:hidden">
           <tr className="border-b">
-            {colonne.map(c => (
-              <th key={c.titolo} scope="col" className={cn("whitespace-nowrap px-2 pb-2 text-left text-xs font-medium text-muted-foreground", c.destra && "text-right")}>{c.intestazione ?? c.titolo}</th>
+            {colonne.map(c => testa ? <Fragment key={c.chiave ?? c.titolo}>{testa(c)}</Fragment> : (
+              <th key={c.chiave ?? c.titolo} scope="col" className={cn("whitespace-nowrap px-2 pb-2 text-left text-xs font-medium text-muted-foreground", c.destra && "text-right")}>{c.intestazione ?? c.titolo}</th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y max-sm:block">
           {righe.map(r => (
             <tr key={chiave(r)}
-              className={cn("hover:bg-muted/40 max-sm:block max-sm:py-2", onRiga && "cursor-pointer")}
+              // Da telefono la scheda comincia sempre dal titolo, anche se in tabella la prima colonna è un'altra.
+              className={cn("hover:bg-muted/40 max-sm:flex max-sm:flex-col max-sm:py-2", onRiga && "cursor-pointer")}
               onClick={onRiga ? (e) => {
                 const bersaglio = e.target;
                 if (bersaglio instanceof Element
@@ -58,11 +124,11 @@ export function TabellaCommessa<T>({ etichetta, colonne, righe, chiave, onRiga }
                 onRiga(r);
               } : undefined}>
               {colonne.map(c => (
-                <td key={c.titolo} data-etichetta={c.titolo}
+                <td key={c.chiave ?? c.titolo} data-etichetta={c.titolo}
                   className={cn("px-2 py-2.5 align-top sm:first:pl-2",
                     c.destra && "text-right tabular-nums",
                     c.principale
-                      ? "max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
+                      ? "max-sm:order-first max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
                       : "max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
                     // Dopo la regola sopra: cn() tiene l'ultima classe in conflitto (max-sm:flex / max-sm:hidden).
                     c.senzaEtichetta && "max-sm:justify-end max-sm:before:hidden",

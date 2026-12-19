@@ -1,3 +1,6 @@
+import { FLOW_TEMPLATES } from "@/lib/flow-templates";
+import { automationTemplateInScope } from "@/lib/automationTemplateScope";
+import { compareAutomationPaths } from "../../lib/automationPreview";
 import { describe, expect, it } from "vitest";
 import { previewAutomationConfiguration, previewAutomationPath, type PreviewNode } from "@/lib/automationPreview";
 const contact = { id: "contact", first_name: "Mario", last_name: "Rossi", email: "mario@azienda.it" };
@@ -30,6 +33,7 @@ describe("safe automation path preview", () => {
     const condition: PreviewNode = { id: "condition", type: "condition", data: { condizioni: [{ campo: "contatto.email", operatore: "finisce_con", valore: "@azienda.it" }] } };
     const path = previewAutomationPath([trigger, condition, email, { ...email, id: "no" }], [{ source: "trigger", target: "condition" }, { source: "condition", target: "email", label: "Sì" }, { source: "condition", target: "no", label: "No" }], contact);
     expect(path.map(step => step.nodeId)).toEqual(["trigger", "condition", "email"]);
+    expect(path[1].targets).toEqual(["email"]);
   });
   it("empty conditions block the preview before actions", () => {
     const path = previewAutomationPath([{ id: "condition", type: "condition", data: {} }, email], [{ source: "condition", target: "email" }], contact);
@@ -64,4 +68,23 @@ describe("preview distinguishes missing data from an explicitly empty owner", ()
     const path = previewAutomationPath(nodes, edges, { ...contact, assigned_to: "seller-id" });
     expect(path.map(s => s.nodeId)).toEqual(["condition", "no"]);
   });
+});
+
+it("confronta al massimo dieci percorsi senza considerare le email consegnate", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ ...contact, id: String(i) }));
+  const result = compareAutomationPaths([trigger, email], [{ source: trigger.id, target: email.id }], rows);
+  expect(result).toHaveLength(10);
+  expect(result[0]).toEqual({ id: "0", counts: { planned: 1, unverified: 1, blocked: 0, skipped: 0 } });
+  expect(result[9].id).toBe("9");
+});
+
+it("propone le liste di preparazione solo come bozze aziendali", () => {
+  const models = FLOW_TEMPLATES.filter(row=>row.id.startsWith("posa-"));
+  expect(models).toHaveLength(2);
+  for (const model of models) {
+    expect(automationTemplateInScope(model,false)).toBe(true);
+    expect(automationTemplateInScope(model,true)).toBe(false);
+    expect(model.prontoAllUso).toBe(false);
+    expect(model.nodes.filter(node=>node.nodeType==="action").map(node=>node.configJson.action_type)).toEqual(["crea_task","crea_task"]);
+  }
 });

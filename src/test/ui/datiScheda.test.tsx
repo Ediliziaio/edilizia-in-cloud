@@ -12,6 +12,11 @@ vi.mock("@/components/orders/generali/ScegliCliente", () => ({
   ScegliCliente: ({ id, onCambia }: { id: string; onCambia: (v: string | null) => void }) => <button id={id} type="button" onClick={() => onCambia("cli-2")}>Scegli cliente</button>,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/useGeneraleUnita", () => ({ useUnitaGenerale: () => ({ data: undefined as unknown }) }));
+vi.mock("@/hooks/useFornitoriAnagrafica", () => ({
+  useFornitoriAnagrafica: () => ({ data: [{ id: "f1", nome: "DR ENGILAB Srl", telefono: "06 123456", email: "info@engilab.it", referente: null as string | null }] }),
+  trovaFornitore: (lista: { nome: string }[] | undefined, nome: string) => lista?.find((f) => f.nome.toLowerCase() === nome.trim().toLowerCase()) ?? null,
+}));
 import { SchedaDati } from "@/components/orders/generali/moduli/DatiScheda";
 
 const riepilogo = (modello: "appalto" | "sviluppo" | "compravendita", extra: Partial<RiepilogoGenerale["generale"]> = {}) => ({
@@ -46,7 +51,7 @@ describe("scheda Dati", () => {
     const comune = screen.getByRole("region", { name: "La commessa" });
     fireEvent.change(within(comune).getByLabelText("Inizio lavori"), { target: { value: "2027-03-01" } });
     fireEvent.click(within(comune).getByLabelText("Società dell'operazione"));
-    fireEvent.click(within(comune).getByRole("button", { name: "Salva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
     expect(m.salva).toHaveBeenCalledWith({ inizio: "2027-03-01", cliente_id: "cli-2" }, expect.anything());
   });
 
@@ -55,7 +60,7 @@ describe("scheda Dati", () => {
     const comune = screen.getByRole("region", { name: "La commessa" });
     fireEvent.change(within(comune).getByLabelText("Fine lavori prevista"), { target: { value: "2027-01-01" } });
     expect(within(comune).getByText("Viene prima dell'inizio.")).toBeInTheDocument();
-    fireEvent.click(within(comune).getByRole("button", { name: "Salva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
     expect(m.salva).not.toHaveBeenCalled();
   });
 
@@ -64,14 +69,38 @@ describe("scheda Dati", () => {
     const immobile = screen.getByRole("region", { name: "Immobile acquistato" });
     fireEvent.change(within(immobile).getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
     fireEvent.change(within(immobile).getByLabelText("Rogito d'acquisto"), { target: { value: "2027-02-15" } });
-    fireEvent.click(within(immobile).getByRole("button", { name: "Salva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
     const [payload] = m.salva.mock.calls[0];
     expect(payload.immobile).toMatchObject({ prezzo: 185000, data_rogito: "2027-02-15", venditore: null });
   });
 
+  it("un solo salvataggio per due riquadri cambiati; Annulla torna ai valori di prima (07/12/2026)", () => {
+    disegna(riepilogo("sviluppo", { indirizzo: "Via A" }));
+    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Inizio lavori"), { target: { value: "2027-03-01" } });
+    const acquisto = screen.getByRole("region", { name: "Acquisto dell'immobile" });
+    fireEvent.change(within(acquisto).getByLabelText(/Prezzo d'acquisto/), { target: { value: "665.000" } });
+    expect(screen.getByText("2 riquadri modificati")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    expect(m.salva).toHaveBeenCalledTimes(1);
+    const [payload] = m.salva.mock.calls[0];
+    expect(payload).toMatchObject({ inizio: "2027-03-01", immobile: { prezzo: 665000, venditore: null } });
+    fireEvent.click(screen.getByRole("button", { name: "Annulla modifiche" }));
+    expect(screen.getByLabelText("Inizio lavori")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
+  });
+
+  it("i tecnici si scelgono dai fornitori e mostrano i contatti", () => {
+    disegna(riepilogo("sviluppo", { indirizzo: "Via A" }));
+    const tecnici = screen.getByRole("region", { name: "Tecnici e impresa" });
+    fireEvent.change(within(tecnici).getByLabelText("Progettista"), { target: { value: "DR ENGILAB Srl" } });
+    expect(within(tecnici).getByRole("link", { name: /06 123456/ })).toHaveAttribute("href", "tel:06123456");
+    expect(within(tecnici).getByRole("link", { name: /info@engilab\.it/ })).toHaveAttribute("href", "mailto:info@engilab.it");
+  });
+
   it("chi non può modificare legge e basta", () => {
     disegna(riepilogo("sviluppo", { indirizzo: "Via A" }), false);
-    expect(screen.queryByRole("button", { name: "Salva" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
     expect(screen.getByLabelText("Indirizzo dell'area")).toBeDisabled();
   });
 });

@@ -1,3 +1,4 @@
+import {CatalogPdf} from "@/components/render/CatalogPdf";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, Lock, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -208,7 +209,7 @@ export default function SettingsCatalogoRender() {
             ))}
           </div>
         )}
-        <div className="flex flex-1 gap-2">
+        <div className="flex flex-1 flex-wrap gap-2">
           <Select value={filtroCategoria} onValueChange={setFiltroCategoria}>
             <SelectTrigger className="h-9 flex-1 md:max-w-[220px]" aria-label={t("Filtra per categoria")}><SelectValue placeholder={t("Categoria")} /></SelectTrigger>
             <SelectContent>
@@ -221,6 +222,7 @@ export default function SettingsCatalogoRender() {
               <Button className="flex-1 md:flex-none" onClick={() => fileInput.current?.click()}>
                 <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t("Carica foto")}
               </Button>
+              <CatalogPdf key={companyId+":"+verticale} onPick={(file,etichetta)=>setPending([{file,etichetta,preview:URL.createObjectURL(file),categoria:filtroCategoria!=="tutte"?filtroCategoria:def.categorie[0].value}])}/>
               <input ref={fileInput} type="file" accept={RENDER_CATALOG_ACCEPT} multiple hidden onChange={(e) => onFiles(e.target.files)} />
             </>
           )}

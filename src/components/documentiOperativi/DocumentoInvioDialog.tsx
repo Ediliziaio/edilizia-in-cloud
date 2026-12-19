@@ -16,6 +16,7 @@ import { DestinazioneDocumento } from "./DestinazioneDocumento";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import {
   applicaModelloAlDocumento,
+  tipoModelloDocumento,
   condizioniDocumento,
   footerAzienda,
 } from "@/lib/documentiOperativi/modello";
@@ -131,7 +132,7 @@ function DocumentoInvioContent({
     let vivo = true;
     const carica = async (id: string): Promise<void> => {
       try {
-        const m = await leggiModelloPdf(id, d.tipo);
+        const m = await leggiModelloPdf(id, tipoModelloDocumento(d));
         if (vivo) setModelloAzienda(m);
       } catch {
         // Senza modello restano le condizioni standard: non è un errore da mostrare qui.
@@ -141,7 +142,7 @@ function DocumentoInvioContent({
     return () => {
       vivo = false;
     };
-  }, [aziendaId, d.tipo]);
+  }, [aziendaId, d.tipo, d.modelloPdf]);
   if (!effectiveCompany) return null;
   const cambia = <K extends keyof DocumentoOperativo>(
     key: K,
@@ -184,7 +185,7 @@ function DocumentoInvioContent({
     setErrore(null);
     let uploaded: string | null = null;
     try {
-      const modello = await leggiModelloPdf(effectiveCompany.id, d.tipo);
+      const modello = await leggiModelloPdf(effectiveCompany.id, tipoModelloDocumento(d));
       const documentoInvio = applicaModelloAlDocumento(d, modello);
       const allegati: ComposeAttachment[] = [];
       if (modo === "pdf") {

@@ -18,8 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
 import { useGeneraleInvestitori, useInviaRendiconto } from "@/hooks/useGeneraleInvestitori";
+import { caricaAziendaDocumento } from "@/hooks/useGeneraleRendiconto";
 import { DEFINIZIONI_MODELLI, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import type { ContiInvestitori } from "@/lib/orders/generali/investitoriConti";
 import type { VenditeUnita } from "@/lib/orders/generali/investitoriLettura";
@@ -63,23 +63,7 @@ function useAzienda() {
     queryKey: ["generale-rendiconto-azienda", effectiveCompany?.id],
     enabled: !!effectiveCompany?.id,
     staleTime: 10 * 60_000,
-    queryFn: async (): Promise<DatiRendiconto["azienda"]> => {
-      const { data } = await supabase
-        .from("companies")
-        .select("name, vat_number, address, city, postal_code, province, phone, email, logo_url")
-        .eq("id", effectiveCompany!.id)
-        .maybeSingle();
-      const a = (data ?? {}) as Record<string, string | null>;
-      const luogo = [a.postal_code, a.city, a.province ? `(${a.province})` : null].filter(Boolean).join(" ");
-      return {
-        nome: a.name ?? effectiveCompany?.name ?? "La tua impresa",
-        partitaIva: a.vat_number ?? null,
-        indirizzo: [a.address, luogo].filter(Boolean).join(", ") || null,
-        email: a.email ?? null,
-        telefono: a.phone ?? null,
-        logo: a.logo_url ?? null,
-      };
-    },
+    queryFn: (): Promise<DatiRendiconto["azienda"]> => caricaAziendaDocumento(effectiveCompany!.id, effectiveCompany?.name),
   });
 }
 

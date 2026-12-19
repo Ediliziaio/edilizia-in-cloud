@@ -12,6 +12,7 @@ interface Membro {
   gia_registrato_da_altri?: boolean;
 }
 interface Contesto {
+  responsabile?: boolean;
   persone: Membro[];
   solo_ore: boolean;
   solo_timbratura: boolean;
@@ -20,6 +21,7 @@ interface Contesto {
 export interface Presenza { employee_id: string; nome: string; ore: number }
 
 interface ContestoRapportinoVerificato {
+  responsabile?: boolean;
   presenze?: Presenza[];
   nomiPerRiepilogo?: string[];
   giorniIndietro: number;
@@ -64,7 +66,10 @@ export function normalizzaPresenze(richieste: OrePersona[], persone: Membro[], i
       const elenco = persone.filter(p => p.employee_id).map(p => p.nome);
       throw new Error(`${io ? "Tu non risulti" : richiesta.nome + " non risulta"} nella squadra di questa commessa.` +
         (elenco.length ? ` Posso registrare: ${elenco.join(", ")}.` : "") +
-        ` Aggiungi ${io ? "te" : "la persona"} alla squadra della commessa, oppure dimmi di salvare il rapportino solo per gli altri.`);
+        // Per un collega non si propone di «aggiungerlo»: il bot aggiunge solo chi scrive, e la frase
+        // spingeva il modello ad aggiungimi_al_cantiere per il collega (07/12/2026, prova sq2).
+        (io ? " Aggiungi te alla squadra della commessa, oppure dimmi di salvare il rapportino solo per gli altri."
+          : ` In squadra lo mette l’ufficio: vuoi che salvi il rapportino solo per gli altri?`));
     }
     if (corrispondenze.length > 1) {
       const opzioni = corrispondenze.map(p => ({ id: p.employee_id!, nome: p.nome, squadra: p.squadra?.trim() || null }));
@@ -181,6 +186,16 @@ export async function verificaContestoRapportino(
       return squadra ? presenza.nome + " · " + squadra : presenza.nome;
     }),
     giorniIndietro: contesto.giorni_indietro,
+    responsabile: contesto.responsabile === true,
     soloOre: contesto.solo_ore,
   };
+}
+
+/** La giornata del messaggio resta fissa, i permessi si rivalutano alla conferma. */
+export function giornoConsentito(data: string, giorniIndietro: number, ora = new Date()): boolean {
+  if (!Number.isInteger(giorniIndietro) || giorniIndietro < 0) return false;
+  const oggi = oggiARoma(ora);
+  const primo = new Date(oggi + "T12:00:00Z");
+  primo.setUTCDate(primo.getUTCDate() - giorniIndietro);
+  return data <= oggi && data >= primo.toISOString().slice(0, 10);
 }

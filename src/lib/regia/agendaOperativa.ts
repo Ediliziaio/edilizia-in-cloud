@@ -6,6 +6,7 @@
  * Dashboard Gestione: la regia operativa ne usa solo questa parte (i numeri
  * economici stanno nel Cruscotto).
  */
+import { readAllOrderRows } from "@/lib/orders/listScope";
 import { differenceInCalendarDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
@@ -41,21 +42,38 @@ export function giorniDaOggi(g: string, oggi = new Date()): number {
   return differenceInCalendarDays(new Date(`${g}T00:00:00`), oggi);
 }
 
+export interface AgendaScope { lavoro: boolean; merce: boolean; appuntamento: boolean; riferimentiCommesse?: boolean; legacy?: boolean }
+export interface FonteAgenda { eventi: EventoAgenda[]; truncated: boolean }
+/** Compatibility reader: callers historically requested all sources and still fail atomically. */
 export async function leggiAgendaOperativa(companyId: string, da: string, a: string, signal?: AbortSignal): Promise<EventoAgenda[]> {
-  const archiviate = await loadArchivedOrderIds(companyId);
+  return (await leggiAgendaScope(companyId, da, a, { lavoro: true, merce: true, appuntamento: true, riferimentiCommesse: true, legacy: true }, signal)).eventi;
+}
+/** Independent native reads: a denied/unavailable delivery source never erases permitted work. */
+export async function leggiFonteAgenda(companyId: string, da: string, a: string, tipo: TipoEvento, riferimentiCommesse: boolean, signal?: AbortSignal): Promise<FonteAgenda> {
+  return leggiAgendaScope(companyId, da, a, { lavoro: tipo === "lavoro", merce: tipo === "merce", appuntamento: tipo === "appuntamento", riferimentiCommesse }, signal);
+}
+async function leggiAgendaScope(companyId: string, da: string, a: string, scope: AgendaScope, signal?: AbortSignal): Promise<FonteAgenda> {
+  signal?.throwIfAborted();
+  // Only appointments need the archived-order exclusion. Do not query Orders when that module is denied.
+  const archiviate = scope.appuntamento && scope.riferimentiCommesse
+    ? scope.legacy ? await loadArchivedOrderIds(companyId) : (await readAllOrderRows<{id: string}>((da, a) => {
+      let q = supabase.from("orders").select("id").eq("company_id", companyId).not("deleted_at", "is", null).order("id").range(da, a).setHeader("x-azienda-scheda", companyId);
+      if (signal) q = q.abortSignal(signal); return q;
+    })).map(row => row.id) : [];
+  signal?.throwIfAborted();
 
   let commesse = supabase
     .from("orders")
-    .select("id, order_code, description, expected_date, work_start_date, work_end_date, warehouse_arrival_date, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
+    .select(scope.lavoro ? "id, order_code, description, expected_date, work_start_date, work_end_date," + (scope.merce ? " warehouse_arrival_date," : "") + " customer:profiles!orders_customer_id_fkey(first_name, last_name)" : "id, order_code, description, warehouse_arrival_date, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
     .eq("company_id", companyId)
     .is("deleted_at", null)
-    .or(`work_start_date.lte.${a},expected_date.lte.${a},warehouse_arrival_date.lte.${a}`)
-    .or(`work_end_date.gte.${da},work_start_date.gte.${da},expected_date.gte.${da},warehouse_arrival_date.gte.${da}`)
+    .or(scope.lavoro ? `work_start_date.lte.${a},expected_date.lte.${a}${scope.merce ? `,warehouse_arrival_date.lte.${a}` : ""}` : `warehouse_arrival_date.lte.${a}`)
+    .or(scope.lavoro ? `work_end_date.gte.${da},work_start_date.gte.${da},expected_date.gte.${da}${scope.merce ? `,warehouse_arrival_date.gte.${da}` : ""}` : `warehouse_arrival_date.gte.${da}`)
     .order("work_start_date", { ascending: true })
     .limit(300);
   let appuntamenti = excludeArchivedOrders(supabase
     .from("appointments")
-    .select("id, title, appointment_date, appointment_type, status, order_id, order:orders!appointments_order_id_fkey(order_code, description, customer:profiles!orders_customer_id_fkey(first_name, last_name)), contact:marketing_contacts!appointments_contact_id_fkey(first_name, last_name)")
+    .select(scope.riferimentiCommesse ? "id, title, appointment_date, appointment_type, status, order_id, order:orders!appointments_order_id_fkey(order_code, description, customer:profiles!orders_customer_id_fkey(first_name, last_name))" + (scope.legacy ? ", contact:marketing_contacts!appointments_contact_id_fkey(first_name, last_name)" : "") : "id, title, appointment_date, appointment_type, status, order_id")
     .eq("company_id", companyId)
     .eq("is_blocked_slot", false)
     .gte("appointment_date", da)
@@ -64,7 +82,7 @@ export async function leggiAgendaOperativa(companyId: string, da: string, a: str
     .limit(300), archiviate, "order_id");
   let oda = supabase
     .from("purchase_orders")
-    .select("id, oda_number, expected_delivery_date, order_id, status, suppliers(name), orders(order_code, description, customer:profiles!orders_customer_id_fkey(first_name, last_name)), purchase_order_items(description, quantity, quantity_received, unit_of_measure)")
+    .select(scope.riferimentiCommesse ? "id, oda_number, expected_delivery_date, order_id, status, suppliers(name), orders(order_code, description, customer:profiles!orders_customer_id_fkey(first_name, last_name)), purchase_order_items(description, quantity, quantity_received, unit_of_measure)" : "id, oda_number, expected_delivery_date, order_id, status, suppliers(name), purchase_order_items(description, quantity, quantity_received, unit_of_measure)")
     .eq("company_id", companyId)
     // solo merce che deve ancora arrivare: ricevuti e annullati non sono «in arrivo»
     .in("status", ["inviato", "confermato", "parziale"])
@@ -72,12 +90,23 @@ export async function leggiAgendaOperativa(companyId: string, da: string, a: str
     .lte("expected_delivery_date", a)
     .order("expected_delivery_date", { ascending: true })
     .limit(200);
+  if (!scope.legacy) {
+    commesse = commesse.setHeader("x-azienda-scheda", companyId);
+    appuntamenti = appuntamenti.setHeader("x-azienda-scheda", companyId);
+    oda = oda.setHeader("x-azienda-scheda", companyId);
+  }
   if (signal) {
     commesse = commesse.abortSignal(signal);
     appuntamenti = appuntamenti.abortSignal(signal);
     oda = oda.abortSignal(signal);
   }
-  const [rc, ra, ro] = await Promise.all([commesse, appuntamenti, oda]);
+  const vuoto: { data: never[]; error: null } = { data: [], error: null };
+  const [rc, ra, ro] = await Promise.all([
+    scope.lavoro || (scope.merce && scope.riferimentiCommesse) ? commesse : vuoto,
+    scope.appuntamento ? appuntamenti : vuoto,
+    scope.merce ? oda : vuoto,
+  ]);
+  signal?.throwIfAborted();
   if (rc.error) throw rc.error;
   if (ra.error) throw ra.error;
   if (ro.error) throw ro.error;
@@ -122,15 +151,15 @@ export async function leggiAgendaOperativa(companyId: string, da: string, a: str
     const fine = giorno(o.work_end_date) || inizio;
     const posa = giorno(o.expected_date);
     const merce = giorno(o.warehouse_arrival_date);
-    if (inizio && fine && inizio <= a && fine >= da) {
+    if (scope.lavoro && inizio && fine && inizio <= a && fine >= da) {
       // un cantiere già aperto compare il primo giorno della finestra
       const g = inizio < da ? da : inizio;
       eventi.set(`lavoro-${o.id}`, { id: `lavoro-${o.id}`, tipo: "lavoro", giorno: g, cosa: inizio < da ? "Lavori in corso" : "Inizio lavori", riferimento: rif, cliente, orderId: o.id });
     }
-    if (dentro(posa, da, a) && posa !== inizio) {
+    if (scope.lavoro && dentro(posa, da, a) && posa !== inizio) {
       eventi.set(`posa-${o.id}`, { id: `posa-${o.id}`, tipo: "lavoro", giorno: posa!, cosa: "Posa prevista", riferimento: rif, cliente, orderId: o.id });
     }
-    if (dentro(merce, da, a) && !merceDaOda.has(`${o.id}-${merce}`)) {
+    if (scope.merce && dentro(merce, da, a) && !merceDaOda.has(`${o.id}-${merce}`)) {
       eventi.set(`merce-${o.id}`, { id: `merce-${o.id}`, tipo: "merce", giorno: merce!, cosa: "Arrivo materiali", riferimento: rif, cliente, dettaglio: "Data sulla commessa, senza ordine fornitore collegato", orderId: o.id });
     }
   }
@@ -153,5 +182,5 @@ export async function leggiAgendaOperativa(companyId: string, da: string, a: str
     });
   }
 
-  return [...eventi.values()].sort((x, y) => x.giorno.localeCompare(y.giorno) || x.tipo.localeCompare(y.tipo));
+  return { eventi: [...eventi.values()].sort((x, y) => x.giorno.localeCompare(y.giorno) || x.tipo.localeCompare(y.tipo)), truncated: (rc.data?.length ?? 0) >= 300 || (ra.data?.length ?? 0) >= 300 || (ro.data?.length ?? 0) >= 200 };
 }

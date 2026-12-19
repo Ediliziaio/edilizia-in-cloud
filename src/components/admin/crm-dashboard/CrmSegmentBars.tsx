@@ -9,9 +9,12 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
+import { LISTE_IMPORTATE, SENZA_LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Filter, Radar, Wrench, MapPin, Loader2 } from "lucide-react";
+import { Filter, Radar, MapPin, Loader2 } from "lucide-react";
+import { nomeProvincia } from "@/lib/crm/provinceItalia";
 import { useCrmSegmenti } from "./useCrmSegmenti";
 
 const eur = (n: number) => {
@@ -34,10 +37,10 @@ function BarList({ rows, color }: { rows: BarRow[]; color: string }) {
         <div key={r.label}>
           <div className="mb-1 flex justify-between gap-2">
             <span className="truncate">{r.label}</span>
-            <span className="shrink-0 text-muted-foreground">{r.hint ?? r.value}</span>
+            <span className="shrink-0 text-muted-foreground">{r.hint ?? r.value.toLocaleString("it-IT", { useGrouping: "always" })}</span>
           </div>
           <div className="h-2 rounded bg-muted">
-            <div className="h-2 rounded" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: color }} />
+            <div className="h-2 rounded" style={{ width: r.value > 0 ? `${Math.max(2, (r.value / max) * 100)}%` : 0, background: color }} />
           </div>
         </div>
       ))}
@@ -96,19 +99,29 @@ export function CrmFunnelCard({ companyId, days }: { companyId: string; days: nu
     queryKey: ["crm-dash", "funnel", companyId, sinceIso],
     staleTime: 60_000,
     queryFn: async () => {
-      const [contacts, opps, won] = await Promise.all([
-        supabase
-          .from("marketing_contacts")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId)
-          .gte("created_at", sinceIso),
-        supabase
-          .from("marketing_opportunities")
-          .select("contact_id")
-          .eq("company_id", companyId)
-          .is("deleted_at", null)
-          .gte("created_at", sinceIso)
-          .limit(5000),
+      // Di ogni lead nuovo si guarda se ha una trattativa. Prima si contavano tutte
+      // le trattative aperte nel periodo, anche di contatti vecchi: usciva «125%».
+      const [leads, opps, won] = await Promise.all([
+        leggiTutteLeRighe<{ id: string }>((da, a) =>
+          supabase
+            .from("marketing_contacts")
+            .select("id")
+            .eq("company_id", companyId)
+            .or(SENZA_LISTE_IMPORTATE)
+            .gte("created_at", sinceIso)
+            .order("id")
+            .range(da, a),
+        ),
+        leggiTutteLeRighe<{ contact_id: string | null }>((da, a) =>
+          supabase
+            .from("marketing_opportunities")
+            .select("contact_id")
+            .eq("company_id", companyId)
+            .is("deleted_at", null)
+            .gte("created_at", sinceIso)
+            .order("id")
+            .range(da, a),
+        ),
         supabase
           .from("marketing_opportunities")
           .select("id", { count: "exact", head: true })
@@ -117,29 +130,25 @@ export function CrmFunnelCard({ companyId, days }: { companyId: string; days: nu
           .is("deleted_at", null)
           .gte("won_at", sinceIso),
       ]);
-      if (opps.error) throw opps.error;
-      return {
-        leads: contacts.count ?? 0,
-        opps: (opps.data ?? []) as { contact_id: string | null }[],
-        won: won.error ? 0 : won.count ?? 0,
-      };
+      if (won.error) throw won.error;
+      const conTrattativa = new Set(opps.map((o) => o.contact_id));
+      return { leads: leads.length, opps: leads.filter((l) => conTrattativa.has(l.id)).length, won: won.count ?? 0 };
     },
   });
 
   const rows = useMemo<BarRow[]>(() => {
     const leads = q.data?.leads ?? 0;
-    const opps = q.data?.opps ?? [];
-    const oppContacts = new Set(opps.map((o) => o.contact_id).filter(Boolean)).size;
+    const oppContacts = q.data?.opps ?? 0;
     const won = q.data?.won ?? 0;
     const rate = (cur: number, prev: number) => (prev > 0 ? ` · ${Math.round((cur / prev) * 100)}%` : "");
     return [
-      { label: "Lead nuovi", value: leads, hint: leads.toLocaleString("it-IT") },
+      { label: "Lead nuovi", value: leads, hint: leads.toLocaleString("it-IT", { useGrouping: "always" }) },
       { label: "Con opportunità", value: oppContacts, hint: `${oppContacts}${rate(oppContacts, leads)}` },
-      { label: "Vinte", value: won, hint: `${won}${rate(won, oppContacts)}` },
+      { label: "Vinte nel periodo", value: won, hint: String(won) },
     ];
   }, [q.data]);
 
-  const empty = (q.data?.leads ?? 0) === 0 && (q.data?.opps.length ?? 0) === 0 && (q.data?.won ?? 0) === 0;
+  const empty = (q.data?.leads ?? 0) === 0 && (q.data?.opps ?? 0) === 0 && (q.data?.won ?? 0) === 0;
   return (
     <SectionCard
       title="Funnel conversioni"
@@ -155,6 +164,9 @@ export function CrmFunnelCard({ companyId, days }: { companyId: string; days: nu
 }
 
 // ─── Fonti + ROI ────────────────────────────────────────────────────────────
+/** Le fonti scritte dal sito, in parole. */
+const NOMI_FONTI: Record<string, string> = { demo: "Richiesta demo dal sito", demo_quick_modal: "Richiesta demo rapida", home_quick_modal: "Modulo rapido in home", form: "Moduli del sito", accesso_google_recupero: "Accesso con Google" };
+
 export function CrmChannelsCard({ companyId }: { companyId: string }) {
   const seg = useCrmSegmenti(companyId);
   const q = useQuery({
@@ -197,30 +209,33 @@ export function CrmChannelsCard({ companyId }: { companyId: string }) {
       if (o.status === "won") won.set(s, (won.get(s) ?? 0) + 1);
     }
     return [...leads.entries()]
+      .filter(([fonte]) => !LISTE_IMPORTATE.includes(fonte))
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
+      .slice(0, 8)
       .map(([source, n]) => {
         const sp = spend.get(source) ?? 0;
         const w = won.get(source) ?? 0;
         const base = oppCount.get(source) ?? n;
         const wr = base > 0 ? Math.round((w / base) * 100) : 0;
-        const parts = [n.toLocaleString("it-IT")];
+        const parts = [n.toLocaleString("it-IT", { useGrouping: "always" })];
         if (sp > 0) parts.push(`CPL ${eur(sp / n)}`);
-        if (w > 0) parts.push(`${wr}%`);
-        return { label: source, value: n, hint: parts.join(" · ") };
+        if (w > 0) parts.push(`${wr}% vinte`);
+        return { label: NOMI_FONTI[source] ?? source.replace(/_/g, " "), value: n, hint: parts.join(" · ") };
       });
   }, [q.data, seg.data]);
 
+  const importati = (seg.data?.fonti ?? []).filter((f) => LISTE_IMPORTATE.includes(f.fonte)).reduce((s, f) => s + f.n, 0);
   return (
     <SectionCard
-      title="Fonti · costo-lead · win%"
-      note="tutti i contatti, indipendente dal periodo"
+      title="Da dove arrivano i lead"
+      note="da sempre, liste importate escluse"
       icon={Radar}
       isLoading={q.isLoading || seg.isLoading}
       isEmpty={rows.length === 0}
       emptyText="Nessuna fonte tracciata sui contatti."
     >
       <BarList rows={rows} color="hsl(var(--chart-4))" />
+      {importati > 0 && <p className="mt-3 border-t pt-2 text-xs text-muted-foreground">A parte, {importati.toLocaleString("it-IT", { useGrouping: "always" })} nomi in rubrica da liste importate.</p>}
     </SectionCard>
   );
 }
@@ -235,35 +250,32 @@ export function CrmClustersCard({ companyId }: { companyId: string }) {
     const trades: BarRow[] = (d?.mestieri ?? []).map((m) => ({
       label: m.mestiere,
       value: m.n,
-      hint: m.valore > 0 ? `${m.n.toLocaleString("it-IT")} · ${eur(m.valore)}` : m.n.toLocaleString("it-IT"),
+      hint: m.valore > 0 ? `${m.n.toLocaleString("it-IT", { useGrouping: "always" })} · ${eur(m.valore)}` : m.n.toLocaleString("it-IT", { useGrouping: "always" }),
     }));
-    const regions: BarRow[] = (d?.zone ?? []).map((z) => ({ label: z.zona, value: z.n, hint: z.n.toLocaleString("it-IT") }));
+    const regions: BarRow[] = (d?.zone ?? []).map((z) => ({ label: nomeProvincia(z.zona), value: z.n, hint: z.n.toLocaleString("it-IT", { useGrouping: "always" }) }));
     return { trades, regions };
   }, [q.data]);
 
   const empty = trades.length === 0 && regions.length === 0;
   return (
     <SectionCard
-      title="Segmentazione"
-      note="oggi, indipendente dal periodo"
-      icon={Wrench}
+      title="Rubrica per zona e mestiere"
+      note="tutti i contatti"
+      icon={MapPin}
       isLoading={q.isLoading}
       isEmpty={empty}
       emptyText="Nessun mestiere o zona sui contatti."
     >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Wrench className="h-3.5 w-3.5" aria-hidden="true" /> Per mestiere
+      <div className="space-y-4">
+        <BarList rows={regions} color="hsl(var(--chart-3))" />
+        {trades.length ? (
+          <div>
+            <div className="mb-2 text-xs font-medium text-muted-foreground">Per mestiere</div>
+            <BarList rows={trades} color="hsl(var(--chart-2))" />
           </div>
-          {trades.length ? <BarList rows={trades} color="hsl(var(--chart-2))" /> : <p className="text-xs text-muted-foreground">—</p>}
-        </div>
-        <div>
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Per zona
-          </div>
-          {regions.length ? <BarList rows={regions} color="hsl(var(--chart-3))" /> : <p className="text-xs text-muted-foreground">—</p>}
-        </div>
+        ) : (
+          <p className="border-t pt-2 text-xs text-muted-foreground">Il mestiere non è compilato su nessun contatto.</p>
+        )}
       </div>
     </SectionCard>
   );

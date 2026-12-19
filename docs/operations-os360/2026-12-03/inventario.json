@@ -1,0 +1,281 @@
+{
+  "data_locale": "2026-12-03 Europe/Rome",
+  "repository": "/Users/agenteai/Documents/Codex/2026-12-01/rip/work/edilizia-in-cloud",
+  "head": "10d1282863a175e12f4b4d2ac625e8a4d60992b3",
+  "branch": "codex/operations-os360-audit-20261203",
+  "ambito": "Piano e audit locale. Nessuna modifica applicativa, DDL/DML, push, deploy o invio. SELECT metadati remoti soltanto.",
+  "fonti_allegate": [
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/00_audit_architettura.md",
+      "bytes": 4151,
+      "sha256": "12eb11e085fbc8d54713f146ae345fc6cbb7ee02c8c2261090aa01e4011bb314",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/01_permessi_governance.md",
+      "bytes": 3923,
+      "sha256": "7cd2913b1a171acc94723cb5952a63d83f2bb77e4c22ae696d3b34f6bde959ef",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/02_automazioni_governance_aziendale.md",
+      "bytes": 3835,
+      "sha256": "922e718df72959285b9e9f0281a3f8c881940758be920fd727cbd607c1518ed6",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/03_whatsapp_operativo.md",
+      "bytes": 4051,
+      "sha256": "4e6989b24b8664a1c7b7cad5a27d9b4ffca68ba080804bb4df4f7942e79fdee4",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/04_rapportini_app_campo.md",
+      "bytes": 3733,
+      "sha256": "67a9e0c037ab1e353ad0a7b939c55a00bdef640b33f20a3c67ea8708537e9967",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/05_attivita_activity_os.md",
+      "bytes": 3970,
+      "sha256": "614484b154a410e01f850ac30cf180e0102eafc7d2d1e3c8eebbc079a35a67f1",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/06_programmazione_pianificazione.md",
+      "bytes": 3662,
+      "sha256": "e70f08ea8b8fb0b8fcfcdca7092e5529576b779e9aa4690570019eb07254195a",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/07_singola_commessa.md",
+      "bytes": 3788,
+      "sha256": "99ef66df106e8c1fc133afc4b1fac839646b1a417d1994471a74e86365e2d94f",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/08_acquisti_magazzino_logistica.md",
+      "bytes": 3307,
+      "sha256": "d5aee5c5f1f4620206ab0b758e03f1c9a560fdb19ed06acbd878acf9c5f64674",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/09_regia_operativa_dashboard.md",
+      "bytes": 3250,
+      "sha256": "f94ff3ab64bd48c96c28b2e3a49b00dbd1299cc2ad8a53f12c9074cdd5911539",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/10_mappa_operativa_360.md",
+      "bytes": 4278,
+      "sha256": "23bbd98f47a1af5616b7e56a4494881b4a2041a9286fbb9f96d6bb3a7ba0b204",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/11_personale_mezzi_sicurezza_varianti.md",
+      "bytes": 3160,
+      "sha256": "85e24a1e7b051a9b8c8f6ceb5aa993e8fede5a871de82970f07840a1100d2f6b",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/12_collaudo_performance_rilascio.md",
+      "bytes": 3916,
+      "sha256": "175741f295482d297cdcd543065326363de3a45c869de3fe7aa578d40e266774",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/MASTER_PLAN_COMPLETO.md",
+      "bytes": 51757,
+      "sha256": "3c9e7f045099e557ab9dcf4ce0dea49b18f3a440c72512e6358fd89af4162a06",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Edilizia_in_Cloud_Operations_OS_360 (1)/README.md",
+      "bytes": 2647,
+      "sha256": "b0863ad00c15121e5758b92c073e86416b97511c3a640b5391254d6b29c3e737",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Master_Prompt_Coordinamento_Sotto_Agenti.md",
+      "bytes": 8539,
+      "sha256": "64fe6093913280f0b8668bb51c9d0fdb4ac51525440243ba5d83ad1d5d4f791e",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    },
+    {
+      "path": "/Users/agenteai/Downloads/Master_Prompt_Coordinamento_Sotto_Agenti (1).md",
+      "bytes": 8539,
+      "sha256": "64fe6093913280f0b8668bb51c9d0fdb4ac51525440243ba5d83ad1d5d4f791e",
+      "lettura": "integrale prima di modifiche; consolidato e duplicati confrontati"
+    }
+  ],
+  "migrazioni": {
+    "local_count": 6713,
+    "max": "20290808233000",
+    "duplicate_versions": 0,
+    "sorted_version_ids_md5": "29acca0c809f2060cb63552976c4ed2b",
+    "remote_metadata_observed": {
+      "project_id": "rsbrguhkodgnqfomrevo",
+      "count": 6713,
+      "max": "20290808233000",
+      "sorted_version_ids_md5": "29acca0c809f2060cb63552976c4ed2b",
+      "duplicates": 0
+    },
+    "limite": "Parità versioni, non dei corpi SQL né comportamento runtime; nessun replay completo in questo audit",
+    "digest_recipe": "MD5 UTF-8 di ','.join(sorted(version_ids)); nessuna newline finale"
+  },
+  "campione_catalogo": [
+    {
+      "table": "public.appointments",
+      "rls": true,
+      "force_rls": false,
+      "policies": 19,
+      "own_company_id": true
+    },
+    {
+      "table": "public.automation_flows",
+      "rls": true,
+      "force_rls": false,
+      "policies": 16,
+      "own_company_id": true
+    },
+    {
+      "table": "public.campo_rapportini",
+      "rls": true,
+      "force_rls": false,
+      "policies": 11,
+      "own_company_id": true
+    },
+    {
+      "table": "public.order_employees",
+      "rls": true,
+      "force_rls": false,
+      "policies": 12,
+      "own_company_id": false
+    },
+    {
+      "table": "public.orders",
+      "rls": true,
+      "force_rls": false,
+      "policies": 18,
+      "own_company_id": true
+    },
+    {
+      "table": "public.purchase_order_items",
+      "rls": true,
+      "force_rls": false,
+      "policies": 9,
+      "own_company_id": true
+    },
+    {
+      "table": "public.purchase_orders",
+      "rls": true,
+      "force_rls": false,
+      "policies": 13,
+      "own_company_id": true
+    },
+    {
+      "table": "public.staff_permissions",
+      "rls": true,
+      "force_rls": false,
+      "policies": 7,
+      "own_company_id": true
+    },
+    {
+      "table": "public.task_dependencies",
+      "rls": true,
+      "force_rls": false,
+      "policies": 5,
+      "own_company_id": false
+    },
+    {
+      "table": "public.task_templates",
+      "rls": true,
+      "force_rls": false,
+      "policies": 2,
+      "own_company_id": true
+    },
+    {
+      "table": "public.tasks",
+      "rls": true,
+      "force_rls": false,
+      "policies": 22,
+      "own_company_id": true
+    },
+    {
+      "table": "public.warehouse_movements",
+      "rls": true,
+      "force_rls": false,
+      "policies": 13,
+      "own_company_id": true
+    }
+  ],
+  "oggetti_esistenti_catalogo": [
+    "public.automation_execution_log",
+    "public.automation_trigger_events",
+    "public.company_whatsapp_automation_event_keys",
+    "public.email_outbox",
+    "public.internal_automation_execution_log",
+    "public.topup_outbox",
+    "public.programmazione_cruscotto(uuid,date,date,jsonb)"
+  ],
+  "file_verificati_backlog": [
+    "CLAUDE.md",
+    "docs/qa/2026-12-03-audit-permessi-altre-aziende.md",
+    "package.json",
+    "src/components/attivita/TaskDependencySection.tsx",
+    "src/components/campo/FineGiornataCaposquadra.tsx",
+    "src/components/whatsapp-locale/CompanyWhatsappLocaleQueue.tsx",
+    "src/contexts/AuthContext.tsx",
+    "src/hooks/useAutomationBuilder.ts",
+    "src/hooks/usePermissions.ts",
+    "src/hooks/usePianoMezziCantiere.ts",
+    "src/hooks/useRegiaOperativa.ts",
+    "src/hooks/useStradeGiri.ts",
+    "src/lib/attivita/dashboardTasks.ts",
+    "src/lib/campo/sync-queue.ts",
+    "src/lib/campo/voiceProposal.ts",
+    "src/pages/azienda/OrderDetail.tsx",
+    "supabase/functions/automation-bulk-scheduler-runner/batch.ts",
+    "supabase/functions/company-openwa-webhook/index.ts",
+    "supabase/functions/parse-rapportino-ai/index.ts",
+    "supabase/functions/process-automation/index.ts",
+    "supabase/functions/whatsapp-ai-processor/frozenConfirmation.ts",
+    "supabase/functions/whatsapp-ai-processor/sessionState.ts",
+    "supabase/functions/whatsapp-ai-processor/tools/operaio/crea_attivita_ufficio.ts",
+    "supabase/functions/whatsapp-ai-processor/tools/shared/types.ts",
+    "supabase/migrations",
+    "supabase/migrations/20290801083000_ciclo_materiali_integrato.sql",
+    "supabase/migrations/20290805130000_programmazione_cruscotto.sql"
+  ],
+  "ui_ufficiale": {
+    "url": "https://app.ediliziaincloud.com/azienda/whatsapp-locale?tab=invii",
+    "stato": "Consultazione autenticata Demo Azienda 2: Attività, Regia, Programmazione, Mappa, commessa/rapportini/materiali, Automazioni, Locale; no scritture deliberate",
+    "anomalie": [
+      "Lettura coda Locale termina con errore UI; causa non diagnosticata",
+      "Avviso verifica rate/fatture nella commessa: incoerenza o lettura da distinguere"
+    ],
+    "limiti": "Account disponibile admin; nessun E2E scrittura, test negativi di ruolo, consegna provider o benchmark"
+  },
+  "limiti": [
+    "Campione catalogo non esaustivo",
+    "Test mirati sintetici non dimostrano RLS/E2E/provider",
+    "Nessun benchmark nuovo o build completa in questa fase documentale",
+    "Localhost frontend usa backend cloud: non ambiente di scrittura isolato"
+  ],
+  "vincolo_canale_utente": "Nuovo bot operativo e automazioni OS360 solo Meta / WhatsApp Business API; Locale escluso; configurazioni preesistenti invariate",
+  "incrementi_locali": {
+    "rapporti": [
+      "INCREMENTO_01.md",
+      "INCREMENTO_02.md"
+    ],
+    "test_files": 42,
+    "tests_passed": 1337,
+    "native_pg_checks": 19,
+    "typescript": "5 entrypoint UI e dipendenze reali, non intera applicazione",
+    "build_complete_exit": 0,
+    "push": false,
+    "deploy": false,
+    "customer_data_mutation": false,
+    "canonical_migrations_added": false
+  }
+}

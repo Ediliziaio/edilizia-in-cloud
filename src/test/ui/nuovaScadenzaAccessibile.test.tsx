@@ -22,3 +22,24 @@ it("etichetta i campi e apre una nuova bozza pulita dopo chiusura o cambio azien
   expect(screen.getByLabelText("Descrizione")).toHaveValue("");
   expect(confirm).not.toHaveBeenCalled();
 });
+
+it("rispetta il preavviso zero e rifiuta importi e giorni fuori precisione", () => {
+  const confirm = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><NewScadenzaDialog open onOpenChange={()=>{}} onConfirm={confirm} isPending={false}/></QueryClientProvider>);
+  const cambia = (campo:string,value:string) => fireEvent.change(screen.getByLabelText(campo),{target:{value}});
+  cambia("Descrizione","Prova");
+  cambia("Scadenza","2026-12-10");
+  const salva = screen.getByRole("button",{name:"Crea Scadenza"});
+  for(const amount of ["-1","0","0.001","1e3"]) {
+    cambia("Importo (€)",amount);
+    expect(salva).toBeDisabled();
+  }
+  cambia("Importo (€)","9.99");
+  for(const giorni of ["-1","0.5","91"]) {
+    cambia("Alert (giorni prima)",giorni);
+    expect(salva).toBeDisabled();
+  }
+  cambia("Alert (giorni prima)","0");
+  fireEvent.click(salva);
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({amount:9.99,alert_days_before:0,order_id:null,supplier_id:null}));
+});

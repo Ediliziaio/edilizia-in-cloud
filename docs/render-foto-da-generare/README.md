@@ -1,5 +1,7 @@
 # Foto di riferimento ancora da generare
 
+> Aggiornamento del 13 dicembre 2026 · [26 riferimenti aggiunti e protocollo di collaudo](collaudo-2026-12-13.md). Consultare questo elenco prima di generare le foto indicate nelle schede storiche.
+
 Il 04/10/2026 le 310 foto fornite dal titolare sono entrate nei render (vedi `public/render-references/CREDITS.md`).
 Nello stesso lavoro i render hanno guadagnato elementi che prima non si potevano scegliere (termoarredo, nicchia
 nella doccia, fermaneve, linea vita, recinzione in vetro, pareti sopravasca, finiture delle porte…). Funzionano già a parole;

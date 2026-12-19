@@ -3,46 +3,48 @@
  * Da telefono i totali si vedono, perché si leggono soltanto.
  *
  * 28/11/2026 — «Esporta Excel» è uscito da questa riga: su una commessa senza campi propri la
- * riga esisteva solo per quel pulsante, e una barra intera per un pulsante non si vedeva. Adesso
- * è `EsportaRapportiniExcel`, in testa all'elenco accanto agli altri pulsanti.
+ * riga esisteva solo per quel pulsante, e una barra intera per un pulsante non si vedeva.
+ * Adesso è `EsportaRapportiniExcel`, in testa all'elenco accanto agli altri pulsanti (dal
+ * 08/12 in un file suo, perché ha il pannellino delle colonne).
+ *
+ * 08/12/2026 (Lotto 6) — oltre al totale **sulla commessa**, che arriva da
+ * `rapportini_campi_totali` e conta tutto quello che la persona può leggere, c'è il totale
+ * **del periodo che si sta guardando**, calcolato sulle righe già in mano all'elenco: compare
+ * solo quando un filtro è attivo, così i due numeri non si possono confondere, e non costa un
+ * altro giro di rete. Le due strade contano allo stesso modo (rapportini mandati e approvati,
+ * niente bozze né annullati): la regola sta scritta una volta in `totaliCampi`.
  */
-import { useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { Button } from "@/components/ui/button";
-import { esportaRapportini, type RigaRapportino } from "@/lib/campo/esportaRapportini";
 import { valoreInTesto } from "../../../supabase/functions/_shared/moduliCantiere";
+import { totaliCampi, type CampoElenco, type RigaConCampi } from "@/lib/campo/campiElenco";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTestoModulo } from "@/lib/campo/lingua/TestiModulo";
 
 interface Totale { chiave: string; etichetta: string; tipo: string; unita: string | null; phase_id: string | null; fase_nome: string | null; approvati: number; da_approvare: number }
 
-const quanto = (t: Totale, n: number, tr: ReturnType<typeof useT>) => t.tipo === "boolean"
+const quanto = (t: { chiave: string; etichetta: string; tipo: string; unita?: string | null }, n: number, tr: ReturnType<typeof useT>) => t.tipo === "boolean"
   ? tr("{n} sì", { n })
   : valoreInTesto({ chiave: t.chiave, etichetta: t.etichetta, tipo: "number", valore: Number(n), stampa: "mai", ...(t.unita ? { unita: t.unita } : {}) });
 
-/** «Esporta Excel» dei rapportini, da mettere fra i pulsanti in testa all'elenco. Da telefono non c'è. */
-export function EsportaRapportiniExcel({ orderId, rapportini }: { orderId: string; rapportini: RigaRapportino[] }) {
-  const tr = useT();
-  const mobile = useIsMobile();
-  const [esporto, setEsporto] = useState(false);
-  if (mobile || rapportini.length === 0) return null;
-  return (
-    <Button type="button" variant="outline" size="sm" className="h-9" disabled={esporto} onClick={() => {
-      setEsporto(true);
-      esportaRapportini(rapportini, `rapportini_${orderId.slice(0, 8)}.xlsx`)
-        .catch(() => toast.error(tr("Esportazione non riuscita. Riprova.")))
-        .finally(() => setEsporto(false));
-    }}>
-      {esporto ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}{tr("Esporta Excel")}
-    </Button>
-  );
+type RigaTotalizzabile = RigaConCampi & { stato?: string | null; annullato_at?: string | null };
+
+interface Props {
+  orderId: string;
+  /** Le righe che si stanno guardando: con un filtro attivo diventano la riga «in questo periodo». */
+  righe?: readonly RigaTotalizzabile[];
+  campi?: readonly CampoElenco[];
+  /** Vero se un filtro è attivo: senza filtri il periodo è la commessa e la riga non serve. */
+  filtrato?: boolean;
+  /** Come si chiama il periodo guardato («dicembre 2026», «con questi filtri»). */
+  periodo?: string;
 }
 
-export function TotaliCampiCommessa({ orderId }: { orderId: string }) {
+export function TotaliCampiCommessa({ orderId, righe = [], campi = [], filtrato = false, periodo }: Props) {
   const tr = useT();
+  // L'etichetta arriva dai documenti (italiana): dentro l'area di cantiere si legge tradotta, in ufficio resta com'è.
+  const testoModulo = useTestoModulo();
   const { data: totali = [] } = useQuery<Totale[]>({
     queryKey: ["rapportini-campi-totali", orderId],
     staleTime: 60_000,
@@ -54,16 +56,41 @@ export function TotaliCampiCommessa({ orderId }: { orderId: string }) {
       return data ?? [];
     },
   });
-  if (totali.length === 0) return null;
+
+  const delPeriodo = useMemo(
+    () => (filtrato ? totaliCampi(righe, campi) : []),
+    [filtrato, righe, campi],
+  );
+
+  if (totali.length === 0 && delPeriodo.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-card px-3 py-2 text-sm">
-      {totali.map((t) => (
-        <div key={`${t.chiave}@${t.phase_id ?? ""}`} className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-muted-foreground">{t.etichetta}{t.fase_nome ? ` · ${t.fase_nome}` : ""}</span>
-          <span className="font-semibold tabular-nums">{quanto(t, Number(t.approvati), tr)}</span>
-          {Number(t.da_approvare) > 0 && <span className="text-xs text-amber-700">{tr("{quanti} da approvare", { quanti: quanto(t, Number(t.da_approvare), tr) })}</span>}
+    <div className="space-y-1.5 rounded-lg border bg-card px-3 py-2 text-sm">
+      {totali.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          {delPeriodo.length > 0 && <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{tr("Sulla commessa")}</span>}
+          {totali.map((t) => (
+            <div key={`${t.chiave}@${t.phase_id ?? ""}`} className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-muted-foreground">{testoModulo(t.etichetta)}{t.fase_nome ? ` · ${t.fase_nome}` : ""}</span>
+              <span className="font-semibold tabular-nums">{quanto(t, Number(t.approvati), tr)}</span>
+              {Number(t.da_approvare) > 0 && <span className="text-xs text-amber-700">{tr("{quanti} da approvare", { quanti: quanto(t, Number(t.da_approvare), tr) })}</span>}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
+      {delPeriodo.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            {periodo ? tr("In {periodo}", { periodo }) : tr("Con questi filtri")}
+          </span>
+          {delPeriodo.map((t) => (
+            <div key={t.chiave} className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-muted-foreground">{testoModulo(t.etichetta)}</span>
+              <span className="font-semibold tabular-nums">{quanto(t, t.totale, tr)}</span>
+              <span className="text-xs text-muted-foreground">{tr("su {n} rapportini", { n: t.documenti })}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

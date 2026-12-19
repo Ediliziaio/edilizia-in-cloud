@@ -106,12 +106,17 @@ describe("il PDF del preventivo", () => {
     expect(pdf).toContain("await requireCompanyAccess(supabaseAdmin, userId, aziendaDelModello, corsH);");
   });
 
-  it("il logo segue Piccola/Media/Grande sulla copertina", () => {
-    // Prima il logo valeva su copertina, prima pagina e pagine interne; nel documento edile
-    // il logo sta solo in copertina, e lì vale la misura del modello.
-    expect(adattatore).toContain('pdf_cover_logo_size: t.pdf_cover_logo_size ?? (t.logo_size === "small" ? 80 : t.logo_size === "large" ? 140 : null),');
-    expect(documento).toContain("<Image src={logo} style={{ height: 50 * c.scalaLogo, maxWidth: 190 * c.scalaLogo, objectFit: \"contain\" }} />");
-  });
+  // L'effettiva dimensione stampata è verificata in logoCopertinaScala.test.tsx.
+  it.each([["small", 0.8], ["medium", 1], ["large", 1.4]] as const)(
+    "rispetta la misura %s del modello e la percentuale esplicita",
+    (logo_size, scala) => {
+      const misura = (pdf_cover_logo_size?: number) => datiGenerici({
+        quote: {}, items: [], company: null, template: { logo_size, pdf_cover_logo_size },
+      }).modello.copertina.scalaLogo;
+      expect(misura()).toBeCloseTo(scala);
+      expect(misura(115)).toBeCloseTo(1.15);
+    },
+  );
 
   it("la copertina dice chi emette il preventivo e scrive leggibile il nome tutto maiuscolo", () => {
     // Col logo, sotto, l'indirizzo dell'impresa; senza logo il suo nome.

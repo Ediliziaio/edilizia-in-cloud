@@ -68,7 +68,8 @@ function funzioniCheScaricano(): string[] {
       return statSync(p).isDirectory() ? tutti(p) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [p] : [];
     })
     : [];
-  const diretto = /\.download\s*=|saveAs\(|writeFile\(/;
+  // salvaDocumento: il salvataggio comune a computer e telefono (src/lib/mobile).
+  const diretto = /\.download\s*=|saveAs\(|writeFile\(|\bsalvaDocumento\(/;
   const nomi = new Set<string>();
   for (const file of ["src/lib", "src/hooks", "src/utils"].flatMap((d) => tutti(join(ROOT, d)))) {
     const testo = readFileSync(file, "utf8");
@@ -102,7 +103,7 @@ const CON_PERMESSO_E_REGISTRO: Record<string, string[]> = {
 const SENZA_RIGHE_DI_CLIENTI: Record<string, string> = {
   "src/pages/azienda/marketing/MarketingDashboard.tsx": "KPI aggregati (metrica e valore), nessuna persona",
   "src/pages/azienda/marketing/QuoteDetail.tsx": "il PDF di un preventivo, non un elenco",
-  "src/components/reporting/crm-sales/CrmSalesReportPanel.tsx": "totali per periodo e per fonte, nessuna persona",
+  "src/pages/azienda/marketing/QuoteBuilder.tsx": "il PDF del preventivo aperto, non un elenco",
   "src/components/reporting/facebook-ads/ExportDialog.tsx": "rendimento delle campagne pubblicitarie, nessuna persona",
   "src/components/reporting/shared/ReportExportMenu.tsx": "chi lo usa esporta una riga per operatore o venditore (vedi il test sotto)",
   "src/components/email-marketing/EmailTopCampaignsTable.tsx": "statistiche per campagna, nessun destinatario",
@@ -150,12 +151,14 @@ describe("esportazioni del CRM: «Esporta Clienti» e registro", () => {
     }
   });
 
-  it("il menu dei report lo usano solo i report per operatore e per venditore", () => {
+  it("il menu dei report lo usano solo i report senza righe di clienti", () => {
     const consumatori = sorgenti("src")
       .filter((f) => !f.startsWith("src/test/") && /<ReportExportMenu\b/.test(leggi(f)))
       .sort();
+    // CRM e vendite: solo sezione, metrica e valore, nessuna persona.
     expect(consumatori).toEqual([
       "src/components/reporting/callcenter/CallCenterReport.tsx",
+      "src/components/reporting/crm-sales/CrmSalesReportPanel.tsx",
       "src/components/reporting/venditori/VenditoriPerformanceReport.tsx",
     ]);
   });

@@ -22,6 +22,7 @@ const stato = vi.hoisted(() => ({
   sottofasi: new Map<string, unknown[]>(),
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useCostiDirettiFasi", () => ({ useCostiDirettiFasi: () => ({ data: undefined as unknown }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
 vi.mock("@/hooks/useOrderWorkPhases", () => ({
@@ -139,12 +140,14 @@ describe("Cronoprogramma", () => {
     expect(screen.getByText("Nessun ritardo aperto rilevato")).toBeInTheDocument();
   });
 
-  it("le fasi senza date sono elencate a parte, con la strada per aggiungerle", () => {
+  it("le fasi senza date restano nel grafico anche in lettura", () => {
     const vai = vi.fn();
     render(<CronoprogrammaCommessa orderId="o" order={ordine} onOpenLavorazioni={vai} />);
-    expect(screen.queryByRole("button", { name: /^Finiture/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Senza date previste/)).toHaveTextContent("Finiture");
-    fireEvent.click(screen.getByRole("button", { name: "Vai alle lavorazioni" }));
+    const grafico = screen.getByRole("region", {name:/Grafico delle fasi/});
+    expect(grafico).toHaveTextContent("Finiture");
+    expect(grafico).toHaveTextContent("Senza date");
+    expect(screen.queryByText(/Storico e dati da verificare/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Gestisci fasi e date"}));
     expect(vai).toHaveBeenCalled();
   });
 
@@ -203,6 +206,13 @@ describe("Cronoprogramma", () => {
     expect(within(tabella).getByTestId("riga-1.1")).toHaveTextContent("Massetto+1 gg17/08/202619/08/202632");
     expect(within(tabella).getByTestId("riga-1.2")).toHaveTextContent("Posa");
     expect(screen.getByRole("button", { name: "Esporta Excel" })).toBeInTheDocument();
+    // Col clic su «Attività» (due volte: dalla Z alla A) le sottofasi si riordinano dentro la fase.
+    const attivita = within(tabella).getByRole("button", { name: "Attività" });
+    fireEvent.click(attivita);
+    fireEvent.click(attivita);
+    const numeri = within(tabella).getAllByRole("row").slice(1).map((r) => r.getAttribute("data-testid")).filter(Boolean);
+    expect(numeri.indexOf("riga-1.2")).toBe(numeri.indexOf("riga-1") + 1);
+    expect(numeri.indexOf("riga-1.1")).toBe(numeri.indexOf("riga-1") + 2);
   });
 
   it("una fase con 3 sottofasi datate: una barra per sottofase sotto la fase, l'avanzamento della fase non cambia", () => {

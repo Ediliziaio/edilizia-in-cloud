@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,7 +57,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const userId = user?.id;
-  const { data: prefsUtente } = useUserCalendarPrefs(userId);
+  const { data: prefsUtente } = useUserCalendarPrefs(userId, companyId);
   const queryClient = useQueryClient();
   const [syncPrefsOpen, setSyncPrefsOpen] = useState(false);
   const [editingPrimary, setEditingPrimary] = useState(false);
@@ -151,12 +152,13 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
   const isConnected = connection?.status === "connected";
 
   // OAuth connect
+  const [privateGoogle, setPrivateGoogle] = useState(false);
   const handleConnect = useCallback(async () => {
     try {
       if (!companyId) return;
       const token = await getAccessToken();
       const res = await supabase.functions.invoke("google-calendar-auth", {
-        body: { action: "start", companyId },
+        body: { action: "start", companyId, busyOnly: privateGoogle },
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.error || !res.data?.url) {
@@ -184,6 +186,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
           stopPolling();
           // Se il messaggio del popup si perde (window.opener tagliato dal
           // browser), si rilegge comunque lo stato: prima restava «non collegato».
+          void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-connection"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
         }
@@ -195,7 +198,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       toast.error(e.message || t("Impossibile avviare il collegamento Google Calendar"));
       return;
     }
-  }, [companyId, queryClient]);
+  }, [companyId, queryClient, privateGoogle]);
 
   // Listen for OAuth result
   useEffect(() => {
@@ -206,6 +209,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       if (event.data?.type === "GOOGLE_OAUTH_RESULT") {
         if (event.data.status === "success") {
           toast.success(t("Google Calendar collegato!"));
+          void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-connection"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendars-list"] });
@@ -237,6 +241,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
     },
     onSuccess: () => {
       toast.success(t("Google Calendar disconnesso"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
       setDisconnectOpen(false);
@@ -263,6 +268,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       // si aggiorna immediatamente con i nuovi slot Google. Prima l'utente
       // doveva fare refresh manuale per vedere gli eventi importati.
       queryClient.invalidateQueries({ queryKey: ["gcal-busy-slots", companyId] });
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-connection", companyId] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings", companyId] });
       queryClient.invalidateQueries({ queryKey: ["unified-calendar-busy-slots", companyId] });
@@ -287,8 +293,12 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
         .from("google_calendar_settings")
         .update(settings)
         .eq("company_id", companyId)
-        .eq("user_id", userId);
+        .eq("user_id", userId).select("user_id").single();
       if (error) throw error;
+      if ("event_privacy" in settings) {
+        for (const key of ["marketing-appointments","gcal-busy-slots","unified-calendar-busy-slots","calendar-origins","google-calendar-settings","team-calendars"])
+          void queryClient.invalidateQueries({queryKey:[key]});
+      }
       if (direzione) {
         const { error: prefErr } = await supabase
           .from("user_calendar_preferences")
@@ -301,6 +311,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
     },
     onSuccess: () => {
       toast.success(t("Impostazioni salvate"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["user-calendar-prefs", userId] });
     },
@@ -347,21 +358,18 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
   if (!isConnected) {
     return (
       <Card>
-        <CardHeader>
-          <CardTitle>{t("Calendari collegati")}</CardTitle>
-          <CardDescription>{perLavori ? t("Collega l’account aziendale, poi scegli i calendari per le squadre e per tutte le pose.") : t("Collega Google Calendar per sincronizzare appuntamenti e bloccare slot occupati.")}</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-center gap-4 space-y-0">
+          <CalendarBrand provider="google" className="size-8" />
+          <div className="min-w-48 flex-1 space-y-1">
+            <CardTitle className="text-base">{t("Google Calendar")}</CardTitle>
+            <CardDescription>{perLavori ? t("Collega l’account aziendale, poi scegli i calendari per le squadre e per tutte le pose.") : t("Collega Google Calendar per sincronizzare appuntamenti e bloccare slot occupati.")}</CardDescription>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={privateGoogle} onChange={event=>setPrivateGoogle(event.target.checked)} />
+            Mostra solo «Occupato» per gli eventi Google
+          </label>
+          <Button onClick={handleConnect} className="gap-2"><Plus className="size-4"/>{t("Collega account Google")}</Button>
         </CardHeader>
-        <CardContent className={`flex flex-col items-center justify-center text-center ${perLavori ? "py-6" : "py-12"}`}>
-          <CalendarDays className={`${perLavori ? "h-8 w-8 mb-3" : "h-12 w-12 mb-4"} text-muted-foreground`} />
-          <h3 className="text-lg font-medium mb-2">{t("Nessun calendario collegato")}</h3>
-          <p className="text-sm text-muted-foreground max-w-sm mb-6">
-            {perLavori ? t("Dopo il collegamento, torna nella scheda Squadre per associare il calendario di ogni squadra.") : t("Collega il tuo account Google Calendar per vedere gli slot occupati e sincronizzare gli appuntamenti.")}
-          </p>
-          <Button onClick={handleConnect} className="gap-2">
-            <Plus className="h-4 w-4" />
-            {perLavori ? t("Collega account Google") : t("Aggiungi nuovo")}
-          </Button>
-        </CardContent>
       </Card>
     );
   }
@@ -383,7 +391,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
           <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <CalendarDays className="h-5 w-5 text-primary" />
+                <CalendarBrand provider="google"/>
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -403,7 +411,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
                 variant="outline"
                 size="sm"
                 onClick={handlePullBusySlots}
-                disabled={syncingBusy || !settings?.conflict_calendar_ids?.length}
+                disabled={syncingBusy || (!settings?.primary_calendar_id && !settings?.conflict_calendar_ids?.length)}
                 className="gap-1.5"
               >
                 <RefreshCw className={`h-4 w-4 ${syncingBusy ? "animate-spin" : ""}`} />
@@ -590,6 +598,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       <GoogleCalendarSyncPrefsDialog
         open={syncPrefsOpen}
         onOpenChange={setSyncPrefsOpen}
+        busyOnly={settings?.event_privacy === "busy_only"}
         syncMode={settings?.sync_mode || "one_way"}
         direzione={prefsUtente?.id ? (prefsUtente.sync_direction as DirezioneSync) : undefined}
         importGoogleEvents={settings?.import_google_events_to_crm || false}

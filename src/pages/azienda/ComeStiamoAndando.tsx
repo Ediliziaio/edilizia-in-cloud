@@ -286,7 +286,7 @@ export function ComeStiamoAndandoVista({ comeSezione = false, dati, tendenzaInca
             periodo={t("A oggi")}
             to={scadutoUrl}
             valore={formatCurrency(scadutoEuro)}
-            tono={scadutoQuanti > 0 ? "male" : "buono"}
+            tono={scadutoQuanti > 0 ? "male" : scaduto?.fontiMancanti.length ? "neutro" : "buono"}
             contesto={
               scaduto?.fontiMancanti.length
                 ? t("{n} incassi oltre la scadenza · non letti: {fonti}", { n: scadutoQuanti, fonti: scaduto.fontiMancanti.join(", ") })

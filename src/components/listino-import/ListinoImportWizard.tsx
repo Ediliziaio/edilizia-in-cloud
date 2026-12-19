@@ -63,6 +63,8 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
   const [step, setStep] = useState<Step>(1);
   const [objectType, setObjectType] = useState<CatalogObjectType>("family");
   const [importaVendita, setImportaVendita] = useState(false);
+  const [confermoCosti, setConfermoCosti] = useState(false);
+  const [soloVendita, setSoloVendita] = useState(false);
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -85,7 +87,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
     } catch (e: unknown) {
       toast.error(t("Non sono riuscito a scaricare il modello"), { description: testoErrore(e) });
     }
-  }, [objectType, customFields]);
+  }, [objectType, customFields, t]);
 
   const handleDownloadCsv = useCallback(() => {
     try {
@@ -94,12 +96,13 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
     } catch (e: unknown) {
       toast.error(t("Non sono riuscito a scaricare il modello"), { description: testoErrore(e) });
     }
-  }, [objectType, customFields]);
+  }, [objectType, customFields, t]);
 
   /* ────────────────── Step 2 — upload + parse ────────────────── */
   const handleFileChange = useCallback(
     async (f: File | null) => {
       setFile(f);
+      setConfermoCosti(false);
       setRows([]);
       if (!f) return;
       setParsing(true);
@@ -117,8 +120,16 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
         setParsing(false);
       }
     },
-    [objectType, customFields],
+    [objectType, customFields, t],
   );
+
+  const valide = rows.filter(r => !r.errors.length);
+  const vendite = valide.filter(({normalized:r}) => r.list_price != null || r.base_price != null).length;
+  const costi = valide.filter(({normalized:r}) => r.cost != null).length;
+  const senzaVendita = soloVendita && !vendite;
+  const uguali = objectType === "family" && !soloVendita
+    ? valide.filter(({normalized:r}) => Number(r.cost) > 0 && (r.cost === r.list_price || r.cost === r.base_price)).length : 0;
+  const bloccato = senzaVendita || (uguali > 0 && !confermoCosti);
 
   /* ────────────────── Step 4 — submit ────────────────── */
   const handleSubmit = useCallback(async () => {
@@ -126,6 +137,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
       toast.error(t("Azienda non identificata"));
       return;
     }
+    if (bloccato) return;
     const validRows = rows.filter((r) => r.errors.length === 0);
     if (!validRows.length) {
       toast.error(t("Nessuna riga valida da importare"));
@@ -138,7 +150,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
         company_id: companyId,
         object_type: objectType,
         rows: validRows.map((r) => ({
-          ...prezziPerImport(r.normalized, importaVendita),
+          ...prezziPerImport(r.normalized, importaVendita, soloVendita),
           custom_field_values: r.customFieldValues,
         })),
       };
@@ -185,6 +197,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
       onComplete?.(inserted + updated);
       // Reset
       setStep(1);
+      setImportaVendita(false); setSoloVendita(false); setConfermoCosti(false);
       setFile(null);
       setRows([]);
     } catch (e: unknown) {
@@ -193,13 +206,13 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
       setSubmitting(false);
       setTimeout(() => setProgress(0), 1500);
     }
-  }, [rows, objectType, companyId, onComplete, importaVendita, queryClient]);
+  }, [rows, objectType, companyId, onComplete, importaVendita, soloVendita, bloccato, queryClient, t]);
 
   /* ────────────────── Navigation guards ────────────────── */
   const canNext =
     (step === 1 && !!objectType) ||
     (step === 2 && rows.length > 0 && !parsing) ||
-    (step === 3 && summary.valid > 0);
+    (step === 3 && summary.valid > 0 && !bloccato);
 
   const stepLabel =
     step === 1
@@ -223,11 +236,21 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
 
       <CardContent className="space-y-6">
         {/* ════════ STEP 1 ════════ */}
+        {(step === 1 || step === 3) && <>
+            <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
+              <Checkbox checked={importaVendita} onCheckedChange={v => { setImportaVendita(v === true); setSoloVendita(false); setConfermoCosti(false); }} />
+              <span>{t("Importa anche i prezzi di vendita dal file")}<span className="block text-xs text-muted-foreground">{t("Disattivato: carico solo i costi d'acquisto. I prezzi di vendita già presenti restano invariati.")}</span></span>
+            </label>
+            {importaVendita && objectType === "family" && <label className="flex items-center gap-2 rounded-md border p-3 text-sm">
+              <Checkbox checked={soloVendita} onCheckedChange={v => { setSoloVendita(v === true); setConfermoCosti(false); }} />
+              {t("Solo vendita · ignora la colonna Costo")}
+            </label>}
+        </>}
         {step === 1 && (
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="listino-tipo">{t("Cosa stai importando?")}</Label>
-              <Select value={objectType} onValueChange={(v) => setObjectType(v as CatalogObjectType)}>
+              <Select value={objectType} onValueChange={(v) => { setObjectType(v as CatalogObjectType); setRows([]); setFile(null); setImportaVendita(false); setSoloVendita(false); setConfermoCosti(false); }}>
                 <SelectTrigger id="listino-tipo" aria-describedby="listino-tipo-dove">
                   <SelectValue />
                 </SelectTrigger>
@@ -260,10 +283,6 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
               </p>
             </div>
 
-            <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
-              <Checkbox checked={importaVendita} onCheckedChange={v => setImportaVendita(v === true)} />
-              <span>{t("Importa anche i prezzi di vendita dal file")}<span className="block text-xs text-muted-foreground">{t("Disattivato: carico solo i costi d'acquisto. I prezzi di vendita già presenti restano invariati.")}</span></span>
-            </label>
             <div className="flex flex-wrap gap-2">
               <Button onClick={handleDownloadXlsx}>
                 <Download className="h-4 w-4 mr-2" />
@@ -316,6 +335,14 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
           </div>
         )}
 
+        {step >= 3 && objectType === "family" && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+          {t("Prezzo Listino")} · {importaVendita ? vendite : 0} / {vendite} · {t("Costo")} · {soloVendita ? 0 : costi} / {costi}
+          {step === 3 && uguali > 0 && <label className="flex items-center gap-2 py-2 text-amber-800">
+            <Checkbox checked={confermoCosti} onCheckedChange={v => setConfermoCosti(v === true)} />
+            {t("Confermo i costi uguali ai prezzi di vendita")} ({uguali})
+          </label>}
+          {senzaVendita && <p role="alert">{t("Manca il prezzo di vendita. Controlla le colonne del file.")}</p>}
+        </div>}
         {/* ════════ STEP 3 ════════ */}
         {step === 3 && (
           <div className="space-y-4">
@@ -337,7 +364,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice(0, 200).map((r) => (
+                  {[...rows.filter(r => r.errors.length), ...valide].slice(0, 200).map((r) => (
                     <tr key={r.rowIndex} className="border-t">
                       <td className="p-2 align-top text-muted-foreground">{r.rowIndex}</td>
                       <td className="p-2 align-top">
@@ -352,13 +379,17 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
                       <td className="p-2 align-top">
                         <code className="text-[10px]">
                           {truncate(
-                            Object.entries(r.normalized)
+                            Object.entries(prezziPerImport(r.normalized, importaVendita, soloVendita))
                               .filter(([, v]) => v !== null && v !== "")
                               .map(([k, v]) => `${nomiCampi.get(k) ?? k}: ${String(v)}`)
                               .join(" · "),
                             140,
                           )}
                         </code>
+                        {Object.entries(r.normalized)
+                          .filter(([k,v]) => v != null && v !== "" && prezziPerImport(r.normalized, importaVendita, soloVendita)[k] === null)
+                          .map(([k,v]) => <del key={k} className="block text-xs text-muted-foreground">{nomiCampi.get(k) ?? k}: {String(v)}</del>)}
+
                       </td>
                       <td className="p-2 align-top">
                         {r.errors.map((e, i) => (
@@ -396,7 +427,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
         {/* ════════ STEP 4 ════════ */}
         {step === 4 && (
           <div className="space-y-4">
-            <p className="rounded-md border p-3 text-sm font-medium">{importaVendita ? t("Costi e prezzi di vendita: uso le rispettive colonne del file.") : t("Solo costi d'acquisto: non creo né modifico prezzi di vendita.")}</p>
+            <p className="rounded-md border p-3 text-sm font-medium">{soloVendita ? t("Solo vendita · ignora la colonna Costo") : importaVendita ? t("Costi e prezzi di vendita: uso le rispettive colonne del file.") : t("Solo costi d'acquisto: non creo né modifico prezzi di vendita.")}</p>
             <Alert>
               <CheckCircle2 className="h-4 w-4" />
               <AlertTitle>{t("Conferma")}</AlertTitle>
@@ -428,7 +459,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
               {t("Avanti")}
             </Button>
           ) : (
-            <Button disabled={submitting || summary.valid === 0} onClick={handleSubmit}>
+            <Button disabled={bloccato || submitting || summary.valid === 0} onClick={handleSubmit}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />

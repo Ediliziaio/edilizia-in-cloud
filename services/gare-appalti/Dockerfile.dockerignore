@@ -19,3 +19,8 @@ server/**/__pycache__
 !src/modules/gare-appalti/reader/text-model.js
 !src/modules/gare-appalti/dossier/
 !src/modules/gare-appalti/dossier/*.js
+
+!supabase/
+!supabase/functions/
+!supabase/functions/gare-pilot-tools/
+!supabase/functions/gare-pilot-tools/ted.mjs

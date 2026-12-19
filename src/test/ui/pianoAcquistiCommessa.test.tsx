@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PianoAcquistiCommessa } from '@/components/orders/materiali/PianoAcquistiCommessa';
 import type { ContestoAcquisti } from '@/lib/distinta/pianoAcquisti';
+
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 const mock = vi.hoisted(()=>({query:vi.fn()}));
 vi.mock('@/hooks/usePianoAcquistiComputo',()=>({usePianoAcquistiComputo:mock.query}));
 afterEach(()=>{cleanup();vi.clearAllMocks();});

@@ -1,3 +1,4 @@
+import { stimaOfferta } from "@/lib/listino/stimaOfferta";
 /**
  * Preventivatore Verticalizzato Serramentisti — FASE 4.6
  *
@@ -665,12 +666,12 @@ export function FamilyPricePreview({ family }: Props) {
             <div className="flex justify-between text-xs">
               <span className="text-muted-foreground">
                 {result.costoCompleto
-                  ? t("Margine: {margine} ({valore}%)", { margine: formatEur(result.margine), valore: result.marginePerc.toFixed(1) })
+                  ? t("Margine: {margine} ({valore}%)", { margine: formatEur(result.margine), valore: result.marginePerc.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
                   : t("Margine non calcolabile: manca il costo fornitore.")}
               </span>
               {showDims ? (
                 <span className="text-muted-foreground">
-                  {result.mq.toFixed(2)} m²
+                  {t("{mq} m² totali", { mq: (result.mq * Number(quantita)).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4 }) })}
                 </span>
               ) : null}
             </div>
@@ -684,6 +685,10 @@ export function FamilyPricePreview({ family }: Props) {
               </div>
             ) : null}
           </div>
+        )}
+
+        {result.disponibile && result.costoCompleto && (
+          <SimulaOfferta costo={result.totAcquisto} vendita={result.totVendita} />
         )}
 
         {/* #8 — Confronto multi-dimensione (max 3 alternative side-by-side) */}
@@ -867,5 +872,32 @@ function GridStatusBanner({
         {t("Griglia non configurata — prezzo non calcolabile. Configura la griglia prima di usare il prodotto.")}
       </span>
     </div>
+  );
+}
+
+function SimulaOfferta({ costo, vendita }: { costo: number; vendita: number }) {
+  const [campi, setCampi] = useState(["0", "0", "30", "0"]);
+  const valori = campi.map(v => /^\d+(?:[.,]\d{1,2})?$/.test(v) ? Number(v.replace(",", ".")) : NaN);
+  const [posa, trasporto, obiettivo, sconto] = valori;
+  const stima = stimaOfferta(costo, posa, trasporto, obiettivo, sconto);
+  return (
+    <details className="border-t pt-3 text-xs">
+      <summary className="cursor-pointer font-medium">Simula prezzo e margine con posa</summary>
+      <p className="my-2 text-muted-foreground">Totali per la quantità scelta, IVA esclusa. Inserisci solo costi aggiuntivi. La simulazione non modifica il listino.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {["Costo posa €", "Trasporto €", "Margine %", "Sconto %"].map((label, i) => (
+          <label key={label}>{label}
+            <input className="mt-1 h-8 w-full rounded border bg-background px-2" inputMode="decimal" value={campi[i]}
+              onChange={e => setCampi(campi.map((v,k) => i === k ? e.target.value : v))} />
+          </label>
+        ))}
+      </div>
+      {stima ? <div aria-live="polite" className="mt-3 space-y-1 tabular-nums">
+        <p>Costo complessivo {formatEur(stima.costo)}</p>
+        <p className="font-semibold">Offerta prima dello sconto {formatEur(stima.lordo)}</p>
+        <p>Dopo lo sconto {formatEur(stima.netto)} · Margine {formatEur(stima.netto - stima.costo)}</p>
+        <p>Prodotto a listino, senza posa {formatEur(vendita)}</p>
+      </div> : <p role="alert">Verifica gli importi e inserisci percentuali da 0 a 99,99.</p>}
+    </details>
   );
 }

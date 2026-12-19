@@ -20,7 +20,20 @@ export function linkFonteScadenza(s: Pick<Scadenza, "auto_source" | "cost_id" | 
 }
 
 /** `conteggio: false` salta il count esatto: chi legge solo le righe non lo usa e ogni conteggio costa una lettura in più. */
-export function queryFontiScadenzario(companyId: string, opzioni: { conteggio?: boolean } = {}) {
+export function queryFontiScadenzario(companyId: string, opzioni: { periodo?: Pick<ScadenzarioFilters, "dateFrom" | "dateTo" | "soloSenzaData" | "includiSenzaData">; search?: string | null; conteggio?: boolean; cartella?: string | null } = {}) {
+  const cerca = opzioni.search?.trim();
+  if (cerca) return supabase.rpc("scadenzario_ricerca_documenti", {
+    p_company_id: companyId, p_cerca: cerca, ...(opzioni.cartella ? {p_cartella: opzioni.cartella} : {}),
+  }, opzioni.conteggio === false ? undefined : { count: "exact" });
+  if (opzioni.cartella) return supabase.rpc("scadenzario_fonti_cartella",
+    { p_company_id: companyId, p_cartella: opzioni.cartella },
+    opzioni.conteggio === false ? undefined : { count: "exact" });
+  const periodo = opzioni.periodo;
+  if (periodo?.dateFrom && periodo.dateTo && !periodo.soloSenzaData && !periodo.includiSenzaData) {
+    return supabase.rpc("scadenzario_periodo",
+      { p_company_id: companyId, p_dal: periodo.dateFrom, p_al: periodo.dateTo },
+      opzioni.conteggio === false ? undefined : { count: "exact" });
+  }
   return supabase.rpc("scadenzario_fonti", { p_company_id: companyId }, opzioni.conteggio === false ? undefined : { count: "exact" });
 }
 
@@ -37,7 +50,7 @@ export function filtraScadenzario<Q>(query: Q, f: ScadenzarioFilters): Q {
     or(v: string): Filtrabile; not(k: string, op: string, v: string): Filtrabile;
   }
   let q = query as unknown as Filtrabile;
-  if (f.search?.trim()) q = q.ilike("description", `%${f.search.trim()}%`);
+  // La ricerca è già applicata alla fonte, inclusi i documenti collegati.
   if (f.direction) q = q.eq("direction", f.direction);
   q = f.status ? q.eq("status", f.status) : q.neq("status", "annullata");
   if (f.soloAperte || f.soloScadute || f.soloSenzaData) q = q.in("status", ["da_pagare", "parziale"]);

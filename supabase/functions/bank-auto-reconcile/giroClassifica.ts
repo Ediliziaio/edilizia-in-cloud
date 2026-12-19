@@ -106,3 +106,13 @@ export async function classificaALotti(
   if (!riepilogo.errore && !riepilogo.fermato && riepilogo.analizzati >= tetto) riepilogo.fermato = "tetto";
   return riepilogo;
 }
+
+export function riepilogoConferme(rows: Record<string, unknown>[]) {
+  let abbinati = 0, errori = 0, sospese = 0;
+  for (const row of rows) {
+    if (Array.isArray(row.confermati)) abbinati += row.confermati.length;
+    if (Array.isArray(row.errori)) errori += row.errori.length;
+    if (row.fermata) sospese++;
+  }
+  return { abbinati, errori, sospese };
+}

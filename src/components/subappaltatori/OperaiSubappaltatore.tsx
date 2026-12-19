@@ -1,3 +1,6 @@
+import { ProfiloOperaioEsterno } from "@/components/subappaltatori/ProfiloOperaioEsterno";
+import { settimanaDitta } from "@/lib/subappaltatori/pianificazioneDitta";
+import { addDays, format, parseISO } from "date-fns";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { QualificheAddetto } from "@/components/sicurezza/QualificheAddetto";
 import { useState } from "react";
@@ -57,10 +60,12 @@ export function OperaiSubappaltatore({
   } | null>(null);
   const [assegnato, setAssegnato] = useState<OperaioEsterno | null>(null);
   const [assegnazioneId, setAssegnazioneId] = useState<string | undefined>();
+  const [squadra,setSquadra]=useState<string[]>([]);
+  const [giorno,setGiorno]=useState(oggiSicurezza());
   const [dest, setDest] = useState({
     order_id: "",
     fase_id: "",
-    dal: oggiSicurezza(),
+    dal: giorno,
     al: "",
     area: "",
     attivita: "",
@@ -86,6 +91,14 @@ export function OperaiSubappaltatore({
         .toLowerCase()
         .includes(cerca.toLowerCase()),
   );
+  const selezionati=assegnato?[assegnato.id,...squadra]:[];
+  const sovrapposizioni=(assegnazioni.data??[]).filter(a=>a.id!==assegnazioneId&&selezionati.includes(a.operaio_id)
+    && (!dest.al||a.dal<=dest.al)&&(!a.al||a.al>=dest.dal));
+  const duplicato=sovrapposizioni.some(a=>a.order_id===dest.order_id&&a.dal===dest.dal&&(a.al||"")===dest.al
+    &&(a.fase_id||"")===dest.fase_id&&a.attivita===dest.attivita&&(a.area||"")===dest.area);
+  const settimana = settimanaDitta(giorno, assegnazioni.data ?? []);
+  const occupati = settimana.find(g=>g.data===giorno)?.cantieri ?? new Map<string,Set<string>>();
+  const spostaSettimana = (delta:number) => setGiorno(format(addDays(parseISO(giorno),delta),"yyyy-MM-dd"));
   const invia = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
@@ -99,7 +112,10 @@ export function OperaiSubappaltatore({
   };
   const inviaAssegnazione = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assegnato) return;
+    if (!assegnato || duplicato || assegna.isPending) return;
+    if(assegnazioni.isError||!assegnazioni.data||!operai.data||selezionati.some(id=>!operai.data?.some(o=>o.id===id&&(o.attivo||!!assegnazioneId)))){
+      toast.error(t("Ricarica gli addetti e le assegnazioni prima di salvare."));return;
+    }
     if (
       dest.fase_id &&
       (fasi.isLoading ||
@@ -121,7 +137,7 @@ export function OperaiSubappaltatore({
         al: dest.al || null,
         fase_id: dest.fase_id || null,
         subappaltatore_id: subId,
-        operaio_id: assegnato.id,
+        ...(squadra.length?{squadra:selezionati}:{operaio_id:assegnato.id}),
       });
       setAssegnato(null);
       toast.success(t("Assegnazione salvata sulla commessa"));
@@ -151,7 +167,7 @@ export function OperaiSubappaltatore({
           >
             {t("Dotazioni DPI")}
           </Button>
-          {scrive && (
+          {scrive && !!operai.data?.length && (
             <Button
               onClick={() =>
                 setForm({
@@ -178,7 +194,7 @@ export function OperaiSubappaltatore({
             }}
           >
             <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
-              <DialogHeader>
+              <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
                 <DialogTitle>{t("Qualifiche di {nome} {cognome}", { nome: String(qualifichePersona.nome ?? ""), cognome: String(qualifichePersona.cognome ?? "") })}</DialogTitle>
                 <DialogDescription>
                   {t("Gli originali restano nei Documenti dell’impresa, collegati al singolo operaio. Le qualifiche non vengono copiate fra persone o aziende.")}
@@ -198,7 +214,7 @@ export function OperaiSubappaltatore({
         {dotazioni && (
           <Dialog open onOpenChange={setDotazioni}>
             <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
-              <DialogHeader>
+              <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
                 <DialogTitle>{t("Dotazioni DPI degli operai esterni")}</DialogTitle>
                 <DialogDescription>
                   {t("Il registro resta collegato a questa impresa e ai suoi operai. Le commesse recuperano le registrazioni pertinenti senza copiarle.")}
@@ -213,7 +229,7 @@ export function OperaiSubappaltatore({
                 }}
                 apertoIniziale
               />
-              <DialogFooter>
+              <DialogFooter className="border-t pt-4">
                 <Button variant="outline" onClick={() => setDotazioni(false)}>
                   {t("Chiudi dotazioni")}
                 </Button>
@@ -221,7 +237,7 @@ export function OperaiSubappaltatore({
             </DialogContent>
           </Dialog>
         )}
-        {operai.data &&
+        {!!operai.data?.length &&
           assegnazioni.data &&
           !operai.isError &&
           !assegnazioni.isError && (
@@ -229,7 +245,7 @@ export function OperaiSubappaltatore({
               {[
                 ["Addetti attivi", operai.data.filter((o) => o.attivo).length],
                 [
-                  "Commesse collegate",
+                  "Cantieri con addetti",
                   new Set(assegnazioni.data.map((a) => a.order_id)).size,
                 ],
                 ["Periodi assegnati", assegnazioni.data.length],
@@ -243,6 +259,35 @@ export function OperaiSubappaltatore({
               ))}
             </div>
           )}
+        {!!operai.data?.length && assegnazioni.data && !assegnazioni.isError && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 p-3 text-sm">
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <label>{t("Pianificazione")} <input aria-label={t("Giorno di lavoro")} className="rounded border bg-background p-2" type="date" min="2000-01-01" max="2099-12-31" value={giorno} onChange={e=>{if(e.target.validity.valid)setGiorno(e.target.value||oggiSicurezza())}}/></label>
+            <Button size="sm" variant="outline" onClick={()=>spostaSettimana(-7)}>{t("Settimana precedente")}</Button>
+            <Button size="sm" variant="outline" onClick={()=>setGiorno(oggiSicurezza())}>{t("Oggi")}</Button>
+            <Button size="sm" variant="outline" onClick={()=>spostaSettimana(7)}>{t("Settimana successiva")}</Button>
+          </div>
+          <div role="group" aria-label={t("Addetti assegnati per giorno")} className="grid w-full grid-cols-7 gap-1">
+            {settimana.map((g,i)=><button type="button" key={g.data} aria-pressed={giorno===g.data}
+              className="rounded-lg border bg-card px-0.5 py-2 text-xs aria-pressed:border-primary aria-pressed:bg-primary/10"
+              onClick={()=>setGiorno(g.data)}>
+              {t(["Lun","Mar","Mer","Gio","Ven","Sab","Dom"][i])} {g.data.slice(-2)}
+              <strong className="block text-base">{g.cantieri.size}{g.sovrapposti>0 && <span className="text-amber-700"> !</span>}</strong>
+            </button>)}
+          </div>
+          <p className="w-full text-xs text-muted-foreground">{t("Addetti assegnati per giorno")} · {t("! indica incarichi su più cantieri")}</p>
+          <div className="grid w-full gap-3 md:grid-cols-2">
+            <div><strong>{t("Incarichi del giorno")}</strong>
+              {!occupati.size && <p>{t("Nessuna assegnazione")}</p>}
+              {operai.data.filter(o=>occupati.has(o.id)).map(o=>{
+                const ids = [...(occupati.get(o.id) ?? [])];
+                return <p className="break-words" key={o.id}>{o.nome} {o.cognome} · {ids.map(id=>commesse.data?.find(c=>c.id===id)?.order_code || t("Commessa")).join(", ")}
+                  {ids.length>1 && <span className="text-amber-800"> · {t("Verifica sovrapposizione")}</span>}</p>
+              })}
+            </div>
+          <div className="min-w-0 flex-1 basis-52"><strong>{t("Senza incarico registrato")}</strong>
+          <p className="break-words">{operai.data.filter(o=>o.attivo&&!occupati.has(o.id)).map(o=>o.nome+" "+o.cognome).join(", ")||"—"}</p></div>
+          </div>
+        </div>}
         {!!operai.data?.length && (
           <div className="flex flex-wrap items-center gap-3">
             <Input
@@ -341,6 +386,7 @@ export function OperaiSubappaltatore({
                       <p className="font-medium">
                         {o.nome} {o.cognome}
                       </p>
+                      <ProfiloOperaioEsterno id={o.id} nome={o.nome+" "+o.cognome} scrive={scrive} attivo={o.attivo}/>
                       {!o.attivo && <Badge variant="outline">{t("Cessato")}</Badge>}
                       {o.telefono && (
                         <a
@@ -378,7 +424,7 @@ export function OperaiSubappaltatore({
                                 variant="link"
                                 className="ml-1 h-auto p-0 text-xs"
                                 onClick={() => {
-                                  setAssegnazioneId(a.id);
+                                  setSquadra([]);setAssegnazioneId(a.id);
                                   setDest({
                                     order_id: a.order_id,
                                     fase_id: a.fase_id ?? "",
@@ -448,11 +494,11 @@ export function OperaiSubappaltatore({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => {
-                                  setAssegnazioneId(undefined);
+                                  setSquadra([]);setAssegnazioneId(undefined);
                                   setDest({
                                     order_id: "",
                                     fase_id: "",
-                                    dal: oggiSicurezza(),
+                                    dal: giorno,
                                     al: "",
                                     area: "",
                                     attivita: o.mansione,
@@ -481,8 +527,8 @@ export function OperaiSubappaltatore({
           if (!v && !salva.isPending) setForm(null);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>
               {form?.id
                 ? t("Modifica operaio esterno")
@@ -494,6 +540,7 @@ export function OperaiSubappaltatore({
           </DialogHeader>
           {form && (
             <form onSubmit={invia} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
               {(["nome", "cognome", "mansione", "telefono"] as const).map(
                 (k) => (
                   <div key={k}>
@@ -507,7 +554,7 @@ export function OperaiSubappaltatore({
                             : t("Telefono")}
                     </Label>
                     <Input
-                      id={`est-${k}`}
+                      id={`est-${k}`} type={k==="telefono"?"tel":"text"}
                       required={k !== "telefono"}
                       value={form[k]}
                       onChange={(e) =>
@@ -517,7 +564,8 @@ export function OperaiSubappaltatore({
                   </div>
                 ),
               )}
-              <label className="flex items-center gap-2 text-sm">
+              </div>
+              <label className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
                 <input
                   type="checkbox"
                   checked={form.attivo}
@@ -527,7 +575,7 @@ export function OperaiSubappaltatore({
                 />
                 {t("Addetto attivo nell’impresa")}
               </label>
-              <DialogFooter>
+              <DialogFooter className="border-t pt-4">
                 <Button
                   type="button"
                   variant="outline"
@@ -553,14 +601,19 @@ export function OperaiSubappaltatore({
           if (!v && !assegna.isPending) setAssegnato(null);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Assegna {nome} {cognome}", { nome: String(assegnato?.nome ?? ""), cognome: String(assegnato?.cognome ?? "") })}</DialogTitle>
             <DialogDescription>
               {t("Scegli il cantiere e il periodo effettivo dell’incarico operativo.")}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={inviaAssegnazione} className="space-y-4">
+            {!assegnazioneId && (operai.data??[]).some(o=>o.attivo&&o.id!==assegnato?.id)&&<details className="rounded-lg border p-3">
+              <summary className="cursor-pointer text-sm font-medium">{t("Assegna anche altri addetti")} · {squadra.length}</summary>
+              <p className="text-xs text-muted-foreground">{t("Stessa commessa, periodo e attività per tutti gli addetti selezionati.")}</p>
+              {operai.data?.filter(o=>o.attivo&&o.id!==assegnato?.id).map(o=><label key={o.id} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" disabled={assegna.isPending} checked={squadra.includes(o.id)} onChange={e=>setSquadra(e.target.checked?[...squadra,o.id]:squadra.filter(id=>id!==o.id))}/>{o.nome} {o.cognome} · {o.mansione}</label>)}
+            </details>}
             <div>
               <Label htmlFor="est-commessa">{t("Commessa")}</Label>
               {commesse.isError ? (
@@ -625,7 +678,7 @@ export function OperaiSubappaltatore({
                 {t("La fase limita l’assegnazione; il periodo viene confermato qui e non segue automaticamente le date del cronoprogramma.")}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="est-dal">{t("Dal")}</Label>
                 <Input
@@ -664,7 +717,11 @@ export function OperaiSubappaltatore({
                 onChange={(e) => setDest({ ...dest, attivita: e.target.value })}
               />
             </div>
-            <DialogFooter>
+            {!!sovrapposizioni.length&&<div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+              <strong>{duplicato?t("Assegnazione già presente"):t("Altri incarichi nello stesso periodo")}</strong>
+              {sovrapposizioni.map(a=>{const o=operai.data?.find(o=>o.id===a.operaio_id);return <p key={a.id}>{o?.nome} {o?.cognome} · {commesse.data?.find(c=>c.id===a.order_id)?.order_code} · {a.dal} → {a.al||"…"}</p>})}
+            </div>}
+            <DialogFooter className="border-t pt-4">
               <Button
                 type="button"
                 variant="outline"
@@ -673,8 +730,8 @@ export function OperaiSubappaltatore({
               >
                 {t("Annulla")}
               </Button>
-              <Button disabled={assegna.isPending || !dest.order_id}>
-                {t("Salva assegnazione")}
+              <Button disabled={assegna.isPending || !dest.order_id || duplicato || !assegnazioni.data || assegnazioni.isError}>
+                {t("Salva assegnazione")}{squadra.length>0?" · "+selezionati.length:""}
               </Button>
             </DialogFooter>
           </form>

@@ -77,6 +77,7 @@ const FIELD_TYPES: { value: FieldType; label: string }[] = [
   { value: "multiselect",      label: "Scelta multipla" },
   { value: "boolean",          label: "Sì/No" },
   { value: "compound_boolean", label: "Sì/No con sotto-campi" },
+  { value: "wall_points",      label: "Punti su parete (posizione e altezza)" },
   { value: "date",             label: "Data" },
   { value: "color",            label: "Colore (RAL)" },
   { value: "currency",         label: "Valuta (€)" },
@@ -545,7 +546,7 @@ function FieldsEditor({
           </div>
 
           {/* Opzioni select/multiselect */}
-          {(f.type === "select" || f.type === "multiselect") && (
+          {(f.type === "select" || f.type === "multiselect" || f.type === "wall_points") && (
             <div>
               <Label className="text-[10px]">{tr("Scelte possibili (una per riga, nel formato codice|nome da mostrare)")}</Label>
               <Textarea

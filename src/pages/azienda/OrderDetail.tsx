@@ -1,3 +1,6 @@
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
+import { pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
@@ -75,6 +78,7 @@ import { dataAttesaRata } from "@/lib/orders/rateEventi";
 import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
+const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
 const OrdineRapportiniCampo = lazy(() => import("@/components/orders/OrdineRapportiniCampo").then(m => ({ default: m.OrdineRapportiniCampo })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then(m => ({ default: m.RendicontiGiornalieri })));
@@ -92,7 +96,6 @@ const PianoMezziCantiere = lazy(() => import("@/components/mezzi/PianoMezziCanti
 const CantiereLogistica = lazy(() => import("@/components/orders/CantiereLogistica").then((m) => ({ default: m.CantiereLogistica })));
 const PrevistoRealeCommessa = lazy(() => import("@/components/orders/PrevistoRealeCommessa").then((m) => ({ default: m.PrevistoRealeCommessa })));
 const OrderEconomicsSummary = lazy(() => import("@/components/orders/OrderEconomicsSummary").then((m) => ({ default: m.OrderEconomicsSummary })));
-const RapportiniUfficio = lazy(() => import("@/components/orders/RapportiniUfficio").then((m) => ({ default: m.RapportiniUfficio })));
 const OrderAcceptanceReports = lazy(() => import("@/components/orders/OrderAcceptanceReports").then((m) => ({ default: m.OrderAcceptanceReports })));
 const OreEPersone = lazy(() => import("@/components/orders/OreEPersone").then((m) => ({ default: m.OreEPersone })));
 const OrderLaborEconomics = lazy(() => import("@/components/orders/OrderLaborEconomics").then((m) => ({ default: m.OrderLaborEconomics })));
@@ -109,7 +112,7 @@ const vistaInCaricamento = (
 );
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
 import { RiepilogoAppaltoCommessa } from "@/components/orders/RiepilogoAppaltoCommessa";
-import { totaliCommessaAppalto, type RigaPerTotali } from "@/lib/appalto/rendiconto";
+import { totaliCommessaAppalto, totaliDaSalClassici, type RigaPerTotali, type SalPerTotali } from "@/lib/appalto/rendiconto";
 import { useConteggiCommessa } from "@/hooks/useConteggiCommessa";
 import { useAvanzamentoCommessa } from "@/hooks/useAvanzamentoCommessa";
 import { OrderDetailNavigation } from "@/components/orders/OrderDetailNavigation";
@@ -130,10 +133,13 @@ import { StrisciaSilvioCommessa } from "@/components/silvio-commessa/StrisciaSil
 import { CompletaConSilvio } from "@/components/silvio-commessa/CompletaConSilvio";
 import { PianoDiVoloCommessa } from "@/components/silvio-commessa/PianoDiVoloCommessa";
 import { OrderStatusWorkflow } from "@/components/orders/OrderStatusWorkflow";
+import { VerificaChiusuraCommessa } from "@/components/orders/VerificaChiusuraCommessa";
 import { avvisoAlCliente, statoConclusivo } from "@/lib/orders/statoCommessa";
 import { OrderProcurementTools } from "@/components/orders/OrdineArticoli";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
-import { QuadroPagamentiCommessa, UsciteCommessa } from "@/components/orders/QuadroPagamentiCommessa";
+import { rateSal, ultimoSalConfermato } from "@/lib/orders/consuntivoCommessa";
+import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
+import { QuadroPagamentiCommessa, UsciteCommessa, useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { OrdineEconomico } from "@/components/orders/OrdineEconomico";
 import { MESSAGGIO_PERMESSI } from "@/lib/userErrorMessage";
 import { OrdineCliente } from "@/components/orders/OrdineCliente";
@@ -309,7 +315,7 @@ function getOrderAlerts(
 
 // ── Types ────────────────────────────────────────────────────────
 
-interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to"> {
+interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
   deleted_at?: string | null;
   id: string;
   order_code: string | null;
@@ -478,8 +484,6 @@ function OrderDetailInner() {
   const { vertical } = useVertical();
 
   const [isEditingNotes, setIsEditingNotes] = useState(false);
-  // «Rapportini dai documenti» dal menu Silvio AI apre «Scrivi rapportini» nella vista Rapportini.
-  const [scriviRapportini, setScriviRapportini] = useState(false);
   const [rendicontoDaAprire, setRendicontoDaAprire] = useState<string | null>(null);
   const [editedNotes, setEditedNotes] = useState("");
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
@@ -531,23 +535,42 @@ function OrderDetailInner() {
     /* Sotto la stessa radice del rendiconto: l'invalidazione di React Query
        e' per prefisso, cosi' aggiungere o confermare una riga aggiorna anche
        l'intestazione, senza che il rendiconto debba conoscerla. */
-    queryKey: ["appalto-rendiconto", id, "riepilogo-commessa"],
-    enabled: !!id && inAppalto && permissions.canViewOrderAmounts,
+    queryKey: ["appalto-rendiconto", id, "riepilogo-commessa", companyId, permissions.canViewCosts, permissions.canViewMargins],
+    enabled: !!id && !!companyId && inAppalto && permissions.canViewOrderAmounts,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const campi = ["importo", "stato", "extra_contratto", "appalto_sal(stato)"];
+      if (permissions.canViewCosts) campi.push("costo_interno");
+      if (permissions.canViewCosts && permissions.canViewMargins) campi.push("margine");
+      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
         .from("appalto_rendiconto_righe")
-        .select("importo, costo_interno, margine, stato, extra_contratto, appalto_sal(stato)")
-        .eq("order_id", id!);
-      if (error) throw error;
+        .select(campi.join(","), { count: "exact" })
+        .eq("order_id", id!).eq("company_id", companyId!)
+        .order("id").range(da, a));
       /* Lo stato del rendiconto arriva annidato: lo appiattiamo qui, cosi' i
          conti restano una funzione pura che si prova senza PostgREST. */
       return ((data ?? []) as Array<RigaPerTotali & { appalto_sal?: { stato?: string | null } | null }>)
-        .map((r) => ({ ...r, sal_stato: r.appalto_sal?.stato ?? null }));
+        .map((r) => ({ ...r, costo_interno: r.costo_interno ?? null, margine: r.margine ?? null, sal_stato: r.appalto_sal?.stato ?? null }));
+    },
+  });
+  /* Una commessa in appalto può andare avanti coi SAL classici invece che coi rendiconti
+     (08/12/2026): senza righe l'intestazione diceva «Rendicontato 0 €» con i SAL emessi. */
+  const salAppalto = useQuery({
+    queryKey: ["appalto-rendiconto", id, "sal-classici", companyId],
+    enabled: !!id && !!companyId && inAppalto && permissions.canViewOrderAmounts && righeAppalto.isSuccess && righeAppalto.data.length === 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sal_records_visibili")
+        .select("stato, importo_totale, numero_sal")
+        .eq("order_id", id!);
+      if (error) throw error;
+      return (data ?? []) as SalPerTotali[];
     },
   });
   const totaliAppalto = useMemo(
-    () => totaliCommessaAppalto(righeAppalto.data ?? []),
-    [righeAppalto.data],
+    () => (righeAppalto.data?.length ?? 0) === 0 && (salAppalto.data?.length ?? 0) > 0
+      ? totaliDaSalClassici(salAppalto.data!)
+      : totaliCommessaAppalto(righeAppalto.data ?? []),
+    [righeAppalto.data, salAppalto.data],
   );
 
 
@@ -618,20 +641,21 @@ function OrderDetailInner() {
 
   // «SAL al cliente» solo dove serve (15/11/2026): vedi mostraSalAlCliente.
   const salDellaCommessa = useQuery({
-    queryKey: ["sal-presenza", id, companyId],
+    queryKey: ["sal-presenza", id, companyId, permissions.canViewOrderAmounts],
     enabled: !!id && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const [qui, azienda, pubblico] = await Promise.all([
-        supabase.from("sal_records").select("id", { count: "exact", head: true }).eq("order_id", id!),
+        supabase.from("sal_records").select("id, installment_id", { count: "exact", head: !permissions.canViewOrderAmounts }).eq("company_id", companyId!).eq("order_id", id!),
         supabase.from("sal_records").select("id").eq("company_id", companyId!).limit(1),
         supabase.from("computo_uploads").select("id").eq("order_id", id!).eq("lavoro_pubblico", true).limit(1),
       ]);
       // Se non si legge, la vista resta: meglio una vista in più che un SAL che non si trova.
       if (qui.error || azienda.error) return { qui: 1, azienda: true, pubblico: false };
-      return { qui: qui.count ?? 0, azienda: (azienda.data ?? []).length > 0, pubblico: !pubblico.error && (pubblico.data ?? []).length > 0 };
+      return { legami: qui.count === qui.data?.length ? qui.data : null, qui: qui.count ?? 0, azienda: (azienda.data ?? []).length > 0, pubblico: !pubblico.error && (pubblico.data ?? []).length > 0 };
     },
   });
+  const [contoAperto, setContoAperto] = useState<string | null>(null);
   const visteEconomiche = useMemo(
     () => ECONOMIA_VIEWS.filter(v => {
       // Dal 28/11/2026 è `orders.modalita_lavoro` a dire quali documenti si propongono; finché una
@@ -674,6 +698,7 @@ function OrderDetailInner() {
         termine_fine_mese: i.termine_fine_mese ?? null,
         importo_da_misurare: i.importo_da_misurare ?? null,
         documento_fiscale_id: i.documento_fiscale_id ?? null,
+        invoice_id: i.invoice_id ?? null,
         documento_quota_lorda: i.documento_quota_lorda,
         documento_quota_offset: i.documento_quota_offset,
         quota_fattura_esigibile: i.quota_fattura_esigibile,
@@ -761,7 +786,12 @@ function OrderDetailInner() {
   const fattureCollegate = fattureCommessaQuery.data ?? [];
   const fattureSoloNative = fattureCommessaQuery.isSuccess && fattureCommessaQuery.ambito === "native";
   const quoteFattureIncerte = fattureCollegate.filter(f => f.quota_da_verificare);
-  const importiFattureIncompleti = Object.values(riepilogoFattureCommessa(fattureCollegate)).some(importo => importo == null);
+  const totaliFatture = riepilogoFattureCommessa(fattureCollegate);
+  const quadroQuery = useQuadroPagamenti(schedaPronta && permissions.canViewCosts ? id ?? "" : "");
+  const quadro = quadroQuery.isSuccess && !quadroQuery.isPlaceholderData ? quadroQuery.data : null;
+  const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
+  const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
+  const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
   const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta);
   const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
   const incassiAffidabili = fattureCommessaQuery.isSuccess && !fattureSoloNative && quoteFattureIncerte.length === 0 && !importiFattureIncompleti && pianoRateAffidabile;
@@ -832,6 +862,7 @@ function OrderDetailInner() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(id) });
       queryClient.invalidateQueries({ queryKey: ["order-status-history", id] });
+      commessaModificata(queryClient, effectiveCompany?.id);
       queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       toast.success(t("Stato aggiornato"));
@@ -870,6 +901,7 @@ function OrderDetailInner() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      commessaModificata(queryClient, effectiveCompany?.id);
       queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.margin.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.breakEven.all });
@@ -1382,7 +1414,11 @@ function OrderDetailInner() {
   const creditiMisura=importiFinanziari.data?.crediti_misura;
   const incassi=aMisura?{totaleLordo:creditiMisura?.fatturato??0,incassatoLordo:creditiMisura?.incassato??0,daIncassareLordo:creditiMisura?.residuo??0,incassatoNetto:(creditiMisura?.incassato??0)/(1+(order.vat_rate??22)/100),costoFinanziaria:0}:incassiBase;
   const collectedAmount = incassi.incassatoNetto;
-  const collectedGross = incassi.incassatoLordo;
+  const incassiRate = incassiDellaCommessa(inputIncassi);
+  const cassaIncerta = !!scartoDocumenti(totaliFatture);
+  const usaPiano = !aMisura && !incassiUnita.data?.cassa && !incassiUnita.data?.permute &&
+    incassiAffidabili && pianoQuadrato(totaliFatture, incassiRate.incassatoLordo);
+  const collectedGross = usaPiano ? incassiRate.incassatoLordo : incassi.incassatoLordo;
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
   const avvisoQuoteFatture = fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
     : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching ? vistaInCaricamento : <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
@@ -1482,7 +1518,7 @@ function OrderDetailInner() {
   // circolante immobilizzato fino al saldo di fine lavori).
   // Materiali IVA inclusa, come gli incassi con cui si confrontano.
   const costoMaterialiGross = costoMaterialiIvato(displayItems);
-  const saldoResiduoGross = incassi.daIncassareLordo;
+  const saldoResiduoGross = usaPiano ? incassiRate.daIncassareLordo : incassi.daIncassareLordo;
   // One data/permission boundary, placed in the active Cantiere layout only.
   // Framework contracts keep their intervention workspace, without losing figures.
   const figureResponsabilita = companyId && id ? <div id="section-figure-responsabilita" className="scroll-mt-24"><ErrorBoundary><IncarichiCantiere key={`${companyId}:${id}`} companyId={companyId} orderId={id} compact /></ErrorBoundary></div> : null;
@@ -1582,6 +1618,28 @@ function OrderDetailInner() {
   // Lo stesso contesto per le varianti in Economia e per il popup «Lavori extra» delle Lavorazioni.
   const puoImportareNellaCommessa = permissions.canEditOrders && permissions.canViewOrderAmounts && !permissions.solaLettura && !operationalIntervention;
   const contestoVarianti = { currentNet: agreedAmount, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
+  const contoProps = {
+    salConfermato: salConfermato,
+    orderId: id!,
+    totalAmount: order.total_amount,
+    vatRate: order.vat_rate ?? 22,
+    items: economicsItems,
+    collectedAmount: collectedAmount,
+    cassaIncerta: cassaIncerta,
+    cashCollected: collectedGross,
+    cashTotal: cashTotalGross,
+    itemsLoading: orderItemsPending,
+    avanzamentoPct: avanzamentoPct,
+    workStartDate: order.work_start_date,
+    workEndDate: order.work_end_date,
+    fulfillmentStatus: order.fulfillment_status,
+    currentStatusId: order.current_status_id,
+  };
+  const contoEconomico = <OrderEconomicsSummary {...contoProps} />;
+  const puoAprireConto = incassiAffidabili && permissions.canViewMargins && permissions.canViewCosts &&
+    permissions.canViewOrderAmounts && contractLink.data?.workflow_kind !== "contratto" &&
+    visteEconomiche.some(v => v.value === "margini") && !inAppalto && !operationalIntervention;
+  const mostraConto = puoAprireConto && contoAperto === id;
   return (
     // Presentazione condivisa per testata, navigazione e riepiloghi delle commesse.
     <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4">
@@ -1640,10 +1698,11 @@ function OrderDetailInner() {
             committenteId={order.customer_id ?? null}
             canViewAmounts={permissions.canViewOrderAmounts}
             canViewMargins={permissions.canViewMargins}
-            caricamento={righeAppalto.isPending}
-            onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: "rendiconto" })}
+            caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
+            onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
+          chiusa={order.fulfillment_status === "completed"}
           orderId={id!}
           totalAmount={agreedAmount}
           vatRate={order.vat_rate ?? 22}
@@ -1654,6 +1713,15 @@ function OrderDetailInner() {
           installments={displayInstallments}
           installmentsLoading={installmentsPending}
           installmentsError={installmentsError}
+          rateSal={quadro && permissions.canViewOrderAmounts && salDellaCommessa.data?.legami && !aMisura
+            ? rateSal(quadro.sal_cliente, salDellaCommessa.data.legami, quadro.rate) : null}
+          salConfermato={salConfermato}
+          quadro={pagamentiQuadro}
+          fatture={permissions.canViewBilling && fattureCollegate.length ? totaliFatture : null}
+          onOpenOrders={permissions.canViewCosts ? () => navigateTo({ tab: "articoli", materialiView: "acquisti" }) : undefined}
+          onOpenCosts={() => navigateTo({ tab: "costi", costiView: "tutte" })}
+          onOpenBudget={() => navigateTo({ tab: "cantiere", section: "section-lavorazioni" })}
+          onOpenSal={() => vaiAllaFinanza("section-sal")}
           collectedGross={collectedGross}
           cashTotalGross={cashTotalGross}
           financingCostMode={order.financing_cost_mode}
@@ -1662,9 +1730,23 @@ function OrderDetailInner() {
           canViewAmounts={permissions.canViewOrderAmounts}
           canViewMargins={permissions.canViewMargins && contractLink.data?.workflow_kind !== "contratto"}
           canViewCosts={permissions.canViewCosts}
+          onOpenStatement={puoAprireConto ? () => setContoAperto(id!) : undefined}
           onOpenEconomics={() => navigateTo({ tab: "finanza", section: "section-conto-economico" })}
           onOpenPayments={() => vaiAllaFinanza()}
         />)}
+        {mostraConto && <Dialog open onOpenChange={open => { if (!open) setContoAperto(null); }}>
+          <DialogContent className="w-[96vw] max-w-[1480px] max-h-[92dvh] gap-0 p-0 [&>button.absolute]:z-20">
+            <DialogHeader className="border-b bg-background px-6 py-3 pr-14">
+              <DialogTitle>{t("Conto economico della commessa")}</DialogTitle>
+              <DialogDescription>{t("Ricavi, costi e margini al netto IVA. Incassi e pagamenti IVA inclusa.")}</DialogDescription>
+            </DialogHeader>
+            <div className="p-3 sm:p-5">
+              <ErrorBoundary fallback={<p role="alert">{t("Conto economico non disponibile.")}</p>}>
+                <Suspense fallback={vistaInCaricamento}>{contoEconomico}</Suspense>
+              </ErrorBoundary>
+            </div>
+          </DialogContent>
+        </Dialog>}
         {/* Da telefono niente quattro riquadri: bastano la parte blu e le schede. */}
         {!isMobile && <OrderCommessaSummary
           statusName={statuses.find(status => status.id === order.current_status_id)?.name}
@@ -1699,6 +1781,11 @@ function OrderDetailInner() {
           <TabsContent value="panoramica" className="order-detail-tab-panel space-y-4 mt-4">
             <OrderPaymentStatus orderId={id!} />
             <OrderViewTransition viewKey="panoramica">
+            {activeTab === "panoramica" && companyId && id === order.id && order.company_id === companyId && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError && (
+              <Suspense fallback={<p role="status" className="text-xs text-muted-foreground">Carico i controlli operativi…</p>}>
+                <ProntezzaCommessa key={`${companyId}:${order.id}`} companyId={companyId} orderId={order.id} />
+              </Suspense>
+            )}
             {isMobile && <div className="rounded-xl border bg-card px-3 py-2">{statoCommessa}</div>}
             {contractLink.data?.workflow_kind !== "intervento" && <ContractInterventions key={id} orderId={id!} />}
             {orderAlerts.length > 0 && <section aria-labelledby="order-attention-title" className="rounded-xl border border-orange-200 bg-white">
@@ -2005,23 +2092,9 @@ function OrderDetailInner() {
             {/* Conto economico: riepilogo a colpo d'occhio, sempre in cima */}
             {/* Conto economico = costi + margine → solo a chi può vederli. */}
             {activeEconomiaView === "margini" && !incassiAffidabili && avvisoQuoteFatture}
-            {activeEconomiaView === "margini" && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
+            {activeEconomiaView === "margini" && !mostraConto && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Conto economico non disponibile. Ricarica la pagina per riprovare.")}</p>}>
-                <OrderEconomicsSummary
-                  orderId={id!}
-                  totalAmount={order.total_amount}
-                  vatRate={order.vat_rate ?? 22}
-                  items={economicsItems}
-                  collectedAmount={collectedAmount}
-                  cashCollected={collectedGross}
-                  cashTotal={cashTotalGross}
-                  itemsLoading={orderItemsPending}
-                  avanzamentoPct={avanzamentoPct}
-                  workStartDate={order.work_start_date}
-                  workEndDate={order.work_end_date}
-                  fulfillmentStatus={order.fulfillment_status}
-                  currentStatusId={order.current_status_id}
-                />
+                {contoEconomico}
               </ErrorBoundary>
             )}
             {/* Previsione dei lavori dalla pianta, salvata con la commessa, contro costi e giorni veri (24/11/2026). */}
@@ -2133,6 +2206,7 @@ function OrderDetailInner() {
             {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Movimenti di cassa non disponibili. Ricarica la pagina per riprovare.")}</p>}>
                 <EsposizioneCommessa
+                  debitiQuadro={pagamentiQuadro?.daPagare}
                   orderId={id!}
                   totalAmount={agreedAmount}
                   vatRate={order.vat_rate ?? 22}
@@ -2143,7 +2217,7 @@ function OrderDetailInner() {
                   cashTotalGross={cashTotalGross}
                   avanzamentoPct={avanzamentoPct}
                   anchorId="esposizione-commessa"
-                  scenarioMateriali={haScenarioMateriali(collectedGross, costoMaterialiGross)
+                  scenarioMateriali={!cassaIncerta && haScenarioMateriali(collectedGross, costoMaterialiGross)
                     ? <PrevisioneCassaMateriali senzaCard incassato={collectedGross} materiali={costoMaterialiGross} saldoResiduo={saldoResiduoGross} saldoData={saldoDate} rate={resolvedInstallments} />
                     : undefined}
                 />
@@ -2211,10 +2285,11 @@ function OrderDetailInner() {
                 importoContratto={agreedAmount}
                 organizationContent={figureResponsabilita}
                 onApriCronoprogramma={() => navigateTo({ tab: "cantiere", cantiereView: "cronoprogramma" })}
-                lavoriExtra={permissions.canViewOrderAmounts && effectiveCompany?.id ? <LavoriExtraPopup orderId={id!} companyId={effectiveCompany.id} context={contestoVarianti}
+                lavoriExtra={permissions.canViewOrderAmounts && effectiveCompany?.id ? <LavoriExtraPopup onArea={area=>area==="cronoprogramma"
+                  ? navigateTo({tab:"cantiere",cantiereView:"cronoprogramma"})
+                  : vaiAllaFinanza(area==="sal"?"section-sal":"section-fatturazione")} orderId={id!} companyId={effectiveCompany.id} context={contestoVarianti}
                   className="h-9 border-transparent bg-transparent px-2.5 font-medium hover:bg-accent"
                   onOpenDocuments={()=>navigateTo({tab:"panoramica",section:"section-documenti"})} /> : undefined} />
-              {/* «Supporto AI per le assegnazioni» è nel menu «Silvio AI» in testa alla commessa (31/10/2026). */}
             </div>
             </>}
             {vistaCantiere === "sicurezza" && <div id="section-sicurezza" className="scroll-mt-24">
@@ -2256,8 +2331,6 @@ function OrderDetailInner() {
             </div>}
             {vistaCantiere === "diario" && sezioneDiario === "rapportini" && <>
             <div id="section-rapportini" className="scroll-mt-24 space-y-4">
-              {/* I pulsanti «Rapportino lavori / trasporti» stanno in testa all'elenco; qui resta la finestra che apre Silvio. */}
-              {permissions.canEditOrders && <RapportiniUfficio orderId={id!} senzaPulsante aperta={scriviRapportini} onApertaChange={setScriviRapportini} />}
               <DaApprovareCommessa orderId={id!} onApriRapportini={() => document.getElementById("rapportini-campo-elenco")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
               <div id="rapportini-campo-elenco" className="scroll-mt-24"><OrdineRapportiniCampo orderId={id!} onApriRendiconto={(rid) => { setRendicontoDaAprire(rid); navigateTo({ tab: "cantiere", cantiereView: "diario", sezioneDiario: "rendiconti" }); }} /></div>
             </div>
@@ -2429,6 +2502,14 @@ function OrderDetailInner() {
                 : t("Il cliente non riceverà avvisi.")}
             </DialogDescription>
           </DialogHeader>
+          {statusChangeDialog.open && id && permissions.canEditOrders && statoConclusivo(statuses, statusChangeDialog.targetStatusId) && (
+            <VerificaChiusuraCommessa orderId={id} articoli={materialItems}
+              magazzino={!!permissions.canEditWarehouse} costi={!!permissions.canViewCosts}
+              apri={tab => {
+                setStatusChangeDialog({ open: false, targetStatusId: null, targetStatusName: "" });
+                navigateTo(tab === "articoli" ? { tab, materialiView: "articoli" } : { tab, costiView: "fornitori" });
+              }} />
+          )}
           <DialogFooter>
             <Button
               variant="outline"

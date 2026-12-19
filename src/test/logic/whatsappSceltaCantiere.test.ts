@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DbMinimo } from "../helpers/edgeFinto";
 import { commessaAperta } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/cantieriAperti";
-import { sceltaCantiere, cantiereDalTesto } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/sceltaCantiere";
+import { sceltaCantiere, cantiereDalTesto, suonaComeNome } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/sceltaCantiere";
 import {
   freezeConfirmation, frozenConfirmationValid, rispostaCantiere, confirmationReplyMatches, ConfirmationReviewError,
 } from "../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation";
@@ -152,6 +152,14 @@ describe("la conferma della bolla su WhatsApp", () => {
     expect(await frozenConfirmationValid(altro)).toBe(false);
   });
 
+  it("il rapportino mostra il nome del cliente col codice, non il solo codice (08/12/2026)", async () => {
+    db.tabelle.orders[0].client_name = "Nicola Marchetti";
+    db.rpcs.whatsapp_contesto_rapportino = () => ({ persone: [], giorni_indietro: 7, solo_ore: false, solo_timbratura: false });
+    db.tabelle.campo_timbrature = [{ company_id: "company", user_id: "user", order_id: "rossi", timestamp_evento: "2026-10-18T06:30:00Z" }];
+    const { interactive } = await freezeConfirmation(ctx, "crea_rapportino", { ore_lavorate: 8, attivita: ["posa"] }, "message", ADESSO);
+    expect(interactive.body.text).toContain("Cantiere: Nicola Marchetti · ORD-rossi");
+  });
+
   it("chi non è su nessun cantiere aperto riceve un messaggio chiaro, non un errore generico", async () => {
     db.tabelle.order_employees = [];
     const errore = await freezeConfirmation(ctx, "crea_rapportino", { ore_lavorate: 8 }, "message", ADESSO).catch((e) => e);
@@ -173,5 +181,17 @@ describe("le risposte dell'operaio", () => {
     expect(cantiereDalTesto("via po", elenco)).toBe("b");
     expect(cantiereDalTesto("rossi", elenco)).toBeNull();
     expect(cantiereDalTesto("7", elenco)).toBeNull();
+  });
+});
+
+describe("il nome del cantiere detto a voce", () => {
+  it("«Market» trascritto da un vocale suona come Marchetti", () => {
+    expect(suonaComeNome("market", "Nicola Marchetti")).toBe(true);
+    expect(suonaComeNome("Markeți", "Nicola Marchetti")).toBe(true);
+  });
+  it("non confonde nomi diversi", () => {
+    expect(suonaComeNome("market", "Costruzioni Rossi Srl")).toBe(false);
+    expect(suonaComeNome("marco", "Nicola Marchetti")).toBe(false);
+    expect(suonaComeNome("rossi", "Nicola Marchetti")).toBe(false);
   });
 });

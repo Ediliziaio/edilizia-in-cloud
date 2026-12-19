@@ -121,6 +121,7 @@ export async function preparaAttivitaUfficio(ctx: ToolCtx, args: Record<string, 
 
 export async function creaAttivitaUfficio(ctx: ToolCtx, args: Record<string, unknown>) {
   if (!ctx.user_id || !ctx.role_grants.includes("attivita_ufficio.write") || !idWhatsAppValido(ctx.sourceMessageId) ||
+    !idWhatsAppValido(ctx.actionId) ||
     !idWhatsAppValido(args.ufficio_id) || typeof args.ufficio !== "string") {
     return errResult("attivita_ufficio_non_autorizzata", "Conferma l’attività dal numero associato alla tua utenza.");
   }
@@ -145,25 +146,34 @@ export async function creaAttivitaUfficio(ctx: ToolCtx, args: Record<string, unk
     }
 
     const riga = {
-      id: ctx.sourceMessageId, company_id: ctx.company_id, created_by: ctx.user_id, ufficio_id: area.id,
+      id: ctx.actionId, company_id: ctx.company_id, created_by: ctx.user_id, ufficio_id: area.id,
       title: titolo, notes: note || null, status: "da_fare", order_id: orderId, due_date: scadenza, assigned_to: assegnato,
       ...(orderId ? { activity_scope: "ufficio", office_stage: "altro", category: "ordini" } : {}),
     };
-    const { data, error } = await ctx.supabase.from("tasks").insert(riga).select("id").maybeSingle();
-    let taskId = data?.id;
-    if (error?.code === "23505") {
+    const stessiDati = (t: Record<string, unknown> | null) => t && t.title === titolo && t.order_id === orderId && t.ufficio_id === area.id &&
+      t.due_date === scadenza && t.notes === riga.notes && t.assigned_to === assegnato;
+    // Older confirmed requests used the source message as their PK. Keep those
+    // IDs and do not recreate an already saved historical effect during replay.
+    const storico = await ctx.supabase.from("tasks").select("id, title, order_id, ufficio_id, due_date, notes, assigned_to")
+      .eq("id", ctx.sourceMessageId).eq("company_id", ctx.company_id).eq("created_by", ctx.user_id).maybeSingle();
+    if (storico.error) return errResult("attivita_non_verificata", "Non riesco a verificare la richiesta precedente. Riprova più tardi.");
+    let taskId = stessiDati(storico.data) ? storico.data!.id : undefined;
+    const inserimento = taskId ? null : await ctx.supabase.from("tasks").insert(riga).select("id").maybeSingle();
+    taskId ??= inserimento?.data?.id;
+    if (inserimento?.error?.code === "23505") {
       const esistente = await ctx.supabase.from("tasks").select("id, title, order_id, ufficio_id, due_date, notes, assigned_to")
         .eq("id", riga.id).eq("company_id", ctx.company_id).eq("created_by", ctx.user_id).maybeSingle();
       const t = esistente.data;
-      if (!esistente.error && t && t.title === titolo && t.order_id === orderId && t.ufficio_id === area.id &&
-        t.due_date === scadenza && t.notes === riga.notes && t.assigned_to === assegnato) taskId = t.id;
+      if (!esistente.error && stessiDati(t)) taskId = t!.id;
     }
     if (!taskId) return errResult("attivita_non_creata", "Non riesco a confermare la creazione. Verifica in Attività.");
     let allegato = "";
     try {
       const file = await allegatoOperativo(ctx, "attivita", taskId);
       if (file) {
-        const { error } = await ctx.supabase.from("task_attachments").upsert({ id: file.origine, task_id: taskId,
+        // One verified current media per action: two tasks can retain the same
+        // source without competing for the attachment PK of that message.
+        const { error } = await ctx.supabase.from("task_attachments").upsert({ id: taskId, task_id: taskId,
           company_id: ctx.company_id, file_name: file.nome, storage_path: file.path, mime_type: file.contentType,
           size_bytes: file.dimensione, uploaded_by: ctx.user_id }, { onConflict: "id", ignoreDuplicates: true });
         if (error) throw error;
@@ -171,7 +181,8 @@ export async function creaAttivitaUfficio(ctx: ToolCtx, args: Record<string, unk
       }
     } catch { allegato = " L’allegato è ancora disponibile nella chat WhatsApp del gestionale."; }
     const aChi = assegnato ? `${args.responsabile} · ${area.nome}` : area.nome;
-    return okResult({ id: taskId, ufficio: area.nome, assigned_to: assegnato }, `Attività inviata a ${aChi}.${allegato}\nhttps://app.ediliziaincloud.com/azienda/attivita`);
+    return okResult({ id: taskId, action_id: ctx.actionId, source_message_id: ctx.sourceMessageId,
+      ufficio: area.nome, assigned_to: assegnato }, `Attività inviata a ${aChi}.${allegato}\nhttps://app.ediliziaincloud.com/azienda/attivita`);
   } catch {
     return errResult("attivita_non_creata", "Verifica il cantiere e i dati della richiesta prima di inviarla.");
   }

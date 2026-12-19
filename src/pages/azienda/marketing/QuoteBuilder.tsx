@@ -1,3 +1,6 @@
+import { CombinaInterventi } from "@/components/preventivi/modules/CombinaInterventi";
+import { contenutoPreventivoCambiato, preventivoInviabile, tornaInBozzaSeModificato } from "@/lib/quoteStatus";
+import { righePreventivo } from "@/lib/moduli-vendita/propostaCombinata";
 import { useQuoteInputHydration } from "@/hooks/useQuoteInputHydration";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
@@ -991,8 +994,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // si salva e riaprendo si ritrova. `undefined` = nessuna scelta in questa pagina: vale quello salvato.
   const [customerIdScelto, setCustomerIdScelto] = useState<string | null | undefined>(undefined);
   const customerId = customerIdScelto !== undefined ? customerIdScelto : clienteDelPreventivo;
-  const { data: listinoCommittente } = useListinoCommittente(customerId, companyId);
-  const vociDalContratto = listinoCommittente?.tariffe ?? [];
+  const { data: listinoCommittente, isError: erroreListino } = useListinoCommittente(customerId, companyId);
+  const vociDalContratto = erroreListino ? [] : listinoCommittente?.tariffe ?? [];
 
   const applyContact = (c: ContactOption) => {
     setContactId(c.id);
@@ -1999,16 +2002,18 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     ? valutaApprovazionePreventivo(governanceCfg, totaliPro.subtotale_netto)
     : null;
 
+  const giaMandato = isEdit && tornaInBozzaSeModificato(existingQuote?.status);
+  const modificaDaRimandare = giaMandato && contenutoPreventivoCambiato(lastSavedHash, draftSerialized);
+
   // La testata del preventivo com'è sullo schermo: la salva `handleSave` e la stampa il PDF vero a destra
   // (07/11/2026), così i due non possono dire cose diverse.
   const datiTestata = (status: string): TablesUpdate<"quotes"> => {
     const urlOpportunityId = searchParams.get("opportunity_id") || null;
     const quoteData: TablesUpdate<"quotes"> = {
       company_id: companyId,
-      // Su un preventivo esistente lo stato non si tocca se non è una bozza: i
-      // pulsanti salvano sempre «bozza», e da /modifica un preventivo inviato
-      // o accettato tornava bozza.
-      ...(isEdit && existingQuote?.status && existingQuote.status !== "bozza" ? {} : { status }),
+      // Accettato o convertito: lo stato non si tocca mai. Già mandato ma non accettato: torna in
+      // bozza solo se qualcosa è cambiato davvero, così il vecchio link non firma più prezzi superati.
+      ...(isEdit && existingQuote?.status && existingQuote.status !== "bozza" ? (modificaDaRimandare ? { status: "bozza" } : {}) : { status }),
       contact_id: contactId,
       customer_id: customerId,
       ...(isEdit ? {} : { opportunity_id: urlOpportunityId }),
@@ -2623,6 +2628,12 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         </div>
       )}
 
+      {giaMandato && (
+        <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          {tr("Hai già mandato questo preventivo. Se salvi una modifica torna in bozza e il vecchio link non si può più firmare: poi rimandalo al cliente.")}
+        </p>
+      )}
+
       {/* Stepper (replica FvTabBar) */}
       <QuoteStepper compatta
         steps={stepperSteps}
@@ -2928,6 +2939,11 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           {/* Left: items list */}
           <div className="flex-1 min-w-0 space-y-4">
             {!localEditor && <QuoteCustomFieldsPanel />}
+            {!localEditor && canEditPreventivi && permissions.canViewMargins && permissions.canViewCosts && !saving && (
+              <CombinaInterventi cliente={clientName} onImport={(rows,level) => {
+                setItems(prev=>[...prev,...righePreventivo(rows,level,prev.length)]);
+              }} />
+            )}
             {/* AI Quote Panel — anche su telefono (testo, voce, foto): generare le
                 righe con l'AI dal cantiere è il caso d'uso; lì è compatto. */}
               {companyId && !localEditor && (
@@ -2953,6 +2969,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
               <CardHeader className="max-sm:p-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="max-sm:text-base">{tr("Prodotti e lavori")}</CardTitle>
+                  {(erroreListino || listinoCommittente?.avviso) && <p role="status" className="w-full text-sm text-amber-800">
+                    {erroreListino ? tr("Listino non disponibile. Riprova prima di usare i prezzi concordati.") : tr(listinoCommittente?.avviso ?? "")}
+                  </p>}
                     <DaCompletarePreventivo documento={title||"Preventivo"} voci={items.map((r,i)=>({id:identitaVoceProgressiva(r)||String(i),nome:r.name,progressione:r.progressione_dati}))} vediCosti={canViewImpresa} onApri={(id,campo)=>{const node=document.getElementById('quote-progress-'+id);node?.scrollIntoView?.({block:'center'});node?.querySelector<HTMLElement>('[data-progress-field="'+campo+'"] select')?.focus();}}/>
                   <Button type="button" size="sm" variant="outline" className="max-lg:hidden" onClick={() => addItemPro("nota")}><StickyNote className="mr-2 h-4 w-4" />{tr("Aggiungi descrizione")}</Button>
                   {preventivatoreUnifiedOn ? (
@@ -4274,7 +4293,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                 <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
                   {tr("Scarica PDF")}
                 </Button>
-                {canEditPreventivi && (!existingQuote || ["bozza", "inviata"].includes(existingQuote.status)) && (
+                {canEditPreventivi && (!existingQuote || preventivoInviabile(existingQuote.status)) && (
                   <Button type="button" className="min-h-11" onClick={() => navigate(
                     `/azienda/marketing/preventivi/${anteprimaPdf.quoteId}`, { state: { apriInvioFirma: true } },
                   )}>
@@ -4368,7 +4387,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           onClose={() => setVociContrattoOpen(false)}
           contratto={listinoCommittente?.contratto ?? null}
           tariffe={vociDalContratto}
-          onAggiungi={(scelte) => setItems((prev) => [...prev, ...righeDaContratto(scelte, { iva: ivaPredefinita(), ordine: prev.length })])}
+          onAggiungi={(scelte) => setItems((prev) => [...prev, ...righeDaContratto(scelte, { iva: ivaPredefinita(), ordine: prev.length, contratto: listinoCommittente?.contratto })])}
         />
       )}
 

@@ -2,10 +2,15 @@ import{missingValue}from'../../src/modules/gare-appalti/dossier/placeholders.js'
 import{z}from'zod';import{createHash}from'node:crypto';import{mkdtemp,writeFile,rm}from'node:fs/promises';import{tmpdir}from'node:os';import path from'node:path';
 import{ok,stableJson,fail}from'../gare-preparation/data.mjs';import{todayRome}from'../gare-preparation/knowledge.mjs';import{validateXml,VALIDATOR_REVISION}from'../gare-journey/validator.mjs';
 const digest=v=>createHash('sha256').update(v).digest('hex');
+const REQUEST_AS_OFFER='DGUE_REQUEST_AS_OFFER';
+const requestInOffer=(doc,detail)=>detail?.kind==='Request'&&doc.category!=='fonte';
+const isOfferDocument=doc=>!['fonte','ricevuta'].includes(doc.category);
 export function formReadiness(doc,contract){
  const s=doc.generation_snapshot||{},values=s.mapping||{},fields=s.fields||contract?.fields||[],required=s.required_fields||[],blockers=[],warnings=[];
  for(const key of required){const f=fields.find(f=>f.key===key);if(missingValue(values[key]))blockers.push({code:'MISSING_FIELD',field_key:key,message:`Completa il campo obbligatorio: ${f?.label||key}`});}
  for(const f of fields.filter(f=>f.required&&!f.supported))blockers.push({code:'UNSUPPORTED_FIELD',field_key:f.key,message:`Campo obbligatorio da trattare manualmente: ${f.label}`});
+ const manualChoices=s.manual_choices??contract?.constraints?.manual_choices??0;
+ if(manualChoices>0)blockers.push({code:'MANUAL_DECLARATIONS',message:`Il modello contiene ${manualChoices} righe con scelte dichiarative SI/NO da compilare e verificare nell’originale. Carica la versione completata per la revisione.`});
  for(const[key,value]of Object.entries(values))if(String(value||'').trim()&&missingValue(value))blockers.push({code:'PLACEHOLDER',field_key:key,message:`Valore ancora da completare nel campo ${key}`});
  if(contract?.format==='pdf_mapped'&&!contract.constraints?.mapping_confirmed)blockers.push({code:'PDF_MAPPING',message:'Conferma la mappatura delle regioni del PDF'});
  if(!doc.preview_path)blockers.push({code:'NO_PREVIEW',message:'Anteprima mancante: genera o carica una versione revisionata con anteprima'});
@@ -37,7 +42,9 @@ async function checkDocument(ctx,doc,scope){
  if(/\.xml$/i.test(doc.name)){
   const dir=await mkdtemp(path.join(tmpdir(),'gare-validation-'));try{const file=path.join(dir,'document.xml');await writeFile(file,bytes);let requestSource;
    if(scope.source){const sourceDoc=await ok(ctx.client.from('gare_documents').select('*').eq('id',scope.source.id).eq('company_id',ctx.companyId).single());requestSource=path.join(dir,'request.xml');await writeFile(requestSource,await blob(ctx,sourceDoc));}
-   detail=await validateXml(file,requestSource);if(detail.kind==='Response'&&!requestSource)blockers.push({code:'MISSING_REQUEST',message:'Collega la Request originale della procedura per confrontare gara, criteri e lotti'});if(!detail.local_consistency||detail.engine_errors.length||detail.truncated)blockers.push({code:'DGUE_VALIDATION',message:'Il DGUE presenta errori strutturali, di collegamento o di esecuzione dei controlli'});
+   detail=await validateXml(file,requestSource);
+   if(requestInOffer(doc,detail))blockers.push({code:REQUEST_AS_OFFER,message:'La Request è un originale della procedura. Collega la Request e carica la Response compilata per la revisione.'});
+   if(detail.kind==='Response'&&!requestSource)blockers.push({code:'MISSING_REQUEST',message:'Collega la Request originale della procedura per confrontare gara, criteri e lotti'});if(!detail.local_consistency||detail.engine_errors.length||detail.truncated)blockers.push({code:'DGUE_VALIDATION',message:'Il DGUE presenta errori strutturali, di collegamento o di esecuzione dei controlli'});
    if(detail.profile.strict_match&&!detail.european_rules_passed)blockers.push({code:'DGUE_RULES',message:'Correggi le regole Schematron del profilo europeo prima dell’invio alla revisione'});
    if(!detail.european_rules_passed)warnings.push('La compatibilità del profilo della procedura resta da verificare. Il documento può essere revisionato, senza dichiararlo valido per il portale.');warnings.push(...detail.warnings);
   }finally{await rm(dir,{recursive:true,force:true});}
@@ -47,21 +54,71 @@ async function checkDocument(ctx,doc,scope){
  if(/\.json$/i.test(doc.name)&&s.answers)blockers.push({code:'WORKING_QUESTIONNAIRE',message:'È un questionario di lavoro, non una Response da revisionare: completa e genera l’XML'});
  return{validator_revision:VALIDATOR_REVISION,document_id:doc.id,document_sha256:doc.sha256,blockers,warnings:[...new Set(warnings)],detail,reviewable:blockers.length===0,status:blockers.length?'blocked':warnings.length?'attention':'passed'};
 }
+async function publishHandoff(service,ctx,input,review){
+ const args={
+  p_company_id:ctx.companyId,p_actor_id:ctx.userId,p_document_id:input.document_id,
+  p_expected_revision:input.expected_revision,p_request_hash:digest(stableJson(input)),p_review:review,
+ };
+ let result=await service.rpc('gare_publish_review_handoff',args);
+ if(review&&result.error&&(!result.error.code||result.status>=500)){
+  // A lost response does not tell us whether the transaction committed.
+  result=await service.rpc('gare_publish_review_handoff',{...args,p_review:null});
+ }
+ if(result.error){
+  if(result.error.code==='PT403')fail(result.error.message,403);
+  if(result.error.code==='PT409')fail(result.error.message,409);
+  if(result.error.code&&result.status<500)fail(result.error.message);
+ }
+ if(!result.data)fail('Esito della consegna da verificare. Riprova o ricarica il documento.',503);
+ return result.data;
+}
 export function installGareReview(middlewares,{auth,service}){
  middlewares.use('/api/gare-review',async(req,res,next)=>{try{
   if(req.method!=='POST')return next();const route=new URL(req.url,'http://127.0.0.1').pathname;if(!['/validate','/handoff','/list'].includes(route))return next();const ctx=await auth(req);let raw='';for await(const b of req){raw+=b;if(raw.length>100000)fail('Richiesta troppo estesa');}const body=JSON.parse(raw);
-  if(route==='/list'){const input=z.object({participation_id:z.string().uuid()}).parse(body);const p=await ok(ctx.client.from('gare_participations').select('id,tender_id').eq('company_id',ctx.companyId).eq('id',input.participation_id).single());const docs=await ok(ctx.client.from('gare_documents').select('*').eq('company_id',ctx.companyId).eq('tender_id',p.tender_id).or(`participation_id.eq.${p.id},category.eq.fonte`));const latest=await Promise.all(docs.map(async doc=>{const check=await ok(ctx.client.from('gare_review_checks').select('*').eq('company_id',ctx.companyId).eq('document_id',doc.id).order('created_at',{ascending:false}).limit(1).maybeSingle());const[current,checkCurrent]=await Promise.all([ok(ctx.client.rpc('gare_review_current',{did:doc.id})),check?ok(ctx.client.rpc('gare_review_check_current',{cid:check.id})):false]);return{document_id:doc.id,latest:check||null,handoff_current:current,latest_current:checkCurrent};}));res.setHeader('Content-Type','application/json');res.end(JSON.stringify(latest));return;}
+  if(route==='/list'){
+   const input=z.object({participation_id:z.string().uuid()}).parse(body);
+   const p=await ok(ctx.client.from('gare_participations').select('id,tender_id').eq('company_id',ctx.companyId).eq('id',input.participation_id).single());
+   const docs=await ok(ctx.client.from('gare_documents').select('id,status,category').eq('company_id',ctx.companyId).eq('tender_id',p.tender_id).or(`participation_id.eq.${p.id},category.eq.fonte`));
+   const latest=await Promise.all(docs.map(async doc=>{
+    const check=await ok(ctx.client.from('gare_review_checks').select('*').eq('company_id',ctx.companyId).eq('document_id',doc.id).order('created_at',{ascending:false}).limit(1).maybeSingle());
+    // A newer validation can follow a historical handoff. A stored report
+    // still identifies the XML kind because the document bytes are immutable.
+    const requestAsOffer=requestInOffer(doc,check?.report?.detail);
+    const handedOff=isOfferDocument(doc)&&!requestAsOffer&&(doc.status==='in_verifica'||doc.status==='approvato');
+    const currentReport=check&&(!requestAsOffer||check.report.blockers?.some(blocker=>blocker.code===REQUEST_AS_OFFER));
+    const[current,checkCurrent]=await Promise.all([handedOff?ok(ctx.client.rpc('gare_review_current',{did:doc.id})):false,currentReport?ok(ctx.client.rpc('gare_review_check_current',{cid:check.id})):false]);
+    return{document_id:doc.id,latest:check||null,handoff_current:current,latest_current:checkCurrent};
+   }));
+   res.setHeader('Cache-Control','no-store');
+   res.setHeader('Content-Type','application/json');
+   res.end(JSON.stringify(latest));
+   return;
+  }
   if(!['admin','editor','reviewer'].includes(ctx.role))fail('Permesso operativo richiesto per eseguire i controlli',403);
   const input=z.object({document_id:z.string().uuid(),request_document_id:z.string().uuid().optional(),expected_revision:z.number().int().positive().optional(),preview_confirmed:z.boolean().default(false),declarations_confirmed:z.boolean().default(false),scope_ack:z.boolean().default(false),note:z.string().max(2000).default('')}).parse(body);
   const doc=await ok(ctx.client.from('gare_documents').select('*').eq('id',input.document_id).eq('company_id',ctx.companyId).single());if(!doc.participation_id&&doc.category!=='fonte')fail('File senza fascicolo');
-  if(route==='/handoff'&&(!['admin','editor'].includes(ctx.role)||doc.category==='fonte'||doc.category==='ricevuta'))fail('La consegna alla revisione richiede un compilatore e una bozza di offerta',403);
-  if(route==='/handoff'&&doc.revision!==input.expected_revision)fail('Il documento è cambiato: ricarica i dati',409);
-  const scope=await dependencies(ctx,doc,input.request_document_id),hash=digest(stableJson({scope:scope.hash,purpose:route,input:route==='/handoff'?input:null}));const report=await checkDocument(ctx,doc,scope);
+  const handoff=route==='/handoff';
+  if(handoff&&(!['admin','editor'].includes(ctx.role)||!isOfferDocument(doc)))fail('La consegna alla revisione richiede un compilatore e una bozza di offerta',403);
+  if(handoff&&!input.expected_revision)fail('Ricarica il documento prima di consegnarlo',409);
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Content-Type','application/json');
+  if(handoff&&doc.revision!==input.expected_revision){
+   res.end(JSON.stringify(await publishHandoff(service,ctx,input,null)));
+   return;
+  }
+  const scope=await dependencies(ctx,doc,input.request_document_id),report=await checkDocument(ctx,doc,scope);
   if((await dependencies(ctx,doc,input.request_document_id)).hash!==scope.hash)fail('Dati o fonti cambiati durante il controllo: ripeti la verifica',409);
-  if(route==='/handoff'){if(!input.preview_confirmed||!input.declarations_confirmed||input.note.trim().length<10)fail('Conferma lettura, dati e nota di consegna');if(report.warnings.length&&!input.scope_ack)fail('Riconferma gli aspetti ancora da verificare');if(!report.reviewable){res.statusCode=422;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:'Completa i punti aperti prima di inviare alla revisione',report}));return;}}
-  const check=await ok(service.from('gare_review_checks').insert({company_id:ctx.companyId,document_id:doc.id,document_sha256:doc.sha256,created_by:ctx.userId,purpose:route==='/handoff'?'handoff':'validation',validator_revision:VALIDATOR_REVISION,status:report.status,reviewable:report.reviewable,dependency_snapshot:scope.dep,request_hash:hash,report,preview_confirmed:input.preview_confirmed,declarations_confirmed:input.declarations_confirmed,scope_ack:input.scope_ack,note:input.note}).select().single());
-  let updated=doc;if(route==='/handoff'){const r=await ctx.client.from('gare_documents').update({status:'in_verifica'}).eq('id',doc.id).eq('company_id',ctx.companyId).eq('revision',input.expected_revision).select().maybeSingle();if(r.error||!r.data){await service.from('gare_review_checks').delete().eq('id',check.id);fail(r.error?.message||'Documento aggiornato da un altro utente: ripeti la consegna',409);}updated=r.data;}
-  await ok(service.from('gare_audit').insert({company_id:ctx.companyId,actor:ctx.userId,entity_type:'gare_review_checks',entity_id:check.id,action:'INSERT',details:{source_document_id:doc.id,scope:route==='/handoff'?'Consegna alla revisione, nessuna approvazione':'Validazione locale',after:{document_id:doc.id,purpose:check.purpose,status:check.status}}}));
-  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');res.end(JSON.stringify({check,report,document:updated}));
+  const fields={dependency_snapshot:scope.dep,report,preview_confirmed:input.preview_confirmed,declarations_confirmed:input.declarations_confirmed,scope_ack:input.scope_ack,note:input.note};
+  if(handoff){
+   if(!input.preview_confirmed||!input.declarations_confirmed||input.note.trim().length<10)fail('Conferma lettura, dati e nota di consegna');
+   if(report.warnings.length&&!input.scope_ack)fail('Riconferma gli aspetti ancora da verificare');
+   if(!report.reviewable){res.statusCode=422;res.end(JSON.stringify({error:'Completa i punti aperti prima di inviare alla revisione',report}));return;}
+   res.end(JSON.stringify(await publishHandoff(service,ctx,input,fields)));
+   return;
+  }
+  const hash=digest(stableJson({scope:scope.hash,purpose:route,input:null}));
+  const check=await ok(service.from('gare_review_checks').insert({...fields,company_id:ctx.companyId,document_id:doc.id,document_sha256:doc.sha256,created_by:ctx.userId,purpose:'validation',validator_revision:VALIDATOR_REVISION,status:report.status,reviewable:report.reviewable,request_hash:hash}).select().single());
+  await ok(service.from('gare_audit').insert({company_id:ctx.companyId,actor:ctx.userId,entity_type:'gare_review_checks',entity_id:check.id,action:'INSERT',details:{source_document_id:doc.id,scope:'Validazione locale',after:{document_id:doc.id,purpose:check.purpose,status:check.status}}}));
+  res.end(JSON.stringify({check,report,document:doc}));
  }catch(e){res.statusCode=e.status||400;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e instanceof z.ZodError?'Dati del controllo non validi':e.message}));}});
 }

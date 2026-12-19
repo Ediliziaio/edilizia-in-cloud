@@ -1,5 +1,6 @@
+import { DuplicateChecks } from "./TreasuryChecks";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
+import { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -27,7 +28,6 @@ import {
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDateIt } from "@/lib/formatters";
@@ -68,6 +68,7 @@ import { CategoriaMovimento } from "./CategoriaMovimento";
 import { ChiudiSpeseBancarie } from "./ChiudiSpeseBancarie";
 import { useVociMovimenti } from "@/lib/finance/cassaVoci";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisoImportBanca } from "@/components/tesoreria/AvvisoImportBanca";
 
 const columns = {
   category: "Categoria",
@@ -117,74 +118,76 @@ const categoryChoices = [
   "Bancario",
   "Entrata",
 ];
-export default function TransactionsFeed({
-  companyId,
-  refreshKey = 0,
-  mode = "all",
-}: {
+type FeedProps = {
   companyId: string;
   refreshKey?: number;
   mode?: "all" | "reconcile";
-}) {
+};
+
+function savedColumns(key: string): Column[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(raw)
+      ? raw.filter((k): k is Column => typeof k === "string" && Object.hasOwn(columns, k))
+      : defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+export default function TransactionsFeed(props: FeedProps) {
+  const { user } = useAuth();
+  const scope = JSON.stringify([props.companyId, user?.id]);
+  const [params, setParams] = useSearchParams();
+  const [initialScope] = useState(scope);
+  useEffect(() => {
+    if (initialScope !== scope && params.has("movimento")) {
+      const next = new URLSearchParams(params);
+      next.delete("movimento");
+      setParams(next, { replace: true });
+    }
+  }, [scope, initialScope, params, setParams]);
+
+  // Il cambio di azienda o di utente chiude anche selezioni ed esportazioni pendenti.
+  return <ScopedFeed key={scope} {...props} initialMovement={initialScope === scope ? params.get("movimento") : null} />;
+}
+
+function ScopedFeed({
+  companyId,
+  refreshKey = 0,
+  mode = "all",
+  initialMovement,
+}: FeedProps & { initialMovement: string | null }) {
   const tr = useT();
   const perms = usePermissions();
   const { user } = useAuth();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [speseBancarie, setSpeseBancarie] = useState(false);
-  const previousCompany = useRef(companyId);
-  const [filters, setFilters] = useState<BankFilters>(() => ({
+  const until = params.get("apertiAl");
+  const [filters, setFilters] = useState<BankFilters>(() =>
+    mode==="reconcile" && until && /^\d{4}-\d{2}-\d{2}$/.test(until)
+      ? bankFiltriApertiVecchi({fino_al:until})
+      : ({
     ...EMPTY_BANK_FILTERS,
     state: mode === "reconcile" ? "work" : "all",
   }));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const exportContext = useMemo(() => ({ companyId, userId: user?.id }), [companyId, user?.id]);
+  const [pendingExport, setPendingExport] = useState<typeof exportContext | null>(null);
+  const exporting = pendingExport === exportContext;
   const [scanning, setScanning] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   // «Fai lo stesso per i simili» (lotto D): la conferma in blocco si apre solo su questi movimenti.
   const [simili, setSimili] = useState<string[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(() =>
-    params.get("movimento"),
-  );
+  const [selected, setSelected] = useState(initialMovement);
   const [detailSection, setDetailSection] = useState<BankDetailSection>();
   // v2 (14/11/2026): la colonna Categoria è diventata di serie; le scelte salvate
   // prima non la contenevano e l'avrebbero tenuta nascosta.
   const prefKey = `eic:bank-columns:v2:${user?.id ?? "user"}:${companyId}`;
-  const [visible, setVisible] = useState<Column[]>(defaults);
-  useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(prefKey) ?? "null");
-      setVisible(
-        Array.isArray(raw)
-          ? raw.filter(
-              (k): k is Column => typeof k === "string" && k in columns,
-            )
-          : defaults,
-      );
-    } catch {
-      setVisible(defaults);
-    }
-  }, [prefKey]);
-  useEffect(() => {
-    setPage(0);
-    if (previousCompany.current !== companyId) {
-      previousCompany.current = companyId;
-      setSelected(null);
-      setDetailSection(undefined);
-      setSearch("");
-      setFilters({
-        ...EMPTY_BANK_FILTERS,
-        state: mode === "reconcile" ? "work" : "all",
-      });
-      if (params.has("movimento")) {
-        const next = new URLSearchParams(params);
-        next.delete("movimento");
-        setParams(next, { replace: true });
-      }
-    } else setSelected(params.get("movimento"));
-  }, [companyId]);
+  const [visible, setVisible] = useState<Column[]>(() => savedColumns(prefKey));
   useEffect(() => {
     if (filters.search === search) return;
     const t = setTimeout(() => {
@@ -214,7 +217,7 @@ export default function TransactionsFeed({
       refreshKey,
       bankVisibilityKey(perms),
     ],
-    queryFn: () => loadBankPage(companyId, filters, page),
+    queryFn: ({ signal }) => loadBankPage(companyId, filters, page, signal),
     enabled: !!companyId && !validation,
     retry: false,
   });
@@ -247,6 +250,21 @@ export default function TransactionsFeed({
     setSearch("");
     setPage(0);
   };
+  const idsPagina = (data.data?.rows ?? []).map(r => r.id);
+  const analisi = useQuery({
+    queryKey: ["bank-movimenti-workspace", companyId, "esiti", idsPagina, refreshKey, bankVisibilityKey(perms)],
+    queryFn: () => bankRpc<Record<string, {esito: string | null; natura: string | null; il: string | null}>>(
+      "tesoreria_esiti_pagina", { p_company: companyId, p_ids: idsPagina }),
+    enabled: !!companyId && !validation && idsPagina.length > 0 && perms.canReconcileBankTransactions,
+    retry: false,
+    refetchInterval: query => Object.values(query.state.data ?? {}).some(e => !e.esito) ? 60000 : false,
+  });
+  const aperti = (data.data?.rows ?? []).filter(r => analisi.data?.[r.id]);
+  const daControllare = aperti.filter(r => {
+    const stato = analisi.data?.[r.id]?.esito;
+    return stato && stato !== "automatico";
+  });
+  const attesa = aperti.filter(r => !analisi.data?.[r.id]?.esito).length;
   const vociPagina = useVociMovimenti(
     visible.includes("category") ? companyId : null,
     (data.data?.rows ?? []).map((r) => r.id),
@@ -321,8 +339,16 @@ export default function TransactionsFeed({
       setScanning(false);
     }
   }
+  // Una richiesta avviata prima di un cambio azienda o di sessione
+  // non deve consegnare un file nel nuovo contesto, nemmeno dopo A → B → A.
+  const exportEpoch = useRef(0);
+  useLayoutEffect(() => {
+    return () => { exportEpoch.current++; };
+  }, [companyId, user?.id]);
+
   async function exportAll() {
-    setExporting(true);
+    const epoch = exportEpoch.current;
+    setPendingExport(exportContext);
     try {
       const entries: BankMovement[] = [];
       let count = -1;
@@ -333,6 +359,7 @@ export default function TransactionsFeed({
           p_offset: offset,
           p_limit: 100,
         });
+        if (epoch !== exportEpoch.current) return;
         if (count >= 0 && count !== result.count)
           throw new Error(
             tr("I movimenti sono cambiati durante l’esportazione. Riprova."),
@@ -342,6 +369,7 @@ export default function TransactionsFeed({
         if (!result.rows.length) break;
       }
       if (
+        entries.some((m) => !m.id?.trim() || !m.account_id?.trim()) ||
         entries.length !== count ||
         new Set(entries.map((r) => r.id)).size !== entries.length
       )
@@ -354,6 +382,7 @@ export default function TransactionsFeed({
           p_company: companyId,
           p_movimenti: entries.slice(i, i + 200).map((r) => r.id),
         }) ?? {});
+        if (epoch !== exportEpoch.current) return;
       }
       const matrix: unknown[][] = [
         [
@@ -372,28 +401,43 @@ export default function TransactionsFeed({
           "Note interne",
           "Riferimento",
           "Data valuta",
+          "ID azienda",
+          "ID conto",
+          "ID movimento",
+          "Revisione abbinamenti",
+          "Fonte controparte",
+          "Controparte dedotta",
         ],
-        ...entries.map((m) => [
-          m.booking_date,
-          controparteMovimento(m, controparti[m.id]).nome,
-          String(m.amount).replace(".", ","),
-          m.description ?? "",
-          m.account_name,
-          m.currency,
-          bankState(m).label,
-          String(m.links.matched).replace(".", ","),
-          String(m.links.remaining).replace(".", ","),
-          m.links.financial.map((f) => `${f.label}: ${f.amount}`).join(" | "),
-          bankJobs(m)
-            .map((j) => j.label)
-            .join(" | "),
-          m.links.contexts
-            .map((c) => `${CONTEXT_LABELS[c.kind]}: ${c.label} (${c.amount})`)
-            .join(" | "),
-          m.note,
-          m.reference,
-          m.value_date,
-        ]),
+        ...entries.map((m) => {
+          const cp = controparteMovimento(m, controparti[m.id]);
+          return [
+            m.booking_date,
+            cp.nome,
+            String(m.amount).replace(".", ","),
+            m.description ?? "",
+            m.account_name,
+            m.currency,
+            bankState(m).label,
+            String(m.links.matched).replace(".", ","),
+            String(m.links.remaining).replace(".", ","),
+            m.links.financial.map((f) => `${f.label}: ${f.amount}`).join(" | "),
+            bankJobs(m)
+              .map((j) => j.label)
+              .join(" | "),
+            m.links.contexts
+              .map((c) => `${CONTEXT_LABELS[c.kind]}: ${c.label} (${c.amount})`)
+              .join(" | "),
+            m.note,
+            m.reference,
+            m.value_date,
+            companyId,
+            m.account_id,
+            m.id,
+            m.links.revision,
+            cp.origine,
+            cp.nome ? (cp.dedotta ? "Sì" : "No") : "",
+          ];
+        }),
       ];
       const csv =
         "\uFEFF" +
@@ -419,9 +463,10 @@ export default function TransactionsFeed({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success(tr("Esportati {n} movimenti", { n: entries.length }));
     } catch (e) {
+      if (epoch !== exportEpoch.current) return;
       toast.error(e instanceof Error ? e.message : tr("Esportazione non riuscita"));
     } finally {
-      setExporting(false);
+      if (epoch === exportEpoch.current) setPendingExport(null);
     }
   }
   function cell(m: BankMovement, k: Column | "counterparty" | "account") {
@@ -836,6 +881,28 @@ export default function TransactionsFeed({
           </div>
         )}
       </div>
+      {!validation && !data.isFetching && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
+      {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && analisi.isError &&
+        <button className="text-sm underline" onClick={() => void analisi.refetch()}>{tr("Analisi non disponibile · Riprova")}</button>}
+      {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && !analisi.isError && aperti.length > 0 && (
+        <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+          <summary className="cursor-pointer">
+            <strong>{tr("Regole automatiche · pagina corrente")}</strong> · {daControllare.length} {tr("da verificare")} · {aperti.length - daControllare.length - attesa} {tr("con riscontro univoco")} · {attesa} {tr("in attesa di analisi")}
+          </summary>
+          <p className="my-2 text-xs text-muted-foreground">{tr("Ultimi esiti salvati sui movimenti aperti. Apri una riga per aggiornare la verifica prima di confermare.")}</p>
+          {daControllare.map(r => {
+            const e = analisi.data![r.id];
+            const stati: Record<string,string> = {scelta:"Più alternative", proposta:"Proposta", conflitto:"Conflitto", scartato:"Scartato"};
+            const nature: Record<string,string> = {possibile_acconto:"Possibile acconto", riba_distinta:"Distinta Ri.Ba.", addebito_diretto:"Addebito diretto", spesa_bancaria:"Spesa bancaria", anticipo_fatture:"Anticipo fatture", spesa_carta:"Carta", bollettino:"Bollettino", sconosciuta:"Da identificare", stipendi:"Stipendi", f24:"F24", acconto:"Acconto", parziale:"Parziale", documento:"Documento", finanziamento:"Finanziamento"};
+            return <button key={r.id} onClick={() => openMovement(r.id)}
+              className="flex w-full gap-3 border-t py-2 text-left hover:bg-muted">
+              <span>{tr(stati[e.esito!] ?? "Da gestire")}</span>
+              <span className="min-w-0 flex-1 truncate">{bankCausale(r)}</span>
+              <span>{tr(nature[e.natura ?? ""] ?? "Dettagli")} ›</span>
+            </button>;
+          })}
+        </details>
+      )}
       {(vecchi.data?.numero ?? 0) > 0 && vecchi.data && (
         <div
           role="status"
@@ -963,6 +1030,7 @@ export default function TransactionsFeed({
                           {tr("Ripristina filtri")}
                         </Button>
                       )}
+                      {active.length === 0 && <AvvisoImportBanca companyId={companyId} />}
                     </td>
                   </tr>
                 ) : (

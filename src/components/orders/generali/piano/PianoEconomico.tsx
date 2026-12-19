@@ -1,3 +1,4 @@
+import { AccessoCassa } from "./AccessoCassa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/piano/PianoEconomico.tsx
 // La scheda «Piano economico» della commessa generale (piano §3.2 F6): il budget
@@ -20,6 +21,7 @@ import {
   History,
   Loader2,
   Lock,
+  MoreHorizontal,
   RotateCcw,
   ShieldCheck,
   Trash2,
@@ -45,9 +47,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useChiusuraGenerale } from "@/hooks/useCommesseGenerali";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -199,6 +206,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     costiPct: 0,
   });
   const [dettaglio, setDettaglio] = useState<DettaglioAperto | null>(null);
+  const [mostraPicco, setMostraPicco] = useState(false);
   const [incolla, setIncolla] = useState(false);
   const [importaFile, impostaImportaFile] = useState(
     () => parametri.get("importa") === "1",
@@ -262,7 +270,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   }
   if (n.vuoto) {
     return (
-      <>
+      <AccessoCassa r={riepilogo}>
         <IntestazioneScheda
           icona={ChartNoAxesCombined}
           titolo={tr("Piano economico")}
@@ -287,7 +295,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             onImportato={setVersioneId}
           />
         )}
-      </>
+      </AccessoCassa>
     );
   }
 
@@ -314,6 +322,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   // Stime e mesi mancanti li dice il riquadro del budget da completare, con la loro azione:
   // qui non si ripetono. Le frasi si riconoscono dalle funzioni che le scrivono.
   const budget = controllaBudget(n.voci);
+  const picco = piano.capitale.meseMassimoStima;
+  const finoAlPicco = picco && !budget.calendario.length ? piano.cassa.stima.filter(m => m.mese <= picco) : [];
+
   const giaNelRiquadro = new Set<string>([
     ...(budget.mancanti.length ? [avvisoStimeMancanti(budget.mancanti.length)] : []),
     ...(n.voci.some((x) => !x.mese && x.importo > 0) ? [avvisoSenzaMese(n.voci.filter((x) => !x.mese && x.importo > 0))] : []),
@@ -335,7 +346,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     v.stato === "bozza"
       ? n.approvata
         ? tr("Stai rivedendo il piano: la versione {numero} approvata resta il riferimento finché non approvi questa.", { numero: n.approvata.numero })
-        : tr("Bozza: si modifica tutto. «Approva» la blocca e diventa il riferimento per il confronto.")
+        : tr("In bozza puoi modificare le voci con la matita. Il reale deriva dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
       : v.stato === "approvata"
         ? tr("Approvata: il previsto è bloccato. Puoi aggiornare l'a finire; per cambiare il previsto apri una nuova revisione.")
         : tr("Versione superata: si guarda soltanto.");
@@ -372,8 +383,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         </TabsList>
         {riepilogo.permessi.costi && <Button variant="ghost" size="sm" onClick={() => apriCantiere("controllo")}><ShieldCheck className="h-4 w-4" /> {tr("Verifica documenti e costi")}</Button>}
         </div>
-        {/* Versione e azioni */}
-        <div className="generale-version-toolbar flex flex-wrap items-center justify-between gap-3">
+        {/* Versione e azioni: solo nella vista Voci, dove si lavora sul budget (07/12/2026).
+            Cassa, Costi di commessa e Andamento leggono la versione scelta qui. */}
+        {vista === "voci" && <div className="generale-version-toolbar flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Select value={v.id} onValueChange={(id) => setVersioneId(id)}>
@@ -396,13 +408,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                   <Lock className="h-3 w-3" /> {tr("bloccata")}
                 </Badge>
               )}
-              {v.stato === "bozza" && (
-                <Badge variant="outline" className="font-normal">
-                  {tr("bozza")}
-                </Badge>
-              )}
+              {/* Niente etichetta «bozza» (07/12/2026): il nome della versione lo dice già. */}
             </div>
-            <details className="generale-version-details">
+            <details className="generale-version-details generale-freccia-apribile">
               <summary>{tr("Dettagli e note della versione")}</summary>
               <div><p>{spiegazione}</p>{v.nota && <p className="mt-2">{tr("Nota: {nota}", { nota: v.nota })}</p>}</div>
             </details>
@@ -433,27 +441,6 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                   >
                     <CalendarDays className="mr-1.5 h-3.5 w-3.5" /> {tr("Calendario")}
                   </Button>
-                  {n.approvata && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={elimina.isPending}
-                      onClick={() =>
-                        elimina.mutate(v.id, {
-                          onSuccess: () => {
-                            setVersioneId(null);
-                            toast.success(
-                              tr("Revisione buttata via: resta l'approvato"),
-                            );
-                          },
-                          onError: (e) =>
-                            toast.error(messaggioPiano(e, "la revisione")),
-                        })
-                      }
-                    >
-                      <Trash2 className="mr-1.5 h-3.5 w-3.5" /> {tr("Butta via la revisione")}
-                    </Button>
-                  )}
                   <Button
                     variant="brand"
                     size="sm"
@@ -464,7 +451,22 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                   </Button>
                 </>
               )}
-              <ChiusuraOperazione generaleId={g.id} chiusa={!!piano.chiusa} />
+              {/* Le azioni rare e definitive stanno in un menu, lontane dagli strumenti di tutti i giorni (07/12/2026). */}
+              <AltreAzioniPiano
+                generaleId={g.id}
+                chiusa={!!piano.chiusa}
+                buttaVia={v.stato === "bozza" && n.approvata ? {
+                  pending: elimina.isPending,
+                  onClick: () =>
+                    elimina.mutate(v.id, {
+                      onSuccess: () => {
+                        setVersioneId(null);
+                        toast.success(tr("Revisione buttata via: resta l'approvato"));
+                      },
+                      onError: (e) => toast.error(messaggioPiano(e, "la revisione")),
+                    }),
+                } : undefined}
+              />
               {v.stato !== "bozza" && n.bozza && (
                 <Button
                   variant="outline"
@@ -491,7 +493,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Riepilogo economico; Cassa e Costi hanno i propri indicatori. */}
         {vista === "voci" && <>
@@ -499,14 +501,16 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             <Numero
               etichetta={tr("Ricavi stimati")}
               valore={riepilogo.permessi.importi ? euro(piano.confronto.totali.ricavi.stima) : tr("Riservato")}
-              nota={riepilogo.permessi.importi ? tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) }) : undefined}
+              nota={riepilogo.permessi.importi ? [tr("Imponibile"), tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) })].join(" · ") : undefined}
             />
             <Numero
               etichetta={tr("Costi finali stimati")}
               provvisorio={incompleto}
               valore={riepilogo.permessi.costi ? euro(piano.confronto.totali.costi.stima) : tr("Riservato")}
               nota={riepilogo.permessi.costi ? <>
-                {tr("Registrati {importo}", { importo: euro(piano.confronto.totali.costi.reale) })}
+                {/* Il conto che prima stava in «Dal budget alla stima finale» (07/12/2026). */}
+                {tr("Registrati {reale} + a finire {aFinire}", { reale: euro(piano.confronto.totali.costi.reale), aFinire: euro(piano.confronto.totali.costi.aFinire) })}
+                <span aria-hidden="true"> · </span>{tr("budget {importo}", { importo: euro(piano.confronto.totali.costi.previsto) })}
                 {incompleto && <> <span aria-hidden="true">·</span> {tr(daStimare === 1 ? "{n} voce da stimare" : "{n} voci da stimare", { n: daStimare })}</>}
               </> : undefined}
             />
@@ -528,6 +532,26 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 : piano.capitale.meseMassimoStima ? tr("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) }) : tr("Previsto {importo}", { importo: euro(piano.capitale.massimoPrevisto) })}
             />
           </section>
+          {g.modello !== "appalto" && riepilogo.permessi.importi && riepilogo.permessi.costi && (
+            <div className="rounded-lg border bg-card px-4 py-3 text-sm tabular-nums">
+              <div className="flex flex-wrap gap-x-6 gap-y-1">
+                <span>Margine sul capitale massimo <strong>{finoAlPicco.length ? quotaTesto(t.stima, piano.capitale.massimoStima) : "—"}</strong></span>
+                <span>{tr("ROI (margine sui costi)")} <strong>{quotaTesto(t.stima, piano.confronto.totali.costi.stima)}</strong></span>
+                <span>Margine sui ricavi <strong>{quotaTesto(t.stima, piano.confronto.totali.ricavi.stima)}</strong></span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
+              {picco && finoAlPicco.length > 0 && <details className="mt-2" onToggle={e => setMostraPicco(e.currentTarget.open)}>
+                <summary className="cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>
+                <p className="my-2">Uscite cumulate {euro(finoAlPicco.reduce((s,m) => s + m.uscite,0))} − entrate cumulate {euro(finoAlPicco.reduce((s,m) => s + m.entrate,0))}. È il punto di maggiore fabbisogno prima dei finanziamenti.</p>
+                {mostraPicco && <div className="max-h-64 overflow-auto"><table aria-label="Flussi mensili e picco di capitale" className="w-full text-right text-xs">
+                  <thead><tr><th className="text-left">Mese</th><th>Entrate</th><th>Uscite</th><th>Saldo cumulato</th></tr></thead>
+                  <tbody>{piano.cassa.stima.map(m => <tr key={m.mese} className={m.mese === picco ? "bg-amber-100 font-bold text-amber-950" : "border-t"}>
+                    <th className="py-1 text-left">{nomeMese(m.mese)}</th><td>{euro(m.entrate)}</td><td>{euro(m.uscite)}</td><td>{euro(m.cumulato)}</td>
+                  </tr>)}</tbody>
+                </table></div>}
+              </details>}
+            </div>
+          )}
           <p className="generale-plan-context">
             {tr("Importi del piano al netto dell’IVA")} <span aria-hidden="true">·</span> {tr("Capitale investito a oggi")} <strong>{euro(piano.capitale.investitoOggi)}</strong>
             {conApprovato && t.approvato !== null && <> <span aria-hidden="true">·</span> {tr("Margine approvato {importo}", { importo: euro(t.approvato) })}</>}
@@ -537,7 +561,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           </p>
         </>}
 
-        {(avvisiSenzaBudget.length > 0 ||
+        {vista === "voci" && (avvisiSenzaBudget.length > 0 ||
           (n.reale &&
             (!n.reale.permessi.costi || !n.reale.permessi.importi))) && (
           <section aria-label={tr("Cosa manca")} className="space-y-1.5">
@@ -553,7 +577,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           </section>
         )}
 
-        <CompletezzaBudget
+        {vista === "voci" && <CompletezzaBudget
           generaleId={g.id}
           versioneId={v.id}
           voci={n.voci}
@@ -562,7 +586,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           stimeAperte={parametri.get("stime") === "1"}
           spesoSenzaPrevisto={riepilogo.permessi.costi ? piano.confronto.costi.flatMap((r) =>
             r.voce && r.previsto < 0.005 && r.reale > 0.005 ? [{ voce: r.voce, reale: r.reale }] : []) : []}
-        />
+        />}
         {/* Si apre anche dalla Panoramica («Completa l'operazione» → ?calendario=1). */}
         {modificabile && (calendario || parametri.get("calendario") === "1") && (
           <CalendarioPianoDialog
@@ -584,6 +608,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         {vista === "voci" && (
           <>
             <ConfrontoPiano
+              soloScostamenti
               piano={piano}
               permessi={{
                 costi:
@@ -692,7 +717,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           <IntestazioneScheda
             icona={Wallet}
             titolo={tr("Previsione completa e indicatori del piano")}
-            descrizione={tr("Budget e stima finale al netto dell’IVA, inclusi i lavori ancora da ordinare. Il fabbisogno del piano è distinto dal residuo delle sole scadenze aperte.")}
+            descrizione={tr("Quanto capitale serve e quando, secondo il piano. Senza IVA.")}
           >
             <Button
               variant="outline"
@@ -768,29 +793,56 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   );
 }
 
-/** «Chiudi l'operazione» / «Riapri», con conferma: da chiusa il piano non prevede più nulla «a finire». */
-function ChiusuraOperazione({ generaleId, chiusa }: { generaleId: string; chiusa: boolean }) {
+/**
+ * Il menu «Altre azioni»: «Chiudi l'operazione» (con conferma: da chiusa il piano non prevede più
+ * nulla «a finire») e «Butta via la revisione». Da chiusa, «Riapri l'operazione» resta in vista.
+ */
+function AltreAzioniPiano({
+  generaleId,
+  chiusa,
+  buttaVia,
+}: {
+  generaleId: string;
+  chiusa: boolean;
+  buttaVia?: { onClick: () => void; pending: boolean };
+}) {
   const t = useT();
   const chiusura = useChiusuraGenerale(generaleId);
+  const [conferma, setConferma] = useState(false);
   const cambia = (valore: boolean) =>
     chiusura.mutate(valore, {
       onSuccess: () => toast.success(valore ? t("Operazione chiusa: la stima finale è il registrato") : t("Operazione riaperta")),
       onError: (e) => toast.error(e instanceof Error ? e.message : t("Non riesco a cambiare lo stato dell'operazione")),
     });
-  if (chiusa) {
-    return (
-      <Button variant="ghost" size="sm" disabled={chiusura.isPending} onClick={() => cambia(false)}>
-        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("Riapri l'operazione")}
-      </Button>
-    );
-  }
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" disabled={chiusura.isPending}>
-          <Flag className="mr-1.5 h-3.5 w-3.5" /> {t("Chiudi l'operazione")}
+    <>
+      {chiusa && (
+        <Button variant="ghost" size="sm" disabled={chiusura.isPending} onClick={() => cambia(false)}>
+          <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("Riapri l'operazione")}
         </Button>
-      </AlertDialogTrigger>
+      )}
+      {(!chiusa || buttaVia) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {buttaVia && (
+              <DropdownMenuItem disabled={buttaVia.pending} onSelect={buttaVia.onClick}>
+                <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {t("Butta via la revisione")}
+              </DropdownMenuItem>
+            )}
+            {!chiusa && (
+              <DropdownMenuItem disabled={chiusura.isPending} onSelect={() => setConferma(true)}>
+                <Flag className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {t("Chiudi l'operazione")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    <AlertDialog open={conferma} onOpenChange={setConferma}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("Chiudere l'operazione?")}</AlertDialogTitle>
@@ -804,6 +856,7 @@ function ChiusuraOperazione({ generaleId, chiusa }: { generaleId: string; chiusa
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+    </>
   );
 }
 

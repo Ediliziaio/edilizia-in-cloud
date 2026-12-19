@@ -1,3 +1,4 @@
+import { AvvioIntervento, interventi, type Intervento } from "@/components/planimetrie/AvvioIntervento";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi";
 import { conVerificheAffacci } from "@/lib/planimetrie/affacciRaster";
 import { confrontaSuperficiLegenda, leggiSuperficiLegenda, type SuperficieLegenda } from "@/lib/planimetrie/superficiLegenda";
@@ -20,7 +21,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { scalaDalleSuperfici } from "@/lib/planimetrie/scalaDalleSuperfici";
 import { EditorConSalvataggio } from "@/components/planimetrie/editor/EditorConSalvataggio";
@@ -46,6 +46,7 @@ import {
 import type { CollegamentiPlanimetria, OrigineVersione } from "@/lib/planimetrie/archivio";
 import { percorsiPlanimetrie, ritornoProgettoValido, type ModoNuovaPianta } from "@/lib/planimetrie/render/percorsi";
 import { ACCETTA_DOCUMENTO_PIANTA, eHeic, normalizzaDocumento, notaLetturaPianta, type RitaglioPianta } from "@/lib/planimetrie/documentoImmagine";
+import { chiediLetturaPianta, messaggioErroreLettura } from "@/lib/planimetrie/letturaPianta";
 import { AttesaLetturaPianta } from "@/components/planimetrie/AttesaLetturaPianta";
 import { EsitoLetturaPianta } from "@/components/planimetrie/EsitoLetturaPianta";
 import { dwgDisponibile, eDwg, erroreDwg, leggiTavolaDwg, ricostruisciModelloDwg } from "@/lib/planimetrie/dwgLocale";
@@ -70,6 +71,8 @@ const RitaglioDocumentoPianta = lazy(() => import("@/components/planimetrie/Rita
 const DocumentoPiantaIngrandito = lazy(() => import("@/components/planimetrie/DocumentoPiantaIngrandito"));
 
 interface DaDove {
+  intervento?: Intervento;
+  scegli?: (id:string)=>void;
   collegamenti?: CollegamentiPlanimetria;
   sopralluogo?: string;
   titolo: string;
@@ -80,6 +83,7 @@ import type { SorgenteDocumentoPianta } from "@/components/planimetrie/Confronto
 
 type Generata = Extract<EsitoAI, { ok: true }> & { ingresso: IngressoAI; titolo: string; sorgente?: SorgenteDocumentoPianta; richiesta?: RichiestaAI; letturaId?: string; legenda?: SuperficieLegenda[]; affacci?: VerificaLettura[]; collegamenti?: CollegamentiPlanimetria };
 type ImportazioneEditor = {
+  propostaIniziale?: string;
   documento: Planimetria;
   titolo: string;
   tavole?: Record<string, File>;
@@ -108,33 +112,13 @@ const ORIGINI = [
 
 const TITOLO_NUOVA = "Nuova planimetria";
 
-async function chiediAllAI(richiesta: RichiestaAI): Promise<EsitoAI> {
-  const { data, error } = await supabase.functions.invoke("planimetria-genera", { body: richiesta });
-  // Diagnostica locale del collaudo: nessuna immagine, credenziale o dato del cliente.
-  if (import.meta.env.DEV && data?.success) console.debug("[planimetria-lettura]", JSON.stringify({
-    versione: data.versione_prompt, tentativi: data.tentativi, generazione: data.generazione,
-    controlli_documento: data.planimetria?.letturaDocumento,
-    livelli: data.planimetria?.livelli?.map((l: { fatto: { locali: unknown[]; aperture: unknown[]; elementi: unknown[]; muri: unknown[] } }) => l.fatto),
-  }));
-  if (!error) return leggiRispostaAI(data, 200);
-  // l'errore della funzione ha il motivo nel corpo della risposta
-  const risposta = (error as { context?: Response }).context;
-  if (risposta && typeof risposta.json === "function") {
-    const corpo: unknown = await risposta.json().catch((): unknown => null);
-    return leggiRispostaAI(corpo, risposta.status);
-  }
-  return leggiRispostaAI(null, null);
-}
-
-function messaggioErroreGenerazione(esito: Extract<EsitoAI, { ok: false }>, t: ReturnType<typeof useT>) {
-  const stato = esito.credito === "rimborsato" ? t("Il credito è stato rimborsato.")
-    : esito.credito === "non_addebitato" ? t("Nessun credito è stato addebitato.")
-    : t("Non è stato possibile verificare l’esito del credito. Controlla il saldo prima di riprovare.");
-  return `${esito.messaggio} ${stato}`;
-}
+// La chiamata e il messaggio sul credito stanno in lib/planimetrie/letturaPianta: li usa anche il sopralluogo.
+const chiediAllAI = chiediLetturaPianta;
+const messaggioErroreGenerazione = messaggioErroreLettura;
 
 export default function RenderPlanimetriaNuova() {
-  const [params] = useSearchParams();
+  const [params,setParams] = useSearchParams();
+  const intervento=interventi.find(i=>i[0]===params.get("intervento"));
   const { effectiveCompany } = useAuth();
   const modo=ORIGINI.find(o=>o.modo===params.get("da"))?.modo;
   const companyId = effectiveCompany?.id;
@@ -154,7 +138,8 @@ export default function RenderPlanimetriaNuova() {
   const per: DaDove = {
     collegamenti: commessa ? { orderId: commessa } : undefined,
     sopralluogo: /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(sopralluogo) ? sopralluogo : undefined,
-    titolo, indietro, percorso,
+    titolo: titolo || intervento?.[1] || "", indietro, percorso, intervento,
+    scegli: id=>{const n=new URLSearchParams(params);n.set("intervento",id);setParams(n,{replace:true});},
   };
   return <NuovaPiantaAzienda key={`${companyId}:${modo}:${per.sopralluogo ?? ""}`} companyId={companyId} modo={modo} per={per} />;
 }
@@ -185,7 +170,7 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
       collegamenti={importata.collegamenti ? { ...importata.collegamenti, ...per.collegamenti } : per.collegamenti}
       titoloProposto={per.titolo || importata.titolo}
       origine={importata.origine ?? "importazione"}
-      iniziale={importata.documento}
+      iniziale={importata.documento} propostaIniziale={importata.propostaIniziale}
       tavoleDaRicalcare={importata.tavole}
       sorgenteDocumento={importata.sorgente}
       avvisi={importata.avvisi}
@@ -200,12 +185,16 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
   if (onSalvata) return <ChiediPianta companyId={companyId} modo="documento" percorsoDisegno={per.percorso("disegno")}
     fileIniziale={fileIniziale} onPronta={setGenerata} onImportata={setImportata} />;
   return <div className="mx-auto max-w-5xl space-y-5 pb-12 sm:space-y-6">
-    <TestataPlanimetrie indietro={per.indietro} titolo={t(TITOLO_NUOVA)} sottotitolo={t("Scegli come partire. La pianta si apre nell’editor prima del salvataggio.")}/>
+    <TestataPlanimetrie indietro={per.indietro} titolo={t(TITOLO_NUOVA)} sottotitolo={t("Hai una pianta? Importala qui. Se hai solo le misure, scegli Disegna e inserisci i due lati della prima stanza.")}/>
+    {!modo && per.scegli && <AvvioIntervento key={per.intervento?.[0]} scelta={per.intervento} cambia={per.scegli}
+      apri={documento=>setImportata({documento,origine:"manuale",titolo:documento.livelli[0].fatto.locali[0].nome,
+        propostaIniziale:documento.livelli[0].proposte[0]?.id,
+        sottotitolo:t("Editor · Stanza da misure"),avvisi:[t("Controlla altezza, spessori e aperture prima di usare le quantità.")]})}/>}
     <nav aria-label={t("Origine della planimetria")} className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
       {ORIGINI.map(({modo:valore,titolo,icona:Icona})=>{
         const attiva=modo===valore;
         const descrizione=valore==="documento" ? (dwgDisponibile() ? t("DWG, PDF o foto") : t("PDF o foto"))
-          : valore==="disegno" ? t("Parti da un foglio vuoto")
+          : valore==="disegno" ? t("Inserisci le misure o disegna a mano")
           : valore==="testo" ? t("Descrivi le stanze in chat") : t("Rilievo, schizzo o scheda salvata");
         return <Link key={valore} to={per.percorso(valore)} aria-current={attiva ? "page" : undefined}
           className={cn("min-w-0 rounded-xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4",
@@ -214,6 +203,7 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
             <Icona className="h-4 w-4" aria-hidden="true"/>
           </span>
           <span className="block text-sm font-semibold">{t(titolo)}</span>
+          {!modo && per.intervento?.[3]===valore && <span className="text-xs font-medium text-primary">{t("Consigliato")}</span>}
           <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{descrizione}</span>
         </Link>;
       })}

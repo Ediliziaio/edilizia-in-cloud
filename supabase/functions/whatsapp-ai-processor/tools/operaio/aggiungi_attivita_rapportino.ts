@@ -3,16 +3,23 @@
 
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
+import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
+import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino } from "./rapportinoSquadra.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
-import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { leggiModuloWhatsapp, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "aggiungi_attivita_rapportino",
   description:
     "Aggiunge attività e/o materiali a un rapportino ESISTENTE (stesso giorno, stesso cantiere, stesso operaio). " +
-    "Se non esiste, restituisce errore invitando l'operaio a usare crea_rapportino.",
+    "Se non esiste, restituisce errore invitando l'operaio a usare crea_rapportino. " +
+    "Se la commessa ha campi obbligatori (campi_rapportino) non ancora compilati, lo strumento NON scrive: risponde con " +
+    "l'errore campi_obbligatori_mancanti e dice cosa chiedere. Chiedilo e richiama lo strumento (o metti la chiave in " +
+    "campi_extra_non_risposti se l'operaio non sa rispondere).",
   parameters: {
     type: "object",
     properties: {
@@ -33,6 +40,22 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
         },
       },
       note: { type: "string" },
+      ore_in_piu: { type: "number", description: "Ore in più dette dalla persona per lo stesso cantiere e giorno. Non cambiano le ore del rapportino: le registra l'ufficio, che le trova nella nota." },
+      campi_extra: {
+        type: "array", maxItems: 30,
+        description: "Le risposte ai campi che l'azienda chiede su questa commessa, come li ha elencati campi_rapportino. " +
+          "Usa la chiave esatta che ti ha dato quel tool.",
+        items: {
+          type: "object",
+          properties: { chiave: { type: "string" }, valore: { type: "string" } },
+          required: ["chiave", "valore"], additionalProperties: false,
+        },
+      },
+      campi_extra_non_risposti: {
+        type: "array", items: { type: "string" }, maxItems: 30,
+        description: "Chiavi degli obbligatori di campi_rapportino che hai CHIESTO all'operaio ma lui non ha saputo o voluto rispondere. " +
+          "Solo per quelli: lo strumento aggiorna comunque il rapportino e lo segnala all'ufficio. Un campo mai chiesto va chiesto, non messo qui.",
+      },
     },
     additionalProperties: false,
   },
@@ -41,12 +64,16 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
 };
 
 interface Args {
+  versione_rapportino?: { id: string; updated_at: string | null };
   order_id?: string;
   cantiere_hint?: string;
   data_lavoro?: string;
   attivita?: string[];
   materiali_usati?: Array<{ descrizione: string; quantita?: number; unita_misura?: string }>;
   note?: string;
+  ore_in_piu?: number;
+  campi_extra?: Array<{ chiave?: string; valore?: unknown }>;
+  campi_extra_non_risposti?: string[];
 }
 
 export async function aggiungiAttivitaRapportino(
@@ -62,7 +89,8 @@ export async function aggiungiAttivitaRapportino(
   if (
     (!args.attivita || args.attivita.length === 0) &&
     (!args.materiali_usati || args.materiali_usati.length === 0) &&
-    !args.note
+    !args.note && !(typeof args.ore_in_piu === "number" && args.ore_in_piu > 0) &&
+    (!args.campi_extra || args.campi_extra.length === 0)
   ) {
     return errResult(
       "insufficient_data",
@@ -79,27 +107,44 @@ export async function aggiungiAttivitaRapportino(
     orderId = resolved.cantiere_id;
   }
 
-  const dataLavoro = args.data_lavoro ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
   try { await requireSiteAccess(ctx, orderId); }
   catch { return errResult("cantiere_access_unavailable", "Non posso verificare l’accesso al cantiere. Nessuna modifica salvata."); }
+
+  let contesto: Awaited<ReturnType<typeof verificaContestoRapportino>>;
+  let dataLavoro: string;
+  try {
+    dataLavoro = giornoRapportinoWhatsapp(args.data_lavoro, ctx.sentAt ? new Date(ctx.sentAt) : new Date(), /^ieri\b/i.test(ctx.transcript ?? ""));
+    contesto = await verificaContestoRapportino(ctx, orderId, dataLavoro);
+    if (!giornoConsentito(dataLavoro, contesto.giorniIndietro)) {
+      return errResult("data_non_ammessa", "La data è fuori dal periodo consentito. Chiedi la rettifica all’ufficio.");
+    }
+    if (contesto.soloOre) return errResult("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
+  } catch (e) {
+    return errResult("rapportino_contesto_non_valido", e instanceof Error ? e.message : "Non posso verificare le regole del rapportino.");
+  }
 
   // Il collaudo col cliente dello stesso giorno non si tocca da qui: solo il giornaliero.
   const { data: righeGiorno, error: readError } = await ctx.supabase
     .from("campo_rapportini")
-    .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
+    .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
     .eq("company_id", ctx.company_id)
     .eq("user_id", ctx.user_id)
     .eq("order_id", orderId)
     .eq("data_lavoro", dataLavoro)
-    .limit(5);
+    .limit(limiteRapportiGiorno);
   if (readError) return errResult("rapportino_lookup_failed", "Lettura rapportino non disponibile. Nessuna modifica salvata.");
-  const existing = giornalieroDelGiorno(righeGiorno);
+  const existing = giornalieroVerificato(righeGiorno);
 
+  if (existing === undefined) return errResult("rapportino_lookup_failed", "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");
   if (!existing) {
     return errResult(
       "rapportino_not_found",
-      `Non c’è un rapportino del ${dataLavoro} su questo cantiere. Dimmi le ore o le attività per prepararne una bozza.`,
+      `Non c’è un rapportino del ${dataLavoro.split("-").reverse().join("/")} su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`,
     );
+  }
+  const versione = args.versione_rapportino;
+  if (versione && (versione.id !== existing.id || versione.updated_at !== (existing.updated_at ?? null))) {
+    return errResult("rapportino_cambiato", "Il rapportino è cambiato dopo il riepilogo. Verifica le aggiunte in Campo prima di riprovare.");
   }
   // Un rapportino inviato e non ancora approvato riceve le aggiunte (07/12/2026, «il rapportino segni tutto
   // quello che uno chiede»), con una nota che l'ufficio vede; uno approvato o respinto no.
@@ -111,6 +156,40 @@ export async function aggiungiAttivitaRapportino(
   }
   if (existing.materiali_usati != null && !Array.isArray(existing.materiali_usati)) return errResult("invalid_existing_materials", "Elenco materiali esistente da verificare nell’app.");
 
+  // Quello che l'azienda chiede su questa commessa (es. metri quadri del giorno): come
+  // in crea_rapportino, si somma a quello che c'era già sulla riga (10/12/2026, provato
+  // dal vivo con un campo obbligatorio «metri quadri lavorati oggi» rimasto senza strumento).
+  const modulo = await leggiModuloWhatsapp(ctx, orderId, contesto, args).catch((): null => null);
+  if (!modulo) return errResult("modulo_non_disponibile", "Non posso verificare il modulo della commessa. Nessuna modifica salvata. Riprova.");
+  if (modulo.problema) return errResult("modulo_incompatibile", modulo.problema);
+  const campiModulo = modulo.campi;
+  const risposteModulo = valoriDaRisposte(campiModulo, args.campi_extra);
+  const mergedCampiExtra = campiModulo.length
+    ? componiValori(campiModulo, risposteModulo, leggiValori(existing.campi_extra))
+    : undefined;
+
+  // Come in crea_rapportino: se un obbligatorio resta senza valore, lo strumento non
+  // scrive e dice cosa chiedere. Provato dal vivo il 10/12/2026: il bot non chiamava
+  // mai campi_rapportino da solo, e «15 metri quadri» finiva come materiale generico
+  // invece che nel campo giusto. Scriverlo nelle istruzioni non bastava.
+  let noteCampiSaltati: string | null = null;
+  if (campiModulo.length) {
+    const chiaviSaltate = new Set(args.campi_extra_non_risposti ?? []);
+    const valoriUniti = { ...valoriInBozza(leggiValori(existing.campi_extra)), ...risposteModulo };
+    const daControllare = campiModulo.filter((c) => !chiaviSaltate.has(c.chiave));
+    const campiMancanti = mancanti(daControllare, valoriUniti);
+    if (campiMancanti.length) {
+      // user_message qui arriva all'operaio quasi parola per parola: deve essere
+      // una domanda vera, non un'istruzione per il modello (vedi crea_rapportino).
+      return errResult(
+        "campi_obbligatori_mancanti",
+        `${campiMancanti.join(", ")}?`,
+      );
+    }
+    const saltatiConEtichetta = campiModulo.filter((c) => chiaviSaltate.has(c.chiave)).map((c) => c.etichetta);
+    if (saltatiConEtichetta.length) noteCampiSaltati = `Campo non risposto dall'operaio, da completare: ${saltatiConEtichetta.join(", ")}.`;
+  }
+
   const newAttivita = args.attivita?.join(". ");
   const mergedDescrizione = [existing.descrizione_lavori, newAttivita]
     .filter(Boolean).join(". ");
@@ -118,13 +197,16 @@ export async function aggiungiAttivitaRapportino(
     ...((existing.materiali_usati as unknown as Array<Record<string, unknown>>) ?? []),
     ...(args.materiali_usati ?? []),
   ];
+  const oreInPiu = typeof args.ore_in_piu === "number" && args.ore_in_piu > 0 && args.ore_in_piu <= 16 ? args.ore_in_piu : null;
   const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const cosaAggiunta = [
     args.attivita?.length ? `lavori: ${args.attivita.join(", ")}` : "",
-    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map((m) => [m.quantita, m.unita_misura, m.descrizione].filter((x) => x != null && x !== "").join(" ")).join(", ")}` : "",
+    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map(rigaMateriale).join(", ")}` : "",
+    oreInPiu ? `ore in più dichiarate: ${String(oreInPiu).replace(".", ",")} h, da registrare dall’ufficio` : "",
   ].filter(Boolean).join("; ");
-  const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}` : null;
-  const mergedNote = [existing.note, args.note, notaInvio].filter(Boolean).join("\n") || null;
+  const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}`
+    : oreInPiu ? `Ore in più dichiarate su WhatsApp (${ora}): ${String(oreInPiu).replace(".", ",")} h, da registrare dall’ufficio` : null;
+  const mergedNote = [existing.note, args.note, notaInvio, noteCampiSaltati].filter(Boolean).join("\n") || null;
 
   let update = ctx.supabase
     .from("campo_rapportini")
@@ -132,9 +214,10 @@ export async function aggiungiAttivitaRapportino(
       descrizione_lavori: mergedDescrizione || existing.descrizione_lavori,
       materiali_usati: mergedMateriali,
       note: mergedNote,
+      ...(mergedCampiExtra ? { campi_extra: mergedCampiExtra } : {}),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
+    .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
   update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
   const { data: updated, error } = await update.select("id").maybeSingle();
 
@@ -142,12 +225,16 @@ export async function aggiungiAttivitaRapportino(
 
   const parts = [];
   if (args.attivita?.length) parts.push(`${args.attivita.length} attività`);
-  if (args.materiali_usati?.length) parts.push(`${args.materiali_usati.length} materiali`);
+  if (args.materiali_usati?.length) parts.push(args.materiali_usati.length === 1 ? "1 materiale" : `${args.materiali_usati.length} materiali`);
   if (args.note) parts.push("nota");
+  if (oreInPiu) parts.push(`${String(oreInPiu).replace(".", ",")} ore in più da registrare`);
+  if (args.campi_extra?.length) parts.push(args.campi_extra.length === 1 ? "1 campo" : `${args.campi_extra.length} campi`);
 
   if (dopoInvio) {
     return okResult({ id: existing.id },
-      `✅ Aggiunto al rapportino del ${dataLavoro.split("-").reverse().join("/")} (già inviato): ${parts.join(", ")}. L’ufficio lo vede nelle note prima di approvare. Materiali annotati, nessuno scarico di magazzino.`);
+      `✅ Aggiunto al rapportino del ${dataLavoro.split("-").reverse().join("/")} (già inviato): ${parts.join(", ")}. L’ufficio lo vede nelle note prima di approvare.` +
+      (oreInPiu ? ` Le ${String(oreInPiu).replace(".", ",")} ore in più le registra l’ufficio: il rapportino per ora resta con le ore di prima.` : "") +
+      (args.materiali_usati?.length ? " Materiali annotati, nessuno scarico di magazzino." : ""));
   }
   return okResult(
     { id: existing.id },

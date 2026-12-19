@@ -20,7 +20,9 @@ import { MaterialiDaRegolarizzare } from "@/components/orders/materiali/Material
 import { MaterialiDaConfermare, useMaterialiProposti } from "./MaterialiDaConfermare";
 import { RevisioneTecnico } from "./RevisioneTecnico";
 import { revisioneTecnico } from "@/lib/distinta/revisioneTecnico";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CalendarClock,
@@ -75,7 +77,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { COLORE_BARRA, COLORE_STATO } from "./coloriStato";
 import { bilancioPosa, consumiPerArticolo, type ConsumoArticolo } from "@/lib/distinta/consumiMateriali";
-import { useConsumiMateriali } from "@/hooks/useConsumiMateriali";
+import { useConsumiMateriali, type SaldoCantiere } from "@/hooks/useConsumiMateriali";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const UscitaCommessaDialog = lazy(() => import("@/components/warehouse/UscitaCommessaDialog"));
@@ -265,35 +267,41 @@ function OrdineArrivo({ m, info, oda }: { m: MaterialeFase; info: InfoStatoMater
 }
 
 /** Quanto il cantiere ha posato, dai rapportini approvati: per fase al passaggio. */
-function Posa({ m, consumo, rientrati, nomeFase, onInstallato, onRientro }: {
-  m: MaterialeFase; consumo: ConsumoArticolo | undefined; rientrati: number; nomeFase: (id: string | null) => string; onInstallato?: () => void;
+function Posa({ m, consumo, saldo, nomeFase, onInstallato, onRientro }: {
+  m: MaterialeFase; consumo: ConsumoArticolo | undefined; saldo?: SaldoCantiere; nomeFase: (id: string | null) => string; onInstallato?: () => void;
   /** Con questo, quello che avanza si fa rientrare in magazzino. */
   onRientro?: (avanzano: number, posati: number) => void;
 }) {
   const t = useT();
-  if (!consumo && !rientrati) return null;
-  const posati = consumo?.posati ?? 0;
+  if (!consumo && !saldo) return null;
+  const rientrati = saldo?.rientrati ?? 0;
+  const posati = saldo?.disponibili != null ? saldo.usati : consumo?.posati ?? 0;
+  const avanzo = saldo?.disponibili ?? 0;
   const b = bilancioPosa(m.quantity, m.unita_misura, posati, rientrati);
   const unita = quantitaLeggibile(1, m.unita_misura).unita;
   const dettaglio = [
     ...[...(consumo?.perFase ?? new Map()).entries()].map(([f, q]) => `${nomeFase(f)}: ${numero(q)} ${unita}`),
     ...[...(consumo?.altreUnita ?? new Map()).entries()].map(([u, q]) => t("In un'altra unità: {quantita} {unita}", { quantita: numero(q), unita: u })),
-    ...[...(consumo?.componenti ?? new Map()).entries()].map(([k, c]) => `${k.split("|")[0]}: ${numero(c.quantita)} ${c.unita}`),
+    ...[...(consumo?.componenti ?? new Map()).values()].map(c => `${c.nome}: ${numero(c.quantita)} ${c.unita}`),
     rientrati ? t("Rientrati in magazzino: {quantita} {unita}", { quantita: numero(rientrati), unita }) : null,
     consumo ? t(consumo.rapportini === 1 ? "Da {n} rapportino approvato" : "Da {n} rapportini approvati", { n: consumo.rapportini }) : null,
   ].filter(Boolean).join("\n");
   const altre = [...(consumo?.altreUnita ?? new Map()).entries()];
-  const testo = b.confrontabile && (posati > 0 || rientrati > 0)
-    ? <>{t("Posati {posati} di {totale}", { posati: numero(posati), totale: numero(m.quantity) })}{b.avanzano > 0 && <span className="text-amber-700 dark:text-amber-400"> · {t("{n} avanzano", { n: numero(b.avanzano) })}</span>}{b.oltre && <span className="text-red-700 dark:text-red-400"> · {t("oltre il previsto")}</span>}</>
+  const testo = b.confrontabile && (posati > 0 || rientrati > 0 || !!saldo)
+    ? <>{t("Posati {posati} di {totale}", { posati: numero(posati), totale: numero(m.quantity) })}{saldo && <span className="text-amber-700 dark:text-amber-400"> · {saldo.disponibili == null
+        ? t("Verifica quantità e unità")
+        : t("{n} consegnati", { n: numero(saldo.consegnati) }) + " · " + (avanzo < 0
+          ? t("{n} da riconciliare", { n: numero(-avanzo) })
+          : t("{n} disponibili in cantiere", { n: numero(avanzo) }))}</span>}{b.oltre && <span className="text-red-700 dark:text-red-400"> · {t("oltre il previsto")}</span>}</>
     : altre.length ? <>{t("Usati {elenco}", { elenco: altre.map(([u, q]) => `${numero(q)} ${u}`).join(", ") })}</>
     : consumo?.componenti.size ? <>{t(consumo.componenti.size === 1 ? "{n} prodotto posato" : "{n} prodotti posati", { n: consumo.componenti.size })}</> : null;
   if (!testo) return null;
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground tabular-nums">
       <Suggerimento testo={dettaglio}><span tabIndex={0} className="underline decoration-dotted underline-offset-2">{testo}</span></Suggerimento>
-      {b.avanzano > 0 && posati > 0 && onRientro && (
-        <button type="button" onClick={() => onRientro(b.avanzano, posati)} className="tap-compact font-medium text-foreground underline underline-offset-2">
-          {t("Fai rientrare {quantita}", { quantita: numero(b.avanzano) })}
+      {avanzo >= 1 && onRientro && (
+        <button type="button" onClick={() => onRientro(avanzo, posati)} className="tap-compact font-medium text-foreground underline underline-offset-2">
+          {t("Fai rientrare {quantita}", { quantita: numero(avanzo) })}
         </button>
       )}
       {b.tuttoPosato && onInstallato && (
@@ -376,6 +384,9 @@ function GruppoPosizioni({ voce, canViewCosts, riga, colonne }: {
   );
 }
 
+/** Le colonne scelte della tabella (07/12/2026): le righe le leggono da qui, ovunque siano disegnate. */
+const ColonneMateriali = createContext<ReturnType<typeof useTabellaAScelta<MaterialeFase>> | null>(null);
+
 function RigaMateriale({
   m, selezionato, onSeleziona, modificabile, tecnico, nomeFornitore, onQuantita, canViewCosts, proposto, azioni, oda, onCambiaStato, etichettaFase, posa, titolo,
 }: {
@@ -401,6 +412,7 @@ function RigaMateriale({
   azioni: ReactNode;
 }) {
   const t = useT();
+  const colonneScelte = useContext(ColonneMateriali);
   const [bozza, setBozza] = useState<string | null>(null);
   const materiale = eMateriale(m);
   const info = infoStato(m);
@@ -436,9 +448,14 @@ function RigaMateriale({
     // Sul telefono la riga è un blocco che va a capo (nome e ⋯ in alto, poi quantità, ordine, stato,
     // importo); da lg in su è una riga di tabella con le colonne dell'intestazione.
     <tr className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2 pl-11 pr-3 hover:bg-muted/40 max-md:pl-3 max-lg:[&>td]:order-4 lg:table-row lg:p-0 lg:[&>td]:px-2 lg:[&>td]:py-1.5 lg:[&>td]:align-middle">
+      {(() => {
+        const celle: Record<string, ReactNode> = {
+          selezione: (
       <td className="max-lg:absolute max-lg:left-3 max-lg:top-2.5 lg:!pl-3">
         <Checkbox className="max-md:hidden" checked={selezionato} onCheckedChange={(v) => onSeleziona(!!v)} aria-label={t("Seleziona {nome}", { nome: m.name })} />
       </td>
+          ),
+          materiale: (
       <td className="min-w-0 flex-1 max-lg:!order-2 max-lg:basis-[calc(100%-3.75rem)]">
         {etichettaFase}
         {/* Due linee per riga: il nome, poi fornitore e dettagli su una riga sola (il resto al
@@ -471,6 +488,8 @@ function RigaMateriale({
           )}
         </div>
       </td>
+          ),
+          quantita: (
       <td className="whitespace-nowrap text-sm tabular-nums lg:text-right">
         {modificabile ? (
           <label className="inline-flex items-center gap-1">
@@ -495,7 +514,11 @@ function RigaMateriale({
           <span className="block text-[11px] text-muted-foreground">{t("Da ordinare {quantita} {unita}", { quantita: numero(m.quantitaResidua), unita: qta.unita })}</span>
         )}
       </td>
+          ),
+          ordine: (
       <td className="min-w-0">{materiale ? <OrdineArrivo m={m} info={info} oda={oda} /> : null}</td>
+          ),
+          stato: (
       <td>
         {materiale ? (
           <div className="flex flex-col items-start gap-1">
@@ -508,10 +531,16 @@ function RigaMateriale({
           <span className="text-xs text-muted-foreground">{t(statusConfig(m.status).label)}</span>
         )}
       </td>
-      {canViewCosts && (
+          ),
+          ...(canViewCosts ? { importo: (
         <td className="text-right text-sm max-lg:ml-auto">{materiale ? <Importo m={m} proposto={proposto} /> : null}</td>
-      )}
+          ) } : {}),
+          azioni: (
       <td className="shrink-0 max-lg:!order-3 lg:!pr-2 lg:text-right">{azioni}</td>
+          ),
+        };
+        return colonneScelte ? colonneScelte.celle(celle) : Object.entries(celle).map(([k, c]) => <Fragment key={k}>{c}</Fragment>);
+      })()}
     </tr>
   );
 }
@@ -802,7 +831,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const { proposte } = usePrezziProposti(orderId, tuttiNormali, canViewCosts);
   const applicaPrezzi = useApplicaPrezziProposti(orderId);
   const stima = totaleStimato(tuttiMateriali, proposte);
-  const consumi = useConsumiMateriali(orderId);
+  const consumi = useConsumiMateriali(orderId, !!perm.canEditOrders && !!perm.canEditWarehouse);
   const perArticolo = useMemo(
     () => consumiPerArticolo(consumi.data?.rapportini ?? [], new Map(tuttiMateriali.map((m) => [m.id, { unita: m.unita_misura, stock: m.stock_item_id }]))),
     [consumi.data, tuttiMateriali],
@@ -810,8 +839,19 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const puoScrivere = !!editor && permessi.canEditOrders;
   const nuovo = (phaseId: string | null) => setRichiesta({ tipo: "nuovo", phaseId, nonce: Date.now() });
   const inEditor = (m: MaterialeFase) => !!editor?.items.some((i) => i.id === m.id);
+  const ordineStato = (m: MaterialeFase) => (eMateriale(m) ? SCALA_STATI.indexOf(infoStato(m).stato) : null);
+  const tab = useTabellaAScelta<MaterialeFase>("commessa_materiali", [
+    { chiave: "selezione", titolo: t("Selezione"), prima: true, nascosta: true, classe: "w-9 py-1.5 pl-3" },
+    { chiave: "materiale", titolo: t("Materiale"), prima: true, valore: (m) => m.name },
+    { chiave: "quantita", titolo: t("Q.tà"), destra: true, classe: "w-32", valore: (m) => Number(m.quantity) },
+    { chiave: "ordine", titolo: t("Ordine / arrivo"), classe: "w-40", valore: (m) => (eMateriale(m) ? infoStato(m).ordini[0]?.numero ?? null : null) },
+    { chiave: "stato", titolo: t("Stato"), classe: "w-40", valore: ordineStato },
+    ...(canViewCosts ? [{ chiave: "importo", titolo: t("Importo"), destra: true, classe: "w-32",
+      valore: (m: MaterialeFase) => { const p = prezzoAttuale(m) ?? proposte.get(m.id); return p ? p.prezzo * Number(m.quantity) : null; } }] : []),
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true, classe: "w-10 py-1.5 pr-2" },
+  ]);
   // Le colonne vere: un colSpan più largo crea una colonna vuota in fondo alla tabella.
-  const colonne = canViewCosts ? 7 : 6;
+  const colonne = tab.quante;
 
   // Unità dell'ordine diverse da quella della riga: un riepilogo solo, non un avviso per riga.
   const unitaDaVerificare = tuttiMateriali.filter((m) => infoStato(m).unitaDaVerificare);
@@ -829,11 +869,11 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const posaDi = (m: MaterialeFase) => {
     const cambia = cambiaStatoDi(m);
     return (
-      <Posa m={m} consumo={perArticolo.get(m.id)} rientrati={consumi.data?.rientrati.get(m.id) ?? 0} nomeFase={nomeFase}
+      <Posa m={m} consumo={perArticolo.get(m.id)} saldo={consumi.isError ? undefined : consumi.data?.saldi?.get(m.id)} nomeFase={nomeFase}
         onInstallato={cambia && infoStato(m).stato !== "installato" ? () => cambia("installato") : undefined}
         // Rientra solo ciò che è passato da un ordine emesso o dal magazzino: il costo delle righe pagate con una fattura sta lì.
         onRientro={puoScrivere && (m.stock_item_id || infoStato(m).ordini.some((o) => (ODA_STATI_EMESSI as string[]).includes(o.stato)))
-          ? (avanzano, posati) => setRientroDi({ id: m.id, nome: m.name, unita: quantitaLeggibile(1, m.unita_misura).unita, avanzano, posati, quantita: m.quantity, rientrati: consumi.data?.rientrati.get(m.id) ?? 0, daGiacenza: !!m.stock_item_id })
+          ? (avanzano, posati) => setRientroDi({ id: m.id, nome: m.name, unita: quantitaLeggibile(1, m.unita_misura).unita, avanzano, posati, quantita: consumi.data?.saldi?.get(m.id)?.consegnati ?? 0, rientrati: consumi.data?.saldi?.get(m.id)?.rientrati ?? 0, daGiacenza: !!m.stock_item_id })
           : undefined} />
     );
   };
@@ -950,6 +990,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
       <div className="space-y-2" id="materiali-per-fase">
         <VariazioniVariante orderId={orderId} puoDecidere={permessi.canValidateBom} />
         <MaterialiDaRegolarizzare orderId={orderId} />
+        {(consumi.isError || consumi.data?.erroreSaldi) && <p role="status">{t("Saldi del cantiere non disponibili. Riprova prima di registrare un rientro.")}</p>}
         {permessi.canEditOrders && <MaterialiDaConfermare orderId={orderId} fasi={fasi.map((f) => ({ id: f.id, nome: f.nome }))}
           faseIniziale={faseProposteIniziale} aperto={confermaProposti} onAperto={setConfermaProposti} />}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2">
@@ -1199,24 +1240,18 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
           </div>
         ) : (
           <div className="overflow-hidden rounded-lg border bg-card">
+            <div className="hidden justify-end border-b px-3 py-1 lg:flex"><SceltaColonne colonne={tab.scelta} compatto /></div>
+            <ColonneMateriali.Provider value={tab}>
             <table className="block w-full text-sm lg:table lg:table-fixed">
               <caption className="sr-only">{vista === "fasi" ? t("Articoli della commessa per fase") : vista === "fornitori" ? t("Articoli della commessa per fornitore") : t("Articoli della commessa per disponibilità di magazzino")}</caption>
               <thead className="hidden border-b bg-card text-[11px] uppercase tracking-wide text-muted-foreground lg:table-header-group">
-                <tr>
-                  <th scope="col" className="w-9 py-1.5 pl-3"><span className="sr-only">{t("Selezione")}</span></th>
-                  <th scope="col" className="px-2 py-1.5 text-left font-medium">{t("Materiale")}</th>
-                  <th scope="col" className="w-32 px-2 py-1.5 text-right font-medium">{t("Q.tà")}</th>
-                  <th scope="col" className="w-40 px-2 py-1.5 text-left font-medium">{t("Ordine / arrivo")}</th>
-                  <th scope="col" className="w-40 px-2 py-1.5 text-left font-medium">{t("Stato")}</th>
-                  {canViewCosts && <th scope="col" className="w-32 px-2 py-1.5 text-right font-medium">{t("Importo")}</th>}
-                  <th scope="col" className="w-10 py-1.5 pr-2"><span className="sr-only">{t("Azioni")}</span></th>
-                </tr>
+                <tr>{tab.teste("px-2 py-1.5 font-medium")}</tr>
               </thead>
               {vista === "fasi" ? visibili.map(({ f, chiave, righe, aperta }) => (
                 <SezioneFase
                   key={chiave}
                   fase={f}
-                  righe={righe}
+                  righe={tab.ordina(righe)}
                   colonne={colonne}
                   permessi={permessi}
                   canViewCosts={canViewCosts}
@@ -1263,7 +1298,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                         <ShoppingCart className="h-3.5 w-3.5" aria-hidden />{t("Ordina")}</Button>}
                     </div>
                   </td></tr>
-                  {aperta && g.righe.map(m => {
+                  {aperta && tab.ordina(g.righe).map(m => {
                     const fase = faseDi(m), stato = fase?.validazione?.stato ?? null;
                     const tecnico = stato === "da_validare" && permessi.canValidateBom && !permessi.canEditOrders;
                     return <RigaMateriale key={m.id} m={m} selezionato={selezione.has(m.id)}
@@ -1276,6 +1311,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 </tbody>;
               })}
             </table>
+            </ColonneMateriali.Provider>
           </div>
         )}
 

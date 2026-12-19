@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { agentChatHistoryRequest } from "@/lib/agentChatHistory";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -37,28 +37,28 @@ interface ChatMessage {
   creato_il: string;
 }
 
-export function ChatConversazioniTab() {
+export function ChatConversazioniTab({agentId}:{agentId?:string}) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const [cerca, setCerca] = useState("");
   const [filtroStato, setFiltroStato] = useState("tutti");
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
-  const [source, setSource] = useState("tutti");
+  const [source, setSource] = useState(agentId?"agente":"tutti");
   const [page, setPage] = useState(0);
   const [messagePage, setMessagePage] = useState(0);
   const [search, setSearch] = useState("");
   useEffect(() => { const timer = setTimeout(() => { setSearch(cerca.trim()); setPage(0); }, 300); return () => clearTimeout(timer); }, [cerca]);
-  useEffect(() => { setSelectedSession(null); setPage(0); setMessagePage(0); }, [companyId, filtroStato, source]);
+  const resetLista=()=>{setSelectedSession(null);setPage(0);setMessagePage(0);};
   const showDate = (value: string, pattern: string) => Number.isFinite(new Date(value).getTime())
     ? format(new Date(value), pattern, { locale: dateFnsCampo() }) : t("Data non disponibile");
 
   // Fetch sessions with agent name
   const { data: sessionResult, isLoading, isError, error: sessionError, refetch } = useQuery({
-    queryKey: ["chat-sessions", companyId, filtroStato, source, page, search],
+    queryKey: ["chat-sessions", companyId, agentId, filtroStato, source, page, search],
     enabled: !!companyId,
     queryFn: async () => {
       return agentChatHistoryRequest<{ sessions: ChatSession[]; has_more: boolean }>(companyId!, "chat_sessions",
-        { page, source, status: filtroStato, search });
+        { agent_id:agentId, page, source, status: filtroStato, search });
     },
     refetchInterval: 60_000, retry: false,
   });
@@ -67,26 +67,17 @@ export function ChatConversazioniTab() {
 
   // Fetch messages for selected session
   const { data: messageResult, isLoading: loadingMessages, isError: messagesError, refetch: retryMessages } = useQuery({
-    queryKey: ["chat-messages", companyId, selectedSession, messagePage],
+    queryKey: ["chat-messages", companyId, agentId, selectedSession, messagePage],
     enabled: !!companyId && !!selectedSessionData,
     queryFn: async () => {
       return agentChatHistoryRequest<{ messages: ChatMessage[]; has_more: boolean }>(companyId!, "chat_messages",
-        { session_id: selectedSessionData!.id, source: selectedSessionData!.source, page: messagePage });
+        { agent_id:agentId, session_id: selectedSessionData!.id, source: selectedSessionData!.source, page: messagePage });
     },
     retry: false,
   });
   const messages = messageResult?.messages || [];
 
-  // Client-side search filter
-  const filteredSessions = useMemo(() => {
-    if (!cerca.trim()) return sessions;
-    const term = cerca.trim().toLowerCase();
-    return sessions.filter(s =>
-      (s.agent_nome?.toLowerCase().includes(term)) ||
-      s.canale.toLowerCase().includes(term) ||
-      s.stato.toLowerCase().includes(term)
-    );
-  }, [sessions, cerca]);
+  const filteredSessions = sessions;
 
   if (selectedSession && selectedSessionData) {
     return (
@@ -167,7 +158,7 @@ export function ChatConversazioniTab() {
     // Telefono: ricerca e stato sulla stessa riga, stato vuoto in una riga.
     <div className="space-y-4 max-md:space-y-3">
       <p className="text-sm text-muted-foreground" role="status">
-        {t("Conversazioni degli agenti e del widget del sito, distinte per canale. La ricerca comprende tutto lo storico.")}
+        {t(agentId?"Sessioni registrate da questo agente":"Chat degli agenti e del sito. Per WhatsApp apri la scheda del numero collegato.")}
       </p>
       {/* Toolbar */}
       <div className="flex items-center gap-3 flex-wrap max-md:flex-nowrap max-md:gap-2">
@@ -176,11 +167,11 @@ export function ChatConversazioniTab() {
           <Input
             value={cerca}
             onChange={(e) => setCerca(e.target.value)}
-            placeholder={t("Cerca sessione...")}
+            placeholder={t("Cerca agente, canale o stato")}
             className="pl-8 h-8 text-sm max-md:h-9"
           />
         </div>
-        <Select value={filtroStato} onValueChange={setFiltroStato}>
+        <Select value={filtroStato} onValueChange={v=>{resetLista();setFiltroStato(v)}}>
           <SelectTrigger className="w-36 h-8 text-sm max-md:h-9 max-md:w-28 max-md:shrink-0">
             <SelectValue />
           </SelectTrigger>
@@ -190,10 +181,10 @@ export function ChatConversazioniTab() {
             <SelectItem value="chiusa">{t("Chiuse")}</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={source} onValueChange={setSource}>
+        {!agentId && <Select value={source} onValueChange={v=>{resetLista();setSource(v)}}>
           <SelectTrigger className="w-36 h-8"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="tutti">{t("Tutti i canali")}</SelectItem><SelectItem value="agente">{t("Agenti AI")}</SelectItem><SelectItem value="sito">{t("Widget sito")}</SelectItem></SelectContent>
-        </Select>
+        </Select>}
       </div>
 
       {/* Sessions list */}

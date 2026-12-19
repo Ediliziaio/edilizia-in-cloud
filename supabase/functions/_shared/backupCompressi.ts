@@ -47,7 +47,8 @@ export interface EsitoCompressione { compressi: number; byte_prima: number; byte
 
 /**
  * Comprime un lotto. L'originale si sostituisce solo dopo aver riaperto la copia compressa e trovato gli stessi
- * byte; dopo il caricamento il file si riscarica e si ricontrolla, e se non torna si rimette l'originale.
+ * byte. Dopo il caricamento si confrontano i byte gzip, evitando una seconda espansione.
+ * Se il confronto o la rilettura fallisce, si tenta di ripristinare e verificare l'originale.
  */
 export async function comprimiFile(
   archivio: ArchivioBackup,
@@ -68,10 +69,17 @@ export async function comprimiFile(
       const compresso = await comprimi(originale);
       if (!stessiByte(await decomprimi(compresso), originale)) throw new Error("la copia compressa non coincide");
       await archivio.carica(percorso, compresso, TIPO_COMPRESSO);
-      const ricaricato = await archivio.scarica(percorso);
-      if (!stessiByte(await decomprimi(ricaricato), originale)) {
+      // Il gzip locale è già stato riaperto e validato. Il confronto binario
+      // evita di espandere una seconda volta il blocco in memoria.
+      try {
+        const ricaricato = await archivio.scarica(percorso);
+        if (!stessiByte(ricaricato, compresso)) throw new Error("file salvato diverso");
+      } catch (errore) {
         await archivio.carica(percorso, originale, "application/json");
-        throw new Error("il file salvato non coincide: rimesso l'originale");
+        if (!stessiByte(await archivio.scarica(percorso), originale)) {
+          throw new Error("ripristino dell'originale non verificato");
+        }
+        throw new Error(`${(errore as Error).message}: rimesso l'originale`);
       }
       esito.compressi++;
       esito.byte_prima += originale.length;

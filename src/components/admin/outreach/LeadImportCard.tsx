@@ -1,28 +1,23 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { outreachRpc } from "./outreachRpc";
-import { numeroWhatsAppOperativo } from "../../../../supabase/functions/_shared/telefonoE164";
+import { abbinaColonne, decodificaTesto, preparaContatti, type CampoLead as Field, type ContattoDaImportare, type Mappa as Mapping, type Preparati, type RigaFile as CsvRow } from "./leadListe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { classifyEmail, isLowQuality } from "../../../../supabase/functions/_shared/email-quality";
 import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, RotateCcw, ArrowRight, Tag, Loader2 } from "lucide-react";
 
 /**
- * Importatore liste lead (CSV) → marketing_contacts.
- * Parsing robusto (papaparse), mapping colonne con auto-detect, dedup in-file
- * e contro il DB (per email), insert batch. Scrive sulla tabella esistente:
- * funziona da subito, nessuna migrazione richiesta.
+ * Importatore liste lead (CSV o Excel) → marketing_contacts.
+ * Mappatura colonne con riconoscimento automatico, anteprima di cosa entra
+ * prima di importare, dedup nel file e contro il DB (email e telefono) dentro
+ * la RPC outreach_importa_contatti. La logica pura sta in leadListe.ts.
  */
-
-type Field = "first_name" | "last_name" | "email" | "phone" | "company_name" | "notes" | "city" | "province" | "website" | "vat_number";
-type Mapping = Partial<Record<Field, string>>;
-type CsvRow = Record<string, string>;
 
 const NONE = "__none__";
 const BATCH = 200;
@@ -40,32 +35,35 @@ const FIELDS: { key: Field; label: string }[] = [
   { key: "notes", label: "Note" },
 ];
 
-const HINTS: Record<Field, string[]> = {
-  first_name: ["first", "nome", "name"],
-  last_name: ["last", "cognome", "surname"],
-  email: ["email", "e-mail", "mail", "posta"],
-  phone: ["phone", "tel", "telefono", "cellulare", "mobile", "cell"],
-  company_name: ["company", "azienda", "ragione", "ditta", "business", "società", "societa"],
-  notes: ["note", "comment", "descrizione", "messaggio"],
-  city: ["city", "città", "citta", "comune", "località", "localita"],
-  province: ["province", "provincia", "prov", "sigla"],
-  website: ["website", "sito", "web", "url", "www"],
-  vat_number: ["vat", "p.iva", "piva", "partita", "iva", "cf/piva"],
-};
-
-function autoMap(headers: string[]): Mapping {
-  const m: Mapping = {};
-  for (const { key } of FIELDS) {
-    const hit = headers.find((h) => HINTS[key].some((hint) => h.toLowerCase().trim().includes(hint)));
-    if (hit) m[key] = hit;
-  }
-  return m;
-}
-
 type Result = {
-  total: number; imported: number; reused: number; conflicts: number; errors: number;
-  skippedNoContact: number; skippedDupFile: number; skippedLowQuality: number;
+  total: number; imported: number; reused: number; conflicts: number; invalid: number;
+  skippedNoContact: number; skippedDupFile: number; badEmail: number;
 };
+
+/** Il primo foglio di un Excel come righe con intestazione. */
+async function leggiExcel(dati: ArrayBuffer): Promise<{ intestazioni: string[]; righe: CsvRow[] }> {
+  const { default: ExcelJS } = await import("exceljs");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(dati);
+  const foglio = wb.worksheets.find((f) => f.actualRowCount > 1) ?? wb.worksheets[0];
+  if (!foglio) return { intestazioni: [], righe: [] };
+  const tabella: string[][] = [];
+  foglio.eachRow((riga) => {
+    const celle: string[] = [];
+    riga.eachCell({ includeEmpty: true }, (cella, i) => { celle[i - 1] = cella.text?.trim() ?? ""; });
+    tabella.push(Array.from(celle, (c) => c ?? ""));
+  });
+  const viste = new Map<string, number>();
+  const nomi = (tabella.shift() ?? []).map((h) => {
+    const n = viste.get(h) ?? 0;
+    viste.set(h, n + 1);
+    return h && n ? `${h} (${n + 1})` : h;
+  });
+  return {
+    intestazioni: nomi.filter(Boolean),
+    righe: tabella.map((r) => Object.fromEntries(nomi.flatMap((h, i) => (h ? [[h, r[i] ?? ""]] : [])))),
+  };
+}
 
 export function LeadImportCard({ companyId, onImported }: { companyId: string; onImported?: () => void }) {
   const qc = useQueryClient();
@@ -78,120 +76,84 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
   const [listTag, setListTag] = useState(() => `import-${new Date().toISOString().slice(0, 10)}`);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
-  const [excludeLowQuality, setExcludeLowQuality] = useState(true);
+  // Dal 15/09/2026 il titolare scrive anche a info@: i generici entrano di serie.
+  const [escludiGenerici, setEscludiGenerici] = useState(false);
+  /** Le righe dei blocchi non salvati, per riprovare solo quelle. */
+  const [daRiprovare, setDaRiprovare] = useState<ContattoDaImportare[]>([]);
+  const [motivoErrore, setMotivoErrore] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [parsing, setParsing] = useState(false);
 
   function reset() {
     setPhase("idle"); setFileName(""); setHeaders([]); setRows([]); setMapping({});
-    setProgress(0); setResult(null); setParsing(false);
+    setProgress(0); setResult(null); setParsing(false); setDaRiprovare([]); setMotivoErrore("");
     if (fileRef.current) fileRef.current.value = "";
   }
 
-  function parseFile(file: File) {
-    if (!/\.csv$/i.test(file.name) && file.type && !file.type.includes("csv")) {
-      toast.error("Carica un file CSV.");
+  async function parseFile(file: File) {
+    const excel = /\.xlsx$/i.test(file.name);
+    if (!excel && !/\.(csv|txt|tsv)$/i.test(file.name)) {
+      toast.error(/\.xls$/i.test(file.name) ? "È un Excel vecchio (.xls): salvalo come .xlsx o CSV." : "Carica un file CSV o Excel (.xlsx).");
+      if (fileRef.current) fileRef.current.value = "";
       return;
     }
     setFileName(file.name);
     setParsing(true);
-    Papa.parse<CsvRow>(file, {
-      header: true,
-      skipEmptyLines: "greedy",
-      transformHeader: (h) => h.trim(),
-      complete: (res) => {
-        const flds = (res.meta.fields ?? []).filter(Boolean);
-        const data = (res.data ?? []).filter((r) => Object.values(r).some((v) => String(v ?? "").trim()));
-        if (!flds.length || !data.length) {
-          toast.error("Il file non contiene righe valide o un'intestazione leggibile.");
-          reset();
-          return;
-        }
-        setHeaders(flds);
-        setRows(data);
-        setMapping(autoMap(flds));
-        setParsing(false);
-        setPhase("mapping");
-      },
-      error: (err) => { toast.error(`Errore di parsing: ${err.message}`); reset(); },
-    });
+    try {
+      const dati = await file.arrayBuffer();
+      let letto: { intestazioni: string[]; righe: CsvRow[] };
+      if (excel) letto = await leggiExcel(dati);
+      else {
+        const res = Papa.parse<CsvRow>(decodificaTesto(dati), { header: true, skipEmptyLines: "greedy", transformHeader: (h) => h.trim() });
+        letto = { intestazioni: (res.meta.fields ?? []).filter(Boolean), righe: res.data ?? [] };
+      }
+      const data = letto.righe.filter((r) => Object.values(r).some((v) => String(v ?? "").trim()));
+      if (!letto.intestazioni.length || !data.length) {
+        toast.error("Il file non contiene righe valide o un'intestazione leggibile.");
+        reset();
+        return;
+      }
+      setHeaders(letto.intestazioni);
+      setRows(data);
+      setMapping(abbinaColonne(letto.intestazioni));
+      setParsing(false);
+      setPhase("mapping");
+    } catch (e) {
+      toast.error(`File non leggibile: ${e instanceof Error ? e.message : "formato non riconosciuto"}`);
+      reset();
+    }
   }
 
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (file) parseFile(file);
+    if (file) void parseFile(file);
   }
 
   function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragOver(false);
-    if (phase !== "idle") return;
+    if (phase !== "idle" || parsing) return;
     const file = e.dataTransfer.files?.[0];
-    if (file) parseFile(file);
+    if (file) void parseFile(file);
   }
 
   function setField(field: Field, value: string) {
     setMapping((prev) => ({ ...prev, [field]: value === NONE ? undefined : value }));
   }
 
-  function buildContacts() {
-    const seen = new Set<string>();
-    const phonesByEmail = new Map<string, Set<string>>();
-    const emailsByPhone = new Map<string, Set<string>>();
-    const contacts: Array<Record<string, string | null> & { email: string | null; phone: string | null }> = [];
-    let skippedNoContact = 0, skippedDupFile = 0, skippedLowQuality = 0;
+  const preparati = useMemo(
+    () => (phase === "mapping" ? preparaContatti(rows, mapping, { escludiGenerici }) : null),
+    [phase, rows, mapping, escludiGenerici],
+  );
 
-    for (const row of rows) {
-      const get = (f: Field) => (mapping[f] ? String(row[mapping[f] as string] ?? "").trim() : "");
-      const email = get("email").toLowerCase();
-      const phone = numeroWhatsAppOperativo(get("phone"));
-      if (!email && !phone) { skippedNoContact++; continue; }
-      if (excludeLowQuality && email && isLowQuality(classifyEmail(email))) { skippedLowQuality++; continue; }
-      const key = JSON.stringify([email || null, phone]);
-      if (seen.has(key)) { skippedDupFile++; continue; }
-      seen.add(key);
-      if (email && phone) {
-        const phones = phonesByEmail.get(email) ?? new Set<string>();
-        phones.add(phone);
-        phonesByEmail.set(email, phones);
-        const emails = emailsByPhone.get(phone) ?? new Set<string>();
-        emails.add(email);
-        emailsByPhone.set(phone, emails);
-      }
-      const firstName = get("first_name") || (email ? email.split("@")[0] : "") || get("company_name") || "Lead";
-      contacts.push({
-        first_name: firstName,
-        last_name: get("last_name") || null,
-        email: email || null,
-        phone: phone ? `+${phone}` : null,
-        company_name: get("company_name") || null,
-        city: get("city") || null,
-        province: get("province").toUpperCase().slice(0, 4) || null,
-        website: get("website") || null,
-        vat_number: get("vat_number").replace(/\s+/g, "") || null,
-        notes: get("notes") || null,
-      });
-    }
-    const puliti = contacts.filter((c) => (!c.email || (phonesByEmail.get(c.email)?.size ?? 0) <= 1)
-      && (!c.phone || (emailsByPhone.get(c.phone)?.size ?? 0) <= 1));
-    // Le righe che hanno un solo recapito seguono quelle con entrambi, così la
-    // rubrica può riusare il contatto appena creato senza perderne il recapito.
-    puliti.sort((a, b) => Number(!!b.email && !!b.phone) - Number(!!a.email && !!a.phone));
-    return { contacts: puliti, skippedNoContact, skippedDupFile, skippedLowQuality, conflicts: contacts.length - puliti.length };
-  }
-
-  async function runImport() {
+  async function salva(contatti: ContattoDaImportare[], report: Result) {
     setPhase("importing");
     setProgress(0);
-    const prepared = buildContacts();
-    const { contacts } = prepared;
     const tag = listTag.trim() || "import";
-    const report: Result = {
-      total: rows.length, imported: 0, reused: 0, conflicts: prepared.conflicts, errors: 0,
-      skippedNoContact: prepared.skippedNoContact, skippedDupFile: prepared.skippedDupFile, skippedLowQuality: prepared.skippedLowQuality,
-    };
-    for (let i = 0; i < contacts.length; i += BATCH) {
-      const batch = contacts.slice(i, i + BATCH);
+    const falliti: ContattoDaImportare[] = [];
+    let motivo = "";
+    for (let i = 0; i < contatti.length; i += BATCH) {
+      const batch = contatti.slice(i, i + BATCH);
       try {
         const saved = await outreachRpc<{ importati: number; riusati: number; conflitti: number; non_validi: number }>(
           "outreach_importa_contatti", { p_company: companyId, p_tag: tag, p_rows: batch },
@@ -199,20 +161,32 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
         report.imported += saved.importati;
         report.reused += saved.riusati;
         report.conflicts += saved.conflitti;
-        report.errors += saved.non_validi;
-      } catch {
-        report.errors += batch.length;
+        report.invalid += saved.non_validi;
+      } catch (e) {
+        falliti.push(...batch);
+        motivo ||= e instanceof Error ? e.message : "";
       }
-      setProgress(Math.round(((i + batch.length) / contacts.length) * 100));
+      setProgress(Math.round(((i + batch.length) / contatti.length) * 100));
     }
-    setResult(report);
+    setDaRiprovare(falliti);
+    setMotivoErrore(motivo);
+    setResult({ ...report });
     setPhase("done");
     if (report.imported > 0 || report.reused > 0) {
       void qc.invalidateQueries({ queryKey: ["outreach-lists", companyId] });
+      void qc.invalidateQueries({ queryKey: ["outreach-list-contacts", companyId] });
       void qc.invalidateQueries({ queryKey: ["outreach-count"] });
       void qc.invalidateQueries({ queryKey: ["enroll-facets", companyId] });
       onImported?.();
     }
+  }
+
+  function runImport() {
+    if (!preparati) return;
+    void salva(preparati.contatti, {
+      total: rows.length, imported: 0, reused: 0, invalid: 0, conflicts: preparati.conflitti,
+      skippedNoContact: preparati.senzaRecapito, skippedDupFile: preparati.doppi, badEmail: preparati.emailScartate,
+    });
   }
 
   const hasContactCol = !!mapping.email || !!mapping.phone;
@@ -227,11 +201,11 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
           <FileSpreadsheet className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-tight">Importa lista (CSV)</h3>
-          <p className="text-xs text-muted-foreground">Parsing, mappatura colonne e dedup automatica</p>
+          <h3 className="text-sm font-semibold leading-tight">Importa lista (CSV o Excel)</h3>
+          <p className="text-xs text-muted-foreground">I doppioni vengono riconosciuti da soli</p>
         </div>
         {/* stepper */}
-        <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+        <div className="hidden shrink-0 items-center gap-1.5 sm:flex xl:hidden">
           {STEPS.map((s, i) => (
             <div key={s} className="flex items-center gap-1.5">
               <span
@@ -252,25 +226,25 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
         {/* IDLE — dropzone */}
         {phase === "idle" && (
           <>
-            <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" id="lead-csv" />
+            <input ref={fileRef} type="file" accept=".csv,.txt,.tsv,.xlsx,text/csv" onChange={onFile} className="hidden" id="lead-csv" />
             <button
               type="button"
               onClick={() => !parsing && fileRef.current?.click()}
               onDragOver={(e) => { e.preventDefault(); if (!parsing) setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={onDrop}
-              className={`flex w-full flex-col items-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+              className={`flex w-full flex-col items-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
                 dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/40 hover:bg-muted/30"
               }`}
             >
-              <span className={`mb-3 flex h-12 w-12 items-center justify-center rounded-full transition-colors ${dragOver ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+              <span className={`mb-2 flex h-10 w-10 items-center justify-center rounded-full transition-colors ${dragOver ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
                 {parsing ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
               </span>
               <p className="text-sm font-medium">
-                {parsing ? "Lettura del file…" : dragOver ? "Rilascia per caricare" : "Trascina un CSV o clicca per scegliere"}
+                {parsing ? "Lettura del file…" : dragOver ? "Rilascia per caricare" : "Trascina un CSV o un Excel, oppure clicca"}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Intestazione nella prima riga. Mapperai tu le colonne. Dedup automatica su email.
+                Intestazione nella prima riga. Prima di importare vedi cosa entra.
               </p>
             </button>
           </>
@@ -286,17 +260,17 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
 
             <div>
               <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Mappa le colonne</p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                 {FIELDS.map(({ key, label }) => {
                   const mapped = !!mapping[key];
                   return (
                     <div key={key} className="space-y-1">
                       <Label className="flex items-center gap-1.5 text-xs">
                         <span className={`h-1.5 w-1.5 rounded-full ${mapped ? "bg-primary" : "bg-muted-foreground/30"}`} />
-                        {label}{key === "first_name" && <span className="text-muted-foreground"> (fallback automatico)</span>}
+                        {label}
                       </Label>
                       <Select value={mapping[key] ?? NONE} onValueChange={(v) => setField(key, v)}>
-                        <SelectTrigger className="h-9"><SelectValue placeholder="— ignora —" /></SelectTrigger>
+                        <SelectTrigger className="h-9" aria-label={`Colonna per ${label}`}><SelectValue placeholder="— ignora —" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value={NONE}>— ignora —</SelectItem>
                           {headers.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
@@ -310,15 +284,15 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
 
             <div className="space-y-1">
               <Label className="flex items-center gap-1.5 text-xs" htmlFor="list-tag">
-                <Tag className="h-3 w-3 text-muted-foreground" /> Tag di lista (applicato a tutti i contatti)
+                <Tag className="h-3 w-3 text-muted-foreground" /> Nome della lista
               </Label>
               <Input id="list-tag" value={listTag} maxLength={200} onChange={(e) => setListTag(e.target.value)} className="h-9" placeholder="es. import-fiere-2026" />
             </div>
 
             <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground">
-              <input type="checkbox" checked={excludeLowQuality} onChange={(e) => setExcludeLowQuality(e.target.checked)} className="mt-0.5 accent-primary" />
+              <input type="checkbox" checked={escludiGenerici} onChange={(e) => setEscludiGenerici(e.target.checked)} className="mt-0.5 accent-primary" />
               <span>
-                Escludi email <strong className="font-medium text-foreground">role</strong> (info@, noreply@) e <strong className="font-medium text-foreground">usa-e-getta</strong> — meno bounce
+                Togli gli indirizzi generici (info@, commerciale@…){preparati && preparati.generici > 0 && <> — {preparati.generici.toLocaleString("it-IT")} nel file</>}
               </span>
             </label>
 
@@ -329,9 +303,11 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
               </div>
             )}
 
+            {preparati && hasContactCol && <Anteprima p={preparati} />}
+
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-              <Button onClick={runImport} disabled={!hasContactCol} className="gap-2">
-                Importa {rows.length.toLocaleString("it-IT")} righe <ArrowRight className="h-4 w-4" />
+              <Button onClick={runImport} disabled={!hasContactCol || !preparati?.contatti.length} className="gap-2">
+                Importa {(preparati?.contatti.length ?? 0).toLocaleString("it-IT")} contatti <ArrowRight className="h-4 w-4" />
               </Button>
               <Button variant="ghost" onClick={reset} className="gap-2"><RotateCcw className="h-4 w-4" /> Annulla</Button>
             </div>
@@ -345,6 +321,7 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
               <Loader2 className="h-4 w-4 animate-spin text-primary" /> Importazione in corso…
             </p>
             <Progress value={progress} />
+            <p className="text-xs text-muted-foreground">Non chiudere la pagina finché non ha finito.</p>
             <p className="text-right text-xs text-muted-foreground tabular-nums">{progress}%</p>
           </div>
         )}
@@ -352,7 +329,7 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
         {/* DONE */}
         {phase === "done" && result && (
           <div className="space-y-4">
-            <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+            {result.imported + result.reused > 0 && <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 dark:border-emerald-900 dark:bg-emerald-950">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                 <CheckCircle2 className="h-5 w-5" />
               </span>
@@ -360,24 +337,47 @@ export function LeadImportCard({ companyId, onImported }: { companyId: string; o
                 <div className="text-sm font-semibold text-emerald-700">{result.imported.toLocaleString("it-IT")} nuovi · {result.reused.toLocaleString("it-IT")} dalla rubrica</div>
                 <div className="text-xs text-emerald-600/80">nella lista "{listTag.trim() || "import"}"</div>
               </div>
-            </div>
+            </div>}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <Stat label="Righe nel file" value={result.total} />
-              <Stat label="Importati" value={result.imported} tone="good" />
-              <Stat label="Errori" value={result.errors} tone={result.errors ? "bad" : "default"} />
+              <Stat label="Nuovi" value={result.imported} tone="good" />
+              <Stat label="Già in rubrica" value={result.reused} />
+              <Stat label="Non salvate" value={daRiprovare.length + result.invalid} tone={daRiprovare.length + result.invalid ? "bad" : "default"} />
               <Stat label="Senza recapito" value={result.skippedNoContact} />
-              <Stat label="Bassa qualità" value={result.skippedLowQuality} />
-              <Stat label="Duplicati nel file" value={result.skippedDupFile} />
-              <Stat label="Riutilizzati dalla rubrica" value={result.reused} />
+              <Stat label="Email sbagliate" value={result.badEmail} />
+              <Stat label="Doppioni nel file" value={result.skippedDupFile} />
               <Stat label="Recapiti in conflitto" value={result.conflicts} tone={result.conflicts ? "bad" : "default"} />
             </div>
-            {result.errors > 0 && <p role="alert" className="text-sm text-destructive">Alcune righe non sono state importate. Puoi riprovare con lo stesso file.</p>}
-            {result.conflicts > 0 && <p className="text-sm text-muted-foreground">Controlla le righe con email o telefono associati a recapiti diversi.</p>}
+            {daRiprovare.length > 0 && <div role="alert" className="space-y-2 text-sm text-destructive">
+              <p>{daRiprovare.length.toLocaleString("it-IT")} righe non salvate{motivoErrore && `: ${motivoErrore}`}.</p>
+              <Button size="sm" variant="outline" onClick={() => void salva(daRiprovare, result)}>Riprova solo queste</Button>
+            </div>}
+            {result.conflicts > 0 && <p className="text-sm text-muted-foreground">In conflitto: email o telefono che in rubrica (o nel file) appartengono a persone diverse. Non sono state toccate.</p>}
             <Button onClick={reset} variant="outline" className="gap-2"><RotateCcw className="h-4 w-4" /> Importa un'altra lista</Button>
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+function Anteprima({ p }: { p: Preparati }) {
+  const fuori = ([[p.senzaRecapito, "senza recapito"], [p.doppi, "doppioni"], [p.conflitti, "recapiti in conflitto"]] as const).filter(([n]) => n > 0);
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-2.5 text-xs">
+      <p><strong className="tabular-nums">{p.contatti.length.toLocaleString("it-IT")}</strong> contatti pronti
+        {fuori.length > 0 && <span className="text-muted-foreground"> · restano fuori {fuori.map(([n, t]) => `${n.toLocaleString("it-IT")} ${t}`).join(", ")}</span>}
+        {p.emailScartate > 0 && <span className="text-muted-foreground"> · {p.emailScartate.toLocaleString("it-IT")} email sbagliate tolte</span>}
+      </p>
+      <ul className="space-y-1">
+        {p.contatti.slice(0, 3).map((c, i) => (
+          <li key={i} className="truncate text-muted-foreground">
+            <span className="font-medium text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</span>
+            {[c.company_name, c.email, c.phone, c.city].filter(Boolean).map((x) => ` · ${x}`)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

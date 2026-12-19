@@ -73,3 +73,15 @@ it("nasconde l’opzione al ruolo senza accesso ai costi", () => {
   render(<MemoryRouter><CaricoRapidoSheet open onOpenChange={vi.fn()} /></MemoryRouter>);
   expect(screen.queryByLabelText("Registra costo acquisto nei Costi Aziendali")).toBeNull();
 });
+
+it("consente al magazziniere il carico ma esclude i prezzi anche se già presenti nella riga", async () => {
+  state.costs = false;
+  state.save.mockResolvedValue({ created_movements: 1, created_units: 0, errors: [] });
+  prepare();
+  fireEvent.click(screen.getByRole("button", { name: "Conferma carico" }));
+  await waitFor(() => expect(state.save).toHaveBeenCalledOnce());
+  const payload = state.save.mock.calls[0][0];
+  expect(payload.entries[0].purchasePrice).toBeUndefined();
+  expect(payload.entries[0].quantity).toBe(0.75);
+  expect(payload.companyCost).toBeUndefined();
+});

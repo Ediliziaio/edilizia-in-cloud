@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import {AttivitaNumero} from "@/components/agenti/AttivitaNumero";
+import {ChatConversazioniTab} from "@/components/agenti/ChatConversazioniTab";
+import { useState } from "react";
 import { Link, Navigate, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { centralinoHistoryHref } from "@/lib/centralinoNavigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -73,20 +75,8 @@ export default function AgentDetailPage() {
   const tr = useT();
   const { agentId } = useParams<{ agentId: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const companyId = useEffectiveCompanyId();
-  // Prefix dinamico: preserva contesto admin vs azienda sui link "Torna agli agenti"
   const basePath = useAiAgentsBasePath();
-  const [params, setParams] = useSearchParams();
-  const requestedTab = params.get("tab");
-  const activeTab: SubTab = ["configurazione", "conversazioni", "statistiche"].includes(requestedTab ?? "") ? requestedTab as SubTab : "panoramica";
-  const setActiveTab = (tab: SubTab) => setParams(previous => { const next = new URLSearchParams(previous); next.set("tab", tab); return next; }, { replace: true });
-  // Telefono: l'agente si guarda (panoramica e chiamate); configurazione e
-  // statistiche si usano da computer o tablet.
-  const isMobile = useIsMobile();
-  const schedaVisibile: SubTab =
-    isMobile && (activeTab === "configurazione" || activeTab === "statistiche") ? "panoramica" : activeTab;
-
   const { data: agent, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["agent-detail", companyId, agentId],
     enabled: !!agentId && !!companyId,
@@ -102,51 +92,68 @@ export default function AgentDetailPage() {
     },
   });
 
-  // Edit state
-  const [editNome, setEditNome] = useState("");
-  const [editDescrizione, setEditDescrizione] = useState("");
-  const [editPrompt, setEditPrompt] = useState("");
-  const [editPrimoMsg, setEditPrimoMsg] = useState("");
-  const [editLingua, setEditLingua] = useState("it");
-  const [editModel, setEditModel] = useState("");
-  const [editTemp, setEditTemp] = useState(0.7);
-  const [editTools, setEditTools] = useState<Record<string, boolean>>({});
-  // Passaggio a una persona: interruttore + numero a cui squillare.
-  const [editTrasferisci, setEditTrasferisci] = useState(false);
-  const [editNumeroOperatore, setEditNumeroOperatore] = useState("");
-  const [hasLoadedEdit, setHasLoadedEdit] = useState(false);
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isError) return <div role="alert" className="py-8 text-center">
+    <p>{tr("Impossibile caricare l'agente: {message}", { message: String(error.message ?? "") })}</p>
+    <Button variant="outline" className="mt-3" onClick={() => refetch()}>{tr("Riprova")}</Button>
+  </div>;
+  if (!agent) {
+    return (
+      <div className="p-6 text-center">
+        <p className="text-muted-foreground">{tr("Agente non trovato.")}</p>
+        <Button variant="outline" className="mt-4 hidden md:inline-flex" onClick={() => navigate(basePath)}>
+          <ArrowLeft className="h-4 w-4 mr-1.5" /> {tr("Torna agli agenti")}
+        </Button>
+      </div>
+    );
+  }
+
+  return <DettaglioAgente key={companyId+"-"+agent.id} agent={agent}/>;
+}
+
+function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
+  const agentId=agent.id;
+  const tr=useT();
+  const navigate=useNavigate();
+  const queryClient = useQueryClient();
+  const companyId = useEffectiveCompanyId();
+  // Prefix dinamico: preserva contesto admin vs azienda sui link "Torna agli agenti"
+  const basePath = useAiAgentsBasePath();
+  const [params, setParams] = useSearchParams();
+  const requestedTab = params.get("tab");
+  const activeTab: SubTab = ["configurazione", "conversazioni", "statistiche"].includes(requestedTab ?? "") ? requestedTab as SubTab : "panoramica";
+  const setActiveTab = (tab: SubTab) => setParams(previous => { const next = new URLSearchParams(previous); next.set("tab", tab); return next; }, { replace: true });
+  // Telefono: l'agente si guarda (panoramica e chiamate); configurazione e
+  // statistiche si usano da computer o tablet.
+  const isMobile = useIsMobile();
+  const schedaVisibile: SubTab =
+    isMobile && activeTab === "configurazione" ? "panoramica" : activeTab;
+
+  // La chiave azienda/agente separa le bozze. Un refetch non sovrascrive i campi.
+  const cfg = (agent.tools_config ?? {}) as {
+    edilizia_tools?: Record<string, EdiliziaToolCfg>;
+    system_tools?: Record<string, boolean>;
+    trasferimento?: { numero?: string };
+  };
+  const [editNome, setEditNome] = useState(agent.nome);
+  const [editDescrizione, setEditDescrizione] = useState(agent.descrizione || "");
+  const [editPrompt, setEditPrompt] = useState(agent.system_prompt || "");
+  const [editPrimoMsg, setEditPrimoMsg] = useState(agent.primo_messaggio || "");
+  const [editLingua, setEditLingua] = useState(agent.lingua || "it");
+  const [editModel, setEditModel] = useState(agent.llm_model || "gemini-2.5-flash");
+  const [editTemp, setEditTemp] = useState(safeNumber(agent.temperatura,0.7));
+  const [editTools, setEditTools] = useState<Record<string,boolean>>(()=>Object.fromEntries(
+    STRUMENTI_CHIAMATA.map(t=>[t.id,!!cfg.edilizia_tools?.[t.id]?.enabled])));
+  const [editTrasferisci, setEditTrasferisci] = useState(!!cfg.system_tools?.transfer_number);
+  const [editNumeroOperatore, setEditNumeroOperatore] = useState(cfg.trasferimento?.numero ?? "");
   const [showFish, setShowFish] = useState(false);
-
-  useEffect(() => {
-    setHasLoadedEdit(false);
-    setShowFish(false);
-  }, [agentId, companyId]);
-
-  // Load edit state from agent — in useEffect per evitare setState durante
-  // render (React anti-pattern che causava "Cannot update state during render"
-  // + re-render multipli). `hasLoadedEdit` garantisce caricamento una sola
-  // volta, così se l'utente modifica un campo non viene sovrascritto.
-  useEffect(() => {
-    if (agent && !hasLoadedEdit) {
-      setEditNome(agent.nome);
-      setEditDescrizione(agent.descrizione || "");
-      setEditPrompt(agent.system_prompt || "");
-      setEditPrimoMsg(agent.primo_messaggio || "");
-      setEditLingua(agent.lingua || "it");
-      setEditModel(agent.llm_model || "gemini-2.5-flash");
-      setEditTemp(safeNumber(agent.temperatura, 0.7));
-      const cfg = (agent.tools_config ?? {}) as {
-        edilizia_tools?: Record<string, EdiliziaToolCfg>;
-        system_tools?: Record<string, boolean>;
-        trasferimento?: { numero?: string };
-      };
-      const ediliziaTools = cfg.edilizia_tools ?? {};
-      setEditTools(Object.fromEntries(STRUMENTI_CHIAMATA.map((t) => [t.id, !!ediliziaTools[t.id]?.enabled])));
-      setEditTrasferisci(!!cfg.system_tools?.transfer_number);
-      setEditNumeroOperatore(cfg.trasferimento?.numero ?? "");
-      setHasLoadedEdit(true);
-    }
-  }, [agent, hasLoadedEdit]);
 
   const updateAgent = useMutation({
     mutationFn: async () => {
@@ -219,7 +226,7 @@ export default function AgentDetailPage() {
           lingua: editLingua,
           llm_model: editModel,
           temperatura: Math.min(1, Math.max(0, safeNumber(editTemp, 0.7))),
-          tools_config: { ...newToolsConfig, ...(syncedToolIds ? { elevenlabs_tool_ids: syncedToolIds } : {}) },
+          ...(agent.tipo==="whatsapp" ? {} : {tools_config: { ...newToolsConfig, ...(syncedToolIds ? { elevenlabs_tool_ids: syncedToolIds } : {}) }}),
         } as never)
         .eq("company_id", companyId)
         .eq("id", agentId!).select("id").single();
@@ -256,29 +263,7 @@ export default function AgentDetailPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (isError) return <div role="alert" className="py-8 text-center">
-    <p>{tr("Impossibile caricare l'agente: {message}", { message: String(error.message ?? "") })}</p>
-    <Button variant="outline" className="mt-3" onClick={() => refetch()}>{tr("Riprova")}</Button>
-  </div>;
-  if (!agent) {
-    return (
-      <div className="p-6 text-center">
-        <p className="text-muted-foreground">{tr("Agente non trovato.")}</p>
-        <Button variant="outline" className="mt-4 hidden md:inline-flex" onClick={() => navigate(basePath)}>
-          <ArrowLeft className="h-4 w-4 mr-1.5" /> {tr("Torna agli agenti")}
-        </Button>
-      </div>
-    );
-  }
-
+  const whatsapp = agent.tipo==="whatsapp" && basePath.startsWith("/azienda/");
   const isVoice = agent.tipo === "vocale" || agent.tipo === "campagna";
   const historyHref = isVoice && basePath.startsWith("/azienda/") ? centralinoHistoryHref(agent.id) : undefined;
   if (historyHref && (requestedTab === "conversazioni" || requestedTab === "chiamate")) {
@@ -384,7 +369,7 @@ export default function AgentDetailPage() {
                   key={tab.key}
                   value={tab.key}
                   className={`rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-2.5 text-sm max-md:flex-1 max-md:px-2 max-md:text-[13px] ${
-                    tab.key === "configurazione" || tab.key === "statistiche" ? "max-md:hidden" : ""
+                    tab.key === "configurazione" ? "max-md:hidden" : ""
                   }`}
                 >
                   <Icon className="h-4 w-4 mr-1.5 max-md:hidden" />
@@ -403,16 +388,17 @@ export default function AgentDetailPage() {
         {/* Panoramica */}
         <TabsContent value="panoramica" className="mt-0 p-6 max-md:px-0 max-md:py-3">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 max-md:mb-3 max-md:grid-cols-2 max-md:gap-2">
-            <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate") : tr("Chat")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />
-            <StatCard icon={Clock} label={tr("Minuti")} value={Math.round(safeNumber(agent.minuti_totali))} />
-            <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />
-            <StatCard
+            {!whatsapp && <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate") : tr("Chat")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />}
+            {isVoice && <StatCard icon={Clock} label={tr("Minuti")} value={Math.round(safeNumber(agent.minuti_totali))} />}
+            {isVoice && <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />}
+            {isVoice && <StatCard
               icon={TrendingUp}
               label={tr("Tasso completamento")}
               value={completionRate}
-            />
+            />}
           </div>
 
+          {whatsapp && companyId && <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id}/>}
           {agent.descrizione && (
             <Card>
               <CardContent className="p-4">
@@ -437,7 +423,7 @@ export default function AgentDetailPage() {
               <CardHeader className="pb-2"><CardTitle className="text-sm">{tr("Costi")}</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <div className="flex justify-between"><span className="text-muted-foreground">{tr("Crediti usati")}</span><span>{safeNumber(agent.costo_totale_crediti).toFixed(2)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">{tr("Min. totali")}</span><span>{safeNumber(agent.minuti_totali).toFixed(1)}</span></div>
+            {isVoice && <div className="flex justify-between"><span className="text-muted-foreground">{tr("Min. totali")}</span><span>{safeNumber(agent.minuti_totali).toFixed(1)}</span></div>}
               </CardContent>
             </Card>
           </div>
@@ -521,7 +507,7 @@ export default function AgentDetailPage() {
               <Textarea value={editPrimoMsg} onChange={(e) => setEditPrimoMsg(e.target.value)} rows={3} />
             </div>
             {agent.tipo === "whatsapp" && companyId && (
-              <AgenteWhatsAppLeadPanel agentId={agent.id} companyId={companyId} toolsConfig={agent.tools_config} stato={agent.stato ?? null} />
+              <AgenteWhatsAppLeadPanel key={agent.id} agentId={agent.id} companyId={companyId} toolsConfig={agent.tools_config} stato={agent.stato ?? null} />
             )}
             {isVoice && (
               <Card>
@@ -635,20 +621,21 @@ export default function AgentDetailPage() {
 
         {/* Conversazioni */}
         {!historyHref && <TabsContent value="conversazioni" className="mt-0 p-6 max-md:px-0 max-md:py-3">
-          <ConversazioniTab agentIdFilter={agentId} />
+          {isVoice ? <ConversazioniTab agentIdFilter={agentId} /> : whatsapp && companyId ?
+            <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id} storico/> :
+            <ChatConversazioniTab key={agent.id} agentId={agent.id}/>}
         </TabsContent>}
 
         {/* Statistiche */}
         <TabsContent value="statistiche" className="mt-0 p-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate totali") : tr("Chat totali")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />
-            <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />
-            <StatCard icon={Clock} label={tr("Minuti totali")} value={Math.round(safeNumber(agent.minuti_totali))} />
+            {!whatsapp && <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate totali") : tr("Chat totali")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />}
+            {isVoice && <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />}
+            {isVoice && <StatCard icon={Clock} label={tr("Minuti totali")} value={Math.round(safeNumber(agent.minuti_totali))} />}
             <StatCard icon={TrendingUp} label={tr("Crediti")} value={safeNumber(agent.costo_totale_crediti).toFixed(2)} />
           </div>
-          <p className="text-sm text-muted-foreground text-center mt-8">
-            {tr("Grafici dettagliati saranno disponibili nelle prossime versioni.")}
-          </p>
+          {whatsapp && companyId ? <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id}/> :
+            <p className="mt-4 text-sm text-muted-foreground">{tr("Totali registrati per questo agente dall’attivazione.")}</p>}
         </TabsContent>
       </Tabs>
     </div>

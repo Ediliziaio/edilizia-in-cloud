@@ -1,0 +1,108 @@
+{
+ "id": "b03-bagno-parete-obliqua",
+ "ingresso": "schizzo",
+ "stile": "bagno",
+ "file": "b03-bagno-parete-obliqua.png",
+ "mime": "image/png",
+ "larghezza_px": 1100,
+ "altezza_px": 1324,
+ "foto_piccola": false,
+ "altezza_cm": 270,
+ "locali": [
+  {
+   "nome": "Bagno",
+   "destinazione": "bagno",
+   "area_mq": 4.3,
+   "contorno_cm": [
+    [
+     0,
+     0
+    ],
+    [
+     200,
+     0
+    ],
+    [
+     200,
+     180
+    ],
+    [
+     0,
+     250
+    ]
+   ],
+   "lati_cm": [
+    200,
+    180,
+    211.9,
+    250
+   ],
+   "misure_scritte": true,
+   "rivestimento_cm": null
+  }
+ ],
+ "aperture": [
+  {
+   "tipo": "porta",
+   "da_cm": [
+    200,
+    60
+   ],
+   "a_cm": [
+    200,
+    140
+   ],
+   "parete": "destra",
+   "larghezza_cm": 80
+  },
+  {
+   "tipo": "finestra",
+   "da_cm": [
+    70,
+    0
+   ],
+   "a_cm": [
+    130,
+    0
+   ],
+   "parete": "alto",
+   "larghezza_cm": 60,
+   "davanzale_cm": 100
+  }
+ ],
+ "catene": [
+  {
+   "parete": "destra",
+   "valori_cm": [
+    60,
+    80,
+    40
+   ],
+   "apertura_indice": 1
+  }
+ ],
+ "punti": [],
+ "sanitari": [
+  {
+   "tipo": "wc",
+   "riquadro_cm": [
+    0,
+    40,
+    55,
+    78
+   ],
+   "lato_muro": "sinistra"
+  },
+  {
+   "tipo": "bidet",
+   "riquadro_cm": [
+    0,
+    110,
+    55,
+    148
+   ],
+   "lato_muro": "sinistra"
+  }
+ ],
+ "misura_utente": null
+}

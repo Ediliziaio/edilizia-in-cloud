@@ -151,11 +151,12 @@ beforeEach(() => {
     const key = String(a.p_key);
     const old = operazioni.get(key);
     if (old) return { id: old.id, state: old.status, result: old.result };
-    operazioni.set(key, { id: key, owner: a.p_owner, status: "running" });
-    return { id: key, state: "claimed" };
+    const id = randomUUID(); // SQL persists a UUID distinct from operation_key.
+    operazioni.set(key, { id, owner: a.p_owner, status: "running" });
+    return { id, state: "claimed" };
   };
   db.rpcs.whatsapp_operation_finish = a => {
-    const old = operazioni.get(String(a.p_id));
+    const old = [...operazioni.values()].find(operation => operation.id === a.p_id);
     if (!old || old.owner !== a.p_owner) return false;
     Object.assign(old, { status: a.p_status, result: a.p_result });
     return true;
@@ -207,6 +208,8 @@ beforeEach(() => {
     status: "in_corso", indirizzo_lavori: "Via Demo 12", work_start_date: "2026-11-20" }];
   db.tabelle.order_campo_assignments = ["utente-a", "utente-m"].map(user_id => ({ company_id: azienda, order_id: cantiere, user_id }));
   db.tabelle.company_uffici = [{ id: acquisti, nome: "Acquisti", company_id: azienda, attivo: true }];
+  // Dal 07/12 un operaio crea attività per un ufficio solo se ne fa parte (office_area_task_guard).
+  db.tabelle.ufficio_membri = [{ company_id: azienda, ufficio_id: acquisti, profile_id: "utente-a" }];
 });
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -729,18 +732,24 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     expect(db.tabelle.campo_rapportini ?? []).toHaveLength(0);
 
     const scelta = consegne[0].interactive as InteractivePayload;
+    let riepilogo: InteractivePayload;
+    let cantiereAtteso: string;
     if (conCantiere) {
-      expect(scelta.type).toBe("list");
+      // Dal 07/12 (7e49444de) il cantiere dettato vale: niente elenco di altri cantieri, subito il riepilogo.
+      expect(scelta.type).toBe("button");
       expect(scelta.body.text).toContain("Cantiere: SECONDO");
+      riepilogo = scelta;
+      cantiereAtteso = altro;
     } else {
       expect(scelta.body.text).toContain("Poi ti mostro il riepilogo da confermare.");
+      const opzioni = scelta.type === "list" ? scelta.action.sections[0].rows : scelta.action.buttons.map(b => b.reply);
+      const sim = opzioni.find(row => row.title.startsWith("SIMULAZIONE S1"))!;
+      await elabora(await registra({ id: "wamid.rapportino-personale-cantiere", type: "interactive",
+        interactive: scelta.type === "list" ? { list_reply: sim } : { button_reply: sim } }));
+      riepilogo = consegne[1].interactive as InteractivePayload;
+      expect(riepilogo.body.text).toContain("Cantiere: SIM-S1");
+      cantiereAtteso = cantiere;
     }
-    const opzioni = scelta.type === "list" ? scelta.action.sections[0].rows : scelta.action.buttons.map(b => b.reply);
-    const sim = opzioni.find(row => row.title.startsWith("SIMULAZIONE S1"))!;
-    await elabora(await registra({ id: "wamid.rapportino-personale-cantiere", type: "interactive",
-      interactive: scelta.type === "list" ? { list_reply: sim } : { button_reply: sim } }));
-    const riepilogo = consegne[1].interactive as InteractivePayload;
-    expect(riepilogo.body.text).toContain("Cantiere: SIM-S1");
     expect(riepilogo.body.text).toContain("Ore personali: 8 h");
     expect(riepilogo.body.text).toContain("Vocale allegato");
     expect(riepilogo.body.text).not.toContain("operai in economia");
@@ -751,7 +760,7 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     expect(invia.title).toBe("Invia all’ufficio");
     await elabora(await registra({ id: "wamid.rapportino-personale-si", type: "interactive", interactive: { button_reply: invia } }));
     expect(db.tabelle.campo_rapportini).toEqual([expect.objectContaining({
-      order_id: cantiere, whatsapp_message_id: vocale.id, stato: "inviato", ore_lavorate: 8,
+      order_id: cantiereAtteso, whatsapp_message_id: vocale.id, stato: "inviato", ore_lavorate: 8,
       descrizione_lavori: "Montaggio due finestre al primo piano",
     })]);
     expect(m.ai).toHaveBeenCalledTimes(1);
@@ -768,9 +777,10 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     const conferma = await registra({ id: "wamid.ufficio-si", type: "text", text: { body: "Sì" } });
     await elabora(conferma);
     expect(db.tabelle.tasks).toEqual([expect.objectContaining({
-      id: messaggio.id, ufficio_id: acquisti, company_id: azienda, created_by: "utente-a", order_id: cantiere,
+      ufficio_id: acquisti, company_id: azienda, created_by: "utente-a", order_id: cantiere,
       title: "Procurare tre controtelai", status: "da_fare", due_date: "2026-11-21", activity_scope: "ufficio",
     })]);
+    expect(db.tabelle.tasks[0].id).not.toBe(messaggio.id);
     expect(consegne[1].text).toContain("Attività inviata a Acquisti");
     expect(m.ai).toHaveBeenCalledTimes(1);
   });
@@ -857,7 +867,7 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
   it("assegna alla persona dell’ufficio e conserva il vocale dopo la conferma", async () => {
     const laura = randomUUID();
     db.tabelle.profiles.push({ id: laura, company_id: azienda, first_name: "Laura", last_name: "Verdi", deleted_at: null });
-    db.tabelle.ufficio_membri = [{ company_id: azienda, ufficio_id: acquisti, profile_id: laura }];
+    db.tabelle.ufficio_membri.push({ company_id: azienda, ufficio_id: acquisti, profile_id: laura });
     db.rpcs.silvio_commesse_visibili = () => [{ id: cantiere }];
     m.transcribe.mockResolvedValueOnce({ testo: "Chiedi a Laura di chiamare il fornitore domani per PROVA-SIMULA", lingua: "italian", durata: 6 });
     m.ai.mockResolvedValue(chiediConferma("crea_attivita_ufficio", { responsabile: "Laura",
@@ -871,16 +881,17 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     const conferma = proposta.action.buttons[0].reply;
     await elabora(await registra({ id: "wamid.laura-si", type: "interactive", interactive: { button_reply: conferma } }));
     expect(db.tabelle.tasks).toEqual([expect.objectContaining({
-      id: vocale.id, assigned_to: laura, ufficio_id: acquisti, due_date: "2026-11-21", order_id: cantiere,
+      assigned_to: laura, ufficio_id: acquisti, due_date: "2026-11-21", order_id: cantiere,
     })]);
-    expect(db.tabelle.task_attachments).toEqual([expect.objectContaining({ task_id: vocale.id, mime_type: "audio/ogg" })]);
+    expect(db.tabelle.tasks[0].id).not.toBe(vocale.id);
+    expect(db.tabelle.task_attachments).toEqual([expect.objectContaining({ task_id: db.tabelle.tasks[0].id, mime_type: "audio/ogg" })]);
     expect(consegne.at(-1)?.text).toContain("Laura Verdi");
     await elabora(await registra({ id: "wamid.laura-si-due", type: "interactive", interactive: { button_reply: conferma } }));
     expect(db.tabelle.tasks).toHaveLength(1);
     expect(db.tabelle.task_attachments).toHaveLength(1);
   });
 
-  it("registra il guasto sul mezzo in carico e lascia in chat quello riferito a un altro mezzo", async () => {
+  it("registra il guasto sul mezzo in carico e anche quello di un altro mezzo dell'azienda nominato per targa", async () => {
     db.tabelle.hr_profili = [{ id: "profilo-a", company_id: azienda, user_id: "utente-a", attivo: true }];
     db.tabelle.mezzi = [
       { id: "furgone", company_id: azienda, nome: "Furgone 1", targa: "AB123CD", assegnato_hr_profilo_id: "profilo-a" },
@@ -890,12 +901,14 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     const problema = await arriva("wamid.guasto", "Segnala un guasto sul furgone AB123CD. La spia motore è accesa.");
     await elabora(problema);
     await elabora(await arriva("wamid.guasto-altro", "Segnala un guasto sul furgone CD456EF. La spia motore è accesa."));
-    expect(db.tabelle.mezzi_segnalazioni).toEqual([expect.objectContaining({
-      id: problema.id, mezzo_id: "furgone", hr_profilo_id: "profilo-a", tipo: "guasto",
-    })]);
+    // Dal 07/12 (7e49444de) un mezzo dell'azienda nominato per targa ma non in carico si segnala
+    // lo stesso: il guasto non resta solo in chat. Chi lo segnala resta chi ha scritto.
+    expect(db.tabelle.mezzi_segnalazioni).toEqual([
+      expect.objectContaining({ id: problema.id, mezzo_id: "furgone", hr_profilo_id: "profilo-a", tipo: "guasto" }),
+      expect.objectContaining({ mezzo_id: "altro-furgone", hr_profilo_id: "profilo-a", tipo: "guasto", created_by: "utente-a" }),
+    ]);
     expect(consegne[0].text).toContain("Furgone 1");
-    expect(consegne[1].text).toContain("Quale mezzo?");
-    expect(consegne[1].text).not.toContain("Furgone 2");
+    expect(consegne[1].text).toContain("Furgone 2");
     expect(m.ai).not.toHaveBeenCalled();
   });
 

@@ -12,7 +12,8 @@
  *
  * Così a qualsiasi zoom si scaricano ~centinaia di elementi: scala a 100k / 1M.
  */
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface BBox {
@@ -56,8 +57,8 @@ export interface CrmMapPoint {
 /** Precisione della griglia (decimali di grado) in base allo zoom. */
 export function precFromZoom(z: number): number {
   if (z <= 6) return 0; // ~110 km
-  if (z <= 8) return 1; // ~11 km
-  if (z <= 11) return 2; // ~1 km
+  if (z <= 9) return 1; // ~11 km
+  if (z <= 12) return 2; // ~1 km
   return 3; // ~110 m
 }
 
@@ -70,20 +71,24 @@ function bboxKey(b: BBox | null): string {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export function useCrmMapCells(companyId: string | undefined, bbox: BBox | null, prec: number) {
+export function useCrmMapCells(companyId: string | undefined, bbox: BBox | null, prec: number, attivo = true) {
   return useQuery<CrmMapCell[]>({
     queryKey: ["crm-map-cells", companyId ?? "*", bboxKey(bbox), prec],
-    enabled: !!companyId && !!bbox,
+    enabled: !!companyId && !!bbox && attivo,
+    // Mentre si sposta la mappa restano le bolle di prima, non uno schermo vuoto.
+    placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("crm_map_cells", {
-        p_company: companyId,
-        p_min_lat: bbox!.minLat, p_min_lng: bbox!.minLng,
-        p_max_lat: bbox!.maxLat, p_max_lng: bbox!.maxLng,
-        p_prec: prec,
-      });
-      if (error) throw error;
-      return (data ?? []) as CrmMapCell[];
+      // A pagine: oltre le mille righe PostgREST taglia senza dirlo, e da zoom 7 in su
+      // le celle sono quasi tremila. Le aziende mancanti sparivano dal totale.
+      return leggiTutteLeRighe<CrmMapCell>((da, a) =>
+        (supabase as any).rpc("crm_map_cells", {
+          p_company: companyId,
+          p_min_lat: bbox!.minLat, p_min_lng: bbox!.minLng,
+          p_max_lat: bbox!.maxLat, p_max_lng: bbox!.maxLng,
+          p_prec: prec,
+        }).order("gx").order("gy").range(da, a),
+      );
     },
   });
 }
@@ -96,10 +101,10 @@ export interface CrmRegionStat {
 }
 
 /** Conteggi per regione (clienti/prospect) per il pannello "Analisi per regione". */
-export function useCrmRegionStats(companyId: string | undefined) {
+export function useCrmRegionStats(companyId: string | undefined, attivo = true) {
   return useQuery<CrmRegionStat[]>({
     queryKey: ["crm-map-region-stats", companyId ?? "*"],
-    enabled: !!companyId,
+    enabled: !!companyId && attivo,
     staleTime: 60 * 1000,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("crm_map_region_stats", { p_company: companyId });

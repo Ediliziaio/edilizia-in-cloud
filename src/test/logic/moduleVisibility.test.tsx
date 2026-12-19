@@ -129,3 +129,15 @@ it("un errore sulla singola area non modifica quella né le altre", async () => 
   expect(result.current.isAreaVisibile(SALES_AREAS.find(a => a.id === "giardini")!)).toBe(false);
   expect(mocks.success).not.toHaveBeenCalled();
 });
+
+it("nuova azienda, solo computo fino alla scelta di un settore", async () => {
+  rows = [{ modulo_slug: "default:aree", visibile: false }];
+  const { result } = setup();
+  expect(SALES_AREAS.filter(result.current.isAreaVisibile)).toHaveLength(0);
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(SALES_AREAS.filter(result.current.isAreaVisibile)).toHaveLength(0);
+  const area = SALES_AREAS.find(a => a.id === "trasporti")!;
+  act(() => result.current.setAreaVisibile(area, true));
+  await waitFor(() => expect(SALES_AREAS.filter(result.current.isAreaVisibile)).toEqual([area]));
+  expect(result.current.isModuloVisibile("ristrutturazione")).toBe(true);
+});

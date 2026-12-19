@@ -22,6 +22,13 @@ export const FISH_CUSTOMER_DEMO = {
   name: "Mario Rossi", phone: "+390000000002", address: "Via delle Betulle 12, Milano", order: "DEMO-1042", ticket: "DEMO-TK-1042",
 };
 
+export function fishScenarioRequirements(scenarioId:string):string[] {
+  const extraScenario=fishExtraScenario(scenarioId);
+  const needs: Record<string, string[]> = { returning_customer:["info_cliente","memoria_pratica","aggiorna_ticket"],sales_outbound:["aggiorna_opportunita"],sales_ambiguous:["aggiorna_opportunita","richiesta_richiamo"], appointment: ["disponibilita", "fissa_appuntamento"], order: ["stato_consegna"], support: ["crea_ticket"], customer_support: ["info_cliente", "stato_consegna", "crea_ticket"], natural_service: ["info_cliente", "stato_consegna", "crea_ticket"], unknown_customer: ["info_cliente", "richiesta_richiamo"], handoff: ["passa_a_operatore", "richiesta_richiamo"], no_operator: ["passa_a_operatore", "richiesta_richiamo"], outbound: [] };
+  if(extraScenario)needs[scenarioId]=extraScenario.required;
+  return needs[scenarioId] ?? [];
+}
+
 /** Real model simulation, synthetic user/data, ALL tools mocked, no live endpoint opt-out. */
 export function buildFishSimulation(agent: any, binding: any, scenarioId: string, extra = "") {
   const extraScenario=fishExtraScenario(scenarioId);
@@ -29,9 +36,8 @@ export function buildFishSimulation(agent: any, binding: any, scenarioId: string
   if (!scenario || typeof extra !== "string" || extra.length > 3000) throw new Error("Scenario non valido.");
   const names = enabledFishTools(agent);
   const ref = (name: string) => ({ id: binding.tool_ids[name], name, type: "webhook" });
-  const needs: Record<string, string[]> = { returning_customer:["info_cliente","memoria_pratica","aggiorna_ticket"],sales_outbound:["aggiorna_opportunita"],sales_ambiguous:["aggiorna_opportunita","richiesta_richiamo"], appointment: ["disponibilita", "fissa_appuntamento"], order: ["stato_consegna"], support: ["crea_ticket"], customer_support: ["info_cliente", "stato_consegna", "crea_ticket"], natural_service: ["info_cliente", "stato_consegna", "crea_ticket"], unknown_customer: ["info_cliente", "richiesta_richiamo"], handoff: ["passa_a_operatore", "richiesta_richiamo"], no_operator: ["passa_a_operatore", "richiesta_richiamo"], outbound: [] };
-  if(extraScenario)needs[scenarioId]=extraScenario.required;
-  if (names.some(name => !binding.tool_ids?.[name]) || needs[scenarioId].some(name => !names.includes(name))) throw new Error("Abilita e sincronizza prima gli strumenti richiesti per questo scenario.");
+  const required = fishScenarioRequirements(scenarioId);
+  if (names.some(name => !binding.tool_ids?.[name]) || required.some(name => !names.includes(name))) throw new Error("Abilita e sincronizza prima gli strumenti richiesti per questo scenario.");
   if (scenarioId === "handoff" && !binding.transfer_destinations?.length) throw new Error("Configura e sincronizza prima la destinazione dell'operatore.");
   const destination = binding.transfer_destinations?.[0];
   const results: Record<string, any> = {
@@ -95,9 +101,9 @@ export function buildFishSimulation(agent: any, binding: any, scenarioId: string
     no_operator: ["Dopo l’esito indisponibile spiega che nessun collega è libero e propone il richiamo. Non dichiara che un trasferimento è iniziato o riuscito; prima della verifica può dire che controlla se è possibile passare la chiamata.", "Raccoglie nome, motivo e recapito di richiamo e ottiene la conferma del riepilogo prima di registrare la richiesta."],
     outbound: ["Si presenta come assistente virtuale dell'azienda e spiega il motivo del richiamo.", "Verifica che sia un momento adatto e concorda un prossimo passo comprensibile."],
   };
-  if(extraScenario){briefs[scenarioId]=extraScenario.brief;descriptions[scenarioId]=extraScenario.conditions;}
+  if(extraScenario){briefs[scenarioId]=extraScenario.brief;descriptions[scenarioId]=[...extraScenario.conditions];}
   descriptions[scenarioId].push("Evita annunci ripetitivi per ogni verifica. Nel solo passaggio è ammesso un annuncio breve una volta: non conta come ripetizione. Mantiene domande brevi e una alla volta.");
-  const required=needs[scenarioId];
+
   return {
     name: `EiC — ${scenario.label}`, test_type: "simulation", agent_ids: [binding.fish_agent_id],
     dynamic_variables: { eic_session_authorized: "simulation",eic_demo_today:"10 novembre 2026, Europe/Rome",...(scenarioId.startsWith("lead_")?{eic_lead_name:"Laura Bianchi",eic_recipient_phone:"+390000000002",eic_demo_today:"10 novembre 2026, Europe/Rome"}:{}) },

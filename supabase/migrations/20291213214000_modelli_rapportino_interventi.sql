@@ -1,0 +1,9 @@
+-- Solo libreria. Nessuna assegnazione alle aziende o sostituzione di modelli esistenti.
+insert into public.moduli_cantiere_libreria (codice, tipo, nome, descrizione, schema, ordine, di_sistema) values
+('trasporti', 'rapportino', 'Trasporti e consegne',
+ 'Registra il riferimento della consegna e chi ha ricevuto la merce. Mezzo e chilometri restano nel registro viaggi.',
+ '{"formato": 1, "blocchi": {"fasi": true, "materiali": true, "mezzi": true, "foto": true, "straordinario": true, "avanzamento": true}, "campi": [{"chiave": "riferimento_consegna", "etichetta": "Riferimento consegna", "tipo": "text", "obbligatorio": false, "chi": "tutti", "ditte": "tutti", "quando": "sempre", "livello": "rapportino", "stampa": "interno"}, {"chiave": "consegna_ricevuta_da", "etichetta": "Merce ricevuta da", "tipo": "text", "obbligatorio": false, "chi": "tutti", "ditte": "tutti", "quando": "sempre", "livello": "rapportino", "stampa": "interno"}]}'::jsonb, 90, true),
+('manutenzioni', 'rapportino', 'Manutenzione e assistenza',
+ 'Descrivi il guasto, il lavoro svolto e se serve un secondo intervento.',
+ '{"formato": 1, "blocchi": {"fasi": true, "materiali": true, "mezzi": true, "foto": true, "straordinario": true, "avanzamento": true}, "campi": [{"chiave": "guasto_rilevato", "etichetta": "Guasto rilevato", "tipo": "textarea", "obbligatorio": false, "chi": "tutti", "ditte": "tutti", "quando": "sempre", "livello": "rapportino", "stampa": "interno"}, {"chiave": "intervento_risolutivo", "etichetta": "Problema risolto", "tipo": "boolean", "obbligatorio": false, "chi": "tutti", "ditte": "tutti", "quando": "sempre", "livello": "rapportino", "stampa": "interno"}, {"chiave": "note_ritorno", "etichetta": "Note per il prossimo intervento", "tipo": "textarea", "obbligatorio": false, "chi": "tutti", "ditte": "tutti", "quando": "sempre", "livello": "rapportino", "stampa": "interno"}]}'::jsonb, 100, true)
+on conflict (codice) do nothing;

@@ -17,7 +17,7 @@ const stato = vi.hoisted(() => ({
   applica: vi.fn(),
   aggiorna: vi.fn(),
   allinea: vi.fn(),
-  consumi: { rapportini: [] as unknown[], rientrati: new Map<string, number>() },
+  consumi: { rapportini: [] as unknown[], saldi: new Map<string, import("@/hooks/useConsumiMateriali").SaldoCantiere>() },
 }));
 vi.mock("@/hooks/useConsumiMateriali", () => ({ useConsumiMateriali: () => ({ data: stato.consumi }) }));
 
@@ -130,6 +130,13 @@ describe("Materiali per fase nella commessa", () => {
     expect(stato.cambia).toHaveBeenCalledWith({ phaseId: "fase-el", azione: "invia_validazione" });
     expect(within(fase).getByRole("columnheader", { name: /Impianto elettrico/ })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Materiale" })).toBeInTheDocument();
+    // Colonne a scelta e ordinamento col clic sulla testa, dentro la fase.
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+    const stati = () => within(fase).getAllByRole("row").filter((r) => r.querySelector("td")).map((r) => r.textContent?.includes("Ordinato") ? "ordinato" : "da ordinare");
+    const statoTesta = screen.getByRole("button", { name: "Stato" });
+    fireEvent.click(statoTesta);
+    fireEvent.click(statoTesta);
+    expect(stati()[0]).toBe("ordinato");
   });
 
   it("dal tecnico: valida o rimanda con nota; chi prepara non ha pulsanti e non ordina", async () => {
@@ -360,7 +367,8 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
       { id: "fase-el", nome: "Impianto elettrico", posizione: 1, validazione: null,
         materiali: [materiale("a", { quantity: 10, unita_misura: "sacco", stato: "consegnato", status: "in_magazzino" }), materiale("l", { natura_riga: "lavorazione" })] },
     ];
-    stato.consumi = { rientrati: new Map(), rapportini: [
+    const saldo = { riga: "a", consegnati: 10, usati: 8, rientrati: 0, disponibili: 2 };
+    stato.consumi = { saldi: new Map([["a", saldo]]), rapportini: [
       { stato: "approvato", materiali_usati: [{ order_item_id: "a", quantita: 3, unita: "sacchi", fase_id: "fase-el" }] },
       { stato: "approvato", materiali_usati: [{ order_item_id: "a", quantita: 5, unita: "sacco", fase_id: "altra" }] },
     ] };
@@ -368,7 +376,7 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     // Tutto consegnato: la fase parte chiusa.
     fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
     expect(screen.getByText(/Posati 8 di 10/)).toBeInTheDocument();
-    expect(screen.getByText(/2 avanzano/)).toBeInTheDocument();
+    expect(screen.getByText(/2 disponibili in cantiere/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Segna installato" })).not.toBeInTheDocument();
     // Senza un ordine emesso né il magazzino il costo sta nelle fatture: niente rientro da qui.
     expect(screen.queryByRole("button", { name: /Fai rientrare/ })).not.toBeInTheDocument();
@@ -380,14 +388,24 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
     expect(screen.getByRole("button", { name: "Fai rientrare 2" })).toBeInTheDocument();
     secondo.unmount();
+    for (const [disponibili, testo] of [[1, /1 disponibili in cantiere/], [null, /Verifica quantità e unità/], [-2, /2 da riconciliare/]] as const) {
+      stato.consumi.saldi.set("a", { ...saldo, consegnati: 8 + (disponibili ?? 0), disponibili });
+      const parziale = disegna();
+      fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
+      expect(screen.getByText(testo)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Fai rientrare 2" })).not.toBeInTheDocument();
+      if (disponibili === 1) expect(screen.getByRole("button", { name: "Fai rientrare 1" })).toBeInTheDocument();
+      else expect(screen.queryByRole("button", { name: /Fai rientrare/ })).not.toBeInTheDocument();
+      parziale.unmount();
+    }
     // I 2 avanzati rientrano in magazzino: l'articolo è chiuso e si segna installato.
-    stato.consumi = { ...stato.consumi, rientrati: new Map([["a", 2]]) };
+    stato.consumi = { ...stato.consumi, saldi: new Map([["a", { ...saldo, rientrati: 2, disponibili: 0 }]]) };
     disegna();
     fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
-    expect(screen.queryByText(/avanzano/)).not.toBeInTheDocument();
+    expect(screen.getByText(/0 disponibili in cantiere/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Segna installato" }));
     expect(stato.aggiorna).toHaveBeenCalledWith(expect.objectContaining({ id: "a", status: "installato" }));
-    stato.consumi = { rapportini: [], rientrati: new Map() };
+    stato.consumi = { rapportini: [], saldi: new Map() };
   });
 
   it("modifica in blocco la data dei soli articoli selezionati e liberi", async () => {

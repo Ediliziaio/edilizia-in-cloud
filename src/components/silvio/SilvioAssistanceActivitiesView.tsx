@@ -1,3 +1,5 @@
+import {pendingAssignment,urgentTicket} from "@/lib/centralinoTicket";
+import { AssistanceBadges } from "./AssistanceBadges";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -27,7 +29,7 @@ const cancelled = (row: FishAssistanceActivity) =>
     ["annullato", "cancellato", "cancelled", "disdetto"].includes(
       row.appointment.status,
     ));
-const needsOffice = (row: FishAssistanceActivity) =>
+export const needsOffice = (row: FishAssistanceActivity) =>
   row.stage === "needs_office" || cancelled(row);
 function dateLabel(date: string, time: string | null, t: ReturnType<typeof useT>) {
   const parsed = new Date(`${date}T12:00:00`);
@@ -60,6 +62,8 @@ export function SilvioAssistanceActivitiesView({
   const filtered = activities.filter(
     (row) =>
       (filter !== "office" || needsOffice(row)) &&
+      (filter !== "urgent" || urgentTicket(row)) &&
+      (filter !== "free" || pendingAssignment(row)) &&
       `${row.customerName || ""} ${row.problem || ""} ${row.ticket_id || ""}`
         .toLocaleLowerCase("it")
         .includes(search.trim().toLocaleLowerCase("it")),
@@ -105,7 +109,7 @@ export function SilvioAssistanceActivitiesView({
         <>
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex rounded-lg border p-1"
+              className="flex flex-wrap rounded-lg border p-1"
               aria-label={t("Filtra attività")}
             >
               <Button
@@ -120,6 +124,8 @@ export function SilvioAssistanceActivitiesView({
                 aria-pressed={filter === "office"}
                 onClick={() => setFilter("office")}
               >{t("Da seguire ({n})", { n: activities.filter(needsOffice).length })}</Button>
+              {activities.some(urgentTicket) && <Button size="sm" variant={filter==="urgent"?"secondary":"ghost"} aria-pressed={filter==="urgent"} onClick={()=>setFilter("urgent")}>{t("Priorità alta")}</Button>}
+              {activities.some(pendingAssignment) && <Button size="sm" variant={filter==="free"?"secondary":"ghost"} aria-pressed={filter==="free"} onClick={()=>setFilter("free")}>{t("Da assegnare")}</Button>}
             </div>
             <Input
               className="min-w-48 flex-1 sm:max-w-sm"
@@ -194,6 +200,7 @@ export function SilvioAssistanceActivitiesView({
                         : t(ASSISTANCE_STAGE_LABELS[row.stage])}
                     </Badge>
                   </div>
+                  <AssistanceBadges row={row} calendar={canViewCalendar}/>
                   {row.problem && (
                     <p className="line-clamp-2 px-5 text-sm leading-6 text-muted-foreground">
                       {row.problem}

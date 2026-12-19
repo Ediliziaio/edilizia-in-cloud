@@ -29,7 +29,7 @@ vi.mock("@/components/telephony/AiCallButton", () => ({ AiCallButton: (): null =
 vi.mock("@/integrations/supabase/client", () => {
   const query = (tabella: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "neq", "in", "is", "not", "or", "order", "limit", "range", "gte", "lte", "lt", "gt", "ilike", "contains", "filter", "match"]) q[m] = () => q;
+    for (const m of ["abortSignal", "select", "eq", "neq", "in", "is", "not", "or", "order", "limit", "range", "gte", "lte", "lt", "gt", "ilike", "contains", "filter", "match"]) q[m] = () => q;
     const risultato = () => ({ data: stato.tabelle[tabella] ?? [], error: null as unknown });
     q.maybeSingle = async () => {
       if (tabella === "profiles") stato.profileReads++;

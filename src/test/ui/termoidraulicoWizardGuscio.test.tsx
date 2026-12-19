@@ -77,7 +77,7 @@ const monta = () => render(<QueryClientProvider client={new QueryClient({ defaul
 const barra = () => screen.findByRole("navigation", { name: "Fasi del preventivo termoidraulico" });
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 
-beforeEach(() => { stato.id = "p1"; stato.margini = true; localStorage.clear(); salvaComputo.mockClear(); });
+beforeEach(() => { stato.id = "p1"; stato.margini = true; localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); salvaComputo.mockClear(); });
 afterEach(() => cleanup());
 
 describe("Termoidraulico nel guscio comune", () => {
@@ -85,7 +85,7 @@ describe("Termoidraulico nel guscio comune", () => {
     monta();
     const nav = await barra();
     expect(within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Cliente", "Dati impianto", "Computo", "Foto", "Economia", "PDF",
+      "Cliente", "Dati impianto", "Foto", "Computo", "Economia", "PDF",
     ]);
     // 2.400 + 6 × 120 = 3.120; sconto 5% → 2.964; IVA 10% → 3.260,40
     expect(within(nav.parentElement as HTMLElement).getByText("€ 3.260,40")).toBeTruthy();

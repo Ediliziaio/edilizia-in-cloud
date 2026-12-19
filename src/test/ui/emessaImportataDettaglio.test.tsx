@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   filters: [] as unknown[][],
   xml: vi.fn(), download: vi.fn(), error: null as Error | null, aperte: [] as Record<string, unknown>[], rpc: vi.fn(async () => ({ data: null, error: null as Error | null })),
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az-1" }));
 // I collegamenti operativi hanno test propri; qui verifichiamo il documento fiscale in sola lettura.
 vi.mock("@/components/fatturazione/CollegamentiEmessaImportata", () => ({ CollegamentiEmessaImportata: (): null => null }));

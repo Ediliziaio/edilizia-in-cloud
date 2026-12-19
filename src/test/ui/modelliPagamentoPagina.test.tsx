@@ -331,7 +331,7 @@ describe("Modelli: confronto e simulazione", () => {
   it("trova i modelli per momento d'incasso e filtra quelli con SAL", () => {
     apri();
     fireEvent.change(
-      screen.getByRole("combobox", { name: "Filtra modelli per SAL" }),
+      screen.getByRole("combobox", { name: "Filtra modelli per SAL" }).parentElement!.querySelector("select[data-uniform-select-native]")!,
       { target: { value: "sal" } },
     );
     expect(

@@ -41,12 +41,13 @@ Configurazione e migrazione sono assistite; ambito e tempi si concordano dopo la
 
 ## Azienda
 
-Edilizia in Cloud è sviluppato da un team italiano con sede a Milano (Via Aurelio Saffi 29, 20123). I riferimenti societari e la partita IVA sono indicati nel footer del sito.
+Edilizia in Cloud è sviluppato in Italia, con sede a San Donato Milanese (Via 1° Maggio 7F, 20097). I riferimenti del titolare e la partita IVA sono indicati nel footer del sito.
 
 - **Sito:** https://www.ediliziaincloud.com
 - **Email:** info@ediliziaincloud.com
 - **Telefono:** +39 02 87198520
-- **P.IVA:** 13132010961
+- **Titolare:** Andriciuc Florin Ovidiu
+- **P.IVA:** 02010390439
 - **Fondata:** 2021
 
 ## Informazioni sul prodotto

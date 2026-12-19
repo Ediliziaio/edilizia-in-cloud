@@ -16,7 +16,7 @@ import {
   Send, Loader2, Wand2, CheckCheck, Archive, Layers, Paperclip,
   User, Phone, Tag, ShieldBan, Pause, Play, ThumbsUp, ThumbsDown, Clock, Briefcase,
   Activity, ShieldCheck, Check, XCircle, Ban, MessageSquareReply, X, CalendarClock, GitBranch, Sparkles,
-  AlarmClock, AlarmClockOff, Eye, PenSquare, SlidersHorizontal, MoreHorizontal, CornerUpLeft, PanelRightClose,
+  AlarmClock, AlarmClockOff, ArchiveRestore, Eye, MailOpen, PenSquare, SlidersHorizontal, MoreHorizontal, CornerUpLeft, PanelRightClose,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -25,6 +25,10 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { MigrationGate } from "./_shared";
 import { OutreachConvertContactDialog } from "./OutreachConvertContactDialog";
 import { OutreachBookDemoAction } from "./OutreachBookDemoAction";
@@ -37,7 +41,7 @@ import {
   useOutreachConversations, useReplyComposer, useLeadContext, useLeadActions, isEnrollmentLive,
 } from "./useOutreachConversations";
 import {
-  SENZA_BRAND, contaPerBrand, contaPosta, eAutomatica, filtraPosta, tintaBrand,
+  SENZA_BRAND, contaPerBrand, contaPosta, eAutomatica, filtraPosta, quandoBreve, separaCitazione, tintaBrand,
   type ContatoriPosta, type FiltroRisposte, type TintaBrand, type VistaPosta,
 } from "./postaViste";
 import { useReplySnippets, type ReplySnippet } from "./useReplySnippets";
@@ -46,6 +50,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { SafeOutreachMessage } from "./SafeOutreachMessage";
 
 /**
  * OutreachMailClient — la Posta del cold outreach (tab «Posta» dell'Outreach Engine).
@@ -130,10 +135,9 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
   const {
     conversations, sendersById, senders, brands, unreadBySender, sequenceOptions,
     isLoading, errored, tableMissing, focusedReplyError,
-    markRead, markAllRead, archiveRead, setIntent, snoozeConversation, unsnooze,
+    riprova, markRead, markAllRead, archiveRead, ripristina, segnaGestita, segnaDaLeggere, setIntent, snoozeConversation, unsnooze,
     signatureForSender,
   } = useOutreachConversations(companyId, replyId);
-  const { replyText, setReplyText, sending, aiDrafting, sendReply, draftWithAi, summarizing, summarizeWithAi } = useReplyComposer(companyId);
   const snippets = useReplySnippets();
 
   const [brand, setBrand] = useState<string | null>(null); // null = tutti i brand
@@ -157,6 +161,8 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
   const selectedKey = risposta
     ? conversations.find((conv) => replyId && conv.replyIds.includes(replyId))?.key ?? null
     : typeof stato.postaConv === "string" ? stato.postaConv : null;
+  const { replyText, setReplyText, bozze, sending, aiDrafting, sendReply, draftWithAi, summarizing, summarizeWithAi } =
+    useReplyComposer(companyId, selectedKey);
   const qui = { pathname: location.pathname, search: searchSenzaRisposta ? `?${searchSenzaRisposta}` : "", hash: location.hash };
   const statoSenzaPosta = (): Record<string, unknown> => {
     const resto: Record<string, unknown> = { ...stato };
@@ -197,11 +203,11 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
     if (conPosta.has(SENZA_BRAND)) scelti.push(SENZA_BRAND);
     return scelti.map((id) => ({
       ...(brandVista.get(id) as BrandVista),
-      ...(perBrand.get(id) ?? { daLeggere: 0, risposte: 0 }),
+      ...(perBrand.get(id) ?? { daLeggere: 0, daRispondere: 0, risposte: 0 }),
     }));
   }, [brands, conversations, perBrand, brandVista]);
-  const totaleDaLeggere = useMemo(
-    () => [...perBrand.values()].reduce((s, v) => s + v.daLeggere, 0),
+  const totaleDaRispondere = useMemo(
+    () => [...perBrand.values()].reduce((s, v) => s + v.daRispondere, 0),
     [perBrand],
   );
 
@@ -223,10 +229,11 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
   // largo: su uno schermo stretto schiaccerebbe il thread. Il bottone
   // «Dettagli» lo apre e lo chiude sempre.
   const ampio = useLarghezzaMinima(1440);
+  const ampioPannello = useLarghezzaMinima(1024);
   const showContext = contextOverride ?? (Boolean(selected?.contact) && ampio);
 
   // Contesto + azioni del lead selezionato (DRY: dal hook condiviso).
-  const { context: leadContext, isLoading: leadLoading, liveSequence } =
+  const { context: leadContext, isLoading: leadLoading, liveSequence, liveEnrollmentIds } =
     useLeadContext(companyId, selected?.contact ?? null, selected);
   const leadActions = useLeadActions(companyId);
 
@@ -266,7 +273,6 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
         postaDaLista: giaAperta ? stato.postaDaLista === true : true,
       },
     });
-    setReplyText("");
     setContextOverride(null);
     if (conv.unreadReplyIds.length > 0) markRead.mutate({ replyIds: conv.unreadReplyIds });
   };
@@ -358,7 +364,8 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
         <AlertTriangle className="h-4 w-4 shrink-0" />
-        Errore nel caricamento: {errored instanceof Error ? errored.message : "imprevisto"}
+        <span className="min-w-0 flex-1">Errore nel caricamento: {errored instanceof Error ? errored.message : "imprevisto"}</span>
+        <Button variant="outline" size="sm" className="shrink-0 text-foreground" onClick={riprova}>Riprova</Button>
       </div>
     );
   }
@@ -382,7 +389,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
         <BrandTabs
           linguette={linguette}
           attivo={brand}
-          totaleDaLeggere={totaleDaLeggere}
+          totaleDaRispondere={totaleDaRispondere}
           onChange={cambiaBrand}
         />
         {/* Sul telefono va a capo e prende tutta la riga: la ricerca si allarga. */}
@@ -392,7 +399,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
             <Input
               value={search}
               onChange={(e) => { setSearch(e.target.value); azzeraSelezione(); }}
-              placeholder="Cerca nome, email, azienda…"
+              placeholder="Cerca nome, telefono, testo…"
               aria-label="Cerca conversazione"
               className="h-8 w-full rounded-lg border-border bg-muted/40 pl-8 text-[12px] shadow-none focus-visible:bg-background sm:w-48 lg:w-60"
             />
@@ -435,6 +442,9 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
             {vista === "risposte" && (
               <FiltroChips filtro={filtro} contatori={contatori} onChange={cambiaFiltro} />
             )}
+            {vista === "inviate" && (
+              <p className="text-[11px] text-muted-foreground">Le ultime 500 email partite. Per le più vecchie cerca il contatto in Lead &amp; Liste.</p>
+            )}
             {filtriAttivi > 0 && (
               <div className="flex flex-wrap items-center gap-1">
                 {casellaAttiva && (
@@ -472,12 +482,20 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
                         Segna lette
                       </Button>
                     )}
-                    {lettiDi(selezionate).length > 0 && (
+                    {vista === "archiviate" ? (
+                      <Button
+                        size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[11px]"
+                        disabled={ripristina.isPending}
+                        onClick={() => ripristina.mutate(selezionate.flatMap((c) => c.replyIds), { onSuccess: azzeraSelezione })}
+                      >
+                        <ArchiveRestore className="h-3 w-3" /> Ripristina
+                      </Button>
+                    ) : selezionate.some((c) => c.replyIds.length > 0) && (
                       <Button
                         size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[11px]"
                         disabled={archiveRead.isPending}
-                        onClick={() => archiveRead.mutate(lettiDi(selezionate), { onSuccess: azzeraSelezione })}
-                        title="Archivia le risposte già lette delle conversazioni selezionate"
+                        onClick={() => archiveRead.mutate(selezionate.flatMap((c) => c.replyIds), { onSuccess: azzeraSelezione })}
+                        title="Archivia le conversazioni selezionate"
                       >
                         {archiveRead.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Archive className="h-3 w-3" />}
                         Archivia
@@ -551,6 +569,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
                       brand={brand == null ? brandDi(conv) : null}
                       active={conv.key === selectedKey}
                       checked={selectedKeys.has(conv.key)}
+                      bozza={!!bozze?.[conv.key]?.trim()}
                       mailbox={conv.primarySenderId ? sendersById.get(conv.primarySenderId) ?? null : null}
                       onSelect={() => apri(conv)}
                       onToggle={() => toggleSelected(conv.key)}
@@ -570,7 +589,9 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
           key={selectedKey ?? "vuota"}
           className={cn(
             "flex min-w-0 flex-1 flex-col bg-muted/30",
-            selected ? "flex max-md:animate-in max-md:slide-in-from-right-4 max-md:fade-in-0 max-md:duration-200" : "hidden md:flex",
+            // Da telefono la conversazione prende tutto lo schermo: dentro la pagina
+            // restavano poche righe fra la testata e la barra in basso.
+            selected ? "flex max-md:fixed max-md:inset-0 max-md:z-50 max-md:bg-background max-md:animate-in max-md:slide-in-from-right-4 max-md:fade-in-0 max-md:duration-200" : "hidden md:flex",
           )}
         >
           {!selected ? (
@@ -591,7 +612,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
               {/* Floor di larghezza del thread su desktop: col contesto lead aperto non
                   deve mai comprimersi fino a "una parola per riga". */}
-              <div className="flex min-w-0 flex-1 flex-col lg:min-w-[380px]">
+              <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-[380px]", showContext && "max-lg:hidden")}>
                 <ThreadPane
                   selected={selected}
                   focusMessage={replyId ? `r:${replyId}` : undefined}
@@ -614,11 +635,15 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
                       ? { contactId: selected.contact.id, senderId: selected.primarySenderId }
                       : { toEmail: selected.email, senderId: selected.primarySenderId },
                   )}
-                  onDraft={() => draftWithAi(
-                    selected.contact?.id
-                      ? { contactId: selected.contact.id }
-                      : { messages: selected.messages },
-                  )}
+                  // Con i messaggi di QUESTA conversazione: solo col contatto la
+                  // bozza mescolava le email dei vari brand.
+                  onDraft={() => draftWithAi({ contactId: selected.contact?.id, messages: selected.messages })}
+                  onArchivia={selected.archived || selected.replyIds.length === 0 ? undefined
+                    : () => archiveRead.mutate(selected.replyIds, { onSuccess: chiudi })}
+                  onRipristina={selected.archived || selected.gestita ? () => ripristina.mutate(selected.replyIds) : undefined}
+                  onGestita={selected.daRispondere ? () => segnaGestita.mutate(selected.replyIds) : undefined}
+                  onDaLeggere={selected.lastReplyId && !selected.unread && !selected.archived
+                    ? () => segnaDaLeggere.mutate([selected.lastReplyId as string], { onSuccess: chiudi }) : undefined}
                   onBack={chiudi}
                   showContext={showContext}
                   onToggleContext={() => setContextOverride(!showContext)}
@@ -631,6 +656,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
                   context={leadContext}
                   loading={leadLoading}
                   liveSequence={liveSequence}
+                  liveEnrollmentIds={liveEnrollmentIds ?? []}
                   actions={leadActions}
                   onSetIntent={(intent) => selected.contact?.id && setIntent.mutate({
                     contactId: selected.contact.id, intent, replyId: selected.lastReplyId,
@@ -639,7 +665,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
                   onClose={() => setContextOverride(false)}
                   summarizing={summarizing}
                   onSummarize={() => summarizeWithAi(selected.messages)}
-                  onUseDraft={(text) => setReplyText(text)}
+                  onUseDraft={(text) => { setReplyText(text); if (!ampioPannello) setContextOverride(false); }}
                   onSnooze={(until) => selected.contact?.id && snoozeConversation.mutate({ contactId: selected.contact.id, until })}
                   onUnsnooze={() => selected.contact?.id && unsnooze.mutate({ contactId: selected.contact.id })}
                   snoozePending={snoozeConversation.isPending || unsnooze.isPending}
@@ -659,6 +685,7 @@ function testoVuoto(vista: VistaPosta, filtro: FiltroRisposte, nessunaPosta: boo
   if (vista === "risposte") {
     if (filtro === "da_leggere") return "Nessuna risposta da leggere.";
     if (filtro === "da_rispondere") return "Hai risposto a tutti.";
+    if (filtro === "rifiuti") return "Nessun «non interessato» con questi filtri.";
     if (filtro === "interessati") return "Nessun interessato con questi filtri.";
     if (filtro === "posticipate") return "Nessuna conversazione posticipata.";
     return "Nessuna risposta con questi filtri.";
@@ -669,11 +696,11 @@ function testoVuoto(vista: VistaPosta, filtro: FiltroRisposte, nessunaPosta: boo
 }
 
 /**
- * PostaUnreadBadge — pillola arancione col numero di risposte da leggere,
+ * PostaUnreadBadge — pillola col numero di persone che aspettano una risposta,
  * accanto al TabsTrigger "Posta". Vive nella tab bar ed è montato SU OGNI TAB,
- * quindi usa una singola query di conteggio (`count exact, head`) invece del
- * hook completo. Dal 22/09/2026 non conta le risposte automatiche, come il
- * filtro «Da leggere» della Posta.
+ * quindi usa una singola query leggera invece del
+ * hook completo. Non conta le automatiche né i «non interessato»: con quelli
+ * segnava sempre «99+», e le poche da richiamare non si vedevano.
  */
 export function PostaUnreadBadge({ companyId }: { companyId: string }) {
   const q = useQuery({
@@ -683,20 +710,23 @@ export function PostaUnreadBadge({ companyId }: { companyId: string }) {
     refetchInterval: 60_000,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { count, error } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("outreach_replies")
-        .select("id", { count: "exact", head: true })
+        .select("contact_id,from_email,brand_id")
         .eq("company_id", companyId)
-        .eq("status", "unread")
-        .or("intent.is.null,intent.neq.auto_reply");
+        .in("status", ["unread", "read"])
+        .or("intent.is.null,intent.not.in.(auto_reply,not_interested,unsubscribe)")
+        .limit(500);
       if (error) return null; // tabella assente o RLS → nessun badge (non rompe la tab bar)
-      return count ?? 0;
+      // Una volta per persona e per brand, come le conversazioni della Posta.
+      return new Set(((data ?? []) as Array<{ contact_id: string | null; from_email: string | null; brand_id: string | null }>)
+        .map((r) => `${r.brand_id}|${r.contact_id ?? r.from_email}`)).size;
     },
   });
   const unread = q.data ?? 0;
   if (unread <= 0) return null;
   return (
-    <Badge className="ml-1.5 h-4 min-w-4 justify-center bg-primary px-1 text-[10px] tabular-nums">
+    <Badge className="ml-1.5 h-4 min-w-4 justify-center bg-primary px-1 text-[10px] tabular-nums" title={`${unread} da rispondere`}>
       {unread > 99 ? "99+" : unread}
     </Badge>
   );
@@ -722,20 +752,20 @@ function BrandLabel({ brand, className }: { brand: BrandVista; className?: strin
 
 /* ──────────────────────────────────────────────────────────────────────────
    BrandTabs — le linguette dei brand in cima alla Posta. Il numero è quello
-   delle risposte vere da leggere (in evidenza), altrimenti quante risposte ci
-   sono in tutto (in grigio).
+   di chi aspetta una nostra risposta (in evidenza), altrimenti quante risposte
+   ci sono in tutto (in grigio).
    ────────────────────────────────────────────────────────────────────────── */
 function BrandTabs({
-  linguette, attivo, totaleDaLeggere, onChange,
+  linguette, attivo, totaleDaRispondere, onChange,
 }: {
-  linguette: Array<BrandVista & { daLeggere: number; risposte: number }>;
+  linguette: Array<BrandVista & { daRispondere: number; risposte: number }>;
   attivo: string | null;
-  totaleDaLeggere: number;
+  totaleDaRispondere: number;
   onChange: (id: string | null) => void;
 }) {
   const voce = (
     key: string, selezionata: boolean, onClick: () => void,
-    contenuto: React.ReactNode, daLeggere: number, risposte: number,
+    contenuto: React.ReactNode, daRispondere: number, risposte: number,
   ) => (
     <button
       key={key}
@@ -751,8 +781,8 @@ function BrandTabs({
       )}
     >
       {contenuto}
-      {daLeggere > 0 ? (
-        <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground" title={`${daLeggere} da leggere`}>{daLeggere}</span>
+      {daRispondere > 0 ? (
+        <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground" title={`${daRispondere} da rispondere`}>{daRispondere}</span>
       ) : risposte > 0 ? (
         <span className="text-[10px] tabular-nums text-muted-foreground" title={`${risposte} risposte`}>{risposte}</span>
       ) : null}
@@ -761,7 +791,7 @@ function BrandTabs({
   const totaleRisposte = linguette.reduce((s, l) => s + l.risposte, 0);
   return (
     <div role="tablist" aria-label="Brand" className="scrollbar-none -mx-1 flex min-w-0 max-w-full items-center gap-1 overflow-x-auto px-1">
-      {voce("tutti", attivo == null, () => onChange(null), <span>Tutti i brand</span>, totaleDaLeggere, totaleRisposte)}
+      {voce("tutti", attivo == null, () => onChange(null), <span>Tutti i brand</span>, totaleDaRispondere, totaleRisposte)}
       {linguette.map((l) => voce(
         l.id,
         attivo === l.id,
@@ -770,7 +800,7 @@ function BrandTabs({
           <span className={cn("h-2 w-2 shrink-0 rounded-full", TINTA_CLASSI[l.tinta].punto)} aria-hidden />
           <span className="whitespace-nowrap">{l.nome}</span>
         </>,
-        l.daLeggere,
+        l.daRispondere,
         l.risposte,
       ))}
     </div>
@@ -825,9 +855,10 @@ function FiltroChips({
 }) {
   const voci: { k: FiltroRisposte; label: string; n?: number }[] = [
     { k: "tutte", label: "Tutte" },
-    { k: "da_leggere", label: "Da leggere", n: contatori.daLeggere },
     { k: "da_rispondere", label: "Da rispondere", n: contatori.daRispondere },
     { k: "interessati", label: "Interessati", n: contatori.interessati },
+    { k: "da_leggere", label: "Da leggere", n: contatori.daLeggere },
+    { k: "rifiuti", label: "Non interessati", n: contatori.rifiuti },
   ];
   if (contatori.posticipate > 0 || filtro === "posticipate") {
     voci.push({ k: "posticipate", label: "Posticipate", n: contatori.posticipate });
@@ -1011,7 +1042,7 @@ function FiltriPopover({
    nostra risposta. Righe separate da una linea, non card arrotondate.
    ────────────────────────────────────────────────────────────────────────── */
 function ConversationRow({
-  conv, vista, brand, active, checked, mailbox, onSelect, onToggle, dataIndex, measureRef, offsetTop,
+  conv, vista, brand, active, checked, bozza, mailbox, onSelect, onToggle, dataIndex, measureRef, offsetTop,
 }: {
   conv: Conversation;
   vista: VistaPosta;
@@ -1019,6 +1050,8 @@ function ConversationRow({
   brand: BrandVista | null;
   active: boolean;
   checked: boolean;
+  /** C'è una risposta scritta a metà. */
+  bozza?: boolean;
   mailbox: SenderRow | null;
   onSelect: () => void;
   onToggle: () => void;
@@ -1053,7 +1086,7 @@ function ConversationRow({
         {/* Checkbox di selezione multipla — fuori dal <button> (HTML valido). */}
         <div className={cn(
           "flex shrink-0 items-start pl-3 pt-3.5 transition-opacity",
-          checked ? "opacity-100" : "opacity-0 focus-within:opacity-100 group-hover:opacity-100",
+          checked ? "opacity-100" : "opacity-0 focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100",
         )}>
           <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={`Seleziona conversazione con ${name}`} />
         </div>
@@ -1069,7 +1102,7 @@ function ConversationRow({
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className={cn("truncate text-sm", conv.unread ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>{name}</span>
-              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{relativeTime(quando)}</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground" title={fullTime(quando)}>{quandoBreve(quando)}</span>
             </div>
             {company && (
               <div className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
@@ -1094,9 +1127,17 @@ function ConversationRow({
               "mt-0.5 line-clamp-2 break-words text-xs",
               conv.unread ? "text-foreground/80" : "text-muted-foreground",
             )}>{testo}</p>
-            {conv.tipo === "risposta" && conv.daRispondere ? (
+            {bozza ? (
+              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+                <PenSquare className="h-3 w-3" /> Bozza da finire
+              </div>
+            ) : conv.tipo === "risposta" && conv.daRispondere ? (
               <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-700">
                 <CornerUpLeft className="h-3 w-3" /> Da rispondere
+              </div>
+            ) : conv.gestita && !conv.abbiamoRisposto ? (
+              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                <Check className="h-3 w-3" /> Gestita
               </div>
             ) : conv.tipo === "risposta" && conv.abbiamoRisposto ? (
               <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
@@ -1117,11 +1158,17 @@ function ConversationRow({
 
 function ThreadPane({
   selected, brand, sendersById, mailbox, signature, snippets, replyText, setReplyText, sending, aiDrafting, onSend, onDraft, onBack,
-  showContext, onToggleContext, focusMessage, onMarkRead,
+  showContext, onToggleContext, focusMessage, onMarkRead, onArchivia, onRipristina, onGestita, onDaLeggere,
 }: {
   selected: Conversation;
   focusMessage?: string;
   onMarkRead?: () => void;
+  onArchivia?: () => void;
+  /** Da archiviata o gestita torna fra le risposte. */
+  onRipristina?: () => void;
+  /** Chiusa senza email, per esempio dopo una telefonata. */
+  onGestita?: () => void;
+  onDaLeggere?: () => void;
   brand: BrandVista | null;
   /** Per dire da quale casella è partita ogni nostra email. */
   sendersById: Map<string, SenderRow>;
@@ -1149,9 +1196,13 @@ function ThreadPane({
   // Ref alla textarea per l'inserimento snippet/firma al cursore.
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const targetedMessage = useRef<HTMLDivElement>(null);
+  // Si apre sull'ultima risposta (o su quella del link), non sulla nostra prima email.
+  const daMostrare = focusMessage ?? (selected.lastReplyId ? `r:${selected.lastReplyId}` : undefined);
   useEffect(() => {
-    if (focusMessage) targetedMessage.current?.scrollIntoView?.({ block: "nearest" });
-  }, [focusMessage]);
+    const el = targetedMessage.current;
+    const riquadro = el?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
+    if (el && riquadro) riquadro.scrollTop += el.getBoundingClientRect().top - riquadro.getBoundingClientRect().top - 12;
+  }, [daMostrare, selected.key]);
 
   // Inserisce testo alla posizione del cursore (o in coda) e riposiziona il caret.
   const insertAtCursor = (text: string) => {
@@ -1186,7 +1237,7 @@ function ThreadPane({
           >
             <ChevronLeft className="h-4 w-4" /> Indietro
           </Button>
-          <Avatar className="h-9 w-9 shrink-0">
+          <Avatar className={cn("h-9 w-9 shrink-0 max-sm:hidden", showContext && "hidden")}>
             <AvatarFallback className={cn("text-xs font-semibold", avatarTint(name))}>{iniziali(name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
@@ -1202,7 +1253,8 @@ function ThreadPane({
           </div>
           {brand && (
             <span className={cn(
-              "hidden shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium sm:inline-flex",
+              "hidden shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium",
+              !showContext && "sm:inline-flex",
               TINTA_CLASSI[brand.tinta].chip,
             )}>
               <span className={cn("h-2 w-2 rounded-full", TINTA_CLASSI[brand.tinta].punto)} aria-hidden />
@@ -1211,16 +1263,42 @@ function ThreadPane({
           )}
           <Button
             variant={showContext ? "secondary" : "ghost"} size="sm"
-            className="hidden h-8 shrink-0 gap-1.5 px-2 text-xs lg:inline-flex"
+            className="h-8 shrink-0 gap-1.5 px-2 text-xs"
             aria-pressed={showContext}
             onClick={onToggleContext}
             title={showContext ? "Nascondi i dettagli del lead" : "Mostra i dettagli del lead: sequenza, esito, opportunità"}
           >
             <User className="h-3.5 w-3.5" /> Dettagli
           </Button>
+          {(onArchivia || onRipristina || onDaLeggere) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Altre azioni">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {onRipristina && (
+                  <DropdownMenuItem className="text-xs" onSelect={onRipristina}>
+                    <ArchiveRestore className="mr-2 h-3.5 w-3.5" /> Rimetti fra le risposte
+                  </DropdownMenuItem>
+                )}
+                {onDaLeggere && (
+                  <DropdownMenuItem className="text-xs" onSelect={onDaLeggere}>
+                    <MailOpen className="mr-2 h-3.5 w-3.5" /> Segna da leggere
+                  </DropdownMenuItem>
+                )}
+                {onArchivia && (
+                  <DropdownMenuItem className="text-xs" onSelect={onArchivia}>
+                    <Archive className="mr-2 h-3.5 w-3.5" /> Archivia
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
         {/* Casella della conversazione: da qui parte anche la risposta. */}
-        <div className="flex items-center gap-1.5 pl-1 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5 pl-1 text-[11px] text-muted-foreground">
           <Mailbox className="h-3 w-3 shrink-0 text-primary" />
           {mailbox ? (
             <span className="truncate">
@@ -1230,12 +1308,25 @@ function ThreadPane({
           ) : (
             <span>Casella non tracciata</span>
           )}
-          {brand && <BrandLabel brand={brand} className="ml-2 sm:hidden" />}
-          {onMarkRead && (
-            <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" onClick={onMarkRead}>
-              Segna come letta
-            </Button>
-          )}
+          {brand && <BrandLabel brand={brand} className={cn("ml-2", !showContext && "sm:hidden")} />}
+          <div className="ml-auto flex items-center gap-1.5">
+            {onMarkRead && (
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onMarkRead}>
+                Segna come letta
+              </Button>
+            )}
+            {selected.contact?.phone && (
+              <Button asChild size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs">
+                <a href={`tel:${selected.contact.phone.replace(/[^\d+]/g, "")}`}><Phone className="h-3.5 w-3.5" /> {selected.contact.phone}</a>
+              </Button>
+            )}
+            {onGestita && (
+              <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={onGestita}
+                title="L'hai sentita al telefono o non serve rispondere: esce da «Da rispondere»">
+                <Check className="h-3.5 w-3.5" /> Gestita
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1249,7 +1340,7 @@ function ThreadPane({
             const showDay = i === 0 || !sameDay(m.at, prev?.at ?? null);
             const casella = m.senderAccountId ? sendersById.get(m.senderAccountId)?.email ?? null : null;
             return (
-              <div key={m.id} ref={m.id === focusMessage ? targetedMessage : undefined}
+              <div key={m.id} ref={m.id === daMostrare ? targetedMessage : undefined}
                 className={m.id === focusMessage ? "rounded-xl ring-2 ring-primary/40" : undefined}>
                 {showDay && <ThreadDayDivider iso={m.at} />}
                 <ThreadBubble msg={m} showSubject={showSubject} casella={casella} />
@@ -1387,19 +1478,33 @@ function ThreadBubble({ msg, showSubject, casella }: { msg: ThreadMsg; showSubje
         </div>
         {showSubject && <div className="mb-1 text-sm font-semibold text-foreground">{msg.subject}</div>}
         {out ? (
-          // Inviate: corpo HTML nostro → render fedele.
-          <div
-            className="prose prose-sm max-w-none break-words text-sm text-foreground [&_a]:text-primary [&_p]:my-1"
-            dangerouslySetInnerHTML={{ __html: msg.body || "—" }}
-          />
+          <SafeOutreachMessage html={msg.body || "—"} />
         ) : (
           // Risposte: testo/snippet grezzo → niente HTML non fidato.
-          <p className={cn("whitespace-pre-wrap break-words text-sm", automatica ? "text-muted-foreground" : "text-foreground")}>{msg.body || "—"}</p>
+          <TestoRisposta body={msg.body} attenuato={automatica} />
         )}
         {!out && msg.allegati && msg.allegati.length > 0 && <AllegatiRisposta allegati={msg.allegati} />}
         <div className="mt-1.5 text-right text-[10px] tabular-nums text-muted-foreground">{fullTime(msg.at)}</div>
       </div>
     </div>
+  );
+}
+
+/** Le parole della persona; la nostra email riportata sotto si apre solo se serve. */
+function TestoRisposta({ body, attenuato }: { body: string | null; attenuato: boolean }) {
+  const [aperta, setAperta] = useState(false);
+  const { testo, citazione } = separaCitazione(body);
+  return (
+    <>
+      <p className={cn("whitespace-pre-wrap break-words text-sm", attenuato ? "text-muted-foreground" : "text-foreground")}>{testo || "—"}</p>
+      {citazione && (
+        <button type="button" onClick={() => setAperta((v) => !v)} aria-expanded={aperta}
+          className="mt-1.5 text-[11px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+          {aperta ? "Nascondi il testo citato" : "Mostra il testo citato"}
+        </button>
+      )}
+      {aperta && <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-border pl-2.5 text-xs text-muted-foreground">{citazione}</p>}
+    </>
   );
 }
 
@@ -1459,7 +1564,7 @@ function ThreadDayDivider({ iso }: { iso: string | null }) {
 type LeadActionsApi = ReturnType<typeof useLeadActions>;
 
 function LeadContextPanel({
-  companyId, conversation, context, loading, liveSequence, actions, onSetIntent, intentPending, onClose,
+  companyId, conversation, context, loading, liveSequence, liveEnrollmentIds, actions, onSetIntent, intentPending, onClose,
   summarizing, onSummarize, onUseDraft, onSnooze, onUnsnooze, snoozePending,
 }: {
   companyId: string;
@@ -1467,6 +1572,8 @@ function LeadContextPanel({
   context: LeadContext | null;
   loading: boolean;
   liveSequence: LeadSequence | null;
+  /** Le iscrizioni vive del brand di questa conversazione. */
+  liveEnrollmentIds: string[];
   actions: LeadActionsApi;
   onSetIntent: (intent: string) => void;
   intentPending: boolean;
@@ -1489,13 +1596,13 @@ function LeadContextPanel({
   const busy = actions.pauseSequence.isPending || actions.resumeSequence.isPending || actions.suppressContact.isPending;
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-t border-border bg-muted/30 lg:w-[312px] lg:border-l lg:border-t-0">
+    <aside className="flex min-h-0 w-full flex-col border-t border-border bg-muted/30 max-lg:flex-1 lg:w-[312px] lg:shrink-0 lg:border-l lg:border-t-0">
       <div className="flex shrink-0 items-center justify-between border-b border-border bg-background px-3 py-3">
         <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           <User className="h-3.5 w-3.5" /> Contesto lead
         </h3>
-        <Button variant="ghost" size="icon" className="h-6 w-6 lg:hidden" aria-label="Chiudi contesto" onClick={onClose}>
-          <PanelRightClose className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs lg:hidden" onClick={onClose}>
+          <PanelRightClose className="h-3.5 w-3.5" /> Torna alla conversazione
         </Button>
       </div>
 
@@ -1508,7 +1615,7 @@ function LeadContextPanel({
             </Avatar>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold">{name}</div>
-              {contact?.company_name && (
+              {contact?.company_name && contact.company_name !== name && (
                 <div className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                   <Building2 className="h-3 w-3 shrink-0" /><span className="truncate">{contact.company_name}</span>
                 </div>
@@ -1538,7 +1645,7 @@ function LeadContextPanel({
             // Caso test attuale: conversazione esistente ma email non in rubrica.
             <div className="rounded-xl border border-dashed border-border bg-background p-3 text-xs text-muted-foreground shadow-sm">
               <p className="font-medium text-foreground">Nessun contatto collegato</p>
-              <p className="mt-1 leading-relaxed">Questa email non è in <code className="rounded bg-muted px-1">marketing_contacts</code>. Le azioni sul lead (sequenza, intento, opportunità, opt-out) si attivano collegando un contatto.</p>
+              <p className="mt-1 leading-relaxed">Questa email non è fra i contatti. Le azioni sul lead (sequenza, intento, opportunità, opt-out) si attivano collegando un contatto.</p>
               {email && (
                 <p className="mt-2 inline-flex items-center gap-1 break-all"><Mail className="h-3 w-3 shrink-0" />{email}</p>
               )}
@@ -1549,7 +1656,7 @@ function LeadContextPanel({
               <div className="flex flex-wrap items-center gap-1.5">
                 {context?.suppressed ? (
                   <Badge variant="outline" className="gap-1 border-red-200 bg-red-50 text-[10px] font-medium text-red-700">
-                    <ShieldBan className="h-3 w-3" /> {contact.optout_email ? "Opt-out" : "Soppresso"}
+                    <ShieldBan className="h-3 w-3" /> Disiscritto
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="gap-1 border-emerald-200 bg-emerald-50 text-[10px] font-medium text-emerald-700">
@@ -1650,12 +1757,12 @@ function LeadContextPanel({
         <div className="grid grid-cols-2 gap-1.5">
           {paused ? (
             <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={!contactId || busy}
-              onClick={() => contactId && actions.resumeSequence.mutate(contactId)}>
+              onClick={() => contactId && actions.resumeSequence.mutate({ contactId, enrollmentIds: liveEnrollmentIds })}>
               {actions.resumeSequence.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Riprendi
             </Button>
           ) : (
             <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={!contactId || !liveSequence || busy}
-              onClick={() => contactId && actions.pauseSequence.mutate(contactId)} title={liveSequence ? "Metti in pausa la sequenza" : "Nessuna sequenza attiva"}>
+              onClick={() => contactId && actions.pauseSequence.mutate({ contactId, enrollmentIds: liveEnrollmentIds })} title={liveSequence ? "Metti in pausa le email di questo brand" : "Nessuna sequenza attiva per questo brand"}>
               {actions.pauseSequence.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pause className="h-3.5 w-3.5" />} Pausa
             </Button>
           )}
@@ -1677,13 +1784,27 @@ function LeadContextPanel({
           contactId={contactId}
           contactName={name}
         />
-        <Button size="sm" variant="outline" className="h-8 w-full gap-1.5 border-destructive/30 text-xs text-destructive hover:bg-destructive/5 hover:text-destructive"
-          disabled={!contactId || busy || context?.suppressed}
-          onClick={() => contactId && actions.suppressContact.mutate({ contactId, email })}
-          title={context?.suppressed ? "Già soppresso" : "Aggiungi alla blocklist e ferma la sequenza"}>
-          {actions.suppressContact.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldBan className="h-3.5 w-3.5" />}
-          {context?.suppressed ? "Già soppresso" : "Sopprimi (opt-out)"}
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button size="sm" variant="outline" className="h-8 w-full gap-1.5 border-destructive/30 text-xs text-destructive hover:bg-destructive/5 hover:text-destructive"
+              disabled={!contactId || busy || context?.suppressed}>
+              {actions.suppressContact.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldBan className="h-3.5 w-3.5" />}
+              {context?.suppressed ? "Già disiscritto" : "Disiscrivi da tutti i brand"}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Disiscrivere {name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Non riceverà più email da nessun brand e le sue sequenze si fermano. Se ha detto no solo a questo servizio, basta «No» qui sopra.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Annulla</AlertDialogCancel>
+              <AlertDialogAction onClick={() => contactId && actions.suppressContact.mutate({ contactId, email })}>Disiscrivi</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Posticipa: nasconde la conversazione dalle viste normali fino all'ora scelta
             (la fa riapparire da sola). Funge anche da promemoria di follow-up. */}

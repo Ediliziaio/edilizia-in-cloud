@@ -13,13 +13,14 @@
  * le voci iniziali una sola volta. L'autosave invalida la query ma NON rimonta
  * (la key è l'id stabile del progetto), così le modifiche locali non si perdono.
  */
+import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 const NativeComputoAiDialog = lazy(() => import("@/components/quotes/NativeComputoAiDialog"));
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, Settings2, Info, Package, FileUp, Mic } from "lucide-react";
+import { Loader2, CheckCircle2, Settings2, Info, FileUp, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
@@ -27,15 +28,17 @@ import { versoVoceLocale } from "@/lib/computo/importaVoci";
 import { VoiceComputoDialog } from "@/components/computo/VoiceComputoDialog";
 import { useSaveComputo, useEffectiveCompanyId } from "@/hooks/useBagniProgetto";
 import { useListinoVociSearch } from "@/hooks/useBagniListino";
-import type { BgnComputoVoce, BgnUnitaMisura } from "@/types/bagni";
+import type { BgnComputoVoce, BgnProgettoMedia, BgnUnitaMisura } from "@/types/bagni";
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/bagni/ComputoEditor/ComputoEditor";
-import { PACCHETTI_BAGNO, buildPacchettoRows, type Pacchetto } from "@/lib/bagni/pacchetti";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { quantitaDalLocale } from "@/lib/bagni/catenaSopralluogo";
+
+const numeroLocale = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
 
 interface Props {
   aiContext?: NativeComputoAiContext;
@@ -49,12 +52,15 @@ interface Props {
   initialDirty?: boolean;
   /** L'intervento della libreria, se il preventivo nasce da un modello. */
   model?: SalesIntervention;
+  /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
+  media?: BgnProgettoMedia[];
+  /** Pavimento e rivestimento del locale (passo «Dati del bagno»): riempiono le voci a m² ancora senza quantità. */
+  locale?: { pavimentoMq: number | null; rivestimentoMq: number | null; netto: boolean };
 }
 
-const LISTINO_SETTINGS_HREF =
-  "/azienda/bagni/listino";
+const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("bgn");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, locale }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -77,14 +83,13 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
     onVociChange?.(next);
   };
 
-  // Pacchetti chiavi-in-mano: appende le voci-tipo del pacchetto al computo corrente.
-  const handleLoadPacchetto = (p: Pacchetto) => {
-    if (!companyId) return;
-    const rows = buildPacchettoRows(p, progettoId, companyId);
-    handleChange([...computo, ...rows]);
-    toast.success(t("Pacchetto \"{label}\" aggiunto", { label: String(p.label ?? "") }), {
-      description: t("{n} voci aggiunte al computo. Personalizza prezzi e quantità.", { n: rows.length }),
-    });
+  // Le voci a m² di pavimento e rivestimento senza quantità: il locale le sa, ma le scrive solo chi lo chiede.
+  const dalLocale = useMemo(() => (locale ? quantitaDalLocale(computo, locale) : []), [computo, locale]);
+  const scriviDalLocale = () => {
+    if (!dalLocale.length) return;
+    const perId = new Map(dalLocale.map((q) => [q.id, q.quantita]));
+    handleChange(computo.map((v) => (perId.has(v.id) ? { ...v, quantita: perId.get(v.id)! } : v)));
+    toast.success(t("Quantità scritte su {n} voci: puoi correggerle riga per riga.", { n: dalLocale.length }));
   };
 
   // Import AI: le voci estratte (già riviste nel modale) → BgnComputoVoce, accodate.
@@ -263,66 +268,35 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         </div>
       )}
 
-      {/* Pacchetti chiavi-in-mano: parti da un bagno tipo in 1 click */}
-      <div className="rounded-xl border border-orange-100 bg-orange-50/40 p-3">
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          <Package className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-xs font-semibold text-slate-800">{t("Pacchetti chiavi-in-mano")}</span>
-          <span className="text-[10px] text-muted-foreground">{t("— bagno tipo ~6 m², le voci si aggiungono al computo")}</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {PACCHETTI_BAGNO.map((p) => (
-            <Button
-              key={p.key}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs"
-              title={p.descrizione}
-              disabled={!companyId}
-              onClick={() => handleLoadPacchetto(p)}
-            >
-              <Package className="h-3.5 w-3.5" /> {p.label}
-            </Button>
-          ))}
-        </div>
-      </div>
+      {locale && dalLocale.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-1.5 text-[11px] text-emerald-950 max-sm:rounded-none max-sm:border-x-0 max-sm:bg-transparent max-sm:px-0">
+          <span>{t("{n} voci a m² sono ancora senza quantità.", { n: dalLocale.length })}</span>
+          <span className="tabular-nums text-emerald-800">
+            {[dalLocale.some((q) => q.tipo === "pavimento") && locale.pavimentoMq ? t("pavimento {mq} m²", { mq: numeroLocale(locale.pavimentoMq) }) : null,
+              dalLocale.some((q) => q.tipo === "rivestimento") && locale.rivestimentoMq ? `${t("rivestimento {mq} m²", { mq: numeroLocale(locale.rivestimentoMq) })}${locale.netto ? ` (${t("al netto di porte e finestre")})` : ""}` : null,
+            ].filter(Boolean).join(" · ")}
+          </span>
+          <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={scriviDalLocale}>{t("Scrivi le quantità")}</Button>
+        </p>
+      )}
 
-      {/* Import computo da PDF con AI */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setImportOpen(true)}
-        >
-          <FileUp className="h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setVoiceOpen(true)}
-        >
-          <Mic className="h-3.5 w-3.5 text-violet-500" /> <span className="max-sm:hidden">{nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}</span><span className="sm:hidden">{nativeAi ? t("Silvio AI") : t("Detta a voce")}</span>
-        </Button>
-        {/* Telefono: due bottoni affiancati, senza la frase di spiegazione. */}
-        <span className="text-[11px] text-muted-foreground max-sm:hidden">
-          {t("Da PriMus, PDF, Excel, CSV, Word o una foto: rivedi le voci prima di aggiungerle.")}
-        </span>
-      </div>
-
-      {/* Editor */}
+      {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
         <ComputoEditor
           value={computo}
           onChange={handleChange}
           progettoId={progettoId}
           companyId={companyId}
+          azioniExtra={
+            <>
+              <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
+                <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
+              </Button>
+              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+                <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
+              </Button>
+            </>
+          }
         />
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
@@ -345,6 +319,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         vociPresenti={computo.length}
         consentiAi
         onAggiungi={voci => handleImportVoci(voci.map(versoVoceLocale))}
+        mediaGalleria={media?.map(m => ({ id: m.id, url: m.url, tipo: m.tipo, caption: m.caption }))}
       />
     </div>
   );

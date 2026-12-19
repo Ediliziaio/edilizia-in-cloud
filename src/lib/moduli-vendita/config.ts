@@ -99,7 +99,7 @@ export const MODULI_VENDITA: readonly ModuloVendutaConfig[] = [
     nome: "Preventivatore Serramenti",
     tagline: "Preventivi finestre, porte e oscuranti",
     descrizione:
-      "Preventivatore vendita serramenti su misura: BOM completo, detrazione fiscale 50%/36%, ROI 10 anni, cronoprogramma lavori, import da sopralluogo Infissi e preventivo PDF con allegato tecnico pronto per il cliente.",
+      "Preventivatore vendita serramenti su misura: BOM completo, detrazione fiscale 50%/36%, ROI 10 anni, cronoprogramma lavori, import da sopralluogo Infissi e preventivo PDF con disegni e misure.",
     icon: PanelTop,
     flag: "modulo_serramenti_attivo",
     href: "/azienda/serramenti",

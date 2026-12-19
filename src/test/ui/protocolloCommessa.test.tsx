@@ -140,3 +140,15 @@ describe("protocollo di cantiere delle fatture ricevute", () => {
     expect(pagina).toMatch(/protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never/);
   });
 });
+
+it("da Collega preseleziona le spese generali e aspetta conferma prima di assegnare", async () => {
+  rpc.mockReset().mockResolvedValue({ data: { sigla: "SG", numero: 1 }, error: null });
+  const chiudi = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <CellaProtocolloCommessa fattura={fattura} protocolli={finto()} daCollega={chiudi} />
+  </QueryClientProvider>);
+  expect(rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Assegna il prossimo" }));
+  await waitFor(() => expect(chiudi).toHaveBeenCalled());
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("fattura_ricevuta_protocolla_spese_generali", { p_fattura: "f1", p_numero: null });
+});

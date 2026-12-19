@@ -95,7 +95,9 @@ describe("nella pagina", () => {
   it("il tasso dei commerciali è quello del database", () => {
     const tabella = leggi("src/components/marketing/dashboard/DashboardSalesTable.tsx");
     expect(tabella).not.toContain("r.contracts_won / r.appointments_done");
-    expect(tabella).toContain("Math.round(r.close_rate ?? 0)");
+    // 18/12/2026: sempre il tasso del database, ma senza base è «—» e non 0% (vinteSuChiuseRiga)
+    expect(tabella).toContain("vinteSuChiuseRiga(r)");
+    expect(leggi("src/components/marketing/dashboard/tassiDashboard.ts")).toContain("const tasso = num(r.close_rate);");
   });
   it("il periodo personalizzato arriva a fine giornata", () => {
     expect(leggi("src/lib/dateRangeUtils.ts")).toContain("to: customTo ? endOfDay(customTo) : endOfDay(now)");

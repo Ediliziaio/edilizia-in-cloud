@@ -1,3 +1,6 @@
+import { eFotoDiSerie, leggiFotoPagina } from "../../../supabase/functions/_shared/blocchiPreventivo";
+import { PercorsoVerticalePdf } from "./PercorsoVerticalePdf";
+import { riepilogoFornitura } from "@/lib/serramenti/riepilogoFornitura";
 import { importiRatePdf } from "@/lib/serramenti/importiRatePdf";
 import { ServiziPreventivoPdf } from "./ServiziPreventivoPdf";
 /**
@@ -11,7 +14,7 @@ import { ServiziPreventivoPdf } from "./ServiziPreventivoPdf";
  *   2. Proposta intervento — anagrafica, sintesi, esigenze, soluzione, perché noi
  *   3. Proposta economica — prezzo big, modalità pagamento step-by-step, finanziamento,
  *               detrazione ecobonus, cashflow SVG 10 anni
- *   4. Allegato tecnico — tabella serramenti con foto prodotto + scheda tecnica
+ *   4. Composizione dell’offerta con disegni e specifiche
  *               chip (show_in_pdf=true), accessori (con misure), cronoprogramma
  *               Gantt SVG, consulenza con foto consulente
  *   5+. Pagine dedicate macrocategoria (foto modello + descrizione_estesa)
@@ -50,7 +53,6 @@ import { etichettaSaldoGrafico, pianiFinanziamentoPdf } from "@/lib/serramenti/e
 import { completaUwDaScheda, leggiAnalisiIntervento } from "@/lib/serramenti/analisiIntervento";
 import { ConfrontoInterventoPdf, IpotesiRisparmioPdf, PosaInterventoPdf, SintesiAnalisiPdf } from "./AnalisiInterventoPdf";
 import { serramentiModuleExclusions } from "@/lib/moduli-vendita/serramentiOfferScope";
-import { serramentiRoomSummary } from "@/lib/moduli-vendita/serramentiRoomSummary";
 import { applicaMergeTagModulo } from "@/lib/mergeTagsModuli";
 import { generateInterventoSintesi } from "@/lib/serramenti/sintesiIntervento";
 import { lavoriDiversiDalCliente } from "@/lib/preventivatore/indirizzoLavori";
@@ -81,7 +83,7 @@ import { altezzaTesto, larghezzaTesto, testoDaHtml } from "@/components/preventi
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { segnaClausoleDelDocumento } from "@/lib/fea/clausoleDelDocumento";
 import {
-  ALTEZZA_IMMAGINE_ACCESSORIO, ALTEZZA_UTILE, COLONNA_IMMAGINE_ACCESSORIO, FOTO_IN_FONDO_MINIMA, PERCORSO_AMPIO, UTILE_PAGINA, altezzaDomanda, altezzaGrafico, altezzaPercorsoAmpio, carteDelPercorsoPerRiga, domandeCompatte, paddingCartaPercorso, pezziAllegato, pezziCta, pezziDettagli, pezziInvestimento, pezziProposta,
+  ALTEZZA_IMMAGINE_ACCESSORIO, ALTEZZA_UTILE, COLONNA_IMMAGINE_ACCESSORIO, FOTO_IN_FONDO_MINIMA, UTILE_PAGINA, altezzaDomanda, altezzaGrafico, domandeCompatte, pezziAllegato, pezziCta, pezziDettagli, pezziInvestimento, pezziProposta,
   spazioInFondo, type DatiDettagli, type RigaAllegato,
 } from "@/components/serramenti/impaginaSerramento";
 import type {
@@ -420,7 +422,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     },
     priceBoxCompact: {
       backgroundColor: C.primaryLight,
-      borderRadius: 9,
+      borderRadius: 3,
       padding: 16,
       marginTop: 4,
       marginBottom: 10,
@@ -435,7 +437,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       marginBottom: 6,
     },
     priceValue: { fontSize: 28, fontWeight: 800, color: C.ink },
-    priceValueCompact: { fontSize: 24, fontWeight: 800, color: C.ink, lineHeight: 1.08 },
+    priceValueCompact: { fontSize: 26, fontWeight: 800, color: C.ink, lineHeight: 1.08 },
     priceSuffix: { fontSize: 11, color: C.ink, marginLeft: 8, fontWeight: 500 },
     priceFinePrint: { fontSize: 7.5, color: C.gray500, marginTop: 5, lineHeight: 1.35, fontStyle: "italic" as const },
 
@@ -785,79 +787,6 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     // di 1.65 → il testo lungo non occupa più 2 pagine intere.
     chiSiamoText: { fontSize: 10, color: C.gray700, lineHeight: 1.5 },
 
-    // Percorso cliente — step cards
-    percorsoBigNumber: {
-      fontSize: 72, fontWeight: 800, color: C.ink,
-      textAlign: "center" as const, lineHeight: 1.0,
-    },
-    percorsoBadge: {
-      backgroundColor: hexToTint(C.primary, 0.85),
-      paddingHorizontal: 12, paddingVertical: 4,
-      borderRadius: 999,
-      alignSelf: "center" as const,
-      marginBottom: 10,
-    },
-    percorsoBadgeText: {
-      fontSize: 9, fontWeight: 700,
-      color: C.ink, letterSpacing: 1.2,
-      textTransform: "uppercase" as const,
-    },
-    percorsoFaseCard: {
-      backgroundColor: "#0F172A",
-      borderRadius: 10,
-      padding: 10,
-      minHeight: 130,
-    },
-    // Header card: layout VERTICALE (roman box sopra, label+nome sotto)
-    // così il nome fase può usare tutta la larghezza della card senza overflow.
-    percorsoFaseHeader: {
-      flexDirection: "column", alignItems: "flex-start", gap: 6,
-      marginBottom: 10, paddingBottom: 8,
-      borderBottomWidth: 0.5, borderBottomColor: "rgba(255,255,255,0.12)", borderBottomStyle: "solid",
-    },
-    percorsoFaseRomanBox: {
-      width: 24, height: 24, borderRadius: 4,
-      backgroundColor: C.primary,
-      alignItems: "center", justifyContent: "center",
-    },
-    percorsoFaseRomanText: { color: C.onPrimary, fontSize: 10, fontWeight: 700 },
-    percorsoFaseLabel: {
-      fontSize: 7.5, color: C.primary, fontWeight: 700,
-      letterSpacing: 0.8, textTransform: "uppercase" as const,
-    },
-    // Nome fase: smaller, può andare a capo
-    percorsoFaseName: { fontSize: 11, fontWeight: 700, color: "#FFFFFF", marginTop: 1, lineHeight: 1.15 },
-    percorsoStepRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginBottom: 5 },
-    percorsoStepIdx: {
-      width: 18, height: 18, borderRadius: 9,
-      backgroundColor: C.primary,
-      alignItems: "center", justifyContent: "center",
-      marginTop: 1,
-    },
-    percorsoStepIdxText: { color: C.onPrimary, fontSize: 7.5, fontWeight: 700 },
-    percorsoStepText: { fontSize: 8.5, color: "#CBD5E1", flex: 1, lineHeight: 1.35 },
-    // «Il tuo percorso» senza foto: carte larghe, passaggi a 10,5 punti (misure in PERCORSO_AMPIO, impaginaSerramento).
-    percorsoFaseCardAmpia: { backgroundColor: "#0F172A", borderRadius: 12, padding: PERCORSO_AMPIO.paddingCarta },
-    percorsoFaseHeaderAmpio: {
-      flexDirection: "row", alignItems: "center", gap: 10,
-      marginBottom: 12, paddingBottom: 10,
-      borderBottomWidth: 0.5, borderBottomColor: "rgba(255,255,255,0.14)", borderBottomStyle: "solid",
-    },
-    percorsoFaseRomanBoxAmpio: {
-      width: PERCORSO_AMPIO.riquadroRomano, height: PERCORSO_AMPIO.riquadroRomano, borderRadius: 6,
-      backgroundColor: C.primary,
-      alignItems: "center", justifyContent: "center",
-    },
-    percorsoFaseNameAmpio: { fontSize: PERCORSO_AMPIO.corpoNomeFase, fontWeight: 700, color: "#FFFFFF", marginTop: 1, lineHeight: 1.15 },
-    percorsoStepRowAmpio: { flexDirection: "row", alignItems: "flex-start", gap: PERCORSO_AMPIO.spazioDopoPallino, marginBottom: PERCORSO_AMPIO.spazioFraPassi },
-    percorsoStepIdxAmpio: {
-      width: PERCORSO_AMPIO.pallino, height: PERCORSO_AMPIO.pallino, borderRadius: PERCORSO_AMPIO.pallino / 2,
-      backgroundColor: C.primary,
-      alignItems: "center", justifyContent: "center",
-    },
-    percorsoStepIdxTextAmpio: { color: C.onPrimary, fontSize: 8, fontWeight: 700 },
-    percorsoStepTextAmpio: { fontSize: PERCORSO_AMPIO.corpoPasso, color: "#E2E8F0", flex: 1, lineHeight: PERCORSO_AMPIO.interlineaPasso, marginTop: 3 },
-
     // Render disclaimer
     renderDisclaimerBox: {
       backgroundColor: C.accentLight,
@@ -958,11 +887,10 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     // Garanzie: griglia 2 colonne con badge
     garanziaCard: {
       width: "48%",
-      backgroundColor: C.primaryLight,
-      borderLeft: `3pt solid ${C.primary}`,
-      borderRadius: 6,
-      padding: 12,
-      marginBottom: 10,
+      borderTop: `1pt solid ${C.primary}`,
+      paddingVertical: 11,
+      paddingRight: 12,
+      marginBottom: 6,
     },
     garanziaIcon: {
       width: 32, height: 32, borderRadius: 16,
@@ -971,7 +899,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       marginBottom: 8,
     },
     garanziaTitolo: { fontSize: 11, fontWeight: 700, color: C.gray900, marginBottom: 4 },
-    garanziaDesc: { fontSize: 9, color: C.gray700, lineHeight: 1.45 },
+    garanziaDesc: { fontSize: 10, color: C.gray700, lineHeight: 1.45 },
 
     // Urgenza box
     urgenzaBox: {
@@ -1029,7 +957,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       paddingBottom: 10,
       borderBottom: `0.5pt solid ${C.gray100}`,
     },
-    faqDomanda: { fontSize: 11, fontWeight: 700, color: C.gray900, marginBottom: 4 },
+    faqDomanda: { fontSize: 11, fontWeight: 700, color: C.ink, marginBottom: 4 },
     faqRisposta: { fontSize: 10, color: C.gray700, lineHeight: 1.5 },
 
     // Brand footer / Condizioni legali
@@ -2125,6 +2053,7 @@ function htmlToPdfNodes(html: string, baseStyle: any, keyPrefix: string): any[] 
 
 export interface SerramentoPDFProps {
   fotoConfrontoStandard?: string | null;
+  fotoStudio?: import("@/lib/serramenti/fotoPianoLavoriPdf").FotoStudioSr;
   fotoPianoLavori?: import("@/lib/serramenti/fotoPianoLavoriPdf").FotoPianoLavoriPdf | null;
   detail: SrProgettoDetail;
   /** I disegni delle righe (dentro e fuori), per chiave `chiaveDisegno`. */
@@ -2172,6 +2101,12 @@ export interface SerramentoPDFProps {
    * False solo dove l'azienda ha spento «Mostra sconti applicati».
    */
   mostraSconti?: boolean;
+  /** Copia senza prezzi: niente pagina economica né pagine da firmare (che riportano l'importo). */
+  senzaPrezzi?: boolean;
+  /** Il documento non scrive la data (copertina e pagina da firmare): per un'offerta che si riusa o si manda più tardi. */
+  senzaData?: boolean;
+  /** Il documento salta la pagina finale «Il prossimo passo», con l'elenco numerato dei passi. */
+  senzaPassi?: boolean;
 }
 
 /** Un testo scritto nel listino: una riga vuota fa un paragrafo, le righe con «- » un elenco. */
@@ -2230,6 +2165,10 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     autoFallbackMacroId = null,
     lineeDedicate = [],
     mostraSconti = true,
+    senzaPrezzi = false,
+    senzaData = false,
+    senzaPassi = false,
+    fotoStudio = {},
     fotoPianoLavori = null,
     fotoConfrontoStandard = null,
   } = testiPerPdf(propsGrezze);
@@ -2268,7 +2207,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     headerName: { display: "none" as const },
     coverLogoBox: { flexDirection: "column" as const, alignItems: "flex-start" as const },
   } as unknown as typeof stiliDiSerie : stiliDiSerie;
-  const sfondoCartePercorso = fondoPerTestoBianco(C.primary);
+
   const styles = isLocalModule ? { ...baseStyles,
     // Un po' più stretti di prima (10 e 4): nei portoni garage la proposta sbordava di 4 punti e l'ultimo punto di «Perché …»
     // finiva da solo su un foglio (93% bianco). Con questo margine ci stanno anche i modelli dal testo più lungo.
@@ -2278,17 +2217,6 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     bulletText: { ...baseStyles.bulletText, fontSize: 9.5, lineHeight: 1.4 },
     pageSubtitle: { ...baseStyles.pageSubtitle, marginBottom: 14 },
     faqItem: { ...baseStyles.faqItem, marginBottom: 8, paddingBottom: 5 },
-    percorsoFaseLabel: { ...baseStyles.percorsoFaseLabel, color: "#CBD5E1" },
-    // Le carte del percorso nel colore del modello (erano sempre blu notte, anche nei modelli verdi o marroni).
-    percorsoFaseCard: { ...baseStyles.percorsoFaseCard, backgroundColor: sfondoCartePercorso },
-    percorsoFaseCardAmpia: { ...baseStyles.percorsoFaseCardAmpia, backgroundColor: sfondoCartePercorso },
-    percorsoFaseRomanBox: { ...baseStyles.percorsoFaseRomanBox, backgroundColor: "rgba(255,255,255,0.18)" },
-    percorsoFaseRomanBoxAmpio: { ...baseStyles.percorsoFaseRomanBoxAmpio, backgroundColor: "rgba(255,255,255,0.18)" },
-    percorsoStepIdx: { ...baseStyles.percorsoStepIdx, backgroundColor: "rgba(255,255,255,0.18)" },
-    percorsoStepIdxAmpio: { ...baseStyles.percorsoStepIdxAmpio, backgroundColor: "rgba(255,255,255,0.18)" },
-    percorsoFaseRomanText: { ...baseStyles.percorsoFaseRomanText, color: "#FFFFFF" },
-    percorsoStepIdxText: { ...baseStyles.percorsoStepIdxText, color: "#FFFFFF" },
-    percorsoStepIdxTextAmpio: { ...baseStyles.percorsoStepIdxTextAmpio, color: "#FFFFFF" },
   } : baseStyles;
 
   // Un'azienda si intesta con la ragione sociale (30/10/2026); i dati fiscali escono accanto al committente.
@@ -2449,8 +2377,8 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
 	    : [
 	        "Chiarisci eventuali dubbi tecnici o commerciali",
 	        "Conferma misure, finiture e condizioni definitive",
-	        "Firma il preventivo e versa l'acconto concordato",
-	        "Avviamo ordine, produzione e pianificazione della posa",
+	        "Controlla il totale e le modalità di pagamento",
+	        "Segui le indicazioni dell’offerta per confermare l’ordine",
 	      ];
 
   // "Chi siamo" — pagina opzionale subito dopo la cover
@@ -2472,7 +2400,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
 
   // Percorso cliente — pagina dedicata con fasi/step (default sensato se nullo)
   const percorso: SrPercorsoCliente = (tpl.percorso_cliente as SrPercorsoCliente | null) ?? SR_PERCORSO_DEFAULT;
-  const percorsoOperativo = percorso.immagini_illustrative === true || percorso.fasi.some(f => f.attivita_azienda?.trim() || f.conferma_cliente?.trim() || f.tempistiche?.trim());
+  const percorsoOperativo = percorso.fasi.some(f => f.attivita_azienda?.trim() || f.conferma_cliente?.trim() || f.tempistiche?.trim());
   const percorsoAttivo = percorso.attivo;
 
   // ─── Blocchi conversione (CRO playbook) ──────────────────────────────────
@@ -2633,7 +2561,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   ];
   if (luogoLavori) righeFirma.push(["Luogo dei lavori", luogoLavori]);
   righeFirma.push(
-    ["Documento", `Preventivo ${p.code} del ${fmtDate(p.created_at)}`],
+    ["Documento", senzaData ? `Preventivo ${p.code}` : `Preventivo ${p.code} del ${fmtDate(p.created_at)}`],
     ["Importo", `${fmtEuroFirma(totaleDocumento)} · IVA inclusa`],
     ["Validità", `${validoGiorni} giorni dalla data del documento`],
   );
@@ -2645,7 +2573,8 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   const esigenze = (Array.isArray(p.esigenze) ? p.esigenze : []) as SrEsigenza[];
   const soluzione = (Array.isArray(p.soluzione) ? p.soluzione : []) as SrSoluzioneItem[];
   const percheNoi = (Array.isArray(p.perche_noi) ? p.perche_noi : []) as Array<string | { titolo: string; descrizione?: string }>;
-  const incluso = (Array.isArray(p.incluso_investimento) ? p.incluso_investimento : []) as Array<string | { titolo: string; descrizione?: string }>;
+  const fornitura = riepilogoFornitura(isLocalModule ? detail.serramenti : []);
+  const incluso = ((Array.isArray(p.incluso_investimento) ? p.incluso_investimento : []) as Array<string | { titolo: string; descrizione?: string }>).filter(fornitura.applicabile);
   // Testimonianze: prima quelle del preventivo (override custom per cliente),
   // altrimenti fallback ai default del template (testimonianze_default). Così
   // l'azienda definisce una libreria di recensioni una volta in template e
@@ -2735,7 +2664,9 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     });
   // Se un articolo ha il disegno, nell'allegato la colonna della foto ospita le due viste (da dentro e da fuori).
   const conDisegni = serramentiGrouped.some((g) => disegni[chiaveDisegno(g.family_id, g.larghezza, g.altezza, g.valori_assi, g.disegno_config, g.scelte_assi, { interno: g.colore_interno, esterno: g.colore_esterno })]);
-  const colonnaFoto = conDisegni ? 160 : 70;
+  const visteGrandi = conDisegni && serramentiGrouped.length <= 2;
+  const colonnaFoto = conDisegni ? (visteGrandi ? 236 : 160) : 70;
+  const altezzaDisegno = visteGrandi ? 138 : ALTEZZA_DISEGNO_ALLEGATO;
 
   // ─── Milestone 9 · Pagine foto-tecniche per articolo ──────────────────
   // Per ogni gruppo serramento, raccogliamo le foto sopralluogo + render AI
@@ -2819,26 +2750,9 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   // Di serie per i serramenti (storie di famiglia, termocamera), l'azienda le
   // cambia o le toglie dall'ordine delle pagine. Riempiono lo spazio che quelle
   // pagine lasciavano bianco.
-  const fotoPercorso = fotoPaginaPerIlPdf(tpl.pdf_pagine_foto, "percorso", "serramenti", tpl.pdf_blocchi);
-  // Riquadro della foto del percorso: 507 punti (la pagina meno i margini) per 220.
-  // Una foto più larga di così si mostra intera, alta quanto chiede la sua proporzione.
-  const proporzionePercorso = proporzioniImmagine(fotoPercorso);
-  const altezzaFotoPercorso = proporzionePercorso != null && proporzionePercorso > 507 / 220
-    ? Math.round(507 / proporzionePercorso)
-    : 220;
-  // La foto sotto le fasi, solo se la pagina ha posto: con tante fasi o tanti passaggi resta senza, invece di finire da sola su un foglio.
-  const fotoPercorsoMostrata = !percorsoOperativo && Boolean(fotoPercorso) && (() => {
-    const perRiga = percorso.fasi.length <= 4 ? percorso.fasi.length : percorso.fasi.length <= 6 ? 3 : 4;
-    const righe = Math.ceil(percorso.fasi.length / perRiga);
-    const passiMax = Math.max(...percorso.fasi.map((f) => f.step.length));
-    const occupato = 170 + righe * (58 + passiMax * 17);
-    return occupato + altezzaFotoPercorso + 10 <= 700;
-  })();
-  // Senza foto le carte si fanno larghe (due per riga, passaggi a 10,5 punti): quattro carte strette da 8,5 lasciavano
-  // mezzo foglio bianco. Se nemmeno così ci stanno (tante fasi, passaggi lunghi), restano come prima.
-  const percorsoAmpio = !fotoPercorsoMostrata && percorsoAttivo && percorso.fasi.length > 0
-    && altezzaPercorsoAmpio({ titolo: percorso.titolo, sottotitolo: percorso.sottotitolo, fasi: percorso.fasi }) <= ALTEZZA_UTILE - 8;
-  const fotoConfronto =fotoPaginaPerIlPdf(tpl.pdf_pagine_foto, "confronto", "serramenti", tpl.pdf_blocchi);
+  const essenziale = tpl.pdf_blocchi?.studio_immagini === "essenziale";
+  const fotoPercorso = fotoPianoLavori?.personalizzata;
+  const fotoConfronto = essenziale && eFotoDiSerie(leggiFotoPagina("confronto","serramenti",tpl.pdf_blocchi)) ? null : fotoPaginaPerIlPdf(tpl.pdf_pagine_foto, "confronto", "serramenti", tpl.pdf_blocchi);
   const fotoCta = fotoPaginaPerIlPdf(tpl.pdf_pagine_foto, "cta", "serramenti", tpl.pdf_blocchi);
 
   // Le otto domande di serie sbordavano di una sola sul foglio dopo, lasciandolo bianco al 90% (Renova, pagina 18):
@@ -2861,6 +2775,10 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                 <Text style={styles.pageEyebrow}>{tGaranzie.occhiello}</Text>
                 <Text style={styles.pageTitle}>{tGaranzie.titolo}</Text>
                 {tGaranzie.intro ? <Text style={styles.pageSubtitle}>{tGaranzie.intro}</Text> : null}
+                {fotoStudio.assistenza && garanzie.length<=4 && garanzie.every(g=>(g.descrizione?.length ?? 0)<175) && <View wrap={false}>
+                  <Image src={fotoStudio.assistenza} style={{width:"100%",height:185,objectFit:"cover",borderRadius:3}}/>
+                  <Text style={{fontSize:8,color:C.gray500,marginTop:5}}>Immagine illustrativa generata con IA.</Text>
+                </View>}
 </View>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
                   {garanzie.slice(0, 6).map((g, i) => (
@@ -3005,20 +2923,31 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   const PAGINE_DEI_BLOCCHI = Object.keys(PAGINE_BLOCCO) as PaginaBlocco[];
   for (const id of PAGINE_DEI_BLOCCHI) {
     const chiave = PAGINE_BLOCCO[id];
-    const blocco = leggiBlocco(chiave, "serramenti", tpl.pdf_blocchi);
+    let blocco = leggiBlocco(chiave, "serramenti", tpl.pdf_blocchi);
     let foto = fotoPerIlPdf(tpl.pdf_blocchi_foto, chiave, blocco.foto);
+    // Lascia inalterate le scelte esplicite, incluse le immagini selezionate dalla libreria.
+    const archivio = tpl.pdf_blocchi?.modulo_defaults;
+    const serie = leggiBlocco(chiave, "serramenti", archivio);
+    const predefinite = blocco.foto.length > 0 && blocco.foto.length === serie.foto.length
+      && blocco.foto.every((url,i)=>url === serie.foto[i] && eFotoDiSerie(url));
     let lineaFoto: string | undefined;
-    if (id === "come_funziona" && tpl.pdf_blocchi?.modulo_intervento === "finestre" && foto.every(f => f.diSerie)) {
+    if (predefinite && id === "come_funziona" && (!tpl.pdf_blocchi?.modulo_intervento || tpl.pdf_blocchi?.modulo_intervento === "finestre") && foto.every(f => f.diSerie)) {
       const linea = prodottiPresentati.length === 1 ? prodottiPresentati[0] : null;
       const immagine = linea?.immagini?.find(i => i.ruolo === "sezione")?.url ?? linea?.immagine_url;
-      foto = immagine ? [{ src: immagine, diSerie: false }] : [];
+      if (immagine) foto = [{ src: immagine, diSerie: false }];
       if (immagine && linea) lineaFoto = linea.nome;
     }
+    const editoriale = id === "documenti" ? fotoStudio.fascicolo : id === "come_funziona" ? fotoStudio.campioni : null;
+    if (!essenziale && editoriale && predefinite && foto.length && foto.every(f=>f.diSerie)) {
+      foto = [{src:editoriale,diSerie:true}];
+      blocco = {...blocco,nota:blocco.nota ?? "Immagine illustrativa generata con IA. Per i prodotti forniti fanno fede le specifiche dell’offerta."};
+    }
+    if (essenziale) foto = foto.filter(f=>!f.diSerie);
     scorrevoli[id] = blocco.voci.length > 0 || foto.length > 0
       ? <SezioneBlocco blocco={blocco} foto={foto} C={C} styles={styles} moduloLocale={isLocalModule}
           altezzaFotoMax={id === "protezione" && analisi ? 120 : undefined}
           fotoTecnica={Boolean(lineaFoto)} lineaFoto={lineaFoto}
-          fascicolo={id === "documenti" && tpl.pdf_blocchi?.modulo_intervento === "finestre" && foto.every(f => f.diSerie)} />
+          fascicolo={id === "documenti" && tpl.pdf_blocchi?.modulo_intervento === "finestre" && !foto.length} />
       : null;
     if (id === "protezione" && analisi) scorrevoli[id] = <>{scorrevoli[id]}<PosaInterventoPdf analisi={analisi} soloFornitura={detail.serramenti.flatMap((s, i) => s.posa_esclusa ? [i + 1] : [])} /></>;
   }
@@ -3037,6 +2966,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     for (const f of fotoPerIlPdf(tpl.pdf_blocchi_foto, chiave, leggiBlocco(chiave, "serramenti", tpl.pdf_blocchi).foto)) fotoUsate.add(f.src);
   }
   const fotoLibera = (chiave: "proposta" | "allegato" | "dettagli" | "investimento"): string | null => {
+    if (essenziale && eFotoDiSerie(leggiFotoPagina(chiave, "serramenti", tpl.pdf_blocchi))) return null;
     const src = fotoPaginaPerIlPdf(tpl.pdf_pagine_foto, chiave, "serramenti", tpl.pdf_blocchi);
     if (!src || fotoUsate.has(src)) return null;
     fotoUsate.add(src);
@@ -3109,7 +3039,9 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   const pezziDeiDettagli = pezziDettagli(datiDettagli, graficoRecupero);
   // La pagina del prezzo: quanto occupa, per decidere se la foto sotto il prezzo vale (vedi impaginaSerramento).
   // Col prezzo scritto a mano il totale non viene dalle righe: le finestre possono essere tutte a 0 €.
-  const sottotitoloInvestimento = totaleCalcolato.prezzo_manuale
+  const sottotitoloInvestimento = fornitura.nota
+    ? [fornitura.nota, totaleCalcolato.prezzo_manuale ? "Totale impostato per la fornitura descritta." : "Totale calcolato sulle voci, con gli sconti e l’IVA indicati.", "Eventuali varianti future saranno indicate in una nuova revisione."].join(" ")
+    : totaleCalcolato.prezzo_manuale
     ? "Il totale comprende la fornitura descritta nelle pagine precedenti, gli sconti applicati e l'IVA selezionata. Eventuali varianti future saranno indicate in una nuova revisione."
     : "Il totale è calcolato sulla composizione dell'offerta, sugli sconti applicati e sull'IVA selezionata. Eventuali varianti future saranno indicate in una nuova revisione.";
   const pezziDellInvestimento = pezziInvestimento({
@@ -3151,9 +3083,9 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
         <CopertinaDocumento
           tema={temaProve}
           bookmark={srSectionAnchor("cover")}
-          data={fmtDate(p.created_at)}
+          data={senzaData ? "" : fmtDate(p.created_at)}
           nota={[
-            !coverShowClientCard ? `Preventivo ${p.code} · ${fmtDate(p.created_at)}` : null,
+            !coverShowClientCard ? (senzaData ? `Preventivo ${p.code}` : `Preventivo ${p.code} · ${fmtDate(p.created_at)}`) : null,
             `Validità dell’offerta: ${p.valido_fino_giorni ?? 15} giorni`,
           ].filter(Boolean).join(" · ")}
           avviso={urgenzaAttiva ? [
@@ -3345,7 +3277,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
           <View style={styles.coverFooterRule} />
           <View>
             <Text>Preventivo <Text style={styles.coverFooterStrong}>{p.code}</Text></Text>
-            <Text>{fmtDate(p.created_at)} · valido {p.valido_fino_giorni ?? 15} giorni</Text>
+            <Text>{senzaData ? "" : `${fmtDate(p.created_at)} · `}valido {p.valido_fino_giorni ?? 15} giorni</Text>
           </View>
         </View>
       </Page>}
@@ -3604,28 +3536,11 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
           ),
           allegato_tecnico: (
             <>
-            {/* ─── PAGINA 3 — ALLEGATO TECNICO ────────────────────────────────── */}
+            {/* ─── COMPOSIZIONE DELL’OFFERTA ────────────────────────────────── */}
             <Page size="A4" style={styles.page}>
               <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
 
-              <Text style={styles.pageEyebrow}>Allegato tecnico</Text>
-              <Text style={styles.pageTitle}>Cosa installeremo{"\n"}in cantiere.</Text>
-              <Text style={styles.pageSubtitle}>{isLocalModule ? "Prodotti, quantità e caratteristiche della fornitura prevista." : "Composizione dettagliata di serramenti, accessori e scelte tecniche previste."}</Text>
-
-              {tpl.pdf_blocchi?.modulo_intervento === "combinato" && <View style={{ marginBottom: 18 }}>
-                <Text style={styles.sectionTitle} minPresenceAhead={70}>La fornitura, ambiente per ambiente</Text>
-                {serramentiRoomSummary(detail.serramenti).map((room, index) => <View key={room.name} style={{ marginBottom: 8, borderLeftWidth: 3, borderLeftColor: primaryColor, backgroundColor: C.gray50, padding: 12 }}>
-                  <Text minPresenceAhead={28} style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>{String(index + 1).padStart(2, "0")} · {room.name}</Text>
-                  {room.products.map((product, i) => <View key={i} wrap={false} style={{ flexDirection: "row", marginBottom: 4 }}>
-                    <Text style={{ flex: 1, fontSize: 10, lineHeight: 1.4 }}>{product.label}</Text>
-                    <Text style={{ width: 45, textAlign: "right", fontSize: 10 }}>× {product.quantity}</Text>
-                  </View>)}
-                </View>)}
-                <Text style={{ fontSize: 8, color: C.gray500, lineHeight: 1.4 }}>Raggruppamento per ambiente indicato in offerta. Misure, aperture e abbinamenti per singolo vano sono da verificare nel dettaglio tecnico.</Text>
-              </View>}
-
-              {/* Titolo e prima riga della tabella sullo stesso foglio: la testata `fixed` da sola in fondo non dice niente. */}
-              <Text style={styles.sectionTitle} minPresenceAhead={150}>{isLocalModule ? "Composizione della fornitura" : "Composizione serramenti"} · {numSerr} {numSerr === 1 ? "pezzo" : "pezzi"}</Text>
+              <Text style={styles.pageTitle} minPresenceAhead={180}>Composizione dell’offerta</Text>
               <View style={styles.table}>
                 {/* fixed: l'header colonne si ripete sulle pagine successive SOLO
                     finché la tabella composizione continua (react-pdf lo propaga
@@ -3710,7 +3625,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                   const disegnoRiga = disegni[chiaveDisegno(g.family_id, g.larghezza, g.altezza, g.valori_assi, g.disegno_config, g.scelte_assi, { interno: g.colore_interno, esterno: g.colore_esterno })];
                   righeAllegato.push({
                     colonnaFoto,
-                    altezzaFoto: disegnoRiga ? ALTEZZA_DISEGNO_ALLEGATO + 10 : undefined,
+                    altezzaFoto: disegnoRiga ? altezzaDisegno + 12 : undefined,
                     macro: macroNomeRow,
                     titolo: [titoloConLinea(titolo, scheda.linea), g.ambiente ? ` · ${g.ambiente}` : "", g.is_omaggio ? "  IN OMAGGIO " : "", g.posa_esclusa ? "  SOLO FORNITURA " : ""].join(""),
                     datiPrincipali: [dimensioni, materialeFromFamily(family) ?? (g.materiale !== "—" ? g.materiale : null), g.serie].filter(Boolean).join(" · "),
@@ -3737,8 +3652,8 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                           <View style={{ flexDirection: "row", marginRight: 8 }}>
                             {disegnoRiga.viste.map((v) => (
                               <View key={v.vista} style={{ width: (colonnaFoto - 8) / 2, alignItems: "center" }}>
-                                <Image src={v.immagine.src} style={{ width: "100%", height: ALTEZZA_DISEGNO_ALLEGATO, objectFit: "contain" as const }} />
-                                <Text style={{ fontSize: 6, color: C.gray500 }}>{v.vista === "interna" ? "Da dentro" : "Da fuori"}</Text>
+                                <Image src={v.immagine.src} style={{ width: "100%", height: altezzaDisegno, objectFit: "contain" as const }} />
+                                <Text style={{ fontSize: visteGrandi ? 8 : 6, color: C.gray500 }}>{v.vista === "interna" ? "Da dentro" : "Da fuori"}</Text>
                               </View>
                             ))}
                           </View>
@@ -4163,7 +4078,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
             })}
             </>
           ),
-          investimento: (
+          investimento: senzaPrezzi ? null : (
             <>
             {/* ─── PAGINA — ECONOMICA (spostata DOPO i prodotti) ─────────────────
                 La pagina economica viene mostrata dopo l'allegato tecnico e le
@@ -4174,7 +4089,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
               <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
 
               <Text style={styles.pageEyebrow}>Proposta economica</Text>
-              <Text style={styles.investmentTitle}>Importo chiaro.{"\n"}Senza sorprese.</Text>
+              <Text style={styles.investmentTitle}>Il tuo investimento</Text>
               <Text style={styles.investmentSubtitle}>{sottotitoloInvestimento}</Text>
 
               <View style={styles.priceBoxCompact} wrap={false}>
@@ -4354,7 +4269,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                 </View>)}
               </View>}
 
-              {moduleExclusions.trim() && <View style={styles.investmentBlock}>
+              {moduleExclusions.trim().length > 0 && <View style={styles.investmentBlock}>
                 <Text style={styles.investmentSectionTitle} minPresenceAhead={30}>Esclusioni e opere da confermare</Text>
                 <Text style={styles.bulletText}>{moduleExclusions}</Text>
               </View>}
@@ -4588,103 +4503,18 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
           ),
           percorso: (
             <>
-            {/* ─── PAGINA "IL TUO PERCORSO" — fasi + step in cards verticali ─────
-                Posizionata RIGHT BEFORE la CTA "Pronti per partire" come anteprima
-                del workflow. Layout: hero con numero step totali + grid di card
-                scure (1 per fase) con elenco passaggi numerati. Editabile dal
-                template editor. */}
             {percorsoAttivo && percorso.fasi.length > 0 && (
               <Page size="A4" style={styles.page}>
                 <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
 
-                {percorsoOperativo ? <View style={{ marginBottom: 8 }} minPresenceAhead={110}>
-                  <Text style={styles.pageEyebrow}>Il percorso, passo dopo passo · {percorso.fasi.length} fasi</Text>
-                  <Text style={[styles.pageTitle, { fontSize: 26 }]}>{percorso.titolo}</Text>
-                  <Text style={[styles.pageSubtitle, { fontSize: 10, marginBottom: 0 }]}>{percorso.sottotitolo}</Text>
-                </View> : <View style={{ alignItems: "center", marginBottom: percorsoAmpio ? PERCORSO_AMPIO.spazioSottoTesta : 16, marginTop: percorsoAmpio ? 18 : 6 }}>
-                  <View style={styles.percorsoBadge}>
-                    <Text style={styles.percorsoBadgeText}>Il tuo percorso</Text>
-                  </View>
-                  <Text style={styles.percorsoBigNumber}>{percorsoTotaleStep}</Text>
-                  {/* Il numero da solo («13» enorme) non diceva di cosa: ora è un dato con la sua unità. */}
-                  <Text style={{ fontSize: 8.5, fontWeight: 700, color: C.gray500, letterSpacing: 1.4, textTransform: "uppercase" as const, marginTop: 4, marginBottom: 6 }}>
-                    {`${percorsoTotaleStep === 1 ? "passaggio" : "passaggi"} in ${percorso.fasi.length} ${percorso.fasi.length === 1 ? "fase" : "fasi"}`}
-                  </Text>
-                  <Text style={{
-                    fontSize: 18, fontWeight: 700, color: C.gray900,
-                    textAlign: "center" as const, marginTop: 4, letterSpacing: -0.3,
-                  }}>
-	                    {percorso.titolo}
-                  </Text>
-                  <Text style={{
-                    fontSize: 10, color: C.gray500, textAlign: "center" as const,
-                    marginTop: 6, maxWidth: 380,
-                  }}>
-                    {percorso.sottotitolo}
-                  </Text>
-                </View>}
-
-                {/* Le carte: con la foto sotto restano strette (1 fase → 100%, 2 → 49%, 3 → 32%, 4 → 23.5%, 5 e 6 → tre per riga, 7 e più → 23.5%).
-                    Senza foto sono larghe (1, 2 e 3 fasi come prima, 4 fasi due per riga, 5 e 6 tre per riga, 7 e più quattro) e il testo sale a 10,5 punti. */}
-                {percorsoOperativo ? <PianoLavoriEditorialePdf fasi={percorso.fasi} colore={C.ink} foto={fotoPianoLavori} /> : (() => {
-                  const perRigaAmpio = carteDelPercorsoPerRiga(percorso.fasi.length);
-                  const cardWidth = percorsoAmpio
-                    ? (perRigaAmpio === 1 ? "100%" : perRigaAmpio === 2 ? "49%" : perRigaAmpio === 3 ? "32%" : "23.5%")
-                    : percorso.fasi.length === 1 ? "100%"
-                    : percorso.fasi.length === 2 ? "49%"
-                    : percorso.fasi.length === 3 ? "32%"
-                    : percorso.fasi.length === 4 ? "23.5%"
-                    : percorso.fasi.length <= 6 ? "32%" // cinque e sei fasi: due righe da tre (a due per riga la quinta finiva da sola su un foglio)
-                    : "23.5%";
-                  return (
-                <View style={{
-                  flexDirection: "row", flexWrap: "wrap", justifyContent: "center",
-                  gap: 8,
-                  marginTop: 8,
-                }}>
-                  {percorso.fasi.map((fase, fi) => {
-                    const roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][fi] ?? `${fi + 1}`;
-                    const stepBefore = percorso.fasi.slice(0, fi).reduce((acc, f) => acc + f.step.length, 0);
-                    return (
-                      <View
-                        key={fi}
-                        style={[percorsoAmpio ? styles.percorsoFaseCardAmpia : styles.percorsoFaseCard, { width: cardWidth }, percorsoAmpio ? { padding: paddingCartaPercorso(perRigaAmpio) } : {}]}
-                        wrap={false}
-                      >
-                        <View style={percorsoAmpio ? styles.percorsoFaseHeaderAmpio : styles.percorsoFaseHeader}>
-                          <View style={percorsoAmpio ? styles.percorsoFaseRomanBoxAmpio : styles.percorsoFaseRomanBox}>
-                            <Text style={styles.percorsoFaseRomanText}>{roman}</Text>
-                          </View>
-                          <View style={percorsoAmpio ? { flex: 1 } : undefined}>
-                            <Text style={styles.percorsoFaseLabel}>Fase {fi + 1}</Text>
-                            <Text style={percorsoAmpio ? styles.percorsoFaseNameAmpio : styles.percorsoFaseName}>{fase.nome.toUpperCase()}</Text>
-                          </View>
-                        </View>
-                        {/* Numerazione globale step dentro la fase */}
-                        {fase.step.map((step, si) => (
-                          <View key={si} style={percorsoAmpio ? [styles.percorsoStepRowAmpio, si === fase.step.length - 1 ? { marginBottom: 0 } : {}] : styles.percorsoStepRow}>
-                            <View style={percorsoAmpio ? styles.percorsoStepIdxAmpio : styles.percorsoStepIdx}>
-                              <Text style={percorsoAmpio ? styles.percorsoStepIdxTextAmpio : styles.percorsoStepIdxText}>
-                                {String(stepBefore + si + 1).padStart(2, "0")}
-                              </Text>
-                            </View>
-                            <Text style={percorsoAmpio ? styles.percorsoStepTextAmpio : styles.percorsoStepText}>{step}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    );
-                  })}
+                <View style={{ marginBottom: 8 }} minPresenceAhead={125}>
+                  <Text style={styles.pageEyebrow}>{`Il tuo percorso   /   ${percorso.fasi.length} ${percorso.fasi.length===1?"fase":"fasi"}   ·   ${percorsoTotaleStep} ${percorsoTotaleStep===1?"passaggio":"passaggi"}`}</Text>
+                  <Text style={[styles.pageTitle, { fontSize: 26, marginBottom: 7 }]}>{percorso.titolo}</Text>
+                  {!!percorso.sottotitolo && <Text style={[styles.pageSubtitle, { fontSize: 10.5, marginBottom: 7 }]}>{percorso.sottotitolo}</Text>}
                 </View>
-                  );
-                })()}
-
-                {/* La foto sotto le fasi, solo se la pagina ha posto: con tante fasi
-                    o tanti passaggi resta senza, invece di finire da sola su un foglio.
-                    Una foto più larga del riquadro (il trittico prima/durante/dopo di
-                    serie) esce intera, più bassa: ritagliata perderebbe i lati. */}
-                {fotoPercorsoMostrata && fotoPercorso ? (
-                  <Image src={fotoPercorso} style={{ width: "100%", height: altezzaFotoPercorso, objectFit: "cover", borderRadius: 6, marginTop: 18 }} />
-                ) : null}
+                {percorsoOperativo
+                  ? <PianoLavoriEditorialePdf fasi={percorso.fasi} colore={C.ink} foto={fotoPianoLavori} />
+                  : <PercorsoVerticalePdf fasi={percorso.fasi} colore={C.ink} foto={fotoPianoLavori} />}
 
                 <PageFooter companyId={companyIdDocumento} societarie={righeSocietarieFoglio} companyName={companyName} indirizzo={indirizzo} telefono={telefono} email={email} vat={vat} website={website} styles={styles} quoteCode={p.code} revisionNumber={p.revision_number} showRevisionFooter={tpl.pdf_show_revision_footer !== false} capitaleSociale={capitaleSociale} numeroRea={numeroRea} pec={pec} showLegalFooter={showLegalFooter} />
               </Page>
@@ -4866,7 +4696,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
             )}
             </>
           ),
-          cta: (
+          cta: senzaPassi ? null : (
             <>
             {/* ─── PAGINA FINALE — CTA + RENDER + TESTIMONIANZE ───────────────── */}
             <Page size="A4" style={styles.page}>
@@ -5021,7 +4851,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
           // mente senza dover svuotare il testo dal DB.
           condizioni: (
             <>
-            {condizioniLegaliAttivo && condizioniLegaliTesto && (
+            {!senzaPrezzi && condizioniLegaliAttivo && condizioniLegaliTesto && (
               <Page size="A4" style={[styles.page, { paddingTop: 48, paddingBottom: margineInferiorePiede(righeSocietarieFoglio?.length ? companyIdDocumento : null, 72) }]}>
                 <PageFooter companyId={companyIdDocumento} societarie={righeSocietarieFoglio} companyName={companyName} indirizzo={indirizzo} telefono={telefono} email={email} vat={vat} website={website} styles={styles} quoteCode={p.code} revisionNumber={p.revision_number} showRevisionFooter={tpl.pdf_show_revision_footer !== false} capitaleSociale={capitaleSociale} numeroRea={numeroRea} pec={pec} showLegalFooter={showLegalFooter} />
                 {/* Le condizioni si leggono riga per riga: prima il testo si stampava
@@ -5048,7 +4878,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                 cosa si firma, la dichiarazione, le firme, poi le clausole a parte.
                 Il titolo è «ACCETTAZIONE PROPOSTA» in tutti i PDF dei preventivi
                 (richiesta di Renova, 05/10/2026). */}
-            {condizioniLegaliAttivo && condizioniLegaliTesto && (
+            {!senzaPrezzi && condizioniLegaliAttivo && condizioniLegaliTesto && (
               <Page size="A4" style={styles.page}>
                 <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
                 <Text style={styles.pageEyebrow}>Per accettazione</Text>
@@ -5109,7 +4939,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                 Esce quando l'azienda lo accende nel modello (spento di serie): serve
                 a chi firma con un privato a casa sua o a distanza, e allora va
                 consegnato con il contratto. */}
-            {condizioniLegaliAttivo && condizioniLegaliTesto && moduloRecessoAttivo && (
+            {!senzaPrezzi && condizioniLegaliAttivo && condizioniLegaliTesto && moduloRecessoAttivo && (
               <Page size="A4" style={styles.page}>
                 <PageHeader code={p.code} companyName={companyName} logoUrl={logoUrl} primaryColor={primaryColor} styles={styles} />
                 <Text style={styles.pageEyebrow}>Allegato</Text>

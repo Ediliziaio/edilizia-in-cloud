@@ -10,3 +10,18 @@ describe("Schema 3D del preventivo online",()=>{
  });
  it("riapre altezza e pendenza salvate e respinge quote non valide",()=>{const p=creaDisegnoTetto("due_falde");p.schema3d={altezza:18,pendenza:32};expect(leggiDisegnoCommerciale(JSON.parse(JSON.stringify(p)))?.schema3d).toEqual(p.schema3d);expect(leggiDisegnoCommerciale({...p,schema3d:{altezza:NaN,pendenza:32}})).toBeNull();expect(leggiDisegnoCommerciale({...p,schema3d:{altezza:18,pendenza:90}})).toBeNull();});
 });
+
+it("inclina i moduli dritti verso il centro senza ruotarli in pianta",()=>{
+  const base=disponiModuliOttimizzati(creaDisegnoTetto("due_falde",12,8),12,"auto");
+  const input={...base,schema3d:{altezza:5,pendenza:30,invertita:true}};
+  const riletto=leggiDisegnoCommerciale(JSON.parse(JSON.stringify(input)))!;
+  expect(riletto.schema3d?.invertita).toBe(true);
+  const {runtime,piano}=schemaDalDisegno(riletto);
+  const pannelli=pannelliDalDisegnoReale(runtime.edificio,piano);
+  expect(pannelli).toHaveLength(12);
+  for(const p of pannelli){
+    const z=p.vertici.map(v=>v.z);
+    expect(Math.max(...z)-Math.min(...z)).toBeGreaterThan(.1);
+  }
+  expect(riletto.pannelli).toEqual(base.pannelli);
+});

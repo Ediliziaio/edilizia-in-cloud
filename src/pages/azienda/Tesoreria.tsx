@@ -1,12 +1,12 @@
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CategorieCassaConfig } from "@/components/controllo-gestione/CategorieCassaConfig";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Landmark, LayoutDashboard, CreditCard, ArrowLeftRight, Link2, RefreshCw, Loader2, TrendingUp, Settings, Receipt, ChevronDown } from "lucide-react";
+import { Landmark, LayoutDashboard, CreditCard, ArrowLeftRight, RefreshCw, Loader2, TrendingUp, Settings, Receipt, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,12 +33,11 @@ import { ManualTreasuryPanel } from "@/components/tesoreria/ManualTreasuryPanel"
 import { useManualTreasury } from "@/hooks/useManualTreasury";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
-import { useIsMobile } from "@/hooks/use-mobile";
+
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Il collegamento e il recupero delle banche devono restare disponibili anche sul telefono.
-const TREASURY_TABS_MOBILE = new Set(["overview", "conti", "transazioni", "riconciliazione"]);
 
 const TREASURY_TABS = new Set([
   "overview",
@@ -64,21 +63,30 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function Tesoreria() {
+  const { effectiveCompany } = useAuth();
+  return <TesoreriaAzienda key={effectiveCompany?.id} />;
+}
+
+function TesoreriaAzienda() {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const permessi = usePermissions();
-  const isMobile = useIsMobile();
+
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
+
   const [syncing, setSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState(() => permessi.canViewBankBalances ? getSafeTab(searchParams) : "transazioni");
   const [refreshKey, setRefreshKey] = useState(0);
+  // I salvataggi invalidano già il registro. Cambiare anche la chiave avvia una seconda lettura.
+  const [connectionVersion, setConnectionVersion] = useState(0);
   const { isScopriPlan } = useSubscriptionLimits();
+  const lastCheck = useRef(0);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [hasConnections, setHasConnections] = useState<boolean | null>(null);
   // Tesoreria manuale: conti/casse creati a mano (senza Open Banking).
   // Permettono di usare la tesoreria anche senza collegare la banca.
-  const { accounts: manualAccounts, isLoading: manualLoading } = useManualTreasury();
+  const { accounts: manualAccounts, isLoading: manualLoading, accountsError, refetchAccounts } = useManualTreasury();
   const hasManualAccounts = manualAccounts.length > 0;
 
   const handleTabChange = useCallback((value: string) => {
@@ -87,6 +95,7 @@ export default function Tesoreria() {
     setActiveTab(value);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
+      next.delete("apertiAl");
       if (value === "overview") next.delete("tab");
       else next.set("tab", value);
       return next;
@@ -99,37 +108,35 @@ export default function Tesoreria() {
       return;
     }
 
-    const { count, error } = await supabase
-      .from("bank_connections")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", effectiveCompany.id)
-      .neq("status", "disconnected");
-
-    if (error) {
-      toast.error(tr("Impossibile verificare le connessioni bancarie"), { description: error.message });
-      setHasConnections(false);
-      return;
+    const sequence = ++lastCheck.current;
+    try {
+      const { count, error } = await supabase
+        .from("bank_connections")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", effectiveCompany.id)
+        .eq("provider_slug", "distyra")
+        .neq("status", "disconnected");
+      if (sequence !== lastCheck.current) return;
+      if (error || count == null) throw new Error();
+      setCheckFailed(false);
+      setHasConnections(count > 0);
+    } catch {
+      if (sequence === lastCheck.current) setCheckFailed(true);
     }
-
-    setHasConnections((count ?? 0) > 0);
   }, [effectiveCompany?.id]);
 
   const handleConnectionChanged = useCallback(async () => {
     await checkConnections();
+    setConnectionVersion(value => value + 1);
     setRefreshKey((value) => value + 1);
   }, [checkConnections]);
   // Al ritorno dalla banca finalizza soltanto il collegamento Distyra.
   const distyraFinalizing = useDistyraReturn(effectiveCompany?.id, handleConnectionChanged, permessi.canEditSettingsIntegrations && permessi.canViewBankBalances);
 
   useEffect(() => {
-    if (effectiveCompany?.id) {
-      void checkConnections();
-    } else {
-      // No company context: show onboarding after brief delay
-      const t = setTimeout(() => setHasConnections(false), 2000);
-      return () => clearTimeout(t);
-    }
-  }, [effectiveCompany?.id, checkConnections]);
+    if (effectiveCompany?.id && !isScopriPlan) void checkConnections();
+    return () => { lastCheck.current++; };
+  }, [effectiveCompany?.id, checkConnections, isScopriPlan]);
 
   useEffect(() => {
     const safeTab = getSafeTab(searchParams);
@@ -182,6 +189,16 @@ export default function Tesoreria() {
     );
   }
 
+  if (checkFailed || (accountsError && !hasConnections)) {
+    return <div role="alert" className="space-y-3 rounded-xl border p-5">
+      <p>{checkFailed ? tr("Impossibile verificare le connessioni bancarie") : tr("Impossibile caricare i conti manuali.")}</p>
+      <Button variant="outline" onClick={() => {
+        if (checkFailed) void checkConnections();
+        if (accountsError) void refetchAccounts();
+      }}>{tr("Riprova")}</Button>
+    </div>;
+  }
+
   if (hasConnections === null || manualLoading || distyraFinalizing) {
     return (
       <div className="space-y-6">
@@ -225,28 +242,7 @@ export default function Tesoreria() {
             </div>
           </div>
         </div>
-        {/* Mobile: titolo e bottone, senza riquadro tratteggiato, icona,
-            spiegazione ed etichette. */}
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-muted-foreground/30 bg-muted/20 py-16 gap-5 text-center max-sm:gap-3 max-sm:border-0 max-sm:bg-transparent max-sm:py-2">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 max-sm:hidden">
-            <Landmark className="h-8 w-8 text-primary" />
-          </div>
-          <div className="space-y-2 max-w-md">
-            <h2 className="text-xl font-semibold max-sm:text-base">{tr("Collega il tuo conto bancario")}</h2>
-            <p className="text-muted-foreground text-sm max-sm:hidden">
-              {tr("Connetti il tuo conto tramite Open Banking (PSD2) per visualizzare saldi, transazioni e riconciliare automaticamente i movimenti. Il collegamento si gestisce in Impostazioni → Integrazioni.")}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 justify-center text-xs text-muted-foreground max-sm:hidden">
-            <Badge variant="outline">{tr("Open Banking · PSD2")}</Badge>
-            <Badge variant="outline">{tr("Sicuro e crittografato")}</Badge>
-            <Badge variant="outline">{tr("Importazione dei movimenti")}</Badge>
-          </div>
-          <Button onClick={() => navigate("/azienda/impostazioni/integrazioni")} className="mt-2 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600 max-sm:mt-0 max-sm:h-9 max-sm:text-xs">
-            <Link2 className="h-4 w-4 mr-2" />
-            {tr("Collega primo conto")}
-          </Button>
-        </div>
+        <BankConnectionsCard onChanged={handleConnectionChanged} handleReturn={false} />
 
         <Button variant="outline" onClick={() => handleTabChange("note-spese")}>
           <Receipt className="mr-2 h-4 w-4" /> {tr("Note spese")}
@@ -268,13 +264,10 @@ export default function Tesoreria() {
     );
   }
 
-  // Mobile: un indirizzo verso una scheda che qui non c'è apre la panoramica.
-  const schedaVisibile = isMobile && !TREASURY_TABS_MOBILE.has(activeTab) ? "overview" : activeTab;
-  const soloDesktop = (tab: string) => (TREASURY_TABS_MOBILE.has(tab) ? "" : "max-sm:hidden");
-  // Tra 640 e 1280 le otto linguette andavano su due righe: Connessioni, Note
-  // spese e Impostazioni (si aprono di rado) finiscono in «Altro», che prende
-  // il nome della scheda quando è aperta una di loro.
+  const schedaVisibile = activeTab;
   const SCHEDE_ALTRO = [
+    ...(permessi.canViewForecast && permessi.canViewBankBalances
+      ? [{value:"previsioni",label:tr("Previsioni"),icon:TrendingUp}] : []),
     { value: "note-spese", label: tr("Note Spese"), icon: Receipt },
     { value: "impostazioni", label: tr("Impostazioni"), icon: Settings },
   ];
@@ -324,13 +317,13 @@ export default function Tesoreria() {
           <TabsTrigger value="transazioni" className="tap-compact gap-2 max-sm:h-8 max-sm:text-xs">
             <ArrowLeftRight className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Movimenti e riconciliazione")}</span><span className="sm:hidden">{tr("Movimenti")}</span>
           </TabsTrigger>
-          <TabsTrigger value="previsioni" className={cn("gap-2", soloDesktop("previsioni"))}>
+          {permessi.canViewForecast && permessi.canViewBankBalances && <TabsTrigger value="previsioni" className="hidden gap-2 xl:inline-flex">
             <TrendingUp className="h-4 w-4" /> {tr("Previsioni")}
-          </TabsTrigger>
-          <TabsTrigger value="note-spese" className={cn("gap-2", soloDesktop("note-spese"), "hidden xl:inline-flex")}>
+          </TabsTrigger>}
+          <TabsTrigger value="note-spese" className="hidden gap-2 xl:inline-flex">
             <Receipt className="h-4 w-4" /> {tr("Note Spese")}
           </TabsTrigger>
-          <TabsTrigger value="impostazioni" className={cn("gap-2", soloDesktop("impostazioni"), "hidden xl:inline-flex")}>
+          <TabsTrigger value="impostazioni" className="hidden gap-2 xl:inline-flex">
             <Settings className="h-4 w-4" /> {tr("Impostazioni")}
           </TabsTrigger>
           <DropdownMenu>
@@ -338,11 +331,11 @@ export default function Tesoreria() {
               <button
                 type="button"
                 className={cn(
-                  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:hidden xl:hidden",
+                  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-w-0 max-sm:px-1 max-sm:text-xs xl:hidden",
                   schedaInAltro && "bg-background text-foreground shadow-sm",
                 )}
               >
-                {schedaInAltro ? schedaInAltro.label : tr("Altro")}
+                <span className="truncate">{schedaInAltro ? schedaInAltro.label : tr("Altro")}</span>
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
             </DropdownMenuTrigger>
@@ -373,7 +366,7 @@ export default function Tesoreria() {
           </div>
         </TabsContent>
         <TabsContent value="transazioni">
-          <TransactionsFeed companyId={effectiveCompany?.id || ""} refreshKey={refreshKey} />
+          <TransactionsFeed mode={searchParams.get("tab")==="riconciliazione" ? "reconcile" : "all"} companyId={effectiveCompany?.id || ""} refreshKey={connectionVersion} />
         </TabsContent>
         <TabsContent value="previsioni">
           {permessi.canViewForecast && permessi.canViewBankBalances ? (

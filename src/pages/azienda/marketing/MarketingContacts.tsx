@@ -1,3 +1,4 @@
+import { regole } from "@/lib/custom-fields/anagrafica";
 import { COLUMNS, DEFAULT_VISIBLE } from "@/components/marketing/colonneContatti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
@@ -11,7 +12,7 @@ import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { leggiFiltriContatti, scriviFiltriContatti } from "@/lib/marketing/filtriContattiUrl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Upload, Plus, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
+import { Check, X, Search, Upload, Plus, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -100,6 +101,14 @@ const QUALITY_FILTERS = [
 //   anche fra le viste: due volte lo stesso filtro (24/09/2026).
 const EXTRA_QUALITY_FILTERS = ["missing_contact", "has_email", "has_phone", "contactable", "no_contact"] as const;
 
+const ORDINAMENTI = [
+  { label: "Più recenti", campo: "created_at", verso: "desc" },
+  { label: "Meno recenti", campo: "created_at", verso: "asc" },
+  { label: "Ultima attività", campo: "last_activity_at", verso: "desc" },
+  { label: "Nome A-Z", campo: "first_name", verso: "asc" },
+  { label: "Azienda A-Z", campo: "company_name", verso: "asc" },
+] as const;
+
 type ContactQualityFilter =
   | (typeof QUALITY_FILTERS)[number]["value"]
   | (typeof EXTRA_QUALITY_FILTERS)[number];
@@ -118,8 +127,8 @@ function isQualityFilter(value: string): value is ContactQualityFilter {
 }
 
 // Applica il filtro qualità/contattabilità alla query PostgREST.
-// Unica fonte di verità per lista, export e conteggi globali: la logica
-// deve restare identica nei tre punti. NB: due .or() concatenati vengono
+// Lista ed export: mantenere gli stessi predicati della RPC
+// marketing_contatti_contattabilita. NB: due .or() concatenati vengono
 // ANDati da PostgREST (parametri or= ripetuti), è il modo per esprimere
 // "manca email E manca telefono".
 function applyQualityToQuery(query: any, quality: ContactQualityFilter) {
@@ -519,15 +528,16 @@ export default function MarketingContacts() {
   const idAgente = viewAsUserId ?? user?.id;
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const contactsAccessScope = permissions.onlyAssigned ? idAgente : "tutti";
+  const contactsAccessScope = JSON.stringify([user?.id, viewAsUserId, permissions.isAdmin, permissions.onlyAssigned, permissions.canViewMarketingContacts]);
   const contactsContext = JSON.stringify([companyId, contactsAccessScope]);
-  const canEditContacts = permissions.canEditMarketingContacts;
+  const canEditContacts = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingContacts;
   // «Esporta Clienti»: senza, niente bottoni di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
   const canExportClients = permissions.canExportClients;
   const columnsStorageKey = useMemo(() => getStorageKey(user?.id, companyId), [user?.id, companyId]);
   const queryClient = useQueryClient();
-  const { data: contactCustomFields = [] } = useContactCustomFields();
+  const definizioniContatto = useContactCustomFields();
+  const contactCustomFields = useMemo(() => definizioniContatto.data ?? [], [definizioniContatto.data]);
   useContactsLive();
 
   const importFields = useMemo(() => {
@@ -616,6 +626,7 @@ export default function MarketingContacts() {
   const sortField = normalizedUrl.sortField as SortField;
   const setSortField = useCallback((v: SortField) => setURLParam("sortField", v), [setURLParam]);
   const sortDirection = normalizedUrl.sortDirection as SortDirection;
+  const ordineScelto = ORDINAMENTI.find((o) => o.campo === sortField && o.verso === sortDirection);
   const setSortDirection = useCallback((v: SortDirection) => setURLParam("sortDirection", v), [setURLParam]);
   const definizioneColonne = useMemo(() => [
     ...COLUMNS.map(c => ({ chiave: c.key, etichetta: c.label, fissa: c.key === "name", spentaDiSerie: !DEFAULT_VISIBLE.includes(c.key as typeof DEFAULT_VISIBLE[number]) })),
@@ -712,9 +723,12 @@ export default function MarketingContacts() {
   const clearSourceFilter = useCallback(() => setURLParam("source", ""), [setURLParam]);
 
 
-  useEffect(() => {
+  const filtroSelezione = JSON.stringify([contactsContext, activeTab, search, pageSize, sortField, sortDirection, filters, stalePreset, qualityFilter, meseFilter, sourceFilter]);
+  const [ultimoFiltro, setUltimoFiltro] = useState(filtroSelezione);
+  if (ultimoFiltro !== filtroSelezione) {
+    setUltimoFiltro(filtroSelezione);
     setSelectedIds(new Set());
-  }, [companyId, activeTab, search, pageSize, sortField, sortDirection, filters, stalePreset, qualityFilter]);
+  }
 
   // Helper: apply a single group's rules to get matching contact IDs
   // ── I filtri attivi, applicati a una query qualsiasi ───────────────────
@@ -810,6 +824,7 @@ export default function MarketingContacts() {
       for (let da = 0; raccolti.size < LIMITE_SELEZIONE; da += PAGINA) {
         let query = sorgenteContatti("id")
           .order(sortField, { ascending: sortDirection === "asc", nullsFirst: false })
+          .order("id")
           .range(da, da + PAGINA - 1);
         query = applicaFiltriCorrenti(query);
         const { data, error } = await query;
@@ -866,6 +881,7 @@ export default function MarketingContacts() {
         while (hasMore) {
           let query = sorgenteContatti(COLONNE)
             .order("created_at", { ascending: false })
+            .order("id")
             .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
 
           query = applicaFiltriCorrenti(query);
@@ -898,7 +914,8 @@ export default function MarketingContacts() {
       ];
 
       // Add custom field columns
-      const cfColumns = contactCustomFields.map(f => ({ key: `cf_${f.id}`, label: f.name }));
+      const esportabili = contactCustomFields.filter(c => regole(c).esporta !== false);
+      const cfColumns = esportabili.map(f => ({ key: `cf_${f.id}`, label: f.name }));
 
       // Fetch custom field values for exported contacts if any
       const cfMap: Record<string, Record<string, string>> = {};
@@ -916,7 +933,7 @@ export default function MarketingContacts() {
               .from("marketing_contact_field_values")
               .select("contact_id, field_id, value")
               .in("contact_id", lotto)
-              .order("contact_id", { ascending: true })
+              .order("contact_id", { ascending: true }).order("field_id")
               .range(pagina * 1000, (pagina + 1) * 1000 - 1);
             if (error) throw error;
             righe.push(...(vals || []));
@@ -946,7 +963,7 @@ export default function MarketingContacts() {
           created_at: c.created_at ? new Date(c.created_at).toLocaleDateString("it-IT") : "",
         };
         // Add custom field values
-        for (const cf of contactCustomFields) {
+        for (const cf of esportabili) {
           row[`cf_${cf.id}`] = cfMap[c.id]?.[cf.id] || "";
         }
         return row;
@@ -1009,46 +1026,26 @@ export default function MarketingContacts() {
   // un indirizzo con ?tab=lists mostra la prima.
   const senzaListeMobile = isMobile && listCount === 0;
 
-  // Contattabilità sull'INTERO database azienda: count esatti head-only in
-  // parallelo (mai fetch-e-conta). Su decine di migliaia di contatti i KPI
-  // calcolati sulla pagina corrente erano fuorvianti: qui i numeri dicono
-  // davvero quanti contatti hanno un recapito utilizzabile per le campagne.
+  // Un unico aggregato sulle righe visibili dell'azienda, senza scaricarle:
+  // evita cinque scansioni e cinque valutazioni delle stesse RLS.
   const { data: reachStats } = useQuery({
     queryKey: queryKeys.marketingContacts.reachability(companyId, permissions.onlyAssigned ? idAgente : null),
     staleTime: 5 * 60 * 1000,
     enabled: !!companyId,
     queryFn: async () => {
-      const base = () => {
-        let q = supabase
-          .from("marketing_contacts")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!)
-          .is("deleted_at", null);
-        if (permissions.onlyAssigned && idAgente) q = q.or(filtroSoloMiei(idAgente));
-        return q;
-      };
-      const results = await Promise.all([
-        base(),
-        applyQualityToQuery(base(), "has_email"),
-        applyQualityToQuery(base(), "has_phone"),
-        applyQualityToQuery(base(), "contactable"),
-        applyQualityToQuery(base(), "no_contact"),
-      ]);
-      const failed = results.find((r) => r.error);
-      if (failed?.error) throw failed.error;
-      const [totalRes, emailRes, phoneRes, reachableRes, unreachableRes] = results;
-      return {
-        total: totalRes.count || 0,
-        withEmail: emailRes.count || 0,
-        withPhone: phoneRes.count || 0,
-        reachable: reachableRes.count || 0,
-        unreachable: unreachableRes.count || 0,
-      };
+      const { data, error } = await supabase
+        .rpc("marketing_contatti_contattabilita", {
+          p_company_id: companyId!,
+          p_assigned_user_id: permissions.onlyAssigned && idAgente ? idAgente : undefined,
+        })
+        .single();
+      if (error) throw error;
+      return data;
     },
   });
 
   // Fetch contacts with grouped filter rules
-  const { data, isLoading, isPlaceholderData } = useQuery({
+  const { data, isLoading, isPlaceholderData, isFetching, error: erroreElenco, refetch: ricaricaElenco } = useQuery({
     // Lo scope «solo i propri» sta nella chiave: senza, passando a «Vista come»
     // la cache serviva l'elenco pieno del super admin.
     queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, stalePreset, qualityFilter, meseFilter, sourceFilter, contactsAccessScope],
@@ -1076,11 +1073,17 @@ export default function MarketingContacts() {
         // Chi non ha il dato va in fondo: in discesa Postgres mette i vuoti in
         // testa, e «Ultima attività ↓» apriva con i contatti mai lavorati.
         .order(sortField, { ascending: sortDirection === "asc", nullsFirst: false })
+        // A parità di valore decide l'id: un'importazione dà la stessa data a migliaia di
+        // contatti (6.673 in un colpo solo), e senza un ordine fisso fra loro una pagina
+        // ripeteva righe già viste e ne saltava altre.
+        .order("id")
         .range(from, to);
 
       query = applicaFiltriCorrenti(query);
 
       const { data: contactsRaw, count, error } = await query;
+      // Pagina oltre l'ultima (ricordata da prima, o contatti eliminati nel frattempo).
+      if (error?.code === "PGRST103" && page > 1) return { contacts: [] as MarketingContact[], count: 0 };
       if (error) throw error;
 
       const contactIds = (contactsRaw || []).map((c: any) => c.id);
@@ -1155,13 +1158,16 @@ export default function MarketingContacts() {
         ? previousData
         : undefined,
   });
+  const oltreLaFine = !isPlaceholderData && page > 1 && (data?.contacts.length === 0);
+  useEffect(() => {
+    if (oltreLaFine) setPage(1);
+  }, [oltreLaFine, setPage]);
   const contacts = useMemo(() => data?.contacts ?? [], [data?.contacts]);
   const previewContact = contacts.find((contact) => contact.id === previewContactId) ?? null;
-  useEffect(() => {
-    // Un contatto eliminato o uscito dai filtri non deve riaprire da solo il
+  // Un contatto eliminato o uscito dai filtri non deve riaprire da solo il
     // pannello tornando a una pagina già visitata.
     if (previewContactId && !isLoading && !isPlaceholderData && !previewContact) setPreviewContactId(null);
-  }, [previewContactId, previewContact, isLoading, isPlaceholderData]);
+
   const totalCount = data?.count || 0;
   const contactIds = useMemo(() => contacts.map((c) => c.id), [contacts]);
   const duplicateKeys = useMemo(() => {
@@ -1204,18 +1210,21 @@ export default function MarketingContacts() {
 
   // Fetch custom field values for visible contacts
   const { data: customFieldValues = {} } = useQuery({
-    queryKey: queryKeys.marketingContacts.fieldValues(companyId, contactIds),
+    queryKey: [...queryKeys.marketingContacts.fieldValues(companyId, contactIds), user?.id, viewAsUserId, permissions.onlyAssigned, permissions.canViewMarketingContacts],
     queryFn: async () => {
       if (contactIds.length === 0) return {} as Record<string, Record<string, string>>;
-      const { data: vals, error } = await supabase
-        .from("marketing_contact_field_values")
-        .select("contact_id, field_id, value")
-        .in("contact_id", contactIds);
-      if (error) throw error;
       const map: Record<string, Record<string, string>> = {};
-      for (const v of vals || []) {
-        if (!map[v.contact_id]) map[v.contact_id] = {};
-        if (v.value) map[v.contact_id][v.field_id] = v.value;
+      for (let from = 0; ; from += 500) {
+        const { data: vals, error } = await supabase
+          .from("marketing_contact_field_values")
+          .select("contact_id, field_id, value")
+          .in("contact_id", contactIds).order("contact_id").order("field_id").range(from, from + 499);
+        if (error) throw error;
+        for (const v of vals || []) {
+          map[v.contact_id] ??= {};
+          if (v.value != null) map[v.contact_id][v.field_id] = v.value;
+        }
+        if (!vals || vals.length < 500) break;
       }
       return map;
     },
@@ -1292,23 +1301,25 @@ export default function MarketingContacts() {
       if (!companyId) throw new Error("No company");
       if (!canEditContacts) throw new Error("Non hai i permessi per modificare i contatti");
       // Codice fiscale e partita IVA puliti; vuoti = null, non stringhe vuote.
-      const cleanFormData = { ...formData, tags: normalizeTagList(formData.tags),
+      const { valoriExtra, ...base } = formData;
+      const cleanFormData = { ...base, tags: normalizeTagList(formData.tags),
         fiscal_code: formData.fiscal_code?.replace(/\s+/g, "").toUpperCase() || null,
         vat_number: formData.vat_number?.replace(/\s+/g, "").toUpperCase().replace(/^IT/, "") || null };
       if (editingContact) {
         // Un contatto letto senza codice fiscale e partita IVA (vecchia cache) non li azzera salvando.
         if (!("fiscal_code" in editingContact)) { delete (cleanFormData as Partial<typeof cleanFormData>).fiscal_code; delete (cleanFormData as Partial<typeof cleanFormData>).vat_number; }
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("marketing_contacts")
           .update({ ...cleanFormData, updated_at: new Date().toISOString() })
           .eq("id", editingContact.id)
-          .eq("company_id", companyId);
+          .eq("company_id", companyId).select("id").single();
         if (error) throw error;
+        if (!data) throw new Error("Modifica non confermata");
       } else {
-        const { error } = await supabase
-          .from("marketing_contacts")
-          .insert({ ...cleanFormData, company_id: companyId });
+        const { data, error } = await supabase.rpc("crea_contatto_con_campi",
+          { azienda: companyId, scheda: cleanFormData, valori: valoriExtra ?? {} });
         if (error) throw error;
+        if (!data) throw new Error("Creazione non confermata");
       }
     },
     onSuccess: async (_, formData) => {
@@ -1435,6 +1446,30 @@ export default function MarketingContacts() {
   };
 
 
+  // Ricerca e filtri restano ricordati: chi torna sulla pagina deve vedere che l'elenco è
+  // ristretto e poterlo riaprire tutto con un clic.
+  const elencoRistretto = !!search.trim() || activeFilterCount > 0 || qualityFilter !== "all"
+    || stalePresetActive || !!meseRange || !!sourceFilter;
+  const azzeraTutto = () => setURLParams({
+    searchInput: "", filtri: "", quality: "all", filter: "", meseFilter: "", source: "", page: 1,
+  });
+  const avvisoElenco = isLoading || (contacts.length > 0 && !erroreElenco) ? null : (
+    <div role={erroreElenco ? "alert" : undefined} className="flex flex-col items-center gap-3 rounded-lg border bg-card py-12 text-center text-sm text-muted-foreground">
+      {erroreElenco ? (
+        <>
+          <span className="flex items-center gap-2 text-foreground"><AlertTriangle className="h-4 w-4 text-amber-600" /> {t("Impossibile caricare i contatti.")}</span>
+          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void ricaricaElenco()}>
+            {isFetching && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t("Riprova")}
+          </Button>
+        </>
+      ) : (
+        <>
+          {t("Nessun contatto trovato")}
+          {elencoRistretto && <Button variant="outline" size="sm" onClick={azzeraTutto}>{t("Azzera filtri")}</Button>}
+        </>
+      )}
+    </div>
+  );
   const handleApplyFilters = (f: ContactFilters) => {
     setFilters(f);
     setPage(1);
@@ -1543,9 +1578,13 @@ export default function MarketingContacts() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 max-lg:hidden">
             <ContactRound className="h-4 w-4" />
           </div>
-          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Lead / Potenziali Clienti")}</h1>
-          {!isLoading && (activeTab === "all" || senzaListeMobile) && (
-            <Badge className="bg-orange-100 tabular-nums text-orange-700 hover:bg-orange-100">{totalCount.toLocaleString(intlCampo())}</Badge>
+          {/* Sul telefono il titolo è già nella barra in alto: ripeterlo mandava «Aggiungi» su una terza riga. */}
+          <h1 className="text-lg font-bold text-slate-950 max-sm:sr-only sm:text-xl">{t("Lead / Potenziali Clienti")}</h1>
+          {!isLoading && !erroreElenco && (activeTab === "all" || senzaListeMobile) && (
+            <Badge className="gap-1 bg-orange-100 tabular-nums text-orange-700 hover:bg-orange-100">
+              {totalCount.toLocaleString(intlCampo())}
+              {isPlaceholderData && <Loader2 className="h-3 w-3 animate-spin" />}
+            </Badge>
           )}
           {/* Anche su telefono sulla riga del titolo: prima avevano una riga tutta loro. */}
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ContactsTab)} className={cn("ml-1 sm:ml-2", senzaListeMobile && "hidden")}>
@@ -1717,7 +1756,7 @@ export default function MarketingContacts() {
                       <button
                         key={key}
                         type="button"
-                        title={active ? t("Rimuovi filtro") : t("Mostra solo: {label} ({value}%)", { label: label.toLowerCase(), value: String(percento(value) ?? "") })}
+                        title={active ? t("Rimuovi filtro") : t("Mostra solo: {label} ({value}%)", { label: t(label).toLowerCase(), value: String(percento(value) ?? "") })}
                         aria-pressed={active}
                         onClick={() => setQualityFilter(active ? "all" : key)}
                         className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${
@@ -1725,7 +1764,7 @@ export default function MarketingContacts() {
                         }`}
                       >
                         <Icon className={`h-3.5 w-3.5 ${dotCls}`} />
-                        {label}
+                        {t(label)}
                         <span className="font-bold tabular-nums">{value.toLocaleString(intlCampo())}</span>
                       </button>
                     );
@@ -1755,7 +1794,17 @@ export default function MarketingContacts() {
                     spingere l'ultima vista da sola su una riga nuova. */}
                 <div className="relative hidden max-w-[280px] grow basis-[180px] sm:block">
                   <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input placeholder={t("Nome, email, telefono…")} inputMode="search" enterKeyHint="search" className="h-8 w-full pl-8 text-xs" value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(1); }} />
+                  <Input placeholder={t("Nome, email, telefono…")} inputMode="search" enterKeyHint="search" className="h-8 w-full pl-8 pr-8 text-xs" value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(1); }} />
+                  {searchInput && (
+                    <button
+                      type="button"
+                      aria-label={t("Cancella la ricerca")}
+                      onClick={() => { setSearchInput(""); setPage(1); }}
+                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-slate-100 hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
                 <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setFiltersSheetOpen(true)}>
                   <Filter className="h-3.5 w-3.5" />
@@ -1772,10 +1821,23 @@ export default function MarketingContacts() {
                     <span className="hidden sm:inline">{t("Salva lista")}</span>
                   </Button>
                 )}
-                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => { setSortDirection(sortDirection === "asc" ? "desc" : "asc"); setPage(1); }}>
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                  {t("Ordina")}
-                </Button>
+                {/* Prima «Ordina» rovesciava il verso senza dire di cosa. */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                      {t(ordineScelto?.label ?? "Ordina")}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    {ORDINAMENTI.map((o) => (
+                      <DropdownMenuItem key={o.label} className="justify-between text-xs" onClick={() => setURLParams({ sortField: o.campo, sortDirection: o.verso, page: 1 })}>
+                        {t(o.label)}
+                        {o === ordineScelto && <Check className="h-3.5 w-3.5 text-orange-600" />}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <span className="hidden sm:inline-flex"><SceltaColonne colonne={colonneContatti} /></span>
 
                 {/* Viste rapide: filtrano l'intero database, non la pagina. */}
@@ -1783,6 +1845,11 @@ export default function MarketingContacts() {
                   {QUALITY_FILTERS.map(filter => <option key={filter.value} value={filter.value}>{t(filter.label)}</option>)}
                   {EXTRA_QUALITY_FILTERS.map(value => <option key={value} value={value}>{t(({ missing_contact: "Dati di contatto incompleti", has_email: "Con email", has_phone: "Con telefono", contactable: "Contattabili", no_contact: "Non contattabili" })[value])}</option>)}
                 </UniformSelect>
+                {elencoRistretto && (
+                  <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1 px-2 text-xs text-orange-700 hover:bg-orange-50 hover:text-orange-800" onClick={azzeraTutto}>
+                    <X className="h-3.5 w-3.5" /> {t("Azzera filtri")}
+                  </Button>
+                )}
                 {qualityStats.duplicates > 0 && (
                   <span className="hidden shrink-0 items-center gap-1 text-[11px] text-amber-700 sm:inline-flex" title={t("Stessa email o stesso telefono di un altro contatto di questa pagina")}>
                     <Copy className="h-3 w-3" /> {qualityStats.duplicates} {t("possibili doppioni in questa pagina")}
@@ -1808,9 +1875,7 @@ export default function MarketingContacts() {
                   </div>
                 ))}
               </div>
-            ) : contacts.length === 0 ? (
-              <div className="text-center text-muted-foreground py-12 text-sm">{t("Nessun contatto trovato")}</div>
-            ) : (
+            ) : avvisoElenco ? avvisoElenco : (
               /* Righe dense stile tabella: con migliaia di lead le card
                  occupavano ~110px l'una; qui ~50px, una sola riga secondaria
                  e indicatori compatti (pallino stato + conteggio warning). */
@@ -1866,7 +1931,7 @@ export default function MarketingContacts() {
           </div>
 
           {/* Desktop: table */}
-          <div className="hidden lg:block">
+          <div className={cn("hidden transition-opacity lg:block", isPlaceholderData && "opacity-50")} aria-busy={isFetching}>
           {isLoading ? (
             <div className="divide-y rounded-lg border">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -1878,7 +1943,7 @@ export default function MarketingContacts() {
                 </div>
               ))}
             </div>
-          ) : (
+          ) : avvisoElenco ? avvisoElenco : (
             <ContactsTable
               contacts={contacts}
               totalCount={totalCount}
@@ -1956,7 +2021,7 @@ export default function MarketingContacts() {
         onApply={handleApplyFilters}
         companyId={companyId}
         pipelines={pipelines}
-        customFields={contactCustomFields}
+        customFields={contactCustomFields.filter(c => regole(c).filtra !== false)}
         contaContatti={contaConFiltri}
       />
 
@@ -1987,6 +2052,10 @@ export default function MarketingContacts() {
       />
 
       <ContactDialog
+        key={companyId}
+        campi={contactCustomFields}
+        caricamento={definizioniContatto.isLoading}
+        riprova={definizioniContatto.isError ? () => void definizioniContatto.refetch() : undefined}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSave={(data) => saveMutation.mutateAsync(data)}

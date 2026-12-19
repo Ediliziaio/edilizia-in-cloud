@@ -11,7 +11,7 @@
  * compare il ⇅ SuperAdminCompanySwitcher per saltare tra aziende e "Torna a
  * Admin" per uscire. Niente più doppio meccanismo.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { getSubdomainUrl } from "@/utils/subdomainNav";
 import { safeRedirect } from "@/utils/safeRedirect";
 import { useQuery } from "@tanstack/react-query";
@@ -43,11 +43,12 @@ function useDebounce(value: string, delay: number) {
   return debounced;
 }
 
-export function CompanyQuickEnterPopover() {
+export function CompanyQuickEnterPopover({ placement = "header" }: { placement?: "header" | "sidebar" }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [loadingId, setLoadingId] = useState<string | null>(null);
-  const { impersonateCompany, profile, role, company: adminCompany } = useAuth();
+  const { impersonateCompany, profile, role, user, company: adminCompany } = useAuth();
+  const entering = useRef(false);
   const { permissions } = useSuperAdminPermissions();
   const debouncedSearch = useDebounce(search, 300);
 
@@ -55,15 +56,28 @@ export function CompanyQuickEnterPopover() {
   // permesso). Gli altri admin di piattaforma non vedono il selettore.
   const canImpersonate = !!permissions?.impersonation;
 
-  const { data: companies = [], isLoading } = useQuery({
-    queryKey: ["admin-company-quick-enter", debouncedSearch],
-    queryFn: async () => {
+  // null means all companies; an explicit empty scope means no companies.
+  const scopeIds = permissions?.allowed_company_ids ?? null;
+  const allowedIds = scopeIds === null ? null : [...scopeIds].sort();
+  const actorScope = JSON.stringify([user?.id ?? profile?.id ?? null, canImpersonate, allowedIds]);
+  const currentActorScope = useRef<string | null>(actorScope);
+  useLayoutEffect(() => {
+    currentActorScope.current = actorScope;
+    return () => { currentActorScope.current = null; };
+  }, [actorScope]);
+  const searchTerm = debouncedSearch.replace(/[%_]/g, " ").trim();
+  const awaitingSearch = search.replace(/[%_]/g, " ").trim() !== searchTerm;
+  const { data: companies = [], isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ["admin-company-quick-enter", user?.id ?? profile?.id ?? null, allowedIds, searchTerm],
+    queryFn: async ({ signal }) => {
       let q = supabase
         .from("companies")
         .select("id, name, logo_url, sector")
         .eq("is_platform_admin_company", false)
-        .order("name")
-        .limit(50);
+        .order("name");
+      // Apply scope in the database, before pagination, not to the first fifty rows.
+      if (allowedIds?.length) q = q.in("id", allowedIds);
+      q = q.limit(50).abortSignal(signal);
       if (debouncedSearch) {
         const term = debouncedSearch.replace(/[%_]/g, " ").trim();
         if (term) q = q.ilike("name", `%${term}%`);
@@ -72,21 +86,23 @@ export function CompanyQuickEnterPopover() {
       if (error) throw error;
       let list = (data ?? []) as CompanyRow[];
       // Rispetta il perimetro per admin di piattaforma con scope ristretto.
-      if (permissions?.allowed_company_ids && permissions.allowed_company_ids.length > 0) {
-        const allowed = new Set(permissions.allowed_company_ids);
+      if (scopeIds !== null) {
+        const allowed = new Set(scopeIds);
         list = list.filter((c) => allowed.has(c.id));
       }
       return list;
     },
     staleTime: 5 * 60 * 1000,
-    enabled: open && canImpersonate,
+    enabled: open && canImpersonate && (allowedIds === null || allowedIds.length > 0),
   });
 
   const handleEnter = async (company: CompanyRow) => {
-    if (permissions?.allowed_company_ids?.length && !permissions.allowed_company_ids.includes(company.id)) {
+    if (scopeIds !== null && !scopeIds.includes(company.id)) {
       toast.error("Permesso negato", { description: "Questa azienda non rientra nel tuo perimetro." });
       return;
     }
+    if (entering.current) return;
+    entering.current = true;
     setLoadingId(company.id);
     try {
       // Stesso flusso canonico di CompaniesList.handleImpersonate: impersonation
@@ -94,7 +110,7 @@ export function CompanyQuickEnterPopover() {
       // sessione + impersonazione senza perdere il token (sessionStorage non
       // attraversa i subdomain).
       const impToken = await impersonateCompany(company.id, permissions ?? undefined);
-      if (!impToken) return;
+      if (!impToken || currentActorScope.current !== actorScope) return;
       if (impToken) {
         const { accessToken, refreshToken } = getCachedTokens();
         if (accessToken && refreshToken) {
@@ -126,6 +142,7 @@ export function CompanyQuickEnterPopover() {
       logger.error("Enter company error:", err);
       toast.error("Impossibile entrare nell'azienda");
     } finally {
+      entering.current = false;
       setLoadingId(null);
     }
   };
@@ -133,20 +150,21 @@ export function CompanyQuickEnterPopover() {
   if (!canImpersonate) return null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(value) => { setOpen(value); if (!value) setSearch(""); }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2 max-w-[200px]" aria-label="Entra in un'azienda">
+        <Button variant="outline" size="sm" className={placement === "sidebar" ? "w-full justify-between gap-2 text-sm" : "gap-2 max-w-[200px]"} aria-label="Entra in un'azienda">
           <Building2 className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden truncate text-sm sm:inline">Entra in azienda</span>
+          <span className={placement === "sidebar" ? "truncate text-sm" : "hidden truncate text-sm sm:inline"}>Entra in azienda</span>
           <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[calc(100vw-1rem)] p-0 sm:w-80" align="end" sideOffset={8}>
+      <PopoverContent className="w-[calc(100vw-1rem)] p-0 sm:w-80" align={placement === "sidebar" ? "start" : "end"} sideOffset={8}>
         <div className="p-3">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Cerca azienda..."
+              aria-label="Cerca azienda a cui accedere"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 h-9 text-sm"
@@ -159,15 +177,16 @@ export function CompanyQuickEnterPopover() {
         </div>
         <Separator />
         <div className="max-h-[360px] overflow-y-auto p-1">
-          {isLoading && (
-            <div className="flex items-center justify-center py-8">
+          {(isLoading || isFetching || awaitingSearch) && (
+            <div role="status" aria-label="Caricamento aziende" className="flex items-center justify-center py-8">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           )}
-          {!isLoading && companies.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-8">Nessuna azienda trovata</p>
+          {error && !isFetching && <div role="alert" className="p-4 space-y-2 text-sm"><p>Impossibile caricare le aziende.</p><Button variant="outline" size="sm" onClick={() => void refetch()}>Riprova</Button></div>}
+          {!isLoading && !isFetching && !awaitingSearch && !error && companies.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-8">{allowedIds?.length === 0 ? "Nessuna azienda abilitata per il tuo accesso" : "Nessuna azienda trovata"}</p>
           )}
-          {!isLoading &&
+          {!isLoading && !isFetching && !awaitingSearch && !error &&
             companies.map((c) => (
               <button
                 key={c.id}

@@ -13,7 +13,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Share2, Network, Award, Loader2, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+import { ArrowRight, Network, Award, Loader2, Users } from "lucide-react";
 
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n || 0));
 
@@ -49,7 +51,7 @@ function useReferralLeaderboard() {
         .select("id,name,tier_name,active_companies,current_month_commission,total_earned,total_clicks,conversion_rate")
         .order("current_month_commission", { ascending: false })
         .limit(10);
-      if (error) return [] as RefRow[];
+      if (error) throw error;
       return (data ?? []) as RefRow[];
     },
   });
@@ -66,14 +68,17 @@ function useResellers() {
         .from("company_branding")
         .select("company_id,whitelabel_tier")
         .eq("whitelabel_tier", "agency");
-      if (bErr || !brands || brands.length === 0) return [];
+      if (bErr) throw bErr;
+      if (!brands?.length) return [];
       const ids = brands.map((b: { company_id: string }) => b.company_id).filter(Boolean);
       if (ids.length === 0) return [];
 
-      const [{ data: comps }, { data: kids }] = await Promise.all([
+      const [{ data: comps, error: e1 }, { data: kids, error: e2 }] = await Promise.all([
         sb.from("companies").select("id,name,status,reseller_wholesale_pct,reseller_limit").in("id", ids),
         sb.from("companies").select("parent_company_id,billing_comped,status").in("parent_company_id", ids),
       ]);
+
+      if (e1 || e2) throw e1 ?? e2;
 
       const byParent = new Map<string, { total: number; comped: number; active: number }>();
       for (const k of (kids ?? []) as { parent_company_id: string; billing_comped: boolean | null; status: string | null }[]) {
@@ -104,6 +109,37 @@ export function CrmPartnerReferralCard() {
 
   const referrals = (refQ.data ?? []).filter((r) => (r.total_clicks ?? 0) > 0 || (r.active_companies ?? 0) > 0 || (r.total_earned ?? 0) > 0);
   const resellers = resQ.data ?? [];
+
+  const vai = (to: string, testo: string) => (
+    <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={to}>{testo} <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" /></Link></Button>
+  );
+  if (refQ.isError || resQ.isError) {
+    return (
+      <Card><CardContent role="alert" className="p-6 text-center text-sm text-muted-foreground">
+        Non riesco a leggere le reti di partner.
+        <Button variant="outline" size="sm" className="ml-3" onClick={() => { void refQ.refetch(); void resQ.refetch(); }}>Riprova</Button>
+      </CardContent></Card>
+    );
+  }
+  // Due riquadri vuoti uno sotto l'altro non dicevano cosa fare: una riga ciascuno, col posto dove si comincia.
+  if (refQ.isSuccess && resQ.isSuccess && referrals.length === 0 && resellers.length === 0) {
+    return (
+      <Card>
+        <CardContent className="divide-y p-0">
+          <div className="flex flex-wrap items-center gap-3 p-4">
+            <Award className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="min-w-[200px] flex-1"><p className="text-sm font-semibold">Nessun partner referral attivo</p><p className="text-sm text-muted-foreground">Chi porta clienti e riceve una commissione. Qui vedrai clienti, clic e commissioni.</p></div>
+            {vai("/admin/referral", "Vai ai referral")}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 p-4">
+            <Network className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="min-w-[200px] flex-1"><p className="text-sm font-semibold">Nessun produttore con rivenditori</p><p className="text-sm text-muted-foreground">Chi rivende il gestionale col proprio marchio. Qui vedrai i suoi rivenditori e lo sconto.</p></div>
+            {vai("/admin/produttori", "Vai ai produttori")}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <>
@@ -215,10 +251,6 @@ export function CrmPartnerReferralCard() {
         </CardContent>
       </Card>
 
-      <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
-        <Share2 className="h-3 w-3" aria-hidden="true" />
-        Reti di partnership a livello piattaforma. Le opportunità taggate con canale referral/rivenditore alimenteranno l'LTV per canale.
-      </p>
     </>
   );
 }

@@ -10,7 +10,7 @@ export const combinatoContent: SrEditorialContent = {
     { url: "/module-art/serramenti-porte-ingresso-cover.jpg", name: "Porta d'ingresso" },
     { url: "/module-art/serramenti-porte-interne-cover.jpg", name: "Porte interne coordinate" },
   ],
-  hero: "Più soluzioni.\nUn progetto coordinato.", subtitle: "Finestre, oscuranti e zanzariere: prodotti e lavorazioni riuniti in una proposta, vano per vano.", eyebrow: "INTERVENTO COMBINATO",
+  hero: "Serramenti e accessori\nvano per vano", subtitle: "Finestre, oscuranti e zanzariere: prodotti e lavorazioni riuniti in una proposta, vano per vano.", eyebrow: "INTERVENTO COMBINATO",
   needs: [
     ["Coordinare prodotti diversi", "Associare a ogni apertura ciò che serve realmente, distinguendo finestre, oscuranti, reti e altri prodotti previsti."],
     ["Evitare interferenze", "Verificare spazi, movimenti, guide, cassonetti e accessori nel loro insieme, prima di confermare le singole forniture."],
@@ -45,7 +45,7 @@ export const combinatoContent: SrEditorialContent = {
     ["Riceverò documenti e garanzie distinti?", "I prodotti mantengono le rispettive condizioni e istruzioni. Il riepilogo deve permettere di riconoscere ogni componente e il vano in cui è installato."],
   ],
   blocks: {
-    comeFunziona: { title: "Un vano, *scelte coordinate*.", intro: "La proposta combina solo i sistemi elencati: la compatibilità si verifica sul vano reale e sulle configurazioni scelte.", photo: "/module-art/serramenti-combinato-cover-v3.jpg", items: [
+    comeFunziona: { title: "Un vano, *scelte coordinate*.", intro: "Parti da una stanza e abbina a ogni apertura i prodotti indicati. In questo modo puoi distinguere il costo del serramento da quello di oscuranti, accessori e posa.", photo: "/module-art/serramenti-combinato-cover-v3.jpg", items: [
       ["Serramento", "Telaio, vetro, ferramenta e apertura identificano l'infisso quando previsto nella fornitura."],
       ["Oscurante", "Persiana o avvolgibile richiede spazio, fissaggi e comandi compatibili con il resto dell'apertura."],
       ["Zanzariera", "Rete, guide e sistema di apertura devono lasciare utilizzabili i passaggi e gli altri componenti."],

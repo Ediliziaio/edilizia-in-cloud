@@ -1,3 +1,4 @@
+import { AccessoCassa } from "./AccessoCassa";
 import { useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Search, Wallet } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -29,7 +30,7 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
     {t("Piano economico non disponibile.")}
     <Button size="sm" variant="outline" onClick={n.refetch}>{t("Riprova")}</Button>
   </div>;
-  if (n.vuoto) return <p className="generale-panel p-4 text-sm text-muted-foreground">{t("Nessuna versione del piano economico.")}</p>;
+  if (n.vuoto) return <AccessoCassa r={riepilogo} telefono><p className="generale-panel p-4 text-sm text-muted-foreground">{t("Nessuna versione del piano economico.")}</p></AccessoCassa>;
   if (n.isLoading || !n.piano || !n.inVista) return <Skeleton className="h-56 w-full rounded-xl" />;
 
   const { piano, inVista } = n;
@@ -49,7 +50,15 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
     setParametri(p, { replace: true, preventScrollReset: true });
   };
 
-  return <div className="space-y-3">
+  const indicatori = <section aria-label={t("Indicatori di cassa")} className="generale-panel p-3">
+      <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Wallet className="size-4 text-primary" aria-hidden="true" /> {t("Cassa")}</h3>
+      <dl className="divide-y">
+        <Valore titolo={t("Capitale investito a oggi")} cifra={piano.capitale.investitoOggi} />
+        <Valore titolo={t("Picco stimato")} cifra={piano.calendarioCompleto === false ? null : piano.capitale.massimoStima} />
+      </dl>
+      {piano.calendarioCompleto !== false && piano.capitale.meseMassimoStima && <p className="text-xs text-muted-foreground">{t("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) })}</p>}
+    </section>;
+  return <AccessoCassa r={riepilogo} telefono abilitato={realeCompleto} indicatori={indicatori}><div className="space-y-3">
     <header className="generale-panel space-y-2 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <h2 className="text-base font-semibold">{t("Piano economico")}</h2>
@@ -88,15 +97,6 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
       </div>
     </section>
 
-    {vista === "cassa" && vedeCosti && riepilogo.permessi.importi && realeCompleto && <section aria-label={t("Indicatori di cassa")} className="generale-panel p-3">
-      <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Wallet className="size-4 text-primary" aria-hidden="true" /> {t("Cassa")}</h3>
-      <dl className="divide-y">
-        <Valore titolo={t("Capitale investito a oggi")} cifra={piano.capitale.investitoOggi} />
-        <Valore titolo={t("Picco stimato")} cifra={piano.calendarioCompleto === false ? null : piano.capitale.massimoStima} />
-      </dl>
-      {piano.calendarioCompleto !== false && piano.capitale.meseMassimoStima && <p className="text-xs text-muted-foreground">{t("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) })}</p>}
-    </section>}
-
     {vista === "comuni" && vedeCosti && <section aria-label={t("Costi comuni")} className="generale-panel overflow-hidden">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b p-3">
         <h3 className="text-sm font-semibold">{t("Costi comuni registrati")}</h3>
@@ -130,7 +130,7 @@ export function PianoEconomicoMobile({ riepilogo }: PropsScheda) {
       </div>
       <VociCostoMobile righe={righe} ricerca={cerca.trim()} />
     </section>}
-  </div>;
+  </div></AccessoCassa>;
 }
 
 function VociCostoMobile({ righe, ricerca }: { righe: RigaConfronto[]; ricerca: string }) {

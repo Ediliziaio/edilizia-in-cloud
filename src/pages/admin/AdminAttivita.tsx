@@ -1,25 +1,10 @@
-/**
- * AdminAttivita — pagina "Attività" unificata per Super Admin.
- *
- * Tabs:
- *   1. "Dashboard"          — header saluto + Meteo + Mini Calendario + Le mie
- *                             attività + Task del Team (vista riassuntiva)
- *   2. "Tutte le attività"  — gestore completo task (filtri avanzati, bulk
- *                             actions, raggruppamenti, creazione) tramite
- *                             riuso di <AdminCSTasks />
- *
- * Sostituisce la doppia voce sidebar "Attività" + "Task CS" — la gestione
- * completa è ora un tab dentro Attività, evitando duplicazioni di codice e
- * di voci sidebar.
- *
- * Source dati: `cs_tasks` (entrambi i tab).
- * Permission gate: `can_manage_companies`.
- */
+import { compactTitle } from "@/lib/attivita/compactTitle";
+import { TodayTasks } from "@/components/admin/tasks/TodayTasks";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  format,
+  parseISO, format, startOfWeek, addDays,
   isToday,
   isBefore,
   startOfDay,
@@ -28,15 +13,9 @@ import {
   eachDayOfInterval,
   getDay,
   addMonths,
-  subMonths,
-  isSameDay,
 } from "date-fns";
 import { it } from "date-fns/locale";
-import {
-  CloudSun, ChevronLeft, ChevronRight, CalendarDays, Droplets,
-  MapPin, ClipboardCheck, AlertCircle, Circle, ArrowUpCircle, Users,
-  CheckCircle2, ExternalLink, Loader2, ListChecks, LayoutDashboard, Plus,
-  Clock, MoreHorizontal, Pencil, Trash2,
+import { ChevronLeft, ChevronRight, ClipboardCheck, AlertCircle, Circle, ArrowUpCircle, Users, Loader2, Plus, MoreHorizontal,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NewTaskDialog, type TaskTypeValue } from "@/components/admin/tasks/NewTaskDialog";
@@ -45,18 +24,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import {
-  useWeatherForecast,
-  weatherCodeToEmoji,
-  weatherCodeToLabel,
-  type WeatherDay,
-} from "@/hooks/useWeatherForecast";
+
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -89,421 +63,191 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
 
 const GIORNI_SETTIMANA = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
-// Default location piattaforma (Milano) — non c'è una sede aziendale unica
-// per il super admin. Si potrebbe rendere configurabile in `platform_settings`.
-const DEFAULT_LAT = 45.4654;
-const DEFAULT_LNG = 9.1859;
-const DEFAULT_CITY = "Milano";
-
-// ─── Header ───────────────────────────────────────────────────────────────
-function AdminAttivitaHeader() {
-  const { profile } = useAuth();
-  const oggi = format(new Date(), "EEEE d MMMM yyyy", { locale: it });
-  const ora = new Date().getHours();
-  const saluto = ora < 12 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera";
-  // first_name può essere il prefix dell'email da auto-provisioning
-  // (es. "flo.andriciuc"): per il saluto basta il primo segmento, capitalizzato.
-  const rawNome = profile?.first_name || "Admin";
-  const nome = (rawNome.split(/[._-]/)[0] || rawNome).replace(/^./, (c) => c.toUpperCase());
-
-  return (
-    <div>
-      <p className="text-muted-foreground text-xs sm:text-sm capitalize">{oggi}</p>
-      <h1 className="text-xl sm:text-2xl font-bold">
-        {saluto}, {nome}
-      </h1>
-    </div>
-  );
-}
-
-// ─── Meteo Widget ─────────────────────────────────────────────────────────
-function AdminMeteoWidget() {
-  const { data: weatherMap, isLoading, isError, refetch } = useWeatherForecast(DEFAULT_LAT, DEFAULT_LNG);
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-  const todayWeather = weatherMap?.get(todayStr);
-
-  const forecastDays = useMemo(() => {
-    if (!weatherMap) return [];
-    const result: { date: string; weather: WeatherDay }[] = [];
-    weatherMap.forEach((w, d) => {
-      if (d !== todayStr) result.push({ date: d, weather: w });
-    });
-    return result.slice(0, 3);
-  }, [weatherMap, todayStr]);
-
-  if (!weatherMap && isLoading) {
-    return <Card><CardContent className="p-4"><Skeleton className="h-24 w-full" /></CardContent></Card>;
-  }
-  if (!todayWeather) {
-    return (
-      <Card>
-        <CardContent className="p-4 text-center text-sm text-muted-foreground">
-          <CloudSun className="h-8 w-8 mx-auto mb-1 opacity-40" />
-          <p>Meteo non disponibile</p>
-          {isError && (
-            <button onClick={() => refetch()} className="mt-2 text-xs text-primary underline">
-              Riprova
-            </button>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card className="overflow-hidden">
-      <CardContent className="bg-gradient-to-br from-blue-50 to-sky-50 dark:from-blue-950/30 dark:to-sky-950/30 p-2.5">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-2xl leading-none">{weatherCodeToEmoji(todayWeather.code)}</span>
-          <div className="min-w-0">
-            <p className="text-lg font-bold leading-none">
-              {todayWeather.maxTemp}°<span className="text-xs font-normal text-muted-foreground"> / {todayWeather.minTemp}°</span>
-            </p>
-            <p className="text-[10px] text-muted-foreground leading-none mt-0.5 flex items-center gap-1 truncate">
-              <MapPin className="h-2.5 w-2.5 shrink-0" />{DEFAULT_CITY} · {weatherCodeToLabel(todayWeather.code)}
-            </p>
-          </div>
-          {todayWeather.precip > 0 && (
-            <span className="flex items-center gap-0.5 text-[11px] text-blue-600 dark:text-blue-400">
-              <Droplets className="h-3 w-3" />{todayWeather.precip}mm
-            </span>
-          )}
-          {forecastDays.length > 0 && (
-            <div className="ml-auto flex items-center gap-3">
-              {forecastDays.map(({ date, weather }) => (
-                <div key={date} className="flex items-center gap-1 text-[10px]">
-                  <span className="capitalize text-muted-foreground">{format(new Date(date), "EEE", { locale: it })}</span>
-                  <span className="text-base leading-none">{weatherCodeToEmoji(weather.code)}</span>
-                  <span className="font-medium tabular-nums">{weather.maxTemp}°</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ─── Mini Calendario ──────────────────────────────────────────────────────
-function AdminMiniCalendario({ tasks, onAddTask }: { tasks: CSTask[]; onAddTask?: (dateIso: string) => void }) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
-
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-
-  const tasksByDate = useMemo(() => {
-    const map = new Map<string, CSTask[]>();
-    for (const t of tasks) {
-      if (!t.due_date) continue;
-      const key = t.due_date.slice(0, 10);
-      const arr = map.get(key) ?? [];
-      arr.push(t);
-      map.set(key, arr);
-    }
-    return map;
-  }, [tasks]);
-
-  const days = useMemo(() => {
-    const allDays = eachDayOfInterval({ start: monthStart, end: monthEnd });
-    let startDow = getDay(monthStart);
-    startDow = startDow === 0 ? 6 : startDow - 1;
-    return { allDays, padding: startDow };
-  }, [monthStart, monthEnd]);
-
-  const selectedTasks = useMemo(() => {
-    if (!selectedDate) return [];
-    return tasksByDate.get(format(selectedDate, "yyyy-MM-dd")) ?? [];
-  }, [selectedDate, tasksByDate]);
-
-  const today = startOfDay(new Date());
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <CalendarDays className="h-4 w-4" />Le mie scadenze
-          </CardTitle>
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Mese precedente" onClick={() => setCurrentMonth((m) => subMonths(m, 1))}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-sm font-medium min-w-[120px] text-center capitalize">
-              {format(currentMonth, "MMMM yyyy", { locale: it })}
-            </span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Mese successivo" onClick={() => setCurrentMonth((m) => addMonths(m, 1))}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="pb-3">
-        <div className="grid grid-cols-7 mb-1">
-          {GIORNI_SETTIMANA.map((g) => (
-            <div key={g} className="text-center text-[10px] font-semibold text-muted-foreground py-1 uppercase">{g}</div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-px">
-          {Array.from({ length: days.padding }).map((_, i) => (
-            <div key={`pad-${i}`} className="aspect-square" />
-          ))}
-          {days.allDays.map((day) => {
-            const key = format(day, "yyyy-MM-dd");
-            const dayTasks = tasksByDate.get(key) ?? [];
-            const isSelected = selectedDate && isSameDay(day, selectedDate);
-            const isCurrentDay = isToday(day);
-            const isPast = isBefore(day, today) && !isCurrentDay;
-            return (
-              <TooltipProvider key={key} delayDuration={200}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      onClick={() => setSelectedDate(day)}
-                      className={cn(
-                        "relative aspect-square flex flex-col items-center justify-center rounded-md text-sm transition-colors hover:bg-muted/60",
-                        isSelected ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                        : isCurrentDay ? "bg-primary/10 font-semibold text-primary ring-1 ring-primary/30"
-                        : isPast ? "text-muted-foreground/60" : "text-foreground"
-                      )}
-                    >
-                      <span className="text-xs leading-none">{format(day, "d")}</span>
-                      {dayTasks.length > 0 && (
-                        <div className="flex gap-0.5 mt-0.5">
-                          {dayTasks.slice(0, 3).map((t, i) => {
-                            const cfg = PRIORITY_CONFIG[t.priority] ?? PRIORITY_CONFIG.medium;
-                            const isDone = t.status === "completed";
-                            return <div key={i} className={cn("w-1 h-1 rounded-full", isDone ? "bg-green-400" : cfg.dotClass)} />;
-                          })}
-                          {dayTasks.length > 3 && <span className="text-[8px] leading-none text-muted-foreground">+{dayTasks.length - 3}</span>}
-                        </div>
-                      )}
-                    </button>
-                  </TooltipTrigger>
-                  {dayTasks.length > 0 && (
-                    <TooltipContent side="bottom" className="max-w-[200px]">
-                      <p className="font-medium text-xs mb-1">
-                        {format(day, "d MMMM", { locale: it })} — {dayTasks.length} attività
-                      </p>
-                      {dayTasks.slice(0, 4).map((t) => (
-                        <p key={t.id} className="text-xs text-muted-foreground truncate">• {t.title}</p>
-                      ))}
-                    </TooltipContent>
-                  )}
-                </Tooltip>
-              </TooltipProvider>
-            );
-          })}
-        </div>
-        {selectedDate && (
-          <div className="mt-3 border-t pt-3">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                {isToday(selectedDate) ? "Oggi" : format(selectedDate, "d MMMM", { locale: it })}
-                {selectedTasks.length > 0 && ` — ${selectedTasks.length} attività`}
-              </p>
-              {onAddTask && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 gap-1 text-[11px] text-primary hover:text-primary"
-                  onClick={() => onAddTask(format(selectedDate, "yyyy-MM-dd"))}
-                >
-                  <Plus className="h-3 w-3" /> Nuovo
-                </Button>
-              )}
-            </div>
-            {selectedTasks.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">Nessuna scadenza per questo giorno</p>
-            ) : (
-              <div className="space-y-1.5 max-h-[140px] overflow-y-auto">
-                {selectedTasks.map((t) => {
-                  const cfg = PRIORITY_CONFIG[t.priority] ?? PRIORITY_CONFIG.medium;
-                  const isDone = t.status === "completed";
-                  return (
-                    <div key={t.id} className={cn("flex items-center gap-2 text-xs rounded px-2 py-1.5", isDone ? "bg-green-50 dark:bg-green-950/20" : "bg-muted/50")}>
-                      <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", isDone ? "bg-green-500" : cfg.dotClass)} />
-                      <span className={cn("flex-1 truncate", isDone && "line-through text-muted-foreground")}>{t.title}</span>
-                      <Badge className={cn("text-[9px] px-1 py-0", isDone ? "bg-green-100 text-green-700" : cfg.badgeClass)}>
-                        {isDone ? "Fatto" : cfg.label}
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ─── Le mie attività ──────────────────────────────────────────────────────
-function MieAttivitaAdmin({
-  tasks, onComplete, onCreateTask, onEdit, onDelete, onSetStatus,
-}: {
+function AgendaAdmin({ tasks, onCreate, onEdit, onDelete, onStatus, pending }: {
   tasks: CSTask[];
-  onComplete: (id: string) => void;
-  onCreateTask: () => void;
+  onCreate: (day: string) => void;
   onEdit: (task: CSTask) => void;
   onDelete: (task: CSTask) => void;
-  onSetStatus: (id: string, status: string) => void;
+  onStatus: (id: string, status: string) => void;
+  pending: boolean;
 }) {
-  const [filter, setFilter] = useState<"open" | "today" | "overdue" | "all">("open");
-  const today = startOfDay(new Date());
-
-  const filtered = useMemo(() => {
-    return tasks.filter((t) => {
-      if (filter === "all") return true;
-      if (filter === "open") return t.status !== "completed";
-      if (filter === "today") {
-        if (!t.due_date || t.status === "completed") return false;
-        return isToday(new Date(t.due_date));
-      }
-      if (filter === "overdue") {
-        if (!t.due_date || t.status === "completed") return false;
-        return isBefore(new Date(t.due_date), today);
-      }
-      return true;
-    });
-  }, [tasks, filter, today]);
-
-  return (
-    <Card className="min-w-0 xl:col-span-2 xl:order-1">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ClipboardCheck className="h-4 w-4" />Le mie attività
-            {filtered.length > 0 && <Badge variant="secondary" className="text-xs">{filtered.length}</Badge>}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1 text-xs"
-              onClick={onCreateTask}
-            >
-              <Plus className="h-3 w-3" /> <span className="hidden sm:inline">Nuovo</span>
-            </Button>
-            <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
-              <SelectTrigger aria-label="Filtra le mie attività" className="h-8 w-[140px] text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="open">Aperte</SelectItem>
-                <SelectItem value="today">Oggi</SelectItem>
-                <SelectItem value="overdue">In ritardo</SelectItem>
-                <SelectItem value="all">Tutte</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+  const today = format(new Date(), "yyyy-MM-dd");
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [day, setDay] = useState("");
+  const [view, setView] = useState("week");
+  const [search, setSearch] = useState("");
+  const [includeDone, setIncludeDone] = useState(false);
+  const monthKey = format(month, "yyyy-MM");
+  const days = eachDayOfInterval({ start: month, end: endOfMonth(month) });
+  const offset = (getDay(month) + 6) % 7;
+  const [anchor,setAnchor] = useState(today);
+  const weekStart = startOfWeek(parseISO(anchor), {weekStartsOn:1});
+  const first = format(weekStart,"yyyy-MM-dd");
+  const last = format(addDays(weekStart,6),"yyyy-MM-dd");
+  const weekly = view==="week" && !day;
+  const showDay = (key:string) => {
+    setAnchor(key);
+    setMonth(startOfMonth(parseISO(key)));
+    setDay(key);
+    if(view!=="month")setView("week");
+  };
+  const shiftWeek = (delta:number) => {
+    const next=addDays(weekStart,7*delta);
+    setAnchor(format(next,"yyyy-MM-dd"));
+    setMonth(startOfMonth(addDays(next,3)));
+  };
+  const needle = search.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu,"");
+  const matches = tasks.filter(t => (includeDone || t.status !== "completed") &&
+    (!needle || [t.title, t.description].join(" ").toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").includes(needle)));
+  const counts = new Map<string, number>();
+  for (const t of matches) {
+    if (t.due_date) counts.set(t.due_date, (counts.get(t.due_date) ?? 0) + 1);
+  }
+  const groups = [
+    { id: "next", label: "Prossime", rows: matches.filter(t => t.due_date && t.due_date >= today && t.status !== "completed") },
+    { id: "week", label: "Settimana", rows: matches.filter(t=>t.due_date && t.due_date>=first && t.due_date<=last) },
+    { id: "month", label: "Nel mese", rows: matches.filter(t => t.due_date?.startsWith(monthKey)) },
+    { id: "late", label: "Scadute", rows: matches.filter(t => t.due_date && t.due_date < today && t.status !== "completed") },
+    { id: "none", label: "Senza data", rows: matches.filter(t => !t.due_date) },
+  ];
+  const rows = view==="results" && !day ? matches : day ? matches.filter(t => t.due_date === day) : groups.find(g => g.id === view)!.rows;
+  const changeMonth = (by: number) => {
+    const target=addMonths(month,by);
+    setMonth(target);
+    setAnchor(format(target,"yyyy-MM")===today.slice(0,7)?today:format(target,"yyyy-MM-dd"));
+    setDay("");
+    setView("month");
+  };
+  const dateLabel = (iso: string) => format(parseISO(iso), "EEEE d MMMM yyyy", {locale:it});
+  const weekDays=Array.from({length:7},(_,i)=>format(addDays(weekStart,i),"yyyy-MM-dd"));
+  const peak=Math.max(1,...weekDays.map(key=>counts.get(key)??0));
+  const monthly=view==="month";
+  return <section aria-label="Agenda personale" className="overflow-hidden rounded-xl border bg-card">
+    <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+      <h2 className="sr-only">Le mie scadenze</h2>
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto">
+          {groups.map(g=><button key={g.id} aria-pressed={!day && view===g.id} onClick={()=>{setView(g.id);setDay("");if(g.id==="next"||g.id==="late")setIncludeDone(false);if(g.id==="next"){setMonth(startOfMonth(new Date()));setAnchor(today)}}}
+            className={cn("whitespace-nowrap rounded-md px-2.5 py-2 text-xs font-medium hover:bg-muted",!day && view===g.id && "bg-[#19365a] text-white hover:bg-slate-800")}>
+            {g.label} <span className={cn("ml-1 tabular-nums",g.id==="late" && (day || view!==g.id) && "text-rose-600")}>{g.rows.length}</span>
+          </button>)}
         </div>
-      </CardHeader>
-      <CardContent>
-        {filtered.length === 0 ? (
-          <div className="text-center py-6 text-muted-foreground">
-            <CheckCircle2 className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            <p className="text-sm mb-3">
-              {filter === "today" ? "Nessuna scadenza oggi" : filter === "overdue" ? "Nessuna in ritardo 🎉" : "Nessuna attività"}
-            </p>
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={onCreateTask}>
-              <Plus className="h-3 w-3" /> Crea il primo task
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-1.5 max-h-[400px] overflow-y-auto">
-            {filtered.map((t) => {
-              const cfg = PRIORITY_CONFIG[t.priority] ?? PRIORITY_CONFIG.medium;
-              const stCfg = STATUS_CONFIG[t.status] ?? STATUS_CONFIG.open;
-              const scaduta = t.due_date && isBefore(new Date(t.due_date), today) && !isToday(new Date(t.due_date));
-              const isDone = t.status === "completed";
-              return (
-                <div
-                  key={t.id}
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm group",
-                    scaduta && !isDone ? "border-red-200 bg-red-50/30 dark:border-red-900/30 dark:bg-red-950/10" : "hover:bg-muted/30"
-                  )}
-                >
-                  <button
-                    onClick={() => !isDone && onComplete(t.id)}
-                    className={cn(
-                      "shrink-0 w-7 h-7 rounded-full border-2 transition-colors flex items-center justify-center",
-                      isDone ? "bg-green-500 border-green-500" : "border-muted-foreground/40 hover:border-primary"
-                    )}
-                    aria-label={isDone ? "Già completata" : "Segna come completata"}
-                  >
-                    {isDone && <CheckCircle2 className="h-3 w-3 text-white" />}
-                  </button>
-                  <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", cfg.dotClass)} />
-                  <div className="flex-1 min-w-0">
-                    <p className={cn("font-medium text-sm break-words leading-relaxed", isDone && "line-through text-muted-foreground")}>{t.title}</p>
-                    <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <Badge variant="outline" className={cn("text-[9px] px-1 py-0", stCfg.className)}>{stCfg.label}</Badge>
-                      {t.due_date && (
-                        <span className={cn(
-                          "text-xs",
-                          scaduta && !isDone ? "text-red-500 font-semibold"
-                          : isToday(new Date(t.due_date)) ? "text-amber-600"
-                          : "text-muted-foreground"
-                        )}>
-                          {isToday(new Date(t.due_date)) ? "Oggi" : format(new Date(t.due_date), "d MMM", { locale: it })}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        className="shrink-0 text-muted-foreground hover:text-foreground p-2 rounded focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label="Azioni attività"
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem onClick={() => onEdit(t)}>
-                        <Pencil className="h-3.5 w-3.5 mr-2" /> Modifica
-                      </DropdownMenuItem>
-                      {t.status !== "open" && (
-                        <DropdownMenuItem onClick={() => onSetStatus(t.id, "open")}>
-                          <Circle className="h-3.5 w-3.5 mr-2" /> Segna da fare
-                        </DropdownMenuItem>
-                      )}
-                      {t.status !== "in_progress" && (
-                        <DropdownMenuItem onClick={() => onSetStatus(t.id, "in_progress")}>
-                          <Clock className="h-3.5 w-3.5 mr-2" /> Segna in corso
-                        </DropdownMenuItem>
-                      )}
-                      {t.status !== "completed" && (
-                        <DropdownMenuItem onClick={() => onComplete(t.id)}>
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-2" /> Segna completata
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => onDelete(t)} className="text-red-600 focus:text-red-600">
-                        <Trash2 className="h-3.5 w-3.5 mr-2" /> Elimina
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <div className="mt-3 pt-3 border-t">
-          <Button asChild variant="ghost" size="sm" className="w-full text-xs gap-1.5">
-            <Link to="/admin/attivita?tab=tutte">
-              Apri gestione completa <ExternalLink className="h-3 w-3" />
-            </Link>
-          </Button>
+      <div className="ml-auto flex max-w-full flex-wrap items-center gap-3">
+      <input type="search" aria-label="Cerca nelle scadenze" value={search} onChange={e=>{
+          setSearch(e.target.value);
+          if(e.target.value.trim() && !needle){setDay("");setView("results")}
+          if(!e.target.value.trim() && view==="results")setView("month");
+        }}
+        placeholder="Cerca attività…" className="h-8 w-48 rounded-md border bg-background px-3 text-xs" />
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={includeDone}
+        onChange={e=>{setIncludeDone(e.target.checked);if(!day && (view==="next"||view==="late"))setView("month")}}/>Mostra completate</label>
+      <Button size="sm" onClick={()=>onCreate(day || (weekly ? (first<=today && today<=last ? today : first) : view==="none"?"":monthKey===today.slice(0,7)?today:""))}>Nuova attività</Button>
+      </div>
+    </div>
+    <div className={cn("grid min-w-0 grid-cols-1",monthly && "lg:grid-cols-[minmax(300px,31%)_minmax(0,1fr)]")}>
+      {monthly && <div className="border-b bg-muted/20 p-4 lg:border-b-0 lg:border-r">
+        <div className="mb-3 flex items-center gap-1">
+          <h3 aria-live="polite" className="mr-auto text-sm font-semibold capitalize">{format(month,"MMMM yyyy",{locale:it})}</h3>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>showDay(today)}>Oggi</Button>
+          <Button size="icon" variant="ghost" className="size-7" aria-label="Mese precedente" onClick={()=>changeMonth(-1)}><ChevronLeft className="size-4"/></Button>
+          <Button size="icon" variant="ghost" className="size-7" aria-label="Mese successivo" onClick={()=>changeMonth(1)}><ChevronRight className="size-4"/></Button>
         </div>
-      </CardContent>
-    </Card>
-  );
+        <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
+          {GIORNI_SETTIMANA.map(d=><span key={d} className="pb-1 font-medium text-muted-foreground">{d}</span>)}
+          {days.map((d,i)=>{
+            const key=format(d,"yyyy-MM-dd");
+            const n=counts.get(key)??0;
+            return <button key={key} style={i===0?{gridColumnStart:offset+1}:undefined} aria-current={key===today?"date":undefined}
+              aria-pressed={day===key} aria-label={dateLabel(key)+", attività: "+n}
+              onClick={()=>{if(day===key){setDay("");setView("month")}else showDay(key)}}
+              className={cn("flex h-11 flex-col items-center justify-center rounded-md hover:bg-muted focus-visible:ring-2",
+                n>0 && "bg-primary/5 font-semibold",key===today && "ring-1 ring-inset ring-primary",
+
+                key===day && "bg-primary text-primary-foreground hover:bg-primary")}>
+              {d.getDate()}<span className={cn("h-4 text-[10px]",day!==key && "text-primary")}>{n||""}</span>
+            </button>;
+          })}
+        </div>
+        <div className="mt-3 flex items-center justify-between border-t pt-3 text-xs">
+          <span className="text-muted-foreground">Attività nel mese</span>
+          <strong className="tabular-nums">{matches.filter(t=>t.due_date?.startsWith(monthKey)).length}</strong>
+        </div>
+      </div>}
+      <div className="flex min-w-0 flex-col">
+        {needle && <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-2 text-xs">
+          <button className="text-primary" onClick={()=>{setDay("");setView("results")}}>Tutti i risultati ({matches.length})</button>
+          <button onClick={()=>{setSearch("");if(view==="results")setView("month")}}>Azzera ricerca</button>
+        </div>}
+        {(weekly||day) && <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+          <Button size="icon" variant="ghost" className="size-7" aria-label={weekly?"Settimana precedente":"Giorno precedente"}
+            onClick={()=>weekly?shiftWeek(-1):showDay(format(addDays(parseISO(day),-1),"yyyy-MM-dd"))}><ChevronLeft className="size-4"/></Button>
+          <strong aria-live="polite" className="font-semibold">{weekly
+            ? format(weekStart,first.slice(0,4)!==last.slice(0,4)?"d MMM yyyy":first.slice(0,7)===last.slice(0,7)?"d":"d MMM",{locale:it})+" – "+format(addDays(weekStart,6),"d MMMM yyyy",{locale:it})
+            : dateLabel(day)}</strong>
+          <Button size="icon" variant="ghost" className="size-7" aria-label={weekly?"Settimana successiva":"Giorno successivo"}
+            onClick={()=>weekly?shiftWeek(1):showDay(format(addDays(parseISO(day),1),"yyyy-MM-dd"))}><ChevronRight className="size-4"/></Button>
+          {!monthly && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>showDay(today)}>Oggi</Button>}
+          {day && !monthly && <button className="text-xs text-primary" onClick={()=>setDay("")}>Intera settimana</button>}
+          {day && monthly && <button className="ml-auto text-xs text-primary" onClick={()=>setDay("")}>Intero mese</button>}
+        </div>}
+        {view==="week" && <div className="grid grid-cols-7 gap-1 px-2 pb-3 sm:gap-2 sm:px-4">
+          {weekDays.map((key,i)=>{
+            const n=counts.get(key)??0;
+            const selected=key===day;
+            const current=key===today;
+            const overdue=key<today && matches.some(t=>t.due_date===key && t.status!=="completed");
+            return <button key={key} aria-label={dateLabel(key)+", attività: "+n} aria-pressed={selected}
+              aria-current={current?"date":undefined} onClick={()=>selected?setDay(""):showDay(key)}
+              className={cn("min-w-0 rounded-lg border px-1 py-2 text-left transition-colors hover:border-primary sm:px-3",
+                i>4 && "bg-muted/40",current && "border-blue-400 bg-blue-50 text-blue-900",
+                selected && "border-[#19365a] bg-[#19365a] text-white")}>
+              <span className="flex items-center justify-between text-[11px] font-medium">
+                {GIORNI_SETTIMANA[i]}{current && <span className="hidden text-[10px] font-semibold sm:inline">OGGI</span>}
+              </span>
+              <span className="flex flex-col items-start justify-between gap-1 py-1 sm:flex-row sm:items-center">
+                <span className="text-lg font-semibold tabular-nums">{Number(key.slice(-2))}</span>
+                <span className={cn("text-xs tabular-nums",!n && "opacity-50",!!n && "font-semibold",!selected && n>0 && (overdue?"text-rose-700":"text-blue-700"))}>
+                  {n || "—"}{n>0 && <span className="hidden font-normal xl:inline"> attività</span>}
+                </span>
+              </span>
+              <span className={cn("block h-1 overflow-hidden rounded-full",selected?"bg-white/20":"bg-slate-200")}>
+                <span className={cn("block h-full rounded-full",selected?"bg-white":overdue?"bg-rose-400":"bg-blue-500")} style={{width:(n/peak*100)+"%"}}/>
+              </span>
+            </button>;
+          })}
+        </div>}
+        {rows.length ? <div key={[day,view,monthKey,first,needle].join("/")} className="max-h-[48vh] overflow-auto">
+          <table className="w-full table-fixed text-left text-xs">
+            <thead className="sticky top-0 bg-muted text-muted-foreground"><tr className="[&>th]:py-2 [&>th]:font-medium">
+              <th className="w-24 pl-4 sm:w-32">Scadenza</th><th>Attività</th><th className="hidden w-24 sm:table-cell">Priorità</th><th className="w-20 sm:w-28">Stato</th><th className="w-10"><span className="sr-only">Azioni</span></th>
+            </tr></thead>
+            <tbody className="divide-y">{rows.map(t=>{
+              const late=t.due_date && t.due_date<today && t.status!=="completed";
+              const status=STATUS_CONFIG[t.status]??STATUS_CONFIG.open;
+              return <tr key={t.id} className="hover:bg-muted/40">
+                <td className={cn("pl-4 tabular-nums",late && "text-rose-600")}>{t.due_date?<button className="hover:underline" aria-label={"Mostra "+dateLabel(t.due_date)} onClick={()=>showDay(t.due_date!)}>{t.due_date===today?"Oggi":format(parseISO(t.due_date),"dd MMM yy",{locale:it})}</button>:"—"}</td>
+                <td className="pr-3"><button className="block w-full truncate py-3 text-left text-[13px] font-medium hover:text-primary" title={t.title} onClick={()=>onEdit(t)}>{compactTitle(t.title)}</button></td>
+                <td className={cn("hidden sm:table-cell",t.priority==="high" && "font-medium text-amber-700")}>{PRIORITY_CONFIG[t.priority]?.label??"—"}</td>
+                <td><span className={cn("rounded px-1.5 py-1 text-[11px]",status.className)}>{status.label}</span></td>
+                <td><DropdownMenu><DropdownMenuTrigger asChild><Button disabled={pending} size="icon" variant="ghost" className="size-7" aria-label={"Azioni "+t.title}><MoreHorizontal className="size-4"/></Button></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={()=>onEdit(t)}>Modifica</DropdownMenuItem>
+                    {Object.entries(STATUS_CONFIG).filter(([id])=>id!==t.status).map(([id,c])=><DropdownMenuItem key={id} onSelect={()=>onStatus(t.id,id)}>Segna come {c.label.toLowerCase()}</DropdownMenuItem>)}
+                    <DropdownMenuSeparator/><DropdownMenuItem className="text-destructive" onSelect={()=>onDelete(t)}>Elimina</DropdownMenuItem>
+                  </DropdownMenuContent></DropdownMenu></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div> : <div className="m-auto p-8 text-center text-sm text-muted-foreground">
+          {needle?(matches.length?"Nessun risultato in questa vista.":"Nessun risultato per questa ricerca."):day?"Nessuna attività per questo giorno.":"Nessuna attività in questa vista."}
+          {!day && view==="week" && !needle && <button className="mx-auto mt-2 block text-primary" onClick={()=>setView("next")}>Mostra le prossime scadenze</button>}
+          {day && !needle && <button className="mx-auto mt-2 block text-primary" onClick={()=>onCreate(day)}>Aggiungi per questa data</button>}
+        </div>}
+        <div className="mt-auto flex justify-between border-t px-4 py-3 text-xs text-muted-foreground"><span>{rows.length} attività</span><Link className="text-primary hover:underline" to="/admin/attivita?tab=tutte">Apri gestione completa</Link></div>
+      </div>
+    </div>
+  </section>;
 }
 
-// ─── Task del Team ────────────────────────────────────────────────────────
 function TaskTeamAdmin({
   tasks, profilesById, onCreateTask,
 }: {
@@ -619,48 +363,6 @@ function TaskTeamAdmin({
 // ─── Pulse del team (riepilogo stato) ─────────────────────────────────────
 /** Barra statistiche stato dei task del team — colpo d'occhio (come
  *  TeamTaskPulse di /azienda/attivita). Conta su TUTTI i task del team. */
-function TeamPulseAdmin({ tasks }: { tasks: CSTask[] }) {
-  const today = startOfDay(new Date());
-  const stats = useMemo(() => {
-    let todo = 0, inProgress = 0, done = 0, overdue = 0;
-    for (const t of tasks) {
-      if (t.status === "completed") done++;
-      else if (t.status === "in_progress") inProgress++;
-      else todo++;
-      if (t.status !== "completed" && t.due_date && isBefore(new Date(t.due_date), today)) overdue++;
-    }
-    return { todo, inProgress, done, overdue };
-  }, [tasks, today]);
-
-  const tiles = [
-    { label: "Da fare", value: stats.todo, icon: Circle, cls: "text-slate-600 dark:text-slate-300", bg: "bg-slate-500/10" },
-    { label: "In corso", value: stats.inProgress, icon: Clock, cls: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500/10" },
-    { label: "Completate", value: stats.done, icon: CheckCircle2, cls: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10" },
-    { label: "In ritardo", value: stats.overdue, icon: AlertCircle, cls: "text-red-600 dark:text-red-400", bg: "bg-red-500/10" },
-  ];
-
-  return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map((tile) => (
-        <Card key={tile.label}>
-          <CardContent className="p-3 flex items-center gap-3">
-            <span className={cn("inline-flex h-9 w-9 items-center justify-center rounded-lg shrink-0", tile.bg, tile.cls)}>
-              <tile.icon className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xl font-bold leading-none tabular-nums">{tile.value}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{tile.label}</p>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-// ─── Dashboard tab content ────────────────────────────────────────────────
-/** Tab "Dashboard" — vista riassuntiva personalizzata.
- *  Niente permission check qui: il wrapper `AdminAttivita` la fa già. */
 function AttivitaDashboardTab() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -745,14 +447,14 @@ function AttivitaDashboardTab() {
     onError: (err: Error) => toast.error("Errore: " + err.message),
   });
 
-  const completeTask = (id: string) => setStatusMutation.mutate({ id, status: "completed" });
+
 
   // Caricamento → skeleton coerente con il layout (come /azienda/attivita)
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-6">
-          <div className="space-y-3 sm:space-y-6 xl:order-2">
+          <div className="space-y-3 xl:order-2">
             <Skeleton className="h-16 w-full rounded-xl" />
             <Skeleton className="h-72 w-full rounded-xl" />
           </div>
@@ -783,37 +485,18 @@ function AttivitaDashboardTab() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Le attività hanno priorità; calendario e meteo rimangono di supporto. */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-6">
-
-        <MieAttivitaAdmin
-          tasks={myTasks}
-          onComplete={completeTask}
-          onCreateTask={() => setDialogState({ mode: "new", prefill: { assignedTo: user?.id } })}
-          onEdit={(task) => setDialogState({ mode: "edit", task })}
-          onDelete={(task) => setDeletingTask(task)}
-          onSetStatus={(id, status) => setStatusMutation.mutate({ id, status })}
-        />
-        <div className="space-y-3 sm:space-y-6 xl:order-2">
-          <AdminMeteoWidget />
-          <AdminMiniCalendario
-            tasks={myTasks}
-            onAddTask={(date) => setDialogState({ mode: "new", prefill: { assignedTo: user?.id, dueDate: date } })}
-          />
-        </div>
-      </div>
-
-      {/* Strumenti del team, a tutta larghezza sotto (come la "Regia" azienda) */}
-      <section aria-label="Riepilogo degli altri membri del team" className="space-y-3">
-        <div><h2 className="font-semibold">Altri membri del team</h2><p className="text-sm text-muted-foreground">Questi conteggi escludono le tue attività e quelle senza responsabile.</p></div>
-        <TeamPulseAdmin tasks={allTeamTasks} />
+    <div className="space-y-3">
+      <AgendaAdmin tasks={myTasks} pending={setStatusMutation.isPending}
+        onCreate={date=>setDialogState({mode:"new",prefill:{assignedTo:user?.id,dueDate:date||undefined}})}
+        onEdit={task=>setDialogState({mode:"edit",task})} onDelete={setDeletingTask}
+        onStatus={(id,status)=>setStatusMutation.mutate({id,status})}/>
+      <section aria-label="Riepilogo degli altri membri del team">
+        <details className="rounded-lg border bg-card">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Altri membri del team · {teamTasks.length} aperte · {allTeamTasks.length-teamTasks.length} completate</summary>
+          <p className="px-4 pb-2 text-xs text-muted-foreground">Questi conteggi escludono le tue attività e quelle senza responsabile.</p>
+          <TaskTeamAdmin tasks={teamTasks} profilesById={profilesById} onCreateTask={()=>setDialogState({mode:"new"})}/>
+        </details>
       </section>
-      <TaskTeamAdmin
-        tasks={teamTasks}
-        profilesById={profilesById}
-        onCreateTask={() => setDialogState({ mode: "new" })}
-      />
 
       {/* Dialog Nuovo / Modifica Task — condiviso */}
       <NewTaskDialog
@@ -870,46 +553,50 @@ function TabFallback() {
 }
 
 // ─── Wrapper principale con tabs ──────────────────────────────────────────
+const AdminCrmTasks = lazy(() => import("./AdminCrmTasks"));
+
 export default function AdminAttivita() {
   const { permissions } = useSuperAdminPermissions();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "tutte" ? "tutte" : "dashboard";
+  const crm = permissions.super_admin;
+  const requested = searchParams.get("tab");
+  const activeTab = requested === "tutte" || requested === "dashboard" || requested === "oggi"
+    ? requested : crm ? (requested === "regia" ? "regia" : "crm") : "oggi";
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
   const handleTabChange = (value: string) => {
-    const next = value as "dashboard" | "tutte";
-    // Sincronizza URL — utile per deep-link e browser back/forward
-    const newParams = new URLSearchParams(searchParams);
-    if (next === "tutte") newParams.set("tab", "tutte");
-    else newParams.delete("tab");
-    setSearchParams(newParams, { replace: true });
+    const next = new URLSearchParams();
+    next.set("tab", value);
+    const company = searchParams.get("company");
+    if (company && value === "tutte") next.set("company", company);
+    setSearchParams(next);
   };
 
+  const today=activeTab==="oggi" || activeTab==="crm";
   return (
-    <div className="space-y-4 sm:space-y-6 p-3 sm:p-6">
-      <AdminAttivitaHeader />
-      <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="grid w-full max-w-full sm:max-w-md grid-cols-2 h-auto">
-          <TabsTrigger value="dashboard" className="gap-1.5 text-xs sm:text-sm py-2">
-            <LayoutDashboard className="h-4 w-4" />
-            <span>Dashboard</span>
-          </TabsTrigger>
-          <TabsTrigger value="tutte" aria-label="Tutte le attività" className="gap-1.5 text-xs sm:text-sm py-2">
-            <ListChecks className="h-4 w-4" />
-            <span className="truncate"><span className="hidden sm:inline">Tutte le </span>attività</span>
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="dashboard" className="mt-6">
-          <AttivitaDashboardTab />
+    <div className="min-w-0 space-y-3">
+      <Tabs value={today?"oggi":activeTab} onValueChange={handleTabChange}>
+        <header className="flex min-w-0 items-center gap-4">
+          <h1 className="hidden text-xl font-semibold tracking-tight md:block">Attività</h1>
+          <TabsList aria-label="Area attività" className="flex h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-lg border bg-card p-1">
+          {["oggi","tutte",...(crm?["regia"]:[]),"dashboard"].map(tab=>
+            <TabsTrigger key={tab} value={tab} className="data-[state=active]:bg-slate-900 data-[state=active]:text-white">
+              {{oggi:"Oggi",tutte:"Tutte le attività",regia:"Regia CRM",dashboard:"Calendario"}[tab]}
+            </TabsTrigger>)}
+          </TabsList>
+          <span className="ml-auto hidden text-xs text-muted-foreground lg:block">{format(new Date(), "EEEE d MMMM yyyy", {locale:it})}</span>
+        </header>
+        {crm && <TabsContent value="regia" className="mt-3"><Suspense fallback={<TabFallback />}><AdminCrmTasks regia /></Suspense></TabsContent>}
+        <TabsContent value="oggi" className="mt-3">
+          {crm && <div className="mb-2 flex gap-1">
+            <Button size="sm" variant={activeTab==="crm"?"secondary":"ghost"} onClick={()=>handleTabChange("crm")}>Le mie attività CRM</Button>
+            <Button size="sm" variant={activeTab==="oggi"?"secondary":"ghost"} onClick={()=>handleTabChange("oggi")}>Scadenze del team</Button>
+          </div>}
+          {activeTab==="crm"?<Suspense fallback={<TabFallback />}><AdminCrmTasks regia={false}/></Suspense>:<TodayTasks/>}
         </TabsContent>
-        <TabsContent value="tutte" className="mt-6">
-          {/* Riuso totale del gestore completo — no duplicazione di logica.
-              Lazy-loaded per non impattare il bundle del tab Dashboard. */}
-          <Suspense fallback={<TabFallback />}>
-            <AdminCSTasks />
-          </Suspense>
-        </TabsContent>
+            <TabsContent value="dashboard" className="mt-3"><AttivitaDashboardTab /></TabsContent>
+            <TabsContent value="tutte" className="mt-3"><Suspense fallback={<TabFallback />}><AdminCSTasks /></Suspense></TabsContent>
       </Tabs>
     </div>
   );

@@ -27,6 +27,8 @@ import { frozenConfirmationValid, canonicalJson } from "./frozenConfirmation.ts"
 import type { ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
 import { usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
 import { unisciCatalogo } from "../_shared/botOperativoCatalogo.ts";
+import { percorsoCommessa } from "./doveNellApp.ts";
+import { apriSessioneUtente, type SessioneUtente } from "./sessioneUtente.ts";
 import type { ToolResult } from "./tools/shared/types.ts";
 
 /** Le aree che il bot operativo ha sempre a bordo: è un bot di cantiere. */
@@ -43,6 +45,9 @@ export interface PonteSilvio {
   ricostruisci(): void;
   /** Legenda dei contratti + aree che si possono ancora caricare. */
   promptExtra(): string;
+  /** Accesso della persona per le letture da staff: si apre al primo bisogno, si chiude a fine messaggio. */
+  sessione?: Promise<SessioneUtente | null>;
+  chiudi(): Promise<void>;
 }
 
 export interface PropostaDelGiro {
@@ -116,6 +121,12 @@ export async function apriPonteSilvio(
     promptExtra() {
       return TOOL_CONTRACT_LEGEND + indiceAreeCaricabili(aBordo());
     },
+    async chiudi() {
+      const s = await ponte.sessione?.catch((): null => null);
+      ponte.sessione = undefined;
+      ponte.ctx.authToken = undefined;
+      await s?.chiudi();
+    },
   };
   ponte.ricostruisci();
   return ponte;
@@ -160,14 +171,28 @@ export async function eseguiStrumentoSilvio(
   // giaConfermata: l'utente ha appena visto l'anteprima di QUESTA azione e ha detto
   // di procedere (vedi pianoGiaMostrato): niente seconda conferma. Non vale per le rosse.
   args = await commessaNelCampoGiusto(ponte, nome, args);
-  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
+  // Ufficio e altri ruoli da staff: Silvio legge con l'accesso della persona (vedi sessioneUtente.ts).
+  if (usaPermessiStaff(String(ponte.ctx.primaryRole ?? "")) && !ponte.ctx.authToken && ponte.ctx.userId && nome !== "carica_strumenti") {
+    ponte.sessione ??= apriSessioneUtente(ponte.ctx.supabase as SupabaseClient, ponte.ctx.userId);
+    const s = await ponte.sessione;
+    if (s) ponte.ctx.authToken = `Bearer ${s.token}`;
+  }
+  // Il solo conteggio non cambia niente (08/12/2026: «ci sono rapportini da approvare?» → bottoni
+  // «approva rapportini / solo conteggio: Sì — Confermi questi dati?»): si legge e basta.
+  const soloLettura = nome === "approva_rapportini" && args.solo_conteggio === true && args.rifiuta !== true;
+  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata || soloLettura ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
   if (nome === "carica_strumenti" && r.success) {
     for (const d of dominiPerAree(args.aree)) ponte.domini.add(d);
     ponte.ricostruisci();
   }
   if (!r.success) {
+    // Un permesso che manca si dice com'è (08/12/2026: «Verifica nell'app» e il modello inventava
+    // «Economia → Incassi»). I messaggi dei permessi sono già scritti per la persona.
+    const permesso = /^forbidden/.test(String(r.error?.code ?? "")) && typeof r.error?.message === "string" && r.error.message.trim()
+      ? `${r.error.message.trim()} Non è un guasto: è un dato fuori dai tuoi permessi nell'app. Non rimandare a menu o percorsi dell'app.`
+      : null;
     return {
-      risultato: { ok: false, error: r.error?.code ?? "errore", user_message: "Operazione non confermata. Verifica nell’app prima di riprovare." },
+      risultato: { ok: false, error: r.error?.code ?? "errore", user_message: permesso ?? "Operazione non confermata. Verifica nell’app prima di riprovare." },
       proposta: null,
     };
   }
@@ -192,7 +217,7 @@ export async function eseguiStrumentoSilvio(
       proposta: null,
     };
   }
-  return { risultato: { ok: true, data: datiCompatti(nome, r.data) }, proposta: null };
+  return { risultato: { ok: true, data: conPercorsoCommesse(datiCompatti(nome, r.data)) }, proposta: null };
 }
 
 /**
@@ -267,4 +292,24 @@ export async function chiudiPropostaDaChat(
 
   if (errore) return errore;
   return typeof dati?.nota === "string" && dati.nota.trim() ? `✅ ${dati.nota}` : "✅ Fatto.";
+}
+
+/**
+ * Dove si trova la commessa nel gestionale, accanto a ogni commessa letta (08/12/2026): a «dove lo
+ * vedo nell'app?» il modello descriveva schermate inventate. Il percorso arriva già scritto con i
+ * nomi veri del menu (doveNellApp.ts); Florin lo preferisce ai link.
+ */
+export function conPercorsoCommesse(dati: unknown, profondita = 0): unknown {
+  if (profondita > 4 || !dati || typeof dati !== "object") return dati;
+  // Un elenco lungo (50 commesse) non porta il percorso: costa testo e serve solo per una commessa precisa.
+  if (Array.isArray(dati)) return dati.length > 10 ? dati : dati.map((d) => conPercorsoCommesse(d, profondita + 1));
+  const riga = dati as Record<string, unknown>;
+  const fuori: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(riga)) fuori[k] = conPercorsoCommesse(v, profondita + 1);
+  const codice = riga.order_code ?? riga.codice_commessa;
+  const eCommessa = (typeof riga.order_id === "string" && UUID.test(riga.order_id)) || (typeof riga.id === "string" && UUID.test(riga.id));
+  if (eCommessa && typeof codice === "string" && codice.trim() && !fuori.dove_nell_app) {
+    fuori.dove_nell_app = percorsoCommessa(codice.trim());
+  }
+  return fuori;
 }

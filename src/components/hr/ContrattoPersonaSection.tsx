@@ -6,6 +6,7 @@ import {
 } from "@/hooks/useContrattiPersonale";
 import {
   validaContratto,
+  oreInMinuti,
   CAUSALI_EDILI,
 } from "@/lib/personale/contrattoApplicabile";
 import { Button } from "@/components/ui/button";
@@ -108,10 +109,11 @@ function Configurazione({
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Rome",
   }).format(new Date());
-  const effective = own
+  const effective = rows
     .filter((r) => r.valido_dal <= today)
     .sort(
       (a, b) =>
+        Number(b.profilo_id === profile) - Number(a.profilo_id === profile) ||
         b.valido_dal.localeCompare(a.valido_dal) || b.revisione - a.revisione,
     )[0];
   const planned = own.filter((r) => r.valido_dal > today);
@@ -159,8 +161,8 @@ function Configurazione({
   return (
     <section className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Scegli contratto e calendario. Le modifiche conservano lo storico e
-        valgono dalla decorrenza indicata.
+        Qualifica, CCNL e calendario valgono dalla decorrenza indicata, conservando lo storico.
+        Ferie e permessi retribuiti hanno saldi separati; i permessi non retribuiti non consumano quei saldi.
       </p>
       {!editing ? (
         <>
@@ -171,7 +173,7 @@ function Configurazione({
                   {effective.dati.ccnl} · {effective.dati.versioneCcnl}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Valida oggi · dal{" "}
+                  {effective.profilo_id === null ? "Modello aziendale applicato" : "Contratto individuale"} · dal{" "}
                   {effective.valido_dal.split("-").reverse().join("/")} ·
                   versione {effective.revisione} · {effective.dati.qualifica}
                 </p>
@@ -277,8 +279,12 @@ function Configurazione({
           </div>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">
-              Calendario individuale · minuti per giorno (60 = 1 ora)
+              Calendario individuale · ore nette per giorno
             </legend>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Totale settimanale: {new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(dati.minutiSettimana.reduce((totale, minuti) => totale + minuti, 0) / 60)} ore.
+              Escludi la pausa pranzo dalle ore di ciascun giorno.
+            </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {giorni.map((g, i) => (
                 <div key={g}>
@@ -287,13 +293,13 @@ function Configurazione({
                     id={"contratto-giorno-" + i}
                     type="number"
                     min="0"
-                    max="1440"
-                    step="1"
-                    value={dati.minutiSettimana[i]}
+                    max="24"
+                    step="any"
+                    value={dati.minutiSettimana[i] / 60}
                     onChange={(e) => {
                       try {
                         const next = [...dati.minutiSettimana];
-                        const value = Number(e.target.value);
+                        const value = oreInMinuti(Number(e.target.value));
                         if (
                           !Number.isSafeInteger(value) ||
                           value < 0 ||
@@ -303,7 +309,7 @@ function Configurazione({
                         next[i] = value;
                         changed({ minutiSettimana: next });
                       } catch {
-                        toast.error("Usa durate espresse in minuti interi");
+                        toast.error("Indica ore valide, fino a 24 al giorno");
                       }
                     }}
                   />

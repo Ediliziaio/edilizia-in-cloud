@@ -16,7 +16,7 @@ import { createGareAiHandler, pilotCompanyId } from '../../supabase/functions/ga
 
 const bridgeSecret = 'a1'.repeat(32);
 const proxySecret = 'b2'.repeat(32);
-const token = 'synthetic.demo.jwt';
+const token = `synthetic.${Buffer.from(JSON.stringify({ exp: 4_102_444_800 })).toString('base64url')}.jwt`;
 const outsider = 'synthetic.other.jwt';
 const creditsModel = 'example/structured';
 const requestId = 'b5c6f13c-642a-4c10-a567-da229b6d371b';
@@ -161,7 +161,9 @@ test('Worker HTTP locale, tenant, bridge strutturato e saldo nella normale rotta
   const template = source('modulo.docx', await zip.generateAsync({ type: 'nodebuffer' }));
   const dgueSource = source('request.xml', Buffer.from(fixture()));
   const docs = [template, dgueSource];
+  const templateAttempts = new Map();
   let contract;
+  let filterLease;
   async function bytes(request) {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -193,6 +195,26 @@ test('Worker HTTP locale, tenant, bridge strutturato e saldo nella normale rotta
       return;
     }
     const id = url.searchParams.get('id')?.replace(/^eq\./, '');
+    if (url.pathname.startsWith('/rest/v1/rpc/gare_ai_job_')) {
+      const input = JSON.parse(await bytes(req));
+      assert.equal(req.headers.authorization, 'Bearer synthetic-service');
+      assert.equal(input.p_company_id, pilotCompanyId);
+      assert.equal(input.p_actor_id, userId);
+      assert.equal(input.p_job_id, null);
+      if (url.pathname.endsWith('_claim')) {
+        assert.equal(filterLease, undefined);
+        assert.equal(input.p_preparation_id, null);
+        filterLease = input.p_token;
+        sendJson(res, { state: 'claimed', job: null });
+      } else {
+        assert.equal(url.pathname, '/rest/v1/rpc/gare_ai_job_write');
+        assert.equal(input.p_token, filterLease);
+        assert.equal(input.p_change, 'release');
+        filterLease = undefined;
+        sendJson(res, true);
+      }
+      return;
+    }
     if (url.pathname === '/rest/v1/gare_documents') {
       if (req.method === 'POST') {
         const input = JSON.parse(await bytes(req));
@@ -201,6 +223,54 @@ test('Worker HTTP locale, tenant, bridge strutturato e saldo nella normale rotta
         sendJson(res, document, 201);
       } else if (id) sendJson(res, docs.find(doc => doc.id === id));
       else sendJson(res, []);
+      return;
+    }
+    if (url.pathname === '/rest/v1/rpc/gare_get_template_contract') {
+      const input = JSON.parse(await bytes(req));
+      assert.equal(req.headers.authorization, 'Bearer synthetic-service');
+      assert.equal(input.p_cid, pilotCompanyId);
+      assert.equal(input.p_actor_id, userId);
+      assert.equal(input.p_participation_id, participation.id);
+      assert.equal(input.p_source_id, template.id);
+      assert.equal(input.p_source_sha256, template.sha256);
+      contract ??= {
+        id: randomUUID(), revision: 1, company_id: input.p_cid, participation_id: input.p_participation_id,
+        source_document_id: input.p_source_id, source_sha256: input.p_source_sha256, ...input.p_contract,
+      };
+      sendJson(res, contract);
+      return;
+    }
+    if (url.pathname === '/rest/v1/rpc/gare_stage_template_draft') {
+      const input = JSON.parse(await bytes(req));
+      assert.equal(req.headers.authorization, 'Bearer synthetic-service');
+      assert.equal(input.p_expected_revision, contract.revision);
+      assert.match(input.p_intention_hash, /^[a-f0-9]{64}$/);
+      assert.equal(storage.has(input.p_document.storage_path), false);
+      templateAttempts.set(input.p_document.id, input.p_document);
+      sendJson(res, null);
+      return;
+    }
+    if (url.pathname === '/rest/v1/rpc/gare_publish_template_draft') {
+      const input = JSON.parse(await bytes(req));
+      const draft = input.p_document;
+      assert.equal(req.headers.authorization, 'Bearer synthetic-service');
+      assert.equal(input.p_actor_id, userId);
+      assert.equal(input.p_contract_id, contract.id);
+      assert.equal(input.p_expected_revision, contract.revision);
+      assert.deepEqual(draft, templateAttempts.get(draft.id));
+      assert.equal(createHash('sha256').update(storage.get(draft.storage_path)).digest('hex'), draft.sha256);
+      if (draft.preview_path) {
+        assert.equal(createHash('sha256').update(storage.get(draft.preview_path)).digest('hex'), draft.preview_sha256);
+      }
+      const document = {
+        ...draft, status: 'bozza', version: 1, template_contract_id: contract.id,
+        generation_snapshot: {
+          ...draft.generation_snapshot, contract_revision: contract.revision, confirmed_by: input.p_actor_id,
+        },
+      };
+      docs.push(document);
+      contract = {...contract, mapping: draft.generation_snapshot.mapping, revision: contract.revision + 1};
+      sendJson(res, {document, contract_revision: contract.revision, reused: false, discard_paths: []});
       return;
     }
     if (url.pathname === '/rest/v1/gare_document_contracts') {
@@ -273,6 +343,7 @@ test('Worker HTTP locale, tenant, bridge strutturato e saldo nella normale rotta
   assert.equal(done.status, 200, JSON.stringify(body));
   assert.equal(body.backend, 'openrouter');
   assert.deepEqual(body.filters, filters);
+  assert.equal(filterLease, undefined);
   assert.deepEqual(events, ['credito', 'modello', 'registro']);
 
   await t.test('Compila il Word e genera due DGUE distinti senza inviare file al modello', {
@@ -293,10 +364,11 @@ test('Worker HTTP locale, tenant, bridge strutturato e saldo nella normale rotta
     });
     assert.ok(inspected.fields.some(field => field.key === 'cig'));
     const filled = await documentOperation('/api/gare-templates/fill', {
-      contract_id: inspected.id, values: { cig: 'QA12345678' }, required_fields: ['cig'],
+      contract_id: inspected.id, expected_revision: inspected.revision, values: { cig: 'QA12345678' }, required_fields: ['cig'],
       confirmed: true, category: 'amministrativa', signature_required: false,
     });
     assert.equal(filled.document.status, 'bozza');
+    assert.equal(filled.contract_revision, inspected.revision + 1);
     assert.deepEqual(filled.missing_fields, []);
     const output = await JSZip.loadAsync(storage.get(filled.document.storage_path));
     const xml = await output.file('word/document.xml').async('string');

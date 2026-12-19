@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { compactTitle } from "@/lib/attivita/compactTitle";
+import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
+import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
+import { Fragment, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
@@ -47,6 +50,7 @@ export interface AzioniRiga {
 }
 
 interface SortableTaskRowProps {
+  compact?: boolean;
   task: any;
   isSelected: boolean;
   onToggleSelect: () => void;
@@ -55,7 +59,14 @@ interface SortableTaskRowProps {
   dragDisabled?: boolean;
   statusOptions?: TaskStatusDefinition[];
   azioni?: AzioniRiga;
+  /**
+   * Le colonne scelte, nell'ordine scelto (07/12/2026). Senza, tutte nell'ordine di sempre.
+   * Maniglia e casella restano sempre in testa, il menu sempre in fondo.
+   */
+  colonne?: readonly string[];
 }
+
+export const COLONNE_ATTIVITA = ["titolo", "assegnatario", "collegamento", "categoria", "priorita", "scadenza", "stato"] as const;
 
 function ScadenzaPopover({ value, onChange, children }: { value: string | null; onChange: (d: string | null) => void; children: React.ReactNode }) {
   const t = useT();
@@ -84,8 +95,10 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
+  const prefix = useMarketingRoutePrefix();
   const t = useT();
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
@@ -112,7 +125,14 @@ export function SortableTaskRow({
   const ferma = (e: React.SyntheticEvent) => e.stopPropagation();
 
   const renderCorrelation = () => {
-    if (task.order) {
+    if (compact && task.contact_id) {
+      const name=[task.contact?.first_name,task.contact?.last_name].filter(Boolean).join(" ") || "Contatto";
+      return <div className="flex items-center gap-2 text-xs">
+        <Link className="truncate text-primary hover:underline" title={name+" · Apri storico comunicazioni"} onClick={ferma} to={linkContatto(prefix, task.contact_id)}>{name}</Link>
+        {task.opportunity_id && <Link className="shrink-0 text-primary hover:underline" title={task.opportunity?.name || "Apri opportunità"} onClick={ferma} to={linkOpportunita(prefix,task.opportunity_id)}>Opportunità</Link>}
+      </div>;
+    }
+    if (task.order && prefix !== "/admin/marketing") {
       return (
         <Link
           to={`/azienda/ordini/${task.order_id}`}
@@ -127,7 +147,7 @@ export function SortableTaskRow({
     if (task.contact) {
       return (
         <Link
-          to={`/azienda/marketing/contatti/${task.contact_id}`}
+          to={linkContatto(prefix, task.contact_id)}
           className="inline-flex items-center gap-1 text-primary hover:underline text-sm"
           onClick={ferma}
         >
@@ -136,7 +156,7 @@ export function SortableTaskRow({
         </Link>
       );
     }
-    if (task.opportunity) return <span className="text-sm text-muted-foreground">{task.opportunity.name}</span>;
+    if (task.opportunity && task.opportunity_id) return <Link className="text-sm text-primary hover:underline" onClick={ferma} to={linkOpportunita(prefix, task.opportunity_id)}>{task.opportunity.name}</Link>;
     if (task.stock_item)  return <span className="text-sm text-muted-foreground">{task.stock_item.name}</span>;
     if (task.cost)        return <span className="text-sm text-muted-foreground">{task.cost.name}</span>;
     return "—";
@@ -195,40 +215,41 @@ export function SortableTaskRow({
         <Checkbox checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
       </TableCell>
 
-      {/* Title */}
+      {colonne.map((k) => <Fragment key={k}>{({
+        titolo: (
       <TableCell className="font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
-            <span dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{task.title}</span>
+            <span title={compact ? task.title : undefined} dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{compact ? compactTitle(task.title) : task.title}</span>
             {task.is_recurring && (
               <span className="text-[10px] text-muted-foreground" title={t("Attività ricorrente")}>↻</span>
             )}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal text-muted-foreground">
+          {!compact && <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal text-muted-foreground">
             {creatorName && <span>{t("Creata da {nome}", { nome: creatorName })}</span>}
             {task.notes && <span className="hidden max-w-[200px] truncate md:inline xl:max-w-[260px]">{task.notes}</span>}
-          </div>
+          </div>}
         </div>
       </TableCell>
-
-      {/* Assignee: su una riga (a 1024px «Florin / Andriciuc» andava a capo) */}
+        ),
+        assegnatario: (
       <TableCell className="max-w-[160px] truncate whitespace-nowrap text-muted-foreground">
         {task.assigned_profile
           ? `${task.assigned_profile.first_name} ${task.assigned_profile.last_name}`
           : "—"}
       </TableCell>
-
-      {/* Correlation e categoria: da 1280px (vedi le intestazioni in UnifiedTasks) */}
-      <TableCell className="hidden max-w-[180px] truncate whitespace-nowrap xl:table-cell">{renderCorrelation()}</TableCell>
-
-      {/* Category */}
+        ),
+        collegamento: (
+      <TableCell className={cn("max-w-[210px] truncate whitespace-nowrap",!compact && "hidden xl:table-cell")}>{renderCorrelation()}</TableCell>
+        ),
+        categoria: (
       <TableCell className="hidden xl:table-cell">
         <span className="text-xs text-muted-foreground">
           {ALL_CATEGORY_LABELS[task.category] ? t(ALL_CATEGORY_LABELS[task.category]) : task.category}
         </span>
       </TableCell>
-
-      {/* Priority: menu a scelta */}
+        ),
+        priorita: (
       <TableCell onClick={ferma}>
         {azioni ? (
           <DropdownMenu>
@@ -248,8 +269,8 @@ export function SortableTaskRow({
           </DropdownMenu>
         ) : badgePriorita}
       </TableCell>
-
-      {/* Due date: popover con scorciatoie */}
+        ),
+        scadenza: (
       <TableCell onClick={ferma}>
         {azioni ? (
           <ScadenzaPopover value={task.due_date ? String(task.due_date).slice(0, 10) : null} onChange={azioni.onChangeDueDate}>
@@ -257,8 +278,8 @@ export function SortableTaskRow({
           </ScadenzaPopover>
         ) : testoScadenza}
       </TableCell>
-
-      {/* Status: cerchio = azione rapida, badge = SCELTA dello stato */}
+        ),
+        stato: (
       <TableCell onClick={ferma}>
         <div className="flex items-center gap-1 whitespace-nowrap">
           <button
@@ -300,7 +321,8 @@ export function SortableTaskRow({
           )}
         </div>
       </TableCell>
-
+        ),
+      } as Record<string, React.ReactNode>)[k]}</Fragment>)}
       {/* Menu azioni riga */}
       <TableCell className="w-10 pr-2" onClick={ferma}>
         {azioni && (

@@ -24,6 +24,7 @@ import { numeroProgressivo, validaProgressioni, identitaVoceProgressiva } from "
 import { leggiModelloPreventivo } from "@/lib/moduli/modelloPreventivo";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ritiraSeCambiaProgetto } from "@/lib/moduli/modificaDopoInvio";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { calcMargineRiga, calcRigaImporto, calcTotaliComputo, type ComputoRigaInput } from "@/lib/bagni/calcoli";
 import {
@@ -223,6 +224,7 @@ export function useUpsertProgetto() {
         // Il modello si congela alla creazione e non si cambia più (trigger nel DB).
         delete campi.modello_snapshot;
         return inFila(id, async () => {
+          await ritiraSeCambiaProgetto(companyId, "bagni", "bgn", id, { campi });
           // Sconto o IVA cambiati: i totali salvati si ricalcolano qui, come nel
           // salvataggio del computo. Senza, restavano quelli col vecchio sconto.
           const totali = cambiaITotali(campi)
@@ -409,6 +411,7 @@ export function useSaveComputo(progettoId: string | undefined) {
         const problemi=validaProgressioni(rows.map(r=>({id:r.analisi_riga_id,progressione:r.progressione_dati})));
         if(problemi.length)throw new Error(problemi.join(" "));
         const totali = totaliDaRighe(rows, prog ?? {});
+        await ritiraSeCambiaProgetto(companyId, "bagni", "bgn", progettoId, { voci: rows });
         const { error: sErr } = await sb().rpc("computo_salva_atomico", {
           p_prefisso: "bgn",
           p_progetto_id: progettoId,

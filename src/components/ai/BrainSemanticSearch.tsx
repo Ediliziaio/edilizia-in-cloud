@@ -1,3 +1,4 @@
+import { memoryTerms } from "./memoryPreview";
 /**
  * BrainSemanticSearch — input di ricerca semantica del Cervello AI.
  *
@@ -110,7 +111,7 @@ export function BrainSemanticSearch({
   const results = useMemo<SearchResult[]>(() => {
     const q = query.trim().toLowerCase();
     if (q.length < MIN_QUERY_LEN) return [];
-    const qWords = q.split(/\s+/).filter((w) => w.length >= 3);
+    const qWords = memoryTerms(q);
 
     const scored: SearchResult[] = [];
 
@@ -135,7 +136,7 @@ export function BrainSemanticSearch({
       // Type match
       if (typeNameLower.includes(q)) score += 30;
       // Hit bonus (popolari pesano di più)
-      score += Math.min(20, (m.hits_count ?? 0));
+      if (score > 0) score += Math.min(10, (m.hits_count ?? 0));
 
       if (score > 0) {
         scored.push({
@@ -178,12 +179,6 @@ export function BrainSemanticSearch({
     return scored.slice(0, MAX_RESULTS);
   }, [query, personas, searchableMemories, memoryCountsByPersona]);
 
-  // Open when typing, close on click outside
-  useEffect(() => {
-    if (query.trim().length >= MIN_QUERY_LEN) setOpen(true);
-    else setOpen(false);
-  }, [query]);
-
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -224,12 +219,12 @@ export function BrainSemanticSearch({
         <input
           ref={inputRef}
           type="text"
-          placeholder={focused ? t("es. Bianchi, fatture, ritardo…") : t("Chiedi al cervello…")}
+          placeholder={focused ? t("es. Bianchi, fatture, ritardo…") : t("Cerca…")}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setFocused(true)}
+          onChange={(e) => { setQuery(e.target.value); setOpen(e.target.value.trim().length >= MIN_QUERY_LEN); }}
+          onFocus={() => { setFocused(true); setOpen(query.trim().length >= MIN_QUERY_LEN); }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") { setQuery(""); inputRef.current?.blur(); }
+            if (e.key === "Escape") { setOpen(false); setQuery(""); inputRef.current?.blur(); }
             if (e.key === "Enter" && results[0]) { handlePick(results[0]); }
           }}
           className={cn(
@@ -241,7 +236,7 @@ export function BrainSemanticSearch({
         {query && (
           <button
             className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white"
-            onClick={() => setQuery("")}
+            onClick={() => { setOpen(false); setQuery(""); }}
             type="button"
           >
             <X className="h-3 w-3" />

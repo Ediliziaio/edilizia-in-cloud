@@ -1,3 +1,5 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
+import type {RenderBox} from "../../../shared/render-quality/regions";
 import { preparaMaterialiStanza } from "@/lib/render/roomMaterialsBoard";
 import { salvaConfigurazioneSessione } from "@/lib/render/salvaConfigurazioneSessione";
 import { jsonPayload } from "@/lib/jsonPayload";
@@ -81,7 +83,7 @@ export default function RenderStanzaNew() {
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   // ── Step 2: Config ──────────────────────────────────────────────────────────
-  const [config, setConfig] = useState<ConfigurazioneStanza>(DEFAULT_STANZA_CONFIG);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<ConfigurazioneStanza & {zone_foto?:RenderBox[]}>(DEFAULT_STANZA_CONFIG);
 
   // ── Step 3: Processing ──────────────────────────────────────────────────────
   const [generating, setGenerating] = useState(false);
@@ -118,6 +120,7 @@ export default function RenderStanzaNew() {
       toast.error(t("File troppo grande (max 20 MB)"));
       return;
     }
+    resetConfig(c=>({...c,zone_foto:undefined}));
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setSessionId(null);
@@ -252,7 +255,7 @@ export default function RenderStanzaNew() {
     setPollState({ dots: 0, elapsedSec: 0, status: "pending" });
 
     try {
-    const configRender = await preparaMaterialiStanza(config, companyId);
+    const configRender = {...await preparaMaterialiStanza(config, companyId),zone_foto:config.zone_foto};
     // Update config on session
     const salvataggio = await salvaConfigurazioneSessione({
       tabella: "render_stanza_sessions", sessionId, companyId, config: configRender,
@@ -398,7 +401,7 @@ export default function RenderStanzaNew() {
     setSessionId(null);
     setResultUrls([]);
     setSavedToGallery(false);
-    setConfig(DEFAULT_STANZA_CONFIG);
+    resetConfig(DEFAULT_STANZA_CONFIG);
   };
 
   // A ogni passo si riparte dalla testata (prima si restava a metà pagina).
@@ -563,13 +566,8 @@ export default function RenderStanzaNew() {
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
           {/* Foto preview */}
-          {photoPreview && (
-            <div className="rounded-xl overflow-hidden h-40 relative">
-              <img loading="lazy" src={photoPreview} alt={t("Stanza")} className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-              <div className="absolute bottom-2 left-3 text-white text-xs font-medium max-md:text-[11px]">{t("Foto caricata")}</div>
-            </div>
-          )}
+          {photoPreview && <ZoneFoto moduleId="stanza" key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
 
           {/* Config form */}
           <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">

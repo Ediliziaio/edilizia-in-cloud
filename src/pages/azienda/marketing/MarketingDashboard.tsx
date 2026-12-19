@@ -41,6 +41,8 @@ import { SedeFilterBar } from "@/components/sedi/SedeFilterBar";
 import { LeadPerSedeChart } from "@/components/sedi/LeadPerSedeChart";
 import { useSediList } from "@/hooks/useSediAnalytics";
 import { SemaforoMarketing } from "@/components/marketing/dashboard/SemaforoMarketing";
+import { tassiDashboard } from "@/components/marketing/dashboard/tassiDashboard";
+import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { SaluteCommerciale } from "@/components/marketing/dashboard/SaluteCommerciale";
 import { AzioniCommerciali } from "@/components/marketing/dashboard/AzioniCommerciali";
 import { DashboardSelectorBar } from "@/components/dashboard/DashboardSelectorBar";
@@ -71,7 +73,9 @@ function eur(value: number) {
   return formatCurrencyCompact(safeNumber(value));
 }
 
-function pct(value: number) {
+/** Un tasso in %. `null` = nessun dato (nessuna base): «—», mai «0%». */
+function pct(value: number | null) {
+  if (value === null) return "—";
   return `${safeNumber(value).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
 }
 
@@ -213,8 +217,9 @@ export default function MarketingDashboard() {
     const alerts = data?.alerts;
     const staleLeads = safeNumber(alerts?.stale_leads);
     const staleLeads2h = safeNumber(alerts?.stale_leads_2h);
-    const showRate = safeNumber(kpi?.show_rate);
-    const closeRate = safeNumber(kpi?.close_rate);
+    const tassi = tassiDashboard(kpi);
+    const showRate = tassi.showRateEsitati;
+    const closeRate = tassi.vinteSuChiuse;
     const pendingAppointments = safeNumber(alerts?.pending_appointments);
     const pipelineDeclining = !!alerts?.pipeline_declining;
     const showRateBelow = !!alerts?.show_rate_below_threshold;
@@ -250,7 +255,7 @@ export default function MarketingDashboard() {
       return {
         tone: "orange" as ExecutiveTone,
         title: tr("Show rate sotto target"),
-        detail: tr("Solo il {showRate} dei prospect si presenta in appuntamento. Rivedi reminder e qualifica.", { showRate: String(pct(showRate) ?? "") }),
+        detail: tr("Solo il {showRate} degli appuntamenti con un esito è stato svolto. Rivedi reminder e qualifica.", { showRate: String(pct(showRate) ?? "") }),
         route: "/azienda/marketing/calendario",
         cta: "Vedi appuntamenti",
       };
@@ -264,11 +269,11 @@ export default function MarketingDashboard() {
         cta: "Aggiorna esiti",
       };
     }
-    if (closeRate > 0 && closeRate < 15) {
+    if (closeRate !== null && closeRate > 0 && closeRate < 15) {
       return {
         tone: "orange" as ExecutiveTone,
         title: tr("Conversione bassa"),
-        detail: tr("Tasso di chiusura {closeRate}. Rivedi script vendita e qualifica del lead in ingresso.", { closeRate: String(pct(closeRate) ?? "") }),
+        detail: tr("Opportunità vinte su chiuse: {closeRate}. Rivedi script vendita e qualifica del lead in ingresso.", { closeRate: String(pct(closeRate) ?? "") }),
         route: "/azienda/marketing/opportunita",
         cta: "Vedi pipeline",
       };
@@ -292,13 +297,16 @@ export default function MarketingDashboard() {
     const leadsPrev = safeNumber(prev?.leads_new);
     const pipelineValue = safeNumber(kpi?.pipeline_active_value);
     const openOpps = safeNumber(kpi?.open_opps_count);
-    const showRate = safeNumber(kpi?.show_rate);
-    const showRatePrev = safeNumber(prev?.show_rate);
+    // senza appuntamenti con l'esito (o opportunità chiuse) il tasso non c'è: null
+    const tassi = tassiDashboard(kpi);
+    const tassiPrima = tassiDashboard(prev);
+    const showRate = tassi.showRateEsitati;
+    const showRatePrev = tassiPrima.showRateEsitati;
     const appointmentsPending = safeNumber(kpi?.appointments_pending);
     const revenue = safeNumber(kpi?.revenue);
     const revenuePrev = safeNumber(prev?.revenue);
     const contractsWon = safeNumber(kpi?.contracts_won);
-    const closeRate = safeNumber(kpi?.close_rate);
+    const closeRate = tassi.vinteSuChiuse;
 
     return [
       {
@@ -306,7 +314,7 @@ export default function MarketingDashboard() {
         value: leadsNew.toLocaleString(intlCampo()),
         hint: tr("periodo precedente {leadsPrev}", { leadsPrev: leadsPrev.toLocaleString(intlCampo()) }),
         icon: UserPlus,
-        variazione: leadsPrev > 0 ? ((leadsNew - leadsPrev) / leadsPrev) * 100 : null,
+        variazione: variazionePercentuale(leadsNew, leadsPrev),
         tone: leadsNew >= leadsPrev ? "green" as ExecutiveTone : "orange" as ExecutiveTone,
       },
       {
@@ -320,22 +328,25 @@ export default function MarketingDashboard() {
       {
         // lo show rate conta solo gli appuntamenti con l'esito: con 27 da esitare
         // su 31 un «100%» non vuol dire niente, quindi lo si dice
-        label: tr("Show rate"),
+        label: tr("Show rate (esitati)"),
         value: pct(showRate),
         hint: appointmentsPending > 0
           ? tr("{appointmentsPending} appuntamenti da esitare", { appointmentsPending: appointmentsPending.toLocaleString(intlCampo()) })
-          : tr("periodo precedente {showRatePrev}", { showRatePrev: String(pct(showRatePrev) ?? "") }),
+          : showRate === null
+            ? tr("nessun appuntamento con un esito")
+            : tr("periodo precedente {showRatePrev}", { showRatePrev: String(pct(showRatePrev) ?? "") }),
         icon: CalendarCheck,
         // con appuntamenti da esitare il confronto non dice niente
-        variazione: appointmentsPending === 0 && showRatePrev > 0 ? ((showRate - showRatePrev) / showRatePrev) * 100 : null,
-        tone: appointmentsPending > 0 ? "orange" as ExecutiveTone : showRate >= 60 ? "green" as ExecutiveTone : showRate >= 40 ? "orange" as ExecutiveTone : "red" as ExecutiveTone,
+        variazione: appointmentsPending === 0 ? variazionePercentuale(showRate, showRatePrev) : null,
+        // nessun esito: né verde né rosso (prima «0%» in rosso senza un solo appuntamento)
+        tone: appointmentsPending > 0 ? "orange" as ExecutiveTone : showRate === null ? "blue" as ExecutiveTone : showRate >= 60 ? "green" as ExecutiveTone : showRate >= 40 ? "orange" as ExecutiveTone : "red" as ExecutiveTone,
       },
       {
         label: tr("Contratti / fatturato"),
         value: `${contractsWon} · ${eur(revenue)}`,
-        hint: tr("chiusura {closeRate} · prec. {revenuePrev}", { closeRate: String(pct(closeRate) ?? ""), revenuePrev: String(eur(revenuePrev) ?? "") }),
+        hint: tr("vinte su chiuse {closeRate} · prec. {revenuePrev}", { closeRate: String(pct(closeRate) ?? ""), revenuePrev: String(eur(revenuePrev) ?? "") }),
         icon: Trophy,
-        variazione: revenuePrev > 0 ? ((revenue - revenuePrev) / revenuePrev) * 100 : null,
+        variazione: variazionePercentuale(revenue, revenuePrev),
         tone: revenue >= revenuePrev && contractsWon > 0 ? "green" as ExecutiveTone : "orange" as ExecutiveTone,
       },
     ];
@@ -356,19 +367,21 @@ export default function MarketingDashboard() {
   const handleExportKPI = () => {
     if (!data?.kpi) return;
     const kpi = data.kpi;
+    // nell'export come a schermo: un tasso senza base è vuoto («—»), non «0%»
+    const tassi = tassiDashboard(kpi);
     const rows = [
       { metrica: "Lead Totali", valore: String(kpi.leads_total) },
       { metrica: "Nuovi Lead", valore: String(kpi.leads_new) },
       { metrica: "Lavorati", valore: String(kpi.contacts_worked) },
       { metrica: "App. Fissati", valore: String(kpi.appointments_set) },
       { metrica: "App. Svolti", valore: String(kpi.appointments_done) },
-      { metrica: "Show Rate", valore: `${kpi.show_rate}%` },
+      { metrica: "Show rate (esitati: svolti ÷ svolti + no-show)", valore: pct(tassi.showRateEsitati) },
       { metrica: "App. da esitare", valore: String(kpi.appointments_pending ?? 0) },
       { metrica: "Vendite", valore: String(kpi.contracts_won) },
       { metrica: "Preventivi firmati", valore: String(kpi.quotes_signed ?? 0) },
       { metrica: "Fatturato", valore: String(kpi.revenue) },
-      { metrica: "Ticket Medio", valore: String(kpi.avg_ticket) },
-      { metrica: "Tasso Chiusura", valore: `${kpi.close_rate}%` },
+      { metrica: "Ticket Medio", valore: tassi.ticketMedio === null ? "—" : String(tassi.ticketMedio) },
+      { metrica: "Vinte su chiuse (opportunità vinte ÷ vinte + perse)", valore: pct(tassi.vinteSuChiuse) },
     ];
     exportToCSV(rows, [{ key: "metrica", label: "Metrica" }, { key: "valore", label: "Valore" }], "dashboard-marketing-kpi.csv");
   };
@@ -694,8 +707,8 @@ export default function MarketingDashboard() {
               staleLeads={data.alerts?.stale_leads ?? 0}
               pipelineValue={data.kpi.pipeline_active_value ?? 0}
               pipelineDeclining={data.alerts?.pipeline_declining ?? false}
-              showRate={data.kpi.show_rate}
-              closeRate={data.kpi.close_rate}
+              showRate={tassiDashboard(data.kpi).showRateEsitati}
+              closeRate={tassiDashboard(data.kpi).vinteSuChiuse}
               contractsWon={data.kpi.contracts_won}
             />
           </div>
@@ -709,8 +722,8 @@ export default function MarketingDashboard() {
               <SaluteCommerciale
                 leadsNew={data.kpi.leads_new}
                 staleLeads={data.alerts?.stale_leads ?? 0}
-                showRate={data.kpi.show_rate}
-                closeRate={data.kpi.close_rate}
+                showRate={tassiDashboard(data.kpi).showRateEsitati}
+                closeRate={tassiDashboard(data.kpi).vinteSuChiuse}
                 pipelineValue={data.kpi.pipeline_active_value ?? 0}
                 pipelineDeclining={data.alerts?.pipeline_declining ?? false}
                 revenue={data.kpi.revenue}
@@ -727,7 +740,7 @@ export default function MarketingDashboard() {
                 staleLeads={data.alerts?.stale_leads ?? 0}
                 staleLeads2h={data.alerts?.stale_leads_2h ?? 0}
                 showRate={data.kpi.show_rate}
-                showRateBelowThreshold={data.alerts?.show_rate_below_threshold ?? false}
+                showRateBelowThreshold={(data.alerts?.show_rate_below_threshold ?? false) && tassiDashboard(data.kpi).showRateEsitati !== null}
                 pipelineDeclining={data.alerts?.pipeline_declining ?? false}
                 pipelineValue={data.kpi.pipeline_active_value ?? 0}
                 pendingAppointments={data.alerts?.pending_appointments ?? 0}

@@ -1,3 +1,6 @@
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {qualityAudit,checkBrief} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 // generate-technical-render — Edge Function EiC
 // Generic production backend for technical render modules:
@@ -794,6 +797,7 @@ Deno.serve(async (req) => {
       const jobElapsed = () => Date.now() - jobStartMs;
       // Foto prodotto del catalogo dell'azienda (scelte nel wizard, max 4):
       // riempite PRIMA del primo tentativo e allegate al modello come reference.
+      let productCount=0;
       let catalogReferences: ImageReferenceInput[] = [];
       // Foto condivise davvero allegate («cartella/file»): finiscono nello snapshot
       // della sessione, per poter dire dopo il render quale foto ha guidato il modello.
@@ -838,6 +842,7 @@ Deno.serve(async (req) => {
           log: (entry) => console.log(JSON.stringify({ fn: "generate-technical-render", session_id, ...entry })),
         });
         if (catalogo.references.length > 0) {
+          productCount=catalogo.references.length;
           catalogReferences = catalogo.references;
           finalPrompt = `${finalPrompt}\n\n${catalogo.legend}`;
         }
@@ -886,7 +891,7 @@ Deno.serve(async (req) => {
         console.warn(JSON.stringify({ lvl: "warn", fn: "generate-technical-render", session_id, msg: "shared_references_threw", error: String((refErr as Error)?.message ?? refErr) }));
       }
 
-      finalPrompt = [finalPrompt, vincoloFonte3d(rawConfig)].filter(Boolean).join("\n\n");
+      finalPrompt = [finalPrompt, vincoloFonte3d(rawConfig),regionPrompt(rawConfig)].filter(Boolean).join("\n\n");
       let providerResult: Awaited<ReturnType<typeof generateCandidate>>;
       try {
         providerResult = await generateCandidate(finalPrompt, true);
@@ -901,7 +906,8 @@ Deno.serve(async (req) => {
         providerResult = await generateCandidate(finalPrompt, false);
       }
 
-      // ── QA VISION technical (audit 16/07) — generica multi-modulo ──────
+      let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
+    // ── QA VISION technical (audit 16/07) — generica multi-modulo ──────
       // (ristrutturazioni, giardini, porte, pavimenti esterni): duplicazioni,
       // aperture inventate/spostate, prospettiva cambiata, oggetti inventati.
       try {
@@ -915,17 +921,20 @@ Deno.serve(async (req) => {
           "- geometry_change: camera angle, perspective or crop clearly different from the source.",
           "- invented_objects: structures, furniture or people in neither the source photo nor the brief.",
           ...QA_BLOCCO_RICOMPOSIZIONE,
-          "When in doubt, PASS. The renovation CHANGES themselves are expected — only duplications, structural inventions and geometry breaks fail.",
+          "Also fail clear selected_feature_mismatch. Accept authorised differences from the source only when consistent with the selected operation. Do not guess hidden details.",
+          checkBrief(moduleType,rawConfig),
+          regionPrompt(rawConfig),
         ].join("\n");
 
         const sourceDataUrl = `data:${
           imgBlob.type || "image/jpeg"
         };base64,${bytesToBase64(new Uint8Array(await imgBlob.arrayBuffer()))}`;
 
-        const qaResult = await callVisionQa({
+        const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
           sourceImageDataUrl: sourceDataUrl,
-          candidateImageDataUrl: providerResult.imageDataUrl,
+          candidateImageDataUrl: image,
           qaPrompt,
           metadata: {
             task_kind: "render_image_qa",
@@ -933,6 +942,8 @@ Deno.serve(async (req) => {
             session_id,
           },
         });
+        const qaResult = await inspectImage(providerResult.imageDataUrl);
+        deliveredAudit=qualityAudit(qaResult,1);
 
         const qaIssues = (qaResult.issues ?? []).map((raw) => {
           if (typeof raw === "string") return { category: "unspecified", detail: raw };
@@ -960,6 +971,11 @@ Deno.serve(async (req) => {
 The previous attempt failed quality control with these violations:
 ${qaIssues.map((i) => `- ${i.category}: ${i.detail}`).join("\n")}
 Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate elements, same openings in the same positions, same camera and crop, no invented objects. Fix every violation listed above.`, true);
+            deliveredAudit=null;
+            if(tempoQaRender(requestStartedAt)>1500){
+              const finalCheck=await inspectImage(providerResult.imageDataUrl).catch(()=>null);
+              if(finalCheck) deliveredAudit=qualityAudit(finalCheck,2);
+            }
           } catch (retryErr) {
             console.warn(JSON.stringify({
               lvl: "warn", fn: "generate-technical-render", session_id,
@@ -1054,6 +1070,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate elements, sa
           validation_result: promptPayload.validation,
           config_snapshot: {
             ...rawConfig,
+            render_evidence:renderEvidence(requestStartedAt,catalogReferences,productCount,(rawConfig as {catalogo_reference_ids?:unknown})?.catalogo_reference_ids), qa_audit:deliveredAudit,
             technical_render_payload: promptPayload,
             input_image_meta: prepared.meta,
             provider_model_used: modelUsed,

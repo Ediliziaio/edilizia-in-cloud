@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const sanitariContent: TetEditorialContent = {
-  title: "Nuovi gesti quotidiani.\nScelte che si fanno notare.",
+  title: "Sostituzione di sanitari\ne rubinetteria",
   subtitle: "Sanitari e rubinetteria scelti per il tuo bagno: prodotti, compatibilità e montaggio in una proposta chiara, senza rifacimenti impliciti.",
   eyebrow: "SANITARI E RUBINETTERIA", cover: "/module-art/bagni-sanitari-cover.jpg", closingPhoto: null,
   images: [
@@ -53,7 +53,7 @@ export const sanitariContent: TetEditorialContent = {
     ["Che cosa viene verificato alla fine?", "Si eseguono i riscontri concordati su montaggio e collegamenti interessati e si consegnano le istruzioni pertinenti. La sostituzione non certifica automaticamente l'intero impianto esistente né garantisce risparmi di consumo."],
   ],
   blocks: {
-    comeFunziona: { title: "Una scelta visibile. *Un montaggio da definire*.", intro: "Un sanitario o un rubinetto nuovo deve dialogare con il bagno esistente. Si confermano prodotto, collegamenti e accessori prima dell'ordine, distinguendo fornitura e lavorazioni.", photo: "/module-art/bagni-rubinetteria-banner.jpg", items: [
+    comeFunziona: { title: "Una scelta visibile. *Un montaggio da definire*.", intro: "La scelta del modello dipende anche dalla posizione degli attacchi esistenti. Se cambiano gli ingombri, controlla lo spazio tra i sanitari, la porta e il mobile del lavabo.", photo: "/module-art/bagni-rubinetteria-banner.jpg", items: [
       ["Rilievo", "Verificare ingombri e collegamenti accessibili degli elementi interessati."],
       ["Selezione", "Identificare modello, quantità, finitura e accessori necessari."],
       ["Sostituzione", "Smontare e installare le dotazioni descritte nella proposta."],

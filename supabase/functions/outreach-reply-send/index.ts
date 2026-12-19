@@ -2,7 +2,8 @@ import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.
 import { requireAuth, requireRole } from "../_shared/auth.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { isNativeProvider, sendViaNativeSender } from "../_shared/outreachMailboxSend.ts";
-import { htmlToPlainText } from "../_shared/outreach-template.ts";
+import { contactToVars, hashSeed, htmlToPlainText, renderTemplate } from "../_shared/outreach-template.ts";
+import { parseVariants, pickVariant } from "../_shared/outreach-abz.ts";
 
 /**
  * outreach-reply-send — risposta 2-vie dall'inbox Outreach. Il SUPER_ADMIN
@@ -52,15 +53,17 @@ Deno.serve(async (req) => {
     // 1. destinatario: dal contatto (se contact_id) oppure dall'email passata.
     //    Per le conversazioni senza contatto collegato il client invia to_email.
     let to = "";
+    let vars: ReturnType<typeof contactToVars> = {};
     if (contactId) {
       const { data: contact, error: cErr } = await admin
         .from("marketing_contacts")
-        .select("id,email,first_name,last_name,company_name")
+        .select("id,email,first_name,last_name,company_name,phone,province,region,website")
         .eq("id", contactId).maybeSingle();
       if (cErr) throw cErr;
       if (!contact) return errorResponse("Contatto non trovato", 404, corsH);
       to = String(contact.email || "").trim().toLowerCase();
       if (!to) return errorResponse("Il contatto non ha un'email", 400, corsH);
+      vars = contactToVars(contact);
     } else {
       to = String(payload?.to_email || "").trim().toLowerCase();
       if (!to) return errorResponse("Destinatario mancante (contact_id o to_email)", 400, corsH);
@@ -120,13 +123,7 @@ Deno.serve(async (req) => {
     const from = fromName ? `${fromName} <${sender.email}>` : sender.email;
     const replyTo = isNativeProvider(sender.provider) ? sender.email : (brand?.reply_to || sender.email);
 
-    // 6. oggetto "Re: …"
-    const baseSubject = (lastSubject || "").trim();
-    const subject = baseSubject
-      ? (/^re:/i.test(baseSubject) ? baseSubject : `Re: ${baseSubject}`)
-      : "Re:";
-
-    // 7. threading best-effort: message_id dall'ultima risposta del prospect
+    // 6-7. threading best-effort: message_id dall'ultima risposta del prospect
     // (per contact_id se collegato, altrimenti per from_email = indirizzo prospect).
     // Il reply-handler salva raw.message_id (snake_case); proviamo anche messageId.
     // Con la casella esplicita, solo le risposte al brand di quella casella:
@@ -134,7 +131,7 @@ Deno.serve(async (req) => {
     const inReplyToHeaders: Record<string, string> = {};
     let lastReplyQ = admin
       .from("outreach_replies")
-      .select("raw")
+      .select("raw,subject")
       .order("received_at", { ascending: false })
       .limit(1);
     lastReplyQ = contactId ? lastReplyQ.eq("contact_id", contactId) : lastReplyQ.eq("from_email", to);
@@ -149,6 +146,15 @@ Deno.serve(async (req) => {
       inReplyToHeaders["In-Reply-To"] = priorMsgId;
       inReplyToHeaders["References"] = priorMsgId;
     }
+
+    // Oggetto: quello con cui ha scritto la persona, così resta nello stesso
+    // thread. Il nostro ultimo è un ripiego: nei follow-up è vuoto («Re:» e
+    // basta) e in coda c'è il modello, con varianti e {{variabili}} da risolvere.
+    const seme = hashSeed(to);
+    const nostroOggetto = renderTemplate(
+      pickVariant(parseVariants(lastSubject ?? ""), seme)?.text ?? "", vars, { seed: seme });
+    const baseSubject = String(lastReply?.subject ?? "").trim() || nostroOggetto;
+    const subject = /^(re|r|ris|rif)\s*:/i.test(baseSubject) ? baseSubject : `Re: ${baseSubject}`.trim();
 
     // 8. invio: caselle native (gmail/outlook/smtp) dal LORO provider, con il
     // thread della risposta del prospect; Elastic Email legacy via sendEmailUnified.
@@ -194,6 +200,7 @@ Deno.serve(async (req) => {
       company_id: PLATFORM_COMPANY,
       contact_id: contactId || null,
       sender_account_id: sender.id,
+      brand_id: sender.brand_id ?? null,
       channel: "email",
       to_email: to,
       subject,
@@ -204,15 +211,9 @@ Deno.serve(async (req) => {
 
     // aggiorna il contatore giornaliero della casella (come gli altri invii del pool)
     {
-      const today = now.toISOString().slice(0, 10);
-      const { data: cur } = await admin
-        .from("outreach_sender_accounts")
-        .select("daily_sent,daily_sent_date")
-        .eq("id", sender.id).maybeSingle();
-      const base = cur?.daily_sent_date === today ? (cur?.daily_sent || 0) : 0;
-      await admin.from("outreach_sender_accounts")
-        .update({ daily_sent: base + 1, daily_sent_date: today, last_sent_at: now.toISOString() })
-        .eq("id", sender.id);
+      // Contatore atomico, la stessa RPC del motore: leggere e riscrivere perdeva
+      // gli invii partiti nello stesso momento.
+      await admin.rpc("outreach_prenota_invio", { p_sender_id: sender.id, p_today: now.toISOString().slice(0, 10), p_cap: 1_000_000 });
     }
 
     // 11. segna gestite le risposte ancora aperte (del contatto o di quell'email)
@@ -221,6 +222,8 @@ Deno.serve(async (req) => {
         .update({ status: "handled" })
         .in("status", ["unread", "read"]);
       handledQ = contactId ? handledQ.eq("contact_id", contactId) : handledQ.eq("from_email", to);
+      // Solo quelle al brand da cui rispondiamo: una domanda a un altro brand aspetta ancora.
+      if (sender.brand_id) handledQ = handledQ.or(`brand_id.eq.${sender.brand_id},brand_id.is.null`);
       await handledQ;
     }
 

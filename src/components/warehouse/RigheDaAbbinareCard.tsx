@@ -58,13 +58,14 @@ export function RigheDaAbbinareCard() {
   const totRighe = lista.reduce((s, c) => s + c.righe.length, 0);
 
   return (
-    <section aria-labelledby="righe-da-abbinare" className="rounded-xl border border-amber-200 bg-card">
-      <h2 id="righe-da-abbinare" title={t("Merce arrivata ma non caricata in giacenza. Caricala a mano (o abbina l’articolo), poi segna «Fatto».")} className="flex items-center gap-2 border-b px-3 py-2 text-sm font-semibold">
+    <details className="group rounded-xl border border-amber-200 bg-amber-50/70 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
         <PackageSearch className="h-4 w-4 text-amber-600" aria-hidden="true" />{t("Righe di bolla da sistemare")}
         <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{totRighe}</span>
-      </h2>
-      {/* La spiegazione sta nel titolo come suggerimento: era una riga in più (25/11/2026). */}
-      <p className="sr-only">
+        <span className="text-xs underline underline-offset-2 group-open:hidden">{t("Mostra dettagli")}</span>
+        <span className="hidden text-xs underline underline-offset-2 group-open:inline">{t("Nascondi")}</span>
+      </summary>
+      <p className="px-3 py-1 text-sm">
         {t("Merce arrivata ma non caricata in giacenza. Caricala a mano (o abbina l’articolo), poi segna «Fatto».")}
       </p>
       <ul className="divide-y">
@@ -90,6 +91,6 @@ export function RigheDaAbbinareCard() {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }

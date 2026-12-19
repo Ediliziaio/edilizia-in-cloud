@@ -1,3 +1,4 @@
+import { leggiStileSocial, promptOrganico, type SocialBrief } from "../_shared/socialEditorial.ts";
 // supabase/functions/ai-ads-copy-generate/index.ts
 //
 // Genera copy varianti per Meta Ads usando AIProvider esistente.
@@ -16,6 +17,7 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { chat, InsufficientCreditsError } from "../_shared/ai-provider/index.ts";
 
 interface CopyGenRequest {
+  social?: SocialBrief;
   company_id: string;
   /** Brief libero dell'utente (cosa vuole comunicare) */
   brief: string;
@@ -34,6 +36,7 @@ interface CopyGenRequest {
 }
 
 interface CopyGenResponse {
+  stile_social?: string[] | null;
   success: boolean;
   /** Backward-compat: ridondante con descriptions, mantenuto per chiamate esistenti */
   copy_variants: string[];
@@ -79,10 +82,14 @@ Deno.serve(async (req) => {
       return json({ error: "invalid_json" }, 400, corsHeaders);
     }
 
-    if (!body.company_id || !body.brief || body.brief.length < 10) {
+    if (!body.company_id || typeof body.brief !== "string" || body.brief.trim().length < 10) {
       return json({ error: "brief_too_short" }, 400, corsHeaders);
     }
 
+    if (body.social) {
+      const access = await userClient.rpc("user_can_access_company", {p_company_id:body.company_id});
+      if (access.error || access.data !== true) return json({error:"forbidden"},403,corsHeaders);
+    }
     // AUTHZ company
     const { data: profile } = await admin
       .from("profiles")
@@ -99,7 +106,9 @@ Deno.serve(async (req) => {
     const paymentBlock = await gateAiPayment(admin, body.company_id, corsHeaders);
     if (paymentBlock) return paymentBlock;
 
-    const variants = Math.min(Math.max(body.variants ?? 5, 1), 5);
+    const variants = Number.isInteger(body.variants) ? Math.min(Math.max(body.variants ?? 5, 1), 5) : 3;
+    const stile = body.social ? await leggiStileSocial(admin,body.company_id) : null;
+    const organico = body.social ? promptOrganico(body.brief,body.segment ?? "",body.social,stile ?? [],variants) : null;
     const tone = body.tone ?? "professionale";
 
     // ════════════════════════════════════════════════════════════════════
@@ -200,11 +209,11 @@ Genera ${variants} titoli + ${variants} descrizioni + ${variants} hook che diffe
         company_id: body.company_id,
         task_kind: "chat_routine",
         messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
+          { role: "system", content: organico?.system ?? systemPrompt },
+          { role: "user", content: organico?.user ?? userPrompt },
         ],
         temperature: 0.8,
-        max_tokens: 1500,
+        max_tokens: organico ? Math.min(1500, 100 + variants * Math.ceil(organico.max / 2)) : 1500,
         json_mode: true,
       });
     } catch (e) {
@@ -244,13 +253,17 @@ Genera ${variants} titoli + ${variants} descrizioni + ${variants} hook che diffe
         : [];
 
     const titles = cleanArr(parsed.titles, 40, variants);
-    const descriptions = cleanArr(parsed.descriptions, 220, variants);
+    const descriptions = organico
+      ? [...new Set(cleanArr(parsed.descriptions, organico.max + 1, variants)
+        .filter(t => t.length <= organico.max && !/https?:\/\/|\S+@\S+\.\S+/i.test(t)))]
+      : cleanArr(parsed.descriptions, 220, variants);
     const hooks = cleanArr(parsed.hooks, 80, variants);
 
     const result: CopyGenResponse = {
       success: true,
       // Backward-compat: copy_variants = descriptions (era il legacy "body")
       copy_variants: descriptions,
+      ...(organico ? { stile_social: stile } : {}),
       titles,
       descriptions,
       hooks,

@@ -721,6 +721,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
           return;
         }
+        resolvedRoleRef.current = userData.role;
+        writeProfileCache(user.id, userData.profile, userData.role, userData.company, userData.userRoles);
         // Mappatura esplicita, NON `...userData`: fetchUserData restituisce la
         // lista dei ruoli come `roles`, mentre lo stato la chiama `userRoles`.
         // Lo spread quindi non la popolava e `state.userRoles` restava
@@ -884,6 +886,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(authBootstrapWatchdog);
     };
 
+    // Un solo ciclo extra dopo un errore temporaneo, anticipato al
+    // ritorno della rete. refreshAuth rilegge la sessione corrente e
+    // non programma altri cicli se il problema persiste.
+    let annullaRipresa = () => {};
+    const programmaRipresa = (generazione: number) => {
+      if (generazione !== authGenRef.current) return;
+      annullaRipresa();
+      const riprendi = () => {
+        if (navigator.onLine === false) return;
+        annullaRipresa();
+        if (generazione === authGenRef.current) void refreshAuth();
+      };
+      const timer = window.setTimeout(riprendi, 5_000);
+      annullaRipresa = () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("online", riprendi);
+      };
+      window.addEventListener("online", riprendi);
+    };
+
     // Corpo dell'evento auth, eseguito FUORI dal lock interno di supabase-js.
     // supabase-js emette gli eventi TENENDO il lock auth: un callback async che
     // await-a query Supabase (fetchUserData) le accoda dietro lo stesso lock →
@@ -963,6 +985,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (!usedCachedAuth && myGen === authGenRef.current) {
               // Sessione valida, dati non leggibili dopo i tentativi: si resta in
               // caricamento. Prima qui si azzerava l'utente e si finiva al login.
+              programmaRipresa(myGen);
               setState({
                 user: session.user,
                 profile: null,
@@ -983,6 +1006,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               usedCachedAuth,
             });
             if (!usedCachedAuth) {
+              programmaRipresa(myGen);
               setState({
                 user: session.user,
                 profile: null,
@@ -1111,28 +1135,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }),
               ]);
             } catch {
-              // fetchUserData failed during TOKEN_REFRESHED retry (timeout or network error).
-              // The user's session JWT is still valid — do NOT wipe role/company from state.
-              // Keep the existing auth state intact; the next token refresh will retry.
-              // Blanking role here causes the sidebar to disappear until the page is reloaded.
-              logger.warn("[auth] TOKEN_REFRESHED: fetchUserData retry failed — keeping existing state");
-              if (!usedCachedAuth && myGen === authGenRef.current) {
-                setState(prev => prev.isLoading
-                  ? {
-                      user: null,
-                      profile: null,
-                      role: null,
-                      userRoles: [],
-                      company: null,
-                      isLoading: false,
-                    }
-                  : prev
-                );
-              }
+              // Non azzerare la sessione se la lettura è scaduta.
+              logger.warn("[auth] TOKEN_REFRESHED: lettura dei ruoli scaduta");
+              if (!usedCachedAuth) programmaRipresa(myGen);
               return;
             }
             if (myGen !== authGenRef.current) return;
-            if (userData.role === null && userData.transient) return;
+            if (userData.role === null && userData.transient) {
+              if (!usedCachedAuth) programmaRipresa(myGen);
+              return;
+            }
             if (userData.role === null) {
               clearProfileCache();
               resolvedRoleRef.current = null;
@@ -1216,6 +1228,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bindQueryCacheIdentity(nextIdentity);
         queryIdentityRef.current = nextIdentity;
         if (event === "SIGNED_OUT") {
+          annullaRipresa();
           invalidaCaricamentiAuth();
           void removeIdentityQueryCache(previousIdentity).catch(() => {});
         }
@@ -1326,6 +1339,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return () => {
           window.clearTimeout(authBootstrapWatchdog);
           window.removeEventListener("unhandledrejection", handleUnhandledAuthError);
+          invalidaCaricamentiAuth();
+          annullaRipresa();
           fermaLogoutCondiviso();
           subscription.unsubscribe();
         };
@@ -1344,6 +1359,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(authBootstrapWatchdog);
       window.removeEventListener("unhandledrejection", handleUnhandledAuthError);
       invalidaCaricamentiAuth();
+      annullaRipresa();
       fermaLogoutCondiviso();
       subscription.unsubscribe();
     };
@@ -1515,7 +1531,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setImpersonatedCompanyId(companyId);
       // Wipe the entire React Query cache so the new company's pages always
       // fetch fresh data instead of showing stale results from the previous context.
-      queryClient.clear();
+      if (companyId === impersonatedCompanyId) {
+        // Il riallineamento lascia montati gli stessi osservatori.
+        void queryClient.invalidateQueries();
+      } else {
+        queryClient.clear();
+      }
       avvisaAltreSchede();
       return data.token;
     } catch (err) {
@@ -1525,7 +1546,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       avvioImpersonazioneInCorso.current = false;
     }
-  }, [state.role, queryClient]);
+  }, [state.role, queryClient, impersonatedCompanyId]);
 
   const exitImpersonation = useCallback(async () => {
     try {

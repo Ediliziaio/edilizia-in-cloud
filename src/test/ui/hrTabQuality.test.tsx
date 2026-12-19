@@ -5,6 +5,7 @@ import { TabDocumenti } from "@/pages/azienda/personale/tabs/TabDocumenti";
 import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
 import { HrPager } from "@/components/hr/HrPager";
 const state=vi.hoisted(()=>({error:false,readOnly:false,profiles:[] as Record<string,unknown>[],retry:vi.fn()}));
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"demo"}})}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"demo"}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isAdmin:true,canViewPersone:true,solaLettura:state.readOnly,isLoading:false})}));
 vi.mock("@/hooks/useOrganigramma",()=>({useAllHrProfili:()=>({data:state.profiles,isLoading:false,isError:state.error,refetch:state.retry})}));
@@ -32,12 +33,12 @@ describe("qualità schede HR",()=>{
     expect(screen.queryByText("Documenti con scadenza")).toBeNull();
   });
   it("shows active profiles first, pages them, and blocks new profiles for read-only users",()=>{
-    state.readOnly=true;state.profiles=Array.from({length:23},(_,i)=>({id:String(i),nome:`Persona ${i}`,cognome:"Test",attivo:i!==22,tipo_contratto:"indeterminato"}));
+    state.readOnly=true;state.profiles=Array.from({length:53},(_,i)=>({id:String(i),nome:`Persona ${i}`,cognome:"Test",attivo:i!==52,tipo_contratto:"indeterminato"}));
     mount(<TabProfili/>);
-    expect(screen.queryByText("Persona 22 Test")).toBeNull();
+    expect(screen.queryByText("Persona 52 Test")).toBeNull();
     expect(screen.getByRole("button",{name:"Nuovo Profilo"}).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button",{name:"Successivi"}));
-    expect(screen.getByRole("button",{name:"Apri profilo di Persona 21 Test"})).toBeTruthy();
+    expect(screen.getByRole("button",{name:"Apri profilo di Persona 51 Test"})).toBeTruthy();
     expect(screen.queryByRole("button",{name:"Apri profilo di Persona 0 Test"})).toBeNull();
   });
   it("a reduced dataset never traps the pager on a nonexistent page",()=>{

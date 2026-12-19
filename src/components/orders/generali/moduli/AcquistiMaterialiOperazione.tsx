@@ -137,7 +137,7 @@ export function AcquistiMaterialiOperazione({ riepilogo, edificio, ricerca, idsG
                 <span className="flex-1 font-medium">{etichetta(id)}</span>
                 <span className="text-xs text-muted-foreground">{t(righe.length === 1 ? "{n} articolo" : "{n} articoli", { n: righe.length })}</span>
               </label>
-              <details className="ml-6 mt-1 text-xs">
+              <details className="generale-freccia-apribile ml-6 mt-1 text-xs">
                 <summary className="cursor-pointer text-muted-foreground">{t("Vedi articoli e quantità")}</summary>
                 <ul className="py-1">{righe.map(r => {
                   const libero = quote?.get(r.id)?.suggerita ?? 0;

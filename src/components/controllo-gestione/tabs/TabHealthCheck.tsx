@@ -248,6 +248,8 @@ export function TabHealthCheck({ anno }: Props) {
         <CardContent className="space-y-4">
           {r.isLoading ? (
             <Skeleton className="h-32 w-full" />
+          ) : r.isError ? (
+            <ErrorBlock onRetry={() => r.refetch()} />
           ) : (
             // Il form riparte dai valori salvati quando cambiano anno o dati.
             <FormRiconciliazione
@@ -256,8 +258,6 @@ export function TabHealthCheck({ anno }: Props) {
               dichiarato={r.data?.dichiarato ?? null}
             />
           )}
-
-          {r.isError && <ErrorBlock onRetry={() => r.refetch()} />}
 
           {righeConfronto.length > 0 && (
             <div className="mt-2 overflow-x-auto rounded-xl border">
@@ -416,3 +416,5 @@ function RigaConfronto({ label, dich, sist }: { label: string; dich: number | nu
     </tr>
   );
 }
+
+export default TabHealthCheck;

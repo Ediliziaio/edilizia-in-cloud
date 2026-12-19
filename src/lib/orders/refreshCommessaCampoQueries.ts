@@ -3,6 +3,7 @@ import { isRapportinoQueryKey } from "./refreshRapportinoQueries";
 import { FASI_PIPELINE, queryConteggioPipeline } from "./conteggiPipeline";
 
 const ORDER_FIRST = new Set([
+  "campo-quantita-sottofasi", "avanzamento-del-giorno", "avanzamento-del-giorno-voci", "avanzamento-del-giorno-importi", "prezzi-computo-rendiconto", "anteprima-computo",
   "order_work_phases", "order_work_subphases", "order-phases-progress", "order-avanzamento",
   "order-schedule-health", "order-employees", "order-external-teams", "oes-employees", "oes-external-teams",
   "order-economics-canonical", "order-economics-vehicles", "order-campo-assignments", "order-workforce-presence",
@@ -24,7 +25,7 @@ export function isCommessaCampoQueryKey(key: readonly unknown[], orderId: string
   if (isRapportinoQueryKey(key, orderId, companyId) || queryConteggioPipeline(key, FASI_PIPELINE, orderId, companyId)) return true;
   const prefix = key[0];
   if (typeof prefix !== "string") return false;
-  if (["order-labor-economics", "order-labor-aggregate",
+  if (["crono-impostazioni", "order-labor-economics", "order-labor-aggregate",
     "order-labor-pending", "order-subcontract-economics", "order-subcontract-statistics"].includes(prefix)) return key[1] === orderId && key[2] === companyId;
   // One employee/month panel, normally unmounted while viewing a commessa.
   if (prefix === "hr-labor-reconciliation") return key[1] === companyId;

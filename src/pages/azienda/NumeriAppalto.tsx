@@ -21,6 +21,8 @@
  * Fase 6 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
 import { useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -103,6 +105,17 @@ export default function NumeriAppalto() {
      diversi: una tendenza sola su quel mucchio dice «stabile» mentre uno
      peggiora. Si legge uno per uno. */
   const andamenti = useMemo(() => tendenzePerCommittente(serie), [serie]);
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const tab = useTabellaAScelta<ContiCommittente>("numeri_appalto_committenti", [
+    { chiave: "committente", titolo: t("Committente"), valore: (c) => c.nome, prima: true },
+    { chiave: "rendicontato", titolo: t("Rendicontato"), valore: (c) => num(c.rendicontato), destra: true },
+    { chiave: "margine", titolo: t("Margine"), valore: (c) => num(c.margine), destra: true },
+    { chiave: "pct", titolo: "%", valore: (c) => num(c.margine_pct), destra: true },
+    { chiave: "daRendicontare", titolo: t("Da rendicontare"), valore: (c) => num(c.da_rendicontare), destra: true },
+    { chiave: "ritenute", titolo: t("Ritenute"), valore: (c) => num(c.ritenuta_trattenuta), destra: true },
+    { chiave: "daIncassare", titolo: t("Da incassare"), valore: (c) => num(c.da_incassare), destra: true },
+  ]);
   const peggiorano = useMemo(() => andamenti.filter((a) => a.tendenza === "peggiora"), [andamenti]);
   const nomeScelto = scelto ? righe.find((r) => r.committente_id === scelto)?.nome : null;
 
@@ -171,20 +184,15 @@ export default function NumeriAppalto() {
           </p>
         ) : (
           <div className="overflow-x-auto">
+            <div className="flex justify-end pb-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("Committente")}</TableHead>
-                  <TableHead className="text-right">{t("Rendicontato")}</TableHead>
-                  <TableHead className="text-right">{t("Margine")}</TableHead>
-                  <TableHead className="text-right">%</TableHead>
-                  <TableHead className="text-right">{t("Da rendicontare")}</TableHead>
-                  <TableHead className="text-right">{t("Ritenute")}</TableHead>
-                  <TableHead className="text-right">{t("Da incassare")}</TableHead>
+                  {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {righe.map((c) => {
+                {tab.ordina(righe).map((c) => {
                   const copertura = coperturaCosti(c);
                   return (
                     <TableRow
@@ -192,6 +200,8 @@ export default function NumeriAppalto() {
                       className={cn("cursor-pointer", scelto === c.committente_id && "bg-slate-50")}
                       onClick={() => setScelto(scelto === c.committente_id ? null : c.committente_id)}
                     >
+                      {tab.celle({
+                        committente: (
                       <TableCell>
                         <Link
                           to={`/azienda/committenti/${c.committente_id}`}
@@ -205,12 +215,18 @@ export default function NumeriAppalto() {
                           {Number(c.in_bozza) > 0 && ` · ${t("{importo} ancora in bozza", { importo: euro(c.in_bozza) })}`}
                         </p>
                       </TableCell>
+                        ),
+                        rendicontato: (
                       <TableCell className="text-right font-semibold tabular-nums">
                         {euro(c.rendicontato, true)}
                       </TableCell>
+                        ),
+                        margine: (
                       <TableCell className="text-right tabular-nums">
                         {c.margine === null ? <span className="text-slate-400">—</span> : euro(c.margine, true)}
                       </TableCell>
+                        ),
+                        pct: (
                       <TableCell className="text-right tabular-nums">
                         {c.margine_pct === null ? (
                           <span className="text-slate-400">—</span>
@@ -229,17 +245,25 @@ export default function NumeriAppalto() {
                           </>
                         )}
                       </TableCell>
+                        ),
+                        daRendicontare: (
                       <TableCell className="text-right tabular-nums">
                         {Number(c.da_rendicontare) > 0 ? (
                           <span className="text-amber-700">{euro(c.da_rendicontare, true)}</span>
                         ) : "—"}
                       </TableCell>
+                        ),
+                        ritenute: (
                       <TableCell className="text-right tabular-nums text-slate-600">
                         {Number(c.ritenuta_trattenuta) > 0 ? euro(c.ritenuta_trattenuta, true) : "—"}
                       </TableCell>
+                        ),
+                        daIncassare: (
                       <TableCell className="text-right tabular-nums">
                         {Number(c.da_incassare) > 0 ? euro(c.da_incassare, true) : "—"}
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                   );
                 })}
@@ -247,15 +271,31 @@ export default function NumeriAppalto() {
               {righe.length > 1 && (
                 <TableFooter>
                   <TableRow>
+                    {tab.celle({
+                      committente: (
                     <TableCell className="font-semibold">{t("Totale")}</TableCell>
+                      ),
+                      rendicontato: (
                     <TableCell className="text-right font-bold tabular-nums">{euro(totali.rendicontato, true)}</TableCell>
+                      ),
+                      margine: (
                     <TableCell className="text-right font-semibold tabular-nums">
                       {totali.margine === null ? "—" : euro(totali.margine, true)}
                     </TableCell>
+                      ),
+                      pct: (
                     <TableCell className="text-right font-semibold tabular-nums">{pct(totali.margine_pct)}</TableCell>
+                      ),
+                      daRendicontare: (
                     <TableCell className="text-right tabular-nums">{euro(totali.da_rendicontare, true)}</TableCell>
+                      ),
+                      ritenute: (
                     <TableCell className="text-right tabular-nums">{euro(totali.ritenuta_trattenuta, true)}</TableCell>
+                      ),
+                      daIncassare: (
                     <TableCell className="text-right tabular-nums">{euro(totali.da_incassare, true)}</TableCell>
+                      ),
+                    })}
                   </TableRow>
                 </TableFooter>
               )}

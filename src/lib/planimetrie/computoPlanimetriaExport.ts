@@ -1,4 +1,5 @@
-import { eAmbienteInterno, scalaModelloDaVerificare, type Planimetria } from "../../../shared/planimetrie/modello.ts";
+import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
+import { origineMisura, eAmbienteInterno, scalaModelloDaVerificare, type Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { percorsiImpianti, type PartenzaMancante } from "../../../shared/planimetrie/impianti.ts";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { areaPoligono, perimetroPoligono } from "../../../shared/planimetrie/geometria.ts";
@@ -36,8 +37,9 @@ function riferimentiPerStampa(documento: Planimetria, varianteId: string): Rifer
     ...livello.proposte.filter(p => p.id === varianteId).map(stato => ({ stato, fatto: false })),
   ].flatMap(({ stato, fatto }) => {
     const base = { livelloId: livello.id, fatto };
+    const nomi = nomiAmbienti(stato.locali);
     return [
-      ...stato.locali.map(l => ({ ...base, id: l.id, tipo: "locale", nome: l.nome })),
+      ...stato.locali.map(l => ({ ...base, id: l.id, tipo: "locale", nome: nomi.get(l.id)! })),
       ...stato.muri.map((m, i) => ({ ...base, id: m.id, tipo: "muro", nome: `${m.tipo === "tramezzo" ? "Tramezzo" : m.tipo === "esterno" ? "Parete esterna" : "Parete"} ${i + 1}` })),
       ...stato.aperture.map((a, i) => ({ ...base, id: a.id, tipo: "apertura", nome: `${a.tipo.charAt(0).toUpperCase() + a.tipo.slice(1)} ${i + 1}` })),
       ...stato.elementi.map((e, i) => ({ ...base, id: e.id, tipo: "elemento", nome: `${(e.etichetta || e.tipo).replace(/_/g, " ")} ${i + 1}` })),
@@ -54,9 +56,10 @@ export function preparaComputoPlanimetria(documento: Planimetria, scelte: Scelte
   const avvisi = new Set<string>();
   const superfici = documento.livelli.flatMap(livello => {
     const p = livello.proposte.find(v => v.id === varianteId);
+    const nomi = nomiAmbienti(p?.locali ?? []);
     return (p?.locali ?? []).map(locale => ({
-      piano: livello.nome, nome: locale.nome, interno: eAmbienteInterno(locale), area: areaPoligono(locale.contorno) / 10_000,
-      perimetro: perimetroPoligono(locale.contorno) / 100, indicativa: scalaModelloDaVerificare(livello) || locale.origine === "stimata",
+      piano: livello.nome, nome: nomi.get(locale.id)!, interno: eAmbienteInterno(locale), area: areaPoligono(locale.contorno) / 10_000,
+      perimetro: perimetroPoligono(locale.contorno) / 100, indicativa: scalaModelloDaVerificare(livello) || origineMisura(locale, "contorno") === "stimata",
     }));
   });
   for (const nota of documento.letturaDocumento?.avvisiIniziali ?? []) {
@@ -68,6 +71,10 @@ export function preparaComputoPlanimetria(documento: Planimetria, scelte: Scelte
   for (const livello of documento.livelli) {
     const stato = livello.proposte.find(p => p.id === varianteId);
     if (!stato) continue;
+    if (stato.muri.some(m=>origineMisura(m,"spessore")==="stimata" || origineMisura(m,"altezza")==="stimata") ||
+        stato.locali.some(l=>origineMisura(l,"altezza")==="stimata")) {
+      avvisi.add(livello.nome + " · Verifica altezze e spessori stimati prima di usare le quantità che dipendono da queste misure.");
+    }
     const reti = percorsiImpianti(stato);
     for (const partenza of reti.mancano) {
       const unita = reti.mancanoPerUnita.filter(v => v.partenza === partenza).map(v => v.unita);
@@ -77,7 +84,7 @@ export function preparaComputoPlanimetria(documento: Planimetria, scelte: Scelte
   const gruppi = new Map<string, RigaStudio[]>();
   for (const originale of studio.righe) {
     const { prezzo, ...senzaPrezzo } = originale;
-    const r = includiPrezzi && prezzo ? originale : senzaPrezzo;
+    const r = includiPrezzi && prezzo?.unita === originale.unita ? originale : senzaPrezzo;
     const nome = /^\d\d /.test(r.gruppo) ? r.gruppo : r.fase;
     const gruppo = gruppi.get(nome);
     if (gruppo) gruppo.push(r);
@@ -261,9 +268,10 @@ export async function pdfComputoPlanimetria(c: ComputoPlanimetriaExport): Promis
   return motore.default.createPdf(definizionePdfComputoPlanimetria(c) as never).getBuffer();
 }
 
-export async function scaricaComputoPlanimetria(documento: Planimetria, scelte: ScelteComputoPlanimetria, formato: "pdf" | "csv") {
+export async function scaricaComputoPlanimetria(documento: Planimetria, scelte: ScelteComputoPlanimetria, formato: "pdf" | "csv" | "xlsx") {
   const c = preparaComputoPlanimetria(documento, scelte);
   const file = formato === "pdf" ? new Blob([new Uint8Array(await pdfComputoPlanimetria(c)).buffer], { type: "application/pdf" })
+    : formato === "xlsx" ? new Blob([(await (await import("./computoExcel")).computoExcel(c)).buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
     : new Blob([csvComputoPlanimetria(c)], { type: "text/csv;charset=utf-8" });
   const slug = c.titolo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 85);
   const { scaricaBlob } = await import("@/components/orders/generali/vendita/scarica");

@@ -99,7 +99,7 @@ function svgCassa(t: { incassato: number; daIncassare: number; pagato: number; d
   return `<svg width="100%" viewBox="0 0 ${w} ${righe.length * 42 + 6}" role="img" aria-label="Cassa della commessa">${corpo}</svg>`;
 }
 
-export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocumento, opzioni: { mostraMargini: boolean; mostraIncassi: boolean }): string {
+export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocumento, opzioni: { mostraMargini: boolean; mostraIncassi: boolean; baseSal?: number | null }): string {
   const colore = /^#[a-f0-9]{6}$/i.test(azienda.colore ?? "") ? azienda.colore! : "#1e3a5f";
   const c = d.conto;
   const oggi = new Date().toLocaleDateString("it-IT");
@@ -142,7 +142,8 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
 
   // Grafici
   const segmentiCosti = c.righe.map((r) => ({ label: r.label, valore: r.consuntivo, colore: COLORI[r.key] ?? "#94a3b8" }));
-  const margineResiduo = c.ricavi - c.costiConsuntivo;
+  const suSal = opzioni.baseSal !== undefined;
+  const margineResiduo = suSal ? 0 : c.ricavi - c.costiConsuntivo;
   const torta = svgTorta(
     [...segmentiCosti, ...(opzioni.mostraMargini && margineResiduo > 0 ? [{ label: "Margine sui ricavi", valore: margineResiduo, colore: COLORI.margine }] : [])],
     opzioni.mostraMargini && margineResiduo > 0 ? { titolo: "ricavi", valore: eurK(c.ricavi) } : { titolo: "costi", valore: eurK(c.costiConsuntivo) },
@@ -209,24 +210,24 @@ table{table-layout:auto;}tr,.k,.grafico{break-inside:avoid;}thead{display:table-
 
 <div style="display:flex;gap:8px;margin:16px 0 10px;">
   ${kpi("Ricavi", eur(c.ricavi), "contratto + varianti")}
-  ${kpi("Costi registrati", eur(c.costiConsuntivo), `${pct(su(c.costiConsuntivo, c.ricavi))} dei ricavi`)}
-  ${opzioni.mostraMargini ? kpi("Margine diretto", eur(d.margineDiretto.importo), pct(d.margineDiretto.pct), margineOk ? "#047857" : "#b91c1c", margineOk ? "#f0fdf4" : "#fef2f2") : ""}
-  ${opzioni.mostraMargini && c.margineNettoMaturato != null ? kpi("Margine netto maturato", eur(c.margineNettoMaturato), "dopo la quota di struttura", c.margineNettoMaturato >= 0 ? "#047857" : "#b91c1c") : ""}
+  ${kpi(suSal ? "Costi e impegni" : "Costi registrati", eur(c.costiConsuntivo), `${pct(su(c.costiConsuntivo, c.ricavi))} dei ricavi`)}
+  ${opzioni.mostraMargini && suSal && c.margineMaturato != null ? kpi("Margine su SAL", eur(c.margineMaturato), "SAL confermato meno costi registrati") : opzioni.mostraMargini && !suSal ? kpi("Contratto meno costi e impegni", eur(d.margineDiretto.importo), pct(d.margineDiretto.pct), margineOk ? "#047857" : "#b91c1c", margineOk ? "#f0fdf4" : "#fef2f2") : ""}
+  ${opzioni.mostraMargini && c.margineNettoMaturato != null ? kpi("Margine dopo struttura (stima)", eur(c.margineNettoMaturato), "dopo la quota di struttura", c.margineNettoMaturato >= 0 ? "#047857" : "#b91c1c") : ""}
 </div>
-<p class="nota" style="margin:-4px 0 4px;">Importi senza IVA salvo dove indicato. Il margine diretto è sui ricavi totali; quello netto maturato sui lavori fatti finora (${d.ordine.avanzamento == null ? "avanzamento non indicato" : `${d.ordine.avanzamento}%`}).</p>
+<p class="nota" style="margin:-4px 0 4px;">Importi senza IVA salvo dove indicato. ${suSal ? "Base economica del consuntivo — SAL confermato. La struttura è stimata." : `La differenza sul contratto comprende anche i lavori futuri. Il margine netto è una stima basata sull’avanzamento operativo (${d.ordine.avanzamento == null ? "avanzamento non indicato" : `${d.ordine.avanzamento}%`}).`}</p>
 
 ${torta ? `<div class="grafico" style="margin-top:10px;"><h3>${opzioni.mostraMargini && margineResiduo > 0 ? "Dove vanno i ricavi" : "Composizione dei costi"}</h3>${torta}</div>` : ""}
 ${barreVoci ? `<div class="grafico" style="margin-top:8px;"><h3>Previsto e speso per voce</h3>${barreVoci}<p class="nota">In rosso le voci oltre il previsto a questo punto dei lavori.</p></div>` : ""}
 
 ${titolo("Preventivo e consuntivo per voce")}
 ${tabella(th("Voce", "left") + th("Preventivo") + th("Inc.") + th("Previsto a oggi") + th("Consuntivo") + th("Inc.") + th("Scostamento"),
-  totale("Ricavi" + (d.ordine.avanzamento != null ? ` (maturato al ${d.ordine.avanzamento}%)` : ""), c.ricavi, c.ricavoMaturato, true) + righeVoci
+  totale("Ricavi" + (suSal ? " (consuntivo su SAL)" : d.ordine.avanzamento != null ? ` (stima operativa al ${d.ordine.avanzamento}%)` : ""), c.ricavi, opzioni.baseSal === null ? null : c.ricavoMaturato, true) + righeVoci
   + totale("Totale costi della commessa", c.haPreventivo ? c.costiPreventivo : null, c.costiConsuntivo)
   + (opzioni.mostraMargini ? totale("Margine lordo", c.margineContribuzione.preventivo, c.margineContribuzione.maturato, false, true)
     + totale("La tua squadra sul cantiere", c.risorseDedicate.preventivo, c.risorseDedicate.consuntivo)
     + totale("Margine diretto", c.haPreventivo ? c.marginePreventivo : null, c.margineMaturato, true, true)
     + totale("Costi di struttura (quota)", c.struttura.preventivo, c.struttura.consuntivo)
-    + totale("Margine netto", c.margineNettoPreventivo, c.margineNettoMaturato, true, true) : ""))}
+    + totale("Margine dopo struttura (stima)", c.margineNettoPreventivo, c.margineNettoMaturato, true, true) : ""))}
 <p class="nota">Preventivo: costo previsto delle lavorazioni. Consuntivo: costi registrati, gli stessi del Controllo di Gestione. Incidenza sui ricavi totali (preventivo) e sul maturato (consuntivo). La struttura è la quota dei costi generali e d'ufficio sui cantieri attivi: una stima gestionale. Il margine diretto qui è sul lavoro fatto finora, non sul contratto intero.</p>
 ${fine}
 

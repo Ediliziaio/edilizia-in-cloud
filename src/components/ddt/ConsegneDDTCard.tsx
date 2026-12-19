@@ -1,3 +1,4 @@
+import { MaterialeRicevutoListino } from "@/components/listino/MaterialeRicevutoListino";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
@@ -119,22 +120,18 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
   const quoteRicezioni = useQuoteRicezioniDDT(ddt.company_id, ddt.id);
   // Un reso di merce già confermata sulla stessa riga (200 caricati, 20 resi) non chiude altra merce
   // della bolla: la riga resta aperta per quello che manca, come nel server (20290820290000).
-  const resoDellaStessaRiga = (c: Consegna) =>
-    c.tipo === "reso" && !!c.consegna_origine_id &&
-    (consegne.data ?? []).some((o) => o.id === c.consegna_origine_id && o.riga_id === c.riga_id);
-  const fatte = useMemo(
-    () =>
-      new Map(
-        (righe.data ?? []).map((r) => [
-          r.id,
-          (consegne.data ?? [])
-            .filter((c) => c.riga_id === r.id && !resoDellaStessaRiga(c))
-            .reduce((s, c) => s + Number(c.quantita), 0) +
-            (quoteRicezioni.data ?? []).filter((q) => q.riga_id === r.id).reduce((s, q) => s + Number(q.quantita), 0),
-        ]),
-      ),
-    [righe.data, consegne.data, quoteRicezioni.data],
-  );
+  const fatte = useMemo(() => {
+    const perId = new Map((consegne.data ?? []).map(c => [c.id, c.riga_id]));
+    const totali = new Map<string, number>();
+    for (const c of consegne.data ?? []) {
+      if (c.tipo === "reso" && c.consegna_origine_id && perId.get(c.consegna_origine_id) === c.riga_id) continue;
+      totali.set(c.riga_id, (totali.get(c.riga_id) ?? 0) + Number(c.quantita));
+    }
+    for (const q of quoteRicezioni.data ?? []) {
+      totali.set(q.riga_id, (totali.get(q.riga_id) ?? 0) + Number(q.quantita));
+    }
+    return totali;
+  }, [consegne.data, quoteRicezioni.data]);
   const residui = new Map((righe.data ?? []).map((r) => [r.id, quantitaResiduaDDT(r.quantita, Number(fatte.get(r.id) ?? 0))]));
   const aperte = (righe.data ?? []).filter(
     (r) =>
@@ -605,6 +602,8 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                           </>
                         )}
                       </span>
+                      {c.tipo === "ingresso" && <MaterialeRicevutoListino
+                        companyId={ddt.company_id} tipo="ddt" documento={ddt.id} fonte={c.id} />}
                     </div>
                   </li>
                 ))}

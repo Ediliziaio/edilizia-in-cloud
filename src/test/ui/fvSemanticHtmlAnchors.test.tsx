@@ -10,7 +10,8 @@ describe("FV semantic HTML chapters", () => {
     for (const section of PAGINE_EDITOR_FOTOVOLTAICO.filter(p => p.pagina)) expect(fvEditorPreviewSection(section.id)).toBe(section.pagina);
     expect(fvEditorPreviewSection("page_render")).toBe("anteprima");
     expect(fvEditorPreviewSection("page_consulente")).toBe("decisione");
-    for (const id of ["brand", "default", "page_ordine", "not-a-section"]) expect(fvEditorPreviewSection(id)).toBeNull();
+    expect(fvEditorPreviewSection("brand")).toBe("cover");
+    for (const id of ["default", "page_ordine", "not-a-section"]) expect(fvEditorPreviewSection(id)).toBeNull();
   });
   it.each(FULL_FV_MODULES)("%s: renamed/reordered/hidden sections, no text fallback", id => {
     const template = createFullFvTemplate({}, "qa", id);

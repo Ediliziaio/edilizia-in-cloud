@@ -142,6 +142,12 @@ export async function bytesDelDocumento(sb: any, f: FonteDocumento): Promise<Uin
       if (!data?.pdf_path) throw new DocumentoNonPronto("Prepara prima il PDF del rendiconto da firmare");
       return await scaricaDaStorage(sb, BUCKET_RICHIESTE, data.pdf_path);
     }
+    case "sal": {
+      // Verbale del SAL (09/12/2026): il PDF lo prepara generate-sal-pdf (congela_fea) e lo registra qui.
+      const { data } = await sb.from("sal_records").select("firma_pdf_path").eq("id", f.documentoId).maybeSingle();
+      if (!data?.firma_pdf_path) throw new DocumentoNonPronto("Prepara prima il verbale del SAL da firmare");
+      return await scaricaDaStorage(sb, BUCKET_RICHIESTE, data.firma_pdf_path);
+    }
     case "quote": {
       const { data } = await sb.from("quotes").select("pdf_storage_path").eq("id", f.documentoId).maybeSingle();
       if (!data?.pdf_storage_path) throw new DocumentoNonPronto("Prepara prima il PDF del preventivo");

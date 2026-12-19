@@ -3,6 +3,8 @@
  * Centralized to avoid duplication across KPI cards, tables, and charts.
  */
 
+import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
+
 const currencyFormatter = new Intl.NumberFormat("it-IT", {
   style: "currency",
   currency: "EUR",
@@ -16,21 +18,29 @@ export const fmt = (n: number): string => numberFormatter.format(n);
 /** Format a number as EUR currency (no decimals) */
 export const fmtCur = (n: number): string => currencyFormatter.format(n);
 
-/** Format a KPI value based on its type */
-export function formatValue(value: number, format: "number" | "currency" | "percent"): string {
+/** Segno di «nessun dato»: un tasso senza base o un importo che non si può calcolare. */
+export const NESSUN_DATO = "—";
+
+/** Format a KPI value based on its type. `null` = nessun dato → «—», mai 0. */
+export function formatValue(value: number | null | undefined, format: "number" | "currency" | "percent"): string {
+  if (value == null || !Number.isFinite(value)) return NESSUN_DATO;
   if (format === "currency") return fmtCur(value);
   if (format === "percent") return `${value}%`;
   return fmt(value);
 }
 
-/** Calculate delta percentage between current and previous period */
+/**
+ * Variazione rispetto al periodo precedente, con la regola comune
+ * (`variazionePercentuale`): senza un dato o con base 0 non c'è variazione
+ * (`null`), non «+100%». `value` è il valore assoluto arrotondato, il verso sta
+ * in `direction`.
+ */
 export function calcDelta(
-  curr: number,
-  prev: number
-): { value: number; direction: "up" | "down" | "flat" } {
-  if (prev === 0 && curr === 0) return { value: 0, direction: "flat" };
-  if (prev === 0) return { value: 100, direction: "up" };
-  const delta = ((curr - prev) / prev) * 100;
+  curr: number | null | undefined,
+  prev: number | null | undefined,
+): { value: number; direction: "up" | "down" | "flat" } | null {
+  const delta = variazionePercentuale(curr, prev);
+  if (delta === null) return null;
   return {
     value: Math.abs(Math.round(delta)),
     direction: delta > 0 ? "up" : delta < 0 ? "down" : "flat",

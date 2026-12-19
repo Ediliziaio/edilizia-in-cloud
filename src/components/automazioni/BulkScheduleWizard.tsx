@@ -1,3 +1,5 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 /**
  * BulkScheduleWizard — wizard 4-step per creare "messaggi programmati bulk".
  *
@@ -241,7 +243,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
       onClose();
     },
     onError: (e: Error) => {
-      toast.error(tr("Errore"), { description: e.message });
+      toast.error(tr("Errore"), { description: messaggioErrore(e) });
     },
   });
 
@@ -369,7 +371,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
             {/* Da tablet via: un percorso /azienda/… e «custom query» non dicono
                 niente a chi usa l'app, e il builder è la pagina stessa. */}
             <p className="text-xs text-slate-500 sm:hidden">
-              {tr("Per filtri più complessi (tag specifici, sede operativa, custom query) usa il builder avanzato in /azienda/automazioni.")}
+              {tr("Per filtri più complessi (tag specifici, sede operativa, custom query) usa il builder avanzato in /azienda/automazioni.").replace("/azienda/automazioni", effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/marketing/automazioni" : "/azienda/automazioni")}
             </p>
           </div>
         )}

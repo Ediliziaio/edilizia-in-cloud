@@ -1,9 +1,16 @@
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Banknote, Check, Loader2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { annullaSaldoRicevuta, registraSaldoRicevuta, messaggioPagamentoRicevuta } from "@/lib/fatturazione/saldoRapidoRicevuta";
+import { annullaSaldoRicevuta, registraSaldoRicevuta, messaggioPagamentoRicevuta, type PagamentoRicevuta } from "@/lib/fatturazione/saldoRapidoRicevuta";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { SceltaPagamentoRicevuta, pagamentoCompleto, useContoEffettivo, useMetodoRate } from "@/components/fatturazione/SceltaPagamentoRicevuta";
 import { formatDateShort } from "@/lib/formatters";
 import { queryKeys } from "@/lib/queryKeys";
 import { eNotaDiCredito, nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
@@ -62,8 +69,8 @@ export function useSegnaRicevutaPagata() {
     void queryClient.invalidateQueries({ queryKey: ["cashflow"] });
   };
   return useMutation({
-    mutationFn: async ({ id, pagata }: { id: string; pagata: boolean; numero?: string }) => {
-      if (pagata) return registraSaldoRicevuta(id);
+    mutationFn: async ({ id, pagata, data, pagamento }: { id: string; pagata: boolean; numero?: string; data?: string; pagamento?: PagamentoRicevuta }) => {
+      if (pagata) return registraSaldoRicevuta(id, data ?? null, pagamento);
       await annullaSaldoRicevuta(id);
       return null;
     },
@@ -128,9 +135,14 @@ export function PagamentoRicevutaCella({
 }: { id: string; numero: string; tipo: string; pagataIl: string | null | undefined; forma?: "chip" | "icona" | "pulsante" }) {
   const t = useT();
   const segna = useSegnaRicevutaPagata();
+  const [chiedi, setChiedi] = useState(false);
   const inCorso = segna.isPending && segna.variables?.id === id;
   if (nonSiPaga(tipo)) return null;
   const P = PAROLE_PAGAMENTO_RICEVUTA;
+  const finestra = chiedi && (
+    <SegnaRicevutaPagataDialog id={id} numero={numero} onClose={() => setChiedi(false)}
+      onConferma={(data, pagamento) => { setChiedi(false); segna.mutate({ id, pagata: true, numero, data, pagamento }); }} />
+  );
   if (pagataIl) {
     if (forma === "icona") return null;
     return (
@@ -150,29 +162,76 @@ export function PagamentoRicevutaCella({
   if (forma === "chip") return null;
   if (forma === "icona") {
     return (
-      <Button
+      <><Button
         variant="ghost"
         size="icon"
         className="h-7 w-7 shrink-0"
         disabled={inCorso}
-        onClick={() => segna.mutate({ id, pagata: true, numero })}
+        onClick={() => setChiedi(true)}
         title={t(P.azione)}
         aria-label={t("{azione}: fattura {numero}", { azione: t(P.azione), numero: String(numero ?? "") })}
       >
         {inCorso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Banknote className="h-4 w-4" />}
       </Button>
+      {finestra}</>
     );
   }
   return (
-    <Button
+    <><Button
       variant="outline"
       size="sm"
       disabled={inCorso}
-      onClick={() => segna.mutate({ id, pagata: true, numero })}
+      onClick={() => setChiedi(true)}
       className={cn("h-8 gap-1 px-2.5 text-xs")}
     >
       {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
       {t(P.azione)}
     </Button>
+    {finestra}</>
+  );
+}
+
+/**
+ * «Segna pagata» chiede con cosa (11/12/2026): data, metodo (dalla rata) e conto. Il conto
+ * serve alla riconciliazione per ritrovare il movimento in banca; se ce n'è uno solo è già
+ * scelto, e la conferma resta un clic.
+ */
+export function SegnaRicevutaPagataDialog({ id, numero, onClose, onConferma }: {
+  id: string; numero: string; onClose: () => void;
+  onConferma: (data: string, pagamento: PagamentoRicevuta) => void;
+}) {
+  const t = useT();
+  const companyId = useEffectiveCompanyId() ?? undefined;
+  const oggi = new Date().toLocaleDateString("en-CA");
+  const [data, setData] = useState(oggi);
+  const [metodoScelto, setMetodo] = useState<string | null>(null);
+  const [contoScelto, setConto] = useState("");
+  const metodoRate = useMetodoRate(id, true);
+  const metodo = metodoScelto ?? metodoRate.data ?? "bonifico";
+  const effettivo = useContoEffettivo(companyId, metodo, contoScelto);
+  const pagamento = pagamentoCompleto(metodo, effettivo.conto, effettivo.disponibili);
+  const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data) && data <= oggi;
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent struttura="contenuta" ampiezza="modulo" className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t(PAROLE_PAGAMENTO_RICEVUTA.azione)} · {numero}</DialogTitle>
+          <DialogDescription>{t("Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.")}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor="pagamento-ricevuta-data">{t("Data di pagamento")}</Label>
+            <Input id="pagamento-ricevuta-data" type="date" max={oggi} value={data} onChange={(e) => setData(e.target.value)} />
+          </div>
+          <SceltaPagamentoRicevuta companyId={companyId} metodo={metodo} onMetodo={setMetodo} conto={effettivo.valore} onConto={setConto} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>{t("Annulla")}</Button>
+          <Button disabled={!pagamento || !dataValida || !effettivo.pronto} onClick={() => pagamento && onConferma(data, pagamento)}>
+            {t(PAROLE_PAGAMENTO_RICEVUTA.azione)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -5,6 +5,12 @@ export interface CostoOperazione {
   id: string;
   order_id: string | null;
   allocations: unknown;
+  /** Per la cassa: le fatture segnate pagate senza movimento in prima nota (07/12/2026). */
+  amount?: number | null;
+  vat_rate?: number | null;
+  is_paid?: boolean | null;
+  paid_date?: string | null;
+  annullato_il?: string | null;
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -15,7 +21,7 @@ export async function leggiCostiOperazione(companyId: string, ids: string[]): Pr
       ...(await allPaymentRows<CostoOperazione>((a, b) =>
         db
           .from("company_costs")
-          .select("id,order_id,allocations")
+          .select("id,order_id,allocations,amount,vat_rate,is_paid,paid_date,annullato_il")
           .eq("company_id", companyId)
           .in("order_id", ids.slice(i, i + 40))
           .order("id")
@@ -27,7 +33,7 @@ export async function leggiCostiOperazione(companyId: string, ids: string[]): Pr
       ...(await allPaymentRows<CostoOperazione>((a, b) =>
         db
           .from("company_costs")
-          .select("id,order_id,allocations")
+          .select("id,order_id,allocations,amount,vat_rate,is_paid,paid_date,annullato_il")
           .eq("company_id", companyId)
           .contains("allocations", JSON.stringify([{ order_id: id }]))
           .order("id")

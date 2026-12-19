@@ -10,7 +10,7 @@
  */
 
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
-import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "../_shared/addebitoCliente.ts";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "../_shared/addebitoCliente.ts";
 import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
 import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { iscrizioneRea } from "../_shared/datiSocietari.ts";
@@ -118,11 +118,12 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   const righe: Array<Record<string, any>> = doc.righe || [];
   const riepilogo: Array<Record<string, any>> = doc.riepilogo_iva || [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
-  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
-  const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
+  const scadenze: Array<Record<string, any>> = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
+  const piano = pianoStampa(doc.metodo_pagamento_codice, scadenze);
+  const beneficiario = (piano.usaBase || doc.origine === "importata") && mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
+  const addebito = piano.usaBase && doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;
-  const scadenze: Array<Record<string, any>> = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const tema = temaFattura(azienda.colore_primario);
   const etichetta = etichettaTipoDocumento(doc.tipo);
   const conSconto = righe.some((r) => (Number(r.sconto_percentuale) || 0) > 0);
@@ -232,13 +233,13 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   const rateHtml = scadenze.length > 0
     ? `<table class="fd-rate">
         <thead><tr><th>Rata</th><th>Scadenza</th><th class="fd-d">Importo</th></tr></thead>
-        <tbody>${scadenze.map((sc) => `<tr><td>${esc(sc.numero_rata)}${sc.pagato ? " · pagata" : ""}</td><td>${esc(dataBreve(sc.data_scadenza))}</td><td class="fd-d">${euro(sc.importo)}</td></tr>`).join("")}</tbody>
+        <tbody>${scadenze.map((sc) => `<tr><td>${esc(sc.numero_rata)}${esc(piano.dettaglio(sc))}${sc.pagato ? " · pagata" : ""}</td><td>${esc(dataBreve(sc.data_scadenza))}</td><td class="fd-d">${euro(sc.importo)}</td></tr>`).join("")}</tbody>
       </table>`
     : "";
-  const pagamentoHtml = doc.metodo_pagamento_codice
+  const pagamentoHtml = (doc.metodo_pagamento_codice || piano.diversi)
     ? `<div class="fd-riquadro fd-pagamento">
       <div class="fd-etichetta">Pagamento</div>
-      <div class="fd-metodo">${esc(nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome))}</div>
+      <div class="fd-metodo">${esc(piano.diversi ? "Metodi per rata" : nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome))}</div>
       ${beneficiario && doc.iban_pagamento ? `<div>IBAN del beneficiario <span class="fd-iban">${esc(ibanLeggibile(doc.iban_pagamento))}</span></div>` : ""}
       ${beneficiario && doc.intestatario_conto ? `<div>Intestatario: ${esc(doc.intestatario_conto)}</div>` : ""}
       ${beneficiario && doc.nome_banca ? `<div>Banca: ${esc(doc.nome_banca)}</div>` : ""}

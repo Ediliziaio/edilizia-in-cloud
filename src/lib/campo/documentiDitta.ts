@@ -11,7 +11,7 @@ export const DOCUMENTI_OBBLIGATORI = [
   { tipo: "polizza_rc", label: "Polizza RC" },
 ] as const;
 
-export type StatoDocumentoDitta = "manca" | "scaduto" | "in_scadenza" | "ok";
+export type StatoDocumentoDitta = "manca" | "scaduto" | "in_scadenza" | "senza_data" | "ok";
 
 export function statoDocumentiDitta(
   documenti: ReadonlyArray<{ tipo: string; data_scadenza: string | null }>,
@@ -23,10 +23,35 @@ export function statoDocumentiDitta(
   return DOCUMENTI_OBBLIGATORI.map(({ tipo, label }) => {
     const dello = documenti.filter(d => d.tipo === tipo);
     if (!dello.length) return { tipo, label, stato: "manca" as const, scadenza: null as string | null };
-    // Il più lungo: senza scadenza vale come valido.
+    // Per il DURC una data mancante richiede verifica anche con un file presente.
+    if(tipo==="durc"&&dello.some(d=>!d.data_scadenza))return {tipo,label,stato:"senza_data" as const,scadenza:null as string|null};
     const senza = dello.some(d => !d.data_scadenza);
     const scadenza = senza ? null : dello.map(d => d.data_scadenza!).sort().at(-1)!;
     const stato: StatoDocumentoDitta = !scadenza ? "ok" : scadenza < oggi ? "scaduto" : scadenza <= limite ? "in_scadenza" : "ok";
     return { tipo, label, stato, scadenza };
   });
+}
+
+/** Il tentativo vive nella finestra aperta. Una risposta persa non implica che la scrittura sia fallita. */
+export async function inviaDocumentoDitta(
+  tentativo: { avviato: boolean; caricato: boolean },
+  operazioni: {
+    registrato: () => Promise<boolean>;
+    carica: () => Promise<void>;
+    registra: () => Promise<void>;
+  },
+) {
+  if (tentativo.avviato && await operazioni.registrato()) return;
+  const ripresa = tentativo.avviato;
+  tentativo.avviato = true;
+  if (!tentativo.caricato) {
+    try {
+      await operazioni.carica();
+    } catch (e) {
+      // La chiave privata casuale è riutilizzata esclusivamente per lo stesso file.
+      if (!ripresa || !e || typeof e !== "object" || !("error" in e) || e.error !== "Duplicate") throw e;
+    }
+    tentativo.caricato = true;
+  }
+  await operazioni.registra();
 }

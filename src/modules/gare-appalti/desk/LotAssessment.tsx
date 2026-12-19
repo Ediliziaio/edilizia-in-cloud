@@ -10,6 +10,7 @@ import { SourceReader } from '../reader/SourceReader';
 import { EvidenceFiles } from '../pages/EvidenceFiles';
 import { requirementLabels, type CompanyAsset, type Evidence, type Participation, type PreparationRun, type Requirement, type Tender } from '../types';
 import { assessLots, type AssessmentRow } from './lot-assessment';
+import { assessmentGroup, assessmentGroups, orderedAssessmentSteps, type AssessmentGroup } from './assessment-guide';
 
 export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: {
  p: Participation; tender: Tender; preparation?: PreparationRun | null;
@@ -21,13 +22,42 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
  const [openedProof, setOpenedProof] = useState<{ evidence?: Evidence; asset?: CompanyAsset; valid?: boolean } | null>(null);
  const assessment = assessLots(data, p, tender, tender.deadline_date || calendarDate(new Date()), preparation);
  const lotId = assessment.lots.find(lot => lot.id === params.get('valuta_lotto'))?.id || '';
- const rows = assessment.rowsFor(lotId);
+ const allRows = assessment.rowsFor(lotId);
+ const group = assessmentGroups.find(g => g.id === params.get('controlli'))?.id || '';
+ const listRows = group ? allRows.filter(row => assessmentGroup(row.requirement) === group) : allRows;
+ const guided = params.get('controlli_vista') !== 'elenco';
+ const steps = orderedAssessmentSteps(allRows);
+ const active = steps.find(row => row.requirement.id === params.get('controllo') && (!group || assessmentGroup(row.requirement) === group))
+  || steps.find(row => !group || assessmentGroup(row.requirement) === group);
+ const position = active ? steps.indexOf(active) : -1;
+ const rows = guided ? active ? [active] : [] : listRows;
+
+ function showStep(row: AssessmentRow) {
+  setParams(current => {
+   const next = new URLSearchParams(current);
+   next.set('controllo', row.requirement.id);
+   next.set('controlli', assessmentGroup(row.requirement));
+   next.delete('controlli_vista');
+   return next;
+  }, { replace: true, preventScrollReset: true });
+ }
+
+ function showGroup(id: AssessmentGroup | '') {
+  setParams(current => {
+   const next = new URLSearchParams(current);
+   if (id) next.set('controlli', id);
+   else next.delete('controlli');
+   next.delete('controllo');
+   return next;
+  }, { replace: true, preventScrollReset: true });
+ }
 
  function showLot(id: string) {
   setParams(current => {
    const next = new URLSearchParams(current);
    if (id) next.set('valuta_lotto', id);
    else next.delete('valuta_lotto');
+   next.delete('controllo');
    return next;
   }, { replace: true, preventScrollReset: true });
  }
@@ -47,6 +77,30 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
     </button>;
    })}
   </div>}
+  {allRows.length > 0 && <div className="mb-4 rounded-lg border bg-slate-50 p-3">
+   <p className="mb-2 text-xs font-medium">Controlla in ordine: fonti, impresa, documenti.</p>
+   <div className="flex flex-wrap gap-2" role="group" aria-label="Percorso dei controlli">
+    <Button size="sm" variant={!group ? 'default' : 'outline'} aria-pressed={!group} onClick={() => showGroup('')}>Tutti · {allRows.length}</Button>
+    {assessmentGroups.map((g, index) => {
+     const scoped = allRows.filter(row => assessmentGroup(row.requirement) === g.id);
+     const open = scoped.filter(row => !row.checked).length;
+     return <Button key={g.id} size="sm" variant={group === g.id ? 'default' : 'outline'} aria-pressed={group === g.id} onClick={() => showGroup(g.id)}>{index + 1}. {g.label} · {open} aperti</Button>;
+    })}
+   </div>
+   <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Vista dei controlli">
+    {(['guidata', 'elenco'] as const).map(view => <Button key={view} size="sm" variant={guided === (view === 'guidata') ? 'default' : 'outline'} aria-pressed={guided === (view === 'guidata')} onClick={() => setParams(current => {
+     const next = new URLSearchParams(current);
+     if (view === 'elenco') next.set('controlli_vista', view); else next.delete('controlli_vista');
+     return next;
+    }, { replace: true, preventScrollReset: true })}>{view === 'guidata' ? 'Un controllo alla volta' : 'Elenco completo'}</Button>)}
+    <span className="text-xs text-muted-foreground">{steps.length} controlli ancora aperti nel percorso</span>
+   </div>
+  </div>}
+  {guided && active && <section className="mb-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3" aria-label="Controllo guidato">
+   <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm" aria-live="polite">Controllo {position + 1} di {steps.length} · {assessmentGroups.find(g => g.id === assessmentGroup(active.requirement))?.label}</strong><small className="text-muted-foreground">La navigazione non cambia l’esito.</small></div>
+   <label className="mt-3 block text-xs">Vai a un controllo<select aria-label="Vai a un controllo aperto" className="mt-1 h-10 w-full rounded border bg-white px-2 text-sm" value={active.requirement.id} onChange={e => { const step = steps.find(row => row.requirement.id === e.target.value); if (step) showStep(step); }}>{steps.map((row, index) => <option key={row.requirement.id} value={row.requirement.id}>{index + 1}. {row.requirement.description}</option>)}</select></label>
+   <div className="mt-3 flex justify-between gap-2"><Button size="sm" variant="outline" disabled={position <= 0} onClick={() => showStep(steps[position - 1])}>Controllo precedente</Button><Button size="sm" variant="outline" disabled={position >= steps.length - 1} onClick={() => showStep(steps[position + 1])}>Controllo successivo</Button></div>
+  </section>}
   {rows.length > 0 ? <div className="ga-assessment-rows">
    {rows.map(row => {
     const r = row.requirement;
@@ -58,6 +112,14 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
        {row.checked ? requirementLabels[r.status] : r.status === 'compatibile' || r.status === 'non_applicabile' ? 'Verifica da aggiornare' : requirementLabels[r.status]}
       </Status>
      </div>
+     {guided && canEdit && <Button className="mt-3" size="sm" variant="outline" onClick={() => onEdit(r)}><Pencil size={14}/>Registra verifica</Button>}
+     {guided && <div className="my-3 rounded-lg bg-slate-50 p-3 text-sm">
+      <p className="font-semibold">Prova necessaria</p>
+      <p className="mt-1">{r.expected_proof || 'Confronta la condizione con una prova pertinente e registra l’esito motivato.'}</p>
+      {r.threshold && <p className="mt-2 text-xs"><strong>Dato da controllare:</strong> {[r.threshold, r.unit].filter(Boolean).join(' ')}</p>}
+      {r.reference_period && <p className="mt-1 text-xs"><strong>Quando:</strong> {r.reference_period}</p>}
+      <p className="mt-2 text-xs text-muted-foreground">Leggi la fonte, confronta la prova e registra il riscontro. Senza prova, lascia il controllo aperto.</p>
+     </div>}
      <div className="ga-assessment-pair">
       <div><span>Fonte</span>{row.source ? <>
        <button type="button" onClick={() => setOpenedSource(row)}><FileSearch size={14}/>{row.source.name} · v{row.source.version}{r.source_page ? ` · p. ${r.source_page}` : ''}</button>
@@ -82,12 +144,12 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
        <p>{asset.entity_name || 'Operatore da verificare'} · {reasons[0] || 'Verifica pertinenza al requisito'}</p>
       </div>)}
      </details>}
-     {canEdit && <Button size="sm" variant="outline" onClick={() => onEdit(r)}><Pencil size={14}/>Verifica requisito</Button>}
+     {canEdit && !guided && <Button size="sm" variant="outline" onClick={() => onEdit(r)}><Pencil size={14}/>Verifica requisito</Button>}
     </article>;
    })}
   </div> : <div className="ga-comparison-empty">
-   <p>{lotId ? 'Nessun requisito registrato per questo lotto.' : 'I requisiti della gara sono ancora da censire.'}</p>
-   <Button size="sm" variant="outline" onClick={onAI}>Apri analisi e proposte</Button>
+   <p>{guided && listRows.length ? 'Nessuna verifica aperta in questo gruppo. Puoi consultare i controlli registrati nell’elenco completo.' : group ? 'Nessun requisito registrato in questo gruppo per il lotto selezionato.' : lotId ? 'Nessun requisito registrato per questo lotto.' : 'I requisiti della gara sono ancora da censire.'}</p>
+   {group ? <Button size="sm" variant="outline" onClick={() => showGroup('')}>Mostra tutti i controlli</Button> : allRows.length ? <Button size="sm" variant="outline" onClick={() => setParams(current => { const next = new URLSearchParams(current); next.set('controlli_vista', 'elenco'); return next; })}>Apri elenco completo</Button> : <Button size="sm" variant="outline" onClick={onAI}>Apri analisi e proposte</Button>}
   </div>}
   {openedSource?.source && <SourceReader document={openedSource.source} initialPage={openedSource.requirement.source_page}
    initialSection={openedSource.requirement.source_section} initialQuote={openedSource.requirement.source_quote} onClose={() => setOpenedSource(null)}/>}

@@ -50,7 +50,10 @@ export const FLOOR_LAYOUT_PHOTOS: PhotoTable = {
   spina_di_pesce: f("Spina-Di-Pesce-In-Grigio-Chiaro-BN.webp", "classic herringbone: rectangular modules laid at right angles in a broken zigzag, square-cut ends butting the side of the next module"),
   spina_ungherese: f("Piastrelle-Grigio-Chiaro-A-Spina-Ungherese-BN.webp", "Hungarian point (chevron): modules with ends cut at an angle, meeting in continuous straight V points along each row"),
   diagonale_45: f("Piastrelle-Grigio-Chiaro-In-Diagonale-BN.webp", "diagonal layout: square modules turned 45 degrees to the walls, joint lines crossing the room diagonally"),
-  sfalsato_33: f("Piastrelle-Grigio-Chiaro-A-Posa-Sfalsata-BN.webp", "offset bond: rectangular modules in parallel rows, each row shifted by about one third of the module length"),
+  cassero_irregolare: f("Posa-Cassero-BN.webp","random-length planks with non-repeating stagger"),
+  doppia_fila: f("Posa-Coppie-BN.webp","pairs of parallel narrow strips sharing end joints, offset every two rows"),
+  esagonale: f("Posa-Esagono-BN.webp","regular edge-to-edge hexagons in a honeycomb grid"),
+  sfalsato_33: f("Posa-Terzo-BN.webp", "offset bond: rectangular modules in parallel rows, each row shifted by about one third of the module length"),
   rettilineo_dritto: f("Piastrelle-Grigio-Chiaro-A-Griglia-Regolare-BN.webp", "straight grid: modules aligned in rows and columns, joint lines continuous in both directions, no offset"),
   modulare: f("Piastrelle-Grigio-Chiaro-In-Posa-Modulare-BN.webp", "modular layout: a repeating set of squares and rectangles of different sizes interlocking on a regular grid"),
   opus_romanum: f("Pavimento-In-Pietra-Naturale-Grigio-Beige-BN.webp", "opus romanum: squares and rectangles of several sizes in a non-repeating mosaic, no joint line running long"),
@@ -74,13 +77,24 @@ export const FLOOR_TYPE_PHOTOS: PhotoTable = {
 
 /** Effetto visivo (`effetto_visivo`) — MATERIA: l'aspetto di gres, ceramica e (se non legno) laminato/LVT. */
 export const FLOOR_EFFECT_PHOTOS: PhotoTable = {
+  travertino_vena: f("travertino_vena.webp", "vein-cut travertine with long parallel mineral bands"),
+  travertino_falda: f("travertino_falda.webp", "cross-cut travertine with diffuse clouding and small pores"),
+  ardesia: f("ardesia.webp", "dark split slate with a layered surface"),
+  ceppo: f("ceppo.webp", "grey conglomerate with large irregular angular stone fragments"),
+  cementina: f("cementina.webp", "blue and ivory repeating floral cement tile motif aligned to the joints"),
+  graniglia_fine: f("graniglia_fine.webp", "fine pale ivory terrazzo with tiny stone chips"),
+  graniglia_grossa: f("graniglia_grossa.webp", "coarse terrazzo with large multicoloured marble chips"),
+  calcare: f("calcare.webp", "warm limestone with fine open pores"),
+  ossidato: f("ossidato.webp", "rust-orange weathered steel patina"),
+  metallo: f("metallo.webp", "brushed silver metal with fine directional grain"),
+
   legno: f("Gres-Effetto-Rovere-Naturale.webp", "wood-effect porcelain planks: printed oak grain on long ceramic planks with fine joints"),
   marmo: f("Gres-Porcellanato-Effetto-Marmo-Chiaro.webp", "marble-effect porcelain: large rectified tiles with soft flowing veins, fine joints"),
   pietra: f("Gres-Porcellanato-Effetto-Calcare-Grigio.webp", "stone-effect porcelain: large tiles with a limestone texture of fine pores, clouds and faint veins"),
   cemento: { folder: "bathroom", filename: "Piastrelle-Grigie-Effetto-Cemento.webp", text: "concrete-effect porcelain: large tiles with subtle trowel clouds and fine pores, thin joints" },
-  resina: f("Pavimento-In-Resina-Cementizia-Grigio-Nuvolato.webp", "resin look: seamless trowelled surface with soft mottled clouds, no visible joints"),
+  resina: f("Gres-Resina-Perla.webp", "porcelain with soft trowelled resin effect, retaining tile joints"),
   cotto: f("Piastrelle-In-Gres-Effetto-Terracotta.webp", "terracotta-effect porcelain: square tiles imitating fired clay, uneven tone and visible joints"),
-  tessile: f("Moquette-Grigio-Medio-A-Pelo-Corto.webp", "textile look: short dense loop pile, continuous, no joints"),
+  tessile: f("Gres-Tessile-Lino.webp", "ceramic surface with a woven linen print, hard and flat with distinct joints"),
   terrazzo: f("Piastrelle-In-Gres-Effetto-Terrazzo.webp", "terrazzo-effect porcelain: tiles with small scattered stone chips in a fine matrix, thin joints"),
 };
 
@@ -142,9 +156,6 @@ export const FLOOR_TYPES_VIA_EFFECT: TipoPavimento[] = ["gres_porcellanato", "ce
  */
 export const FLOOR_SENZA_FOTO: Record<string, string> = {
   "posa.a_correre": "la posa più comune (sfalsata a metà): la mostrano già le foto di materia a listoni e il testo basta; nel set non c'è una foto di forma",
-  "posa.cassero_irregolare": "nessuna foto di forma nel set: è la posa dei listoni di lunghezza libera, che la foto del parquet massello già mostra",
-  "posa.doppia_fila": "nessuna foto nel set (da generare, vedi docs/render-foto-da-generare/pavimento-stanza.md)",
-  "posa.esagonale": "nessuna foto nel set (da generare, vedi docs/render-foto-da-generare/pavimento-stanza.md)",
   "effetto.neutro": "nessun aspetto da imitare: bastano tipo, colore e finitura scritti",
   "finitura.naturale": "superficie senza trattamento: è quella che mostra già la foto della materia",
   "bisello.nessuna": "spigolo vivo, giunto a filo: non c'è un profilo da mostrare",
@@ -208,7 +219,7 @@ export function floorSurfacePhoto(
   if (viaEffetto) {
     const entry = FLOOR_EFFECT_PHOTOS[effetto];
     if (entry) return { role: "FLOOR MATERIAL TARGET", key: `${tipo} / ${effetto}`, entry, copy: COPY_SURFACE };
-    if (FLOOR_TYPES_VIA_EFFECT.includes(tipo)) return null;
+    if (effetto === "neutro" || FLOOR_TYPES_VIA_EFFECT.includes(tipo)) return null;
   }
   const entry = FLOOR_TYPE_PHOTOS[tipo];
   return entry ? { role: "FLOOR MATERIAL TARGET", key: tipo, entry, copy: COPY_SURFACE } : null;

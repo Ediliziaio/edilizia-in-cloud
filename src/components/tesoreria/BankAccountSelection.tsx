@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { nextBankSlot } from "@/lib/finance/treasuryChecks";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -108,12 +109,13 @@ export default function BankAccountSelection({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("bank_sync_runs" as never)
-        .select("status,error_message,slot,finished_at")
+        .select("connection_id,status,error_message,slot,finished_at")
         .eq("company_id", companyId)
         .order("slot", { ascending: false })
-        .limit(2);
+        .limit(100);
       if (error) throw error;
       return (data ?? []) as {
+        connection_id: string;
         status: string;
         error_message: string | null;
         slot: string;
@@ -124,6 +126,12 @@ export default function BankAccountSelection({
   const [search, setSearch] = useState("");
   const [showAvailable, setShowAvailable] = useState(false);
   const data = query.data;
+  const [next,setNext]=useState(()=>nextBankSlot(new Date()));
+  useEffect(()=>{
+    if (!data?.automatic) return;
+    const timer=window.setInterval(()=>setNext(nextBankSlot(new Date())),60000);
+    return ()=>window.clearInterval(timer);
+  },[data?.automatic]);
   const ids = draft?.company === companyId ? draft.ids : (data?.selected ?? []);
   async function save() {
     setSaving(true);
@@ -207,9 +215,12 @@ export default function BankAccountSelection({
           {t("Esiti automatici non disponibili.")}
         </p>
       )}
-      {runs.data?.map((r, i) => (
+      {data.automatic && next && data.selected.length>0 && <p className="text-xs font-medium">
+        Prossima sincronizzazione prevista · {next.toLocaleString(intlCampo(),{timeZone:"Europe/Rome",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}
+      </p>}
+      {runs.data?.filter((r,i,rows)=>data.banks[r.connection_id] && rows.findIndex(x=>x.connection_id===r.connection_id)===i).map((r, i) => (
         <p key={i} className="text-xs text-muted-foreground">
-          {t("Aggiornamento del {data}:", { data: new Date(r.slot).toLocaleString(intlCampo(), { timeZone: "Europe/Rome" }) })}{" "}
+          <strong>{data.banks[r.connection_id]}</strong> · {t("Aggiornamento del {data}:", { data: new Date(r.slot).toLocaleString(intlCampo(), { timeZone: "Europe/Rome" }) })}{" "}
           {r.status === "completed"
             ? t("Completato")
             : r.status === "failed"

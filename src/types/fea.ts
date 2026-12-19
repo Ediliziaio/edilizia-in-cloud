@@ -190,7 +190,7 @@ export interface FEASessionePubblica {
   /** Preventivo cointestato: gli altri firmatari dello stesso documento e se hanno già firmato. */
   altri_firmatari?: Array<{ nome: string; firmato: boolean }>;
   request_id: string;
-  tipo_documento: FEATipoDocumento;
+  tipo_documento: FEATipoDocumento | 'verbale_sub';
   tipo_firmatario: FEATipoFirmatario;
   signer_name: string;
   azienda_nome: string;

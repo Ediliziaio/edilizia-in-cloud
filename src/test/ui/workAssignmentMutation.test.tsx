@@ -7,9 +7,9 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from,
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" } }) }));
 vi.mock("sonner", () => ({ toast: { warning: mocks.warning, error: mocks.error } }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
+  useQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => ({
     data: queryKey[0] === "employees_active" ? mocks.employees : queryKey[0] === "order_work_phases" ? mocks.fasi : undefined,
-    isLoading: false, isError: false, refetch: vi.fn(),
+    isLoading: false, isError: false, refetch: queryFn,
   }),
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
   useMutation: (config: { mutationFn: (arg: unknown) => Promise<unknown>; onSuccess?: (result: unknown) => void; onError?: (error: unknown) => void }) => ({
@@ -168,4 +168,22 @@ describe("Collegamento assegnazione e app Campo (API simulate)", () => {
     await expect(result.current.addAssignment.mutateAsync({ ...payload, notes: "nota" })).rejects.toThrow("errore primario");
     expect(mocks.from).not.toHaveBeenCalled(); expect(mocks.invalidate).not.toHaveBeenCalled();
   });
+});
+
+it.each([[false,"PGRST202"],[true,"42501"] ] as const)("non usa la lettura alternativa senza permesso o su errore di accesso %s %s", async (admin,code) => {
+  mocks.from.mockClear();
+  mocks.rpc.mockResolvedValueOnce({error:{code}});
+  const {result}=renderHook(()=>useOrderWorkPhases("order",false,admin));
+  await expect(result.current.elencoOperai.refetch()).rejects.toEqual({code});
+  expect(mocks.from).not.toHaveBeenCalled();
+});
+
+it("legge gli operai attivi per amministratore se manca la funzione, dopo la verifica della commessa",async()=>{
+  mocks.rpc.mockResolvedValueOnce({error:{code:"PGRST202"}});
+  const chain={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:{id:"order"}}),order:vi.fn().mockReturnThis(),data:[{id:"e",first_name:"Test",last_name:"Operaio",user_id: null as null}]};
+  mocks.from.mockReturnValue(chain);
+  const {result}=renderHook(()=>useOrderWorkPhases("order",false,true));
+  await expect(result.current.elencoOperai.refetch()).resolves.toEqual([{id:"e",label:"Test Operaio",campoUserId:null}]);
+  expect(chain.eq).toHaveBeenCalledWith("company_id","company");
+  expect(chain.eq).toHaveBeenCalledWith("is_active",true);
 });

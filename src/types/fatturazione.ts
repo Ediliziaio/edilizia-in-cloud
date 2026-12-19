@@ -195,6 +195,7 @@ export interface RiepilogoIVA {
 }
 
 export interface ScadenzaPagamento {
+  anticipo_xml?: boolean;
   numero_rata: number;
   data_scadenza: string;
   importo: number;
@@ -376,6 +377,8 @@ export interface DocumentoFiscale {
   riferimenti_ddt?: unknown[];
   documento_correlato_id?: string;
   fattura_riferimento?: { fonte: "native" | "importate" | "manuale"; id?: string; numero: string; data: string } | null;
+  /** Nota di credito emessa su una fattura importata (invoices.id): collegamento esterno, non FK a documenti_fiscali. */
+  fattura_esterna_origine_id?: string;
   ordine_id?: string;
 
   // PA

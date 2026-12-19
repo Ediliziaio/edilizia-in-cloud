@@ -11,6 +11,7 @@
  * I conti stanno in lib/orders/generali/numeriOperazione.ts: qui si disegna soltanto.
  */
 import { cn } from "@/lib/utils";
+import { Link } from "react-router-dom";
 import { noteSuperficie, type NumeriOperazione } from "@/lib/orders/generali/numeriOperazione";
 import { SuperficieAMano } from "@/components/orders/generali/design/SuperficieAMano";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -23,11 +24,20 @@ const euroMq = (v: number | null) =>
 
 const pct = (v: number | null) => (v === null ? null : `${v.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`);
 
-function Cella({ valore, nota, tono }: { valore: string; nota?: string | null; tono?: "verde" | "rosso" }) {
+function Cella({ valore, nota, tono, href, nome }: { valore: string; nota?: string | null; tono?: "verde" | "rosso"; href?: string; nome?: string }) {
+  // Senza numero (07/12/2026): niente trattino grande in una casella piena, che sembrava un dato
+  // mancante. La casella si alleggerisce e dice solo perché è vuota.
+  if (valore === "—" && nota) {
+    return (
+      <div className="quadro-prev-cella quadro-prev-cella-vuota">
+        <p className="quadro-prev-nota">{href ? <Link to={href} aria-label={nome} className="underline underline-offset-4">{nota}</Link> : nota}</p>
+      </div>
+    );
+  }
   return (
     <div className="quadro-prev-cella">
       <p className={cn("quadro-prev-valore tabular-nums", tono === "verde" && "generale-positive", tono === "rosso" && "generale-negative")}>
-        {valore}
+        {href ? <Link to={href} aria-label={nome} className="rounded underline decoration-current/30 underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}
       </p>
       {nota && <p className="quadro-prev-nota">{nota}</p>}
     </div>
@@ -38,6 +48,7 @@ interface Props {
   n: NumeriOperazione;
   /** «Venduto» per un'operazione immobiliare, «Fatturato» per un appalto. */
   etichettaVendita: string;
+  origineVendita?: string;
   /** Incassato davvero, scritto sotto il venduto. */
   incassato: number | null;
   /** Il piano non ha ancora tutte le stime: il budget è parziale e va detto. */
@@ -48,9 +59,14 @@ interface Props {
   /** Con questo la superficie si scrive da qui, senza passare dalla scheda Dati. */
   superficieAMano?: { generaleId: string; area: Record<string, string | number | boolean | null> | undefined };
   appalto?: boolean;
+  /** La percentuale spesa sta già nella barra sotto: qui non si ripete (07/12/2026). */
+  spesoInBarra?: boolean;
+  linkVendite?: string;
+  linkCosti?: string;
+  linkPiano?: string;
 }
 
-export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false }: Props) {
+export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, linkVendite, linkCosti, linkPiano }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const mq = n.superficie;
@@ -66,7 +82,8 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           <span className="quadro-prev-mq">
             {mq.mq.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })} m²
             <span className="quadro-prev-mq-fonte"> · {noteSuperficie(mq)}</span>
-            {superficieAMano && mq.fonte !== "unita" && (
+            {!!mq.unitaSenzaMq && <span> · Superficie parziale, valori al m² sospesi</span>}
+            {superficieAMano && (mq.fonte !== "unita" || !!mq.unitaSenzaMq) && (
               <SuperficieAMano {...superficieAMano} etichetta={t("correggi")} />
             )}
           </span>
@@ -83,18 +100,19 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
       <div role="table" aria-label={t("Previsionale e reale")} className="quadro-prev-griglia">
         <div role="row" className="contents">
           <span role="columnheader" className="quadro-prev-angolo" />
-          <span role="columnheader" className="quadro-prev-intestazione">{etichettaVendita}</span>
+          <span role="columnheader" className="quadro-prev-intestazione">{appalto ? etichettaVendita : t("Vendite")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{t("Costi")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{t("Margine")}</span>
         </div>
 
         <div role="row" className="contents">
           <span role="rowheader" className="quadro-prev-riga-nome">
-            {t("Previsionale")}<span className="quadro-prev-riga-sotto">{budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
+            {!appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
           </span>
-          <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq)} />
+          <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq) ?? (!appalto ? t("Imponibile") : null)} href={linkVendite} nome={t("Unità e vendite")} />
           <Cella
             valore={euro(p.costi)}
+            href={linkPiano} nome={t("Piano economico")}
             nota={euroMq(p.costiMq) ?? (p.costi === null ? notaCostiPrevisti : null) ?? (budgetParziale ? t("stime da completare") : null)}
           />
           <Cella valore={euro(p.margine)} nota={pct(p.marginePct)} tono={tonoMargine(p.margine)} />
@@ -106,17 +124,19 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           </span>
           <Cella
             valore={r.vendita === null ? "—" : euro(r.vendita)}
+            href={linkVendite} nome={t("Unità e vendite")}
             nota={r.vendita === null
               ? (appalto ? t("nessuna fattura emessa finora") : t("niente venduto finora"))
               : [euroMq(r.venditaMq), incassato !== null ? t("incassato {importo}", { importo: euro(incassato) }) : null].filter(Boolean).join(" · ")}
           />
           <Cella
             valore={euro(r.costi)}
-            nota={[euroMq(r.costiMq), n.spesoPct !== null ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
+            href={linkCosti} nome={t("Fatture e costi")}
+            nota={[!appalto && t("Costi sostenuti"), euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}
-            nota={r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : pct(r.marginePct)}
+            nota={r.margine === null && r.vendita !== null ? t("costi da verificare") : r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : pct(r.marginePct)}
             tono={tonoMargine(r.margine)}
           />
         </div>

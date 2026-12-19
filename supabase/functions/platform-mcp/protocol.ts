@@ -39,6 +39,8 @@ export function argumentError(value: unknown, schema: Record<string, unknown>, p
     }
   }
   if (Array.isArray(value) && isRecord(schema.items)) {
+    if ((typeof schema.minItems === "number" && value.length < schema.minItems) ||
+        (typeof schema.maxItems === "number" && value.length > schema.maxItems)) return `${path}: numero di elementi non valido`;
     for (let i = 0; i < value.length; i++) { const error = argumentError(value[i], schema.items, `${path}[${i}]`); if (error) return error; }
   }
   return null;

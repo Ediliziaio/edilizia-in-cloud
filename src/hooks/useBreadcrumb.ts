@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { Settings, Euro } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { currentGareSection,gareMacroArea,gareRoot,gareSections,sectionHref } from "@/modules/gare-appalti/navigation";
 
 interface BreadcrumbResult {
   area: string | null;
@@ -20,10 +21,11 @@ const tipoLabels: Record<string, string> = {
   cestino: "Cestino",
 };
 
-export function useBreadcrumb(): BreadcrumbResult {
-  const { pathname, search } = useLocation();
-
-  return useMemo(() => {
+export function breadcrumbFor(pathname:string,search=''):BreadcrumbResult {
+  if (pathname === gareRoot || pathname.startsWith(gareRoot + "/")) {
+    const section=currentGareSection(pathname,search);
+    return {area:gareMacroArea.title,areaIcon:gareMacroArea.icon,page:gareSections.find(item=>item.id===section)!.title,pageUrl:sectionHref(section)};
+  }
     // Settings pages — special case
     if (pathname.startsWith("/azienda/impostazioni")) {
       return {
@@ -75,5 +77,9 @@ export function useBreadcrumb(): BreadcrumbResult {
     }
 
     return { area: null, areaIcon: null, page: null, pageUrl: null };
-  }, [pathname, search]);
+}
+
+export function useBreadcrumb(): BreadcrumbResult {
+ const {pathname,search}=useLocation();
+ return useMemo(()=>breadcrumbFor(pathname,search),[pathname,search]);
 }

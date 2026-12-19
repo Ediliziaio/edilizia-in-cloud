@@ -9,7 +9,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
   const q = {
-    select: () => q, eq: () => q, order: () => q, in: () => q,
+    single: () => Promise.resolve({ data:null,error:db.error }), select: () => q, eq: () => q, order: () => q, in: () => q,
     insert: (value: unknown) => { db.writes.push({ method: "insert", value }); return q; },
     update: (value: unknown) => { db.writes.push({ method: "update", value }); return q; },
     then: (resolve: (value: { data: never[]; error: Error | null }) => unknown) => Promise.resolve({ data: [] as never[], error: db.error }).then(resolve),
@@ -43,8 +43,21 @@ it("importa entrate e uscite senza scrivere colonne generate", async () => {
   ]);
   for (const row of db.writes[0].value as object[]) expect(row).not.toHaveProperty("counterparty_name");
 });
-it("non sovrascrive il saldo se la lettura dei movimenti fallisce", async () => {
+it("propaga il fallimento del ricalcolo lato database e non scrive il saldo calcolato dal client", async () => {
   const { result } = open(); db.error = new Error("Lettura fallita");
   await act(async () => { await expect(result.current.updateAccount.mutateAsync({ id: "cassa", opening_balance: 10 })).rejects.toThrow("Lettura fallita"); });
-  expect(db.writes).toEqual([]);
+  expect(db.writes).toEqual([{method:"update",value:{opening_balance:10}}]);
+});
+
+it("modificare la causale mantiene origine e riferimento dell'importazione",async()=>{
+ const {result}=open();
+ await act(async()=>{await result.current.upsertTx.mutateAsync({...tx,id:"id",description:"Nuova causale"});});
+ expect(db.writes[0].value).not.toHaveProperty("external_transaction_id");
+ expect(db.writes[0].value).not.toHaveProperty("source");
+});
+it("un riferimento ripetuto nello stesso file viene importato una sola volta",async()=>{
+ const {result}=open();
+ const row={...tx,external_transaction_id:"bank-1"};
+ await act(async()=>{expect(await result.current.bulkInsert.mutateAsync({account_id:"cassa",rows:[row,row],source:"import_csv"})).toEqual({inserted:1,skipped:1});});
+ expect(db.writes[0].value).toHaveLength(1);
 });

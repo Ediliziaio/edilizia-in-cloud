@@ -1,0 +1,21 @@
+PASS 13 migrazioni in ordine, rollback e seconda applicazione
+PASS scheda sullo schema ricostruito, un carico e un costo dopo retry
+PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato
+PASS fusione, differenze di prezzo, prenotazioni e codici protetti, due movimenti e 15 metri dopo retry
+Resi 20.0 5.0 15.0 0.0
+PASS costo interno 150, prezzo cliente 25, reso ulteriore zero, conflitto due salvataggi
+PASS 64 bozza, conferma ripetuta, 20→15, conflitto, disponibilità e unità, riapertura, annullamento
+PASS cantiere 1 458 424 34
+PASS cantiere 2 286 248 38
+PASS cantiere 3 352 306 46
+PASS cantiere 4 352 310 42
+PASS cantiere 5 203 173 30
+PASS cantiere 6 292 256 36
+PASS BIMESTRE 6 ODA, 178 DDT, 278 XML, 169 valorizzazioni, euro 16522 rapporti 113 metri 1943 1717 226
+PASS backup pre-migrazione ripristinato su database vuoto, 14 impronte invariate
+suiteRend: Test Files  110 passed (110)
+suiteRend:      Tests  1512 passed | 2 skipped (1514)
+suiteRend:   Duration  191.65s (transform 20.85s, setup 10.96s, import 110.79s, tests 113.75s, environment 104.24s)
+ui64: Test Files  1 passed (1)
+ui64:      Tests  18 passed (18)
+ui64:   Duration  47.37s (transform 5.59s, setup 954ms, import 19.92s, tests 20.90s, environment 4.13s)

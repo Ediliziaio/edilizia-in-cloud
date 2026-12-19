@@ -57,3 +57,81 @@ describe("il documento del SAL di contratto", () => {
     expect(html(contratto({ recupero_anticipazione: 0, recupero_pct: 0, netto: 17_545.83 }))).not.toContain("anticipazione");
   });
 });
+
+describe("il committente nel documento del SAL", () => {
+  const conCliente = (order: Record<string, unknown>) =>
+    buildSalHtml({ ...sal, importo_totale: totale }, { description: "Appalto scuole", order_code: "C-014", total_amount: 0, ...order }, azienda, null, "DEMO", 44_896, contratto());
+  const cu = { first_name: "Marco", last_name: "Rossi", business_name: "Edil Costruzioni Rossi S.r.l.", address: "Via Manzoni 45", postal_code: "20121", city: "Milano", province: "MI", vat_number: "03998710960" };
+
+  it("una società si intesta con la ragione sociale, indirizzo completo e partita IVA", () => {
+    const h = conCliente({ customer: cu });
+    expect(h).toContain("Edil Costruzioni Rossi S.r.l.");
+    expect(h).not.toContain("Marco Rossi");
+    expect(h).toContain("Via Manzoni 45, 20121 Milano (MI) · P.IVA 03998710960");
+  });
+
+  it("il nome scritto sulla commessa vince; una persona resta nome e cognome", () => {
+    expect(conCliente({ client_name: "Comune di Esempio", customer: cu })).toContain("Comune di Esempio");
+    expect(conCliente({ customer: { first_name: "Anna", last_name: "Bianchi", address: null } })).toContain("Anna Bianchi");
+  });
+});
+
+describe("quanto resta del contratto", () => {
+  it("si misura sul valore aggiornato del contratto, non sulle voci del SAL", () => {
+    const h = html(contratto({ valore_contratto: 100_000 }));
+    expect(h).toContain("37.470,00");
+    expect(h).toContain("di valore aggiornato del contratto");
+  });
+  it("oltre il valore del contratto lo dice, invece di scrivere 0", () => {
+    const h = html(contratto({ valore_contratto: 60_000 }));
+    expect(h).toContain("Oltre il valore del contratto");
+    expect(h).toContain("2.530,00");
+  });
+  it("senza valore resta sulle voci, come prima", () => {
+    expect(html(contratto())).toContain("di voci del contratto");
+  });
+});
+
+describe("le voci a misura nel documento del SAL di contratto (08/12/2026)", () => {
+  const conMisure = (vociAMisura: Record<string, { quantita: number | null; unita: string | null }> | null) =>
+    buildSalHtml({ ...sal, importo_totale: totale }, { description: "Appalto scuole", order_code: "C-014", total_amount: 0 },
+      azienda, null, "DEMO", 44_896, contratto(), { vociAMisura });
+  const riga = (h: string, testo: string) => h.slice(h.indexOf(testo), h.indexOf("</tr>", h.indexOf(testo)));
+
+  it("dicono «a misura» e la quantità, non un importo di contratto e il 100%", () => {
+    const r = riga(conMisure({ v1: { quantita: 70, unita: "m³" } }), "A.01 Scavo");
+    expect(r).toContain("a misura");
+    expect(r).toContain("70 m³");
+    expect(r).not.toContain("100%");
+    expect(r).toContain("630,00");  // l'importo a tutto il SAL resta
+  });
+
+  it("le voci ad avanzamento restano con importo e percentuale", () => {
+    const r = riga(conMisure({ v1: { quantita: 70, unita: "m³" } }), "Ristrutturazione");
+    expect(r).toContain("85.000,00");
+    expect(r).toContain("70%");
+  });
+
+  it("con voci a misura il totale non somma importi di contratto e misure", () => {
+    const h = conMisure({ v1: { quantita: 70, unita: "m³" } });
+    expect(h).not.toContain("115.630,00");
+    expect(h).toContain("Avanzamento o quantità");
+  });
+
+  it("senza il dato sulle misure il documento resta com'era", () => {
+    expect(conMisure(null)).toContain("115.630,00");
+  });
+});
+
+describe("il residuo con le voci a misura", () => {
+  const doc = (valore: number | null) => buildSalHtml({ ...sal, importo_totale: totale }, { description: "Appalto scuole", order_code: "C-014", total_amount: 0 },
+    azienda, null, "DEMO", 44_896, contratto({ valore_contratto: valore }), { vociAMisura: { v1: { quantita: 70, unita: "m³" } } });
+
+  it("si misura sul valore del contratto", () => {
+    expect(doc(200_000)).toMatch(/su 200\.000,00\s€ di valore aggiornato del contratto/);
+  });
+
+  it("senza il valore del contratto non si inventa", () => {
+    expect(doc(null)).not.toContain("Resta da eseguire");
+  });
+});

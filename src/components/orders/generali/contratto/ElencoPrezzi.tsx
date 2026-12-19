@@ -17,6 +17,8 @@ import { IncollaElencoDialog } from "./IncollaElencoDialog";
 import { Campo, CampoNumero, ProssimoPasso } from "./campi";
 import { haNumeriSbagliati, numeroIt, percentoIt } from "./formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const MOSTRATE = 200;
 // I prezzi di elenco hanno spesso 3-4 decimali (28,539 al coefficiente): arrotondati a 2 non tornano col SAL.
@@ -36,6 +38,18 @@ export function ElencoPrezzi({ generaleId, ribassoPct, coefficiente = 1, puoModi
     const q = cerca.trim().toLowerCase();
     return q ? elenco.filter((v) => `${v.codice ?? ""} ${v.descrizione}`.toLowerCase().includes(q)) : elenco;
   }, [elenco, cerca]);
+
+  const tab = useTabellaAScelta<VoceElenco>("contratto_elenco_prezzi", [
+    { chiave: "codice", titolo: t("Codice"), classe: "px-4", valore: (v) => v.codice },
+    { chiave: "descrizione", titolo: t("Descrizione"), valore: (v) => v.descrizione },
+    { chiave: "um", titolo: t("U.M."), valore: (v) => v.unitaMisura || null },
+    { chiave: "prezzo", titolo: t("Prezzo di elenco"), destra: true, valore: (v) => v.prezzoOriginale ?? v.prezzo },
+    ...(conCoefficiente ? [{ chiave: "coefficiente", titolo: t("Al coefficiente"), destra: true, valore: (v: VoceElenco) => v.prezzo }] : []),
+    { chiave: "netto", titolo: t("Dopo il ribasso"), destra: true, valore: (v) => (v.soggettoRibasso ? prezzoNetto(v, ribassoPct) : v.prezzo) },
+    { chiave: "quantita", titolo: t("Q.tà del contratto"), destra: true, valore: (v) => v.quantitaContratto },
+    ...(puoModificare ? [{ chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true, classe: "w-16" }] : []),
+  ]);
+  const ordinate = tab.ordina(filtrate);
 
   const togli = async (v: VoceElenco) => {
     if (!(await confirm({ title: v.codice ? t("Togliere {codice} dall'elenco?", { codice: v.codice }) : t("Togliere la voce dall'elenco?"), description: t("Esce anche dagli ordini prezzati con questa voce. Se ha delle misure non si può togliere."), confirmLabel: t("Togli"), variant: "destructive" }))) return;
@@ -71,6 +85,7 @@ export function ElencoPrezzi({ generaleId, ribassoPct, coefficiente = 1, puoModi
               <Input aria-label={t("Cerca nell'elenco")} placeholder={t("Cerca codice o descrizione")} className="h-9 w-56 pl-8" value={cerca} onChange={(e) => setCerca(e.target.value)} />
             </div>
           )}
+          {elenco.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
           {puoModificare && (
             <>
               <Button size="sm" variant="outline" onClick={() => setInModifica("nuova")}><Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Voce")}</Button>
@@ -90,41 +105,36 @@ export function ElencoPrezzi({ generaleId, ribassoPct, coefficiente = 1, puoModi
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="px-4 py-2 font-medium">{t("Codice")}</th>
-                <th className="px-2 py-2 font-medium">{t("Descrizione")}</th>
-                <th className="px-2 py-2 font-medium">{t("U.M.")}</th>
-                <th className="px-2 py-2 text-right font-medium">{t("Prezzo di elenco")}</th>
-                {conCoefficiente && <th className="px-2 py-2 text-right font-medium">{t("Al coefficiente")}</th>}
-                <th className="px-2 py-2 text-right font-medium">{t("Dopo il ribasso")}</th>
-                <th className="px-2 py-2 text-right font-medium">{t("Q.tà del contratto")}</th>
-                {puoModificare && <th className="w-16 px-2 py-2"><span className="sr-only">{t("Azioni")}</span></th>}
-              </tr>
+              <tr className="border-b text-left text-xs text-muted-foreground">{tab.teste("px-2 py-2 font-medium")}</tr>
             </thead>
             <tbody className="divide-y">
-              {filtrate.slice(0, MOSTRATE).map((v) => (
-                <tr key={v.id} className="hover:bg-muted/40">
-                  <td className="whitespace-nowrap px-4 py-1.5 text-xs">
-                    {v.codice ?? "—"}
-                    {v.analisi && <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground" title={t("Quantità = euro di costo documentato; prezzo = spese generali e utile sul costo.")}>{t("analisi prezzi")}</span>}
-                  </td>
-                  <td className="max-w-[28rem] px-2 py-1.5">{v.descrizione}</td>
-                  <td className="px-2 py-1.5 text-xs">{v.unitaMisura || "—"}</td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{v.analisi ? `× ${numeroIt(v.prezzoOriginale ?? v.prezzo, 4)}` : prezzoIt(v.prezzoOriginale ?? v.prezzo)}</td>
-                  {conCoefficiente && <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{v.analisi ? `× ${numeroIt(v.prezzo, 4)}` : prezzoIt(v.prezzo)}</td>}
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
-                    {v.analisi ? `× ${numeroIt(prezzoNetto(v, ribassoPct), 4)}` : v.soggettoRibasso ? prezzoIt(prezzoNetto(v, ribassoPct)) : <span title={t("Non soggetta a ribasso")}>{prezzoIt(v.prezzo)} <span className="text-xs text-muted-foreground">{t("fisso")}</span></span>}
-                  </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">{v.quantitaContratto === null ? "—" : numeroIt(v.quantitaContratto, 3)}</td>
-                  {puoModificare && (
+              {ordinate.slice(0, MOSTRATE).map((v) => (
+                <tr key={v.id} className="hover:bg-muted/40">{tab.celle({
+                  codice: (
+                    <td className="whitespace-nowrap px-4 py-1.5 text-xs">
+                      {v.codice ?? "—"}
+                      {v.analisi && <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground" title={t("Quantità = euro di costo documentato; prezzo = spese generali e utile sul costo.")}>{t("analisi prezzi")}</span>}
+                    </td>
+                  ),
+                  descrizione: <td className="max-w-[28rem] px-2 py-1.5">{v.descrizione}</td>,
+                  um: <td className="px-2 py-1.5 text-xs">{v.unitaMisura || "—"}</td>,
+                  prezzo: <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{v.analisi ? `× ${numeroIt(v.prezzoOriginale ?? v.prezzo, 4)}` : prezzoIt(v.prezzoOriginale ?? v.prezzo)}</td>,
+                  coefficiente: <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{v.analisi ? `× ${numeroIt(v.prezzo, 4)}` : prezzoIt(v.prezzo)}</td>,
+                  netto: (
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
+                      {v.analisi ? `× ${numeroIt(prezzoNetto(v, ribassoPct), 4)}` : v.soggettoRibasso ? prezzoIt(prezzoNetto(v, ribassoPct)) : <span title={t("Non soggetta a ribasso")}>{prezzoIt(v.prezzo)} <span className="text-xs text-muted-foreground">{t("fisso")}</span></span>}
+                    </td>
+                  ),
+                  quantita: <td className="px-2 py-1.5 text-right tabular-nums">{v.quantitaContratto === null ? "—" : numeroIt(v.quantitaContratto, 3)}</td>,
+                  azioni: (
                     <td className="px-2 py-1.5">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("Modifica {nome}", { nome: v.codice ?? v.descrizione })} onClick={() => setInModifica(v)}><Pencil className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" aria-label={t("Togli {nome}", { nome: v.codice ?? v.descrizione })} onClick={() => void togli(v)} disabled={elimina.isPending}><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
                     </td>
-                  )}
-                </tr>
+                  ),
+                })}</tr>
               ))}
             </tbody>
           </table>

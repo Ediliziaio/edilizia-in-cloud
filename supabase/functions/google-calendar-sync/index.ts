@@ -51,7 +51,7 @@ type PreferenzeUtente = { sync_enabled?: boolean | null; sync_direction?: string
 interface LettureGiro {
   /** Per `${company_id}:${user_id}`; null = l'utente non ha impostazioni. */
   impostazioni: Map<string, any>;
-  /** Per user_id; null = l'utente non ha preferenze. */
+  /** Per azienda e user_id; null = l'utente non ha preferenze. */
   preferenze: Map<string, PreferenzeUtente | null>;
 }
 
@@ -64,20 +64,20 @@ async function letturePerIlGiro(
   try {
     const [imp, pref] = await Promise.all([
       admin.from("google_calendar_settings").select("*").in("user_id", utenti),
-      admin.from("user_calendar_preferences").select("user_id, sync_enabled, sync_direction").in("user_id", utenti),
+      admin.from("user_calendar_preferences").select("user_id, company_id, sync_enabled, sync_direction").in("user_id", utenti),
     ]);
     // Se una delle due letture non riesce, ogni passo legge da sé.
     if (imp.error || pref.error) return undefined;
     const letture: LettureGiro = { impostazioni: new Map(), preferenze: new Map() };
     for (const c of connessioni) {
       letture.impostazioni.set(`${c.company_id}:${c.user_id}`, null);
-      letture.preferenze.set(c.user_id, null);
+      letture.preferenze.set(`${c.company_id}:${c.user_id}`, null);
     }
     for (const r of (imp.data ?? []) as Array<{ company_id: string; user_id: string }>) {
       letture.impostazioni.set(`${r.company_id}:${r.user_id}`, r);
     }
-    for (const r of (pref.data ?? []) as Array<PreferenzeUtente & { user_id: string }>) {
-      letture.preferenze.set(r.user_id, { sync_enabled: r.sync_enabled, sync_direction: r.sync_direction });
+    for (const r of (pref.data ?? []) as Array<PreferenzeUtente & { user_id: string; company_id:string }>) {
+      letture.preferenze.set(`${r.company_id}:${r.user_id}`, { sync_enabled: r.sync_enabled, sync_direction: r.sync_direction });
     }
     return letture;
   } catch (e) {
@@ -89,13 +89,14 @@ async function letturePerIlGiro(
 async function leggiPreferenze(
   admin: ReturnType<typeof getSupabaseAdmin>,
   userId: string,
+  companyId: string,
   giro?: LettureGiro,
 ): Promise<PreferenzeUtente | null> {
-  if (giro?.preferenze.has(userId)) return giro.preferenze.get(userId) ?? null;
+  if (giro?.preferenze.has(`${companyId}:${userId}`)) return giro.preferenze.get(`${companyId}:${userId}`) ?? null;
   const { data } = await admin
     .from("user_calendar_preferences")
     .select("sync_enabled, sync_direction")
-    .eq("user_id", userId)
+    .eq("user_id", userId).eq("company_id",companyId)
     .maybeSingle();
   return data as PreferenzeUtente | null;
 }
@@ -111,7 +112,7 @@ async function preferenzeSync(
   giro?: LettureGiro,
 ): Promise<{ attiva: boolean; direzione: DirezioneSync }> {
   const [pref, settings] = await Promise.all([
-    leggiPreferenze(admin, userId, giro),
+    leggiPreferenze(admin, userId, companyId, giro),
     getSettings(admin, userId, companyId, giro),
   ]);
   if (pref) {
@@ -236,7 +237,10 @@ async function pullBusySlots(userId: string, companyId: string, giro?: LettureGi
   const timeMin = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const timeMax = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString();
 
-  const result = await syncGoogleBusySlots(admin, { companyId, userId,connectionId:conn.id, calendarIds, accessToken, timeMin, timeMax });
+  const result = await syncGoogleBusySlots(admin, {
+    companyId, userId, connectionId: conn.id, hideTitles: settings?.event_privacy === "busy_only",
+    calendarIds, accessToken, timeMin, timeMax,
+  });
   if (result.failedCalendars.length > 0) {
     return json({ ...result, error: "Sincronizzazione incompleta: conservati gli impegni dei calendari non verificati" }, 502);
   }
@@ -350,7 +354,7 @@ async function risolviBersaglio(
 
 // ---- PUSH EVENT ----
 async function pushEvent(userId: string, companyId: string, appointmentId: string, giro?: LettureGiro, proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
 
   // Fetch appointment PRIMA della connessione: serve per risolvere owner_id
@@ -391,7 +395,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
   const scheda = await schedaPerEvento(admin, apt);
   const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda, timezone:await appointmentCalendarTimezone(admin,apt,companyId) });
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await insertGoogleAppointmentEvent(
     buildGoogleEventUrl(calendarioDestinazione, undefined, meetRequested),
     accessToken, googleEvent, companyId, appointmentId,fetch,(apt.commercial_pipeline_id||apt.commercial_calendar_id)?String(apt.booking_version??1):undefined,
@@ -445,7 +449,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
 
 // ---- UPDATE EVENT ----
 async function updateEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
   // L'evento sta sul calendario dell'account che lo ha creato: lo dice la
   // mappa, non chi sta cliccando adesso ne' il responsabile del calendario
@@ -472,7 +476,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   const destination=await risolviBersaglio(admin,apt,userId,companyId);if(!destination.ok)return json({error:destination.errore},destination.status);
   const {conn,userId:effectiveUserId,calendarId}=destination.bersaglio;
   if((mapping.connection_id&&mapping.connection_id!==conn.id)||calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.google_calendar_id},{userId:effectiveUserId,calendarId})){
-    return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,undefined,undefined,proof),create:async()=>{
+    return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,undefined,undefined,proof),create:async()=>{
       if(apt.meeting_provider==='google_meet'){const clear=await admin.from('appointments').update({meeting_url:null,meeting_status:'pending'}).eq('id',appointmentId).eq('company_id',companyId);if(clear.error)throw new Error('Collegamento video precedente non rimosso');}
       return pushEvent(userId,companyId,appointmentId,undefined,proof);
     }});
@@ -483,7 +487,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   const scheda = await schedaPerEvento(admin, apt);
   const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda, timezone:await appointmentCalendarTimezone(admin,apt,companyId) });
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await fetch(
     buildGoogleEventUrl(mapping.google_calendar_id!, mapping.google_event_id, meetRequested),
     {
@@ -549,7 +553,7 @@ async function deleteEvent(
   hintCalendarId?: string,
   proof?:CommercialProviderProof,
 ): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
   // Prova prima il mapping, poi i parametri esplicit "hint" (trigger DB).
   const { data: mapping, error: mappingError } = await admin
@@ -574,7 +578,7 @@ async function deleteEvent(
     return json({ success: true, message: "No mapping or hint found" });
   }
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   await deleteGoogleAppointmentEvent(googleCalendarId, googleEventId, accessToken);
 
   // Cleanup busy_slot orfano locale per quel google_event_id
@@ -618,6 +622,21 @@ async function reconcileCalendario(
   const googleEvents = (await listGoogleAppointmentEvents(calId, accessToken, timeMin, timeMax))
     .filter((event) => event.status !== "cancelled");
 
+  // La connessione Google può appartenere a un amministratore diverso dal
+  // responsabile del calendario aziendale. Gli eventi importati appartengono
+  // al calendario e vanno assegnati al suo responsabile.
+  let appointmentOwnerId = userId;
+  if (marketingCalendarId) {
+    const { data: linkedCalendar, error: calendarError } = await admin
+      .from("marketing_calendars")
+      .select("owner_id")
+      .eq("id", marketingCalendarId)
+      .eq("company_id", companyId)
+      .single();
+    if (calendarError || !linkedCalendar?.owner_id) throw new Error("Calendario marketing collegato non disponibile");
+    appointmentOwnerId = linkedCalendar.owner_id;
+  }
+
   // Load all existing mappings for this user
   const scope = { companyId, userId, calendarId: calId };
   const existingMappings = await loadGoogleAppointmentMappings(admin, scope);
@@ -658,6 +677,9 @@ async function reconcileCalendario(
     const crmOriginated = isCrmOriginated(gEvent);
     const currentEtag = gEvent.etag || null;
 
+    // Un evento personale occupa la fascia ma non deve riversare dettagli nel CRM.
+    if ((settings?.event_privacy === "busy_only" || gEvent.visibility === "private" || gEvent.visibility === "confidential")
+        && (mapping ? mapping.source !== "crm" : !crmOriginated)) continue;
     if (mapping) {
       // Already mapped — check if changed
       if (mapping.etag === currentEtag) {
@@ -670,6 +692,7 @@ async function reconcileCalendario(
         // CRM was last to update, but Google etag changed → user edited on Google → Google wins
       }
 
+      if (gEvent.visibility === "private" || gEvent.visibility === "confidential") continue;
       // Google wins: update CRM appointment
       const fields = parseGoogleEventToCrmFields(gEvent);
       await applyGoogleAppointmentChange(admin, scope, mapping, {
@@ -733,10 +756,7 @@ async function reconcileCalendario(
       const imported = await importGoogleAppointment(admin, scope, googleEventId, {
           company_id: companyId,
           created_by: userId,
-          // L'evento è sull'agenda di questa persona: l'appuntamento è suo.
-          // Senza assegnatario, chi vede «solo i propri» non vedrebbe in EiC
-          // nemmeno gli eventi importati dal proprio calendario.
-          assigned_to: userId,
+          assigned_to: appointmentOwnerId,
           title: fields.title || "Evento Google",
           appointment_date: fields.date,
           appointment_time: fields.time,
@@ -1463,7 +1483,7 @@ function extractCrmAppointmentId(gEvent: any): string | null {
 }
 
 function parseGoogleEventToCrmFields(gEvent: any): {
-  title: string | null;
+  title: string;
   date: string;
   time: string | null;
   endTime: string | null;
@@ -1473,7 +1493,9 @@ function parseGoogleEventToCrmFields(gEvent: any): {
   meetingUrl: string | null;
   meetingStatus: "none" | "ready";
 } {
-  const title = gEvent.summary || null;
+  // Google allows untitled events; both inserts and updates require a CRM title.
+  const title = typeof gEvent.summary === "string" && gEvent.summary.trim()
+    ? gEvent.summary : "Evento Google";
   const meetUrl = extractMeetUrl(gEvent);
   // Il link fisso torna dalla descrizione: prima un appuntamento spostato su
   // Google rientrava nel CRM senza link, e i promemoria partivano senza.

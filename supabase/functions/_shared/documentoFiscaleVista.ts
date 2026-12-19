@@ -384,7 +384,8 @@ export function cssFoglio(t: TemaFattura, scalaLogo: unknown = 100, allineamento
 .fd-voci td { padding: 1.9mm 2mm; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
 .fd-voci tr { break-inside: avoid; page-break-inside: avoid; }
 .fd-voci .fd-n { width: 7mm; color: #94a3b8; }
-.fd-voci .fd-descrizione { overflow-wrap: anywhere; }
+/* pre-line: l'a capo scritto nel campo «Descrizione» dell'editor (nome prodotto, poi le frasi) resta un a capo nel documento. */
+.fd-voci .fd-descrizione { overflow-wrap: anywhere; white-space: pre-line; }
 .fd-foglio .fd-d { text-align: right; white-space: nowrap; }
 .fd-foglio .fd-c { text-align: center; white-space: nowrap; }
 .fd-voci td.fd-importo { font-weight: 600; color: #0f172a; }

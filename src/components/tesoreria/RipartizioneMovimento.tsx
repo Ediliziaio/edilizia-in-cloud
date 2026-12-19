@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { combinazioneEsatta, fmtEur, leggiImporto } from "@/lib/finance/reconciliationAnalysis";
+import { coincideImporto, combinazioneEsatta, fmtEur, leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CandidatoRipartizione {
@@ -40,6 +40,7 @@ export function RipartizioneMovimento({
   resto,
   candidati,
   inCorso,
+  bloccato = false,
   etichettaDocumenti,
   onConferma,
   onSearch,
@@ -50,6 +51,7 @@ export function RipartizioneMovimento({
   resto: number;
   candidati: CandidatoRipartizione[];
   inCorso: boolean;
+  bloccato?: boolean;
   etichettaDocumenti: string;
   onConferma: (righe: RigaRipartizione[], nota: string) => void;
   onSearch?: (value: string) => void;
@@ -86,10 +88,9 @@ export function RipartizioneMovimento({
   const visibili = useMemo(() => {
     const q = onSearch ? "" : cerca.trim().toLowerCase();
     if (!q) return candidati;
-    const importo = leggiImporto(q);
     return candidati.filter((c) =>
       c.titolo.toLowerCase().includes(q) || (c.sottotitolo ?? "").toLowerCase().includes(q)
-      || (importo !== null && Math.abs(c.residuo - importo) < 0.005));
+      || coincideImporto(q, c.residuo));
   }, [candidati, cerca, onSearch]);
   const elenco = [...scelti.filter(k => !visibili.some(c => c.key === k)).map(k => perChiave.get(k)!).filter(Boolean), ...visibili];
 
@@ -111,7 +112,7 @@ export function RipartizioneMovimento({
   };
 
   const conferma = () => {
-    if (!valido) return;
+    if (!valido || inCorso || bloccato) return;
     onConferma(righe.map((r) => ({ tipo: r.candidato.tipo, id: r.candidato.id, importo: r.valore! })), nota.trim());
   };
 
@@ -200,7 +201,7 @@ export function RipartizioneMovimento({
                   ? tr("Abbinati {somma} · restano {avanza} da abbinare dopo", { somma: fmtEur(somma), avanza: fmtEur(avanza) })
                   : tr("Abbinati {somma} · movimento coperto", { somma: fmtEur(somma) })}
         </p>
-        <Button size="sm" onClick={conferma} disabled={!valido || inCorso}>
+        <Button size="sm" onClick={conferma} disabled={!valido || inCorso || bloccato}>
           {inCorso && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {tr("Conferma")}
         </Button>

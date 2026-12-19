@@ -23,4 +23,10 @@ describe("che documento è arrivato al bot", () => {
     // «fattura» dentro «fatturato» non deve scattare da sola: parola intera.
     expect(tipoDocumento("il fatturato di settembre", null)).toBe("altro");
   });
+  it("riconosce il rapportino di cantiere anche con una riga DDT compilata (10/12/2026)", () => {
+    expect(tipoDocumento(
+      "Rapportino giornaliero di cantiere\nDESCRIZIONE LAVORI\nMacchine operatrici / Autocarri\nDipendenti ore lavorate\nFornitore Materiale DDT N.",
+      null,
+    )).toBe("rapportino");
+  });
 });

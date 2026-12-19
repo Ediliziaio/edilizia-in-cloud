@@ -4,7 +4,7 @@ import { leggiByte } from "@/lib/files/leggiByte";
 import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { caricaPdfJsBrowser } from "@/lib/pdfjsBrowser";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from "pdfjs-dist";
 
 type Anteprima = { file: File; url: string | null; tipo: "pdf" | "foto" | "tabella" | "non_disponibile" };
@@ -24,9 +24,8 @@ function PdfLocaleOda({ file }: { file: File }) {
     let caricamento: PDFDocumentLoadingTask | null = null;
     void (async () => {
       try {
-        const pdfjs = await import("pdfjs-dist");
+        const pdfjs = await caricaPdfJsBrowser();
         if (annullato) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
         const data = new Uint8Array(await leggiByte(file));
         if (annullato) return;
         const opzioni = { data, isEvalSupported: false, enableXfa: false, useWorkerFetch: false,

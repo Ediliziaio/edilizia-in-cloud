@@ -36,7 +36,7 @@ export function useMarginalitaCommesse(
     enabled: enabled && !!companyId,
     queryFn: async ({ signal }): Promise<MarginalitaCommesseResult> => {
       const [{ data, error }, pesoLetto] = await Promise.all([
-        cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }),
+        cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }, signal),
         supabase.from("company_fasi_settings").select("peso_media").eq("company_id", companyId!).abortSignal(signal).maybeSingle(),
       ]);
       signal.throwIfAborted();
@@ -61,10 +61,17 @@ export function useMarginalitaCommesse(
       // 200 cantieri su Demo2 superavano gli 8 secondi anche nella prima pagina.
       for (let i = 0; i < ids.length; i += 50) {
         const chunk = ids.slice(i, i + 50);
+        // Prima del rilascio SQL il campo è assente. Un null esplicito, invece,
+        // va rispettato senza tentare una seconda lettura dei costi.
+        const mancanti: string[] = [];
+        for (const r of righe.slice(i, i + 50)) {
+          if (r.costo_manodopera === undefined) mancanti.push(r.id);
+          else labById.set(r.id, { costo: Number(r.costo_manodopera ?? 0), ore: 0 });
+        }
         const [costi, ore, fasi] = await Promise.all([
-          leggiEconomiaCommesse<{ id: string; costo_manodopera: number | string | null }>(chunk, {
+          mancanti.length ? leggiEconomiaCommesse<{ id: string; costo_manodopera: number | string | null }>(mancanti, {
             companyId: companyId!, colonne: "id,costo_manodopera", signal,
-          }),
+          }) : [],
           allPaymentRows<{ id: string; order_id: string; hours_worked: number | string | null }>((from, to) =>
             db.from("order_employees").select("id,order_id,hours_worked").in("order_id", chunk).order("id").abortSignal(signal).range(from, to)),
           peso === "uguale"

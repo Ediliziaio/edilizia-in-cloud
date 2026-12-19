@@ -4,12 +4,16 @@
  * audio», «Inserisci nel rapportino») dentro un riquadro a parte.
  *
  * Mentre registra il bottone pulsa con la voce (livello del microfono), il tempo scorre e a 3 minuti si ferma da
- * solo. Sotto i 3 secondi non parte niente: «parla un po' di più». Senza rete lo dice subito, prima di registrare.
+ * solo. Sotto i 3 secondi non parte niente. L’originale è conservato prima della trascrizione;
+ * al riavvio o dopo un errore il recupero è esplicito, senza chiamate AI automatiche.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createStore, del, get, set } from "idb-keyval";
 import { Loader2, Mic, Square, Sparkles, WifiOff } from "lucide-react";
 import { useRapportinoVocale, type RapportinoVocaleDraft } from "@/hooks/campo/useRapportinoVocale";
+import { useAuth } from "@/contexts/AuthContext";
+import { VoceEvidenze } from "@/components/campo/VoceEvidenze";
+import { chiaveVoceInAttesa, voceDelContesto, type VoceInAttesa } from "@/lib/campo/voceInAttesa";
 import { useNetworkStatus } from "@/hooks/campo/useNetworkStatus";
 import { CAMPO_AUDIO_MAX_SECONDI, CAMPO_AUDIO_MIN_SECONDI } from "@/lib/campo/dettaTesto";
 import { cn } from "@/lib/utils";
@@ -19,7 +23,6 @@ type Stato = "pronto" | "permesso" | "registra" | "compila";
 
 /** Senza rete la registrazione resta sul telefono e si compila appena torna il segnale (24/11/2026). */
 const archivioVoce = () => createStore("campo-voce-in-attesa", "registrazioni");
-interface VoceInAttesa { blob: Blob; durata: number; tipo: string }
 
 function formatoAudio(): string {
   if (typeof MediaRecorder === "undefined") return "";
@@ -31,17 +34,27 @@ function formatoAudio(): string {
 
 const tempo = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, suggerimento }: {
+interface Props {
   orderId: string;
   workDay: string;
   disabilitato?: boolean;
   onCompilato: (draft: RapportinoVocaleDraft) => void;
   /** Cosa conviene dire, secondo il rapportino di questa azienda (chi c'era, ore, materiali…). */
   suggerimento?: string;
-}) {
+}
+
+/** Remount del registratore al cambio proprietario/azienda/cantiere/giorno: nessun audio o risultato tardivo passa al contesto nuovo. */
+export function RegistraGiornata(props: Props) {
+  const { user, effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id ?? "", userId = user?.id ?? "";
+  return <RegistratoreGiornata key={chiaveVoceInAttesa({ companyId, userId, orderId: props.orderId, workDay: props.workDay })}
+    {...props} companyId={companyId} userId={userId} />;
+}
+
+function RegistratoreGiornata({ orderId, workDay, companyId, userId, disabilitato, onCompilato, suggerimento }: Props & { companyId: string; userId: string }) {
   const t = useT();
   const online = useNetworkStatus();
-  const { processAudio, error } = useRapportinoVocale();
+  const { processAudio, error, draft } = useRapportinoVocale({ orderId, workDay });
   const [stato, setStato] = useState<Stato>("pronto");
   const [secondi, setSecondi] = useState(0);
   const [livello, setLivello] = useState(0);
@@ -54,7 +67,12 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
   const anima = useRef<number | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
   const annullato = useRef(false);
-  const chiave = `${orderId}:${workDay}`;
+  const contesto = useMemo(() => ({ companyId, userId, orderId, workDay }), [companyId, userId, orderId, workDay]);
+  const chiave = chiaveVoceInAttesa(contesto);
+  const sessioneValida = !!companyId && !!userId;
+  const [archivioPronto, setArchivioPronto] = useState(false);
+  const [erroreArchivio, setErroreArchivio] = useState(false);
+  const [letturaArchivio, setLetturaArchivio] = useState(0);
   const [inAttesa, setInAttesa] = useState<VoceInAttesa | null>(null);
 
   const spegni = useCallback(() => {
@@ -68,23 +86,39 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
     setLivello(0);
   }, []);
 
-  useEffect(() => () => {
-    annullato.current = true;
-    const r = rec.current;
-    if (r && r.state !== "inactive") { r.ondataavailable = null; r.onstop = null; try { r.stop(); } catch { /* si ferma comunque */ } }
-    spegni();
+  useEffect(() => {
+    annullato.current = false;
+    return () => {
+      annullato.current = true;
+      const r = rec.current;
+      if (r && r.state !== "inactive") { r.ondataavailable = null; r.onstop = null; try { r.stop(); } catch { /* si ferma comunque */ } }
+      spegni();
+    };
   }, [spegni]);
 
-  // Una registrazione fatta senza rete, ritrovata riaprendo il rapportino.
+  // L'originale può essere stato salvato online prima di un upload/parse fallito.
   useEffect(() => {
     let vivo = true;
-    void get<VoceInAttesa>(chiave, archivioVoce()).then(v => { if (vivo && v?.blob) setInAttesa(v); }).catch((): undefined => undefined);
+    if (sessioneValida) void get<VoceInAttesa>(chiave, archivioVoce()).then(v => {
+      if (!vivo) return;
+      if (voceDelContesto(v, contesto)) setInAttesa(v);
+      setArchivioPronto(true);
+    }).catch(() => { if (vivo) setErroreArchivio(true); });
     return () => { vivo = false; };
-  }, [chiave]);
+  }, [chiave, contesto, sessioneValida, letturaArchivio]);
 
   const compila = useCallback(async (v: VoceInAttesa) => {
+    if (!online || disabilitato || !sessioneValida || !voceDelContesto(v, contesto) || annullato.current) return;
     setStato("compila");
-    const draft = await processAudio(v.blob, Math.min(v.durata, CAMPO_AUDIO_MAX_SECONDI), v.tipo, orderId, workDay);
+    const durevole = v.operationId ? v : { ...v, operationId: crypto.randomUUID() };
+    // An operation ID in memory is not proof that its blob was saved. Every
+    // explicit resume must establish durability again before any paid parse.
+    setInAttesa(durevole);
+    try { await set(chiave, durevole, archivioVoce()); }
+    catch { setStato("pronto"); setAvviso(t("Non riesco a salvare l’identità della registrazione: nessun consumo avviato.")); return; }
+    if (annullato.current) return;
+    setAvviso(null);
+    const draft = await processAudio(durevole.blob, Math.min(v.durata, CAMPO_AUDIO_MAX_SECONDI), durevole.tipo, orderId, workDay, durevole.operationId);
     if (annullato.current) return;
     setStato("pronto");
     if (draft) {
@@ -92,14 +126,9 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
       void del(chiave, archivioVoce()).catch((): undefined => undefined);
       onCompilato(draft);
     }
-  }, [processAudio, orderId, workDay, chiave, onCompilato]);
+  }, [processAudio, orderId, workDay, chiave, onCompilato, online, disabilitato, sessioneValida, contesto, t]);
 
-  // Torna la rete: la registrazione in attesa si compila da sola.
-  useEffect(() => {
-    if (!inAttesa || !online || stato !== "pronto") return;
-    const id = window.setTimeout((): void => { void compila(inAttesa); }, 0);
-    return () => window.clearTimeout(id);
-  }, [inAttesa, online, stato, compila]);
+  // Riprendere o tornare online non avvia AI/invii: la trascrizione salvata si riprende su comando.
 
   const ferma = useCallback(() => {
     const r = rec.current;
@@ -108,6 +137,7 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
 
   const avvia = async () => {
     setAvviso(null);
+    if (!sessioneValida || !archivioPronto || inAttesa || disabilitato) return;
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setAvviso(t("Questo telefono non registra l'audio dal browser. Scrivi la giornata.")); return;
     }
@@ -128,15 +158,14 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
         const blob = new Blob(pezzi.current, { type: tipo });
         if (annullato.current) return;
         if (durata < CAMPO_AUDIO_MIN_SECONDI) { setStato("pronto"); setAvviso(t("Troppo corto: racconta la giornata per qualche secondo in più.")); return; }
-        const voce: VoceInAttesa = { blob, durata, tipo: tipo.split(";")[0] };
-        if (!navigator.onLine) {
-          // Senza rete: si tiene sul telefono, si compila al ritorno del segnale.
-          setStato("pronto");
-          setInAttesa(voce);
-          try { await set(chiave, voce, archivioVoce()); } catch { /* resta in memoria finché la pagina è aperta */ }
-          return;
-        }
-        await compila(voce);
+        const voce: VoceInAttesa = { ...contesto, versione: 2, operationId: crypto.randomUUID(), blob, durata: Math.min(durata, CAMPO_AUDIO_MAX_SECONDI), tipo: tipo.split(";")[0] };
+        // Persisti anche online: se upload o parsing falliscono, l'originale non scompare.
+        setInAttesa(voce);
+        try { await set(chiave, voce, archivioVoce()); }
+        catch { setStato("pronto"); setAvviso(t("Non riesco a salvare l’audio sul telefono. Resta disponibile finché questa pagina è aperta.")); return; }
+        if (annullato.current) return;
+        setStato("pronto");
+        if (navigator.onLine) await compila(voce);
       };
       // Il livello della voce muove il bottone: si vede che sta ascoltando.
       try {
@@ -187,7 +216,7 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
         </>}
         {compilando && <span aria-hidden="true" className="absolute inset-0 rounded-full border-4 border-primary/30 border-t-primary motion-safe:animate-spin" />}
         <button type="button" onClick={registra ? ferma : () => void avvia()}
-          disabled={disabilitato || compilando || stato === "permesso"}
+          disabled={disabilitato || !sessioneValida || !archivioPronto || !!inAttesa || compilando || stato === "permesso"}
           aria-label={registra ? t("Ferma e compila il rapportino") : t("Racconta la giornata a voce")}
           className={cn("relative flex size-20 items-center justify-center rounded-full text-white shadow-lg transition-colors disabled:opacity-60",
             registra ? "bg-red-600" : "bg-primary motion-safe:hover:scale-105")}>
@@ -207,12 +236,23 @@ export function RegistraGiornata({ orderId, workDay, disabilitato, onCompilato, 
           : compilando ? t("Ci vuole qualche secondo.")
           : suggerimento ?? t("Tocca e parla: cosa avete fatto, chi c'era, quante ore, i materiali. Compilo io.")}
       </p>
+      {erroreArchivio && <div role="alert" className="w-full rounded-xl border border-destructive/20 p-3 text-sm text-destructive">
+        <p>{t("Non riesco a controllare le registrazioni salvate. Riprova prima di registrare, per non sovrascrivere un audio da recuperare.")}</p>
+        <button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setArchivioPronto(false); setErroreArchivio(false); setLetturaArchivio(n => n + 1); }}>{t("Riprova accesso all’archivio")}</button>
+      </div>}
       {inAttesa && !compilando ? (
-        <p role="status" className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
-          <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
-          {online ? t("Registrazione pronta: la compilo adesso.") : t("Registrazione salvata sul telefono: la compilo appena torna la rete.")}
-        </p>
-      ) : !online && !registra && <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-700"><WifiOff className="size-3.5" aria-hidden="true" />{t("Senza rete puoi registrare lo stesso: compilo appena torna internet.")}</p>}
+        <div className="w-full max-w-sm rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-left dark:border-amber-800 dark:bg-amber-950/25">
+          <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+            <Mic className="size-4 shrink-0" aria-hidden="true" />
+            {t("Registrazione da trascrivere")} <span className="ml-auto tabular-nums">{tempo(inAttesa.durata)}</span>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{online ? t("Tocca Riprendi per preparare la proposta. Tornare online non avvia la trascrizione da solo.") : t("L’audio resta sul telefono. Torna online e riprendi quando vuoi.")}</p>
+          <button type="button" disabled={!online || disabilitato} onClick={() => void compila(inAttesa)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+            <Sparkles className="size-4" aria-hidden="true" />{t("Riprendi trascrizione")}
+          </button>
+        </div>
+      ) : !online && !registra && <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-700"><WifiOff className="size-3.5" aria-hidden="true" />{t("Senza rete puoi registrare lo stesso: riprendi la trascrizione quando torni online.")}</p>}
+      {draft && <VoceEvidenze dati={draft.dati_estratti} statoAvviso={draft.safety_alert_status} />}
       {(avviso || (error && !registra && !compilando)) && <p role="alert" className="rounded-xl bg-destructive/5 px-3 py-2 text-[13px] text-destructive">{avviso ?? t(error!)}</p>}
     </section>
   );

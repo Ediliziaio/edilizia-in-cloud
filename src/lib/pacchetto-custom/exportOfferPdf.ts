@@ -43,9 +43,9 @@ export interface OfferPdfInput {
 
 const BRAND = {
   name: "EdiliziaInCloud",
-  legalName: "Domus Group S.r.l.",
-  taxId: "P.IVA 13132010961",
-  address: "Via Aurelio Saffi 29 — 20123 Milano",
+  legalName: "Andriciuc Florin Ovidiu",
+  taxId: "P.IVA 02010390439",
+  address: "Via 1° Maggio 7F — 20097 San Donato Milanese (MI)",
   email: "info@ediliziaincloud.com",
   phone: "+39 350 178 0908",
   navy: "#1E3A5F",

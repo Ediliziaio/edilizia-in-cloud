@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cantiereFuoriSquadraUnico, propostaFuoriSquadra } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/cantiereFuoriSquadra";
 
 const ROSSI = { id: "3dcf1bef-7605-8802-9e25-8609a6a01d40", order_code: "ORD-2026-001", description: "Bagno", client_name: "Costruzioni Rossi Srl",
-  indirizzo_lavori: "Via Manzoni 8, Roma", status: "in_corso", work_start_date: null, work_end_date: null, updated_at: "2026-12-01" };
+  indirizzo_lavori: "Via Manzoni 8, Roma", status: "in_corso", work_start_date: null as string | null, work_end_date: null as string | null, updated_at: "2026-12-01" };
 
 function ctx(permesso: string, ordini: unknown[]) {
   const catena = (data: unknown[]) => {
@@ -16,7 +16,7 @@ function ctx(permesso: string, ordini: unknown[]) {
   return {
     kind: "operaio", user_id: "u1", company_id: "c1",
     supabase: {
-      rpc: async (nome: string) => nome === "campo_puo_autoassegnarsi" ? { data: permesso, error: null } : { data: [], error: null },
+      rpc: async (nome: string) => nome === "campo_puo_autoassegnarsi" ? { data: permesso, error: null as unknown } : { data: [] as unknown[], error: null as unknown },
       from: (t: string) => catena(t === "orders" ? ordini : []),
     },
   } as never;

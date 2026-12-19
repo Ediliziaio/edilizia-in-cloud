@@ -12,8 +12,8 @@ function db(opz: { attivi: string[]; chiavi: string[] }) {
         eq: (c: string, v: string) => { filtri[c] = v; return q; },
         like: (_c: string, v: string) => { prefisso = v.replace(/%$/, ""); return q; },
         maybeSingle: async () => {
-          if (t === "company_feature_overrides") return { data: opz.attivi.includes(filtri.feature_key) ? { access_level: "enabled", is_enabled: true, expires_at: null } : { access_level: "disabled", is_enabled: false, expires_at: null }, error: null };
-          if (t === "modelli_libreria_azienda") return { data: opz.chiavi.includes(filtri.chiave) ? { chiave: filtri.chiave } : null, error: null };
+          if (t === "company_feature_overrides") return { data: opz.attivi.includes(filtri.feature_key) ? { access_level: "enabled", is_enabled: true, expires_at: null as string | null } : { access_level: "disabled", is_enabled: false, expires_at: null as string | null }, error: null as unknown };
+          if (t === "modelli_libreria_azienda") return { data: opz.chiavi.includes(filtri.chiave) ? { chiave: filtri.chiave } : null, error: null as unknown };
           return { data: null, error: null };
         },
         then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: opz.chiavi.filter((k) => k.startsWith(prefisso)).map((chiave) => ({ chiave })), error: null }).then(ok),
@@ -22,7 +22,7 @@ function db(opz: { attivi: string[]; chiavi: string[] }) {
     },
   };
 }
-beforeEach(() => vi.stubGlobal("Deno", { env: { get: () => undefined } }));
+beforeEach(() => { vi.stubGlobal("Deno", { env: { get: (): string | undefined => undefined } }); });
 
 describe("scelta del documento", () => {
   it("«computo» detto esplicitamente vince sempre", async () => {

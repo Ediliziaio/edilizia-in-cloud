@@ -5,6 +5,15 @@ export class WhatsAppOperationError extends Error {
   constructor(public code: string) { super(code); }
 }
 export interface WhatsAppOperation { id: string; owner: string; replay?: Record<string, unknown> }
+export interface WhatsAppToolOrigin {
+  source_message_id: string;
+  actor_id: string | null;
+  confirmation_id?: string;
+  /** Logical intention identity; operation.id remains the effect reservation. */
+  batch_id?: string;
+  batch_action_id?: string;
+  batch_revision?: number;
+}
 
 export async function claimWhatsAppOperation(db: SupabaseClient, company: string, kind: "send" | "tool", key: string,
   fingerprint: unknown, context: Record<string, unknown>): Promise<WhatsAppOperation> {
@@ -27,11 +36,15 @@ export async function finishWhatsAppOperation(db: SupabaseClient, operation: Wha
 }
 
 export async function runWhatsAppTool<T>(db: SupabaseClient, company: string, key: string, name: string,
-  args: unknown, execute: () => Promise<T>): Promise<T> {
-  const operation = await claimWhatsAppOperation(db, company, "tool", key, [name, args], { tool_name: name });
+  args: unknown, execute: (operationId: string) => Promise<T>, origin?: WhatsAppToolOrigin): Promise<T> {
+  const operation = await claimWhatsAppOperation(db, company, "tool", key, [name, args], {
+    tool_name: name, ...(origin ? { ...origin, source_channel: "whatsapp_meta", schema_version: 1 } : {}),
+  });
   if (operation.replay) return operation.replay as T;
   try {
-    const result = await execute();
+    // The durable reservation owns this identity; a fresh lease UUID or model
+    // tool-call index cannot identify an effect across retries.
+    const result = await execute(operation.id);
     await finishWhatsAppOperation(db, operation, "completed", result);
     return result;
   } catch (error) {

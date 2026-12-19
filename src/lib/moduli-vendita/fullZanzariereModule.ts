@@ -17,7 +17,7 @@ export function completeZanzariereTemplate(seed: Partial<SrTemplatePdfRow>, base
   const enabled = new Set(["chi_siamo", "proposta", "come_funziona", "macro_dedicate", "linee_dedicate", "render", "articoli_dedicati", "allegato_tecnico", "investimento", "percorso", "protezione", "controlli", "documenti", "diario", "garanzie", "gallery_lavori", "recensioni", "faq", "cta", "condizioni"]);
   const template: Partial<SrTemplatePdfRow> = {
     ...seed,
-    pdf_cover_hero: "Apri la casa.\nScegli la tua protezione.",
+    pdf_cover_hero: "Zanzariere per finestre\ne portefinestre",
     pdf_cover_subhero: "Zanzariere su misura per vivere aperture e passaggi con più tranquillità.",
     pdf_cover_eyebrow: "ZANZARIERE · PROPOSTA SU MISURA",
     pdf_cover_image_url: cover, pdf_cover_text_vertical: "bottom", pdf_cover_overlay_opacity: 75,
@@ -59,13 +59,13 @@ export function completeZanzariereTemplate(seed: Partial<SrTemplatePdfRow>, base
     pdf_cta_finale_passi: ["Controlla i vani e i sistemi proposti", "Conferma rete, finitura e accessori", "Concordiamo rilievo definitivo e installazione"],
     pdf_pagine_articolo_dedicate: true, recensioni_attivo: true,
     render_disclaimer: "Immagini illustrative, anche generate con AI. Non rappresentano necessariamente il prodotto fornito o un lavoro eseguito. Fanno fede misure, modello e specifiche confermati nell'offerta.",
-    pdf_pages_order: SR_PDF_PAGES_META.map(p => ({ id: p.id, visible: p.obbligatoria || enabled.has(p.id) })),
+    pdf_pages_order: SR_PDF_PAGES_META.map(p => ({ id: p.id, visible: p.obbligatoria || (p.diSerie !== false && enabled.has(p.id)) })),
     pdf_blocchi: {
       ...seed.pdf_blocchi, modulo_edizione: 2, modulo_intervento: "zanzariere", copertina_layout: "editoriale-v1",
       modulo_foto: [{ url: cover, nome: "Zanzariera plissettata · scena illustrativa" }],
       testata_domande: { occhiello: "PRIMA DELLA SCELTA", titolo: "Le risposte\nsulle zanzariere.", intro: "Apertura, passaggio e manutenzione: cosa chiarire prima dell'ordine." },
       testata_garanzie: { occhiello: "PRODOTTO E ASSISTENZA", titolo: "Specifiche chiare.\nUso consapevole.", intro: "Riferimenti e verifiche sui prodotti effettivamente forniti." },
-      comeFunziona: block("Una zanzariera, *quattro scelte*.", "Il sistema adatto nasce dall'incontro tra vano, abitudini d'uso e caratteristiche documentate del prodotto.", [
+      comeFunziona: block("Una zanzariera, *quattro scelte*.", "Una porta usata più volte al giorno richiede un passaggio comodo. Per una finestra contano soprattutto lo spazio tra infisso e oscurante e la facilità di apertura della rete.", [
         ["Apertura", "Verticale o laterale, plissettata, a battente o fissa: considera lo spazio e quanto spesso attraversi il vano."],
         ["Rete", "Materiale, trama ed eventuali caratteristiche aggiuntive vanno identificati nella scheda del modello."],
         ["Guide e comando", "Ingombri, altezza della guida e punto di presa devono essere compatibili con il passaggio e con chi usa il sistema."],

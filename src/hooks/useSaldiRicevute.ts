@@ -26,12 +26,12 @@ export function useSaldiRicevute(companyId: string | null | undefined, anno: str
     queryKey: ["fatture-ricevute-pagamento", "saldi", companyId, anno],
     enabled: !!companyId,
     staleTime: 30_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const righe = await tutteLePagine<SaldoRicevuta>((from, to) => supabase
         .rpc("fatture_ricevute_saldi" as never, {
           p_company_id: companyId!, p_anno: anno === "all" ? null : Number(anno),
         } as never)
-        .order("id").range(from, to) as unknown as PromiseLike<{ data: SaldoRicevuta[] | null; error: unknown }>);
+        .order("id").range(from, to).abortSignal(signal) as unknown as PromiseLike<{ data: SaldoRicevuta[] | null; error: unknown }>);
       return new Map(righe.map(saldo => [saldo.id, saldo]));
     },
   });

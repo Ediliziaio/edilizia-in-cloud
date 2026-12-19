@@ -2,13 +2,14 @@ import { describe, it, expect } from "vitest";
 import {
   normalizzaModelloPdf,
   modelloPdfStandard,
+  NOMI_MODELLI_PDF,
   TIPI_MODELLI_PDF,
 } from "@/lib/modelliPdf/catalogo";
 import { creaPdfOperativo } from "@/lib/documentiOperativi/pdf";
 import { documentoEsempio } from "@/lib/modelliPdf/anteprima";
 const azienda = { id: "a", name: "Azienda prova" };
 describe("Modelli PDF operativi", () => {
-  it("offre uno standard indipendente per i sette tipi", () => {
+  it("offre uno standard indipendente per ogni tipo, rendiconti compresi", () => {
     for (const tipo of TIPI_MODELLI_PDF) {
       expect(normalizzaModelloPdf(tipo, null)).toEqual(
         modelloPdfStandard(tipo),
@@ -20,6 +21,21 @@ describe("Modelli PDF operativi", () => {
     const uno = modelloPdfStandard("materiali");
     uno.titolo = "Altro";
     expect(modelloPdfStandard("materiali").titolo).toBe("");
+  });
+  it("i tre rendiconti hanno un tipo e un nome propri (lotto 2, 08/12/2026)", () => {
+    for (const tipo of ["rendiconto_giorno", "rendiconto_periodo", "rendiconto_appalto"] as const) {
+      expect(TIPI_MODELLI_PDF).toContain(tipo);
+      expect(NOMI_MODELLI_PDF[tipo]).toMatch(/Rendiconto/);
+      // Nessuno dei tre si chiama più «Lavori in economia»: era la lacuna M3.
+      expect(NOMI_MODELLI_PDF[tipo]).not.toBe(NOMI_MODELLI_PDF.economia);
+    }
+  });
+  it("il raggruppamento del periodo parte da «per giorno» e rifiuta valori inventati", () => {
+    expect(modelloPdfStandard("rendiconto_periodo").raggruppamentoPeriodo).toBe("giorno");
+    expect(normalizzaModelloPdf("rendiconto_periodo", { raggruppamentoPeriodo: "persona" }).raggruppamentoPeriodo).toBe("persona");
+    expect(normalizzaModelloPdf("rendiconto_periodo", { raggruppamentoPeriodo: "voce" }).raggruppamentoPeriodo).toBe("voce");
+    for (const sbagliato of ["cantiere", 3, null, { a: 1 }])
+      expect(normalizzaModelloPdf("rendiconto_periodo", { raggruppamentoPeriodo: sbagliato }).raggruppamentoPeriodo).toBe("giorno");
   });
   it("normalizza dati non validi senza introdurre font o opzioni arbitrarie", () => {
     const r = normalizzaModelloPdf("richiesta", {

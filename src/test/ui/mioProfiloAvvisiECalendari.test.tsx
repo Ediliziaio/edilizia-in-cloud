@@ -13,7 +13,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-const FRASE_COLLEGHI = "Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.";
+const FRASE_COLLEGHI = "Gli impegni occupati non mostrano il titolo. Gli appuntamenti CRM restano visibili.";
 
 const stato = vi.hoisted(() => ({
   telefono: false,
@@ -154,7 +154,7 @@ describe("Il mio profilo: Calendari dice la verità", () => {
     stato.impostazioniGoogle = { sync_mode: "two_way", import_google_events_to_crm: true, event_privacy: "busy_only", create_contacts_from_guests: true, primary_calendar_id: "primary" };
   });
 
-  it("chi aveva acceso «Occupato» non vede più una protezione che non c'è: la scheda dice cosa vedono i colleghi", async () => {
+  it("con la protezione attiva la scheda spiega quali titoli sono nascosti", async () => {
     apri("/azienda/impostazioni/mio-profilo?tab=calendari");
     expect(await screen.findByText(FRASE_COLLEGHI)).toBeInTheDocument();
     expect(screen.queryByText(/Privacy eventi Google/)).toBeNull();
@@ -171,7 +171,17 @@ describe("Il mio profilo: Calendari dice la verità", () => {
     expect(screen.queryByText(/sync/i)).toBeNull();
   });
 
-  it("salvando le preferenze non si riscrivono le due colonne che nessuno legge", async () => {
+  it("abilita Solo occupato dal profilo e spegne l'importazione completa",async()=>{
+    stato.impostazioniGoogle = {...stato.impostazioniGoogle,event_privacy:"full"};
+    apri("/azienda/impostazioni/mio-profilo?tab=calendari");
+    fireEvent.click(await screen.findByRole("button",{name:"Preferenze del calendario"}));
+    const dialog=within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("switch",{name:/Mostra solo/}));
+    fireEvent.click(dialog.getByRole("button",{name:"Salva"}));
+    await waitFor(()=>expect(stato.scritture.find(s=>s.tabella==="google_calendar_settings")?.valore).toMatchObject({event_privacy:"busy_only",import_google_events_to_crm:false}));
+  });
+
+  it("le preferenze personali rispettano la protezione dei titoli", async () => {
     apri("/azienda/impostazioni/mio-profilo?tab=calendari");
     fireEvent.click(await screen.findByRole("button", { name: "Preferenze del calendario" }));
     const finestra = await screen.findByRole("dialog");
@@ -182,6 +192,7 @@ describe("Il mio profilo: Calendari dice la verità", () => {
     fireEvent.click(within(finestra).getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(stato.scritture.some((s) => s.tabella === "google_calendar_settings")).toBe(true));
     const scritto = stato.scritture.find((s) => s.tabella === "google_calendar_settings")!;
+    expect(scritto.valore.import_google_events_to_crm).toBe(false);
     expect(Object.keys(scritto.valore).sort()).toEqual(["import_google_events_to_crm", "sync_mode"]);
     expect(JSON.stringify(stato.scritture)).not.toMatch(/event_privacy|create_contacts_from_guests/);
   });

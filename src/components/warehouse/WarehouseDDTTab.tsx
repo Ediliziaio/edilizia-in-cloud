@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +13,7 @@ import { BolleInBloccoDialog } from "@/components/ddt/BolleInBloccoDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { FileText, AlertTriangle, RefreshCw, ArrowDownToLine, Truck, Download, Loader2 } from "lucide-react";
 import { format } from "date-fns";
@@ -146,6 +148,26 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
     isRefetching: isRefetchingUscite,
   } = useDocumentiFiscali({ tipo: "ddt", perPage: 100 });
   const uscite = usciteData?.documenti ?? [];
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const entrata = useTabellaAScelta<DDTRow>("magazzino_ddt_entrata", [
+    { chiave: "numero", titolo: t("N° DDT"), valore: (d) => d.numero_ddt, prima: true },
+    { chiave: "stato", titolo: t("Stato"), valore: (d) => d.stato },
+    { chiave: "data", titolo: t("Data"), valore: (d) => d.data_ricezione },
+    { chiave: "oda", titolo: "ODA", valore: (d) => d.purchase_order?.oda_number },
+    { chiave: "magazzino", titolo: t("Magazzino"), valore: (d) => d.warehouse?.name },
+    { chiave: "qta", titolo: t("Qtà"), classe: "text-center" },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, destra: true },
+  ]);
+  type Uscita = (typeof uscite)[number];
+  const uscita = useTabellaAScelta<Uscita>("magazzino_ddt_uscita", [
+    { chiave: "numero", titolo: t("N° DDT"), valore: (d) => d.numero, prima: true },
+    { chiave: "stato", titolo: t("Stato"), valore: (d) => d.stato },
+    { chiave: "data", titolo: t("Data"), valore: (d) => d.data_emissione },
+    { chiave: "destinatario", titolo: t("Destinatario"), valore: (d) => d.cliente_snapshot?.ragione_sociale },
+    { chiave: "commessa", titolo: t("Commessa"), valore: (d) => d.codice_commessa_convenzione },
+    { chiave: "totale", titolo: t("Totale"), destra: true, valore: (d) => Number(d.totale_documento ?? 0) },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, destra: true },
+  ]);
 
   return (
     <Tabs defaultValue="entrata" className="space-y-2">
@@ -207,41 +229,50 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
           </Card>
         ) : (
           <Card>
+            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={entrata.scelta} compatto /></div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("N° DDT")}</TableHead>
-                    <TableHead>{t("Stato")}</TableHead>
-                    <TableHead>{t("Data")}</TableHead>
-                    <TableHead>ODA</TableHead>
-                    <TableHead>{t("Magazzino")}</TableHead>
-                    <TableHead className="text-center">{t("Qtà")}</TableHead>
-                    <TableHead className="text-right">{t("Azioni")}</TableHead>
+                    {entrata.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {ddts.map((d) => {
+                  {entrata.ordina(ddts).map((d) => {
                     const qta = riepilogoQuantitaDDT(d);
                     // Clic sulla riga = la bolla (righe, verifica, collegamenti); l'ordine resta su «Apri ODA».
                     return (
                       <TableRow key={d.id} className={cn(RIGA, "cursor-pointer")}
                         onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) navigate(`/azienda/ddt/${d.id}`); }}>
+                        {entrata.celle({
+                          numero: (
                         <TableCell className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap">
                           <span className="font-medium">{d.numero_ddt}</span>
                           {d.note && (
                             <span className="ml-2 text-xs text-muted-foreground" title={d.note}>{d.note}</span>
                           )}
                         </TableCell>
+                          ),
+                          stato: (
                         <TableCell>
                           <Badge variant={STATO_BADGE[d.stato] ?? "outline"} className={cn(BADGE_STATO, STATO_COLORE[d.stato])}>{d.stato}</Badge>
                         </TableCell>
+                          ),
+                          data: (
                         <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                           {fmtDate(d.data_ricezione)}
                         </TableCell>
+                          ),
+                          oda: (
                         <TableCell className="text-sm">{d.purchase_order?.oda_number ?? "—"}</TableCell>
+                          ),
+                          magazzino: (
                         <TableCell className="text-sm text-muted-foreground">{d.warehouse?.name ?? "—"}</TableCell>
+                          ),
+                          qta: (
                         <TableCell className="text-center">{qta === "0" ? "—" : qta}</TableCell>
+                          ),
+                          azioni: (
                         <TableCell className="text-right">
                           {/* Solo se c'è un ordine: senza, il bottone portava a una pagina vuota. */}
                           {d.purchase_order_id ? <Button
@@ -254,6 +285,8 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
                             {t("Apri ODA")}
                           </Button> : <span className="text-xs text-muted-foreground">—</span>}
                         </TableCell>
+                          ),
+                        })}
                       </TableRow>
                     );
                   })}
@@ -293,37 +326,46 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
           </Card>
         ) : (
           <Card>
+            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={uscita.scelta} compatto /></div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("N° DDT")}</TableHead>
-                    <TableHead>{t("Stato")}</TableHead>
-                    <TableHead>{t("Data")}</TableHead>
-                    <TableHead>{t("Destinatario")}</TableHead>
-                    <TableHead>{t("Commessa")}</TableHead>
-                    <TableHead className="text-right">{t("Totale")}</TableHead>
-                    <TableHead className="text-right">{t("Azioni")}</TableHead>
+                    {uscita.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {uscite.map((d) => (
+                  {uscita.ordina(uscite).map((d) => (
                     <TableRow key={d.id} className={RIGA}>
+                      {uscita.celle({
+                        numero: (
                       <TableCell className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap">
                         <span className="font-medium">{d.numero}</span>
                         {d.note_documento && (
                           <span className="ml-2 text-xs text-muted-foreground" title={d.note_documento}>{d.note_documento}</span>
                         )}
                       </TableCell>
+                        ),
+                        stato: (
                       <TableCell>
                         <Badge variant={STATO_USCITA_BADGE[d.stato] ?? "outline"} className={cn(BADGE_STATO, STATO_COLORE[d.stato])}>{d.stato}</Badge>
                       </TableCell>
+                        ),
+                        data: (
                       <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                         {fmtDate(d.data_emissione)}
                       </TableCell>
+                        ),
+                        destinatario: (
                       <TableCell className="text-sm">{d.cliente_snapshot?.ragione_sociale ?? "—"}</TableCell>
+                        ),
+                        commessa: (
                       <TableCell className="text-sm text-muted-foreground">{d.codice_commessa_convenzione ?? "—"}</TableCell>
+                        ),
+                        totale: (
                       <TableCell className="text-right">{formatCurrency(d.totale_documento)}</TableCell>
+                        ),
+                        azioni: (
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           {/* Niente export su telefono. */}
@@ -356,6 +398,8 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
                           )}
                         </div>
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                   ))}
                 </TableBody>

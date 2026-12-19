@@ -30,3 +30,20 @@ export function leggiCruscotto(data:unknown):CruscottoProgrammazioneDati {
   return parsed;
 }
 export function oreCruscotto(value:number|null|undefined):string {return value==null?'Da definire':`${new Intl.NumberFormat('it-IT',{maximumFractionDigits:2}).format(value)} h`;}
+
+export function differenzaOre(piano:number|null,rilevate:number|null,incompleto=false){
+ if(incompleto||piano==null||rilevate==null)return "Dati incompleti";
+ const delta=Math.round((rilevate-piano)*100)/100;
+ return (delta>0?"+":"")+oreCruscotto(delta);
+}
+
+// Proiezione descrittiva sulle sole giornate con ore confrontabili.
+// Non aggiorna mai presenze, costi, durata del cantiere o dati di pianificazione.
+export function proiezioneOre(giorni:{giorno:string;previste?:number|null;effettive?:number|null}[],oggi:string){
+ const validi=giorni.filter(g=>g.giorno<oggi&&g.previste!=null&&g.previste>0&&g.effettive!=null&&g.effettive>=0);
+ const future=giorni.reduce((tot,g)=>tot+(g.giorno>oggi&&g.effettive==null&&g.previste!=null&&g.previste>0?g.previste:0),0);
+ if(validi.length<3||!future)return null;
+ const piano=validi.reduce((n,g)=>n+g.previste!,0);
+ const ore=validi.reduce((n,g)=>n+g.effettive!,0);
+ return {campione:validi.length,pianificate:future,stima:Math.round(future*ore/piano*100)/100};
+}

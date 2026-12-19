@@ -126,6 +126,21 @@ describe("dal modello dell'azienda al preventivo", () => {
     const senzaSal = pianoDaModello({ righe: [{ nome: "Saldo", percent: 100, tipo: "balance", evento: "fine_lavori", numero: null, preavviso: 7 }] });
     expect(senzaSal.modo).toBe("rate");
   });
+
+  it("importi fissi, rate a misura e «il resto» (18/12/2026): l'importo diventa la sua percentuale del totale", () => {
+    const p = pianoDaModello({ righe: [
+      { nome: "Acconto", percent: 0, base: "importo", importo: 2000, tipo: "deposit", evento: "firma_contratto", numero: null, preavviso: 7 },
+      { nome: "SAL 1", percent: 0, base: "misura", tipo: "deposit", evento: "sal_numero", numero: 1, preavviso: 7 },
+      { nome: "Saldo", percent: 10, tipo: "balance", evento: "fine_lavori", numero: null, preavviso: 7 },
+    ] }, 20000);
+    expect(p.righe.map((r) => [r.percent, r.aMisura ?? false])).toEqual([[10, false], [0, true], [10, false]]);
+    expect(pianoCompleto(p)).toBe(true);
+    const resto = pianoDaModello({ righe: [
+      { nome: "Acconto", percent: 0, base: "importo", importo: 5000, tipo: "deposit", evento: "firma_contratto", numero: null, preavviso: 7 },
+      { nome: "Saldo", percent: 0, base: "resto", tipo: "balance", evento: "collaudo", numero: null, preavviso: 7 },
+    ] }, 20000);
+    expect(resto.righe.map((r) => [r.percent, r.evento])).toEqual([[25, "firma_contratto"], [75, "collaudo"]]);
+  });
 });
 
 describe("cambio di modo", () => {

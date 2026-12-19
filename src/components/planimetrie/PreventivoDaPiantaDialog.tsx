@@ -1,3 +1,5 @@
+import { SimulazioneMargine } from "./SimulazioneMargine";
+import { BudgetOfferta } from "./BudgetOfferta";
 /**
  * «Crea il preventivo» dal prima e dopo: i lavori della pianta diventano righe di un preventivo
  * nuovo in bozza, stanza per stanza. Prima si vedono e si correggono i prezzi (quelli della pianta
@@ -17,16 +19,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { aggiornaDatiPlanimetria } from "@/lib/planimetrie/archivio";
+import { chiaviPlanimetrie } from "@/lib/planimetrie/archivio";
 import type { RiepilogoLavori } from "@/lib/planimetrie/primaEDopo";
-import { itemsPreventivo, righeDaLavori, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
+import { leggiPrezzoEuro, itemsPreventivo, righeDaLavori, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface Props {
   aperto: boolean;
   onChiudi: () => void;
-  lavori: RiepilogoLavori;
+  lavori?: RiepilogoLavori;
+  daVariante?: RigaProposta[];
+  limite?: number | null;
+  parziale?: boolean;
+  mostraMargini?: boolean;
   titolo: string;
   planimetriaId: string;
   /** Il cliente della pianta, se c'è: il preventivo nasce già suo. */
@@ -35,49 +41,83 @@ interface Props {
 
 const euro = (v: number) => v.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 
-export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, titolo, planimetriaId, contactId }: Props) {
+export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante, limite, parziale, mostraMargini, titolo, planimetriaId, contactId }: Props) {
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const iniziali = useMemo(() => righeDaLavori(lavori), [lavori]);
+  const iniziali = useMemo(() => daVariante ?? (lavori ? righeDaLavori(lavori) : []), [lavori, daVariante]);
   const [righe, setRighe] = useState<RigaProposta[]>(iniziali);
   const [iva, setIva] = useState("10");
   const [nome, setNome] = useState(`Lavori — ${titolo}`);
+  const [origine, setOrigine] = useState(iniziali);
+  const [bozza, setBozza] = useState<{id:string; azienda:string; pianta:string}>();
+  const [inputPrezzi, setInputPrezzi] = useState<Record<string,string>>({});
+  const [soloMancanti,filtra]=useState(false);
   const [inCorso, setInCorso] = useState(false);
-  useEffect(() => { if (aperto) { setRighe(iniziali); setNome(`Lavori — ${titolo}`); } }, [aperto, iniziali, titolo]);
+  useEffect(() => {
+    if (!aperto) {
+      setOrigine(iniziali);
+      setInputPrezzi({});
+      filtra(false);
+      setRighe(iniziali);
+      setNome(`Lavori — ${titolo}`);
+    }
+  }, [aperto, iniziali, titolo]);
+  const cambiato = origine !== iniziali && JSON.stringify(origine) !== JSON.stringify(iniziali);
 
   const cambia = (chiave: string, campi: Partial<RigaProposta>) => setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...campi } : r)));
   const imponibile = totaleRighe(righe);
+  const mancanti=righe.filter(r=>!(r.prezzo>0));
+  const incluse=righe.filter(r=>r.inclusa&&r.quantita>0).length;
+  // Mantieni visibile il campo in modifica anche dopo la prima cifra valida.
+  const [inModifica,modifica]=useState<string>();
+  const visibili=soloMancanti?righe.filter(r=>!(r.prezzo>0)||r.chiave===inModifica):righe;
+  const errate = righe.some(r => r.inclusa && (r.prezzo <= 0 || !Number.isFinite(r.prezzo)));
+  const riprendi = bozza && bozza.azienda === effectiveCompany?.id && bozza.pianta === planimetriaId ? bozza : null;
 
   const crea = async () => {
     const companyId = effectiveCompany?.id;
-    if (!companyId || !user?.id) return;
+    if (!companyId || !user?.id || cambiato || errate || inCorso) return;
     const items = itemsPreventivo(righe, Number(iva));
     if (!items.length) { toast.error(tr("Nessuna riga da mettere nel preventivo.")); return; }
     setInCorso(true);
     try {
-      const { data: numero } = await supabase.rpc("generate_quote_number", { p_company_id: companyId });
-      const sb = supabase as unknown as { from: (t: string) => { insert: (r: unknown) => { select: (c: string) => { single: () => Promise<{ data: { id: string } | null; error: unknown }> } } } };
-      const { data: q, error } = await sb.from("quotes").insert({
-        company_id: companyId,
-        quote_number: (numero as string | null) || `OFF-${new Date().getFullYear()}-001`,
-        status: "bozza",
-        title: nome.trim() || `Lavori — ${titolo}`,
-        contact_id: contactId ?? null,
-        created_by: user.id,
-      }).select("id").single();
-      if (error || !q) throw new Error(tr("Il preventivo non si è creato: controlla di poter creare preventivi."));
-      const { error: errRighe } = await supabase.rpc("save_quote_items_atomic", { p_quote_id: q.id, p_company_id: companyId, p_items: items as never });
-      if (errRighe) throw new Error(tr("Le righe non si sono salvate: apri il preventivo e riprova."));
-      // la pianta resta collegata al preventivo (se non lo era già a un altro)
-      await aggiornaDatiPlanimetria(planimetriaId, { quoteId: q.id }).catch((): void => undefined);
-      queryClient.invalidateQueries({ queryKey: ["quotes"] });
-      toast.success(tr("Preventivo creato dalla pianta"), { description: tr("{n} righe, {imponibile} + IVA.", { n: items.length, imponibile: euro(imponibile) }) });
+      let id = riprendi?.id;
+      if (!id) {
+        const { data: numero, error: erroreNumero } = await supabase.rpc("generate_quote_number", { p_company_id: companyId });
+        if (erroreNumero || typeof numero !== "string" || !numero.trim()) throw new Error(tr("Numerazione non disponibile. Riprova."));
+        const sb = supabase as unknown as { from: (t: string) => { insert: (r: unknown) => { select: (c: string) => { single: () => Promise<{ data: { id: string } | null; error: unknown }> } } } };
+        const { data: q, error } = await sb.from("quotes").insert({
+          company_id: companyId,
+          quote_number: numero,
+          status: "bozza",
+          title: nome.trim() || `Lavori — ${titolo}`,
+          contact_id: contactId ?? null,
+          created_by: user.id,
+        }).select("id").single();
+        if (error || !q) throw new Error(tr("Il preventivo non si è creato: controlla di poter creare preventivi."));
+        id = q.id;
+        setBozza({ id, azienda: companyId, pianta: planimetriaId });
+      }
+      const { error: errRighe } = await supabase.rpc("save_quote_items_atomic", { p_quote_id: id, p_company_id: companyId, p_items: items as never });
+      if (errRighe) throw new Error(tr("Salvataggio delle righe non confermato. Riprova sulla stessa bozza."));
+      setBozza(undefined);
+      let collegato = false;
+      try {
+        const risultato = await supabase.from("planimetrie" as never).update({quote_id:id} as never)
+          .eq("company_id",companyId).eq("id",planimetriaId).is("quote_id",null).select("id").maybeSingle();
+        collegato = !risultato.error && !!risultato.data;
+      } catch { collegato = false; }
+      void queryClient.invalidateQueries({ queryKey: ["quotes"] });
+      void queryClient.invalidateQueries({ queryKey: chiaviPlanimetrie.tutte });
+      if (!collegato) toast.warning(tr("Preventivo creato. Collegamento alla pianta non confermato. Verifica eventuali associazioni esistenti."));
+      else toast.success(tr("Preventivo creato dalla pianta"), { description: tr("{n} righe, {imponibile} + IVA.", { n: items.length, imponibile: euro(imponibile) }) });
       onChiudi();
-      navigate(`/azienda/marketing/preventivi/${q.id}`);
+      // «modifica» lo apre nel preventivatore nuovo, mai nel classico.
+      navigate(`/azienda/marketing/preventivi/${id}/modifica`);
     } catch (e) {
-      toast.error(tr("Preventivo non creato"), { description: messaggioErrore(e) });
+      toast.error(tr("Operazione non completata"), { description: messaggioErrore(e) });
     } finally {
       setInCorso(false);
     }
@@ -88,12 +128,12 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, titolo, pla
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{tr("Crea il preventivo dalla pianta")}</DialogTitle>
-          <DialogDescription>{tr("Una riga per ogni lavoro, stanza per stanza. I prezzi sono di mercato: correggili con i tuoi prima di creare il preventivo (poi restano modificabili).")}</DialogDescription>
+          <DialogDescription>{daVariante ? tr("Voci della variante salvata. I prezzi modificati qui valgono solo per questa offerta. Controlla le quantità stimate prima di procedere.") : tr("Una riga per ogni lavoro, stanza per stanza. I prezzi includono le stime di mercato e le tariffe salvate per i pavimenti. Controlla le voci escluse e gli importi prima di procedere.")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
           <div className="space-y-1">
             <Label htmlFor="prev-nome" className="text-xs">{tr("Titolo")}</Label>
-            <Input id="prev-nome" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <Input id="prev-nome" disabled={!!riprendi || inCorso} value={nome} onChange={(e) => setNome(e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label className="text-xs">IVA</Label>
@@ -107,31 +147,50 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, titolo, pla
             </Select>
           </div>
         </div>
+        {cambiato && <p role="alert">{tr("Il progetto è cambiato. Le tue modifiche sono ancora visibili. Riapri il preventivo per caricare le nuove quantità.")}</p>}
+        {riprendi && <p role="status">{tr("Bozza già creata. Riprova a salvare le righe senza creare un altro preventivo.")}</p>}
+        {errate && <p role="alert" className="text-sm text-destructive">{tr("Inserisci un prezzo positivo per ogni voce inclusa o deselezionala.")}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span aria-live="polite">{tr("Voci incluse")} {incluse}/{righe.length} · {tr("Da quotare")} {mancanti.length}</span>
+          <Button size="sm" type="button" variant="outline" aria-pressed={soloMancanti} disabled={inCorso||(!soloMancanti&&!mancanti.length)} onClick={()=>filtra(v=>!v)}>{soloMancanti?tr("Mostra tutte"):tr("Solo senza prezzo")}</Button>
+        </div>
+        {incluse<righe.length && <p className="text-xs text-muted-foreground">{tr("Le voci non selezionate sono escluse dal totale. Inserendo un prezzo positivo la voce viene selezionata.")}</p>}
         <div className="max-h-[50vh] overflow-y-auto rounded-md border">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-muted text-muted-foreground">
               <tr><th className="p-2" /><th className="p-2 text-left">{tr("Lavoro")}</th><th className="p-2 text-right">{tr("Quantità")}</th><th className="p-2 text-right">{tr("Prezzo")}</th><th className="p-2 text-right">{tr("Importo")}</th></tr>
             </thead>
             <tbody>
-              {righe.map((r) => (
+              {visibili.map((r) => (
                 <tr key={r.chiave} className={`border-t ${r.inclusa ? "" : "opacity-50"}`}>
-                  <td className="p-2"><Checkbox checked={r.inclusa} onCheckedChange={(v) => cambia(r.chiave, { inclusa: !!v })} aria-label={tr("Nel preventivo")} /></td>
-                  <td className="p-2"><span className="font-medium">{r.stanza}</span> — {r.nome}</td>
+                  <td className="p-2"><Checkbox disabled={inCorso} checked={r.inclusa} onCheckedChange={(v) => cambia(r.chiave, { inclusa: !!v })} aria-label={tr("Nel preventivo")} /></td>
+                  <td className="p-2"><span className="font-medium">{r.stanza}</span> — {r.nome}{r.stimata && <span className="block text-amber-700">{tr("Quantità stimata")}</span>}</td>
                   <td className="whitespace-nowrap p-2 text-right tabular-nums">{r.quantita.toLocaleString(intlCampo())} {r.unita}</td>
                   <td className="p-2 text-right">
-                    <Input className="ml-auto h-7 w-24 text-right text-xs" inputMode="decimal" key={`${r.chiave}-${r.prezzo}`} defaultValue={r.prezzo ? String(r.prezzo).replace(".", ",") : ""} placeholder="0"
-                      onBlur={(e) => { const v = Number(e.target.value.replace(/\./g, "").replace(",", ".")); if (Number.isFinite(v) && v !== r.prezzo) cambia(r.chiave, { prezzo: v, inclusa: v > 0 || r.inclusa }); }} />
+                    <Input className="ml-auto h-7 w-24 text-right text-xs" inputMode="decimal" aria-label={tr("Prezzo") + " · " + r.nome}
+                      aria-invalid={r.inclusa && r.prezzo <= 0} disabled={inCorso}
+                      onFocus={()=>modifica(r.chiave)} onBlur={()=>modifica(undefined)}
+                      value={inputPrezzi[r.chiave] ?? (r.prezzo ? String(r.prezzo).replace(".", ",") : "")} placeholder={tr("Da definire")}
+                      onChange={(e) => {
+                        const testo=e.target.value;
+                        setInputPrezzi(valori=>({...valori,[r.chiave]:testo}));
+                        const v=leggiPrezzoEuro(testo) ?? 0;
+                        cambia(r.chiave,{prezzo:v,inclusa:r.inclusa || v>0});
+                      }} />
                   </td>
-                  <td className="whitespace-nowrap p-2 text-right tabular-nums">{euro(r.quantita * r.prezzo)}</td>
+                  <td className="whitespace-nowrap p-2 text-right tabular-nums">{r.prezzo>0?euro(r.quantita * r.prezzo):tr("Da quotare")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="text-right text-sm">{tr("Imponibile")} <span className="font-semibold">{euro(imponibile)}</span> · IVA {iva}% {euro(imponibile * Number(iva) / 100)} · <span className="font-semibold">{tr("Totale {valore}", { valore: euro(imponibile * (1 + Number(iva) / 100)) })}</span></p>
+        {daVariante && <p className="text-right text-xs" role="status">{tr("Imponibile iniziale")} {euro(totaleRighe(iniziali))} · {tr("Differenza")} {euro((Math.round(imponibile*100)-Math.round(totaleRighe(iniziali)*100))/100)}</p>}
+        {!!limite && <BudgetOfferta limite={limite} importo={imponibile} incompleto={!!parziale || incluse<righe.length || errate}/>}
+        {aperto && mostraMargini && <SimulazioneMargine righe={righe}/>}
         <DialogFooter>
           <Button variant="outline" onClick={onChiudi} disabled={inCorso}>{tr("Annulla")}</Button>
-          <Button onClick={crea} disabled={inCorso || imponibile <= 0}>{inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{tr("Crea il preventivo")}</Button>
+          <Button onClick={crea} disabled={inCorso || cambiato || errate || imponibile <= 0}>{inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{riprendi ? tr("Riprova salvataggio") : tr("Crea il preventivo")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

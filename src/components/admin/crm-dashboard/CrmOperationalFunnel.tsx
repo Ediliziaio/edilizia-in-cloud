@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
+import { colloDiBottiglia, percentuale } from "@/lib/admin/dashboardCrm";
 import { Send, Loader2, AlertTriangle } from "lucide-react";
 
 const PHASE = {
@@ -21,12 +22,12 @@ const PHASE = {
 
 interface FunnelData {
   contatti: number;
-  inviate: number;
-  aperte: number;
-  risposte: number;
-  opportunita: number;
-  vinti: number;
-  vintiValue: number;
+  /** null = dato non leggibile o mai misurato: non va mostrato come zero. */
+  inviate: number | null;
+  aperte: number | null;
+  risposte: number | null;
+  opportunita: number | null;
+  vinti: number | null;
 }
 
 /**
@@ -35,7 +36,7 @@ interface FunnelData {
  * cubiche (look organico), con un alone soft dietro, il conteggio sopra, la
  * pill % (sul primo stadio) al centro e l'etichetta sotto. Scala col viewBox.
  */
-function FunnelShape({ stages, base }: { stages: { label: string; n: number; color: string }[]; base: number }) {
+function FunnelShape({ stages, base }: { stages: { label: string; n: number | null; color: string }[]; base: number }) {
   const W = 720;
   const H = 118;
   const top = 30;
@@ -46,7 +47,7 @@ function FunnelShape({ stages, base }: { stages: { label: string; n: number; col
   if (n === 0) return null;
   const segW = W / n;
   // Altezza normalizzata: √ comprime i salti grossi; minimo visibile anche a 0.
-  const h = stages.map((s) => Math.max(s.n > 0 ? 0.14 : 0.05, Math.sqrt(s.n / base)));
+  const h = stages.map((s) => Math.max((s.n ?? 0) > 0 ? 0.14 : 0.05, Math.sqrt((s.n ?? 0) / base)));
   const yT = (v: number) => cy - v * maxHalf;
   const yB = (v: number) => cy + v * maxHalf;
   const seg = (i: number, scale = 1) => {
@@ -66,7 +67,6 @@ function FunnelShape({ stages, base }: { stages: { label: string; n: number; col
     <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full min-w-[520px] max-w-3xl" role="img" aria-label="Funnel conversioni outreach">
       {stages.map((s, i) => {
         const cx = i * segW + segW / 2;
-        const pct = Math.round((s.n / base) * 100);
         return (
           <motion.g
             key={s.label}
@@ -77,11 +77,11 @@ function FunnelShape({ stages, base }: { stages: { label: string; n: number; col
             <path d={seg(i, 1.22)} fill={s.color} opacity={0.16} />
             <path d={seg(i)} fill={s.color} opacity={0.92} />
             <text x={cx} y={20} textAnchor="middle" className="fill-foreground" fontSize="14" fontWeight={700}>
-              {s.n.toLocaleString("it-IT")}
+              {s.n == null ? "—" : s.n.toLocaleString("it-IT")}
             </text>
             <rect x={cx - 27} y={cy - 12} width={54} height={24} rx={12} fill="hsl(222 47% 11%)" />
             <text x={cx} y={cy + 4} textAnchor="middle" fill="#fff" fontSize="11" fontWeight={700}>
-              {pct}%
+              {s.n == null ? "n.d." : percentuale(s.n / base)}
             </text>
             <text x={cx} y={H - 8} textAnchor="middle" className="fill-muted-foreground" fontSize="11">
               {s.label}
@@ -100,27 +100,28 @@ export function CrmOperationalFunnel({ companyId }: { companyId: string }) {
     queryFn: async (): Promise<FunnelData> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sb = supabase as any;
-      const cnt = (r: { count: number | null; error: unknown }) => (r.error ? 0 : r.count ?? 0);
-      const [contatti, inviate, aperte, risposte, oppOpen, won] = await Promise.all([
+      const cnt = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count ?? 0);
+      const [contatti, inviate, aperte, risposte, opp, won] = await Promise.all([
         supabase.from("marketing_contacts").select("id", { count: "exact", head: true }).eq("company_id", companyId),
         sb.from("outreach_send_queue").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "sent"),
         sb.from("outreach_send_queue").select("id", { count: "exact", head: true }).eq("company_id", companyId).not("opened_at", "is", null),
         // Senza le risposte automatiche (ferie, conferme di ricezione): non sono risposte ottenute.
         sb.from("outreach_replies").select("id", { count: "exact", head: true }).eq("company_id", companyId).or("intent.is.null,intent.neq.auto_reply"),
-        // Opportunità APERTE come nella pagina Opportunità (status open, non
-        // eliminate). Prima: «tutto tranne vinte», cestino compreso (233 vs 229).
-        supabase.from("marketing_opportunities").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "open").is("deleted_at", null),
-        supabase.from("marketing_opportunities").select("value").eq("company_id", companyId).eq("status", "won").is("deleted_at", null).limit(5000),
+        // Tutte le opportunità non eliminate, non solo le aperte: le vinte ne sono
+        // una parte, e solo così «opportunità → vinte» è una percentuale vera.
+        supabase.from("marketing_opportunities").select("id", { count: "exact", head: true }).eq("company_id", companyId).is("deleted_at", null),
+        supabase.from("marketing_opportunities").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "won").is("deleted_at", null),
       ]);
-      const wonRows = (won.data ?? []) as { value: number | null }[];
+      if (contatti.error) throw contatti.error;
       return {
-        contatti: cnt(contatti),
+        contatti: contatti.count ?? 0,
         inviate: cnt(inviate),
-        aperte: cnt(aperte),
+        // Zero aperture in assoluto su email spedite vuol dire che non le misura
+        // nessuno: prima diventava «collo di bottiglia: passa solo lo 0%».
+        aperte: cnt(aperte) || null,
         risposte: cnt(risposte),
-        opportunita: cnt(oppOpen),
-        vinti: won.error ? 0 : wonRows.length,
-        vintiValue: wonRows.reduce((s, r) => s + (r.value ?? 0), 0),
+        opportunita: cnt(opp),
+        vinti: cnt(won),
       };
     },
   });
@@ -134,21 +135,12 @@ export function CrmOperationalFunnel({ companyId }: { companyId: string }) {
         { key: "inviate", label: "Email inviate", phase: "hsl(217 86% 52%)", n: d.inviate },
         { key: "aperte", label: "Aperte", phase: "hsl(217 78% 42%)", n: d.aperte },
         { key: "risposte", label: "Risposte", phase: "hsl(43 96% 50%)", n: d.risposte },
-        { key: "opportunita", label: "Opportunità aperte", phase: "hsl(160 84% 42%)", n: d.opportunita },
-        { key: "vinti", label: "Vinti", phase: "hsl(160 84% 30%)", n: d.vinti },
+        { key: "opportunita", label: "Opportunità", phase: "hsl(160 84% 42%)", n: d.opportunita },
+        { key: "vinti", label: "Vinte", phase: "hsl(160 84% 30%)", n: d.vinti },
       ]
     : [];
   const base = Math.max(1, stages[0]?.n ?? 1);
-  const constraint = (() => {
-    let worst: { r: number; from: string; to: string } | null = null;
-    for (let i = 1; i < stages.length; i++) {
-      const prev = stages[i - 1].n;
-      if (prev <= 0) continue;
-      const r = stages[i].n / prev;
-      if (worst == null || r < worst.r) worst = { r, from: stages[i - 1].label, to: stages[i].label };
-    }
-    return worst;
-  })();
+  const collo = colloDiBottiglia(stages);
 
   return (
     <Card className="overflow-hidden">
@@ -157,7 +149,7 @@ export function CrmOperationalFunnel({ companyId }: { companyId: string }) {
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          Funnel operativo · outreach → cliente
+          Dal contatto al cliente
           <span className="text-xs font-normal text-muted-foreground">· da sempre, indipendente dal periodo</span>
           <span className="ml-auto hidden items-center gap-3 text-[11px] font-normal text-muted-foreground sm:flex">
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: PHASE.reach }} /> Raggiungere</span>
@@ -170,6 +162,8 @@ export function CrmOperationalFunnel({ companyId }: { companyId: string }) {
           <div className="flex items-center justify-center py-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           </div>
+        ) : q.isError ? (
+          <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Dati del funnel non disponibili. Usa «Aggiorna» in alto.</p>
         ) : (
           <>
             {/* Funnel a segmenti affusolati (SVG): altezza ∝ √(n/base), pill = % sul
@@ -179,14 +173,18 @@ export function CrmOperationalFunnel({ companyId }: { companyId: string }) {
               <FunnelShape stages={stages.map((s) => ({ label: s.label, n: s.n, color: s.phase }))} base={base} />
             </div>
 
-            {constraint && constraint.r < 1 && (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border p-2.5 text-[12px]" style={{ borderColor: "hsl(0 84% 60% / 0.35)" }}>
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden="true" />
+            {collo && (
+              <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/60 p-2.5 text-[12px] dark:border-amber-800/60">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
                 <span>
-                  <strong>Collo di bottiglia:</strong> {constraint.from} → {constraint.to} — passa solo il {Math.round(constraint.r * 100)}%. È qui che perdi di più: agisci su questo step prima di alzare il volume.
+                  <strong>Dove si perde di più:</strong> da «{collo.da}» a «{collo.a}» ({percentuale(collo.quota)}).
                 </span>
-              </div>
+              </p>
             )}
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Percentuali sul totale dei contatti. Le opportunità arrivano anche da sito e campagne, non solo dalle email.
+              {d?.aperte == null && " Le aperture delle email non vengono misurate."}
+            </p>
           </>
         )}
       </CardContent>

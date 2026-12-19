@@ -20,7 +20,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { isNativeProvider, sendViaNativeSender } from "../_shared/outreachMailboxSend.ts";
-import { warmupTargetForDay, buildWarmupPairs, coppieDelGiro, giroDaOraUtc, warmupMessage, warmupReply, type WarmupBox } from "../_shared/outreach-warmup.ts";
+import { warmupTargetForDay, buildWarmupPairs, coppieDelGiro, giroDaOraUtc, warmupMessage, warmupReply, attesaPerScrivere, ordineRisposte, type WarmupBox } from "../_shared/outreach-warmup.ts";
+import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 import { engageMailbox } from "../_shared/outreachWarmupEngage.ts";
 import { logRun } from "../_shared/outreachAlert.ts";
 import { selectReplyIndexes } from "../_shared/outreach-warmup-engage.ts";
@@ -29,9 +30,21 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const CRON_SECRET = Deno.env.get("PROACTIVE_CRON_SECRET") || "";
 const PLATFORM_COMPANY = "00000000-0000-0000-0000-000000000001";
+/**
+ * Tetto di durata del giro. Il lavoro gira sotto waitUntil (risposta rapida a
+ * pg_net), ma oltre i 150 secondi il runtime lo ritira comunque: si chiude prima,
+ * così il giro arriva sempre al registro. Le email non partite restano al giro dopo.
+ */
+const TEMPO_MASSIMO_MS = 140_000;
 
 
-Deno.serve(async (req) => {
+// A pg_net si risponde entro pochi secondi e il giro finisce in background
+// (_shared/rispostaRapidaCron.ts). Prima il cron aspettava fino a 120 secondi:
+// un giro dura 50-90 secondi, e per tutto quel tempo la coda di tutti i cron
+// restava ferma. Quando superava i 120, pg_net chiudeva la connessione, il
+// runtime ritirava la funzione a metà e il giro non arrivava al registro: 8 giri
+// persi così dal 1° al 17 dicembre 2026, con le loro email già partite.
+serveConMetricheRapida("outreach-warmup", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
@@ -43,7 +56,8 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const result = { boxes: 0, pairs: 0, sent: 0, failed: 0, replied: 0, spam_recuperate: 0, lette: 0, engage_errori: [] as string[] };
+  const result = { boxes: 0, pairs: 0, sent: 0, failed: 0, replied: 0, spam_recuperate: 0, lette: 0, engage_errori: [] as string[], interrotto: false };
+  const fuoriTempo = () => Date.now() - now.getTime() > TEMPO_MASSIMO_MS;
   const REPLY_RATE = 0.4; // frazione di email di warm-up che riceve una risposta
 
   try {
@@ -118,8 +132,11 @@ Deno.serve(async (req) => {
       const byId = new Map(boxes.map((b) => [b.id, b]));
       // Message-ID e oggetto del giro: la "risposta" resta NEL THREAD.
       const spediti = new Map<number, { messageId: string | null; subject: string }>();
+      // Quando ogni casella ha scritto l'ultima volta in questo giro.
+      const ultimoInvio = new Map<string, number>();
       let n = 0;
       for (const p of pairs) {
+        if (fuoriTempo()) { result.interrotto = true; break; }
         const from = byId.get(p.fromId);
         const { subject, body } = warmupMessage(n + now.getDate() * 3, Math.random);
         n++;
@@ -132,22 +149,25 @@ Deno.serve(async (req) => {
         // allontanava l'invio vero successivo. Il volume del warm-up resta
         // limitato dalla sua curva (warmupTargetForDay, massimo 8 al giorno).
         try {
+          ultimoInvio.set(p.fromId, Date.now());
           const r = await invia(from, p.toEmail, subject, body, { meta: { warmup: true, from_box: p.fromId, to_box: p.toId } });
           if (r.ok) { result.sent++; spediti.set(n - 1, { messageId: r.messageId, subject }); } else result.failed++;
         } catch { result.failed++; }
       }
 
       // engagement a due vie: chi ha ricevuto risponde nel thread a una frazione delle email.
-      // Una casella che ha già scritto in questo giro non risponde: sarebbero due
-      // sue email a pochi secondi di distanza.
-      const hannoScritto = new Set(pairs.map((p) => p.fromId));
-      for (const idx of selectReplyIndexes(pairs.length, REPLY_RATE)) {
+      // Mai due email della stessa casella nello stesso minuto: chi ha già scritto
+      // in questo giro risponde un minuto dopo (attesaPerScrivere), e al massimo
+      // una volta. Prima non rispondeva proprio, e partiva il 6% delle risposte.
+      const candidati = selectReplyIndexes(pairs.length, REPLY_RATE).filter((i) => spediti.has(i));
+      for (const idx of ordineRisposte(candidati, pairs, ultimoInvio)) {
         const p = pairs[idx];
-        if (hannoScritto.has(p.toId)) continue;
         const replier = byId.get(p.toId);
-        const orig = spediti.get(idx);
-        if (!orig) continue;
-        hannoScritto.add(p.toId);
+        const orig = spediti.get(idx)!;
+        const attesa = attesaPerScrivere(ultimoInvio.get(p.toId), Date.now());
+        if (Date.now() + attesa - now.getTime() > TEMPO_MASSIMO_MS) { result.interrotto = true; break; }
+        if (attesa > 0) await new Promise((ok) => setTimeout(ok, attesa));
+        ultimoInvio.set(p.toId, Date.now());
         try {
           const r = await invia(replier, p.fromEmail, `Re: ${orig.subject}`, warmupReply(), {
             inReplyTo: orig.messageId && orig.messageId.startsWith("<") ? orig.messageId : null,
@@ -165,6 +185,7 @@ Deno.serve(async (req) => {
     const poolEmails = boxes.map((b) => String(b.email).toLowerCase());
     for (const b of boxes) {
       if (!b.oauth_connection_id || !(b.provider === "gmail" || b.provider === "outlook")) continue;
+      if (fuoriTempo()) { result.interrotto = true; break; }
       try {
         const e = await engageMailbox(supabase, b, poolEmails);
         result.spam_recuperate += e.recuperate;

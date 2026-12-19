@@ -88,6 +88,7 @@ export function useCategorieMutations() {
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["listino-categorie", companyId] });
+    void qc.invalidateQueries({ queryKey: ["prodotti-listino-computo", companyId] });
     void qc.invalidateQueries({ queryKey: ["listino-categorie-for-families", companyId] });
     void qc.invalidateQueries({ queryKey: ["listino-categorie-for-editor", companyId] });
     void qc.invalidateQueries({ queryKey: ["catalog-categories", companyId] });

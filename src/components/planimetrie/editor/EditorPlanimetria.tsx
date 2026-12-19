@@ -1,6 +1,10 @@
+import { LavoriStanza } from "./LavoriStanza";
+import { InterventiGuidati, type PassaggioCosti } from "./InterventiGuidati";
+import { StanzaGuidata } from "./StanzaGuidata";
 import { SuperficiFinitureDialog } from "./SuperficiFinitureDialog";
 import { InterventiEdiliziDialog } from "./InterventiEdiliziDialog";
 import { ProspettiDialog } from "../ProspettiDialog";
+import { ProspettiInterniDialog } from "../ProspettiInterniDialog";
 import { pianiProspetto } from "@/lib/planimetrie/prospetti";
 import { CompletezzaPiantaDialog } from "./CompletezzaPiantaDialog";
 import { DimensionamentoCasaDialog } from "../DimensionamentoCasaDialog";
@@ -64,11 +68,11 @@ import {
   rinominaLivello,
   impostaRicalco,
   type BaseNuovoPiano,
-  type Destinazione,
   type Pianta,
   type Planimetria,
   type Punto,
   type TipoApertura,
+  capovolgi as capovolgiPunto,
 } from "./adattatore";
 import { copiaGruppoSuTuttiIPiani, copiaSuTuttiIPiani } from "@/lib/planimetrie/copiaSuiPiani";
 import * as C from "./comandi";
@@ -134,8 +138,10 @@ interface Props {
   planimetriaId?: string;
   /** Il documento della fase 1 (`shared/planimetrie/modello.ts`); senza, una pianta vuota. */
   piantaIniziale?: Planimetria;
+  impiantiIniziali?: boolean;
   livelloIniziale?: string;
   propostaIniziale?: string;
+  verificaIniziale?: string;
   muroIniziale?: string;
   memoriaVista?: string;
   vistaIniziale?: C.Vista;
@@ -157,6 +163,7 @@ interface Props {
   onApri3DCompleto?: (documento: Planimetria, vista: C.Vista, propostaId: string, livelloId?: string) => void;
   onSalvaDaChat?: (destinazione: "studio" | "computo") => void;
   consentiComputoChat?: boolean;
+  passaggioCosti?: PassaggioCosti;
   consentiListinoChat?: boolean;
   /** Forza la vista da telefono (solo guardare e correggere misure). */
   soloVista?: boolean;
@@ -229,16 +236,20 @@ const SUGGERIMENTI_TELEFONO: Record<Exclude<Strumento, ComandoCad>, string> = {
   testo: "Tocca dove vuoi la scritta, poi scrivila qui sotto.",
 };
 
-export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniziale, livelloIniziale, propostaIniziale, muroIniziale, memoriaVista, vistaIniziale, onChange, onContesto,
+export default function EditorPlanimetria({ impiantiIniziali = false, companyId, planimetriaId, piantaIniziale, livelloIniziale, propostaIniziale, verificaIniziale, muroIniziale, memoriaVista, vistaIniziale, onChange, onContesto,
   onAnteprimaChat, onVisteChat, anteprima3DAperta, onChiudiAnteprima3D, onApri3DCompleto,
-  onSalvaDaChat, consentiComputoChat, consentiListinoChat, soloVista, className, ricalco: archivio, sorgenteDocumento,
+  onSalvaDaChat, passaggioCosti, consentiComputoChat, consentiListinoChat, soloVista, className, ricalco: archivio, sorgenteDocumento,
   ambitoComputo, inSilvio, onSelezione, controlli, onPropostaComputo, onRivediNelComputo, puoRivedereNelComputo }: Props) {
   const tr = useT();
   const telefono = useIsMobile();
   // Tablet (sotto 1280 px, iPad in orizzontale compreso): gli strumenti restano tutti, ma la barra scorre su una riga e il pannello delle stanze
   // sta sopra al disegno solo quando serve, invece di toglierne un terzo.
   const compatto = useSottoLarghezza(1280);
-  const compattoDesktop = !!memoriaVista && !telefono;
+  const [guidata, setGuidata] = useState(!piantaIniziale && !ambitoComputo && !soloVista && !inSilvio);
+  const [lavoriAperti, apriLavori] = useState(false);
+  const [interventiGuidati, setInterventiGuidati] = useState(false);
+  const [misureAperte, setMisureAperte] = useState(false);
+  const compattoDesktop = (!!memoriaVista || guidata) && !telefono;
   const [pannelloAperto, setPannelloAperto] = useState(() => !!muroIniziale || !compatto && !compattoDesktop);
   const anteprimaAffiancata = !!(anteprima3DAperta && onChiudiAnteprima3D);
   const idPianta2D = useId();
@@ -256,15 +267,16 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
     focusMostraPianta.current = false;
     bottonePianta2D.current?.focus();
   }, [piantaNascosta]);
-  const [confrontoAperto, setConfrontoAperto] = useState(!ambitoComputo && !compattoDesktop && !!piantaIniziale?.letturaDocumento);
+  const [confrontoAperto, setConfrontoAperto] = useState(!ambitoComputo && (!!verificaIniziale || !compattoDesktop) && !!piantaIniziale?.letturaDocumento);
   const [frazionamento, setFrazionamento] = useState(false);
   const [studioBilocali, setStudioBilocali] = useState<AvvioStudioBilocali | null>(null);
-  const [evidenzaId, setEvidenzaId] = useState<string>();
+  const [evidenzaId, setEvidenzaId] = useState<string>(verificaIniziale);
   const [schizzoSessione, setSchizzoSessione] = useState<SorgenteDocumentoPianta>();
   // Sul telefono di serie si guarda e si correggono le misure; «Modifica» apre tutti gli strumenti
   // (per chi disegna in cantiere, col dito: un tocco per gli angoli, due dita per spostarsi).
   const [modificaTelefono, setModificaTelefono] = useState(false);
-  const sola = soloVista ?? (telefono && !modificaTelefono);
+  // Il passaggio alla larghezza telefono non deve smontare un intervento già aperto.
+  const sola = soloVista ?? (telefono && !modificaTelefono && !lavoriAperti && !interventiGuidati);
 
   // Il piano su cui si lavora (fase 5): ogni piano ha il suo annulla/ripeti.
   const pianoDiApertura = piantaIniziale?.livelli.find(piano => piano.id === (ambitoComputo?.livelloId ?? livelloIniziale)) ?? piantaIniziale?.livelli[0];
@@ -319,6 +331,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
   const [superficiAperte, setSuperficiAperte] = useState(false);
   const [interventiAperti, setInterventiAperti] = useState(false);
   const [prospettiAperti, setProspettiAperti] = useState(false);
+  const [paretiAperte, setParetiAperte] = useState(false);
   const [rilievoGuidato, setRilievoGuidato] = useState(false);
   const [calcoliCasaAperti, setCalcoliCasaAperti] = useState(false);
   const [verificaScala, setVerificaScala] = useState<{ muroId: string; misura: string; errore?: string } | null>(null);
@@ -393,7 +406,11 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
   const [stanzeProposte, setStanzeProposte] = useState<{ base: Pianta; nuova: Pianta; ambienti: { id: string; nome: string; mq: number }[] } | null>(null);
   const [unione, setUnione] = useState<string | null>(null);
   const [demolizione, setDemolizione] = useState<{ base: Pianta; id: string } | null>(null);
-  const [selezione, aggiornaSelezione] = useState<Selezione | null>(muroIniziale ? { tipo: "muro", id: muroIniziale } : null);
+  const [selezione, aggiornaSelezione] = useState<Selezione | null>(() => {
+    const r = verificaIniziale && verificheDelDocumento(documento).find(v => v.id === verificaIniziale)?.riferimento;
+    if (r && r.livelloId === (livelloId ?? documento.livelli[0]?.id)) return { tipo: r.tipo, id: r.oggettoId };
+    return muroIniziale ? { tipo: "muro", id: muroIniziale } : null;
+  });
   const setSelezione = useCallback((oggetto: Selezione | null) => {
     aggiornaSelezione(oggetto);
     if (oggetto) setPannelloAperto(true);
@@ -402,10 +419,10 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
   // Più arredi, quote e testi insieme (Maiusc+clic o Maiusc+trascina).
   const [gruppo, setGruppo] = useState<C.Gruppo>(C.gruppoVuoto);
   // Linee stimate degli impianti, dal quadro / collettore / colonna / unità esterna.
-  const [mostraLinee, setMostraLinee] = useState(false);
+  const [mostraLinee, setMostraLinee] = useState(impiantiIniziali);
   const [mostraBattiscopa, setMostraBattiscopa] = useState(false);
   const [posaCollettore, setPosaCollettore] = useState<Omit<CollettoreRadiante, "posizione"> | null>(null);
-  const [pannelloTracciati, setPannelloTracciati] = useState(false);
+  const [pannelloTracciati, setPannelloTracciati] = useState(impiantiIniziali);
   const [reteTracciati, setReteTracciati] = useState<(typeof LINEE_IMPIANTO)[number]>();
   const [trattoId, setTrattoId] = useState("");
   const [verticiTracciato, setVerticiTracciato] = useState<Punto[] | null>(null);
@@ -593,7 +610,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
   }, []);
 
   // Le opere mantengono le coordinate canoniche: non ricostruire le quote o i muri.
-  const applicaOpere = (campi: Pick<Partial<Pianta>, "superficiFiniture" | "interventiEdilizi" | "sezioniProgetto">) => {
+  const applicaOpere = (campi: Pick<Partial<Pianta>, "superficiFiniture" | "interventiEdilizi" | "sezioniProgetto" | "pacchettiLocali" | "prezziProgetto" | "riscontriLocali">) => {
     if (sola || bloccoChat) return;
     setAnteprima(null); setPassoChat(null); setAnimazioneChat(null); setMostraFonteChat(false);
     setStoria(s => esegui(s, { ...s.presente, ...campi }));
@@ -1631,6 +1648,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
   useEffect(() => {
     if (sola || bloccoChat) return;
     const tasto = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return;
       if (e.defaultPrevented || e.key === "Escape" && document.querySelector('[role="menu"], [role="listbox"], [data-state="open"][role="combobox"]')) return;
       const campo = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=combobox], [role=listbox]");
       if (e.code === "Space" && !campo) {
@@ -1851,6 +1869,18 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
       },
       confermaTutte: () => applica(C.confermaTutte(p())),
       seleziona: setSelezione,
+      inquadraStanza: (id) => {
+        const punti = stato.current.dati.locali.find(l=>l.id===id)?.contorno;
+        if(!punti?.length)return;
+        const xs=punti.map(p=>p.x), ys=punti.map(p=>p.y);
+        const x=Math.min(...xs), y=Math.min(...ys);
+        const larghezza=Math.max(...xs)-x, altezza=Math.max(...ys)-y;
+        const {w,h}=dimensioniRef.current;
+        const s=Math.max(.05,Math.min(3,w/(larghezza+100),h/(altezza+100)));
+        setPiantaRipiegata(false);
+        setCamera({s,tx:w/2-(x+larghezza/2)*s,ty:h/2-(y+altezza/2)*s});
+        setSelezione({tipo:"locale",id});
+      },
       modificaElemento: (id, campi) => applica(C.modificaElemento(p(), id, campi)),
       ruotaElemento: (id, gradi) => applica(C.ruotaElemento(p(), id, gradi)),
       duplicaElemento: (id) => {
@@ -2220,8 +2250,37 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
     if (!pareteDaDemolire && !sovrapposizioni.demolizioni) return new Map<string, string>();
     return new Map(abacoSerramenti(documento, pianoAttivo, dati.ambito).map(a => [a.id, [a.codice, a.tipo, a.stanze].filter(Boolean).join(" · ")]));
   }, [pareteDaDemolire, sovrapposizioni.demolizioni, documento, pianoAttivo, dati.ambito]);
+  const puoAprireLavori = !soloVista && !bloccoChat && (!ambitoComputo || !!ambitoComputo.propostaId);
+  const pulsanteLavori = puoAprireLavori && selezione?.tipo==="locale" &&
+    dati.locali.some(l=>l.id===selezione.id && eAmbienteInterno(l)) &&
+    <Button type="button" className="w-full" onClick={()=>{if(telefono)setModificaTelefono(true);cambiaVista("progetto");apriLavori(true);}}>{tr("Lavori nella stanza")}</Button>;
   return (
     <div className={cn("flex h-full min-h-[480px] flex-col overflow-hidden rounded-xl border bg-background shadow-sm", confrontoAperto && "max-lg:min-h-[800px]", chatAperta && "max-lg:min-h-[830px]", className)}>
+      {lavoriAperti && vista==="progetto" && !sola && puoAprireLavori && <LavoriStanza
+        documento={documentoConfermato} livello={pianoAttivo} variante={propostaId}
+        iniziale={selezione?.tipo==="locale"?selezione.id:undefined} costi={!!passaggioCosti}
+        finitura={id=>{setSelezione({tipo:"locale",id});setInterventiGuidati(true);}}
+        applica={applicaOpere} chiudi={()=>apriLavori(false)}/>}
+      {interventiGuidati && vista === "progetto" && !sola && !bloccoChat &&
+        <InterventiGuidati documento={documentoConfermato} variante={propostaId} locali={dati.locali}
+          iniziale={selezione?.tipo === "locale" ? selezione.id : undefined}
+          costi={dati.ambito === "progetto:"+propostaId ? passaggioCosti : undefined}
+          chiudi={() => setInterventiGuidati(false)}
+          applica={(l, pavimento) => {
+            applica(C.rinominaStanza(storia.presente, l.id, l,
+              { finiture: { ...l.finiture, pavimento, pavimentoSpecifico: true } }, "progetto"));
+          }} />}
+      {misureAperte && !sola && !bloccoChat && <StanzaGuidata prima={vuota} chiudi={() => setMisureAperte(false)}
+        aggiungi={(w, l, nome, destinazione) => {
+          const r = C.stanzaGuidataDaLati(storia.presente, w, l, { nome, destinazione, stato: C.statoNuovo(vista) });
+          applica(r.pianta);
+          setStrumento("seleziona");
+          setGruppo(C.gruppoVuoto());
+          setSelezione(compatto && guidata ? null : { tipo: "locale", id: r.id });
+          if (compatto && guidata) setPannelloAperto(false);
+          setMisureAperte(false);
+          setTimeout(adatta, 0);
+        }} />}
       <div className="flex shrink-0 flex-col border-b bg-background">
         <div className={cn("flex flex-wrap items-start justify-between gap-2 px-2.5 py-2.5", telefono && "flex-nowrap items-center gap-1 px-2 py-1.5")}>
           {telefono && soloVista === undefined && (
@@ -2236,23 +2295,20 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
             <SlidersHorizontal aria-hidden="true" /> {!telefono && tr("Strumenti del disegno")}
           </Button>}
           {telefono && sola && barraVista}
-          {!sola && strumentiVisibili && (
+          {!sola && !ambitoComputo && <Button type="button" size="sm" variant={guidata ? "secondary" : "outline"}
+            className="min-h-10 shrink-0 px-2" disabled={bloccoChat} aria-pressed={guidata} aria-label={guidata ? tr("Tutti gli strumenti") : tr("Guida")}
+            onClick={() => { setGuidata(v => !v); setAltroAperto(false); setStrumento("seleziona"); }}>
+            <SlidersHorizontal /> {guidata ? (telefono ? tr("Strumenti") : tr("Tutti gli strumenti")) : tr("Guida")}
+          </Button>}
+          {!sola && guidata && !telefono && <span className="flex-1" />}
+          {!sola && !guidata && strumentiVisibili && (
             <fieldset disabled={bloccoChat} aria-label={tr("Strumenti di disegno")}
               className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-1",
                 "flex-nowrap overflow-x-auto [scrollbar-width:thin] [&_button]:min-h-10 [&_button]:shrink-0 [&>div]:shrink-0 [&>div]:flex-nowrap")}>
               <div className="flex flex-wrap items-center gap-1">
                 <BottoneStrumento attivo={strumento === "seleziona"} onClick={() => setStrumento("seleziona")} icona={<MousePointer2 />} etichetta={tr("Seleziona")} />
                 <BottoneStrumento attivo={strumento === "stanza"} onClick={() => setStrumento("stanza")} icona={<Square />} etichetta={tr("Stanza")} />
-                <StanzaDaMisure
-                  onAggiungi={(w, l, nome, destinazione) => {
-                    const r = C.aggiungiStanzaDaMisure(storia.presente, w, l, { nome, destinazione, stato: C.statoNuovo(vista) });
-                    applica(r.pianta);
-                    setStrumento("seleziona");
-                    setGruppo(C.gruppoVuoto());
-                    setSelezione({ tipo: "locale", id: r.id });
-                    setTimeout(adatta, 0);
-                  }}
-                />
+                <Button type="button" size="sm" variant="outline" onClick={() => setMisureAperte(true)}>{tr("Scrivi le misure")}</Button>
                 <BottoneStrumento attivo={strumento === "poligono"} onClick={() => setStrumento("poligono")} icona={<Hexagon />} etichetta={tr("Stanza libera")} titolo={tr("Una stanza di qualunque forma: clic su ogni angolo")} />
                 {!!pianta.muri.length && <BottoneStrumento attivo={strumento === "riempi"} onClick={() => setStrumento("riempi")} icona={<PaintBucket />}
                   etichetta={tr("Stanza dai muri")} titolo={tr("Clic dentro le pareti: la stanza si chiude da sola lungo il filo interno")} />}
@@ -2331,6 +2387,29 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
               : inSilvio ? chatAperta ? tr("Nascondi Silvio") : tr("Chiedi a Silvio") : tr("Chat del disegno")}
           </Button>}
         </div>
+        {guidata && !sola && !vuota && !chatAperta && <fieldset disabled={bloccoChat} aria-label={tr("Guida al disegno")}
+          className="flex min-w-0 flex-wrap items-center gap-1.5 border-t bg-muted/30 p-2 [&_button]:min-h-10">
+          <p className="w-full text-xs text-muted-foreground lg:w-auto lg:flex-1" role="status">
+            {tr("Stanze")} · {dati.locali.length} {tr("Aperture")} · {pianta.aperture.filter(a => C.visibile(a.stato, vista)).length}
+            {" — "}{tr(strumento === "porta" || strumento === "finestra" ? "Tocca una parete per inserire l’apertura." : "Aggiungi un’altra stanza o inserisci porte e finestre.")}
+          </p>
+          <Button type="button" size="sm" variant="outline" onClick={() => setMisureAperte(true)}><Plus />{tr("Stanza")}</Button>
+          {(["porta","finestra"] as const).map(s => <Button type="button" size="sm" key={s} aria-pressed={strumento === s}
+            variant={strumento === s ? "default" : "outline"} onClick={() => {
+              if (compatto) { setPannelloAperto(false); setSelezione(null); }
+              setStrumento(strumento === s ? "seleziona" : s);
+            }}>
+            {s === "porta" ? tr("Porta") : tr("Finestra")}</Button>)}
+          <Button type="button" size="sm" variant="outline" onClick={() => setCompletezzaAperta(true)}>{tr("Controlla la pianta")}</Button>
+          {puoAprireLavori && dati.locali.some(eAmbienteInterno) && <Button type="button" size="sm" variant="outline"
+            onClick={()=>{cambiaVista("progetto");setStrumento("seleziona");apriLavori(true);}}>{tr("Lavori per ambiente")}</Button>}
+          {dati.locali.some(eAmbienteInterno) && <Button type="button" size="sm"
+            onClick={() => {
+              cambiaVista("progetto");
+              setStrumento("seleziona");
+              setInterventiGuidati(true);
+            }}>{tr("Scegli interventi")}</Button>}
+        </fieldset>}
         <div id={`${idAltro}-piano`} className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t bg-slate-50/70 px-2.5 py-2", telefono && "[&_button]:min-h-10", altroNascosto && "hidden")}>
           <fieldset disabled={bloccoChat} className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={tr("Piano e visualizzazione")}>
             {!sola && !ambitoComputo && (
@@ -2442,6 +2521,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setSuperficiAperte(true)}>{tr("Superfici e strati")}</Button>
               {vista === "progetto" && <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setInterventiAperti(true)}>{tr("Interventi edilizi")}</Button>}
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setProspettiAperti(true)}>{tr("Prospetti e sezioni")}</Button>
+              <Button size="sm" variant="outline" disabled={bloccoChat || !statoImpianti.locali.length} onClick={() => setParetiAperte(true)}>{tr("Prospetti pareti")}</Button>
             </>}
             {strumentiVisibili && <Button size="sm" variant="outline" onClick={() => setCompletezzaAperta(true)}>{tr("Controlla completezza")}</Button>}
             {strumentiVisibili && vista === "progetto" && livelloCorrente.proposte.some(p=>p.id===propostaId) &&
@@ -2592,6 +2672,19 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
         piani={pianiProspetto(documento, vista === "progetto" && propostaId ? `progetto:${propostaId}` : "fatto")}
         tagli={statoImpianti.sezioniProgetto} onTagliChange={sola || bloccoChat ? undefined : sezioni => applicaOpere({ sezioniProgetto: {
           ...storia.presente.sezioniProgetto, [vista === "progetto" ? "progetto" : "fatto"]: sezioni } })} />}
+      {/* Prospetti delle pareti interne: le correzioni tornano qui come modifiche degli elementi della pianta. */}
+      {paretiAperte && <ProspettiInterniDialog aperto={paretiAperte} onChiudi={() => setParetiAperte(false)} titolo={documento.titolo ?? tr("Planimetria")}
+        stato={statoImpianti} localeIniziale={selezione?.tipo === "locale" ? selezione.id : undefined} solaLettura={sola || bloccoChat} planimetriaId={planimetriaId}
+        onSposta={(id, campi) => applica(C.modificaElemento(storia.presente, id, {
+          ...(campi.posizione ? { centro: capovolgiPunto(campi.posizione) } : {}),
+          ...(campi.quotaDaPavimento !== undefined ? { quotaDaPavimento: campi.quotaDaPavimento } : {}) }))}
+        onAggiungi={el => {
+          const centro = capovolgiPunto(el.posizione);
+          const r = C.aggiungiElemento(storia.presente, { tipo: el.tipo, larghezza: el.larghezza, profondita: el.profondita, altezza: el.altezza, etichetta: el.etichetta, origine: "rilevata" },
+            centro, { stato: C.statoNuovo(vista), rotazione: -el.rotazione });
+          applica(C.modificaElemento(r.pianta, r.id, { centro, ...(el.quotaDaPavimento !== undefined ? { quotaDaPavimento: el.quotaDaPavimento } : {}) }));
+        }}
+        onElimina={id => applica(C.eliminaElemento(storia.presente, id, vista))} />}
       {completezzaAperta && livelloCorrente && <CompletezzaPiantaDialog documento={documento} livelloId={livelloCorrente.id}
         propostaId={vista === "progetto" ? propostaId : undefined} solaLettura={sola || bloccoChat}
         onChiudi={() => setCompletezzaAperta(false)} onVai={r => {
@@ -2690,7 +2783,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
       )}
 
       <div className="relative flex min-h-0 flex-1 max-lg:flex-col">
-        {confrontoAperto && !chatAperta && documento.letturaDocumento && <ConfrontoDocumentoPianta documento={documento} livelloId={livelloId}
+        {confrontoAperto && !chatAperta && documento.letturaDocumento && <ConfrontoDocumentoPianta verificaIniziale={evidenzaId} documento={documento} livelloId={livelloId}
           sorgente={sorgenteDocumento ?? (documento.letturaDocumento.sorgente ? undefined : schizzoSessione)} archivio={archivio} solaLettura={soloVista}
           onAggiorna={(d, scalaPiano) => {
             if (soloVista) return;
@@ -2732,6 +2825,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
             lineeImpianti={vistaPrimaChat ? impiantiPrimaChat?.linee : mostraLinee ? lineeVisibili : undefined}
             statoBattiscopa={!vistaPrimaChat && mostraBattiscopa ? statoImpianti : undefined}
             statoOpere={vistaPrimaChat ? undefined : statoImpianti}
+            lavoriLocali={!vistaPrimaChat && vista==="progetto" ? storia.presente.pacchettiLocali : undefined}
             interventiEdilizi={!vistaPrimaChat && vista === "progetto" ? storia.presente.interventiEdilizi : undefined}
             statoRadiante={vistaPrimaChat ? impiantiPrimaChat?.stato : mostraLinee ? statoImpianti : undefined}
             modificaTracciati={pannelloTracciati && !verticiTracciato}
@@ -2821,31 +2915,30 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
             </div>
           )}
 
-          {vuota && !ricalco && !sola && !chatAperta && strumento === "seleziona" && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-              <div className="pointer-events-auto max-w-sm rounded-lg border bg-background/95 p-5 text-center shadow-sm">
-                <p className="font-semibold">{tr("Comincia dalla prima stanza")}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{tr("Dai le misure alla chat oppure traccia la stanza sulla tavola.")}</p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <Button size="sm" onClick={apriChatDisegno}><MessageSquare className="h-4 w-4" /> {tr("Descrivi la pianta")}</Button>
-                  <Button size="sm" variant="outline" onClick={() => setStrumento("stanza")}>
-                    <Square /> {tr("Disegna una stanza")}
+          {vuota && !ricalco && !chatAperta && strumento === "seleziona" && !bloccoChat &&
+            (!sola || (telefono && soloVista === undefined)) && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-2">
+              <div className="pointer-events-auto max-h-full w-full max-w-sm overflow-y-auto rounded-2xl border bg-background p-4 shadow-md sm:p-5">
+                <h3 className="text-base font-semibold">{tr("Comincia dalla prima stanza")}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{tr("Hai già le misure? Bastano due lati per creare una stanza rettangolare.")}</p>
+                <Button type="button" className="mt-4 min-h-11 w-full" onClick={() => {
+                  if (sola) setModificaTelefono(true);
+                  if (!ambitoComputo) { setGuidata(true); setAltroAperto(false); setPannelloAperto(false); }
+                  setMisureAperte(true);
+                }}><Ruler /> {guidata ? tr("Scrivi le misure") : tr("Inserisci i due lati")}</Button>
+                <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                  <Button type="button" size="sm" variant="outline" className="min-h-10" onClick={() => {
+                    if (sola) setModificaTelefono(true);
+                    setGuidata(false); setStrumento("stanza");
+                  }}><Square /> {telefono ? tr("Disegna la prima stanza") : tr("Disegna una stanza")}</Button>
+                  <Button type="button" size="sm" variant="ghost" className="min-h-10" onClick={apriChatDisegno}>
+                    <MessageSquare /> {tr("Descrivi la pianta")}
                   </Button>
                 </div>
               </div>
             </div>
           )}
-          {vuota && sola && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-              <p>{tr("La pianta è vuota.")}</p>
-              {/* sul telefono si comincia con un tocco, senza cercare «Modifica» in alto */}
-              {telefono && soloVista === undefined && (
-                <Button size="sm" className="pointer-events-auto" onClick={() => { setModificaTelefono(true); setStrumento("stanza"); }}>
-                  <Square /> {tr("Disegna la prima stanza")}
-                </Button>
-              )}
-            </div>
-          )}
+          {vuota && soloVista === true && !ricalco && <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">{tr("La pianta è vuota.")}</p>}
 
           {misura && (
             <CasellaMisura
@@ -2947,6 +3040,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
                 <Button size="sm" variant="ghost" onClick={() => setPannelloAperto(false)}>{tr("Chiudi")}</Button>
               </div>
             )}
+            {pulsanteLavori}
             {C.quantiNelGruppo(gruppo) > 0 ? (
               <PannelloGruppo gruppo={gruppo} onAzione={azioneGruppo} />
             ) : (
@@ -3031,13 +3125,14 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
               {tr("Chiudi")}
             </Button>
           </div>
+          {pulsanteLavori}
           <PannelloDettagli pianta={pianta} dati={dati} sottotetto={sottotetto} latiModificabili={latiModificabili} vista={vista} selezione={selezione} azioni={azioni} essenziale pavimentoComune={pavimentoComune} />
         </div>
       )}
 
       {telaioAperto && <TelaioStrutturale aperto onChiudi={() => setTelaioAperto(false)} piani={documento.livelli.length} onCrea={creaTelaio} />}
       {rilievoAperto && <RilievoTerreno aperto onChiudi={() => setRilievoAperto(false)} rilievo={documento.rilievo} centroPianta={centroPianta()} angoliPianta={angoliPianta()} onCambia={cambiaRilievo} />}
-      {!sola && !chatAperta && !pannelloTracciati && !eComandoCad(strumento) && <div className="border-t bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">{tr(telefono ? SUGGERIMENTI_TELEFONO[strumento] : SUGGERIMENTI[strumento])}</div>}
+      {!sola && !guidata && !chatAperta && !pannelloTracciati && !eComandoCad(strumento) && <div className="border-t bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">{tr(telefono ? SUGGERIMENTI_TELEFONO[strumento] : SUGGERIMENTI[strumento])}</div>}
     </div>
   );
 }
@@ -3546,84 +3641,3 @@ function CasellaMisura({ misura, onChiudi }: { misura: MisuraInModifica; onChiud
     </div>
   );
 }
-
-function StanzaDaMisure({ onAggiungi }: { onAggiungi: (larghezza: number, lunghezza: number, nome: string | undefined, destinazione: Destinazione) => void }) {
-  const t = useT();
-  const [aperto, setAperto] = useState(false);
-  const [nome, setNome] = useState("");
-  const [destinazione, setDestinazione] = useState<Destinazione>("altro");
-  const [larghezza, setLarghezza] = useState("");
-  const [lunghezza, setLunghezza] = useState("");
-  const [errore, setErrore] = useState(false);
-  const aggiungi = () => {
-    const w = leggiMisura(larghezza);
-    const l = leggiMisura(lunghezza);
-    if (!w || !l || w < 50 || l < 50) {
-      setErrore(true);
-      return;
-    }
-    const etichetta = DESTINAZIONI.find((d) => d.valore === destinazione)?.etichetta.split(" /")[0];
-    onAggiungi(w, l, nome.trim() || (destinazione !== "altro" ? etichetta : undefined), destinazione);
-    setAperto(false);
-    setNome("");
-    setLarghezza("");
-    setLunghezza("");
-    setDestinazione("altro");
-    setErrore(false);
-  };
-  return (
-    <Popover open={aperto} onOpenChange={setAperto}>
-      <PopoverTrigger asChild>
-        <Button size="sm" variant="outline">
-          {t("Scrivi le misure")}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72" align="start" aria-labelledby="pl-nuova-stanza-titolo" aria-describedby="pl-nuova-stanza-aiuto">
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            aggiungi();
-          }}
-        >
-          <p id="pl-nuova-stanza-titolo" className="text-sm font-semibold">{t("Nuova stanza a misure")}</p>
-          <div className="space-y-1">
-            <Label htmlFor="pl-nuovo-tipo">{t("Che stanza è")}</Label>
-            <Select value={destinazione} onValueChange={(v) => setDestinazione(v as Destinazione)}>
-              <SelectTrigger id="pl-nuovo-tipo">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DESTINAZIONI.map((d) => (
-                  <SelectItem key={d.valore} value={d.valore}>
-                    {d.etichetta}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="pl-nuovo-nome">{t("Nome (facoltativo)")}</Label>
-            <Input id="pl-nuovo-nome" value={nome} placeholder={t("es. Camera matrimoniale")} onChange={(e) => setNome(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor="pl-larghezza">{t("Larghezza (m)")}</Label>
-              <Input id="pl-larghezza" aria-invalid={errore} aria-describedby={errore ? "pl-misure-errore" : undefined} inputMode="decimal" placeholder="3,50" value={larghezza} onChange={(e) => setLarghezza(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="pl-lunghezza">{t("Lunghezza (m)")}</Label>
-              <Input id="pl-lunghezza" aria-invalid={errore} aria-describedby={errore ? "pl-misure-errore" : undefined} inputMode="decimal" placeholder="4,00" value={lunghezza} onChange={(e) => setLunghezza(e.target.value)} />
-            </div>
-          </div>
-          <p id="pl-nuova-stanza-aiuto" className="text-xs text-muted-foreground">{t("Misure interne, da muro a muro. La stanza si mette accanto alle altre.")}</p>
-          {errore && <p id="pl-misure-errore" role="alert" className="text-xs text-destructive">{t("Scrivi larghezza e lunghezza, almeno 0,50 m ciascuna.")}</p>}
-          <Button type="submit" size="sm" className="w-full">
-            {t("Aggiungi la stanza")}
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
-}
-

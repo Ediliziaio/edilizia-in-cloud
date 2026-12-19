@@ -1,0 +1,21 @@
+{
+  "shared/campo/voiceProposal.ts": "0632cf2929867d349ca0479c93c2baadcc18d7e2e95ad6c4bb2ecf45a930709a",
+  "src/components/attivita/TaskDependencySection.tsx": "d6c197830d23b7e0c5d47f7098ee951900264ff9b5386b51aebbdaddfdc5abe9",
+  "src/components/campo/FineGiornataCaposquadra.tsx": "2bd5be98cba95d6426c17dfdb7da493cc08dfe05004c7722a773bdfeffbd8f1d",
+  "src/components/campo/RapportinoVoceInput.tsx": "d291c65d97912bb66100aced6ac7140c79b7e07b0a7c54a7fe6cf280a2f6a7a8",
+  "src/components/campo/RegistraGiornata.tsx": "20297f27dcf0a154e1bf8e882e25f29c1cc1232331ebc40dbedae2d1a43de63d",
+  "src/components/campo/VoceEvidenze.tsx": "1c36c2f19a5227d1eb6b879e1bf9f56f311339778fe6325a32ade987978c287c",
+  "src/components/tasks/TaskStatCards.tsx": "2de099e0c3110c4f651a7300a98d9c93729d42a15dbf83aadcfddccf08623069",
+  "src/hooks/campo/useRapportinoVocale.ts": "946e29ff3572a8ba141fe2de8a029ca2174f33b866178d9db9490e49d7da4b43",
+  "src/lib/attivita/statFilters.ts": "1e313134fe2337c07341e9cf7bec15c4f632fb191d0f012bf34c361648f6edad",
+  "src/lib/campo/fineGiornata.ts": "d059d1073ad5b6fc511c697b65d4fc7db999b72dbef4dbc43bd379c7d0e15f58",
+  "src/lib/campo/voceInAttesa.ts": "dd5b852c33484c4f1437b9d7c055fb48ba3f8b12cc40615e4ceb3748936e0c41",
+  "src/lib/campo/voiceProposal.ts": "306a97609be680189703853f5ee4ef918f3e87973629868206b3452b12447eb0",
+  "src/pages/azienda/UnifiedTasks.tsx": "378045b5a9c6cec0fb065c45cd0ccd314eb24556f5344045e0bfb3e5f8723cb1",
+  "supabase/functions/_shared/whatsappOperations.ts": "12a618f92b8ba6b7f7c728bb6961c950d3c9dba6119ccaae42b59169c8ef3e81",
+  "supabase/functions/parse-rapportino-ai/index.ts": "03210602e6f37165b9e9f92d0280a00933b67f890f2f2870d5357fc2c3f7b072",
+  "supabase/functions/parse-rapportino-ai/safetyAlert.ts": "3d013265a2f943584ad242801e3a9dcf4f35fd946c17f98133853d9a3a7c875c",
+  "supabase/functions/whatsapp-ai-processor/index.ts": "43f850b0fad39bf74d2ddcdc8f314bff425906142897aac749dfb36910d071e3",
+  "supabase/functions/whatsapp-ai-processor/tools/operaio/crea_attivita_ufficio.ts": "91aa5ccb84bdef56ae3a99972d8045132c977e88d320b5febad7d42e77a5e5a8",
+  "supabase/functions/whatsapp-ai-processor/tools/shared/types.ts": "b210f8c94f94e1518199bedb7d05ad0f65f5c43000df3ef01c846ae371b077f1"
+}

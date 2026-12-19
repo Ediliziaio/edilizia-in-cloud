@@ -3,9 +3,9 @@ import {
   fireEvent,
   render,
   screen,
-  within,
   waitFor,
 } from "@testing-library/react";
+import { changeFormControl, nativeFormControl } from "@/test/helpers/changeFormControl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   QuadroDpiEsterni,
@@ -150,7 +150,7 @@ afterEach(cleanup);
 const mostra = (aperto = true) =>
   render(<DpiEsterni ambito={ambito} apertoIniziale={aperto} />);
 const change = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  changeFormControl(screen.getByLabelText(label), { target: { value } });
 describe("DPI delle imprese esterne senza fusione con il registro interno", () => {
   it("legge su apertura con contesto esatto e non mostra dati quando il permesso viene meno", () => {
     const r = mostra(false);
@@ -194,8 +194,7 @@ describe("DPI delle imprese esterne senza fusione con il registro interno", () =
     change("Addetto titolare", "a1");
     const sel = screen.getByLabelText("Verbale DPI dal fascicolo dell’operaio");
     expect(
-      within(sel)
-        .getAllByRole("option")
+      Array.from(nativeFormControl(sel).options)
         .map((o) => o.getAttribute("value")),
     ).toEqual(["", "e1"]);
     change("Dispositivo", "casco");
@@ -227,11 +226,10 @@ describe("DPI delle imprese esterne senza fusione con il registro interno", () =
     change("Verbale DPI dal fascicolo dell’operaio", "e1");
     change("Addetto titolare", "a2");
     expect(
-      screen.getByLabelText("Verbale DPI dal fascicolo dell’operaio"),
+      nativeFormControl(screen.getByLabelText("Verbale DPI dal fascicolo dell’operaio")),
     ).toHaveValue("");
     expect(
-      within(screen.getByLabelText("Verbale DPI dal fascicolo dell’operaio"))
-        .getAllByRole("option")
+      Array.from(nativeFormControl(screen.getByLabelText("Verbale DPI dal fascicolo dell’operaio")).options)
         .map((o) => o.getAttribute("value")),
     ).toEqual(["", "e2"]);
   });

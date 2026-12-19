@@ -196,9 +196,10 @@ async function seme(periodi: Riga[] = []): Promise<Record<string, Riga[]>> {
       },
     ],
     user_calendar_preferences: [
-      { id: "p-1", user_id: U1, sync_enabled: true, sync_direction: "both" },
+      { id: "p-1", company_id: AZ1, user_id: U1, sync_enabled: true, sync_direction: "both" },
       {
         id: "p-3",
+        company_id: AZ2,
         user_id: U3,
         sync_enabled: true,
         sync_direction: "from_google",

@@ -54,7 +54,7 @@ export function FvTabBar({ tabs, current, completed, allowJumpForward, onSelect,
     className={cn("sticky top-0 z-30", className)} ariaLabel="Fasi del preventivo fotovoltaico"
     passi={tabs.map(t => ({key:String(t.num),label:t.label,breve:t.breve}))}
     corrente={String(current)} completati={new Set([...completed].map(String))}
-    bloccati={new Set(tabs.filter(t => !(completed.has(t.num) || t.num <= current || allowJumpForward || t.num === current + 1)).map(t => String(t.num)))}
+    bloccati={new Set(tabs.filter(t => !(completed.has(t.num) || t.num <= current || allowJumpForward || t.num === tabs.find(next=>next.num>current)?.num)).map(t => String(t.num)))}
     onSelect={key => onSelect(Number(key))} totale={totale} destra={destra} />;
 }
 

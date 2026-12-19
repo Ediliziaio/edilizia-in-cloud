@@ -2,22 +2,23 @@
  * KpiCard — scheda numerica compatta con valore grande + delta opzionale.
  *
  * Design: gradient sottile, pill delta colorata (verde/rosso/grigio), icona
- * trend in alto a destra. Usa `compareTo` per mostrare variazione vs
- * periodo/anno precedente (quando il backend espone `previous_value` nei
- * meta del widget risolto).
+ * trend in alto a destra. Con `compareTo` mostra la variazione sul periodo o
+ * sull'anno prima (la calcola useWidgetArricchiti), colorata secondo la
+ * direzione buona della metrica: i crediti scaduti che salgono sono rossi.
+ *
+ * Con `thresholds` il numero prende il colore della fascia; con `target` compare
+ * «N% dell'obiettivo» e una barretta; in fascia «male» un avviso con icona e testo.
+ * Valore assente o errore: niente colore, niente avviso (vedi soglie.ts).
  */
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Minus,
-  TrendingUp,
-  AlertTriangle,
-} from "lucide-react";
+import { TrendingUp, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { DashboardWidget, ResolvedWidget } from "@/lib/dashboardBuilder/types";
+import type { DashboardWidget, ResolvedWidget, WidgetConfig } from "@/lib/dashboardBuilder/types";
+import { COLORE_FASCIA, esitoSoglie, type Fascia } from "@/lib/dashboardBuilder/soglie";
 import { formatValue } from "../formatValue";
 import { widgetLabel } from "@/lib/dashboardBuilder/widgetLabels";
+import { nomeMetrica } from "@/lib/dashboardBuilder/metricRegistry";
+import { ComeSiCalcola, NotaValore, Variazione } from "./SpiegazioneMetrica";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -30,8 +31,63 @@ interface Props {
 function displayTitle(widget: DashboardWidget): string {
   const cfg = widget.config ?? {};
   if (cfg.title && cfg.title.trim()) return cfg.title.trim();
-  if (cfg.metric) return cfg.metric;
+  if (cfg.metric) return nomeMetrica(cfg.metric);
   return widgetLabel(widget.type);
+}
+
+const BARRA_FASCIA: Record<Fascia, string> = {
+  bene: "bg-emerald-500",
+  attenzione: "bg-amber-500",
+  male: "bg-rose-500",
+};
+
+const percento = (n: number) =>
+  `${n.toLocaleString("it-IT", { maximumFractionDigits: Math.abs(n) < 10 ? 1 : 0 })}%`;
+
+/**
+ * Sotto il numero: quota dell'obiettivo con barretta e, in fascia «male», l'avviso.
+ * La fascia è detta anche a parole (icona e testo, o testo per chi usa lo screen reader):
+ * il colore da solo non basta. Usato dalla scheda KPI e dal riquadro numero.
+ */
+export function ObiettivoESoglie({ valore, cfg }: { valore: number | null; cfg: WidgetConfig }) {
+  const t = useT();
+  const esito = esitoSoglie(valore, cfg);
+  if (!esito.fascia && esito.percentuale == null) return null;
+  return (
+    <div className="space-y-1" data-fascia={esito.fascia ?? undefined}>
+      {esito.percentuale != null && esito.barra != null && (
+        <div className="space-y-0.5">
+          <p className="text-[11px] text-muted-foreground leading-snug tabular-nums">
+            {t("{percentuale} dell'obiettivo", { percentuale: percento(esito.percentuale) })}
+            <span className="opacity-70"> · {formatValue(esito.obiettivo, cfg)}</span>
+          </p>
+          <div
+            role="progressbar"
+            aria-label={t("Quota dell'obiettivo")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(esito.barra)}
+            className="h-1 w-full rounded-full bg-foreground/10 overflow-hidden"
+          >
+            <div
+              className={cn("h-full rounded-full", esito.fascia ? BARRA_FASCIA[esito.fascia] : "bg-foreground/40")}
+              style={{ width: `${esito.barra}%` }}
+            />
+          </div>
+        </div>
+      )}
+      {esito.fascia === "male" && (
+        <p role="status" className="flex items-start gap-1 text-[11px] font-medium leading-snug text-rose-700 dark:text-rose-400">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" aria-hidden />
+          {t(esito.piuBassoMeglio ? "Oltre la soglia di {soglia}" : "Sotto la soglia di {soglia}", {
+            soglia: formatValue(esito.sogliaSuperata, cfg),
+          })}
+        </p>
+      )}
+      {esito.fascia === "attenzione" && <span className="sr-only">{t("In fascia di attenzione")}</span>}
+      {esito.fascia === "bene" && <span className="sr-only">{t("In fascia buona")}</span>}
+    </div>
+  );
 }
 
 export function KpiCard({ widget, resolved }: Props) {
@@ -40,26 +96,7 @@ export function KpiCard({ widget, resolved }: Props) {
   const title = displayTitle(widget);
   const value = resolved?.status === "ok" ? resolved.value ?? null : null;
   const error = resolved?.status === "error" ? resolved.error : null;
-
-  // Delta badge: opzionale. Cerchiamo un valore "previous" nei meta del resolved
-  // (esposto dal backend quando compareTo è impostato). Fallback: nessun badge.
-  const previous = (
-    resolved?.meta as unknown as { previous_value?: number | null } | undefined
-  )?.previous_value;
-  const showDelta =
-    cfg.compareTo &&
-    cfg.compareTo !== "none" &&
-    typeof value === "number" &&
-    typeof previous === "number" &&
-    previous !== 0;
-  const deltaPct = showDelta
-    ? ((value! - previous!) / Math.abs(previous!)) * 100
-    : null;
-  const deltaDir: "up" | "down" | "flat" | null =
-    deltaPct == null ? null : deltaPct > 0.5 ? "up" : deltaPct < -0.5 ? "down" : "flat";
-  const DeltaIcon =
-    deltaDir === "up" ? ArrowUpRight : deltaDir === "down" ? ArrowDownRight : Minus;
-  const deltaLabel = cfg.compareTo === "prev_year" ? t("vs anno") : t("vs periodo");
+  const fascia = esitoSoglie(value, cfg).fascia;
 
   return (
     <Card className="h-full flex flex-col shadow-sm overflow-hidden relative">
@@ -72,7 +109,7 @@ export function KpiCard({ widget, resolved }: Props) {
       <CardContent className="relative flex-1 flex flex-col justify-between p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
-            <p className="text-[11px] uppercase font-medium text-muted-foreground tracking-wider truncate">
+            <p className="text-[11px] uppercase font-medium text-muted-foreground tracking-wider leading-tight line-clamp-2">
               {title}
             </p>
             {cfg.subtitle && (
@@ -81,6 +118,7 @@ export function KpiCard({ widget, resolved }: Props) {
               </p>
             )}
           </div>
+          <ComeSiCalcola widget={widget} resolved={resolved} className="shrink-0 ml-auto" />
           <div
             className={cn(
               "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
@@ -100,30 +138,18 @@ export function KpiCard({ widget, resolved }: Props) {
         <div className="mt-3 space-y-1.5">
           {error ? (
             <p className="text-[11px] text-destructive/90 leading-snug line-clamp-3">
-              {error}
+              {t(error)}
             </p>
           ) : (
             <>
-              <p className="text-2xl font-bold tabular-nums leading-tight tracking-tight">
+              <p className={cn("text-2xl font-bold tabular-nums leading-tight tracking-tight", fascia && COLORE_FASCIA[fascia])}>
                 {formatValue(value, cfg)}
               </p>
-              {showDelta && deltaPct !== null && (
-                <div
-                  className={cn(
-                    "inline-flex items-center gap-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded-md",
-                    deltaDir === "up" && "bg-emerald-50 text-emerald-700 border border-emerald-100",
-                    deltaDir === "down" && "bg-rose-50 text-rose-700 border border-rose-100",
-                    deltaDir === "flat" && "bg-muted text-muted-foreground",
-                  )}
-                >
-                  <DeltaIcon className="h-3 w-3" />
-                  {deltaPct > 0 ? "+" : ""}
-                  {deltaPct.toFixed(1)}%
-                  <span className="ml-1 text-muted-foreground/80 font-normal">
-                    {deltaLabel}
-                  </span>
-                </div>
-              )}
+              <ObiettivoESoglie valore={value} cfg={cfg} />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Variazione widget={widget} resolved={resolved} />
+              </div>
+              <NotaValore widget={widget} resolved={resolved} />
             </>
           )}
         </div>

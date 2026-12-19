@@ -22,35 +22,40 @@
  */
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { SEZIONI, SEZIONI_CON_SALDI } from "@/lib/controlloGestione/esportaTutto";
-import { useMemo, useState } from "react";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
+import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
+import { useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardSelectorBar } from "@/components/dashboard/DashboardSelectorBar";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { FilterBar, type CGFilters } from "@/components/controllo-gestione/FilterBar";
 import { AddonNotActivePlaceholder } from "@/components/controllo-gestione/AddonNotActivePlaceholder";
-import { TabCERiclassificato } from "@/components/controllo-gestione/tabs/TabCERiclassificato";
-import { TabStatoPatrimoniale } from "@/components/controllo-gestione/tabs/TabStatoPatrimoniale";
-import { TabPianoIndustriale } from "@/components/controllo-gestione/tabs/TabPianoIndustriale";
-import { TabRatingBancario } from "@/components/controllo-gestione/tabs/TabRatingBancario";
-import { TabPacchettoBanca } from "@/components/controllo-gestione/tabs/TabPacchettoBanca";
-import { TabConfigurazione } from "@/components/controllo-gestione/tabs/TabConfigurazione";
-import { CategorieCassaConfig } from "@/components/controllo-gestione/CategorieCassaConfig";
-import { TabCashFlow } from "@/components/controllo-gestione/tabs/TabCashFlow";
-import { TabPFNDebiti } from "@/components/controllo-gestione/tabs/TabPFNDebiti";
-import { TabCommesse } from "@/components/controllo-gestione/tabs/TabCommesse";
-import { TabProdotti } from "@/components/controllo-gestione/tabs/TabProdotti";
-import { TabBudget } from "@/components/controllo-gestione/tabs/TabBudget";
-import { TabIndiciAvanzati } from "@/components/controllo-gestione/tabs/TabIndiciAvanzati";
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
-import { TabHealthCheck } from "@/components/controllo-gestione/tabs/TabHealthCheck";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const TabCERiclassificato = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabCERiclassificato"));
+const TabStatoPatrimoniale = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabStatoPatrimoniale"));
+const TabPianoIndustriale = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabPianoIndustriale"));
+const TabRatingBancario = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabRatingBancario"));
+const TabPacchettoBanca = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabPacchettoBanca"));
+const TabConfigurazione = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabConfigurazione"));
+const CategorieCassaConfig = lazyWithRetry(() => import("@/components/controllo-gestione/CategorieCassaConfig"));
+const TabCashFlow = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabCashFlow"));
+const TabPFNDebiti = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabPFNDebiti"));
+const TabCommesse = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabCommesse"));
+const TabProdotti = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabProdotti"));
+const TabBudget = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabBudget"));
+const TabIndiciAvanzati = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabIndiciAvanzati"));
+const TabHealthCheck = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabHealthCheck"));
 
 /**
  * Su telefono tre schede su quattordici: il riepilogo, la cassa e le commesse
@@ -105,6 +110,11 @@ const SCHEDE_DESKTOP: { tab: CGTab; label: string; vis: VisScheda }[] = [
   { tab: "pdf", label: "Pacchetto banca", vis: "menu" },
   { tab: "config", label: "Configurazione", vis: "menu" },
 ];
+const GRUPPI: { titolo: string; schede: CGTab[] }[] = [
+  { titolo: "Gestione quotidiana", schede: ["prodotti"] },
+  { titolo: "Bilanci e banca", schede: ["sp", "pfn", "indici", "health", "rating", "pdf"] },
+  { titolo: "Pianificazione e impostazioni", schede: ["budget", "piano", "config"] },
+];
 const CLASSE_SCHEDA: Record<VisScheda, string> = { sempre: "", xl: "hidden xl:inline-flex", "2xl": "hidden 2xl:inline-flex", menu: "hidden" };
 const CLASSE_VOCE_ALTRO: Record<VisScheda, string> = { sempre: "hidden", xl: "xl:hidden", "2xl": "2xl:hidden", menu: "" };
 
@@ -126,9 +136,14 @@ const TAB_TO_URL: Record<CGTab, string> = {
 };
 
 export default function ControlloGestione() {
+  const companyId = useEffectiveCompanyId();
+  return <AnalisiAzienda key={companyId} />;
+}
+
+function AnalisiAzienda() {
   const t = useT();
   const permissions = usePermissions();
-  const { isFeatureEnabled, isLoading: flagsLoading } = useFeatureFlags();
+  const { isFeatureEnabled, isLoading: flagsLoading, featureLoadFailed, retryFeatures } = useFeatureFlags();
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -163,12 +178,46 @@ export default function ControlloGestione() {
     return { meseDa: filters.mese, meseA: filters.mese };
   }, [filters.periodo, filters.mese]);
 
-  if (permissions.isLoading) return null;
+  const loading = (
+    <div role="status" className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
+      <span aria-hidden className="size-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" />
+      {t("Caricamento…")}
+    </div>
+  );
+  const queryClient = useQueryClient();
+  const azienda = useEffectiveCompanyId();
+  const prepara = activeTab === "dash" && !flagsLoading && !featureLoadFailed &&
+    !permissions.isLoading && !permissions.loadError && permissions.canViewControlloGestione &&
+    permissions.canViewBankBalances && isFeatureEnabled("controllo_gestione_v1");
+  useEffect(() => {
+    if (!prepara || !azienda) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const { loadForecastDataset } = await import("@/hooks/useForecastLedger");
+        const { dayKey } = await import("@/lib/finance/forecastLedger");
+        if (cancelled || document.hidden) return;
+        const today = dayKey(new Date());
+        await queryClient.prefetchQuery({
+          queryKey: ["cashflow", "ledger", azienda, today],
+          queryFn: () => loadForecastDataset(azienda, today),
+          staleTime: 60_000,
+        });
+      } catch {
+        // Il caricamento anticipato non deve mai bloccare la dashboard.
+      }
+    }, 1200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [azienda, prepara, queryClient]);
+
+  if (permissions.isLoading) return loading;
+  if (permissions.loadError) return <ErrorBlock onRetry={() => window.location.reload()} />;
   if (!permissions.canViewControlloGestione) {
     return <Navigate to="/azienda" replace />;
   }
 
-  if (flagsLoading) return null;
+  if (flagsLoading) return loading;
+  if (featureLoadFailed) return <ErrorBlock onRetry={retryFeatures} />;
   if (!isFeatureEnabled("controllo_gestione_v1")) {
     return (
       <div className="flex flex-col h-full">
@@ -178,7 +227,12 @@ export default function ControlloGestione() {
     );
   }
 
-  const tabVisibile: CGTab = isMobile && !TAB_MOBILE.includes(activeTab) ? "dash" : activeTab;
+  const soloDesktop = isMobile && !TAB_MOBILE.includes(activeTab);
+  const ingresso = location.pathname.replace(/\/$/, "").endsWith("/controllo-gestione");
+  const tabVisibile: CGTab = soloDesktop || ingresso
+    ? permissions.canViewBankBalances ? "dash" : "commesse"
+    : activeTab;
+  const vistaCE = new URLSearchParams(location.search).get("ceView");
   const anniDisponibili = [0, 1, 2, 3].map((d) => new Date().getFullYear() - 2 + d);
   // «Scarica tutto»: le sezioni che le schede mostrano a questo utente (senza il permesso sui
   // saldi bancari restano fuori quelle che li contengono, come nelle schede).
@@ -221,9 +275,10 @@ export default function ControlloGestione() {
             showScenario={activeTab === "piano"}
             // Periodo/Mese oggi li consuma solo il CE riclassificato: altrove erano
             // controlli morti. Li mostriamo solo dove filtrano davvero.
-            showPeriodo={activeTab === "ce"}
+            showPeriodo={activeTab === "ce" && vistaCE !== "mensile" && vistaCE !== "confronto"}
+            annoSoloExport={activeTab === "piano" || activeTab === "config"}
           />
-          <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={t("Scarica tutto")} />
+          <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={t("Scarica anno {anno}", { anno: String(filters.anno) })} />
         </div>
       )}
 
@@ -265,14 +320,19 @@ export default function ControlloGestione() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="min-w-[200px]">
-                {SCHEDE_DESKTOP.filter((s) => s.vis !== "sempre").map((s) => (
-                  <DropdownMenuItem
-                    key={s.tab}
-                    className={cn(CLASSE_VOCE_ALTRO[s.vis], s.tab === tabVisibile && "font-semibold text-foreground")}
-                    onSelect={() => handleTabChange(s.tab)}
-                  >
-                    {t(s.label)}
-                  </DropdownMenuItem>
+                {GRUPPI.map(gruppo => (
+                  <div key={gruppo.titolo}>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">{t(gruppo.titolo)}</DropdownMenuLabel>
+                    {SCHEDE_DESKTOP.filter(s => gruppo.schede.includes(s.tab)).map(s => (
+                      <DropdownMenuItem
+                        key={s.tab}
+                        className={cn(CLASSE_VOCE_ALTRO[s.vis], s.tab === tabVisibile && "font-semibold text-foreground")}
+                        onSelect={() => handleTabChange(s.tab)}
+                      >
+                        {t(s.label)}
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -282,8 +342,16 @@ export default function ControlloGestione() {
 
         {/* Da tablet il margine lo dà il layout: niente p-4 in più. */}
         <div className={isMobile ? "p-3 sm:p-4" : undefined}>
+          {soloDesktop && (
+            <p role="status" className="mb-3 rounded-lg bg-muted px-3 py-2 text-sm">
+              {t("La sezione {scheda} è disponibile su schermi più grandi.", {
+                scheda: t(SCHEDE_DESKTOP.find(s => s.tab === activeTab)?.label ?? ""),
+              })}
+            </p>
+          )}
+          <Suspense fallback={loading}>
           <TabsContent value="dash" className="mt-0">
-            {permissions.canViewBankBalances ? <TabDashboard anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
+            {permissions.canViewBankBalances ? <TabDashboard key={filters.anno} anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
           </TabsContent>
           <TabsContent value="ce" className="mt-0">
             <TabCERiclassificato
@@ -323,7 +391,7 @@ export default function ControlloGestione() {
             {permissions.canViewBankBalances ? <TabRatingBancario anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
           </TabsContent>
           <TabsContent value="pdf" className="mt-0">
-            <TabPacchettoBanca anno={filters.anno} />
+            {permissions.canViewBankBalances ? <TabPacchettoBanca key={filters.anno} anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
           </TabsContent>
           <TabsContent value="config" className="mt-0">
             {/* Cassa (cosa entra ed esce dal conto) e competenza (costi e ricavi del
@@ -342,6 +410,7 @@ export default function ControlloGestione() {
               </TabsContent>
             </Tabs>
           </TabsContent>
+          </Suspense>
         </div>
       </Tabs>
     </div>

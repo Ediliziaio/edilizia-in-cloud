@@ -14,8 +14,8 @@
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  color: #24344d;
-  background-color: #f5f7fa;
+  color: #30343d;
+  background-color: #faf9f7;
 }
 .gare-app :where(button,input,select,textarea,.font-sans) { font-family: var(--ga-ui-font); }
 .gare-app :where(.text-xs) { font-size: 13px; line-height: 1.6; }
@@ -136,13 +136,25 @@
 }
 
 /* Compact operational layouts, scoped to the local Gare shell. */
-.gare-app .ga-workspace-heading { padding-top: 13px; padding-bottom: 13px; }
+.gare-app .ga-workspace { border-color: #e8e4de; box-shadow: 0 2px 8px #45341906; }
+.gare-app .ga-workspace-heading { padding-top: 14px; padding-bottom: 14px; background: #fff; }
+.gare-app .ga-workspace-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.gare-app .ga-workspace-heading h1 { font-size: 22px; line-height: 1.3; color: #30343d; }
+.gare-app .ga-workspace-icon { display: grid; place-items: center; flex-shrink: 0; width: 39px; height: 39px; border-radius: 11px; color: #cf5d13; background: #fff0e3; border: 1px solid #ffe1c7; }
+.gare-app .ga-pilot-badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #70716f; background: #f4f3f0; border: 1px solid #eae7e1; }
+.gare-app .ga-workspace nav { background: #fff; border-color: #eeeae5; }
+.gare-app .ga-workspace nav a { margin-top: 4px; border-radius: 7px 7px 0 0; color: #737780; }
+.gare-app .ga-workspace nav a[aria-current=page] { background: #fff3e8; color: #a64c14; border-bottom-color: #f47b22; }
+.gare-app .ga-workspace nav a[aria-current=page]>span { background: #ffe4cc; color: #9d4710; }
+.gare-app .ga-service-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 7px 12px; margin-bottom: 10px; border: 1px solid #ece5d7; border-radius: 9px; background: #fffdf6; color: #756345; font-size: 12px; line-height: 1.5; }
+.gare-app .ga-service-status strong { font-weight: 650; color: #665536; }
+.gare-app .ga-service-status button { height: 29px; font-size: 11px; background: #fff; border-color: #e6dfd1; }
 .gare-app .ga-panel-heading { padding: 12px 15px 10px; gap: 10px; }
 .gare-app .ga-panel-body { padding: 13px 15px; }
 .gare-app .ga-panel-heading p { margin-top: 3px; }
-.gare-app .ga-empty { padding: 20px 16px; }
+.gare-app .ga-empty { padding: 24px 18px; background: #fffdf9; border-color: #e7dfd3; }
 .gare-app .ga-empty h2 { font-size: 14px; }
-.gare-app .ga-empty>div { max-width: 520px; }
+.gare-app .ga-empty>div { max-width: 520px; margin-left: auto; margin-right: auto; }
 .gare-app .ga-hub-summary { margin-bottom: 12px; border-radius: 12px; }
 .gare-app .ga-hub-summary-heading { padding: 12px 15px 0; gap: 12px; }
 .gare-app .ga-hub-summary h2 { font-size: 20px; line-height: 1.35; letter-spacing: -.025em; }
@@ -257,12 +269,12 @@
 .gare-app .ga-desk-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 1px 0 11px; }
 .gare-app .ga-desk-title h2 { font-size: 23px; font-weight: 750; letter-spacing: -.035em; line-height: 1.3; color: #203b5b; }
 .gare-app .ga-desk-title .ga-eyebrow { margin-bottom: 3px; font-size: 9px; }
-.gare-app .ga-desk-phases { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); background: #fff; border: 1px solid #dce5ef; border-radius: 10px; padding: 5px; gap: 4px; }
+.gare-app .ga-desk-phases { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); background: #fff; border: 1px solid #dce5ef; border-radius: 10px; padding: 5px; gap: 4px; }
 .gare-app .ga-desk-phases button { display: flex; align-items: center; gap: 8px; padding: 10px 8px; min-height: 60px; text-align: left; border-radius: 7px; color: #718098; min-width: 0; border: 1px solid transparent; }
 .gare-app .ga-desk-phases button:hover { background: #f4f7fb; }
-.gare-app .ga-desk-phases button[aria-current] { border-color: #cfdbec; background: #edf3fa; color: #244b75; }
+.gare-app .ga-desk-phases button[aria-current] { border-color: #efcaa9; background: #fff5e9; color: #85451f; }
 .gare-app .ga-desk-phase-number { width: 24px; height: 24px; border: 1px solid #dbe4ef; background: #f5f8fc; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 11px; }
-.gare-app [aria-current]>.ga-desk-phase-number { color: #fff; background: #284e79; border-color: #284e79; }
+.gare-app [aria-current]>.ga-desk-phase-number { color: #fff; background: #a65020; border-color: #a65020; }
 .gare-app .ga-desk-phases strong { display: block; font-size: 13px; font-weight: 750; }
 .gare-app .ga-desk-phases small { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 450; line-height: 1.4; }
 .gare-app .ga-desk-phase-count { margin-left: auto; font-size: 10px; color: #886326; background: #fff5df; border-radius: 4px; min-width: 18px; padding: 2px 4px; text-align: center; }
@@ -276,6 +288,7 @@
 .gare-app .ga-desk-next h3 { margin: 4px 0; font-size: 16px; font-weight: 750; color: #2c4669; line-height: 1.5; }
 .gare-app .ga-desk-next small { font-size: 11.5px; color: #6d8099; line-height: 1.5; }
 .gare-app .ga-desk-next>button { flex-shrink: 0; max-width: 100%; }
+.gare-app .ga-desk-error-detail { margin-top: 4px; font-size: 11px; color: #a53d3d; line-height: 1.5; }
 .gare-app .ga-desk-layout { display: grid; grid-template-columns: minmax(0,1fr) 310px; align-items: start; gap: 14px; }
 .gare-app .ga-desk-work,.gare-app .ga-desk-sidebar { min-width: 0; }
 .gare-app .ga-desk-work>.ga-panel { margin-bottom: 12px; }
@@ -294,7 +307,6 @@
 .gare-app .ga-desk-prepare-nav button { display: inline-flex; align-items: center; gap: 5px; padding: 9px 10px; font-size: 12px; border-radius: 6px; color: #627892; min-height: 38px; }
 .gare-app .ga-desk-prepare-nav button[aria-pressed=true] { background: #294b73; color: #fff; }
 .gare-app .ga-desk-outcome { font-size: 14px; color: #465f7d; padding: 10px 0; }
-.gare-app .ga-desk-error { padding: 10px 13px; margin-bottom: 10px; color: #a53d3d; background: #fff1f1; font-size: 13px; border: 1px solid #f0d6d6; border-radius: 7px; }
 .gare-app .ga-work-list { background: #fff; border: 1px solid #dce5ef; border-radius: 10px; overflow: hidden; }
 .gare-app .ga-work-list>header { padding: 12px 13px 8px; }
 .gare-app .ga-work-list h3 { font-size: 14px; font-weight: 750; color: #334f70; }
@@ -332,7 +344,7 @@
  .gare-app .ga-expert-tools>summary small { display: none; }
  .gare-app .ga-desk-title h2 { font-size: 21px; }
  .gare-app .ga-desk-title>a { font-size: 11px; }
- .gare-app .ga-desk-phases { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; padding: 4px; }
+ .gare-app .ga-desk-phases { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; padding: 4px; }
  .gare-app .ga-desk-phases button { flex-direction: column; gap: 5px; padding: 7px 2px; min-height: 62px; position: relative; text-align: center; }
  .gare-app .ga-desk-phases strong { font-size: 10px; line-height: 1.4; }
  .gare-app .ga-desk-phase-count { position: absolute; top: 3px; right: 0; min-width: 14px; padding: 0 3px; font-size: 9px; }
@@ -354,7 +366,7 @@
 .gare-app .ga-lot-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap: 7px; margin-bottom: 12px; }
 .gare-app .ga-lot-options button { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 10px 11px; border: 1px solid #dce5ef; border-radius: 8px; background: #f8fafc; text-align: left; color: #244462; overflow-wrap: anywhere; }
 .gare-app .ga-lot-options button:hover { border-color: #8ba5c0; }
-.gare-app .ga-lot-options button[aria-pressed=true] { background: #eaf2fa; border-color: #7c9ab9; box-shadow: inset 0 -2px #356591; }
+.gare-app .ga-lot-options button[aria-pressed=true] { color: #85451f; background: #fff5e9; border-color: #efcaa9; box-shadow: inset 0 -2px #e77b25; }
 .gare-app .ga-lot-options strong { font-size: 13px; }
 .gare-app .ga-lot-options :is(small,span) { color: #526982; font-size: 11px; line-height: 1.35; }
 .gare-app .ga-assessment-rows { display: grid; gap: 8px; }
@@ -601,6 +613,43 @@
  gap: 10px;
 }
 .gare-app .ga-opportunity-layout > :is(.ga-today-fold, .ga-opportunity-tools) { margin: 0; }
+.gare-app .ga-opportunity-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gare-app .ga-opportunity-phase-strip { display: grid; grid-template-columns: repeat(7,minmax(108px,1fr)); gap: 6px; overflow-x: auto; padding-bottom: 7px; }
+.gare-app .ga-opportunity-phase-strip>button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 51px; padding: 10px; border: 1px solid #e4e5e9; border-top: 3px solid var(--phase-color); border-radius: 8px; background: #fff; text-align: left; }
+.gare-app .ga-opportunity-phase-strip>button:hover { background: #faf8f5; border-color: var(--phase-color); }
+.gare-app .ga-opportunity-phase-strip>button[aria-pressed=true] { border-color: var(--phase-color); background: #fff4e7; box-shadow: 0 0 0 1px var(--phase-color); }
+.gare-app .ga-opportunity-phase-strip span { color: #525a65; font-size: 12px; }
+.gare-app .ga-opportunity-phase-strip strong { color: var(--phase-color); font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.gare-app .ga-opportunity-board-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; color: #737b85; font-size: 12px; }
+.gare-app .ga-opportunity-board-toolbar label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.gare-app .ga-opportunity-board-toolbar input { accent-color: #b65a24; }
+.gare-app .ga-opportunity-lanes { display: grid; grid-template-columns: repeat(var(--lane-count),minmax(min(100%,280px),1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 5px; }
+.gare-app .ga-opportunity-lanes--single { grid-template-columns: minmax(0,420px); }
+.gare-app .ga-opportunity-lane { min-width: 0; border: 1px solid #e2e5e9; border-top: 3px solid var(--phase-color); border-radius: 10px; padding: 10px; background: #f6f7f9; }
+.gare-app .ga-opportunity-lane>header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 1px 2px 11px; }
+.gare-app .ga-opportunity-lane>header>div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gare-app .ga-opportunity-lane h3 { font-size: 13px; font-weight: 750; color: #414c5b; }
+.gare-app .ga-opportunity-lane>header span { font-size: 11px; color: #79818c; }
+.gare-app .ga-opportunity-lane>header>strong { font-size: 12px; font-weight: 650; color: #64707f; font-variant-numeric: tabular-nums; }
+.gare-app .ga-opportunity-lane>ul { display: grid; gap: 9px; }
+.gare-app .ga-opportunity-lane-empty { margin: 0; padding: 13px 4px; font-size: 12px; color: #8b919a; }
+.gare-app .ga-opportunity-item.ga-opportunity-card { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 10px; padding: 14px; border: 1px solid #e2e6ec; border-radius: 9px; background: #fff; box-shadow: 0 2px 4px #23354a04; }
+.gare-app .ga-opportunity-item.ga-opportunity-card:hover { border-color: #bdc9d8; box-shadow: 0 3px 9px #23354a0b; }
+.gare-app .ga-opportunity-card .ga-opportunity-name { grid-column: 1/-1; }
+.gare-app .ga-opportunity-card .ga-opportunity-field-label { position: static; width: auto; height: auto; clip-path: none; color: #808691; font-size: 10px; }
+.gare-app .ga-opportunity-card .ga-opportunity-name>p { margin-top: 5px; font-size: 11.5px; }
+.gare-app .ga-opportunity-card-meta { display: flex; grid-column: 1/-1; flex-wrap: wrap; gap: 7px 12px; color: #798390; font-size: 11px; }
+.gare-app .ga-opportunity-card-meta>span { display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.gare-app .ga-opportunity-card-meta .ga-opportunity-card-checks { color: #9a6326; }
+.gare-app .ga-opportunity-card .ga-opportunity-row-actions { grid-column: 1/-1; justify-content: flex-end; border-top: 1px solid #edf0f3; padding-top: 8px; }
+.gare-app .ga-opportunity-card .ga-opportunity-row-actions>a { margin-right: auto; font-size: 12px; color: #9d4d1d; }
+.gare-app .ga-opportunity-card .ga-opportunity-extra { padding: 10px; }
+@media(max-width:600px) {
+ .gare-app .ga-opportunity-header-actions { width: 100%; justify-content: space-between; }
+ .gare-app .ga-opportunity-phase-strip { grid-template-columns: repeat(7,112px); }
+ .gare-app .ga-opportunity-board-toolbar { align-items: flex-start; }
+ .gare-app .ga-opportunity-card .ga-opportunity-row-actions button { width: 34px; }
+}
 .gare-app .ga-today-fold summary { min-height: 42px; }
 .gare-app .ga-today-actions {
  display: grid;
@@ -819,6 +868,25 @@
 }
 
 .gare-app .ga-participation-layout { display: grid; gap: 10px; }
+.gare-app .ga-participation-start { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(250px,.8fr); overflow: hidden; border: 1px solid #e8e1d7; border-radius: 14px; background: #fff; box-shadow: 0 2px 8px #45341905; }
+.gare-app .ga-start-intro { padding: 28px; background: linear-gradient(115deg,#fff7ed 0%,#fffdf9 65%,#fff 100%); }
+.gare-app .ga-start-icon { display: grid; place-items: center; width: 47px; height: 47px; margin-bottom: 17px; color: #d96a1b; background: #ffe9d1; border: 1px solid #ffdbb6; border-radius: 13px; }
+.gare-app .ga-start-intro h2 { margin: 0; font-size: 21px; font-weight: 750; letter-spacing: -.025em; line-height: 1.35; color: #30343d; }
+.gare-app .ga-start-intro p { margin: 9px 0 0; font-size: 13px; color: #74767b; }
+.gare-app .ga-start-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+.gare-app .ga-start-actions a { gap: 8px; min-height: 36px; font-size: 12px; }
+.gare-app .ga-start-steps { display: flex; flex-direction: column; justify-content: center; gap: 22px; margin: 0; padding: 28px 30px; list-style: none; border-left: 1px solid #f0eae1; }
+.gare-app .ga-start-steps li { display: flex; align-items: center; gap: 13px; }
+.gare-app .ga-start-steps li>svg { flex-shrink: 0; color: #b87837; }
+.gare-app .ga-start-steps li:last-child>svg { color: #34836a; }
+.gare-app .ga-start-steps strong { display: block; color: #454850; font-size: 13px; font-weight: 650; }
+.gare-app .ga-start-steps span { display: block; margin-top: 3px; color: #81848a; font-size: 12px; }
+@media(max-width:700px) {
+ .gare-app .ga-workspace-heading h1 { font-size: 19px; }
+ .gare-app .ga-participation-start { grid-template-columns: minmax(0,1fr); }
+ .gare-app .ga-start-intro { padding: 22px; }
+ .gare-app .ga-start-steps { padding: 20px 22px; border-left: 0; border-top: 1px solid #f0eae1; gap: 16px; }
+}
 .gare-app .ga-participation-layout > .ga-fold-panel { margin: 0; }
 .gare-app .ga-participation-count {
  display: flex;

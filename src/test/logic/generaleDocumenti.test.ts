@@ -314,7 +314,7 @@ describe("parole e date", () => {
     expect(t("durc")).toBe("Scade domani");
     expect(t("polizza_car")).toBe("Manca la data di scadenza");
     expect(t("psc")).toBe("Manca");
-    expect(t("atti_aggiuntivi")).toBe("Non caricato");
+    expect(t("atti_aggiuntivi")).toBe("Facoltativo");
   });
 
   it("le date si contano a giorni interi, anche a cavallo dell'ora legale", () => {

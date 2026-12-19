@@ -1,3 +1,5 @@
+import { toast as supportToast } from "sonner";
+import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
@@ -94,6 +96,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
+import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
 import { macroAreas, type NavItem, type MacroArea } from "@/lib/sidebarConfig";
 import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
 import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
@@ -248,7 +251,7 @@ const ImpersonationBanner = memo(function ImpersonationBanner() {
     // super admin salta tra aziende senza scrollare. Lo SWITCHER ⇅ è l'elemento
     // primario a sinistra — mostra l'azienda corrente E permette di cambiarla in
     // 1 tap (dinamico), quindi niente più nome duplicato accanto.
-    <div className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
+    <div data-impersonation-banner className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
       <div className="flex items-center gap-2 min-w-0">
         <AlertTriangle className="h-4 w-4 shrink-0 animate-pulse" />
         <span className="hidden shrink-0 text-sm font-medium sm:inline">{t("Stai visualizzando:")}</span>
@@ -454,10 +457,14 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   const collapsed = state === "collapsed" && !sidebarAPannello;
   const searchCorrente = useLocation().search;
 
-  const isActive = (url: string) => voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
+  const isActive = (url: string) => {
+    if ((pathname === "/azienda/gare" || pathname.startsWith("/azienda/gare/")) && (url === "/azienda/gare" || url.startsWith("/azienda/gare/"))) return url === sectionHref(currentGareSection(pathname));
+    return voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
+  };
 
   const hasActiveChild = visibleItems.some(item => isActive(item.url));
   const AreaIcon = area.icon;
+  const MenuLink = area.id === "area_pratiche" ? Link : NavLink;
 
   // ── Single-link mode: macroArea con 1 solo item senza groupLabel ────────
   // Renderizza come voce diretta (no collapse, no doppione visivo).
@@ -474,8 +481,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild>
-                <NavLink
+                <MenuLink
                   to={toHref(item.url)}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center justify-center transition-colors",
                     active ? "bg-sidebar-primary/10 text-sidebar-primary" : "text-sidebar-foreground/60 hover:text-sidebar-foreground/90",
@@ -483,7 +491,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                   title={t(item.title)}
                 >
                   <ItemIcon className="h-4 w-4" />
-                </NavLink>
+                </MenuLink>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -496,8 +504,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
-              <NavLink
+              <MenuLink
                 to={toHref(item.url)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-lg mx-1.5 px-3 py-1.5 text-[11.5px] transition-colors",
                   active
@@ -512,7 +521,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                     BETA
                   </Badge>
                 )}
-              </NavLink>
+              </MenuLink>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -565,9 +574,10 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                       const active = isActive(item.url);
                       const isDemo = isDemoItem(item);
                       return (
-                        <NavLink
+                        <MenuLink
                           key={item.url}
                           to={toHref(item.url)}
+                          aria-current={active ? "page" : undefined}
                           className={cn(
                             "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[11.5px] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                             active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
@@ -581,7 +591,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           ) : item.isBeta && (
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">BETA</Badge>
                           )}
-                        </NavLink>
+                        </MenuLink>
                       );
                     });
 
@@ -655,8 +665,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                   return (
                     <SidebarMenuItem key={item.url}>
                       <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
-                        <NavLink
+                        <MenuLink
                           to={toHref(item.url)}
+                          aria-current={active ? "page" : undefined}
                           className={cn(
                             "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-sidebar-foreground/75 transition-all duration-150 hover:bg-muted hover:text-sidebar-foreground border-l-2 border-l-transparent",
                             active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
@@ -673,7 +684,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           ) : item.isBeta && (
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">BETA</Badge>
                           )}
-                        </NavLink>
+                        </MenuLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
@@ -729,7 +740,9 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
             const isEmailItem = item.url === "/azienda/email";
             const isChatItem = item.url === "/azienda/chat";
             const itemUrl =
-              item.url === "/azienda/cruscotto"
+              isChatItem && (permissions.canViewCompanyWhatsappInbox || permissions.canViewMarketingWhatsapp)
+                ? "/azienda/chat?tab=conversazioni"
+                : item.url === "/azienda/cruscotto"
                 ? (permissions.isLoading ? item.url : getSmartCruscottoPath(permissions, role))
                 : item.url;
 
@@ -1595,6 +1608,30 @@ export function CompanyLayout(){
   return <CommercialAccessBoundary><CompanyLayoutFrame tenant={tenant}/></CommercialAccessBoundary>;
 }
 
+/**
+ * Nei preventivatori col guscio comune (Computo e dintorni) la tabella delle
+ * lavorazioni e l'anteprima a destra si contendono lo spazio: il menu laterale
+ * dell'app, qui, non serve. Si richiude da solo entrando in quella vista e
+ * torna come prima uscendone; un riapertura manuale mentre si è dentro resta
+ * valida (l'effetto reagisce solo al cambio di `attivo`, non a ogni toggle).
+ */
+function RichiudiBarraLateraleNelGuscio({ attivo }: { attivo: boolean }): null {
+  const { open, setOpen, isMobile } = useSidebar();
+  const statoPrecedente = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (isMobile) return;
+    if (attivo) {
+      statoPrecedente.current = open;
+      setOpen(false);
+    } else if (statoPrecedente.current !== null) {
+      setOpen(statoPrecedente.current);
+      statoPrecedente.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambio di `attivo`, non a ogni apertura manuale
+  }, [attivo]);
+  return null;
+}
+
 function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutTenantSetup>}) {
   const {
     user,
@@ -1614,7 +1651,33 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
   const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
   const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
-  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
+  const supportScope = user?.id + "/" + effectiveCompany?.id;
+  const waitingForSupport = useRef({ scope: "", until: 0 });
+  const waitForReply = () => { waitingForSupport.current = { scope: supportScope, until: Date.now() + 15 * 60_000 }; };
+  const [replyThread,setReplyThread] = useState<string>();
+  const { unreadCount, markAsRead, firstThread } = useUnreadSupportCount({
+    enabled: deferredRealtimeReady && showSupport,
+    onReply: (threadId) => {
+      const waiting = waitingForSupport.current;
+      waitingForSupport.current = { scope: "", until: 0 };
+      if (!supportOpen && waiting.scope === supportScope && waiting.until > Date.now()
+          && document.hasFocus() && document.visibilityState === "visible"
+          && !document.querySelector('[role="dialog"], [role="alertdialog"], input:focus, textarea:focus, [contenteditable]:focus, select:focus')) {
+        setReplyThread(threadId);
+        setSupportOpen(true);
+        return;
+      }
+      if (!supportOpen) supportToast(t("Nuovo messaggio dal supporto"), {
+        id: supportScope,
+        action: { label: t("Apri chat supporto"), onClick: () => {
+          setChannelDialogOpen(false);
+          setReplyThread(threadId);
+          setSupportOpen(true);
+        } },
+      });
+    },
+  });
+  useEffect(() => () => { supportToast.dismiss(supportScope); }, [supportScope, showSupport]);
   const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
   const location = useLocation();
   const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
@@ -1686,7 +1749,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
       : "p-3 md:p-4 xl:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
 
   const handleOpenChat = () => {
-    markAsRead();
+    setReplyThread(firstThread);
     setSupportOpen(true);
   };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
@@ -1697,6 +1760,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     <>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     <SidebarProvider pannelloSotto={1280}>
+      <RichiudiBarraLateraleNelGuscio attivo={isGuscioPreventivatore} />
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
           `overflow: hidden/auto` qui e su <main> il browser prendeva loro come
           riferimento per gli elementi «sticky», e quelli non si incollavano mai
@@ -1771,7 +1835,8 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* ViewAsDropdown — visibile SOLO durante impersonazione super_admin */}
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
-                link a timbrature e ferie. Solo chi ha un profilo HR lo vede. */}
+                menu personale. Le azioni richiedono un profilo HR attivo. */}
+            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname}/>}
             <TimbraHeaderButton />
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}
@@ -1825,7 +1890,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
                 il bottone verde da 150px spingeva fuori le icone. */}
             {showSupport && (
-              <Button variant="outline" size="sm" className="relative hidden md:flex bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => setChannelDialogOpen(true)}>
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
                 <HeadphonesIcon className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (
@@ -1891,13 +1956,13 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         <ErrorBoundary title={t("Errore nell’apertura dell’assistenza")}>
           <Suspense fallback={<AperturaPannello />}>
             {channelDialogOpen !== null && (
-              <SupportChannelDialog
+              <SupportChannelDialog key={supportScope} onRequested={waitForReply}
                 open={channelDialogOpen}
                 onOpenChange={setChannelDialogOpen}
                 onOpenChat={handleOpenChat}
               />
             )}
-            {supportOpen !== null && <SupportChatSheet open={supportOpen} onOpenChange={setSupportOpen} />}
+            {supportOpen !== null && <SupportChatSheet initialId={replyThread} key={supportScope + (replyThread ?? "")} onRequested={waitForReply} onRead={markAsRead} open={supportOpen} onOpenChange={setSupportOpen} />}
           </Suspense>
         </ErrorBoundary>
       )}

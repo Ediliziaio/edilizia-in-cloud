@@ -24,7 +24,7 @@ const conti = [
 
 const scrittura = (numero: number, data: string, righe: Array<[string, number, number, string | null]>) => ({
   id: `s${numero}`, esercizio: 2026, numero, data_registrazione: data, causale: "Fattura emessa", descrizione: null as string | null,
-  documento_numero: `F${numero}`, documento_data: data, origine: "fattura_emessa", storno_di: null as string | null,
+  documento_numero: `F${numero}`, documento_data: data, origine: "fattura_emessa", origine_id: `fattura-${numero}`, storno_di: null as string | null,
   contabilita_righe: righe.map(([conto_id, dare, avere, descrizione], i) => ({ riga: i + 1, conto_id, dare, avere, descrizione })),
 });
 
@@ -35,7 +35,8 @@ const scritture = [
 ];
 
 function builder(table: string) {
-  const dati = table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? scritture : [];
+  const dati = table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? scritture :
+    table === "contabilita_identita_partite" ? scritture.map(s => ({ id: s.id, soggetto_id: s.numero === 3 ? "beta" : "alfa" })) : [];
   const b: Record<string, unknown> = {};
   for (const m of ["select", "eq", "order", "range", "limit", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
   b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: dati, error: null }).then(ok);

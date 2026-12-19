@@ -74,8 +74,8 @@ export default function CampoIngressi() {
   });
   const ingressoDitta = useMutation({
     mutationFn: async (operaioId: string) => {
-      const { error } = await (supabase as unknown as { rpc: (n: "campo_ingresso_ditta", a: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }> })
-        .rpc("campo_ingresso_ditta", { p_order_id: orderId, p_operaio_id: operaioId });
+      const { error } = await (supabase as unknown as { rpc: (n: "ingresso_operaio_esterno", a: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }> })
+        .rpc("ingresso_operaio_esterno", { p_order_id: orderId, p_operaio_id: operaioId });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campo-ingressi", orderId] }),

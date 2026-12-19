@@ -1,9 +1,11 @@
+import { giornoLocale, leggiReport, perContatti, type FinestraAds } from "@/lib/reporting/reportRows";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
   buildAdsCallCenterReportRows,
+  contattoDaAnnuncio,
   summarizeAdsCallCenterReportRows,
   type AdsCallCenterAppointmentRow,
   type AdsCallCenterCallRow,
@@ -16,21 +18,23 @@ const table = (name: string) => (supabase as any).from(name);
 
 export function useAdsCallCenterReport({
   companyId,
-  daysBack = 180,
+  daysBack = 180, finestra,
   provider = "all",
 }: {
   companyId?: string;
-  daysBack?: number;
+  daysBack?: number; finestra?: FinestraAds;
   provider?: AdsCallCenterProviderFilter;
 }) {
-  const fromDate = useMemo(() => {
+  const fromDefault = useMemo(() => {
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - daysBack);
     return date.toISOString();
   }, [daysBack]);
 
+  const fromDate = finestra?.da ?? fromDefault;
+  const toDate = finestra?.a;
   const query = useQuery({
-    queryKey: ["ads-callcenter-report", companyId, daysBack, provider],
+    queryKey: ["ads-callcenter-report", companyId, daysBack, provider, finestra?.da, toDate],
     queryFn: async () => {
       if (!companyId) {
         return {
@@ -40,11 +44,12 @@ export function useAdsCallCenterReport({
         };
       }
 
-      const contacts = await fetchContacts(companyId, fromDate);
-      const contactIds = contacts.map((contact) => contact.id).filter(Boolean);
+      const contacts = await fetchContacts(companyId, fromDate, toDate);
+      // Solo i contatti arrivati dagli annunci: il report scarta gli altri, inutile leggerne le chiamate.
+      const contactIds = contacts.filter(contattoDaAnnuncio).map((contact) => contact.id).filter(Boolean);
       const [calls, appointments] = await Promise.all([
-        fetchCalls(companyId, contactIds, fromDate),
-        fetchAppointments(companyId, contactIds),
+        fetchCalls(companyId, contactIds, fromDate, toDate),
+        fetchAppointments(companyId, contactIds, fromDate, toDate),
       ]);
 
       return { contacts, calls, appointments };
@@ -69,69 +74,45 @@ export function useAdsCallCenterReport({
     rows,
     totals,
     isLoading: query.isLoading,
-    error: query.error instanceof Error ? query.error.message : null,
+    error: query.isError ? "Dati delle campagne non disponibili" : null,
     refetch: query.refetch,
   };
 }
 
-async function fetchContacts(companyId: string, fromDate: string): Promise<AdsCallCenterContactRow[]> {
+async function fetchContacts(companyId: string, fromDate: string, toDate?: string): Promise<AdsCallCenterContactRow[]> {
   const fullSelect =
     "id, source, source_campaign_id, attr_source, attr_medium, attr_campaign, attr_content, meta_campaign_id, meta_adset_id, meta_ad_id, google_campaign_id, google_ad_group_id, google_ad_id, gclid, wbraid, gbraid, created_at";
   const fallbackSelect =
     "id, source, source_campaign_id, attr_source, attr_medium, attr_campaign, attr_content, created_at";
 
-  try {
-    const { data, error } = await table("marketing_contacts")
-      .select(fullSelect)
-      .eq("company_id", companyId)
-      .gte("created_at", fromDate)
-      .order("created_at", { ascending: false })
-      .limit(3000);
-    if (!error) return (data ?? []) as AdsCallCenterContactRow[];
+
+  const load = (fields: string) => leggiReport<AdsCallCenterContactRow>((da, a) => {
+    let q = table("marketing_contacts").select(fields).eq("company_id", companyId).is("deleted_at", null).gte("created_at", fromDate);
+    if (toDate) q = q.lte("created_at", toDate);
+    return q.order("created_at").order("id").range(da, a);
+  });
+  try { return await load(fullSelect); } catch (error) {
     if (!isSchemaFallbackError(error)) throw error;
-
-    const fallback = await table("marketing_contacts")
-      .select(fallbackSelect)
-      .eq("company_id", companyId)
-      .gte("created_at", fromDate)
-      .order("created_at", { ascending: false })
-      .limit(3000);
-    if (fallback.error) throw fallback.error;
-    return (fallback.data ?? []) as AdsCallCenterContactRow[];
-  } catch {
-    return [];
+    return load(fallbackSelect);
   }
 }
 
-async function fetchCalls(companyId: string, contactIds: string[], fromDate: string): Promise<AdsCallCenterCallRow[]> {
-  if (contactIds.length === 0) return [];
-  try {
-    const { data, error } = await table("call_logs")
-      .select("id, contact_id, outcome, started_at, duration_sec")
-      .eq("company_id", companyId)
-      .in("contact_id", contactIds)
-      .gte("started_at", fromDate)
-      .limit(5000);
-    if (error) throw error;
-    return (data ?? []) as AdsCallCenterCallRow[];
-  } catch {
-    return [];
-  }
+function fetchAppointments(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  return perContatti(ids, lotto => leggiReport<AdsCallCenterAppointmentRow>((da, a) => {
+    let q = table("appointments").select("id, contact_id, status, is_completed").eq("company_id", companyId).in("contact_id", lotto);
+    if (toDate) q = q.gte("appointment_date", giornoLocale(fromDate)).lte("appointment_date", giornoLocale(toDate));
+    return q.order("id").range(da, a);
+  }));
 }
 
-async function fetchAppointments(companyId: string, contactIds: string[]): Promise<AdsCallCenterAppointmentRow[]> {
-  if (contactIds.length === 0) return [];
-  try {
-    const { data, error } = await table("appointments")
-      .select("id, contact_id, status")
-      .eq("company_id", companyId)
-      .in("contact_id", contactIds)
-      .limit(3000);
-    if (error) throw error;
-    return (data ?? []) as AdsCallCenterAppointmentRow[];
-  } catch {
-    return [];
-  }
+
+function fetchCalls(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  return perContatti(ids, lotto => leggiReport<AdsCallCenterCallRow>((da, a) => {
+    let q = table("call_logs").select("id, contact_id, outcome, started_at, duration_sec").eq("company_id", companyId)
+      .in("contact_id", lotto).gte("started_at", fromDate);
+    if (toDate) q = q.lte("started_at", toDate);
+    return q.order("id").range(da, a);
+  }));
 }
 
 function isSchemaFallbackError(err: unknown) {

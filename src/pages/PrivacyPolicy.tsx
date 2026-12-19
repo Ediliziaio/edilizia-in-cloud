@@ -4,8 +4,8 @@ export default function PrivacyPolicy() {
   return (
     <LegalLayout
       title="Privacy Policy"
-      metaDescription="Informativa sul trattamento dei dati personali di Edilizia in Cloud (Domus Group S.r.l.) ai sensi del GDPR (Reg. UE 2016/679)."
-      lastUpdate="30 ottobre 2026"
+      metaDescription="Informativa sul trattamento dei dati personali di Edilizia in Cloud (Andriciuc Florin Ovidiu) ai sensi del GDPR (Reg. UE 2016/679)."
+      lastUpdate="8 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_Privacy-Policy.pdf"
       currentPath="/privacy-policy"
     >
@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
         Resa ai sensi degli artt. 13 e 14 del Regolamento (UE) 2016/679 ("GDPR") e del D.Lgs.
         196/2003 e ss.mm.ii. ("Codice Privacy").
         <br />
-        Ultimo aggiornamento: 30 ottobre 2026 · Versione: 1.4
+        Ultimo aggiornamento: 8 dicembre 2026 · Versione: 1.5
       </p>
 
       <h2>Indice</h2>
@@ -42,8 +42,8 @@ export default function PrivacyPolicy() {
 
       <h2>1. Premesse e ambito di applicazione</h2>
       <p>
-        La presente informativa (l'"Informativa") descrive le modalità con cui Domus Group S.r.l.
-        (di seguito, "Edilizia in Cloud", la "Società" o "noi"), in qualità di soggetto che eroga
+        La presente informativa (l'"Informativa") descrive le modalità con cui Andriciuc Florin
+        Ovidiu (di seguito, "Edilizia in Cloud", il "Titolare" o "noi"), in qualità di soggetto che eroga
         il servizio software-as-a-service "Edilizia in Cloud" (il "Servizio"), raccoglie e tratta i
         dati personali degli utenti che:
       </p>
@@ -55,7 +55,7 @@ export default function PrivacyPolicy() {
           lavori.ediliziaincloud.com (la "Piattaforma");
         </li>
         <li>
-          interagiscono con la Società per finalità commerciali, di assistenza, di marketing o
+          interagiscono con il Titolare per finalità commerciali, di assistenza, di marketing o
           contrattuali (i "Visitatori", i "Prospect" e i "Clienti", congiuntamente gli "Utenti").
         </li>
       </ul>
@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
         del Consumo").
       </p>
       <p>
-        La presente Informativa si applica unitamente, ove pertinente, ai contratti tra la Società
+        La presente Informativa si applica unitamente, ove pertinente, ai contratti tra il Titolare
         e i Clienti, ivi incluso l'Accordo per il Trattamento dei Dati Personali (Data Processing
         Agreement, "DPA") che disciplina il trattamento dei dati che il Cliente carica nella
         Piattaforma in qualità di Titolare del trattamento.
@@ -77,14 +77,11 @@ export default function PrivacyPolicy() {
       <p>Il Titolare del trattamento dei dati personali è:</p>
       <ul>
         <li>
-          <strong>Domus Group S.r.l.</strong>
+          <strong>Andriciuc Florin Ovidiu</strong>
         </li>
-        <li>Sede legale: Via Aurelio Saffi 29, 20123 Milano (MI)</li>
-        <li>Codice Fiscale e Partita IVA: 13132010961</li>
-        <li>
-          Iscritta al Registro delle Imprese di Milano Monza Brianza Lodi al n. 13132010961
-        </li>
-        <li>Capitale sociale: € 20.000,00 i.v.</li>
+        <li>Sede dell'attività: Via 1° Maggio 7F, 20097 San Donato Milanese (MI)</li>
+        <li>Partita IVA: 02010390439</li>
+        <li>Codice Fiscale: NDRFRN97D10Z129M</li>
         <li>
           Email:{" "}
           <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>
@@ -93,21 +90,16 @@ export default function PrivacyPolicy() {
           Email per la privacy:{" "}
           <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>
         </li>
-        <li>
-          PEC: <a href="mailto:domusgroupsrl@legalmail.it">domusgroupsrl@legalmail.it</a>
-        </li>
-        <li>Codice destinatario SDI: USAL8PV</li>
-        <li>Telefono: <a href="tel:+393501780908">+39 350 178 0908</a></li>
       </ul>
       <p>
-        La Società non ha attualmente designato un Responsabile della Protezione dei Dati (Data
+        Il Titolare non ha attualmente designato un Responsabile della Protezione dei Dati (Data
         Protection Officer — DPO) ai sensi degli artt. 37-39 GDPR.
       </p>
       <p>
         Per qualsiasi richiesta o esercizio dei diritti di cui agli artt. 15-22 GDPR, gli Utenti
         possono scrivere all'indirizzo{" "}
         <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a> oppure
-        alla PEC indicata sopra.
+        per raccomandata A/R all&apos;indirizzo indicato sopra.
       </p>
 
       <h2>3. Doppio ruolo: Titolare e Responsabile del trattamento</h2>
@@ -435,7 +427,7 @@ export default function PrivacyPolicy() {
         immagini, ricerca semantica e suggerimenti contestuali.
       </p>
       <p>
-        Per l'erogazione delle Funzionalità AI, la Società si avvale di modelli e servizi di
+        Per l'erogazione delle Funzionalità AI, il Titolare si avvale di modelli e servizi di
         intelligenza artificiale di fornitori terzi (i "Fornitori AI"), in parte tramite
         l'aggregatore OpenRouter (che instrada le richieste verso i modelli selezionati) e in parte
         tramite integrazione diretta. Tali Fornitori AI agiscono in qualità di Sub-responsabili del
@@ -465,7 +457,7 @@ export default function PrivacyPolicy() {
         disponibile anche su richiesta scritta a{" "}
         <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>.
       </p>
-      <p>In relazione a tali Funzionalità AI, la Società:</p>
+      <p>In relazione a tali Funzionalità AI, il Titolare:</p>
       <ul>
         <li>
           trasmette ai Fornitori AI solo i dati necessari a produrre la risposta richiesta; i
@@ -491,7 +483,7 @@ export default function PrivacyPolicy() {
         </li>
       </ul>
       <p>
-        <strong>Decisioni automatizzate (art. 22 GDPR).</strong> La Società non adotta decisioni
+        <strong>Decisioni automatizzate (art. 22 GDPR).</strong> Il Titolare non adotta decisioni
         basate unicamente su un trattamento automatizzato, compresa la profilazione, che producano
         effetti giuridici o incidano in modo analogo significativamente sugli interessati. Le
         Funzionalità AI assistono le persone: propongono testi, dati estratti, classificazioni e
@@ -509,7 +501,7 @@ export default function PrivacyPolicy() {
         13.5 dei Termini e Condizioni del Servizio.
       </p>
       <p>
-        La Società opera in conformità ai principi del Regolamento (UE) 2024/1689 ("AI Act") e
+        Il Titolare opera in conformità ai principi del Regolamento (UE) 2024/1689 ("AI Act") e
         adotta le misure di trasparenza e supervisione umana richieste dalla normativa applicabile
         in funzione del livello di rischio dei sistemi AI utilizzati.
       </p>
@@ -554,7 +546,7 @@ export default function PrivacyPolicy() {
         La Piattaforma permette alle aziende Clienti di far firmare documenti (ad esempio
         preventivi, contratti, ordini, verbali) ai propri clienti e collaboratori. La firma è
         offerta dall&apos;azienda Cliente che invia il documento: per questi dati il{" "}
-        <strong>Cliente è Titolare</strong> e la Società è Responsabile del trattamento (sezione
+        <strong>Cliente è Titolare</strong> e il Titolare è Responsabile del trattamento (sezione
         3.2 e DPA). La presente sezione informa i firmatari su come funziona il trattamento; le
         caratteristiche del servizio sono descritte anche nella pagina{" "}
         <a href="/firma-elettronica-avanzata">Firma elettronica avanzata</a>.
@@ -586,14 +578,14 @@ export default function PrivacyPolicy() {
         <strong>Conservazione.</strong> Il documento firmato, i dati di identificazione, la
         dichiarazione accettata e il registro dei passaggi della firma sono conservati per{" "}
         <strong>20 anni</strong>, come richiesto dall&apos;art. 57 del D.P.C.M. 22 febbraio 2013,
-        anche dopo la cessazione del rapporto tra la Società e l&apos;azienda Cliente. Durante
+        anche dopo la cessazione del rapporto tra il Titolare e l&apos;azienda Cliente. Durante
         questo periodo i dati non sono modificabili e sono usati solo come prova della firma.
       </p>
       <p>
         Per esercitare i propri diritti il firmatario si rivolge all&apos;azienda che gli ha
         inviato il documento; può anche scrivere a{" "}
-        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>, e la
-        Società inoltrerà la richiesta all&apos;azienda interessata.
+        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>, e il
+        Titolare inoltrerà la richiesta all&apos;azienda interessata.
       </p>
 
       <h2>7. Modalità del trattamento e sicurezza</h2>
@@ -604,7 +596,7 @@ export default function PrivacyPolicy() {
         integrità e riservatezza (art. 5 GDPR).
       </p>
       <p>
-        La Società ha implementato misure tecniche e organizzative adeguate, ai sensi degli artt.
+        Il Titolare ha implementato misure tecniche e organizzative adeguate, ai sensi degli artt.
         24, 25 e 32 GDPR, tra cui:
       </p>
       <ul>
@@ -667,7 +659,7 @@ export default function PrivacyPolicy() {
 
       <h3>9.1 Soggetti interni autorizzati</h3>
       <p>
-        Personale dipendente e collaboratori della Società, debitamente autorizzati e formati al
+        Personale dipendente e collaboratori del Titolare, debitamente autorizzati e formati al
         trattamento dei dati personali ai sensi dell'art. 29 GDPR e dell'art. 2-quaterdecies del
         Codice Privacy.
       </p>
@@ -710,7 +702,7 @@ export default function PrivacyPolicy() {
           </tr>
           <tr>
             <td>Aruba S.p.A.</td>
-            <td>Canale alternativo di trasmissione delle fatture elettroniche tramite SDI, solo se scelto dall&apos;azienda Cliente. La Società non fornisce il servizio di conservazione digitale a norma</td>
+            <td>Canale alternativo di trasmissione delle fatture elettroniche tramite SDI, solo se scelto dall&apos;azienda Cliente. Il Titolare non fornisce il servizio di conservazione digitale a norma</td>
             <td>Italia</td>
           </tr>
           <tr>
@@ -740,7 +732,7 @@ export default function PrivacyPolicy() {
           </tr>
           <tr>
             <td>DigitalOcean, LLC</td>
-            <td>Server dedicato che ospita il collegamento WhatsApp gestito dalla Società (OpenWA), usato per alcuni numeri WhatsApp</td>
+            <td>Server dedicato che ospita il collegamento WhatsApp gestito dal Titolare (OpenWA), usato per alcuni numeri WhatsApp</td>
             <td>UE (Germania, Francoforte); società statunitense con DPF + SCC</td>
           </tr>
           <tr>
@@ -777,7 +769,7 @@ export default function PrivacyPolicy() {
 
       <p>
         L&apos;elenco corrisponde all&apos;Allegato 3 del <a href="/dpa/">DPA</a>, a cui si
-        aggiungono, per i dati dei Visitatori del Sito di cui la Società è titolare, Google
+        aggiungono, per i dati dei Visitatori del Sito di cui il Titolare è titolare, Google
         Analytics 4 e Meta Pixel (sezione 12). Se l&apos;Utente collega un proprio calendario Apple
         (iCloud), la Piattaforma scambia gli eventi con il suo account presso Apple su sua
         istruzione: Apple resta un fornitore dell&apos;Utente.
@@ -825,7 +817,7 @@ export default function PrivacyPolicy() {
       <p>
         Alcuni dei sub-responsabili indicati al paragrafo 9.2 possono trattare i dati al di fuori
         dello Spazio Economico Europeo (SEE), tipicamente negli Stati Uniti d'America. In tali
-        casi, la Società garantisce che il trasferimento avvenga in presenza di:
+        casi, il Titolare garantisce che il trasferimento avvenga in presenza di:
       </p>
       <ul>
         <li>
@@ -884,16 +876,16 @@ export default function PrivacyPolicy() {
         <li>
           <strong>Diritto di non essere sottoposto a decisioni automatizzate</strong> (art. 22
           GDPR) che producano effetti giuridici o incidano in modo analogo significativamente
-          sulla persona: come indicato alla sezione 6, la Società non adotta decisioni di questo
+          sulla persona: come indicato alla sezione 6, il Titolare non adotta decisioni di questo
           tipo.
         </li>
       </ul>
       <p>
         I diritti possono essere esercitati gratuitamente inviando una richiesta scritta a{" "}
-        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a> o alla PEC{" "}
-        <a href="mailto:domusgroupsrl@legalmail.it">domusgroupsrl@legalmail.it</a>. Se ci sono
-        dubbi ragionevoli sull&apos;identità del richiedente, la Società può chiedere le
-        informazioni necessarie a verificarla. La Società risponde entro un mese dal ricevimento
+        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>, oppure per
+        raccomandata A/R all&apos;indirizzo del Titolare indicato al paragrafo 2. Se ci sono
+        dubbi ragionevoli sull&apos;identità del richiedente, il Titolare può chiedere le
+        informazioni necessarie a verificarla. Il Titolare risponde entro un mese dal ricevimento
         della richiesta, prorogabile di due mesi nei casi di particolare complessità o numero
         delle richieste, informandone l&apos;interessato (art. 12 GDPR). Su richiesta, i dati
         dell&apos;account e dell&apos;azienda possono essere esportati in un formato strutturato
@@ -903,7 +895,7 @@ export default function PrivacyPolicy() {
       <p>
         Se la richiesta riguarda dati che il Cliente ha caricato nella Piattaforma in qualità di
         Titolare (vedi paragrafo 3.2), l'interessato è invitato a rivolgersi direttamente al
-        Cliente. La Società, in qualità di Responsabile, fornirà al Cliente tutta l'assistenza
+        Cliente. Il Titolare, in qualità di Responsabile, fornirà al Cliente tutta l'assistenza
         necessaria al riscontro.
       </p>
 
@@ -922,10 +914,10 @@ export default function PrivacyPolicy() {
 
       <h2>13. Modifiche all'informativa</h2>
       <p>
-        La Società si riserva il diritto di aggiornare la presente Informativa per riflettere
+        Il Titolare si riserva il diritto di aggiornare la presente Informativa per riflettere
         modifiche normative, organizzative o tecniche. Le versioni aggiornate saranno pubblicate
         su questa pagina con indicazione della data dell'ultimo aggiornamento. In caso di
-        modifiche sostanziali, la Società ne darà comunicazione tramite email o avviso nella
+        modifiche sostanziali, il Titolare ne darà comunicazione tramite email o avviso nella
         Piattaforma con ragionevole preavviso.
       </p>
 
@@ -1074,7 +1066,7 @@ export default function PrivacyPolicy() {
       <h2>16. Minori</h2>
       <p>
         Il Servizio è destinato a imprese e professionisti e non è rivolto ai minori di 18 anni.
-        La Società non raccoglie consapevolmente dati personali di minori tramite il Sito o la
+        Il Titolare non raccoglie consapevolmente dati personali di minori tramite il Sito o la
         registrazione alla Piattaforma. Se un genitore o tutore ritiene che un minore abbia
         fornito dati personali, può scrivere a{" "}
         <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a> e i dati
@@ -1084,7 +1076,7 @@ export default function PrivacyPolicy() {
       </p>
 
       <p>
-        <em>© 2026 Domus Group S.r.l. — Tutti i diritti riservati. P.IVA 13132010961</em>
+        <em>© 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati. P.IVA 02010390439</em>
       </p>
     </LegalLayout>
   );

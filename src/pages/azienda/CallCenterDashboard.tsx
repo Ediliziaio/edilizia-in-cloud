@@ -26,7 +26,8 @@ import {
   type NumeriCallCenter,
   type RigaCoda,
 } from "@/hooks/useCallCenterDashboard";
-import { formattaMinuti, indicatori } from "@/lib/reporting/callCenterNumeri";
+import { formattaMinuti, indicatori, percentuale } from "@/lib/reporting/callCenterNumeri";
+import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { AnelloPercentuale, PillolaVariazione } from "@/components/charts/grafici/comune";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -87,11 +88,14 @@ interface Variazione {
   unita?: string;
 }
 
-/** Differenza fra due valori: in punti per le percentuali, relativa per i conteggi. */
+/**
+ * Differenza fra due valori: in punti per le percentuali, relativa per i conteggi
+ * (dalla definizione comune: rispetto a una base 0 la variazione non esiste).
+ */
 function differenza(ora: number | null, prima: number | null, punti: boolean): number | null {
   if (ora == null || prima == null) return null;
   if (punti) return ora - prima;
-  return prima === 0 ? null : ((ora - prima) / Math.abs(prima)) * 100;
+  return variazionePercentuale(ora, prima);
 }
 
 function Riquadro({
@@ -138,14 +142,18 @@ function PercorsoChiamate({ numeri }: { numeri: NumeriCallCenter }) {
     { nome: "Contatti chiamati", n: numeri.contatti_chiamati, colore: "from-sky-500 to-cyan-400" },
     { nome: "Contatti raggiunti", n: numeri.contatti_raggiunti, colore: "from-teal-500 to-emerald-400" },
     { nome: "Appuntamenti fissati", n: numeri.appuntamenti_fissati, colore: "from-emerald-500 to-lime-400" },
-    { nome: "Presentati", n: numeri.svolti_presentati, colore: "from-amber-500 to-yellow-400" },
+    // Senza quota: i presentati sono gli appuntamenti con data nel periodo, i fissati quelli
+    // creati nel periodo. Due insiemi diversi: la quota poteva superare il 100%.
+    { nome: "Presentati", n: numeri.svolti_presentati, colore: "from-amber-500 to-yellow-400", senzaQuota: true },
   ];
   const max = Math.max(1, ...passi.map((p) => p.n));
   return (
     <ol className="space-y-1.5">
       {passi.map((p, i) => {
         const prima = i > 0 ? passi[i - 1].n : null;
-        const quota = prima ? Math.round((p.n / prima) * 100) : null;
+        // Sul passaggio prima; se il passaggio prima è a zero la quota non esiste.
+        const quotaEsatta = prima == null || ("senzaQuota" in p && p.senzaQuota) ? null : percentuale(p.n, prima);
+        const quota = quotaEsatta == null ? null : Math.round(quotaEsatta);
         return (
           <li key={p.nome} className="grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-2 text-xs sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:gap-3">
             <span className="truncate text-muted-foreground">{t(p.nome)}</span>

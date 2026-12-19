@@ -25,3 +25,27 @@ it('15. accrual alone never implies a known starting balance',()=>expect(saldiEd
 it('16. HR worked time and extraordinary part are not added twice',()=>{const s:SnapshotEdile={versione:1 as const,mese:'2026-12',persona:'p',movimenti:[],casse:[cr()],contratti:[],generatoIl:'2026-12-03',presenzeHr:[{id:'g',data:'2026-12-03',ore_lavorate:8,ore_straordinario:2,stato:'presente',anomalia:false}]};const report=preparaExportEdile(s);expect(report.righe).toHaveLength(1);expect(report.righe[0]).toMatchObject({minuti:480,straordinarioMinuti:120});});
 it('17. requests already represented in the ledger are flagged and not added again',()=>{const s:SnapshotEdile={versione:1 as const,mese:'2026-12',persona:'p',movimenti:[movement({tipo:'assenza'})],casse:[],contratti:[],generatoIl:'2026-12-03',richiesteHr:[{id:'q',tipo:'ferie',data_inizio:'2026-12-01',data_fine:'2026-12-01',ore_richieste:10,stato:'approvata'}]};expect(preparaExportEdile(s).righe).toHaveLength(1);expect(preparaExportEdile(s).anomalie.join()).toContain('prioritario');});
 it('18. missing hours in a multi-day request remain unknown rather than fabricated',()=>{const s:SnapshotEdile={versione:1 as const,mese:'2026-12',persona:'p',movimenti:[],casse:[],contratti:[],generatoIl:'2026-12-03',richiesteHr:[{id:'q',tipo:'malattia',data_inizio:'2026-12-01',data_fine:'2026-12-03',ore_richieste:null,stato:'approvata'}]};expect(preparaExportEdile(s).righe[0].minuti).toBeNull();expect(preparaExportEdile(s).anomalie.join()).toContain('ripartire');});
+describe('contratto storico e qualifica nel riepilogo Cassa', () => {
+ const contratto = (dal:string, qualifica:'operaio'|'impiegato', revisione=1, profilo_id:string|null='persona') => ({id:'contratto-'+revisione,company_id:'demo',profilo_id,valido_dal:dal,revisione,dati:{ccnl:'Edilizia industria',versioneCcnl:'Versione configurata',qualifica,livello:'1',integrativoTerritoriale:'Territorio configurato',minutiSettimana:[0,480,480,480,480,480,0],eccezioni:{}}});
+ const snapshot = ():SnapshotEdile => ({versione:1,mese:'2026-12',persona:'persona',movimenti:[movement({tipo:'assenza',giorni:[{data:'2026-12-03',minuti:240,orderId:null},{data:'2026-12-17',minuti:240,orderId:null}]})],casse:[cr()],contratti:[contratto('2026-12-01','operaio'),contratto('2026-12-15','impiegato',2)],generatoIl:'2026-12-31'});
+ it('conserva qualifica, CCNL e territorio effettivi al giorno, anche dopo un cambio qualifica', () => {
+  const s=snapshot(),r=preparaExportEdile(s);
+  expect(r.righe.map(x=>x.qualifica)).toEqual(['operaio','impiegato']);
+  expect(r.righe[0]).toMatchObject({ccnl:'Edilizia industria',livello:'1',matricolaLavoratore:'L1',integrativoTerritoriale:'Territorio configurato'});
+  expect(csvEdile(s)).toContain('qualifica;ccnl;versioneCcnl;livello');
+ });
+ it('un contratto futuro non nasconde le giornate prive di configurazione', () => {
+  const s=snapshot();s.contratti=[contratto('2027-01-01','operaio')];
+  expect(preparaExportEdile(s).anomalie).toContain('Contratto e calendario non configurati per 2026-12-03');
+ });
+ it('usa il modello aziendale prima della decorrenza personale', () => {
+  const s=snapshot();s.contratti=[contratto('2026-01-01','operaio',1,null),contratto('2026-12-15','impiegato',2)];
+  expect(preparaExportEdile(s).righe.map(x=>x.qualifica)).toEqual(['operaio','impiegato']);
+ });
+ it('non considera configurati codici vuoti e conserva la motivazione di non applicabilità', () => {
+  const s=snapshot();s.casse=[cr({...cassa,mappatura:{ferie:'   '}})];
+  expect(preparaExportEdile(s).anomalie.join()).toContain('Completa piattaforma');
+  s.casse=[cr({...cassa,nonApplicabile:true,motivo:'Configurazione verificata dal consulente'})];
+  expect(preparaExportEdile(s).righe[0]).toMatchObject({cassa:'Non applicabile',motivoNonApplicabile:'Configurazione verificata dal consulente'});
+ });
+});

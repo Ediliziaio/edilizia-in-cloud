@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
+import { caricaIntestazioneAzienda } from "../_shared/datiSocietari.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -144,10 +145,15 @@ Deno.serve(async (req) => {
     }
 
     // Fetch company
-    const { data: company } = await supabase
-      .from("companies").select("name, vat_number, fiscal_code, address, city, zip, phone, email").eq("id", invoice.company_id).single();
+    // `companies` non ha address/city/zip: chiederli faceva fallire la lettura (400) e la fattura
+    // usciva intestata «Azienda», senza P.IVA né sede (08/12/2026).
+    const az = await caricaIntestazioneAzienda(supabase, invoice.company_id, "Azienda");
+    const company = {
+      name: az.nome, vat_number: az.partitaIva, fiscal_code: az.codiceFiscale,
+      address: az.via, city: az.citta, zip: az.cap, phone: az.telefono, email: az.email,
+    };
 
-    const html = buildHtml(invoice, invoice.invoice_lines || [], company || { name: "Azienda" });
+    const html = buildHtml(invoice, invoice.invoice_lines || [], company);
 
     return new Response(JSON.stringify({ html }), {
       headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },

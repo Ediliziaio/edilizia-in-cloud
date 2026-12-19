@@ -32,7 +32,7 @@ type Riga = {
 };
 
 const NOME: Record<Riga["tipo"], string> = { documento_ddt: "Bolla", prelievo: "Prelievo", rapportino: "Rapportino",
-  timbratura: "Timbratura", checklist: "Controllo sicurezza", foto: "Foto di cantiere", rapportino_vocale: "Nota vocale",
+  timbratura: "Timbratura", checklist: "Controllo sicurezza", foto: "Foto di cantiere", rapportino_vocale: "Nota vocale", fine_giornata_materiali: "Risposta materiali",
   generic: "Operazione da verificare", merce: "Ritiro merce", avanzamento: "Avanzamento", rilievo: "Rilievo", spesa: "Spesa", segnalazione: "Segnalazione", sicurezza: "Sicurezza: segnala", segnalazione_mezzo: "Segnalazione del mezzo" };
 const GRUPPI = [
   ["daCorreggere", "Da controllare"], ["inCoda", "In coda"],

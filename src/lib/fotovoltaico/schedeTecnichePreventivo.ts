@@ -5,11 +5,12 @@
  * l'anteprima). La stampa nativa non sa unire PDF esterni, quindi le schede
  * tecniche AUTORIZZATE dei prodotti usati vengono rese pagina-per-pagina come
  * immagini ad alta risoluzione (pdfjs) e inserite come PAGINE A4 INTERE
- * nell'HTML, subito PRIMA delle condizioni contrattuali. Nessun ridimensionamento:
+ * nell'HTML, alla fine del documento. Nessun ridimensionamento:
  * ogni scheda occupa una pagina intera (object-fit: contain, rapporto invariato).
  *
  * Lavora sull'HTML già salvato: non serve rigenerare il preventivo lato edge.
  */
+import {leggiKitFv,unisciSchede} from "../../../supabase/functions/_shared/fvKitSchede";
 import { supabase } from "@/integrations/supabase/client";
 import { selezionaSchedeProdottoFv } from "../../../supabase/functions/_shared/fvDocumentiProdotto";
 
@@ -56,9 +57,10 @@ function escapeAttr(s: string): string {
  * usati nel preventivo. Stringa vuota se non ce ne sono. Una scheda autorizzata illeggibile
  * ferma lo scaricamento: il cliente non deve ricevere un allegato incompleto.
  */
-export async function leggiSchedeTecnichePreventivo(articoloIds: Array<string | null | undefined>, companyId: string): Promise<ReturnType<typeof selezionaSchedeProdottoFv>> {
+export async function leggiSchedeTecnichePreventivo(articoloIds: Array<string | null | undefined>, companyId: string, kitId?:string|null): Promise<ReturnType<typeof selezionaSchedeProdottoFv>> {
   const ids = Array.from(new Set(articoloIds.filter((x): x is string => !!x)));
-  if (ids.length === 0) return [];
+  const kit=(await leggiKitFv(db,companyId,kitId)).flatMap(v=>v.schede);
+  if (!ids.length) return unisciSchede(kit);
 
   if (!companyId) throw new Error("Azienda del preventivo non disponibile.");
   const [nuove, legacy] = await Promise.all([
@@ -70,20 +72,23 @@ export async function leggiSchedeTecnichePreventivo(articoloIds: Array<string | 
       .select("id, scheda_tecnica_url").eq("company_id", companyId).in("id", ids),
   ]);
   if (nuove.error || legacy.error) throw new Error("Impossibile verificare gli allegati tecnici dei prodotti. Riprova prima di scaricare.");
-  return selezionaSchedeProdottoFv(ids, nuove.data ?? [], legacy.data ?? []);
+  return unisciSchede(kit,selezionaSchedeProdottoFv(ids, nuove.data ?? [], legacy.data ?? []));
 }
 
-export async function costruisciPagineSchedeTecniche(articoloIds: Array<string | null | undefined>, companyId: string): Promise<string> {
-  const schede = await leggiSchedeTecnichePreventivo(articoloIds, companyId);
+export async function costruisciPagineSchedeTecniche(articoloIds: Array<string | null | undefined>, companyId: string, kitId?:string|null): Promise<string> {
+  const schede = await leggiSchedeTecnichePreventivo(articoloIds, companyId,kitId);
+  return pagineDaSchede(schede);
+}
+export async function pagineDaSchede(schede:{url:string;nome:string}[]){
   if (schede.length === 0) return "";
 
   const pagine: string[] = [];
   for (const s of schede) {
     try {
       const immagini = await pdfUrlToImmagini(s.url);
-      for (const img of immagini) {
+      for (const [indice, img] of immagini.entries()) {
         pagine.push(
-          `<div class="page" style="display:flex;align-items:center;justify-content:center;padding:0;">` +
+          `<div class="page" data-fv-scheda="${escapeAttr(s.nome)}" data-fv-inizio="${indice}" style="display:flex;align-items:center;justify-content:center;padding:0;">` +
             `<img src="${img}" style="max-width:100%;max-height:100%;object-fit:contain;display:block;" alt="${escapeAttr(s.nome)}"/>` +
             `</div>`,
         );
@@ -95,11 +100,6 @@ export async function costruisciPagineSchedeTecniche(articoloIds: Array<string |
   return pagine.join("");
 }
 
-/**
- * Inserisce le pagine delle schede PRIMA delle condizioni contrattuali (o, in
- * mancanza, prima della firma / del recesso / della fine del documento). Ancore
- * sul testo dell'HTML già generato: non serve rigenerare il preventivo.
- */
 export function rinumeraPagineFv(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const pagine = Array.from(doc.querySelectorAll<HTMLElement>(".page"));
@@ -126,20 +126,22 @@ export function inserisciPagineSchede(html: string, pagineSchede: string): strin
 }
 
 function inserisciSchede(html: string, pagineSchede: string): string {
-  for (const sezione of ["condizioni", "firma", "recesso"]) {
-    const idx = html.indexOf(`data-fv-section="${sezione}"`);
-    const start = idx < 0 ? -1 : html.lastIndexOf('<div class="page"', idx);
-    if (start >= 0) return html.slice(0, start) + pagineSchede + html.slice(start);
-  }
-  const ancore = ["Condizioni generali di contratto", "Per accettazione", "Modulo di recesso", "Diritto di recesso"];
-  for (const a of ancore) {
-    const idx = html.indexOf(a);
-    if (idx === -1) continue;
-    const start = html.lastIndexOf('<div class="page"', idx);
-    if (start === -1) continue;
-    return html.slice(0, start) + pagineSchede + html.slice(start);
-  }
   const bodyEnd = html.lastIndexOf("</body>");
   if (bodyEnd !== -1) return html.slice(0, bodyEnd) + pagineSchede + html.slice(bodyEnd);
   return html + pagineSchede;
+}
+
+export function indiceDocumentoFv(doc: Document) {
+  const voci: { pagina: number; nome: string }[] = [];
+  let fornitura = false;
+  doc.querySelectorAll<HTMLElement>(".page").forEach((el, i) => {
+    if (!fornitura && el.querySelector(".forn-tabella")) {
+      voci.push({ pagina: i + 1, nome: "Prodotti e descrizioni" });
+      fornitura = true;
+    }
+    if (el.dataset.fvInizio === "0") {
+      voci.push({ pagina: i + 1, nome: el.dataset.fvScheda || "Scheda tecnica" });
+    }
+  });
+  return voci;
 }

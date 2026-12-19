@@ -212,3 +212,48 @@ describe("Le voci della variante, riordinate (09/11/2026)", () => {
     expect(screen.getByRole("combobox", { name: "U.M." })).toBeInTheDocument();
   });
 });
+
+describe("Registro lavori extra",()=>{
+  it("filtra per numero e stato senza sommare le bozze alle firme",()=>{
+    mock.rows=[{id:"b",numero_odv:1,status:"bozza",titolo:"Intonaco",impatto_economico:100},{id:"p",numero_odv:2,status:"in_attesa",titolo:"Pittura",impatto_economico:20}];
+    draw();
+    expect(screen.getByText("In attesa di firma (1)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Cerca lavori extra"),{target:{value:"#2"}});
+    expect(screen.queryByText("Intonaco")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:/Bozze · 1/}));
+    expect(screen.getByText("Nessuna corrispondenza.")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Azzera filtri"));
+    expect(screen.getByText("Intonaco")).toBeInTheDocument();
+  });
+  it.each(["annullato","rifiutato"])("non ripropone invio o accettazione per %s",async status=>{
+    const variation={id:"e",numero_odv:5,status,titolo:"Pittura",impatto_economico:30};
+    mock.rows=[variation];
+    mock.request.mockResolvedValue({variation});
+    draw();
+    fireEvent.click(screen.getByText("Documento e approvazione"));
+    expect(await screen.findByText(status==="annullato"?"Proposta annullata":"Proposta rifiutata")).toBeInTheDocument();
+    expect(screen.queryByText("Mandalo al cliente da firmare")).not.toBeInTheDocument();
+    expect(screen.queryByText("Accettalo tu, senza documento")).not.toBeInTheDocument();
+  });
+});
+
+it("nasconde l'invio del vecchio link trascorsi 30 giorni senza scadenza esplicita",()=>{
+  mock.rows=[{id:"old",numero_odv:3,status:"in_attesa",titolo:"Ripristino",impatto_economico:50,created_at:"2020-01-01T10:00:00Z",firma_token:"vecchio",current_document_id:"doc"}];
+  draw();
+  expect(screen.getByText("Link scaduto o non valido")).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Copia link"})).not.toBeInTheDocument();
+});
+
+it("se il caricamento fallisce evita di sovrascrivere la variante e permette il recupero",async()=>{
+  const variation={id:"e",numero_odv:7,status:"bozza",titolo:"Pittura",impatto_economico:30};
+  mock.rows=[variation];
+  mock.request.mockRejectedValueOnce(new Error("Disconnesso")).mockResolvedValueOnce({variation});
+  draw();
+  fireEvent.click(screen.getByText("Riprendi bozza"));
+  const errore=await screen.findByRole("alert");
+  expect(errore).toHaveTextContent("Disconnesso");
+  expect(screen.queryByRole("button",{name:/Avanti: guarda il PDF/})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Riprova"}));
+  expect(await screen.findByLabelText("Titolo *")).toHaveValue("Pittura");
+  expect(mock.request.mock.calls.map(c=>c[1])).toEqual(["load","load"]);
+});

@@ -2,7 +2,7 @@ import type { SrEditorialContent } from "./fullSerramentiFactory";
 
 export const finestreContent: SrEditorialContent = {
   id: "finestre", cover: "/module-art/serramenti.jpg",
-  hero: "La luce di casa.\nLe scelte che contano.", subtitle: "Finestre e portefinestre, con prodotti e posa definiti vano per vano.", eyebrow: "FINESTRE E PORTEFINESTRE",
+  hero: "Finestre e portefinestre\nper la tua casa", subtitle: "Finestre e portefinestre, con prodotti e posa definiti vano per vano.", eyebrow: "FINESTRE E PORTEFINESTRE",
   needs: [
     ["Vivere meglio ogni ambiente", "Chiarire le esigenze di comfort, luce e utilizzo, senza dedurre le prestazioni dal solo materiale del telaio."],
     ["Aprire con gli ingombri giusti", "Verificare misure, verso di apertura, arredi, soglie e compatibilità con gli oscuranti esistenti."],
@@ -15,13 +15,13 @@ export const finestreContent: SrEditorialContent = {
   ],
   usp: ["Una scheda leggibile per ogni vano", "Fornitura e lavorazioni distinte", "Varianti condivise prima di eseguirle"],
   phases: [
-    ["Rilievo", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]],
-    ["Scelta", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
-    ["Conferma", ["Schede approvate", "Prezzo e condizioni", "Tempi concordati"]],
-    ["Consegna", ["Posa e regolazioni", "Prova delle aperture", "Documenti e cura"]],
+    ["Rilievo degli ambienti", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]],
+    ["Scelta dei serramenti", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
+    ["Conferma dell’ordine", ["Schede approvate", "Prezzo e condizioni", "Tempi concordati"]],
+    ["Posa e consegna", ["Posa e regolazioni", "Prova delle aperture", "Documenti e cura"]],
   ],
   guarantees: [
-    ["Prodotti riconoscibili", "Modello, configurazione e prestazioni dichiarate sono riportati nei documenti della fornitura."],
+    ["Prodotti e modelli", "Modello, configurazione e prestazioni dichiarate sono riportati nei documenti della fornitura."],
     ["Posa verificabile", "Controlli sui raccordi e sul funzionamento riguardano le lavorazioni concordate nell'offerta."],
     ["Indicazioni di cura", "Pulizia, regolazioni e manutenzione seguono le istruzioni del produttore e le condizioni di utilizzo."],
     ["Condizioni trasparenti", "Coperture, durate e assistenza sono quelle applicabili al prodotto e al contratto, senza estensioni presunte."],
@@ -37,7 +37,7 @@ export const finestreContent: SrEditorialContent = {
     ["Cosa ricevo alla consegna?", "Documenti del prodotto disponibili, istruzioni di uso e manutenzione e riepilogo delle lavorazioni. Eventuali pratiche aggiuntive devono essere espressamente previste."],
   ],
   blocks: {
-    comeFunziona: { title: "Non solo un telaio: *un sistema*.", intro: "Quattro elementi aiutano a leggere la proposta e a confrontare configurazioni equivalenti.", items: [
+    comeFunziona: { title: "Non solo un telaio: *un sistema*.", intro: "Due finestre delle stesse dimensioni possono avere prezzi diversi. Per confrontarle guarda il tipo di vetro, il profilo e il modo in cui il nuovo telaio si raccorda alla parete.", items: [
       ["Profilo", "Materiale, serie, dimensioni e finitura identificano il telaio proposto per ogni vano."],
       ["Vetro", "Composizione e caratteristiche documentate devono essere coerenti con il prodotto e con le esigenze individuate."],
       ["Ferramenta", "Tipo di apertura, comando e accessori incidono sull'utilizzo quotidiano e vanno specificati."],

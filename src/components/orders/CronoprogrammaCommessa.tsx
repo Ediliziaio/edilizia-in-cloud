@@ -1,3 +1,10 @@
+import { durataDaDate } from "@/lib/orders/durataGantt";
+import { AnteprimaGantt, TrascinaFase } from "./SpostaGantt";
+import { modificabile, pianificabile } from "@/lib/orders/spostaGantt";
+import type { Vincolo } from "@/lib/orders/scenarioCantiere";
+import { ScenarioCantiere } from "./ScenarioCantiere";
+import { previsioneFase } from "@/lib/orders/previsioneFase";
+import { PianoDalPreventivo } from "./PianoDalPreventivo";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { AlertTriangle, CalendarRange, Check, ChevronDown, ChevronRight, Download, FileSignature, Loader2 } from "lucide-react";
@@ -215,7 +222,7 @@ function dentro(b: { left: number; width: number } | null): { left: number; widt
  * coda rossa se va oltre la fine prevista, con «+N gg». Il reale (linea sottile
  * sotto) solo in «Previsto e reale». Una data fuori dal grafico non lo allarga.
  */
-function RigaSottofase({ s, numero, asse, segni, oggi, conReale }: { s: RigaSotto; numero: string; asse: Asse; segni: ReturnType<typeof tacche>; oggi: string; conReale: boolean }) {
+function RigaSottofase({ pianifica, s, numero, asse, segni, oggi, conReale }: { pianifica?:()=>void; s: RigaSotto; numero: string; asse: Asse; segni: ReturnType<typeof tacche>; oggi: string; conReale: boolean }) {
   const tr = useT();
   const { lunga, giorni } = formatiCrono(tr);
   const stato: Stato = s.fatta ? "fatta" : s.realeInizio ? "in_corso" : "da_fare";
@@ -246,7 +253,11 @@ function RigaSottofase({ s, numero, asse, segni, oggi, conReale }: { s: RigaSott
       </div>
       <div className="relative h-7 flex-1" title={titolo}>
         <Griglia asse={asse} segni={segni} oggi={oggi} />
-        {!principale && !coda && <span className="absolute left-2 top-1.5 text-[10px] italic text-muted-foreground">{tr("senza date")}{s.fatta ? ` · ${tr("fatta")}` : ""}</span>}
+        {pianifica && <button type="button" aria-label={tr("Pianifica sottofase {nome}",{nome:s.nome})}
+          onClick={pianifica} className="absolute left-1 top-0.5 z-[2] rounded border bg-white/95 px-2 py-0.5 text-[11px] text-blue-700 hover:underline">
+          {s.stimata||!principale?tr("Pianifica"):tr("Date")} {s.giorni ? "· "+s.giorni+" gg":""}
+        </button>}
+        {!pianifica && !principale && !coda && <span className="absolute left-2 top-1.5 text-[10px] italic text-muted-foreground">{tr("senza date")}{s.fatta ? ` · ${tr("fatta")}` : ""}</span>}
         {principale && (
           <span
             data-testid={reale ? `sottofase-lavoro-${s.id}` : `sottofase-barra-${s.id}`}
@@ -311,16 +322,24 @@ export function CronoprogrammaCommessa({
 }) {
   const tr = useT();
   const { breve, lunga, giorni } = formatiCrono(tr);
-  const { canViewOrderAmounts, canViewCosts } = usePermissions();
-  const { phases, materials = [], allAssignments = [], isLoading, isError, refetch } = useOrderWorkPhases(orderId);
+  const { canViewOrderAmounts, canViewCosts, canEditOrders, solaLettura, canViewMezzi } = usePermissions();
+  const [vincoli,setVincoli]=useState<Record<string,Vincolo>>({});
+  const [bozza,setBozza]=useState<{ordine:string;id:string;delta:number;fasi:FaseCrono[]}|null>(null);
+  const { phases, spostaDate, piano:condiviso, modificaPiano, materials = [], allAssignments = [], isLoading, isError, refetch } = useOrderWorkPhases(orderId,true);
   const crono = useCronoprogramma(orderId, order.quote_id ?? null);
-  const { perFase: sottofasiDi } = useSottofasi(orderId);
+  const [sub,setSub]=useState<{ordine:string;fase:FaseCrono;voce:Sottofase}|null>(null);
+  const { perFase: sottofasiDi, pianifica:salvaSub } = useSottofasi(orderId);
   // Sottofasi: di base aperte solo nelle fasi in corso; la freccia di una fase inverte la sua scelta.
   const [invertite, setInvertite] = useState<ReadonlySet<string>>(new Set());
   const apertaDiBase = (f: Pick<FaseCrono, "stato">) => f.stato === "in_corso";
   const sottofasiAperte = (f: Pick<FaseCrono, "id" | "stato">) => apertaDiBase(f) !== invertite.has(f.id);
   const apriChiudi = (f: Pick<FaseCrono, "id">) => setInvertite((prev) => { const n = new Set(prev); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; });
-  const { lavorativo } = useCalendarioCantiere();
+  const standard = useCalendarioCantiere();
+  const settimana=useMemo(()=>condiviso?.data?.giorni??[1,2,3,4,5],[condiviso?.data?.giorni]);
+  const occupato=!condiviso?.data || condiviso.isError || modificaPiano.isPending;
+  const lavorativo = useMemo(()=> (iso:string)=>settimana.includes(new Date(iso+"T12:00:00Z").getUTCDay()) &&
+    !(standard.chiusure?.has(iso)??false),[settimana,standard.chiusure]);
+  const calendario = {...standard,lavorativo};
   const isMobile = useIsMobile();
   const [periodoScelto, setPeriodo] = useState<"previsto" | "confronto" | null>(null);
   const [scala, setScala] = useState<"adatta" | "mesi" | "settimane">("adatta");
@@ -372,8 +391,6 @@ export function CronoprogrammaCommessa({
   // Active work opens on the comparison including today; completed jobs open on
   // their readable planned period. An explicit selection always wins.
   const periodo = periodoScelto ?? (fasi.some(f => f.stato !== "completata") ? "confronto" : "previsto");
-  const nelGrafico = fasi.filter((f) => previsto(f) || f.realeInizio || f.realeFine);
-  const senzaDate = fasi.filter((f) => !previsto(f) && !f.realeInizio && !f.realeFine);
   const dateSottofasi = useMemo(
     // Solo il previsto delle sottofasi: una spunta lontana (dati vecchi) non allunga il grafico.
     () => [...sotto.values()].flat().flatMap((s) => [s.previstoInizio, s.previstoFine]),
@@ -441,6 +458,12 @@ export function CronoprogrammaCommessa({
     if (el) el.scrollLeft = 0;
   }, [orderId, periodo, scala, vista, isMobile]);
 
+  const proiezioni = useMemo(() => fasi.flatMap(f => {
+    const stima = previsioneFase(f, oggi, lavorativo);
+    return stima ? [{ ...stima, fase: f }] : [];
+  }).sort((a,b) => (b.scarto ?? 0) - (a.scarto ?? 0)), [fasi,oggi,lavorativo]);
+  const piano = canEditOrders && !solaLettura
+    ? <PianoDalPreventivo key={orderId} orderId={orderId} fasi={phases} calendario={calendario} /> : null;
   if (isLoading || crono.isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border bg-white py-12 text-muted-foreground">
@@ -459,6 +482,7 @@ export function CronoprogrammaCommessa({
   if (fasi.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-10 text-center">
+        {piano}
         <p className="max-w-md text-sm text-muted-foreground">{tr("Per vedere il cronoprogramma servono le fasi di lavoro con le loro date.")}</p>
         {onOpenLavorazioni && <Button size="sm" variant="outline" onClick={onOpenLavorazioni}>{tr("Vai alle lavorazioni")}</Button>}
       </div>
@@ -466,7 +490,7 @@ export function CronoprogrammaCommessa({
   }
 
   return (
-    <section aria-label={tr("Cronoprogramma della commessa")} className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
+    <section aria-label={tr("Cronoprogramma della commessa")} className="space-y-2 rounded-lg border bg-white p-2 sm:p-3">
       {/* Riepilogo in una riga: contratto, lavori previsti, avanzamento, ritardi */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         {contratto && !isMobile && <span className="inline-flex items-center gap-1.5">
@@ -502,20 +526,8 @@ export function CronoprogrammaCommessa({
           <span className="font-medium text-emerald-700">{tr("Nessun ritardo aperto rilevato")}</span>
         )}
       </div>
-
-      {(riepilogo.chiuseOltre.length > 0 || riepilogo.senzaFineReale.length > 0 || riepilogo.incoerenti.length > 0 || riepilogo.senzaPiano.length > 0) && !isMobile && <details className="rounded-md border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs">
-        <summary className="cursor-pointer font-medium text-amber-900">{tr("Storico e dati da verificare")} · {[
-          riepilogo.chiuseOltre.length ? tr(riepilogo.chiuseOltre.length === 1 ? "{n} fase chiusa oltre la fine prevista" : "{n} fasi chiuse oltre la fine prevista", { n: riepilogo.chiuseOltre.length }) : null,
-          riepilogo.senzaFineReale.length ? tr("{n} chiusure senza data", { n: riepilogo.senzaFineReale.length }) : null,
-          riepilogo.senzaPiano.length ? tr("{n} fasi da pianificare", { n: riepilogo.senzaPiano.length }) : null,
-          riepilogo.incoerenti.length ? tr("{n} fasi con date incoerenti", { n: riepilogo.incoerenti.length }) : null,
-        ].filter(Boolean).join(" · ")}</summary>
-        <p className="mt-2 text-muted-foreground">{tr("Gli scostamenti delle fasi completate sono storici, non ritardi ancora aperti. Una data di chiusura non prova da sola la durata del lavoro. Verifica le date in Lavorazioni, senza ricostruirle automaticamente.")}</p>
-        {riepilogo.incoerenti.length > 0 && <p className="mt-1 text-amber-900">{tr("Date incoerenti: {fasi}.", { fasi: riepilogo.incoerenti.map(f => f.nome).join(", ") })}</p>}
-      </details>}
-
       {/* Da telefono solo il Gantt: PDF, scale e filtri sono da scrivania. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 max-md:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:hidden">
         {!isMobile && <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label={tr("Periodo del grafico")} className="flex rounded-md border p-0.5">
             <Button size="sm" variant={periodo === "previsto" ? "secondary" : "ghost"} aria-pressed={periodo === "previsto"} onClick={() => setPeriodo("previsto")}>{tr("Periodo previsto")}</Button>
@@ -541,15 +553,6 @@ export function CronoprogrammaCommessa({
             const el = grafico.current;
             if (el) el.scrollLeft = Math.max(0, (giorniTra(asse.da, oggi) / asse.giorni) * (el.scrollWidth - COLONNA_PX) - (el.clientWidth - COLONNA_PX) / 2);
           }}>{tr("Vai a oggi")}</Button>}
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={tr("Responsabile, capocantiere, chi lavora in ogni fase e le ditte esterne")}>
-            <input type="checkbox" checked={conPersone} onChange={(e) => setConPersone(e.target.checked)} className="h-4 w-4 accent-orange-600" />{tr("con chi lavora")}
-          </label>
-          <Button size="sm" variant="outline" disabled={stampa === "in_corso"} onClick={scaricaPdf}
-            title={periodo === "previsto" ? tr("Il piano da dare al cliente: un colore per fase, senza stati né ritardi") : tr("Lo stato dei lavori: fatte, in corso, da fare e ritardi")}>
-            {stampa === "in_corso" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}{periodo === "previsto" ? tr("PDF previsionale") : tr("PDF avanzamento")}
-          </Button>
-          {onOpenDate && <Button size="sm" variant="outline" onClick={onOpenDate}><CalendarRange className="mr-1.5 h-4 w-4" aria-hidden="true" />{tr("Date della commessa")}</Button>}
-          {onOpenLavorazioni && <Button size="sm" variant="outline" onClick={onOpenLavorazioni}>{tr("Gestisci fasi e date")}</Button>}
         </div>
       </div>
 
@@ -602,7 +605,7 @@ export function CronoprogrammaCommessa({
           </div>
 
           {/* Una riga per fase: previsto sopra, reale sotto */}
-          {nelGrafico.map((f, indice) => {
+          {fasi.map((f, indice) => {
             const p = previsto(f);
             const r = reale(f, oggi);
             const pb = p ? barra(p[0], p[1], asse) : null;
@@ -650,12 +653,25 @@ export function CronoprogrammaCommessa({
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-80">
                       {canViewCosts && eco && costoSforato(eco) && <p className="mb-2 rounded bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700">{tr("costo +{importo}", { importo: formatCurrency(eco.scostamento) })}</p>}
+                      {canEditOrders && !solaLettura && pianificabile(f) && <Button size="sm" variant="outline" className="mb-2"
+                        onClick={()=>setBozza({ordine:orderId,id:f.id,delta:0,fasi})}>{tr("Modifica date previste")}</Button>}
                       <Dettaglio fase={f} oggi={oggi} economia={eco} vedeVenduto={canViewOrderAmounts} vedeCosti={canViewCosts} />
                     </PopoverContent>
                   </Popover>
                 </div>
                 <div className="relative h-9 flex-1">
                   <Griglia asse={asse} segni={segni} oggi={oggi} />
+                  {canEditOrders && !solaLettura && modificabile(f) && pb && pb.width>0 &&
+                    <TrascinaFase fase={f} left={pb.left} width={pb.width} giorni={asse.giorni}
+                      proponi={delta=>setBozza({ordine:orderId,id:f.id,delta,fasi})} />}
+                  {!p && !f.realeInizio && !f.realeFine && (
+                    <div className="absolute inset-y-0 left-2 flex items-center">
+                      {canEditOrders && !solaLettura && pianificabile(f)
+                        ? <button type="button" className="rounded bg-white/90 px-2 py-1 text-xs font-medium text-blue-700 hover:underline"
+                            aria-label={tr("Pianifica {nome}", {nome:f.nome})} onClick={()=>setBozza({ordine:orderId,id:f.id,delta:0,fasi})}>{tr("Pianifica")}</button>
+                        : <span className="text-xs text-muted-foreground">{tr("Senza date")}</span>}
+                    </div>
+                  )}
                   {(() => {
                     // Nel confronto la barra è il REALE e il previsto una linea sottile sotto;
                     // altrimenti la barra è il previsto. La coda rossa è la parte oltre la fine prevista.
@@ -703,7 +719,10 @@ export function CronoprogrammaCommessa({
                 </div>
               </div>
               {aperte && righeSottofasi(sottofasiFase, sotto.get(f.id) ?? []).map((s, k) => (
-                <RigaSottofase key={s.id} s={s} numero={`${numero}.${k + 1}`} asse={asse} segni={segni} oggi={oggi} conReale={periodo === "confronto"} />
+                <RigaSottofase pianifica={canEditOrders && !solaLettura && !s.fatta && !s.realeInizio && f.stato!=="completata" ? ()=>{
+                  const voce=sottofasiFase.find(v=>v.id===s.id);
+                  if(voce) setSub({ordine:orderId,fase:f,voce});
+                }:undefined} key={s.id} s={s} numero={`${numero}.${k + 1}`} asse={asse} segni={segni} oggi={oggi} conReale={periodo === "confronto"} />
               ))}
               </Fragment>
             );
@@ -711,6 +730,15 @@ export function CronoprogrammaCommessa({
         </div>
       </div>
 
+      {bozza && bozza.ordine===orderId && canEditOrders && !solaLettura &&
+        <AnteprimaGantt sottofasi={sottofasiDi} id={bozza.id} delta={bozza.delta} fasi={bozza.fasi} lav={lavorativo}
+          vincoli={vincoli} scadenza={order.work_end_date} salva={spostaDate.mutateAsync} chiudi={()=>setBozza(null)} />}
+      {sub && sub.ordine===orderId && canEditOrders && !solaLettura &&
+        <AnteprimaGantt figlia id={sub.voce.id} delta={0} lav={lavorativo} vincoli={{}}
+          fasi={[{...sub.fase,id:sub.voce.id,nome:sub.voce.name,stato:"da_iniziare",avanzamento:0,
+            realeInizio:null,realeFine:null,previstoInizio:sub.voce.data_inizio??null,previstoFine:sub.voce.data_fine??null}]}
+          salva={async ([c])=>salvaSub.mutateAsync({id:c.id,attesa:sub.voce,data_inizio:c.dal,data_fine:c.al,giorni:Number(durataDaDate(c.dal,c.al,lavorativo))})}
+          chiudi={()=>setSub(null)} />}
       {/* Legenda: un colore, un significato */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground max-md:hidden">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-6 rounded border border-slate-400 bg-white" />{tr("Da fare")}</span>
@@ -721,6 +749,7 @@ export function CronoprogrammaCommessa({
         {[...sotto.values()].some(r => r.some(s => s.stimata)) && <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-6 rounded border border-dashed border-slate-400 bg-white" />{tr("Stimata")}</span>}
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-0.5 bg-orange-500" />{tr("Oggi")}</span>
       </div>
+      {canEditOrders && !solaLettura && fasi.some(modificabile) && <p className="text-xs text-muted-foreground">Trascina una barra da iniziare per vedere le nuove date. Usa le frecce per spostarla di un giorno.</p>}
       </>}
 
       {!isMobile && vista === "tabella" && <TabellaCronoprogramma righe={righeTabella} vediCosti={canViewCosts} vediVenduto={canViewOrderAmounts}
@@ -731,16 +760,56 @@ export function CronoprogrammaCommessa({
           const a = document.createElement("a"); a.href = url; a.download = "cronoprogramma.xlsx"; a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }} />}
+
+      <div className="flex flex-wrap items-center gap-2 border-t pt-2 max-md:hidden">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={tr("Responsabile, capocantiere, chi lavora in ogni fase e le ditte esterne")}>
+            <input type="checkbox" checked={conPersone} onChange={(e) => setConPersone(e.target.checked)} className="h-4 w-4 accent-orange-600" />{tr("con chi lavora")}
+          </label>
+          <Button size="sm" variant="outline" disabled={stampa === "in_corso"} onClick={scaricaPdf}
+            title={periodo === "previsto" ? tr("Il piano da dare al cliente: un colore per fase, senza stati né ritardi") : tr("Lo stato dei lavori: fatte, in corso, da fare e ritardi")}>
+            {stampa === "in_corso" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}{periodo === "previsto" ? tr("PDF previsionale") : tr("PDF avanzamento")}
+          </Button>
+          {onOpenDate && <Button size="sm" variant="outline" onClick={onOpenDate}><CalendarRange className="mr-1.5 h-4 w-4" aria-hidden="true" />{tr("Date della commessa")}</Button>}
+          {onOpenLavorazioni && <Button size="sm" variant="outline" onClick={onOpenLavorazioni}>{tr("Gestisci fasi e date")}</Button>}
+      </div>
+      {piano}
+      {canEditOrders && !solaLettura && <div className="space-y-2">
+        <details className="rounded-lg border px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium">Giorni di lavoro · {settimana.length} su 7</summary>
+          <fieldset className="mt-2">
+          <legend className="sr-only">Giorni lavorativi</legend>
+          <div className="flex flex-wrap gap-1">
+            {["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"].map((nome,i)=>{
+              const d=(i+1)%7, attivo=settimana.includes(d);
+              return <button key={nome} type="button" aria-pressed={attivo} disabled={occupato || (attivo&&settimana.length===1)}
+                className={cn("rounded-lg border px-3 py-1.5",attivo?"bg-primary text-primary-foreground":"text-muted-foreground")}
+                onClick={()=>{
+                  const giorni=attivo?settimana.filter(x=>x!==d):[...settimana,d];
+                  modificaPiano.mutate({giorni});
+                }}>{attivo?"✓ ":""}{nome}</button>;
+            })}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Seleziona i giorni in cui lavori. Festività e chiusure sono escluse. Giorni condivisi con gli operatori della commessa. Le date salvate restano invariate.</p>
+        </fieldset>
+        </details>
+        {condiviso?.isError && <button type="button" className="text-sm underline" onClick={()=>condiviso.refetch()}>Calendario non disponibile · Riprova</button>}
+        <ScenarioCantiere dopo={condiviso?.data?.dopo} occupato={occupato} collega={(fase,dopo)=>modificaPiano.mutate({fase,dopo})} suVincoli={setVincoli} key={orderId} orderId={orderId} fasi={fasi} assegnazioni={allAssignments} materiali={materials} oggi={oggi} lav={lavorativo} mezzi={!!canViewMezzi}/>
+      </div>}
+      {periodo !== "previsto" && proiezioni.length > 0 && (
+        <details className="rounded-lg border bg-slate-50 p-2 text-sm">
+          <summary className="cursor-pointer font-semibold">{tr("Fine stimata al ritmo attuale")} · {proiezioni.length}</summary>
+          <p className="my-2 text-xs text-muted-foreground">{tr("Proiezione lineare dalle giornate lavorative trascorse e dalla percentuale dichiarata. Servono almeno due giornate e il 5% di avanzamento. Le date del piano restano invariate.")}</p>
+          {proiezioni.map(({fase, fine, restanti, scarto, trascorsi})=><div key={fase.id} className="flex flex-wrap items-center gap-3 border-t py-2">
+            <strong className="min-w-40 flex-1">{fase.nome}</strong>
+            <span>{fase.avanzamento}% · {trascorsi} {tr("giorni trascorsi")}</span>
+            <span>{restanti} {tr("giorni lavorativi residui")}</span>
+            <b>{lunga(fine)}</b>
+            {scarto !== null && scarto > 0 && <span className="font-medium text-amber-800">+{scarto} {tr("giorni di calendario sul piano")}</span>}
+          </div>)}
+        </details>
+      )}
       <details className="rounded-md border px-3 py-2 text-xs max-md:hidden"><summary className="cursor-pointer text-muted-foreground">{tr("Traguardi della commessa ({n})", { n: traguardi.length })}</summary><dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">{traguardi.map(t => <div key={`${t.tipo}-${t.data}`} className="contents"><dt>{tr(t.etichetta)}</dt><dd className="tabular-nums">{lunga(t.data)}</dd></div>)}</dl></details>
 
-      {senzaDate.length > 0 && (
-        <p className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <span>
-            {tr("Senza date previste:")} <b className="font-semibold">{senzaDate.map((f) => f.nome).join(", ")}</b>. {tr("Aggiungile in Lavorazioni per vederle qui.")}
-          </span>
-          {onOpenLavorazioni && <Button size="sm" variant="outline" className="h-7" onClick={onOpenLavorazioni}>{tr("Vai alle lavorazioni")}</Button>}
-        </p>
-      )}
     </section>
   );
 }

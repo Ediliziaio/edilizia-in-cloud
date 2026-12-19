@@ -1,3 +1,6 @@
+import { PassiPreventivo } from "./PassiPreventivo";
+import { FotoStudioControlli } from "./FotoStudioControlli";
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TemplateSectionNavigation } from "@/components/preventivi/TemplateSectionNavigation";
 import { logoDelDocumento, logoDellaCopertina } from "@/lib/pdf/logoDelDocumento";
@@ -144,9 +147,7 @@ function PlaceholderChips({
       try { el.focus(); const pos = start + token.length; el.setSelectionRange(pos, pos); } catch { /* input non selezionabile */ }
     });
   };
-  return (
-    <div className="mt-1.5">
-      <p className="text-[10px] text-muted-foreground mb-1">{t(label)}</p>
+  const chips = (
       <div className="flex flex-wrap gap-1">
         {SR_PLACEHOLDERS.map((n) => (
           <button
@@ -159,8 +160,15 @@ function PlaceholderChips({
           </button>
         ))}
       </div>
-    </div>
   );
+  if (!targetRef) return <div className="mt-1.5">
+    <p className="mb-1 text-xs text-muted-foreground">{t(label)}</p>
+    {chips}
+  </div>;
+  return <details className="mt-1.5">
+    <summary className="cursor-pointer py-1 text-xs font-medium text-teal-800">{t("Inserisci dato dinamico")}</summary>
+    {chips}
+  </details>;
 }
 
 function hasLegacyCopy(value: unknown, markers: string[]) {
@@ -434,6 +442,8 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingChiSiamo, setUploadingChiSiamo] = useState(false);
+  const companyTitle = useRef<HTMLInputElement>(null);
+  const stepsTitle = useRef<HTMLInputElement>(null);
   const chiSiamoInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -1270,7 +1280,10 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
       {/* Mobile: bottone selettore sezione (hamburger) */}
 
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":serramenti:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         {/* ── SIDEBAR ──────────────────────────────────────────────── */}
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>
@@ -1934,10 +1947,10 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
                 <span className="font-medium">{tr("Attiva questa pagina nel PDF")}</span>
               </label>
             {form.chi_siamo_attivo && (
-              <div className="grid grid-cols-12 gap-3">
+              <div className="flex flex-col gap-5">
                 {/* Foto azienda — upload diretto (no più URL incollato) */}
-                <div className="col-span-12 md:col-span-4">
-                  <Label className="text-xs mb-1 block">{tr("Foto azienda")}</Label>
+                <div className="order-last border-t pt-4 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:items-start">
+                  <Label className="col-span-2 text-xs mb-1 block">{tr("Foto azienda")}</Label>
                   <input
                     ref={chiSiamoInputRef}
                     type="file"
@@ -1946,7 +1959,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
                     onChange={(e) => e.target.files?.[0] && handleChiSiamoUpload(e.target.files[0])}
                   />
                   <div
-                    className="min-h-[160px] max-h-[280px] rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-orange-300 hover:bg-orange-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
+                    className="row-span-2 min-h-[120px] max-h-[220px] rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-orange-300 hover:bg-orange-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
                     onClick={() => !uploadingChiSiamo && chiSiamoInputRef.current?.click()}
                   >
                     {form.chi_siamo_foto_url ? (
@@ -1995,17 +2008,16 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
                   </p>
                 </div>
 
-                {/* Titolo + testo a destra */}
-                <div className="col-span-12 md:col-span-8 space-y-2">
+                <div className="min-w-0 space-y-4 [&_label]:mb-1.5 [&_label]:block">
                   <div>
                     <Label className="text-xs">{tr("Titolo pagina")}</Label>
-                    <Input
+                    <Input ref={companyTitle} aria-label={tr("Titolo pagina")}
                       value={form.chi_siamo_titolo ?? ""}
                       onChange={(e) => update("chi_siamo_titolo", e.target.value || null)}
                       placeholder={tr("Es. Serramenti su misura, posati con metodo")}
                       className="h-9 text-xs"
                     />
-                    <PlaceholderChips
+                    <PlaceholderChips targetRef={companyTitle}
                       value={form.chi_siamo_titolo ?? ""}
                       onChange={(v) => update("chi_siamo_titolo", v || null)}
                     />
@@ -2076,31 +2088,21 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
             <div className="grid grid-cols-12 gap-3">
               <div className="col-span-12">
                 <Label className="text-xs">{tr("Titolo del box")}</Label>
-                <Input
+                <Input ref={stepsTitle} aria-label={tr("Titolo del box")}
                   value={form.pdf_cta_finale_titolo ?? ""}
                   onChange={(e) => update("pdf_cta_finale_titolo", e.target.value || null)}
                   placeholder={tr("Cosa fare adesso (default)")}
                   className="h-9 text-xs"
                 />
-                <PlaceholderChips
+                <PlaceholderChips targetRef={stepsTitle}
                   value={form.pdf_cta_finale_titolo ?? ""}
                   onChange={(v) => update("pdf_cta_finale_titolo", v || null)}
                 />
               </div>
               <div className="col-span-12">
                 <Label className="text-xs">{tr("Passi (uno per riga)")}</Label>
-                <Textarea
-                  value={(form.pdf_cta_finale_passi ?? []).join("\n")}
-	                  onChange={(e) => {
-	                    const lines = e.target.value.split("\n").map((l) => l.trim()).filter(Boolean);
-	                    update("pdf_cta_finale_passi", lines.length > 0 ? lines : null);
-	                  }}
-	                  rows={5}
-	                  placeholder={
-	                    "Chiarisci eventuali dubbi tecnici o commerciali\nConferma misure, finiture e condizioni definitive\nFirma il preventivo e versa l'acconto concordato\nAvviamo ordine, produzione e pianificazione della posa"
-	                  }
-	                  className="text-xs"
-	                />
+                <PassiPreventivo value={form.pdf_cta_finale_passi}
+                  onChange={lines => update("pdf_cta_finale_passi", lines)} />
                 <p className="text-[10px] text-muted-foreground mt-0.5">
                   {tr("Ogni riga è uno step numerato. Lascia vuoto per usare i 4 step default.")}
                 </p>
@@ -2123,12 +2125,8 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
             const totalStep = percorso.fasi.reduce((acc, f) => acc + f.step.length, 0);
             return (
               <TabsContent value="percorso" className="mt-4 space-y-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={percorso.immagini_illustrative !== false && (percorso.immagini_illustrative === true || percorso.fasi.some(f => f.attivita_azienda?.trim() || f.conferma_cliente?.trim() || f.tempistiche?.trim()))}
-                  onChange={e => updatePercorso({ ...percorso, immagini_illustrative: e.target.checked })}
-                  className="h-4 w-4" />
-                {tr("Immagini illustrative nelle fasi personalizzate")}
-              </label>
+              <FotoStudioControlli blocchi={form.pdf_blocchi} percorso={form.percorso_cliente}
+              onBlocchi={v=>update("pdf_blocchi",v)} onPercorso={v=>update("percorso_cliente",v)}/>
               {/* Toggle attivo + titolo + sottotitolo + counter */}
               <div className="flex items-center justify-between gap-2 pb-3 border-b">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -2624,6 +2622,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
         <aside data-template-preview className={templateEditorLayout.preview}>
           <div className={templateEditorLayout.previewPanel}>
             <SerramentiLivePreviewPanel
+              sectionExcluded={orderedSectionExcluded("serramenti", ordinePagineSr, activeSection, form)}
               moduleId={localModule?.id}
               template={form}
               companyName={form.ragione_sociale}

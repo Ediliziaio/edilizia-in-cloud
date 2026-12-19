@@ -491,6 +491,15 @@ function mediaTypeFromContent(contentTypeId: string): MediaItem["type"] {
   return "image";
 }
 
+function useSocialClock() {
+  const [adesso, setAdesso] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setAdesso(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return adesso;
+}
+
 function createStoredMediaItem(input: {
   id?: string;
   title: string;
@@ -503,7 +512,7 @@ function createStoredMediaItem(input: {
   fileSize?: string;
   category?: MediaItem["category"];
 }): MediaItem {
-  const id = input.id ?? `social-media-${Date.now()}`;
+  const id = input.id ?? `${input.aiGenerated ? "ai" : "social-media"}-${Date.now()}`;
   const gradientIndex = Math.abs([...id].reduce((acc, char) => acc + char.charCodeAt(0), 0)) % DEMO_MEDIA_ITEMS.length;
   return {
     id,
@@ -833,11 +842,7 @@ function CalendarioTab({
 }) {
   const t = useT();
   // L'ora che passa: «in ritardo» si aggiorna da solo, senza ricaricare.
-  const [adesso, setAdesso] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setAdesso(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const adesso = useSocialClock();
   const oggi = new Date(adesso);
 
   const [vista, setVista] = useState<"month" | "week">("month");
@@ -1756,25 +1761,23 @@ function ContentStudioTab({
   // ── 1 · Dove: si parte dalle piattaforme che possono pubblicare davvero ────
   const pronte = useMemo(() => paginePronte(stato), [stato]);
   const piattaformeOk = useMemo(() => piattaformePronte(stato), [stato]);
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(avvio.piattaforme ?? []);
-  const selezioneToccata = useRef(avvio.piattaforme !== null);
+  const adesso = useSocialClock();
+  const [manualPlatforms, setManualPlatforms] = useState<string[] | null>(avvio.piattaforme);
+  const selectedPlatforms = (manualPlatforms ?? piattaformeOk).filter(id => contentType.supportedBy.includes(id));
 
-  useEffect(() => {
-    if (selezioneToccata.current || !stato) return;
-    setSelectedPlatforms(piattaformeOk.filter((id) => contentType.supportedBy.includes(id)));
-    // contentType segue contentTypeId
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stato, piattaformeOk, contentTypeId]);
-
-  // Un formato nuovo toglie le piattaforme che non lo supportano.
-  useEffect(() => {
-    setSelectedPlatforms((prev) => prev.filter((id) => contentType.supportedBy.includes(id)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contentTypeId]);
+  const changeFormat = (id: typeof contentTypeId) => {
+    const next = CONTENT_TYPE_CONFIG.find(c => c.id === id);
+    if (!next) return;
+    setContentTypeId(id);
+    if (manualPlatforms !== null) {
+      setManualPlatforms(selectedPlatforms.filter(p => next.supportedBy.includes(p)));
+    }
+  };
 
   const togglePlatform = (platformId: string) => {
-    selezioneToccata.current = true;
-    setSelectedPlatforms((prev) => prev.includes(platformId) ? prev.filter((x) => x !== platformId) : [...prev, platformId]);
+    setManualPlatforms(selectedPlatforms.includes(platformId)
+      ? selectedPlatforms.filter(x => x !== platformId)
+      : [...selectedPlatforms, platformId]);
   };
 
   /** Etichetta accanto al nome: niente se può pubblicare, altrimenti il perché in due parole. */
@@ -1892,19 +1895,20 @@ function ContentStudioTab({
       });
   }, [onMediaStored]);
 
+  const [previousMedia, setPreviousMedia] = useState<MediaItem | null>(null);
+  if ((selectedMedia ?? null) !== previousMedia) {
+    setPreviousMedia(selectedMedia ?? null);
+    if (selectedMedia) {
+      setSelectedLibraryMedia(selectedMedia);
+      setMediaUrl(getSocialMediaPreviewUrl(selectedMedia) ?? null);
+      if (selectedMedia.type === "story" || selectedMedia.type === "video") {
+        changeFormat(selectedMedia.type);
+        setOpzioniAperte(true);
+      }
+    }
+  }
   useEffect(() => {
     if (!selectedMedia) return;
-    setSelectedLibraryMedia(selectedMedia);
-    const previewUrl = getSocialMediaPreviewUrl(selectedMedia);
-    if (previewUrl) setMediaUrl(previewUrl);
-    // Il formato cambia con il file scelto: si apre la sezione, per vederlo.
-    if (selectedMedia.type === "story") {
-      setContentTypeId("story");
-      setOpzioniAperte(true);
-    } else if (selectedMedia.type === "video") {
-      setContentTypeId("video");
-      setOpzioniAperte(true);
-    }
     onSelectedMediaConsumed?.();
   }, [onSelectedMediaConsumed, selectedMedia]);
 
@@ -1926,7 +1930,7 @@ function ContentStudioTab({
 
   const onGeneratePost = async () => {
     if (!brief.trim()) { toast.error(tr("Scrivi prima di cosa parla il post")); return; }
-    const result = await generateCopy({ brief, segment, zone: "", variants: 3 });
+    const result = await generateCopy({ brief, segment, zone: "", variants: 3, social: { formato: contentTypeId, canali: [...selectedPlatforms] } });
     if (result?.copy_variants && result.copy_variants.length > 0) {
       setCopyVariants(result.copy_variants);
       if (!postText) setPostText(result.copy_variants[0]);
@@ -1944,7 +1948,7 @@ function ContentStudioTab({
     });
     if (result) {
       const storedMedia = createStoredMediaItem({
-        id: result.media_id ?? `ai-${Date.now()}`,
+        id: result.media_id ?? undefined,
         title: brief.trim().slice(0, 80) || `AI ${contentType.label}`,
         publicUrl: result.public_url,
         format: contentType.aspectRatio,
@@ -2667,7 +2671,7 @@ function ContentStudioTab({
                       const Icon = ct.icon;
                       const isSelected = contentTypeId === ct.id;
                       return (
-                        <button key={ct.id} type="button" onClick={() => setContentTypeId(ct.id)} aria-pressed={isSelected}
+                        <button key={ct.id} type="button" onClick={() => changeFormat(ct.id)} aria-pressed={isSelected}
                           className={cn(
                             "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                             isSelected ? "border-orange-400 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-600 hover:border-orange-200",
@@ -2707,7 +2711,7 @@ function ContentStudioTab({
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                       <span>{tr("{description} · {weeklyFreq} a settimana.", { description: String(pillarAttivo.description ?? ""), weeklyFreq: String(pillarAttivo.weeklyFreq ?? "") })}</span>
                       {pillarAttivo.suggestedContentType !== contentTypeId && CONTENT_TYPE_CONFIG.some((c) => c.id === pillarAttivo.suggestedContentType) && (
-                        <button type="button" onClick={() => setContentTypeId(pillarAttivo.suggestedContentType)}
+                        <button type="button" onClick={() => changeFormat(pillarAttivo.suggestedContentType)}
                           className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 font-semibold text-orange-700 hover:bg-orange-100">{tr("Formato consigliato: {label}", { label: String(CONTENT_TYPE_CONFIG.find((c) => c.id === pillarAttivo.suggestedContentType)?.label ?? "") })}</button>
                       )}
                     </div>
@@ -2757,7 +2761,7 @@ function ContentStudioTab({
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-3">
                 <Field label={tr("Giorno")}>
-                  <Input type="date" aria-label={tr("Giorno di pubblicazione")} aria-invalid={Boolean(scheduleError)} aria-describedby={scheduleError ? scheduleErrorId : undefined} value={scheduledDate} onChange={(e) => { setScheduledDate(e.target.value); setScheduleError(null); }} min={new Date().toLocaleDateString("en-CA")} />
+                  <Input type="date" aria-label={tr("Giorno di pubblicazione")} aria-invalid={Boolean(scheduleError)} aria-describedby={scheduleError ? scheduleErrorId : undefined} value={scheduledDate} onChange={(e) => { setScheduledDate(e.target.value); setScheduleError(null); }} min={new Date(adesso).toLocaleDateString("en-CA")} />
                 </Field>
                 <Field label={tr("Ora")}>
                   <div className="flex gap-1.5">
@@ -2769,8 +2773,8 @@ function ContentStudioTab({
                       value={scheduledTime}
                       onChange={(e) => { setScheduledTime(e.target.value); setScheduleError(null); }}
                       className="min-w-0 flex-1"
-                      {...(scheduledDate === new Date().toLocaleDateString("en-CA")
-                        ? { min: new Date(Date.now() + 60_000).toTimeString().slice(0, 5) }
+                      {...(scheduledDate === new Date(adesso).toLocaleDateString("en-CA")
+                        ? { min: new Date(adesso + 60_000).toTimeString().slice(0, 5) }
                         : {})}
                     />
                     {suggestedTime && scheduledTime !== suggestedTime && (
@@ -3714,8 +3718,9 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
   const unreadCount = items.filter((i) => i.status === "unread").length;
   const selectedItem = items.find((i) => i.id === selectedId) ?? null;
 
+  const adesso = useSocialClock();
   const timeAgo = (iso: string) => {
-    const diff = Date.now() - new Date(iso).getTime();
+    const diff = adesso - new Date(iso).getTime();
     if (diff < 3600000) return `${Math.round(diff / 60000)}m fa`;
     if (diff < 86400000) return `${Math.round(diff / 3600000)}h fa`;
     return `${Math.round(diff / 86400000)}g fa`;
@@ -4338,7 +4343,7 @@ function GestioneSocial({
       if (warnings.length) toast.warning(t("Pubblicato con un avviso"), { description: warnings[0] });
     }
     queryClient.invalidateQueries({ queryKey: ["social-manager", "posts", companyId] });
-  }, [companyId, queryClient]);
+  }, [companyId, queryClient, t]);
 
   /** true se il post è salvato: il composer si svuota solo allora. Con modificaId aggiorna quel post. */
   const handlePostScheduled = useCallback(async (post: ScheduledPost, modificaId?: string): Promise<boolean> => {
@@ -4408,7 +4413,7 @@ function GestioneSocial({
       },
     });
     return true;
-  }, [companyId, queryClient]);
+  }, [companyId, queryClient, t]);
 
   /** Le azioni sul post dal calendario, con i controlli che il post esca davvero. */
   const eseguiAzione = useCallback(async (post: ScheduledPost, azione: AzionePost, dati?: DatiAzione): Promise<boolean> => {
@@ -4515,23 +4520,23 @@ function GestioneSocial({
       // L'errore l'ha già detto la mutation (per esempio «Solo il titolare o un amministratore…»).
       return false;
     }
-  }, [apriComposer, deletePost, nomeUtente, pubblicaSubito, statoPubblicazione.stato, updatePost]);
+  }, [apriComposer, deletePost, nomeUtente, pubblicaSubito, statoPubblicazione.stato, updatePost, t]);
 
   const handleUseInPost = useCallback((item: MediaItem) => {
     setSelectedMediaForComposer(item);
     setTab("crea-post");
     toast.success(t("«{title}» è nel post", { title: String(item.title ?? "") }), { description: t("Lo trovi nel passo 2, «Cosa».") });
-  }, [setTab]);
+  }, [setTab, t]);
 
   const handleUseInAds = useCallback((item: MediaItem) => {
     navigate("/azienda/marketing/pubblicita?tab=creativita");
     toast.success(t("«{title}» è pronto per la pubblicità", { title: String(item.title ?? "") }), { description: t("Sceglilo come immagine nella campagna.") });
-  }, [navigate]);
+  }, [navigate, t]);
 
   const handleUploadRequested = useCallback(() => {
     setTab("crea-post");
     toast.info(t("Carica la foto dal passo 2 di «Crea post»."));
-  }, [setTab]);
+  }, [setTab, t]);
 
   const scheduledCount = posts.filter((p) => p.status === "scheduled").length;
   const reviewCount    = posts.filter((p) => p.status === "review").length;

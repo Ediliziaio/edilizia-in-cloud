@@ -22,8 +22,9 @@
  * `useMemo`. Niente `Date.now()`/`Math.random()` in render (gli id file usano
  * `crypto.randomUUID()` solo dentro l'handler di upload).
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import {
   Image as ImageIcon,
   Upload,
@@ -35,6 +36,7 @@ import {
   Sparkles,
   Camera,
   Building2,
+  Map,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useFileRiservato } from "@/hooks/useFileRiservati";
@@ -63,8 +65,18 @@ interface Props {
 }
 
 const BUCKET = BUCKET_MEDIA_PROGETTI;
-const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
-const ALLOWED_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
+const ALLOWED_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"]);
+// Safari/iOS spesso non valorizza file.type per HEIC/HEIF: si ricava dall'estensione.
+const ESTENSIONE_MIME: Record<string, string> = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
+  heic: "image/heic", heif: "image/heif", pdf: "application/pdf",
+};
+const mimeDiFile = (file: File): string | null => {
+  if (ALLOWED_MIMES.has(file.type)) return file.type;
+  const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
+  return ESTENSIONE_MIME[ext] ?? null;
+};
 
 /** Tipi di media + metadati UI (label, icona, classe badge). */
 const TIPI_MEDIA = [
@@ -72,6 +84,7 @@ const TIPI_MEDIA = [
   { value: "render", label: "Render / progetto", icon: Sparkles, badge: "border-violet-300 bg-violet-50 text-violet-700" },
   { value: "cantiere_simile", label: "Lavoro simile", icon: Building2, badge: "border-blue-300 bg-blue-50 text-blue-700" },
   { value: "allegato", label: "Allegato", icon: FileText, badge: "border-amber-300 bg-amber-50 text-amber-700" },
+  { value: "planimetria", label: "Planimetria", icon: Map, badge: "border-emerald-300 bg-emerald-50 text-emerald-700" },
 ] as const;
 
 const tipoMeta = (tipo: string) =>
@@ -88,6 +101,34 @@ export default function StepMedia({ progettoId, media }: Props) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
+  // Categoria scelta PRIMA di caricare: il sistema non indovina più dal tipo di
+  // file, la dice chi carica (stato attuale, render, planimetria…).
+  const [categoriaDaCaricare, setCategoriaDaCaricare] = useState<string>("situazione");
+
+  // Drag & drop: si può trascinare i file ovunque nel riquadro, non solo
+  // aprire il selettore di sistema col pulsante.
+  const [trascinando, setTrascinando] = useState(false);
+  const dragCounter = useRef(0);
+  const onDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!e.dataTransfer.types.includes("Files")) return;
+    dragCounter.current += 1;
+    setTrascinando(true);
+  };
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+  };
+  const onDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragCounter.current = Math.max(0, dragCounter.current - 1);
+    if (dragCounter.current === 0) setTrascinando(false);
+  };
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragCounter.current = 0;
+    setTrascinando(false);
+    void handleFiles(e.dataTransfer.files);
+  };
 
   // Ordina i media per `ordine` (poi created_at implicito dalla query): la
   // lista renderizzata è derivata, mai duplicata in stato (no setState-in-effect).
@@ -108,15 +149,18 @@ export default function StepMedia({ progettoId, media }: Props) {
     // Base ordine = dopo l'ultimo esistente, così i nuovi si accodano.
     let nextOrdine = ordered.reduce((max, m) => Math.max(max, m.ordine ?? 0), -1) + 1;
     try {
-      for (const file of Array.from(files)) {
-        if (!ALLOWED_MIMES.has(file.type)) {
+      for (const scelto of Array.from(files)) {
+        // HEIC (iPhone) diventa JPEG, visibile in ogni browser e nel PDF; le foto pesanti si riducono.
+        const { file } = await riduciFoto(scelto);
+        const mime = mimeDiFile(file);
+        if (!mime) {
           toast.error(t("\"{name}\" non supportato", { name: String(file.name ?? "") }), {
-            description: t("Usa PNG, JPG, WEBP o PDF."),
+            description: t("Usa PNG, JPG, WEBP, HEIC o PDF."),
           });
           continue;
         }
         if (file.size > MAX_FILE_BYTES) {
-          toast.error(t("\"{name}\" troppo grande", { name: String(file.name ?? "") }), { description: t("Massimo 8 MB per file.") });
+          toast.error(t("\"{name}\" troppo grande", { name: String(file.name ?? "") }), { description: t("Massimo 20 MB per file.") });
           continue;
         }
         const ext = file.name.includes(".")
@@ -126,17 +170,15 @@ export default function StepMedia({ progettoId, media }: Props) {
         const storagePath = `${companyId}/pavimenti/${progettoId}/${crypto.randomUUID()}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from(BUCKET)
-          .upload(storagePath, file, { contentType: file.type, upsert: false });
+          .upload(storagePath, file, { contentType: mime, upsert: false });
         if (upErr) {
           toast.error(t("Upload di \"{name}\" fallito", { name: String(file.name ?? "") }), { description: upErr.message });
           continue;
         }
         // Nel progetto il riferimento, non un link: il bucket è privato.
         const url = riferimentoFile(BUCKET, storagePath);
-        // Allegati PDF → tipo "allegato", altrimenti default "situazione".
-        const tipo = file.type === "application/pdf" ? "allegato" : "situazione";
         try {
-          await upsertMut.mutateAsync({ url, tipo, caption: null, ordine: nextOrdine });
+          await upsertMut.mutateAsync({ url, tipo: categoriaDaCaricare, caption: null, ordine: nextOrdine });
           nextOrdine += 1;
           okCount += 1;
         } catch (e) {
@@ -222,7 +264,17 @@ export default function StepMedia({ progettoId, media }: Props) {
 
   return (
     // Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima.
-    <div className="space-y-3 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:space-y-0">
+    // Si può trascinare un file ovunque in questo riquadro (non solo col pulsante).
+    <div
+      className={cn(
+        "space-y-3 rounded-xl max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:space-y-0",
+        trascinando && "outline outline-2 outline-dashed outline-orange-400 outline-offset-4 bg-orange-50/30",
+      )}
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       {/* Header + azione upload */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Telefono: il titolo lo dice già il passo in alto. */}
@@ -238,10 +290,23 @@ export default function StepMedia({ progettoId, media }: Props) {
               <Loader2 className="h-3 w-3 animate-spin" /> {t("Caricamento…")}
             </span>
           )}
+          <Select value={categoriaDaCaricare} onValueChange={setCategoriaDaCaricare} disabled={uploading}>
+            <SelectTrigger
+              className={cn("h-8 w-[168px] text-xs", ordered.length === 0 && "max-sm:hidden")}
+              title={t("Carica come…")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TIPI_MEDIA.map((tm) => (
+                <SelectItem key={tm.value} value={tm.value} className="text-xs">{t(tm.label)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,application/pdf"
+            accept="image/png,image/jpeg,image/webp,image/heic,image/heif,application/pdf,.heic,.heif"
             multiple
             className="hidden"
             onChange={(e) => void handleFiles(e.target.files)}
@@ -278,7 +343,7 @@ export default function StepMedia({ progettoId, media }: Props) {
             <EmptyState
               icon={ImageIcon}
               title={t("Nessuna foto o allegato")}
-              description={t("Aggiungi foto dello stato attuale, render del progetto o lavori simili: renderanno il preventivo molto più convincente.")}
+              description={t("Aggiungi foto dello stato attuale, render del progetto o lavori simili: renderanno il preventivo molto più convincente. Puoi anche trascinarle qui.")}
               action={{
                 label: t("Carica il primo file"),
                 icon: Upload,
@@ -310,7 +375,7 @@ export default function StepMedia({ progettoId, media }: Props) {
 
       {ordered.length > 0 && (
         <p className="text-center text-[11px] text-muted-foreground max-sm:hidden">
-          {ordered.length} {ordered.length === 1 ? t("file") : t("file")} {t("· PNG, JPG, WEBP o PDF · max 8 MB")}
+          {ordered.length} {ordered.length === 1 ? t("file") : t("file")} {t("· PNG, JPG, WEBP, HEIC o PDF · max 20 MB")}
         </p>
       )}
     </div>

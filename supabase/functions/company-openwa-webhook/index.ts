@@ -1,3 +1,4 @@
+// Gli invii dal telefono sono salvati senza attivare il bot in ingresso.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { leggiImpostazionePiattaformaEsito } from "../_shared/getPlatformSetting.ts";
 import { createCompanyOpenWaWebhook } from "../_shared/companyOpenWaWebhook.ts";

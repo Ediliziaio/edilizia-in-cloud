@@ -68,6 +68,9 @@ function Modulo({ onOpenChange, generaleId, fonte, tipoIniziale }: Props) {
   const [tasso, setTasso] = useState(testoNumero(fonte?.tassoPct));
   const [inizio, setInizio] = useState(fonte?.dataInizio ?? "");
   const [scadenza, setScadenza] = useState(fonte?.scadenza ?? "");
+  const [copertura, setCopertura] = useState(fonte?.assicurato == null ? "" : fonte.assicurato ? "si" : "no");
+  const [polizza, setPolizza] = useState(fonte?.scadenzaPolizza ?? "");
+  const [garanzia, setGaranzia] = useState(fonte?.garanzia ?? "");
   const [nota, setNota] = useState(fonte?.nota ?? "");
   const [forma, setForma] = useState<FormaDebito>(fonte?.forma ?? (tipoIniziale === "finanziamento" ? "finanziamento" : "mutuo_fondiario"));
   const [spese, setSpese] = useState(testoNumero(fonte?.speseIniziali || null));
@@ -116,6 +119,9 @@ function Modulo({ onOpenChange, generaleId, fonte, tipoIniziale }: Props) {
       tassoPct: aPrestito(tipo) ? valTasso : null,
       dataInizio: inizio || null,
       scadenza: aPrestito(tipo) ? scadenza || null : null,
+      assicurato: copertura ? copertura === "si" : null,
+      scadenzaPolizza: copertura === "si" && polizza ? polizza : null,
+      garanzia: garanzia.trim() || null,
       nota: nota.trim() || null,
       forma: aDebito(tipo) ? forma : null,
       speseIniziali: aPrestito(tipo) ? valSpese ?? 0 : 0,
@@ -281,6 +287,16 @@ function Modulo({ onOpenChange, generaleId, fonte, tipoIniziale }: Props) {
         )}
 
         <div className="space-y-1.5">
+          <details className="mb-3 rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Assicurazione e garanzie</summary>
+            <label className="mt-3 block">Copertura assicurativa
+              <select className="mt-1 block w-full rounded-md border bg-background p-2" value={copertura} onChange={e => setCopertura(e.target.value)}>
+                <option value="">Da verificare</option><option value="si">Assicurato</option><option value="no">Non assicurato</option>
+              </select>
+            </label>
+            {copertura === "si" && <label className="mt-2 block">Scadenza polizza<Input type="date" value={polizza} onChange={e => setPolizza(e.target.value)} /></label>}
+            <label className="mt-2 block">Garanzie e riferimenti<Textarea maxLength={500} value={garanzia} onChange={e => setGaranzia(e.target.value)} /></label>
+          </details>
           <Label htmlFor="fonte-nota">{tr("Note")} <span className="font-normal text-muted-foreground">{tr("(facoltativo)")}</span></Label>
           <Textarea id="fonte-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} maxLength={2000} />
         </div>

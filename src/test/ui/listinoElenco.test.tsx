@@ -61,6 +61,14 @@ describe("Listino: il filtro «Foto»", () => {
   const righe = (...f: FamilyWithAxes[]) => costruisciListino(f, macro, categorie)[0].tipologie[0].linee[0].righe;
   const passa = (r: ReturnType<typeof righe>[number], foto: "all" | "senza" | "con") => rigaPassa(r, "", { ...FILTRI_LISTINO_VUOTI, foto });
 
+  it("cerca anche nel testo cliente del PDF senza includere i campi interni", () => {
+    const [riga] = righe(prodotto("cavo", "Cavo", {
+      custom_field_values: { fv_descrizione_pdf: "Rivestimento H1Z2Z2", note: "Riservato" },
+    }));
+    expect(rigaPassa(riga, "h1z2z2", FILTRI_LISTINO_VUOTI)).toBe(true);
+    expect(rigaPassa(riga, "riservato", FILTRI_LISTINO_VUOTI)).toBe(false);
+  });
+
   it("«Con foto» tiene i prodotti con una foto o con il disegno fatto dal sistema", () => {
     const [rCon, rSenza, rDisegno] = righe(con, senza, disegno);
     expect([rCon, rSenza, rDisegno].map((r) => passa(r, "con"))).toEqual([true, false, true]);
@@ -197,4 +205,57 @@ describe("Listino: schede e tabella", () => {
     expect(document.body.textContent).toContain("Disattivato");
     expect(document.body.textContent).toContain("Fuori dai preventivi");
   });
+});
+
+describe("Dati prodotto nella tabella", () => {
+  const campione = () => [
+    prodotto("a", "Cavo solare", { descrizione: "  ", immagine_url: null, custom_field_values: {} }),
+    prodotto("b", "Modulo 500", { descrizione: null, immagine_url: "/foto.png", custom_field_values: { fv_descrizione_pdf: "Testo del modulo" } }),
+  ];
+  it("riconosce il testo per il PDF e filtra i dati mancanti", () => {
+    apri(campione(), "table", true, azioni({ schede: { data: { b: 2 }, isError: false, refetch: vi.fn() } }));
+    expect(screen.getByText("Testo FV")).toBeInTheDocument();
+    expect(screen.getByText("2 PDF")).toBeInTheDocument();
+    for (const nome of ["Da completare", "Senza foto", "Senza descrizione", "Senza scheda"]) {
+      fireEvent.click(screen.getByText(nome + " · 1"));
+      expect(screen.queryByText("Modulo 500")).toBeNull();
+      expect(screen.getByText("Cavo solare")).toBeInTheDocument();
+    }
+  });
+  it("apre il campo richiesto senza attivare anche il clic sulla riga", () => {
+    const a = azioni({ onCompleta: vi.fn(), schede: { data: {}, isError: false, refetch: vi.fn() } });
+    apri(campione(), "table", true, a);
+    for (const campo of ["descrizione", "foto", "schede"]) {
+      fireEvent.click(screen.getByRole("button", { name: "+ Aggiungi · " + campo + " · Cavo solare" }));
+      expect(a.onCompleta).toHaveBeenLastCalledWith(expect.objectContaining({id:"a"}), campo);
+    }
+    expect(a.onApri).not.toHaveBeenCalled();
+  });
+  it("se i PDF non sono disponibili non li segnala come mancanti e consente di riprovare", () => {
+    const refetch = vi.fn();
+    apri(campione(), "table", false, azioni({ schede: { isError: true, refetch } }));
+    expect(screen.getByText("Senza scheda · —")).toBeDisabled();
+    expect(screen.queryByText("+ Aggiungi")).toBeNull();
+    fireEvent.click(screen.getByText(/Schede non disponibili/));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+});
+
+it("l'elenco globale include anche i prodotti delle altre aree", () => {
+  apri([prodotto("a", "Finestra A"), prodotto("b", "Vasca B", {
+    vertical: "bagno", macrocategoria_id: null, categoria_id: null,
+  })], "cards", true, azioni({ globale: true }));
+  expect(screen.getByText("Finestra A")).toBeTruthy();
+  expect(screen.getByText("Vasca B")).toBeTruthy();
+  expect(screen.getByText("Tutte le aree · 2 prodotti distinti")).toBeTruthy();
+});
+
+it("isola i codici duplicati e i margini bassi senza classificare costi assenti come perdite", () => {
+  apri([prodotto("a","Modulo A",{codice:"FV",prezzo_base_acquisto:90}),prodotto("b","Modulo B",{codice:" fv "}),prodotto("c","Modulo C",{codice:null,prezzo_base_acquisto:0})],"table",true,azioni());
+  fireEvent.click(screen.getByText("SKU ripetuto · 2"));
+  expect(screen.queryByText("Modulo C")).toBeNull();
+  fireEvent.click(screen.getByText("Margine < 15% · 1"));
+  expect(screen.getByText("Modulo A")).toBeTruthy();
+  fireEvent.click(screen.getByText("Senza costo · 1"));
+  expect(screen.getByText("Modulo C")).toBeTruthy();
 });

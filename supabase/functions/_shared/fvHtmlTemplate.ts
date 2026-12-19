@@ -1,3 +1,5 @@
+import {unitaFv} from "./fvListino.ts";
+import { misureLogoFv } from "./fvLogoPdf.ts";
 import { statoMisureFv } from "./fvVerificaMisure.ts";
 import { STILE_STAMPA_PAGINE_FV } from "./fvStampaPagina.ts";
 import {flussiAnnoOrarioFv} from "./fvSimulazioneEnergetica.ts";
@@ -271,7 +273,7 @@ export interface FvPdfTemplateData {
     fv_kwp?: number | null;
     fv_accumulo_kwh?: number | null;
     cover_b64?: string | null;
-    voci?: Array<{ descrizione: string; quantita: number; foto?: string | null }>;
+    voci?: Array<{ categoria?: string; dettaglio?:string|null; unita?:string|null; descrizione: string; quantita: number; foto?: string | null }>;
   } | null;
   costi: {
     prezzo_vendita_iva_inclusa: number;
@@ -339,6 +341,7 @@ export interface FvPdfTemplateData {
     impianto?: string | null;
   } | null;
   componenti: Array<{
+    unita?: string|null;
     articolo_id?: string | null;
     categoria: string;
     descrizione: string;
@@ -515,7 +518,8 @@ ${STILE_STAMPA_PAGINE_FV}
   border-bottom: 1.2px solid #CBD5E1;
 }
 .page-header .brand { display: flex; align-items: center; gap: 7px; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 11pt; color: #1E3A5F; }
-.page-header .brand-icon { width: 20px; height: 20px; border-radius: 4px; background: linear-gradient(135deg, #F97316 0%, #FBBF24 100%); display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: 700; }
+.page-header:has(.brand-logo) { padding: 4mm 16mm 3mm; }
+.page-header .brand-logo { width: auto; height: 11mm; max-width: 54mm; object-fit: contain; object-position: left center; }
 .page-header .ref { font-size: 9pt; color: #64748B; }
 .page-header .ref strong { color: #0F172A; }
 
@@ -547,14 +551,13 @@ p { margin-bottom: 2mm; }
 /* COVER */
 .cover { background: linear-gradient(135deg, #0F2542 0%, #1E3A5F 60%, #2C5184 100%); color: white; height: 100%; position: relative; overflow: hidden; }
 .cover::before { content: ""; position: absolute; top: -20%; right: -20%; width: 80%; height: 80%; background: radial-gradient(circle, rgba(249,115,22,0.4) 0%, transparent 60%); }
-.cover::after { content: "☀"; position: absolute; top: 25mm; right: 25mm; font-size: 100pt; opacity: 0.15; color: #FBBF24; }
 .cover--flat::after { content: none; }
 .cover-bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover-overlay { position: absolute; inset: 0; }
 .cover-content { position: relative; padding: 24mm 22mm; height: 100%; display: flex; flex-direction: column; }
 .cover-brand { display: flex; align-items: center; gap: 14px; margin-bottom: auto; }
 .cover-brand .icon { width: 54px; height: 54px; border-radius: 13px; background: linear-gradient(135deg, #F97316 0%, #FBBF24 100%); display: flex; align-items: center; justify-content: center; color: white; font-size: 26px; }
-.cover-brand .logo-img { width: 54px; height: 54px; border-radius: 13px; object-fit: contain; background: rgba(255,255,255,0.9); padding: 5px; }
+.cover-brand .logo-img { width: auto; height: 26mm; max-width: 88mm; border-radius: 2mm; object-fit: contain; background: #fff; padding: 2mm 3mm; }
 .cover-brand .name { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 20pt; }
 .cover-brand .tagline { font-size: 10pt; opacity: 0.7; margin-top: 2px; }
 .cover-main { margin-top: auto; }
@@ -782,21 +785,22 @@ table .saving-zero { color: #64748B; }
 .forn-tabella { width: 100%; border-collapse: collapse; margin-top: 4mm; }
 .forn-tabella thead th { font-size: 8pt; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #94A3B8; text-align: left; padding: 0 4mm 2.5mm; border-bottom: 1.5px solid #1E3A5F; }
 .forn-h-qta { text-align: right; }
-.forn-tabella tbody td { padding: 5mm 4mm; border-bottom: 1px solid #EEF2F6; vertical-align: middle; }
+.forn-desc { overflow-wrap: anywhere; }
+.forn-tabella tbody td { padding: 3mm 4mm; border-bottom: 1px solid #EEF2F6; vertical-align: middle; }
 .forn-idx { font-family: Georgia, 'Times New Roman', serif; font-size: 15pt; font-weight: 700; color: #CBD5E1; width: 9mm; }
 .forn-thumb { width: 20mm; }
-.forn-thumb img { width: 18mm; height: 18mm; object-fit: contain; background: #F8FAFC; border: 1px solid #E7EDF3; border-radius: 9px; padding: 1.5mm; box-sizing: border-box; }
+.forn-thumb img { display: block; width: 18mm; height: 18mm; object-fit: contain; background: #F8FAFC; border: 1px solid #E7EDF3; border-radius: 9px; padding: 1.5mm; box-sizing: border-box; }
 .forn-thumb .ph { width: 18mm; height: 18mm; border-radius: 9px; background: #F1F5F9; display: flex; align-items: center; justify-content: center; color: #94A3B8; }
 .forn-thumb .ph svg { width: 11mm; height: 11mm; }
 .forn-cat { font-size: 8.5pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #F97316; margin-bottom: 1mm; }
 .forn-t { font-size: 11pt; font-weight: 700; color: #0F172A; line-height: 1.2; }
-.forn-specs { margin-top: 1.5mm; font-size: 9.5pt; color: #64748B; }
+.forn-specs { margin-top: 1mm; font-size: 9pt; line-height: 1.32; color: #475569; }
 .forn-qta { text-align: right; font-size: 14pt; font-weight: 800; color: #1E3A5F; white-space: nowrap; }
 .forn-qta-u { font-size: 9pt; font-weight: 600; color: #94A3B8; margin-left: 1.5mm; }
-.forn-tot { margin-top: 9mm; display: flex; justify-content: space-between; align-items: flex-end; border-top: 2.5px solid #1E3A5F; padding-top: 4mm; }
+.forn-tot { margin-top: 6mm; display: flex; justify-content: space-between; align-items: flex-end; border-top: 2.5px solid #1E3A5F; padding-top: 4mm; }
 .forn-tot-l { font-size: 10pt; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #1E3A5F; display: flex; flex-direction: column; gap: 1.5mm; }
 .forn-tot-l span { font-size: 8.5pt; font-weight: 500; letter-spacing: 0; text-transform: none; color: #94A3B8; }
-.forn-tot-v { font-size: 22pt; font-weight: 800; color: #1E3A5F; letter-spacing: -.01em; }
+.forn-tot-v { white-space: nowrap; font-size: 22pt; font-weight: 800; color: #1E3A5F; letter-spacing: -.01em; }
 .macro-hero { display: grid; grid-template-columns: 1fr 1.1fr; gap: 7mm; align-items: center; margin: 5mm 0; }
 .macro-hero-img { height: 92mm; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 100%); border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; }
 .macro-hero-img img { width: 100%; height: 100%; object-fit: cover; }
@@ -852,9 +856,24 @@ table .saving-zero { color: #64748B; }
 
 // Nell'intestazione di ogni pagina: l'azienda e il numero del preventivo. Il nome del cliente no
 // (richiesta di Renova, 05/10/2026, per tutti i PDF: è già in copertina e nella pagina della firma).
-function header(numero: string, brand: string): string {
+function cssLogoFv(d: FvPdfTemplateData): string {
+  const b = d.template?.pdf_blocchi;
+  const m = misureLogoFv(b);
+  const personalizzato = personalizzazioneDocumento(d.azienda.company_id).piedeFont && b?.logo_copertina_mm == null;
+  return `
+    .page-header:has(.brand-logo) { height: 19mm; }
+    .page-header .brand-logo { height: ${m.testata}mm; }
+    ${personalizzato ? "" : `.page .cover-brand .logo-img { height: ${m.copertina}mm; }
+    .page .ic-brand .logo-img { height: ${Math.min(22,m.copertina)}mm; }`}
+  `;
+}
+
+function header(d: FvPdfTemplateData): string {
+  const logo = imageHref(d.template?.logo_url);
+  const brand = escHtml(d.azienda.name);
+  const numero = d.progetto.numero;
   return `<div class="page-header">
-    <div class="brand"><div class="brand-icon">☀</div><span>${escHtml(brand)}</span></div>
+    <div class="brand">${logo ? `<img class="brand-logo" src="${escHtml(logo)}" alt="${brand}"/>` : `<span>${brand}</span>`}</div>
     <div class="ref">Preventivo <strong>${escHtml(numero)}</strong></div>
   </div>`;
 }
@@ -1040,9 +1059,9 @@ function renderServiziInclusi(d: FvPdfTemplateData): string {
         const qty = Number(s.quantita ?? 1);
         const price = Number(s.prezzo_vendita ?? 0);
         const meta = [
-          Number.isFinite(qty) && qty > 1 ? `Quantità ${fmtNum(qty, 1)}` : null,
+          Number.isFinite(qty) && qty > 0 && qty !== 1 ? `Quantità ${qty.toLocaleString("it-IT")}` : null,
           note || null,
-          mostraPrezzi && Number.isFinite(price) && price > 0 ? `${fmtEur(price, 2)} + IVA` : null,
+          mostraPrezzi && Number.isFinite(price) && price > 0 ? `${fmtEur(price * qty, 2)} + IVA` : null,
         ].filter(Boolean).join(" · ");
         return `<div class="service-item">
           <div class="service-title">${escHtml(descrizione)}</div>
@@ -1223,7 +1242,6 @@ function pageCover(d: FvPdfTemplateData): string {
   const showBrand = logoPosition !== "hidden";
   const showClientCard = d.template?.pdf_cover_show_client_card !== false;
   // ─── Parità layout cover con l'editor: posizione verticale, overlay style,
-  // dimensioni font. La DECORAZIONE resta il ☀ ambientale FV (CSS .cover::after);
   // il toggle "Mostra" la accende/spegne (classe .cover--flat). Lo stile decoro
   // (anelli/linea…) NON si applica al PDF FV per scelta — vedi memoria
   // project_cover_template_system.
@@ -1287,8 +1305,7 @@ function pageCover(d: FvPdfTemplateData): string {
 
 function propostaConCanoniAzienda(d:FvPdfTemplateData){return d.economia_azienda?.input.parametri.modo==="noleggio"||d.economia_azienda?.input.parametri.modo==="leasing";}
 
-function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): string {
-  const valoreProposta = safeRichText(d.template?.valore_proposta_html);
+function gruppiInclusi(d: FvPdfTemplateData): string[][] {
   const inclusi: string[] = [];
   const pannello = d.componenti.find((c) => c.categoria === "pannello");
   const inverter = d.componenti.find((c) => c.categoria === "inverter");
@@ -1297,7 +1314,7 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): s
   // aggiungevano garanzie di 25 e 10 anni, «3 giornate» di posa, pratiche e app
   // di monitoraggio anche a chi non le offriva.
   const nomeProdotto = (c: { marca?: string | null; modello?: string | null }) =>
-    [c.marca, c.modello].filter(Boolean).join(" ");
+    [...new Set([c.marca, c.modello].filter(Boolean))].join(" ");
   const conGaranzia = (testo: string, anni: number | null | undefined) =>
     anni && anni > 0 ? `${testo} · garanzia ${anni} anni` : testo;
   if (pannello) inclusi.push(conGaranzia([`${pannello.quantita} pannelli`, nomeProdotto(pannello)].filter(Boolean).join(" "), pannello.garanzia_anni));
@@ -1306,16 +1323,46 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): s
   for (const c of d.componenti) {
     if (c === pannello || c === inverter || c === accumulo) continue;
     const testo = plainText(c.descrizione) || nomeProdotto(c);
-    if (testo) inclusi.push(c.quantita > 1 ? `${fmtNum(c.quantita)} × ${testo}` : testo);
+    const breve = c.categoria==="altro" && testo.length>100 ? testo.split(" — ")[0] : testo;
+    if (breve) inclusi.push(unitaFv(c.unita)==="m" ? `${c.quantita.toLocaleString("it-IT")} m · ${breve}` : c.quantita>1 ? `${fmtNum(c.quantita)} × ${breve}` : breve);
   }
   for (const s of d.servizi ?? []) {
     const testo = plainText(s.descrizione);
-    if (testo) inclusi.push(testo);
+    if (testo) inclusi.push(s.note_operative?.startsWith("Unità di misura: ") ? `${Number(s.quantita??1).toLocaleString("it-IT")} ${s.note_operative.split(": ")[1]} · ${testo}` : testo);
   }
-  const altriInclusi = Math.max(0, inclusi.length - 10);
+  // Riserviamo spazio al prezzo e alle condizioni nella pagina principale.
+  const gruppi: string[][] = [[]];
+  let peso = 0;
+  for (const voce of inclusi) {
+    const righe = 1 + Math.ceil(voce.length / 72);
+    if (peso + righe > (gruppi.length === 1 ? 10 : 30)) {
+      gruppi.push([]);
+      peso = 0;
+    }
+    gruppi[gruppi.length - 1].push(voce);
+    peso += righe;
+  }
+  return gruppi;
+}
+
+function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number, inclusi: string[], parte: number, pagine: number): string {
+  const valoreProposta = safeRichText(d.template?.valore_proposta_html);
+  const lista = `<ul class="bullets" style="margin-bottom:3mm;overflow-wrap:anywhere">
+    ${inclusi.map(i => `<li>${escHtml(i)}</li>`).join("")}
+  </ul>`;
+  if (parte > 0) return `<div class="page">
+    ${header(d)}
+    <div class="content">
+      <div class="eyebrow">L’investimento · ${parte + 1} / ${pagine}</div>
+      <h1 class="page-title">Forniture e servizi inclusi</h1>
+      <p class="page-subtitle">Queste voci sono già comprese nell’importo della proposta.</p>
+      ${lista}
+    </div>
+    ${footer(d, pageN, total)}
+  </div>`;
 
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">L'investimento</div>
       <h1 class="page-title">${isFvLocalIntervention(d.template) ? "La tua proposta,<br/>voce per voce." : propostaConCanoniAzienda(d)?"La fornitura,<br/>base del canone.":modelloAzienda(d.template)?"Il valore<br/>della fornitura.":"Il tuo impianto,<br/>tutto compreso."}</h1>
@@ -1330,10 +1377,8 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): s
         <div class="desc">IVA ${d.costi.iva_perc}% inclusa${inclusi.length > 0 ? " · componenti e servizi elencati qui sotto." : "."}</div>
       </div>
       ${inclusi.length > 0 ? `<h3 style="font-size:12pt;color:#1E3A5F;margin-bottom:2mm;">Cosa è incluso</h3>
-      <ul class="bullets" style="margin-bottom:3mm;">
-        ${inclusi.slice(0, 10).map((i) => `<li>${escHtml(i)}</li>`).join("")}
-        ${altriInclusi > 0 ? `<li>e altre ${altriInclusi} voci del preventivo</li>` : ""}
-      </ul>` : ""}
+      ${lista}` : ""}
+      ${pagine > 1 ? "<p>Il dettaglio delle voci incluse prosegue nella pagina seguente.</p>" : ""}
       ${d.foto_di_serie?.impianto ? fasciaImmagineFv(d.foto_di_serie.impianto,"center",false,true) : ""}
       ${d.costi.detrazione_eur > 0 ? `<div class="callout callout-success">
         <span class="callout-icon">✓</span>
@@ -1416,7 +1461,7 @@ function pageAnteprima(d: FvPdfTemplateData, pageN: number, total: number): stri
   const np = d.progetto.numero_pannelli;
   const renderDisclaimer = plainText(d.template?.render_disclaimer);
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Anteprima dell'impianto</div>
       <h1 class="page-title">La tua casa,<br/>con i pannelli.</h1>
@@ -1453,16 +1498,16 @@ function pagePianoTetto(d: FvPdfTemplateData, pageN: number, total: number): str
   const commerciale = leggiDisegnoCommerciale(d.progetto.layout_overlay);
   const tetto = commerciale && geometriaTettoDocumento(commerciale);
   if (tetto) return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content"><div class="eyebrow">Il tuo tetto · disegno dalla mappa</div>
       <h1 class="page-title">Il tetto e i pannelli,<br/>come li hai disegnati.</h1>
       <p class="page-subtitle">${escHtml(indirizzoCompleto(d.cliente))} · ${tetto.falde.length} ${tetto.falde.length === 1 ? "falda" : "falde"} · ${commerciale!.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
-      <div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:125mm;margin:4mm 0">${svgTettoDocumento(tetto, "pianta")}</div>
+      ${tavolaConFoto(d, commerciale!, svgTettoDocumento(tetto, "pianta"), "125mm")}
       <div style="display:flex;gap:5mm;font-size:9pt;color:#475569;margin:3mm 0"><span><b style="color:#182f43">■</b> Moduli</span><span><b style="color:#9aaeb9">■</b> Falde</span><span><b style="color:#c18643">■</b> Ostacoli inseriti</span></div>
       <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>Il contorno salvato nel progetto.</strong>Posizione e orientamento delle falde provengono dal disegno sulla mappa. Le quote di questa vista sono in pianta. Misure e posa da confermare nel sopralluogo; questa tavola non costituisce un progetto tecnico dell’impianto.</div></div>
     </div>${footer(d, pageN, total)}</div>`;
   if (commerciale) return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content"><div class="eyebrow">Il tuo impianto, in pianta</div>
       <h1 class="page-title">Disposizione proposta<br/>dei pannelli.</h1>
       <p class="page-subtitle">Schema del tetto in ${escHtml(indirizzoCompleto(d.cliente))}. ${commerciale.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
@@ -1485,7 +1530,7 @@ function pagePianoTetto(d: FvPdfTemplateData, pageN: number, total: number): str
     ...(d.progetto.azimut ? [spec("Esposizione", `${d.progetto.azimut}${d.progetto.inclinazione_tetto != null ? ` · ${d.progetto.inclinazione_tetto}°` : ""}`)] : []),
   ].join("");
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Piano di posa</div>
       <h1 class="page-title">Dove vanno<br/>i tuoi pannelli.</h1>
@@ -1525,15 +1570,39 @@ function visteTettoDocumento(d: FvPdfTemplateData): Array<{ tipo: "satellite" | 
   ];
 }
 
+function corniceTetto(piano: NonNullable<ReturnType<typeof leggiDisegnoCommerciale>>, foto: SatelliteDocumentoFv, altezza: string) {
+  return `<div style="height:${altezza};position:relative;border:1px solid #DCE5EB;border-radius:10px;overflow:hidden;margin:0" ${!foto.img ? `data-fv-google-pdf="${escHtml(encodeURIComponent(JSON.stringify({centro:foto.centro,zoom:foto.zoom,w:foto.w,h:foto.h})))}"` : ""}>
+      ${foto.img ? svgSatelliteDocumento(piano,foto) : `<div data-fv-google-frame style="position:absolute;width:${foto.w}px;height:${foto.h}px;left:50%;top:50%;transform:translate(-50%,-50%)"><div data-fv-google-map style="position:absolute;inset:0;width:100%;height:100%"></div><div style="position:absolute;inset:0;pointer-events:none">${svgSatelliteDocumento(piano,foto)}</div></div><p data-fv-google-status style="position:absolute;left:4mm;top:4mm;right:4mm;padding:3mm;background:white;font-size:9pt">Apri questo documento dall’app per caricare la vista Google prima di stampare.</p>`}
+    </div>`;
+}
+
+// Nei contratti FV il campo IVA indica l’aliquota, anche prima del calcolo economico.
+export function contestoCondizioniFv(ctx: Parameters<typeof substituteMergeTags>[1], percentuale: number) {
+  return {...ctx, preventivo: {...ctx.preventivo, iva: aliquotaContrattoFv(percentuale)}};
+}
+function aliquotaContrattoFv(percentuale:number) {
+  return String(percentuale).replace(".",",") + "%";
+}
+
+function tavolaConFoto(d: FvPdfTemplateData, piano: NonNullable<ReturnType<typeof leggiDisegnoCommerciale>>, grafico: string, altezza: string) {
+  const box = (h: string) => `<div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:${h}">${grafico}</div>`;
+  const camera = vistePdfTetto(piano).satellite && inquadraturaSatellitePdf(piano);
+  if (!camera) return `<div style="margin:3mm 0">${box(altezza)}</div>`;
+  const foto: SatelliteDocumentoFv = d.satellite_tetto ?? {...camera, provider:"google"};
+  const spazio = altezza === "96mm" && piano.falde.length <= 2 ? "84mm" : "64mm";
+  return `<div style="display:grid;grid-template-columns:45fr 55fr;gap:3mm;margin:3mm 0;font-size:8pt;color:#475569">
+    <div>Google Maps · posa sul tetto${corniceTetto(piano,foto,spazio)}</div>
+    <div>Ricostruzione dalla mappa${box(spazio)}</div>
+  </div>`;
+}
+
 function pageSatelliteTetto(d: FvPdfTemplateData, pageN: number, total: number) {
   const piano = leggiDisegnoCommerciale(d.progetto.layout_overlay)!;
   const foto: SatelliteDocumentoFv = d.satellite_tetto ?? { ...inquadraturaSatellitePdf(piano)!, provider: "google" };
-  return `<div class="page">${header(d.progetto.numero, d.azienda.name)}<div class="content">
+  return `<div class="page">${header(d)}<div class="content">
     <div class="eyebrow">Il tuo tetto · vista satellitare</div><h1 class="page-title">I pannelli,<br/>sul tuo tetto.</h1>
     <p class="page-subtitle">${escHtml(indirizzoCompleto(d.cliente))} · ${piano.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp,2)} kWp.</p>
-    <div style="height:130mm;position:relative;border:1px solid #DCE5EB;border-radius:10px;overflow:hidden;margin:3mm 0" ${!foto.img ? `data-fv-google-pdf="${escHtml(encodeURIComponent(JSON.stringify({centro:foto.centro,zoom:foto.zoom,w:foto.w,h:foto.h})))}"` : ""}>
-      ${foto.img ? svgSatelliteDocumento(piano,foto) : `<div data-fv-google-frame style="position:absolute;width:${foto.w}px;height:${foto.h}px;left:50%;top:50%;transform:translate(-50%,-50%)"><div data-fv-google-map style="position:absolute;inset:0;width:100%;height:100%"></div><div style="position:absolute;inset:0;pointer-events:none">${svgSatelliteDocumento(piano,foto)}</div></div><p data-fv-google-status style="position:absolute;left:4mm;top:4mm;right:4mm;padding:3mm;background:white;font-size:9pt">Apri questo documento dall’app per caricare la vista Google prima di stampare.</p>`}
-    </div>
+    <div style="margin:3mm 0">${corniceTetto(piano,foto,"130mm")}</div>
     <p style="font-size:8pt;color:#64748b">${foto.solar ? `Foto Google Solar del ${escHtml(foto.solar.data)} · ${fmtNum(foto.solar.risoluzione*100,0)} cm/pixel. Source: Includes solar data from Google.` : "Vista satellitare Google Maps."} Contorni e pannelli nella posizione geografica salvata nel progetto.</p>
     <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>La disposizione salvata sulla mappa.</strong>Foto e disegno condividono coordinate, orientamento e scala. Le immagini aeree possono essere precedenti allo stato attuale: misure, ostacoli e posa si confermano nel sopralluogo.</div></div>
   </div>${footer(d,pageN,total)}</div>`;
@@ -1542,11 +1611,12 @@ function pageSatelliteTetto(d: FvPdfTemplateData, pageN: number, total: number) 
 function pageTetto3D(d: FvPdfTemplateData, pageN: number, total: number, da: number): string {
   const piano = leggiDisegnoCommerciale(d.progetto.layout_overlay)!;
   const tetto = geometriaTettoDocumento(piano)!;
-  return `<div class="page">${header(d.progetto.numero, d.azienda.name)}<div class="content">
+  return `<div class="page">${header(d)}<div class="content">
     <div class="eyebrow">Il tuo tetto · volume e misure</div>
     <h1 class="page-title">Le tue falde,<br/>anche in 3D.</h1>
     <p class="page-subtitle">Stessi contorni e stessi ${tetto.pannelli.length} pannelli del progetto. ${da ? `Dettaglio falde ${da + 1}–${Math.min(da + 6, tetto.falde.length)}.` : ""}</p>
-    <div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:96mm;margin:3mm 0">${svgTettoDocumento(tetto, "3d")}</div>
+      ${tavolaConFoto(d, piano, svgTettoDocumento(tetto, "3d", 0, !!piano.industriale || d.cliente.tipologia_immobile === "capannone", d.satellite_tetto, da), "96mm")}
+      ${d.satellite_tetto?.solar ? '<p style="font-size:8pt;color:#475569">Google Maps · Source: Includes solar data from Google. Ortofoto sulle falde coperte. Facciate illustrative.</p>' : ''}
     <style>.fv-roof-table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.3;table-layout:fixed;margin:3mm 0}.fv-roof-table th,.fv-roof-table td{padding:2mm 1.5mm;text-align:left;border-bottom:1px solid #dce5eb;overflow-wrap:anywhere}.fv-roof-table th{color:#fff;font-size:7.5pt}.fv-roof-table th:first-child{width:29%}</style>
     ${tabellaFaldeDocumento(tetto, da)}
     <p style="font-size:8pt;line-height:1.4;color:#64748b">Superficie = area sulla falda inclinata. Azimut: nord 0°, est 90°, sud 180°. * Pendenza stimata, da verificare. Altezza alla gronda ${fmtNum(tetto.altezza, 1)} m${piano.schema3d ? ", inserita nel modello" : ", illustrativa"}. ${escHtml(statoMisureFv(piano).testo)}</p>
@@ -1566,11 +1636,11 @@ function pageBundleKit(d: FvPdfTemplateData, pageN: number, total: number): stri
         ? `<img src="${escHtml(v.foto)}" alt="" style="width:12mm;height:12mm;border-radius:6px;object-fit:contain;background:#F8FAFC;border:1px solid #E2E8F0;flex-shrink:0;padding:1mm;"/>`
         : `<div style="width:12mm;height:12mm;border-radius:6px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#94A3B8;font-size:14px;">☀</div>`}
       <span style="flex:1;font-weight:600;color:#1E3A5F;">${escHtml(v.descrizione)}</span>
-      <span style="color:#64748B;">× ${v.quantita}</span>
+      <span style="color:#64748B;">× ${v.quantita} ${escHtml(unitaFv(v.unita))}</span>
     </div>`)
     .join("");
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Il tuo kit</div>
       <h1 class="page-title">${escHtml(b.nome)}</h1>
@@ -1579,7 +1649,7 @@ function pageBundleKit(d: FvPdfTemplateData, pageN: number, total: number): stri
         <img src="${escHtml(b.cover_b64)}" alt="Kit ${escHtml(b.nome)}" style="max-width:100%;max-height:100%;object-fit:contain;"/>
       </div>` : ""}
       ${chips ? `<div class="product-specs" style="margin:3mm 0;">${chips}</div>` : ""}
-      ${voceRows ? `<div style="margin-top:4mm;"><p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#F97316;margin-bottom:2mm;">Componenti inclusi</p>${voceRows}</div>` : ""}
+      ${voceRows ? `<div style="margin-top:4mm;"><p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#F97316;margin-bottom:2mm;">${b.voci?.some(v=>v.dettaglio?.startsWith("Stima da verificare"))?"Composizione stimata · da verificare":"Componenti inclusi"}</p>${voceRows}</div>` : ""}
     </div>
     ${footer(d, pageN, total)}
   </div>`;
@@ -1620,7 +1690,7 @@ function pageComponenti(d: FvPdfTemplateData, pageN: number, total: number, comp
           <div class="product-brand">${escHtml([media.label, c.marca].filter(Boolean).join(" · "))}</div>
           <h3>${escHtml(titolo)}${c.descrizione !== titolo ? ` — ${escHtml(c.descrizione)}` : ""}</h3>
           ${description ? `<p>${escHtml(description)}</p>` : ""}
-          ${c.quantita > 1 ? `<p>Quantità: <strong>${c.quantita} pezzi</strong></p>` : ""}
+          ${c.quantita > 1 ? `<p>Quantità: <strong>${c.quantita} ${escHtml(unitaFv(c.unita))}</strong></p>` : ""}
           ${chips.length > 0 ? `<div class="product-specs">${chips.join("")}</div>` : ""}
           ${isFvAccumulo(d.template) && !imageUrl ? `<p style="color:#64748B;font-size:9pt;">Schema illustrativo. Per identificare il prodotto fanno fede il modello e la scheda tecnica della fornitura.</p>` : ""}
         </div>
@@ -1629,7 +1699,7 @@ function pageComponenti(d: FvPdfTemplateData, pageN: number, total: number, comp
     .join("");
 
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">I componenti${parte ? ` · continua ${parte + 1}` : ""}</div>
       <h1 class="page-title">I componenti,<br/>uno per uno.</h1>
@@ -1657,7 +1727,7 @@ function pageSchedeProdotti(d:FvPdfTemplateData,componenti:FvPdfTemplateData["co
   const specifiche=[`Quantità ${fmtNum(c.quantita)}`,c.potenza_w?`${fmtNum(c.potenza_w)} Wp`:null,c.capacita_kwh?`${fmtNum(c.capacita_kwh,1)} kWh`:null,c.garanzia_anni?`Garanzia ${fmtNum(c.garanzia_anni)} anni`:null].filter(Boolean);
   return `<article class="fc-product"><div class="fc-product-media">${foto?`<img src="${escHtml(foto)}" alt="${escHtml(c.descrizione)}"/>`:svgProdottoIcona(productIconType(c.categoria)).replace(/<text\b[^>]*>[\s\S]*?<\/text>/g,"")}<small>${foto?(c.image_illustrativa?"Immagine illustrativa della categoria":"Immagine associata all’articolo"):"Schema illustrativo della categoria"}</small></div><div class="fc-product-copy"><div class="fc-kicker">${escHtml(media.label||c.categoria)}</div><h2>${escHtml([c.marca,c.modello].filter(v=>v&&v!=="—").join(" · ")||c.descrizione)}</h2>${c.descrizione!==c.modello?`<p>${escHtml(c.descrizione)}</p>`:""}${testo?`<p>${escHtml(testo)}</p>`:""}<div class="fc-product-purpose"><strong>${escHtml(ruolo.titolo)}</strong><p>${escHtml(ruolo.testo)}</p></div><div class="fc-specs">${specifiche.map(v=>`<span>${escHtml(v!)}</span>`).join("")}</div>${!c.garanzia_anni?'<p>Garanzia da confermare nella scheda prodotto.</p>':""}${imageHref(c.scheda_tecnica_url)?`<p><a href="${escHtml(imageHref(c.scheda_tecnica_url)!)}" style="color:#188569">Consulta la scheda tecnica</a></p>`:""}</div></article>`;
  }).join("");
- return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${STILE_CASA_EDITORIALE}<style>.fc .fc-product{min-height:52mm}.fc .fc-product-media img{height:36mm}.fc-product-purpose{padding-top:2mm;margin-top:2mm;border-top:1px solid #E4EBE5;font-size:8pt;color:#376B58}.fc-product-purpose p{font-size:7.5pt;line-height:1.35;margin:1mm 0}.fc-product-purpose strong{font-weight:650}</style><section class="fc"><div class="eyebrow">La tecnologia scelta${parte?` · continua ${parte+1}`:""}</div><h1>Ogni componente,<br/><em>una scelta riconoscibile.</em></h1><p class="fc-lead">I prodotti previsti, il loro ruolo e le dotazioni comprese nella proposta.</p>${cards}<p class="fc-note">Le immagini illustrative non identificano il prodotto fornito. Modello, caratteristiche e garanzie valgono come indicati nelle schede e nelle condizioni confermate. Le descrizioni estese sono presentate in sintesi.</p></section></div>${footer(d,pageN,total)}</div>`;
+ return `<div class="page">${header(d)}<div class="content">${STILE_CASA_EDITORIALE}<style>.fc .fc-product{min-height:52mm}.fc .fc-product-media img{height:36mm}.fc-product-purpose{padding-top:2mm;margin-top:2mm;border-top:1px solid #E4EBE5;font-size:8pt;color:#376B58}.fc-product-purpose p{font-size:7.5pt;line-height:1.35;margin:1mm 0}.fc-product-purpose strong{font-weight:650}</style><section class="fc"><div class="eyebrow">La tecnologia scelta${parte?` · continua ${parte+1}`:""}</div><h1>Ogni componente,<br/><em>una scelta riconoscibile.</em></h1><p class="fc-lead">I prodotti previsti, il loro ruolo e le dotazioni comprese nella proposta.</p>${cards}<p class="fc-note">Le immagini illustrative non identificano il prodotto fornito. Modello, caratteristiche e garanzie valgono come indicati nelle schede e nelle condizioni confermate. Le descrizioni estese sono presentate in sintesi.</p></section></div>${footer(d,pageN,total)}</div>`;
 }
 
 /**
@@ -1667,13 +1737,13 @@ function pageSchedeProdotti(d:FvPdfTemplateData,componenti:FvPdfTemplateData["co
  * prodotto (image_url), diversa dalla scheda tecnica PDF da allegare. Se il
  * progetto usa un kit/bundle, le righe sono le voci del kit inserito.
  */
-type RigaFornitura = { foto: string | null; cat: string; titolo: string; specs: string[]; qta: number };
+type RigaFornitura = { continua?:boolean; indice?:number; foto: string | null; cat: string; titolo: string; specs: string[]; unita:string; qta: number };
 
 /** Le righe della tabella: le voci del kit se c'è, altrimenti i componenti del preventivo. */
 function righeFornitura(d: FvPdfTemplateData): RigaFornitura[] {
   const kit = d.bundle && (d.bundle.voci ?? []).length > 0 ? d.bundle : null;
   return kit
-    ? (kit.voci ?? []).map((v) => ({ foto: imageHref(v.foto) ?? null, cat: kit.nome || "Kit", titolo: v.descrizione, specs: [] as string[], qta: v.quantita }))
+    ? (kit.voci ?? []).map((v) => ({ foto: imageHref(v.foto) ?? null, cat: v.categoria?.trim() || kit.nome || "Kit", titolo: v.descrizione, specs: [plainText(v.dettaglio)].filter(t=>t && t!==v.descrizione), unita:unitaFv(v.unita), qta: v.quantita }))
     : d.componenti.map((c) => {
         const media = productCategoryMedia(d, c.categoria);
         const specs: string[] = [];
@@ -1681,19 +1751,19 @@ function righeFornitura(d: FvPdfTemplateData): RigaFornitura[] {
         if (c.capacita_kwh) specs.push(`${fmtNum(c.capacita_kwh, 1)} kWh`);
         if (c.garanzia_anni) specs.push(`Garanzia ${c.garanzia_anni} anni`);
         const estesa = plainText(c.articolo_descrizione_estesa) || media.description;
-        if (estesa && specs.length < 3) specs.push(estesa);
+        if (estesa && estesa!==c.descrizione) specs.push(estesa);
         return {
           foto: imageHref(c.image_url) ?? media.imageUrl,
           cat: media.label || c.categoria,
           titolo: [c.marca, c.modello, c.descrizione !== c.modello ? c.descrizione : null].filter(Boolean).join(" ") || c.descrizione,
-          specs: specs.slice(0, 3),
-          qta: c.quantita,
+          specs,
+          unita:unitaFv(c.unita), qta: c.quantita,
         };
       });
 }
 
 // La pagina A4 ha altezza fissa e quello che sborda si taglia (misurato in un browser vero): le righe
-// della fornitura, alte 28,2 mm con una riga di testo (foto 18 mm + 10 mm di margini), partono a 83,9 mm
+// della fornitura, stimate a 28,2 mm (foto 18 mm + 6 mm di margini + riserva per il piè), partono a 83,9 mm
 // dall'alto e hanno posto fino al piè di pagina, a 283,9 mm; il totale chiavi in mano vuole altri ~26 mm.
 // Con sei righe il totale entra, con sette no (usciva tagliato), da otto spariva anche l'ultima riga.
 const FORNITURA_ALTEZZA_UTILE_MM = 198;
@@ -1703,15 +1773,32 @@ const FORNITURA_ALTEZZA_TOTALE_MM = 26;
 function altezzaRigaFornitura(r: RigaFornitura): number {
   const righeTitolo = Math.max(1, Math.ceil(r.titolo.length / 50));
   const testoSpecifiche = r.specs.join(" · ");
-  const righeSpecifiche = testoSpecifiche ? Math.max(1, Math.ceil(testoSpecifiche.length / 66)) : 0;
-  return 28.2 + (righeTitolo - 1) * 4.7 + Math.max(0, righeSpecifiche - 1) * 3.6;
+  const righeSpecifiche = testoSpecifiche ? Math.max(1, Math.ceil(testoSpecifiche.length / 53)) : 0;
+  return 28.2 + Math.max(0, Math.ceil(r.cat.length / 45) - 1) * 4 + (righeTitolo - 1) * 4.7 + Math.max(0, righeSpecifiche - 1) * 4.5;
 }
 
 /** Le righe divise in pagine: ognuna riempie lo spazio utile, e l'ultima lascia posto al totale. Mai una pagina vuota, mai righe perse. */
 function pagineFornitura(d: FvPdfTemplateData): RigaFornitura[][] {
   const righe = righeFornitura(d);
   const pagine: Array<{ righe: RigaFornitura[]; altezza: number }> = [{ righe: [], altezza: 0 }];
-  for (const r of righe) {
+  // Una descrizione estesa può superare la pagina. La continuazione non è una seconda quantità.
+  const parti = righe.flatMap((r, i) => {
+    const [titolo] = r.titolo.split(" — ");
+    const separa = r.titolo.length > 100 || r.titolo.includes(" — ");
+    const nome = separa ? (titolo.length > 100 ? titolo.slice(0,100) : titolo) : r.titolo;
+    const coda = separa ? r.titolo.slice(nome.length).replace(/^ — /,"").trim() : "";
+    let testo = [...new Set([coda, ...r.specs].filter(Boolean))].join(" · ");
+    const pezzi: RigaFornitura[] = [];
+    do {
+      const spazio = testo.lastIndexOf(" ", 1250);
+      const n = testo.length <= 1250 ? testo.length : spazio > 1100 ? spazio : 1250;
+      const continua = pezzi.length > 0;
+      pezzi.push({...r, indice:i+1, continua, titolo:continua ? nome+" · continua" : nome, specs:testo ? [testo.slice(0,n)] : []});
+      testo = testo.slice(n).trimStart();
+    } while (testo);
+    return pezzi;
+  });
+  for (const r of parti) {
     const h = altezzaRigaFornitura(r);
     const ultima = pagine[pagine.length - 1];
     if (ultima.righe.length > 0 && ultima.altezza + h > FORNITURA_ALTEZZA_UTILE_MM) pagine.push({ righe: [], altezza: 0 });
@@ -1736,26 +1823,27 @@ function pageComposizioneFornitura(d: FvPdfTemplateData, pageN: number, total: n
   const local = isFvLocalIntervention(d.template)||!!modelloAzienda(d.template);
 
   // I pezzi sono quelli di tutta la fornitura, non solo quelli di questa pagina.
-  const pezzi = righeFornitura(d).reduce((s, r) => s + (Number(r.qta) || 0), 0);
+  const tutte = righeFornitura(d);
+  const pezzi = tutte.reduce((s, r) => s + (Number(r.qta) || 0), 0);
   const rows = righe.map((r, i) => `
       <tr>
-        <td class="forn-idx">${String(prima + i + 1).padStart(2, "0")}</td>
+        <td class="forn-idx">${String(r.indice ?? prima + i + 1).padStart(2, "0")}</td>
         <td class="forn-thumb">${r.foto ? `<img src="${escHtml(r.foto)}" alt=""/>` : `<div class="ph">${svgProdottoIcona("pannello")}</div>`}</td>
         <td class="forn-desc">
           <div class="forn-cat">${escHtml(r.cat)}</div>
           <div class="forn-t">${escHtml(r.titolo)}</div>
           ${r.specs.length ? `<div class="forn-specs">${r.specs.map(escHtml).join("&nbsp;·&nbsp;")}</div>` : ""}
         </td>
-        <td class="forn-qta">${fmtNum(r.qta, 0)}<span class="forn-qta-u">pz</span></td>
+        <td class="forn-qta">${r.continua ? "" : `${r.qta.toLocaleString("it-IT")}<span class="forn-qta-u">${escHtml(r.unita)}</span>` }</td>
       </tr>`).join("");
 
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">La fornitura${parte ? ` · continua ${parte + 1}` : ""}</div>
       <h1 class="page-title">Cosa installiamo,<br/>in dettaglio.</h1>
       <p class="page-subtitle">${local ? "I prodotti della proposta, con quantità e caratteristiche principali." : "Prodotti, quantità e caratteristiche della fornitura prevista, chiavi in mano."}</p>
-      <div class="forn-caption">Composizione della fornitura&nbsp;·&nbsp;${pezzi} ${pezzi === 1 ? "pezzo" : "pezzi"}</div>
+      <div class="forn-caption">Composizione della fornitura&nbsp;·&nbsp;${tutte.every(r=>r.unita==="pz") ? pezzi + (pezzi===1?" pezzo":" pezzi") : (tutte.length===1?"1 voce":tutte.length+" voci")}</div>
       <table class="forn-tabella">
         <thead><tr><th style="width:9mm">#</th><th colspan="2">Descrizione &amp; specifiche tecniche</th><th class="forn-h-qta">Q.tà</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="4" style="padding:6mm;color:#94A3B8;">Nessun prodotto configurato.</td></tr>`}</tbody>
@@ -1791,7 +1879,7 @@ function pageMacroCategoriaDedicata(
     .slice(0, 5);
 
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Pagina dedicata · Linea prodotto</div>
       <h1 class="page-title">Pagina dedicata<br/>${escHtml(title)}.</h1>
@@ -1819,7 +1907,7 @@ function pageProduzione(d: FvPdfTemplateData, pageN: number, total: number): str
   const mensili = d.economia_azienda&&modelloAzienda(d.template)?d.economia_azienda.input.parametri.produzionePesiMensili.map(p=>p*d.economia_azienda!.input.produzioneAnnua):calcolaProducibilitaMensile(d.flows.produzione_kwh);
   const source = roofSourceLabel(d.progetto.fonte_dati_tetto);
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">La produzione</div>
       <h1 class="page-title">Quanta energia<br/>produrrai.</h1>
@@ -1867,11 +1955,11 @@ function pageFlussi(d: FvPdfTemplateData, pageN: number, total: number): string 
   const bolletta = d.progetto.spesa_annua_bolletta_eur != null
     ? `<div style="padding:3mm 4mm;border:1px solid #dce5df;border-radius:2mm;font-size:9pt;margin-bottom:4mm"><strong>Bolletta confermata</strong> · Consumo annuo: ${fmtNum(d.progetto.consumo_annuo_bolletta_kwh ?? d.progetto.consumo_annuo_kwh)} kWh · Spesa annua letta: ${fmtEur(d.progetto.spesa_annua_bolletta_eur, 2)}</div>`
     : "";
-  return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${bolletta}${htmlBilancioEnergia(d.flows,d.progetto.consumo_annuo_kwh,opzioni)}</div>${footer(d,pageN,total)}</div>`;
+  return `<div class="page">${header(d)}<div class="content">${bolletta}${htmlBilancioEnergia(d.flows,d.progetto.consumo_annuo_kwh,opzioni)}</div>${footer(d,pageN,total)}</div>`;
 }
 
 function pageRisparmio(d: FvPdfTemplateData, pageN: number, total: number): string {
- return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${htmlBollettaCasa(d)}</div>${footer(d,pageN,total)}</div>`;
+ return `<div class="page">${header(d)}<div class="content">${htmlBollettaCasa(d)}</div>${footer(d,pageN,total)}</div>`;
 }
 
 function pageCostiFuturi(d: FvPdfTemplateData, pageN: number, total: number): string {
@@ -1887,7 +1975,7 @@ function pageCostiFuturi(d: FvPdfTemplateData, pageN: number, total: number): st
     costi_fissi_annui_eur: d.progetto.costi_fissi_annui_eur ?? 0,
   });
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Costi energetici futuri</div>
       <h1 class="page-title">Quanto pagherai<br/>nei prossimi 20 anni.</h1>
@@ -1913,7 +2001,7 @@ type FvFinanziamentoPdf = NonNullable<FvPdfTemplateData["finanziamento"]>;
 // stampava una rata pari al 120% del prezzo in 84 mesi con TAN 4,75% e TAEG 5,4%.
 function pagePiano(d: FvPdfTemplateData, _fin: FvFinanziamentoPdf, pageN: number, total: number): string {
   const html=htmlConfrontoFinanziamentoCasa(d);
-  return html?`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${html}</div>${footer(d,pageN,total)}</div>`:"";
+  return html?`<div class="page">${header(d)}<div class="content">${html}</div>${footer(d,pageN,total)}</div>`:"";
 }
 
 function pageBollette240(d: FvPdfTemplateData, pageN: number, total: number): string {
@@ -1924,7 +2012,7 @@ function pageBollette240(d: FvPdfTemplateData, pageN: number, total: number): st
     25 *
     1.6; // fattore inflazione composta 25 anni @3%
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Perché farlo adesso</div>
       <h1 class="page-title">Bollette: <span style="color:#DC2626">+240%</span><br/>Stipendio: <span style="color:#F97316">+11,5%</span></h1>
@@ -1951,7 +2039,7 @@ function pageBollette240(d: FvPdfTemplateData, pageN: number, total: number): st
 }
 
 function pageCassa25(d: FvPdfTemplateData, pageN: number, total: number): string {
- return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${htmlPercorsoCasa(d)}</div>${footer(d,pageN,total)}</div>`;
+ return `<div class="page">${header(d)}<div class="content">${htmlPercorsoCasa(d)}</div>${footer(d,pageN,total)}</div>`;
 }
 
 /**
@@ -1978,7 +2066,7 @@ function pageCO2(d: FvPdfTemplateData, pageN: number, total: number): string {
   const viaggiMilanoRoma = Math.round(co2.km_auto_anno / 575);
   const paragoneKm = viaggiMilanoRoma >= 1 ? ` Come ${fmtNum(viaggiMilanoRoma)} ${viaggiMilanoRoma === 1 ? "viaggio" : "viaggi"} Milano–Roma.` : "";
   const card = (tipo: keyof typeof PITTOGRAMMI, valore: number, titolo: string, testo: string) => `<article class="fe-equivalent"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="${PITTOGRAMMI[tipo]}" fill="#188569"/></svg><strong>${fmtNum(valore)}</strong><h2>${titolo}</h2><p>${testo}</p></article>`;
-  return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content"><style>
+  return `<div class="page">${header(d)}<div class="content"><style>
 .fe{color:#203d50}.fe h1{font-size:29pt;line-height:1.08;letter-spacing:-1px;margin:3mm 0}.fe h1 em{color:#188569;font-style:normal}.fe-lead{font-size:10pt;line-height:1.5;color:#647986;margin:3mm 0 5mm}.fe-hero{margin:0;border:1px solid #dbe5de;border-radius:4mm;overflow:hidden;background:#edf4ee}.fe-hero:not(:has(img)){display:none}.fe-hero img{display:block;width:100%;height:83mm;object-fit:cover;object-position:center 45%}.fe-hero figcaption{font-size:7.5pt;line-height:1.4;color:#647986;padding:2mm 4mm;background:#f7faf5}.fe-impact{display:grid;grid-template-columns:1fr 1fr;gap:5mm;background:#203d50;color:white;padding:5mm 6mm;border-radius:3mm;margin:4mm 0 5mm}.fe-impact>div+div{border-left:1px solid #6c8e89;padding-left:6mm}.fe-impact small{display:block;font-size:7.5pt;letter-spacing:.4px;color:#d0e0d7}.fe-impact strong{display:block;font-size:29pt;letter-spacing:-.7px;line-height:1.2;margin:1.5mm 0}.fe-impact strong span{font-size:12pt;letter-spacing:0}.fe-impact p{font-size:8pt;line-height:1.4;margin:0;color:#d0e0d7}.fe-kicker{font-size:8pt;color:#647986;margin:0 0 3mm}.fe-equivalents{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}.fe-equivalent{padding:4mm;border:1px solid #dbe5de;border-radius:3mm;background:#f7faf5}.fe-equivalent svg{display:block;margin-bottom:2mm}.fe-equivalent strong{display:block;font-size:22pt;line-height:1.2;letter-spacing:-.6px;color:#188569}.fe-equivalent h2{font-size:9pt;line-height:1.35;margin:1mm 0 2mm}.fe-equivalent p{font-size:7.5pt;line-height:1.45;color:#647986;margin:0}.fe-method{font-size:7.5pt;line-height:1.45;color:#647986;border-top:1px solid #dbe5de;margin-top:4mm;padding-top:3mm}
 </style><section class="fe"><div class="eyebrow">L'impatto sul pianeta</div><h1>La tua energia.<br/><em>Un’impronta più leggera.</em></h1><p class="fe-lead">Il valore del tuo tetto si vede anche nell’energia che produci e nelle emissioni che puoi contribuire a evitare.</p><figure class="fe-hero"><img src="${escHtml(foto)}" alt="Immagine illustrativa di un tetto fotovoltaico immerso nel verde"/><figcaption>Immagine illustrativa · non rappresenta il sito del cliente.</figcaption></figure><div class="fe-impact"><div><small>RIDUZIONE STIMATA · PRIMO ANNO</small><strong>${fmtNum(co2.ton_co2_anno,2)} <span>t di CO₂</span></strong><p>${fmtNum(co2.kg_co2_anno)} kg secondo il fattore del modello.</p></div><div><small>PROIEZIONE CONVENZIONALE · 25 ANNI</small><strong>${fmtNum(co2.ton_co2_totale,1)} <span>tonnellate</span></strong><p>Scenario a produzione costante.</p></div></div><p class="fe-kicker">Per dare una misura al beneficio annuo · equivalenze indicative</p><div class="fe-equivalents">${card("albero",co2.alberi_anno,"Alberi · equivalenza CO₂","Assorbimento convenzionale di 25 kg di CO₂ per albero all’anno.")}${card("volo",co2.voli_anno,"Voli brevi · equivalenza CO₂","Confronto su 200 kg di CO₂ per volo: non indica voli realmente evitati.")}${card("auto",co2.km_auto_anno,"Km in auto · equivalenza CO₂",`Confronto su 150 g di CO₂/km.${paragoneKm}`)}</div><p class="fe-method">Stima convenzionale su ${fmtNum(d.flows.produzione_kwh)} kWh/anno con fattore 0,40 kg CO₂/kWh. La proiezione a 25 anni mantiene la produzione costante e non considera il ciclo di vita. Equivalenze illustrative, non un bilancio certificato delle emissioni.</p></section></div>${footer(d,pageN,total)}</div>`;
 }
@@ -2032,7 +2120,7 @@ function pageBlocco(d: FvPdfTemplateData, id: PaginaBlocco, pageN: number, total
   // con le voci accanto, come nel Piano dei lavori, sotto restavano 6 cm bianchi.
   if (foto.length === 1 && eTavola(foto[0].src) != null) {
     return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">${escHtml(blocco.occhiello)}</div>
       <h1 class="page-title blocco-titolo">${titoloConAccento(blocco.titolo)}</h1>
@@ -2046,7 +2134,7 @@ function pageBlocco(d: FvPdfTemplateData, id: PaginaBlocco, pageN: number, total
   </div>`;
   }
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content${isFvAccumulo(d.template) && foto.length === 0 && blocco.voci.length <= 4 ? " blocco-editoriale" : ""}">
       <div class="eyebrow">${escHtml(blocco.occhiello)}</div>
       <h1 class="page-title blocco-titolo">${titoloConAccento(blocco.titolo)}</h1>
@@ -2091,7 +2179,7 @@ function gruppiEditorialiFv(righe: RigaEditorialeFv[], budget: number): RigaEdit
   }
   return gruppi;
 }
-const STILE_OFFERTA_FV = `<style>.fo{color:#203d50}.fo h1{overflow-wrap:anywhere;font-size:29pt;line-height:1.1;letter-spacing:-.9px;margin:3mm 0 5mm}.fo h1 em{color:#188569;font-style:normal}.fo-lead{font-size:10pt;line-height:1.5;color:#647986;margin:3mm 0 5mm}.fo-team{width:100%;height:45mm;object-fit:cover;border-radius:4mm;margin:2mm 0 5mm}.fo-row{padding:3mm 4mm;margin:0 0 3mm;border:1px solid #dfe7e1;border-radius:3mm;break-inside:avoid;overflow-wrap:anywhere}.fo-row h2{font-size:10pt;line-height:1.3;color:#188569;margin:0 0 1.5mm}.fo-row p{font-size:9pt;line-height:1.45;margin:0;color:#405b69}.fo-row.esclusioni{background:#faf8f3}.fo-row.verifiche{background:#f3f6f7}.fo-contact{font-size:8pt;line-height:1.5;color:#647986;padding-top:4mm;margin-top:4mm;border-top:1px solid #dfe7e1;overflow-wrap:anywhere}.fo-note{font-size:8pt;line-height:1.5;color:#647986;margin:3mm 0}</style>`;
+const STILE_OFFERTA_FV = `<style>.fo{color:#203d50}.fo h1{overflow-wrap:anywhere;font-size:29pt;line-height:1.1;letter-spacing:-.9px;margin:3mm 0 5mm}.fo h1 em{color:#188569;font-style:normal}.fo-lead{font-size:10pt;line-height:1.5;color:#647986;margin:3mm 0 5mm}.fo-team{width:100%;height:62mm;object-fit:cover;border-radius:4mm;margin:2mm 0 5mm}.fo-row{padding:3mm 4mm;margin:0 0 3mm;border:1px solid #dfe7e1;border-radius:3mm;break-inside:avoid;overflow-wrap:anywhere}.fo-row h2{font-size:10pt;line-height:1.3;color:#188569;margin:0 0 1.5mm}.fo-row p{font-size:9pt;line-height:1.45;margin:0;color:#405b69}.fo-row.esclusioni{background:#faf8f3}.fo-row.verifiche{background:#f3f6f7}.fo-contact{font-size:8pt;line-height:1.5;color:#647986;padding-top:4mm;margin-top:4mm;border-top:1px solid #dfe7e1;overflow-wrap:anywhere}.fo-note{font-size:8pt;line-height:1.5;color:#647986;margin:3mm 0}</style>`;
 function righeChiSiamoFv(d: FvPdfTemplateData): RigaEditorialeFv[] {
   const righe = spezzaTestoEditorialeFv(plainText(d.template?.presentazione_impresa_html)).map(testo => ({ titolo: "", testo, tipo: "presentazione" }));
   for (const u of d.template?.usp ?? []) if (plainText(u.titolo)) {
@@ -2102,12 +2190,12 @@ function righeChiSiamoFv(d: FvPdfTemplateData): RigaEditorialeFv[] {
   return righe;
 }
 function gruppiChiSiamoFv(d: FvPdfTemplateData) {
-  return gruppiEditorialiFv(righeChiSiamoFv(d), imageHref(d.template?.foto_team_url) ? 112 : 155);
+  return gruppiEditorialiFv(righeChiSiamoFv(d), imageHref(d.template?.foto_team_url) ? 94 : 155);
 }
 function pageChiSiamoFv(d: FvPdfTemplateData, righe: RigaEditorialeFv[], parte: number, pageN: number, total: number) {
   const foto = imageHref(d.template?.foto_team_url), contatti = [d.azienda.phone, d.azienda.email, d.azienda.website].filter(Boolean);
   const titolo = String(d.template?.chi_siamo_titolo || d.azienda.name).split(/\n/).map(plainText).filter(Boolean).map((r,i) => i ? `<em>${escHtml(r)}</em>` : escHtml(r)).join("<br/>");
-  return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${STILE_OFFERTA_FV}<section class="fo"><div class="eyebrow">L’INSTALLATORE · CHI SIAMO${parte ? " · CONTINUA" : ""}</div><h1>${titolo}</h1><p class="fo-lead">${escHtml(d.azienda.name)}</p>${foto ? `<img class="fo-team" src="${escHtml(foto)}" alt="${(d.template?.foto_team_illustrativa||eFotoDiSerie(d.template?.foto_team_url))?"Immagine illustrativa di un impianto fotovoltaico":"Foto azienda o squadra dell’installatore"}"/>${(d.template?.foto_team_illustrativa||eFotoDiSerie(d.template?.foto_team_url))?'<p class="fo-note">Immagine illustrativa · non è un lavoro attribuito all’installatore.</p>':""}` : ""}${righe.map(r => `<article class="fo-row">${r.titolo ? `<h2>${escHtml(r.titolo)}</h2>` : ""}<p>${escHtml(r.testo)}</p></article>`).join("")}<div class="fo-contact"><strong>Parliamone con un referente.</strong><br/>${contatti.map(escHtml).join(" · ")}${d.azienda.vat_number ? `<br/>P. IVA ${escHtml(d.azienda.vat_number)}` : ""}</div></section></div>${footer(d,pageN,total)}</div>`;
+  return `<div class="page">${header(d)}<div class="content">${STILE_OFFERTA_FV}<section class="fo"><div class="eyebrow">L’INSTALLATORE · CHI SIAMO${parte ? " · CONTINUA" : ""}</div><h1>${titolo}</h1><p class="fo-lead">${escHtml(d.azienda.name)}</p>${foto ? `<img class="fo-team" src="${escHtml(foto)}" alt="${(d.template?.foto_team_illustrativa||eFotoDiSerie(d.template?.foto_team_url))?"Immagine illustrativa di un impianto fotovoltaico":"Foto azienda o squadra dell’installatore"}"/>${(d.template?.foto_team_illustrativa||eFotoDiSerie(d.template?.foto_team_url))?'<p class="fo-note">Immagine illustrativa · non è un lavoro attribuito all’installatore.</p>':""}` : ""}${righe.map(r => `<article class="fo-row">${r.titolo ? `<h2>${escHtml(r.titolo)}</h2>` : ""}<p>${escHtml(r.testo)}</p></article>`).join("")}<div class="fo-contact"><strong>Parliamone con un referente.</strong><br/>${contatti.map(escHtml).join(" · ")}${d.azienda.vat_number ? `<br/>P. IVA ${escHtml(d.azienda.vat_number)}` : ""}</div></section></div>${footer(d,pageN,total)}</div>`;
 }
 function gruppiAmbitoOffertaFv(d: FvPdfTemplateData) {
   const c = leggiAmbitoOffertaFv(d.template?.pdf_blocchi), righe: RigaEditorialeFv[] = [];
@@ -2117,7 +2205,7 @@ function gruppiAmbitoOffertaFv(d: FvPdfTemplateData) {
   return righe.length ? gruppiEditorialiFv(righe, 156) : [];
 }
 function pageAmbitoOffertaFv(d: FvPdfTemplateData, righe: RigaEditorialeFv[], parte: number, pageN: number, total: number) {
-  return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${STILE_OFFERTA_FV}<section class="fo"><div class="eyebrow">IL PERIMETRO DELLA PROPOSTA${parte ? " · CONTINUA" : ""}</div><h1>Cosa comprende.<br/><em>Cosa concordiamo.</em></h1><p class="fo-lead">Componenti e prezzi restano nella fornitura. Qui trovi attività, esclusioni e condizioni indicate dall’installatore.</p>${righe.map(r => `<article class="fo-row ${r.tipo}"><h2>${escHtml(r.titolo)}</h2><p>${escHtml(r.testo)}</p></article>`).join("")}<p class="fo-note">I tempi delle lavorazioni sono nel percorso cliente. Connessione, autorizzazioni e approvazioni di terzi seguono le rispettive procedure.</p></section></div>${footer(d,pageN,total)}</div>`;
+  return `<div class="page">${header(d)}<div class="content">${STILE_OFFERTA_FV}<section class="fo"><div class="eyebrow">IL PERIMETRO DELLA PROPOSTA${parte ? " · CONTINUA" : ""}</div><h1>Cosa comprende.<br/><em>Cosa concordiamo.</em></h1><p class="fo-lead">Componenti e prezzi restano nella fornitura. Qui trovi attività, esclusioni e condizioni indicate dall’installatore.</p>${righe.map(r => `<article class="fo-row ${r.tipo}"><h2>${escHtml(r.titolo)}</h2><p>${escHtml(r.testo)}</p></article>`).join("")}<p class="fo-note">I tempi delle lavorazioni sono nel percorso cliente. Connessione, autorizzazioni e approvazioni di terzi seguono le rispettive procedure.</p></section></div>${footer(d,pageN,total)}</div>`;
 }
 
 function pageGaranzie(d: FvPdfTemplateData, pageN: number, total: number): string {
@@ -2164,15 +2252,15 @@ function pageGaranzie(d: FvPdfTemplateData, pageN: number, total: number): strin
     .map((u) => ({ titolo: plainText(u.titolo), descrizione: plainText(u.descrizione) }))
     .slice(0, 6);
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">${escHtml(testata.occhiello)}</div>
-      <h1 class="page-title">${testata.titolo ? titoloHtml(testata.titolo) : anniPannelli ? `${anniPannelli} anni di<br/>tranquillità.` : "Garanzie e<br/>assistenza."}</h1>
+      <h1 class="page-title">${testata.titolo ? titoloHtml(testata.titolo) : anniPannelli ? `${anniPannelli} anni di garanzia<br/>sui pannelli.` : "Garanzie e<br/>assistenza."}</h1>
       ${testata.intro ? `<p class="page-subtitle">${escHtml(testata.intro)}</p>` : ""}
       ${presentazione || teamImage ? `<div class="callout callout-info">
         <span class="callout-icon">i</span>
         <div><strong>${escHtml(chiSiamoTitolo)}</strong>
-          ${teamImage ? `<div style="float:right;width:34mm;height:24mm;margin:0 0 2mm 4mm;border-radius:7px;overflow:hidden;border:1px solid #CBD5E1;"><img src="${escHtml(teamImage)}" alt="${escHtml(chiSiamoTitolo)}" style="width:100%;height:100%;object-fit:cover;"/></div>` : ""}
+          ${teamImage ? `<div style="float:right;width:60mm;height:39mm;margin:0 0 2mm 4mm;border-radius:7px;overflow:hidden;border:1px solid #CBD5E1;"><img src="${escHtml(teamImage)}" alt="${escHtml(chiSiamoTitolo)}" style="width:100%;height:100%;object-fit:cover;"/></div>` : ""}
           ${presentazione ? `<div class="rich-text">${presentazione}</div>` : ""}
         </div>
       </div>` : ""}
@@ -2240,7 +2328,7 @@ function pageIter(d: FvPdfTemplateData, pageN: number, total: number): string {
   // fondo si tagliava. Restano elencati nella pagina dell'investimento («Cosa è incluso»).
   const quanteFasi = customCrono.length > 0 ? customCrono.length : fasiStandard.length;
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">${(isFvLocalIntervention(d.template)||!!modelloAzienda(d.template)) ? "Il percorso dell'intervento" : "Iter pratiche"}</div>
       <h1 class="page-title">${(isFvLocalIntervention(d.template)||!!modelloAzienda(d.template)) ? "Dalla verifica<br/>alla consegna." : "Pensiamo a<br/>tutto noi."}</h1>
@@ -2332,7 +2420,7 @@ function pageRecensioni(d: FvPdfTemplateData, pageN: number, total: number): str
   // Con un numero dispari di recensioni la prima prende tutta la riga.
   const larga = (i: number) => recensioni.length % 2 === 1 && i === 0;
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">${escHtml(testata.occhiello)}</div>
       <h1 class="page-title">${titoloHtml(testata.titolo ?? "")}</h1>
@@ -2364,7 +2452,7 @@ function pageRecensioni(d: FvPdfTemplateData, pageN: number, total: number): str
 function pageFAQ(d: FvPdfTemplateData, pageN: number, total: number, faqs = faqDellAzienda(d)): string {
   const testata = testataFv(d, "domande");
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">${escHtml(testata.occhiello)}</div>
       <h1 class="page-title">${titoloHtml(testata.titolo ?? "")}</h1>
@@ -2441,11 +2529,11 @@ function pageDecisione(d: FvPdfTemplateData, pageN: number, total: number): stri
   if(!business&&!d.economia_azienda&&!isFvLocalIntervention(d.template)&&!isNoleggioOperativo&&!fotoPersonalizzata&&occupato<=40){
     const extra=[d.template?.urgenza_attiva&&urgenzaDescrizione?`<p><strong>${escHtml(urgenzaTitolo)}</strong> ${escHtml(urgenzaDescrizione)}</p>`:"",!haPaginaCondizioni(d)&&condizioni?`<div class="rich-text"><strong>Condizioni commerciali</strong>${condizioni}</div>`:"",consulenteDescrizione?`<p>${escHtml(consulenteDescrizione)}</p>`:""].filter(Boolean).join("");
     const firma=d.anteprima_dimostrativa?"":`<strong>Come si firma</strong> Online, con il link ricevuto via email. Oppure su carta, nella pagina «Accettazione proposta»${haPaginaCondizioni(d)?", dopo le condizioni generali":" che segue"}: c’è il riepilogo e lo spazio per le firme.`;
-    return `<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${htmlRiepilogoCasa(d,{titolo:d.template?.pdf_cta_finale_titolo?ctaTitolo:undefined,testoHtml:ctaTesto,extraHtml:extra,firmaHtml:firma})}</div>${footerDocumento(d,docMeta,pageN,total)}</div>`;
+    return `<div class="page">${header(d)}<div class="content">${htmlRiepilogoCasa(d,{titolo:d.template?.pdf_cta_finale_titolo?ctaTitolo:undefined,testoHtml:ctaTesto,extraHtml:extra,firmaHtml:firma})}</div>${footerDocumento(d,docMeta,pageN,total)}</div>`;
   }
   const conNumeri = numeri.length >= 3 && occupato <= 60;
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">La tua decisione</div>
       <h1 class="page-title">${renderCoverLines(ctaTitolo)}</h1>
@@ -2529,7 +2617,7 @@ function pageFirmaContratto(d: FvPdfTemplateData, pageN: number, total: number):
   if (fin) righe.push(["Pagamento", `${fmtRata(fin.rata_mensile)}/mese × ${fin.durata_mesi} mesi · ${fin.finanziaria}${fin.taeg_perc != null ? ` · TAEG ${fmtNum(fin.taeg_perc, 2)}%` : ""}`]);
   righe.push(["Validità", `${d.progetto.valido_giorni} giorni dalla data del documento`]);
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Per accettazione</div>
       <h1 class="page-title">ACCETTAZIONE<br/>PROPOSTA</h1>
@@ -2664,7 +2752,7 @@ function pagineCondizioni(d: FvPdfTemplateData, primoNumero: number, total: numb
     const ultima = i === gruppi.length - 1;
     const pageN = primoNumero + i;
     return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       ${i === 0 ? `<div class="eyebrow">Condizioni generali di contratto</div>
       <h1 class="page-title">Quello che<br/>firmiamo insieme.</h1>` : `<div class="eyebrow">Condizioni generali di contratto · segue</div>`}
@@ -2686,7 +2774,7 @@ function pageModuloRecesso(d: FvPdfTemplateData, pageN: number, total: number): 
   const docMeta = `${d.azienda.name}${d.azienda.vat_number ? ` · P.IVA ${d.azienda.vat_number}` : ""} · Doc ${d.progetto.numero} · ${fmtData(d.progetto.creato_il)}`;
   const destinatario = [escHtml(d.azienda.name), d.azienda.email ? escHtml(d.azienda.email) : null].filter(Boolean).join(" — ");
   return `<div class="page">
-    ${header(d.progetto.numero, d.azienda.name)}
+    ${header(d)}
     <div class="content">
       <div class="eyebrow">Allegato</div>
       <h1 class="page-title">${escHtml(MODULO_RECESSO.titolo)}.</h1>
@@ -2780,7 +2868,7 @@ export function getFvPdfRenderedPagesCount(d: FvPdfTemplateData): number {
   // Il contratto (condizioni, firma, modulo di recesso) si conta con la decisione,
   // che lo porta con sé.
   return 1 + (imageHref(d.render_impianto?.img)?1:0) + (d.economia_azienda&&!modelloAzienda(d.template)?sezioniEconomiaAzienda(d.economia_azienda).length:0) + (haPaginaKit(d) ? 1 : 0) + pagineDaDisegnare(d).reduce((count, page) => (
-    count + (page.id === "piano_tetto" ? quantePagineTetto(d) : isFvPaginaAzienda(page.id)&&d.economia_azienda?capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].length:page.id === "macro_categorie" ? macroPages.length : page.id === "chi_siamo" ? gruppiChiSiamoFv(d).length : page.id === "ambito_offerta" ? gruppiAmbitoOffertaFv(d).length : page.id === "componenti" ? pagineFornitura(d).length : page.id === "schede_prodotti" ? gruppiSchedeProdotti(d).length : page.id === "faq" ? gruppiFaq(d).length : page.id === "decisione" ? d.simulazione_azienda||d.anteprima_dimostrativa?1:1 + quantePagineContratto(d) : 1)
+    count + (page.id === "investimento" ? gruppiInclusi(d).length : page.id === "piano_tetto" ? quantePagineTetto(d) : isFvPaginaAzienda(page.id)&&d.economia_azienda?capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].length:page.id === "macro_categorie" ? macroPages.length : page.id === "chi_siamo" ? gruppiChiSiamoFv(d).length : page.id === "ambito_offerta" ? gruppiAmbitoOffertaFv(d).length : page.id === "componenti" ? pagineFornitura(d).length : page.id === "schede_prodotti" ? gruppiSchedeProdotti(d).length : page.id === "faq" ? gruppiFaq(d).length : page.id === "decisione" ? d.simulazione_azienda||d.anteprima_dimostrativa?1:1 + quantePagineContratto(d) : 1)
   ), 0);
 }
 
@@ -2840,7 +2928,7 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
     cliente:{nome:d.cliente.nome,cognome:d.cliente.cognome,nome_completo:nomeCommittenti(d.cliente)},
     azienda:{ragione_sociale:d.azienda.name,email:d.azienda.email??'',telefono:d.azienda.phone??''},
     cantiere:{indirizzo:indirizzoCompleto(d.cliente)},
-    preventivo:{numero:d.progetto.numero,data:fmtData(d.progetto.creato_il),totale:fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2),piano_pagamenti:plainText((d.template as {condizioni_pagamento_testo?:string}).condizioni_pagamento_testo)||'come da piano di pagamento concordato'},
+    preventivo:{numero:d.progetto.numero,iva:aliquotaContrattoFv(d.costi.iva_perc),data:fmtData(d.progetto.creato_il),totale:fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2),piano_pagamenti:plainText((d.template as {condizioni_pagamento_testo?:string}).condizioni_pagamento_testo)||'come da piano di pagamento concordato'},
   })}};
   if(d.economia_azienda||d.economia_azienda_richiesta)d={...d,finanziamento:null,modalita_pagamento:null,costi:{...d.costi,detrazione_eur:0,detrazione_perc:0,costo_netto_dopo_detrazione:d.costi.prezzo_vendita_iva_inclusa}};
   if(d.economia_azienda&&modelloAzienda(d.template)){
@@ -2867,15 +2955,15 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
   if (haPaginaKit(d)) {
     append("kit", pageBundleKit(d, ++pageN, TOTAL));
   }
-  if(imageHref(d.render_impianto?.img))append("render_impianto",`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content"><div class="eyebrow">Configurazione proposta</div><h1 class="page-title">L’impianto sulla<br/>${d.economia_azienda||modelloAzienda(d.template)?"copertura aziendale":"tua copertura"}.</h1><p class="page-subtitle">${fmtNum(d.progetto.potenza_kwp,1)} kWp · ${d.progetto.numero_pannelli} moduli · disposizione commerciale.</p><img src="${escHtml(imageHref(d.render_impianto!.img)!)}" style="width:100%;height:125mm;object-fit:contain" alt="Render dell’impianto fotovoltaico sul tetto"/><div class="callout callout-info"><span class="callout-icon">i</span><div>${escHtml(d.render_impianto!.didascalia)}</div></div></div>${footer(d,++pageN,TOTAL)}</div>`);
+  if(imageHref(d.render_impianto?.img))append("render_impianto",`<div class="page">${header(d)}<div class="content"><div class="eyebrow">Configurazione proposta</div><h1 class="page-title">L’impianto sulla<br/>${d.economia_azienda||modelloAzienda(d.template)?"copertura aziendale":"tua copertura"}.</h1><p class="page-subtitle">${fmtNum(d.progetto.potenza_kwp,1)} kWp · ${d.progetto.numero_pannelli} moduli · disposizione commerciale.</p><img src="${escHtml(imageHref(d.render_impianto!.img)!)}" style="width:100%;height:125mm;object-fit:contain" alt="Render dell’impianto fotovoltaico sul tetto"/><div class="callout callout-info"><span class="callout-icon">i</span><div>${escHtml(d.render_impianto!.didascalia)}</div></div></div>${footer(d,++pageN,TOTAL)}</div>`);
   let economiaInserita=false;
-  const appendEconomia=()=>{if(economiaInserita||!d.economia_azienda||modelloAzienda(d.template))return;economiaInserita=true;append("economia_azienda",...sezioniEconomiaAzienda(d.economia_azienda).map(contenuto=>`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content" style="font-size:10pt;line-height:1.5">${contenuto}</div>${footer(d,++pageN,TOTAL)}</div>`));};
+  const appendEconomia=()=>{if(economiaInserita||!d.economia_azienda||modelloAzienda(d.template))return;economiaInserita=true;append("economia_azienda",...sezioniEconomiaAzienda(d.economia_azienda).map(contenuto=>`<div class="page">${header(d)}<div class="content" style="font-size:10pt;line-height:1.5">${contenuto}</div>${footer(d,++pageN,TOTAL)}</div>`));};
   for (const page of orderedPages) {
     if(page.id==="decisione")appendEconomia();
-    if(isFvPaginaAzienda(page.id)&&d.economia_azienda){append(page.id,...capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].map(contenuto=>`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content" style="font-size:10pt;line-height:1.5">${contenuto}</div>${footer(d,++pageN,TOTAL)}</div>`));continue;}
+    if(isFvPaginaAzienda(page.id)&&d.economia_azienda){append(page.id,...capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].map(contenuto=>`<div class="page">${header(d)}<div class="content" style="font-size:10pt;line-height:1.5">${contenuto}</div>${footer(d,++pageN,TOTAL)}</div>`));continue;}
     switch (page.id) {
       case "investimento":
-        append(page.id, pageInvestimento(d, ++pageN, TOTAL));
+        append(page.id, ...gruppiInclusi(d).map((voci, i, gruppi) => pageInvestimento(d, ++pageN, TOTAL, voci, i, gruppi.length)));
         break;
       case "anteprima":
         append(page.id, pageAnteprima(d, ++pageN, TOTAL));
@@ -2902,10 +2990,10 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
         append(page.id,...gruppiSchedeProdotti(d).map((gruppo,i)=>pageSchedeProdotti(d,gruppo,++pageN,TOTAL,i)));
         break;
       case "monitoraggio":
-        append(page.id,`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${htmlMonitoraggioFv(leggiMonitoraggioFv(d.template?.pdf_blocchi),d.blocchi_foto?.monitoraggio?.[0]?.src??IMMAGINE_MONITORAGGIO_FV)}</div>${footer(d,++pageN,TOTAL)}</div>`);
+        append(page.id,`<div class="page">${header(d)}<div class="content">${htmlMonitoraggioFv(leggiMonitoraggioFv(d.template?.pdf_blocchi),d.blocchi_foto?.monitoraggio?.[0]?.src??IMMAGINE_MONITORAGGIO_FV)}</div>${footer(d,++pageN,TOTAL)}</div>`);
         break;
       case "giorno_sera":
-        append(page.id,`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content">${htmlGiornoSeraCasa(d.progetto.has_accumulo)}</div>${footer(d,++pageN,TOTAL)}</div>`);
+        append(page.id,`<div class="page">${header(d)}<div class="content">${htmlGiornoSeraCasa(d.progetto.has_accumulo)}</div>${footer(d,++pageN,TOTAL)}</div>`);
         break;
       case "macro_categorie":
         append(page.id, ...macroPages.map((macro) => pageMacroCategoriaDedicata(d, macro, ++pageN, TOTAL)));
@@ -2982,7 +3070,7 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
 <meta charset="UTF-8">
 <title>Preventivo Fotovoltaico — ${escHtml(nomeCommittenti(d.cliente))} — ${escHtml(d.progetto.numero)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>${STYLE}${cssVesteAzienda(d.azienda.company_id)}${d.configurationOnly ? '\n@media screen {body{padding:0;background:#e2e8f0;overflow-x:hidden}.page{margin:0 0 10mm;box-shadow:none}}' : ''}</style>
+<style>${STYLE}${cssVesteAzienda(d.azienda.company_id)}${cssLogoFv(d)}${d.configurationOnly ? '\n@media screen {body{padding:0;background:#e2e8f0;overflow-x:hidden}.page{margin:0 0 10mm;box-shadow:none}}' : ''}</style>
 </head>
 <body>
 ${d.configurationOnly ? '' : renderPdfActionBar(d)}

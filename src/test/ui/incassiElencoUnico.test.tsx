@@ -14,7 +14,7 @@ vi.mock('@/components/orders/RegistraIncassoPrimaNota',()=>({RegistraIncassoPrim
 const invoice=(changes:Partial<FatturaCommessa>={}):FatturaCommessa=>({id:'f1',numero:'FT-1',data_emissione:'2026-11-17',tipo:'fattura',stato:'pagata',totale_documento:122,totale_da_pagare:122,importo_pagato:122,importo_associato:null,...changes});
 const rate=(changes:Partial<Installment>={}):Installment=>({id:'r1',position:0,label:'Acconto 30%',type:'deposit',amount:122,is_paid:true,documento_fiscale_id:'f1',fattura:{id:'f1',numero:'FT-1',stato:'pagata',importo_pagato:122},...changes});
 function show({rates=[rate()],documents=[invoice()],toggle=vi.fn(),manage=vi.fn(),error=false,totali,totalAmount=100}: {rates?:Installment[];documents?:FatturaCommessa[];toggle?:(rata:Installment,paid:boolean)=>void;manage?:(rata:Installment,amount:number)=>void;error?:boolean;totali?:{incassato:number;daIncassare:number};totalAmount?:number}={}) {
- return render(<MemoryRouter><FinancialSummaryReadOnly totalAmount={totalAmount} vatRate={22} paymentType="standard" installments={rates} totaliIncassi={totali} onInstallmentPaidToggle={toggle} onManageInvoice={manage} elencoUnificato={piano=><FattureIncassiElenco piano={piano} documents={documents} onRetry={()=>{}} onDownload={()=>{}} error={error}/>} /></MemoryRouter>);
+ return render(<MemoryRouter><FinancialSummaryReadOnly totalAmount={totalAmount} vatRate={22} paymentType="standard" installments={rates} totaliIncassi={totali} onInstallmentPaidToggle={toggle} onManageInvoice={manage} elencoUnificato={piano=><FattureIncassiElenco vistaIniziale="schede" piano={piano} documents={documents} onRetry={()=>{}} onDownload={()=>{}} error={error}/>} /></MemoryRouter>);
 }
 afterEach(cleanup);
 it('una variante non modifica la quota del saldo già collegata alla fattura',()=>{
@@ -129,7 +129,7 @@ it('mostra una fattura con tre scadenze e aggiorna il residuo dopo il primo inca
    <FinancialSummaryReadOnly totalAmount={10000} vatRate={0} paymentType="standard" installments={[]}
     totaliIncassi={{ incassato: documento.importo_pagato ?? 0, daIncassare: 10000 - (documento.importo_pagato ?? 0) }}
     elencoUnificato={piano => (
-     <FattureIncassiElenco piano={piano} documents={[documento]} onRetry={() => {}} onDownload={() => {}} />
+     <FattureIncassiElenco vistaIniziale="schede" piano={piano} documents={[documento]} onRetry={() => {}} onDownload={() => {}} />
     )}
    />
   </MemoryRouter>

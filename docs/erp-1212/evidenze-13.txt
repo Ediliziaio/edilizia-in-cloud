@@ -1,0 +1,83 @@
+test_fattura_parziale_non_valorizza_il_residuo (test_autonomous_invoice.FatturaDemo.test_fattura_parziale_non_valorizza_il_residuo) ... ok
+test_lettore_e_azienda_esterna_non_possono_collegare_fattura (test_autonomous_invoice.FatturaDemo.test_lettore_e_azienda_esterna_non_possono_collegare_fattura) ... ok
+test_nota_credito_parziale_non_crea_movimenti (test_autonomous_invoice.FatturaDemo.test_nota_credito_parziale_non_crea_movimenti) ... ok
+test_periodo_chiuso_non_rivaluta_movimento (test_autonomous_invoice.FatturaDemo.test_periodo_chiuso_non_rivaluta_movimento) ... ok
+test_ricezione_fattura_retry_senza_duplicati (test_autonomous_invoice.FatturaDemo.test_ricezione_fattura_retry_senza_duplicati) ... ok
+test_01_same_request_concurrent_uses_one_carico (test_autonomous_invoice_concurrency.FatturaConcorrenza.test_01_same_request_concurrent_uses_one_carico) ... ok
+test_02_competing_receipts_respect_shared_residual (test_autonomous_invoice_concurrency.FatturaConcorrenza.test_02_competing_receipts_respect_shared_residual) ... ok
+test_03_reconciliation_plan_race_applies_once (test_autonomous_invoice_concurrency.FatturaConcorrenza.test_03_reconciliation_plan_race_applies_once) ... ok
+test_04_reservation_and_issue_share_lock_order_and_residual (test_autonomous_invoice_concurrency.FatturaConcorrenza.test_04_reservation_and_issue_share_lock_order_and_residual) ... ok
+test_due_fatture_non_superano_ricezione (test_autonomous_invoice_concurrency.FatturaConcorrenza.test_due_fatture_non_superano_ricezione) ... ok
+Ran 10 tests in 5.330s
+OK
+CICLO SQL SUPERATO - ricevuti 100, consumati 30, residui 70, costo scarico 600
+RIFIUTO RIPETUTO E PROTEZIONE PREZZO MANUALE SUPERATI
+RETTIFICHE MAGAZZINO SUPERATE - 30, nota, 20, 15, due annullamenti, saldo 100
+CANTIERE DIRETTO SUPERATO - 50 ricevuti in commessa senza creare scorta centrale
+FATTURA SENZA ORDINE SUPERATA - nessun carico alla lettura, 50 dopo conferma, trasporto escluso
+LISTINO DA FATTURA ACCOMPAGNATORIA SUPERATO - costo 10, replay senza duplicazione
+Rollback verificato su 14 tabelle e indicatori schema.
+PASS ricezione: retry condiviso e proposta obsoleta; 2 ricezioni, 4 m, 2 movimenti
+PASS fatture: due imputazioni concorrenti, una quota di 3 m sulla ricezione da 4 m
+PASS DDT reale: retry condiviso e residuo obsoleto; 2 consegne, 2 m, 2 movimenti
+PASS autonoma-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS ddt-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS registri: DDT 2 m, reso 1 m, ricezione 1 m; ricalcolo conserva 2 m e rifiuta resi anomali
+PASS legacy: possibile duplicato blocca ricalcolo e ricezione senza cambiare quantità o movimenti
+PASS quota documentale: il collegamento DDT non incrementa contatore o giacenza
+PASS saldo storico ambiguo: ricalcolo e ricezione bloccati, dati preservati
+PASS fingerprint: unità, movimento, stock e destinazione invalidano anteprima a quantità invariata
+PASS fingerprint: scansioni e saldi compensati invalidano anteprima
+PASS fingerprint: cambio fra due origini reso valide invalida anteprima
+PASS preview/ddt: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS preview/goods: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+stesso numero normalizzato, inserimenti riusciti: 1
+stesso numero in anno diverso consentito: True
+PASS riferimento documentale: stessa fattura ammessa; altra fattura e seconda valorizzazione respinte; un solo movimento
+PASS una fattura XML, due DDT e retry: 4 m, due movimenti, costo medio 25, due valorizzazioni
+ Test Files  337 passed (337)
+      Tests  4133 passed | 2 skipped (4135)
+   Start at  06:03:35
+   Duration  290.13s (transform 54.14s, setup 28.76s, import 331.42s, tests 373.12s, environment 247.72s)
+
+ Test Files  5 passed (5)
+      Tests  46 passed (46)
+   Start at  06:11:30
+   Duration  4.53s (transform 1.28s, setup 956ms, import 3.47s, tests 4.62s, environment 3.01s)
+
+✓ 11817 modules transformed.
+✓ built in 1m 56s
+precache  23 entries (189.70 KiB)
+src/components/ddt/ConsegneDDTCard.tsx 0
+src/components/fatturazione/CollegaFatturaCommesseDialog.tsx 0
+src/components/fatturazione/CollegaRicezioneAutonomaFattura.tsx 0
+src/components/orders/CorreggiRapportino.tsx 0
+src/components/orders/RapportiniUfficio.tsx 0
+src/components/orders/materiali/MaterialiDaRegolarizzare.tsx 0
+src/integrations/supabase/types.ts 0
+src/lib/acquisti/ordinaDalFabbisogno.ts 0
+src/lib/campo/rapportiniUfficio.ts 0
+src/lib/campo/rapportinoMaterials.ts 0
+src/lib/orders/createMaterialPurchaseOrder.ts 0
+src/lib/orders/materialProcurement.ts 0
+src/pages/azienda/fatturazione/DocumentiFiscaliList.tsx 0
+src/pages/campo/CampoRapportino.tsx 0
+src/test/logic/materialProcurement.test.ts 0
+src/test/logic/ordinaDalFabbisogno.test.ts 0
+src/test/logic/rapportiniDaDocumento.test.ts 0
+src/test/logic/rapportinoFirmaFineLavori.test.ts 0
+src/test/logic/statoMobileDdt.test.ts 0
+src/test/ui/campoRapportinoMaterials.test.tsx 0
+src/test/ui/collegaFatturaCommesse.test.tsx 0
+src/test/ui/edili/listinoPerCapitoloNelSelettore.test.tsx 0
+src/test/ui/edili/scegliListinoRigaEsistente.test.tsx 0
+src/test/ui/materialiScaricoMagazzino.test.tsx 0
+src/test/ui/rapportiniPendingFilter.test.tsx 0
+src/test/ui/rapportiniUfficio.test.tsx 0
+src/components/listino/MaterialeRicevutoListino.tsx 0
+src/lib/campo/listinoRapportino.ts 0
+src/test/logic/erpBenchmark.test.ts 0
+src/test/logic/listinoMaterialiRicevuti.test.ts 0
+src/test/logic/listinoRapportino.test.ts 0
+src/test/logic/rientriRapportinoSql.test.ts 0
+src/test/ui/materialeRicevutoListino.test.tsx 0

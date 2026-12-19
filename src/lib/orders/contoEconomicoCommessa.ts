@@ -40,12 +40,14 @@ export interface ConsuntivoCommessa {
 }
 
 export interface PrevistoCommessa {
+  provvigioni?: number;
   materiali: number;
   manodopera: number;
   ditte: number;
 }
 
 export interface StrutturaCommessa {
+  quotaStorica?: number | null;
   /** Quota mensile della struttura per cantiere attivo; null se non calcolabile. */
   mensile: number | null;
   mesiPrevisti: number | null;
@@ -124,6 +126,7 @@ export function voceDaTipoFornitore(tipo: string | null | undefined): VoceConto 
 
 export function contoEconomicoCommessa(input: {
   ricavi: number;
+  salConfermato?: number | null;
   avanzamentoPct: number | null;
   consuntivo: ConsuntivoCommessa;
   previsto: PrevistoCommessa | null;
@@ -157,11 +160,11 @@ export function contoEconomicoCommessa(input: {
   };
   const p = input.previsto;
   const preventivo: Partial<Record<VoceConto, number>> = p
-    ? { materiali: f(p.materiali), manodopera: f(p.manodopera), subappalti: f(p.ditte) }
+    ? { materiali: f(p.materiali), manodopera: f(p.manodopera), subappalti: f(p.ditte), provvigioni: f(p.provvigioni ?? 0) }
     : {};
   const haPreventivo = Object.values(preventivo).some((v) => (v ?? 0) > 0);
 
-  const ricavoMaturato = av == null ? ricavi : ricavi * av / 100;
+  const ricavoMaturato = input.salConfermato === undefined ? (av == null ? ricavi : ricavi * av / 100) : input.salConfermato ?? 0;
   const ordine: VoceConto[] = ["materiali", "manodopera", "subappalti", "professionisti", "noleggi", "cantiere", "provvigioni", "rimborsi", "errori"];
   const righe: RigaConto[] = ordine
     .map((key) => {
@@ -185,7 +188,7 @@ export function contoEconomicoCommessa(input: {
   const costiConsuntivo = c(righe.reduce((s, r) => s + r.consuntivo, 0));
   const s = input.struttura;
   const strutturaPrev = s.mensile != null && s.mesiPrevisti != null ? c(s.mensile * Math.max(0, s.mesiPrevisti)) : null;
-  const strutturaCons = s.mensile != null && s.mesiMaturati != null ? c(s.mensile * Math.max(0, s.mesiMaturati)) : null;
+  const strutturaCons = s.quotaStorica !== undefined ? s.quotaStorica : s.mensile != null && s.mesiMaturati != null ? c(s.mensile * Math.max(0, s.mesiMaturati)) : null;
   const marginePreventivo = c(ricavi - costiPreventivo);
   const margineMaturato = c(ricavoMaturato - costiConsuntivo);
   // La scala dei margini: ricavi − variabili = contribuzione; − la propria

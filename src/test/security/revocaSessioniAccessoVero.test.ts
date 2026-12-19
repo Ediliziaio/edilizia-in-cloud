@@ -428,3 +428,27 @@ describe("la migrazione 20280924233000", () => {
     expect(sql).toContain("SET LOCAL statement_timeout = '60s';");
   });
 });
+
+it("al risveglio usa il token rinnovato senza sovrapporre controlli o saltare la revoca", async () => {
+  vi.useFakeTimers();
+  try {
+    const chiediUtente = vi.fn(async (_jwt: string) => ({error:null as null}));
+    const controllo = creaControlloAccesso({chiediUtente, quandoChiuso:vi.fn()});
+    const scaduto = token({exp:1});
+    const nuovo = token({exp: Math.floor(Date.now()/1000)+3600});
+    controllo.aggiornaToken(scaduto);
+    const verifica = controllo.controlla();
+    await controllo.controlla();
+    expect(chiediUtente).not.toHaveBeenCalled();
+    controllo.aggiornaToken(nuovo);
+    await vi.advanceTimersByTimeAsync(800);
+    await verifica;
+    expect(chiediUtente).toHaveBeenCalledExactlyOnceWith(nuovo);
+    await vi.advanceTimersByTimeAsync(31000);
+    controllo.aggiornaToken(scaduto);
+    const senzaRinnovo = controllo.controlla();
+    await vi.advanceTimersByTimeAsync(800);
+    await senzaRinnovo;
+    expect(chiediUtente).toHaveBeenLastCalledWith(scaduto);
+  } finally { vi.useRealTimers(); }
+});

@@ -15,6 +15,8 @@ interface ConversationActionsProps {
   onPriorityChange: (priority: string) => void;
   onNotesChange: (notes: string) => Promise<boolean>;
   onResolve: () => void;
+  assignment: "free" | "mine" | "other";
+  onAssign: () => Promise<void>;
 }
 
 export function ConversationActions({
@@ -25,8 +27,9 @@ export function ConversationActions({
   onStatusChange,
   onPriorityChange,
   onNotesChange,
-  onResolve,
+  onResolve, assignment, onAssign,
 }: ConversationActionsProps) {
+  const [assigning, setAssigning] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [localNotes, setLocalNotes] = useState(internalNotes || "");
 
@@ -36,6 +39,10 @@ export function ConversationActions({
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-card px-4 py-2 sm:px-5">
+      <Button variant="outline" size="sm" className="h-8 text-xs" disabled={assigning || busy || assignment === "other"}
+        onClick={async () => { setAssigning(true); try { await onAssign(); } finally { setAssigning(false); } }}>
+        {assignment === "other" ? "In carico a un collega" : assignment === "mine" ? "In carico a te · Rilascia" : "Prendi in carico"}
+      </Button>
       <Select value={status} onValueChange={onStatusChange} disabled={busy}>
         <SelectTrigger aria-label="Stato conversazione" className="h-8 w-[132px] text-xs">
           <SelectValue />
@@ -65,7 +72,7 @@ export function ConversationActions({
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1">
             <StickyNote className="h-3.5 w-3.5" />
-            Note
+            Note interne
             {internalNotes && <span className="ml-1 h-2 w-2 rounded-full bg-primary" />}
           </Button>
         </PopoverTrigger>

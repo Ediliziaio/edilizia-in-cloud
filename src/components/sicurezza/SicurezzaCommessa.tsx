@@ -58,10 +58,11 @@ import { useDocumentiSicurezza } from "@/hooks/useDocumentiSicurezza";
 import {
   daSistemare,
   listaControlloCommessa,
+  vocePosDaStato,
   documentoDaEvidenza,
   type VoceControllo,
 } from "@/lib/sicurezza/documentiSicurezza";
-import { errorePscAvvio, prossimoPassoPos, verificaIterNegativa } from "@/lib/sicurezza/posIter";
+import { errorePscAvvio, statoPosCommessa } from "@/lib/sicurezza/posIter";
 import { STATI_POS_ESTERNO, useAvvioSicurezza, useRuoliSicurezza, useConsegnePosEsterno } from "@/hooks/useAvvioSicurezza";
 import { usePscCommessa } from "@/hooks/usePscCommessa";
 import { stessaFontePsc } from "../../../supabase/functions/_shared/posPsc";
@@ -237,7 +238,7 @@ export function SicurezzaCommessa({
     orderId,
     oggi,
     documenti: [...documenti, ...native],
-    pos: pos.map((p) => ({ status: p.status, verificaNegativa: verificaIterNegativa(p.contenuto, p.iter), prossimoPasso: prossimoPassoPos(p, avvio) })),
+    pos: pos.map((p) => vocePosDaStato(p.status, statoPosCommessa(p, avvio))),
     avvio: avvio && { ...avvio, pscVigente },
     subappaltatori: subappaltatori.map((ditta) => {
       const c = consegne.data?.find((d) => d.corrente && d.subappaltatore_id === ditta.id);

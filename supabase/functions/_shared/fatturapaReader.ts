@@ -66,6 +66,8 @@ export interface RiepilogoIvaLetto { aliquota: string; natura: string | null; im
 
 /** Una rata di DatiPagamento: quello che l'XML non dice resta null, mai inventato. */
 export interface RataLetta {
+  gruppoPagamento?: number;
+  condizionePagamento?: string | null;
   scadenza: string | null;
   importo: number | null;
   /** Codice FatturaPA: MP12 = RiBa, MP05 = bonifico… */
@@ -194,15 +196,18 @@ function scadenzaRata(el: ElementoXml): string | null {
 }
 
 function leggiRate(body: ElementoXml): RataLetta[] {
-  return Array.from(body.getElementsByTagName("DettaglioPagamento")).map((el) => {
+  const blocchi = Array.from(body.getElementsByTagName("DatiPagamento"));
+  const gruppi = blocchi.length > 1 ? blocchi : [body];
+  return gruppi.flatMap((blocco, indice) => Array.from(blocco.getElementsByTagName("DettaglioPagamento")).map((el) => {
     const importo = testo(el, "ImportoPagamento");
     return {
+      ...(blocchi.length > 1 ? { gruppoPagamento: indice + 1, condizionePagamento: testo(blocco,"CondizioniPagamento") || null } : {}),
       scadenza: scadenzaRata(el),
       importo: importo ? arrotonda(numeroXml(importo)) : null,
       modalita: testo(el, "ModalitaPagamento") || null,
       iban: testo(el, "IBAN") || null,
     };
-  });
+  }));
 }
 
 /** Differenza che si considera arrotondamento: la assorbe l'ultima rata. Stesso valore in rate_scadenze_fattura. */
@@ -302,9 +307,9 @@ export function leggiFatturaPA(
   }
 
   const totaleDichiarato = numero(dgd, "ImportoTotaleDocumento");
-  const totale = opzioni?.convalidaDatiFiscali && primo(dgd, "ImportoTotaleDocumento")
+  const totale = numeroPresenteValido(dgd, "ImportoTotaleDocumento")
     ? totaleDichiarato
-    : totaleDichiarato || imponibile + imposta;
+    : imponibile + imposta;
   const pagamento = primo(body, "DettaglioPagamento");
   const rate = leggiRate(body);
 

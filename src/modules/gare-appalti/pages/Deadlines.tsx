@@ -6,6 +6,7 @@ import { dateLabel } from '../domain';
 import { calendarDate } from '../operations';
 import { upcomingDate,afterDays } from '../portfolio';
 import { requestComplete } from '../tender-ux';
+import { tenderFollowUpHref } from '../navigation';
 
 interface AgendaEntry {
  id:string;
@@ -40,7 +41,7 @@ export function DeadlinesPage() {
  const allRows:AgendaEntry[]=[
   ...(data.communications||[]).filter(c=>c.due_date).map(c=>({
    id:c.id,title:c.title,date:c.due_date!,time:c.due_time,kind:`Comunicazione · ${c.kind}`,
-   owner:c.responsible,done:c.status==='chiusa',url:`/azienda/gare/partecipazioni/${c.participation_id}/prepara?vista=comunicazioni`,
+   owner:c.responsible,done:c.status==='chiusa',url:tenderFollowUpHref(c.participation_id,c.id),
   })),
   ...(data.journeys||[]).flatMap(j=>j.extras.filter(e=>e.due_date).map<AgendaEntry>(e=>({
    id:`${j.id}:${e.id}`,title:e.title,date:e.due_date!,time:null,kind:'Passaggio guidato',
@@ -49,7 +50,7 @@ export function DeadlinesPage() {
   }))),
   ...data.tenders.filter(t=>t.deadline_date&&t.kind!=='esito').map(t=>({
    id:t.id,title:t.title,date:t.deadline_date!,time:t.deadline_time,kind:'Presentazione ufficiale',
-   owner:participationByTender.get(t.id)?.responsible||'Da assegnare',done:false,url:`/azienda/gare/procedure/${t.id}`,
+   owner:participationByTender.get(t.id)?.responsible||'Da assegnare',done:['presentata','ritirata','non_partecipare','esito'].includes(participationByTender.get(t.id)?.stage||''),url:`/azienda/gare/procedure/${t.id}`,
   })),
   ...data.tasks.map(task=>({
    id:task.id,title:task.title,date:task.due_date,time:task.due_time,kind:task.kind,owner:task.responsible,
@@ -91,7 +92,7 @@ export function DeadlinesPage() {
  const kinds=[...new Set(allRows.map(r=>r.kind))].sort();
 
  return <Panel className="ga-deadlines-page" title="Agenda gare"
-  action={<span className="ga-agenda-zone" title="Fuso di riferimento dell’agenda">Europe/Rome</span>}>
+  action={<span className="ga-agenda-zone" title="Fuso di riferimento dell’agenda">Fuso orario: Europe/Rome</span>}>
   <div className="ga-filter-pills" role="group" aria-label="Periodo delle scadenze">{periods.map(p=><button type="button" key={p.id}
    aria-pressed={activePeriod.id===p.id} onClick={()=>set('periodo',p.id)}>
    {p.label} <strong>{available.filter(p.matches).length}</strong>

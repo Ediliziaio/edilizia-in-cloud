@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 /**
  * «Dove finiscono gli appuntamenti di questo calendario»: prima l'account, poi
  * il calendario dentro quell'account.
@@ -44,7 +45,7 @@ export function CalendarioEsternoPicker({
   disabled?: boolean;
 }) {
   const t = useT();
-  const { data: caselle = [], isLoading: caricoCaselle } = useCaselleCalendario();
+  const { data: caselle = [], isLoading: caricoCaselle, isError: erroreCaselle } = useCaselleCalendario();
   // Nessun effect: finché l'utente non tocca la tendina vale la casella salvata
   // sul calendario, così aprendo un calendario già collegato si vede subito.
   const [sceltaUtente, setSceltaUtente] = useState<string | null>(null);
@@ -76,10 +77,15 @@ export function CalendarioEsternoPicker({
     ? [...calendari, { id: value.external_calendar_id, nome: value.external_calendar_name || t("Calendario collegato"), colore: null }]
     : calendari;
 
+  if (erroreCaselle) return <p role="alert">Account non verificabili. Riprova.</p>;
   if (!caricoCaselle && caselle.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        {t("Nessun account calendario collegato. Collegane uno da")} <strong>{t("Il mio profilo → Calendari")}</strong> {t("(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.")}
+        {value.external_connection_id && value.external_calendar_id ? (
+          <>{t("Gli appuntamenti finiscono in")} <strong>{value.external_calendar_name || t("questo calendario")}</strong>. {t("L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.")}</>
+        ) : (
+          <>{t("Nessun account calendario collegato. Collegane uno da")} <strong>{t("Il mio profilo → Calendari")}</strong> {t("(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.")}</>
+        )}
       </p>
     );
   }
@@ -106,7 +112,7 @@ export function CalendarioEsternoPicker({
               {caselle.map((c) => (
                 <SelectItem key={c.connectionId} value={c.connectionId}>
                   <span className="flex items-center gap-2">
-                    <span className="rounded bg-muted px-1 text-[10px] font-medium uppercase">{PROVIDER_LABEL[c.provider]}</span>
+                    <CalendarBrand provider={c.provider} className="size-4"/><span className="text-xs text-muted-foreground">{PROVIDER_LABEL[c.provider]}</span>
                     {c.email}
                     {c.status !== "connected" && <span className="text-[10px] text-amber-700">{t("· da ricollegare")}</span>}
                     {!PROVIDER_SCRIVE_APPUNTAMENTI[c.provider] && <span className="text-[10px] text-muted-foreground">{t("· solo lettura")}</span>}
@@ -144,7 +150,7 @@ export function CalendarioEsternoPicker({
             </SelectTrigger>
             <SelectContent>
               {calendariVisibili.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
+                <SelectItem key={c.id} value={c.id} disabled={"scrivibile" in c && c.scrivibile === false}>
                   <span className="flex items-center gap-2">
                     <span
                       className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"

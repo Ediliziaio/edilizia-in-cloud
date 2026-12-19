@@ -107,6 +107,16 @@ export default function SerramentiConversationalAiDialog({
   return (
     <VerticalWizardAiDialog
       title={title}
+      esempi={[
+        tr("2 finestre a due ante 120×140 in soggiorno e una portafinestra 130×220 in cucina"),
+        tr("Aggiungi le zanzariere a tutte le finestre"),
+        tr("Togli la portafinestra e metti la posa in opera"),
+      ]}
+      giaNelPreventivo={[
+        base.serramenti.length === 1 ? tr("1 serramento") : base.serramenti.length ? tr("{n} serramenti", { n: base.serramenti.length }) : null,
+        base.accessori.length === 1 ? tr("1 complemento") : base.accessori.length ? tr("{n} complementi", { n: base.accessori.length }) : null,
+        base.servizi.length === 1 ? tr("1 servizio") : base.servizi.length ? tr("{n} servizi", { n: base.servizi.length }) : null,
+      ].filter(Boolean).join(" · ") || tr("ancora niente: parti da zero")}
       companyId={base.progetto.company_id}
       current={base}
       onClose={onClose}

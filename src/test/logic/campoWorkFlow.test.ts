@@ -5,9 +5,9 @@ import { buildRapportinoMaterials } from "@/lib/campo/rapportinoMaterials";
 import { campoAssignmentError, campoRoles } from "@/lib/orders/campoAssignmentForm";
 import { hasRapportinoAssignment } from "@/lib/campo/rapportinoAssignment";
 
-const mocks = vi.hoisted(() => ({ from: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
-beforeEach(() => vi.clearAllMocks());
+const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc:vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks }));
+beforeEach(() => {vi.clearAllMocks();mocks.rpc.mockResolvedValue({data:[],error:null});});
 
 describe("Materiali rapportino: identità, quantità e unità", () => {
   it("conserva due articoli omonimi senza unirli", () => {
@@ -94,6 +94,19 @@ describe("Preflight rapportino con API simulate e filtri aziendali", () => {
   it("non basta la sola anagrafica del subappaltatore", async () => {
     arrange({ subappaltatori: { data: [{ id: "s" }] } });
     expect(await hasRapportinoAssignment("o", "u", "c")).toBe(false);
+  });
+  it("considera solo gli incarichi della persona e azienda richieste",async()=>{
+    arrange({});
+    mocks.rpc.mockResolvedValueOnce({data:[{id:"o",company_id:"altra",user_id:"u"},{id:"o",company_id:"c",user_id:"altro"}]});
+    expect(await hasRapportinoAssignment("o","u","c")).toBe(false);
+    mocks.rpc.mockResolvedValueOnce({data:[{id:"o",company_id:"c",user_id:"u",status:"in_corso"}]});
+    expect(await hasRapportinoAssignment("o","u","c")).toBe(true);
+    expect(mocks.rpc).toHaveBeenCalledWith("programmazione_miei_cantieri",{});
+  });
+  it("propaga gli errori degli incarichi continuativi",async()=>{
+    arrange({});
+    mocks.rpc.mockResolvedValueOnce({error:new Error("policy/network")});
+    await expect(hasRapportinoAssignment("o","u","c")).rejects.toThrow("policy/network");
   });
   it("nega in assenza di qualsiasi assegnazione", async () => {
     arrange({ subappaltatori: { data: [] } });

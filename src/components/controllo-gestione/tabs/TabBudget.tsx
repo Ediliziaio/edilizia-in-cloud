@@ -331,3 +331,5 @@ function BudgetEditor({
     </Sheet>
   );
 }
+
+export default TabBudget;

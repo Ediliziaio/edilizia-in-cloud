@@ -1,3 +1,4 @@
+import { pacchettiValidi, type PacchettiLocali } from "./pacchettiLocali.ts";
 import { profiloBattiscopaValido, type ProfiloBattiscopa } from "./battiscopa.ts";
 import { verificaDatiDimensionamentoCasa, type DatiDimensionamentoCasa } from "./dimensionamentoCasa.ts";
 import { materialiProgettoValidi, type MaterialiProgetto } from "./materialiProgetto.ts";
@@ -215,7 +216,7 @@ export interface Finiture {
   pareti?: string;
   soffitto?: string;
   /** Rivestimento a parete (piastrelle di bagno e cucina) fino all'altezza indicata. */
-  rivestimento?: { materiale?: string; altezza: number } | null;
+  rivestimento?: { materiale?: string; altezza: number; /** Da dove viene l'altezza: scritta sul rilievo, misurata o stimata. Assente = scelta di progetto. */ origine?: Origine } | null;
 }
 
 /** Locale: contorno al filo interno delle pareti (poligono semplice, in qualunque verso). */
@@ -435,9 +436,12 @@ export interface Proposta extends StatoPianta {
   }>;
   spostamentiBagno?: SpostamentoBagno[];
   spostamentiCucina?: SpostamentoLocale[];
+  /** Fornitura distinta dalla posa, vincolata alla finitura scelta. Prezzi in prezziLavorazioni. */
+  forniturePavimenti?: Record<string, { materiale: string; sfrido: number }>;
   prezziLavorazioni?: Record<string, PrezzoVocePlanimetria>;
   misureLavorazioni?: Record<string, MisuraLavorazione>;
   dimensionamentoCasa?: DatiDimensionamentoCasa;
+  pacchettiLocali?: PacchettiLocali;
   /** Opere localizzate, reti specialistiche, verifiche e consegna dell'installato. */
   interventiEdilizi?: InterventoEdilizio[];
   alternativaDi?: string;
@@ -821,6 +825,7 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
         errori.push(`${etichetta}: la variante di partenza non è valida.`);
       }
       if (pr.dimensionamentoCasa !== undefined) for (const errore of verificaDatiDimensionamentoCasa(pr.dimensionamentoCasa)) errori.push(`${etichetta}: ${errore}`);
+      if (pr.pacchettiLocali !== undefined && !pacchettiValidi(pr.pacchettiLocali)) errori.push(etichetta + ": lavorazioni degli ambienti non valide.");
       if (pr.interventiEdilizi !== undefined) for (const errore of validaInterventiEdilizi(pr.interventiEdilizi)) errori.push(`${etichetta}: ${errore}`);
       if (pr.distribuzioneBilocali !== undefined && pr.distribuzioneBilocali !== true) errori.push(etichetta + ": la distribuzione in bilocali non è valida.");
       const f = pr.frazionamenti;
@@ -846,6 +851,13 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
           (m.unita === "cad" && !Number.isInteger(m.quantita)) || typeof m.motivo !== "string" || !m.motivo.trim() || m.motivo.length > 500 ||
           typeof m.firma !== "string" || !/^[a-z0-9-]{1,80}$/.test(m.firma)))) {
         errori.push(`${etichetta}: le misure confermate nel computo non sono valide.`);
+      }
+      if (pr.forniturePavimenti !== undefined && (!eOggetto(pr.forniturePavimenti) ||
+        Object.entries(pr.forniturePavimenti).length > 5000 ||
+        Object.entries(pr.forniturePavimenti).some(([id, f]) => !/^[-\w:.]{1,190}$/.test(id) || !eOggetto(f) ||
+          typeof f.materiale !== "string" || !f.materiale.trim() || f.materiale.length > 500 ||
+          !eNumero(f.sfrido) || f.sfrido < 0 || f.sfrido > 100))) {
+        errori.push(`${etichetta}: fornitura o sfrido del pavimento non validi.`);
       }
       if (pr.prezziLavorazioni !== undefined && (!eOggetto(pr.prezziLavorazioni) || Object.entries(pr.prezziLavorazioni).length > 5000 ||
         Object.entries(pr.prezziLavorazioni).some(([id, p]) => !/^[-\w:.]{1,220}$/.test(id) || !eOggetto(p)
@@ -997,6 +1009,7 @@ function validaStato(
         if (o.finiture.rivestimento !== undefined && o.finiture.rivestimento !== null) {
           const r = o.finiture.rivestimento;
           if (!eOggetto(r) || !(eNumero(r.altezza) && r.altezza > 0)) errori.push(`${e}: l'altezza del rivestimento deve essere un numero maggiore di zero.`);
+          else if (r.origine !== undefined) scelta(r.origine, ORIGINI, e, "l'origine dell'altezza del rivestimento");
         }
       }
     }

@@ -1,7 +1,7 @@
-vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useDistyraReturn } from "@/hooks/useDistyraReturn";
 import { invokeDistyra } from "@/lib/banking/distyra";
@@ -9,6 +9,7 @@ import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
 
 const state = vi.hoisted(() => ({ company: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", canManage:true, count:0, invoke: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn(() => "toast") } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({effectiveCompany:{id:state.company,subscription_plan_id: null as string | null}}) }));
 vi.mock("sonner", () => ({ toast: state.toast }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => state.company }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewTesoreria: true, canViewBankBalances: true, canEditSettingsIntegrations: state.canManage, isLoading: false }) }));
@@ -59,4 +60,55 @@ describe("Distyra: ritorno dalla banca e recupero manuale", () => {
     await waitFor(()=>expect(state.toast.success).toHaveBeenCalledWith("Sincronizzati 9 movimenti",{id:"toast"}));
     expect(state.invoke.mock.calls.some(([,o])=>o.body.action==="finalize")).toBe(false);
   });
+});
+
+it("recupera nella stessa scheda il tentativo dell'azienda anche se manca dy",async()=>{
+  const {ricordaTentativo}=await import("@/lib/banking/distyra");
+  ricordaTentativo(state.company,"tentativo");
+  results(3);
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria"]}><Root /></MemoryRouter></QueryClientProvider>);
+  await waitFor(()=>expect(state.toast.success).toHaveBeenCalled());
+  expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",return_source:"session",connection_id:"tentativo"});
+  expect(sessionStorage.getItem("distyra:"+state.company)).toBeNull();
+});
+it("riprova il consenso in attesa e sincronizza una sola volta",async()=>{
+  results(3);
+  state.invoke.mockResolvedValueOnce({error:{context:Response.json({code:"consenso_in_attesa",error:"Attesa"},{status:409})}});
+  mount();
+  await waitFor(()=>expect(state.toast.success).toHaveBeenCalled(),{timeout:4000});
+  expect(state.invoke.mock.calls[1][1].body).toMatchObject({attempt:2,return_source:"redirect"});
+  expect(state.invoke.mock.calls.map(([,o])=>o.body.action)).toEqual(["finalize","finalize","sync"]);
+});
+
+it("dopo il rinnovo apre Conti e banche eliminando i parametri del provider",async()=>{
+  state.invoke.mockResolvedValueOnce({data:{renewed:true,conti:1,connection_id:"conn"}})
+    .mockResolvedValueOnce({data:{movimenti:1}});
+  function Page(){
+    useDistyraReturn(state.company);
+    return <output>{useLocation().search}</output>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria?bank_provider=distyra&dy=rif&renew=1"]}><Page /></MemoryRouter></QueryClientProvider>);
+  await screen.findByText("?tab=conti");
+  expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",renewal:true,state:"rif"});
+  expect(state.toast.success).toHaveBeenCalledWith("Consenso rinnovato e movimenti aggiornati.",{id:"toast"});
+});
+
+it("rientro app senza redirect, focus e visibilitychange non duplicano la verifica",async()=>{
+ const {ricordaTentativo}=await import("@/lib/banking/distyra");
+ results(1);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria"]}><Root /></MemoryRouter></QueryClientProvider>);
+ ricordaTentativo(state.company,"tentativo-app");
+ fireEvent(document,new Event("visibilitychange"));
+ fireEvent(window,new Event("focus"));
+ await waitFor(()=>expect(state.toast.success).toHaveBeenCalledTimes(1));
+ expect(state.invoke.mock.calls.map(([,o])=>o.body.action)).toEqual(["finalize","sync"]);
+ expect(state.invoke.mock.calls[0][1].body).toMatchObject({connection_id:"tentativo-app",return_source:"session"});
+});
+
+it("se il servizio segnala un errore non conferma o importa il conto",async()=>{
+ results(3);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria?bank_provider=distyra&dy=rif&status=error"]}><Root /></MemoryRouter></QueryClientProvider>);
+ await waitFor(()=>expect(state.toast.error).toHaveBeenCalled());
+ expect(state.invoke).not.toHaveBeenCalled();
+ expect(state.toast.success).not.toHaveBeenCalled();
 });

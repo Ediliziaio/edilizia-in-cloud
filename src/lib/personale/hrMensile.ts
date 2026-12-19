@@ -1,7 +1,7 @@
 import type { GiornataWithProfilo } from "@/hooks/useGiornate";
 import type { DailyHoursLine } from "@/lib/orders/dailyHours";
 import type { HrRichiesta } from "@/types/hr";
-import { giornataDaVerificare, giorniMese } from "@/lib/personale/presenze";
+import { giornataDaVerificare, giorniMese, intervalloBreve } from "@/lib/personale/presenze";
 
 export interface PersonaMensile {
   id: string;
@@ -9,6 +9,7 @@ export interface PersonaMensile {
   nome: string;
   cognome: string;
   reparto: string | null;
+  mansione?: string | null;
   sede_id: string | null;
   attivo: boolean | null;
   data_assunzione: string | null;
@@ -86,7 +87,11 @@ export function creaGrigliaMensile({
   for (const timbratura of timbrature) {
     cella(timbratura.profilo_id, timbratura.data_evento)?.timbrature.push(timbratura);
   }
+  const viste = new Set<string>();
   for (const ore of oreCantiere) {
+    const identita = JSON.stringify([ore.reportId, ore.employeeId, ore.key]);
+    if (viste.has(identita)) continue;
+    viste.add(identita);
     const profili = personeCollegate.get(ore.employeeId) ?? [];
     // Anche un profilo non più attivo conserva le ore già registrate.
     const candidati = profili.length <= 1 ? profili : profili.filter(p => impiegataNelPeriodo(p, ore.day, ore.day));
@@ -117,14 +122,19 @@ export function impiegataNelPeriodo(persona: PersonaMensile, inizio: string, fin
 export function anomalieCella(cella: CellaMensile, oggi: string): string[] {
   const { giornata, timbrature, oreCantiere } = cella;
   const anomalie: string[] = [];
+  if ((giornata?.data ?? timbrature[0]?.data_evento ?? oreCantiere[0]?.day) > oggi) return anomalie;
+  if (!giornata && oreCantiere.length) anomalie.push("Da consolidare");
   if (conflittoPermessoParziale(cella)) anomalie.push("Ore ordinarie e permessi superiori al previsto");
-  if (giornata && giornataDaVerificare(giornata, oggi) && !permessoParzialeCompatibile(cella)) {
+  if (giornata && giornata.data <= oggi && intervalloBreve(giornata)) anomalie.push("Intervallo inferiore a 5 minuti");
+  else if (giornata && giornataDaVerificare(giornata, oggi) && !permessoParzialeCompatibile(cella)) {
     anomalie.push(giornata.anomalia_motivo || "Giornata HR da verificare");
   }
   if (!giornata && timbrature.length && timbrature[0].data_evento < oggi) {
     anomalie.push("Timbratura senza giornata consolidata");
   }
-  const assenzaIntera = giornata && ["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"].includes(giornata.stato);
+  const ferieParziali = giornata?.stato === "ferie" && cella.richieste.some(r => r.tipo === "ferie" && r.stato === "approvata"
+    && r.data_inizio === giornata.data && r.data_fine === giornata.data && Number(r.ore_richieste) > 0 && Number(r.ore_richieste) < Number(giornata.ore_previste));
+  const assenzaIntera = giornata && !ferieParziali && ["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"].includes(giornata.stato);
   if (assenzaIntera && oreCantiere.length) anomalie.push("Ore di cantiere su giornata di assenza");
   return anomalie;
 }
@@ -140,8 +150,8 @@ export function permessoParzialeCompatibile({ giornata: g, richieste }: CellaMen
 
 /** Una rettifica manuale non può cancellare un conflitto matematico con assenze approvate. */
 export function conflittoPermessoParziale({giornata: g, richieste}: CellaMensile) {
-  if (!g || !["permesso","rol"].includes(g.stato) || !(Number(g.ore_previste)>0)) return false;
-  const ore = richieste.filter(r=>["permesso","rol"].includes(r.tipo) && r.stato==="approvata" &&
+  if (!g || !["ferie","permesso","rol"].includes(g.stato) || !(Number(g.ore_previste)>0)) return false;
+  const ore = richieste.filter(r=>["ferie","permesso","rol"].includes(r.tipo) && r.stato==="approvata" &&
     r.data_inizio===g.data && r.data_fine===g.data && Number(r.ore_richieste)>0)
     .reduce((sum,r)=>sum+Number(r.ore_richieste),0);
   return Number(g.ore_lavorate)-Number(g.ore_straordinario ?? 0)+ore>Number(g.ore_previste);

@@ -29,7 +29,7 @@ export function DashboardHeader({
   return (
     <BrandPageHeader
       icon={LayoutDashboard}
-      eyebrow="Piattaforma"
+      eyebrow="Superadmin"
       title={title}
       subtitle={
         <span className="flex flex-wrap items-center gap-2">

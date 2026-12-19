@@ -126,7 +126,7 @@ function buildActions(
     actions.push({
       key: "recover-stale-pipeline",
       severity: health.staleOpenOpportunities >= 8 ? "critical" : "warning",
-      title: "Riprendi opportunità senza prossimo step",
+      title: "Riprendi opportunità ferme o senza prossimo passo",
       detail: `${formatNumber(health.staleOpenOpportunities)} opportunità aperte sono vecchie o senza prossima azione commerciale.`,
     });
   }
@@ -216,7 +216,7 @@ function buildPrimaryRisk(
   integrationIssues: number,
 ) {
   if (integrationIssues > 0) return `${formatNumber(integrationIssues)} record CRM/calendario non sono collegati correttamente.`;
-  if (health.staleOpenOpportunities > 0) return `${formatNumber(health.staleOpenOpportunities)} opportunità aperte sono senza prossimo step.`;
+  if (health.staleOpenOpportunities > 0) return `${formatNumber(health.staleOpenOpportunities)} opportunità aperte sono senza prossimo passo o ferme da oltre 14 giorni.`;
   if (health.pastUncompletedAppointments > 0) return `${formatNumber(health.pastUncompletedAppointments)} appuntamenti passati non hanno ancora un esito.`;
   if (kpi.tasso_app_to_close != null && kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.critico && kpi.appuntamenti_effettuati > 0) return "Gli appuntamenti vengono fatti, ma convertono poco in vendite.";
   if (pipelineCoverage > 0 && pipelineCoverage < 3) return `Pipeline coverage ${formatNumber(pipelineCoverage)}x: forecast commerciale fragile.`;

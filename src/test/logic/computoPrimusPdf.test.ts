@@ -171,3 +171,22 @@ describe("PriMus con il numero dell'elenco prezzi accanto («1 / 493»)", () => 
     expect(computo.voci.map((v) => v.numero_ordine)).toEqual(Array.from({ length: 226 }, (_, i) => String(i + 1)));
   });
 });
+
+it("distingue la tariffa spezzata dal progressivo e legge i decimali senza zero iniziale", () => {
+  const intestazione = pagineDalFixture()[0].items.filter(p => p.y > 680);
+  const items = [...intestazione];
+  function pezzo(y: number, x: number, text: string) {
+    items.push({ x, right: x + 20, y, text });
+  }
+  pezzo(670, 7, "9"); pezzo(670, 54, "Isolamento");
+  pezzo(660, 7, "01.A09.A55.0"); pezzo(660, 54, "copertura");
+  pezzo(650, 7, "10"); pezzo(650, 54, "Vedi voce n° 2 [m² 180.00]");
+  pezzo(650, 310, "0,50"); pezzo(650, 462, "90,00");
+  pezzo(630, 248, "SOMMANO m²"); pezzo(630, 462, "90,00");
+  pezzo(630, 500, "2,00"); pezzo(630, 551, "180,00");
+  pezzo(610, 7, "10"); pezzo(610, 54, "Finitura");
+  const c = leggiComputoPrimus([{ page: 2, items }]);
+  expect(c.voci.map(v => v.numero_ordine)).toEqual(["9", "10"]);
+  expect(c.voci[0]).toMatchObject({ codice_tariffa: "01.A09.A55.010", quantita: 90, importo: 180 });
+  expect(valutaFormula(",22*0,22")).toBeCloseTo(0.0484);
+});

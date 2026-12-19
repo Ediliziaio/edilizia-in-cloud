@@ -1,4 +1,5 @@
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
+import { correzioni, selezionaRicordi } from "../_shared/memorySelection.ts";
 import { publicSilvioReply } from "../_shared/silvioPublicReply.ts";
 import { silvioQuestionPermissionIssue } from "../_shared/silvioDataPermission.ts";
 /**
@@ -501,7 +502,7 @@ serve(async (req: Request) => {
       // erogava chiamate AI a pagamento senza alcun controllo sul metodo di
       // pagamento — i cap di budget intervenivano solo a costi già sostenuti.
       // Demo company e aziende comped restano esenti (logica nel gate).
-      gateAiPayment(supabaseAdmin, companyId, corsHeaders),
+      gateAiPayment(supabaseAdmin, companyId, corsHeaders, "silvio"),
       verificaCreditoSilvio(supabaseAdmin, companyId),
       supabaseAdmin
         .from("internal_chat_members")
@@ -675,7 +676,7 @@ serve(async (req: Request) => {
       }),
     );
     const personaMemoryPromise = Promise.resolve(supabaseAdmin.rpc("silvio_recall_persona_memory", {
-      p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 5,
+      p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 20,
     }));
     const historyPromise = Promise.resolve(
       supabaseAdmin
@@ -755,7 +756,9 @@ serve(async (req: Request) => {
       accountant: "Commercialista — dati fiscali e contabili dell'azienda mandante. NO HR operativo di dettaglio, NO dati commerciali/strategici.",
       company_staff: "Impiegato di staff — operations e amministrazione di base + gestione crediti (get_overdue_payments, get_revenue_forecast). NO finanza globale (saldo banca, EBITDA, margine complessivo).",
       salesperson: "Venditore — clienti/preventivi del proprio portafoglio. NO finanza globale, NO HR di altri.",
-      call_center: "Operatore call-center — info cliente in linea + FAQ. NO finanza, NO HR.",
+      // Contatti, opportunità e appuntamenti quando i permessi lo consentono (07/12/2026): con la
+      // frase di prima il modello rifiutava i lead anche a chi aveva i permessi del CRM.
+      call_center: "Operatore call-center — cliente in linea, contatti, opportunità, appuntamenti e preventivi se i suoi permessi lo consentono, FAQ. NO finanza, NO HR.",
       employee: "Dipendente — info proprie (presenze, ferie, propri cantieri). NO altri dipendenti, NO finanza globale.",
       worker: "Operaio — SOLO il SUO cantiere assegnato (attività, materiali, foto, rapportini propri). NO finanza, NO HR di altri, NO commerciale.",
       subcontractor: "Subappaltatore esterno — solo dati propri lavori. NO altre commesse, NO finanza, NO HR.",
@@ -763,7 +766,12 @@ serve(async (req: Request) => {
       referrer: "Referrer — SOLO propri referral e provvigioni. NO dati dei clienti finali.",
       produttore_admin: "Produttore — SOLO propri prodotti e provvigioni. NO dati dei clienti finali.",
     };
-    const userScope = roleScopeMap[primaryRole] ?? "Accesso limitato — nel dubbio tratta il dato come riservato e rinvia al responsabile competente.";
+    const userScope = (roleScopeMap[primaryRole] ?? "Accesso limitato — nel dubbio tratta il dato come riservato e rinvia al responsabile competente.")
+      // Il ruolo non è un divieto in più (07/12/2026): per chi lavora coi permessi della riga gli
+      // strumenti sono già filtrati, e il modello rifiutava per il nome del ruolo dati consentiti.
+      + (usaPermessiStaff(primaryRole)
+        ? " Gli strumenti che hai sono già filtrati sui permessi di questo utente: se uno strumento è disponibile, usalo e rispondi; non rifiutare per il nome del ruolo ciò che uno strumento ti permette di leggere. Se in una domanda una parte è consentita e una no, rispondi alla parte consentita e di' in una riga che l'altra non è nei suoi permessi."
+        : "");
 
     // ── 5) System prompt arricchito con contesto utente + tool guidance ─
     // Data corrente esplicita: senza questo l'AI usa la data del training
@@ -872,7 +880,15 @@ serve(async (req: Request) => {
     } catch (e) {
       console.warn("[silvio-chat] memory context fetch failed:", e);
     }
-    const { data: personaMemories, error: personaMemoryError } = await personaMemoryPromise;
+    const { data: candidati, error: personaMemoryError } = await personaMemoryPromise;
+    const { data: historyRaw } = await historyPromise;
+    const regoleSessione = correzioni([
+      ...(historyRaw ?? []).filter((m:{sender_id:string})=>m.sender_id===userId).slice().reverse()
+        .map((m:{content:string})=>({role:"user",content:m.content})),
+      {role:"user",content:userMessage},
+    ]);
+    if (regoleSessione.size) memoryContextPrompt += "\nPreferenze esplicite di questa sessione: "+[...regoleSessione.values()].join(", ");
+    const personaMemories = selezionaRicordi(personaMemoryError ? [] : candidati ?? [], userMessage, regoleSessione);
     if (personaMemoryError) console.warn("[silvio-chat] persona memory unavailable", personaMemoryError.message);
     if (!personaMemoryError && Array.isArray(personaMemories) && personaMemories.length) {
       memoryStats.persona_count = personaMemories.length;
@@ -969,8 +985,6 @@ serve(async (req: Request) => {
 
     // ── 6) Carica history (ultimi 12 msg dalla chat) ────────────────────
     // Partita in 4.bis insieme alle altre letture.
-    const { data: historyRaw } = await historyPromise;
-
     const history = silvioHistoryMessages((historyRaw ?? []).filter((m: {sender_id:string}) => !usaPermessiStaff(primaryRole) || m.sender_id === userId).slice().reverse(), {
       assistantSenderId: SILVIO_SENDER_ID,
       currentSenderId: userId,
@@ -1357,8 +1371,14 @@ serve(async (req: Request) => {
           } else if (councilRes && (councilRes as { multi_area?: boolean }).multi_area) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = councilRes as any;
-            councilSynthesis = (r.synthesis as string | null) ?? null;
-            councilData = {
+            // Solo se almeno un'area ha risposto davvero (07/12/2026): con tutte le aree vuote o in
+            // errore la sintesi inventava («non sono disponibili informazioni», consigli generici)
+            // su dati che c'erano. Senza risposte si torna al percorso normale con gli strumenti.
+            const conRisposta = Array.isArray(r.sub_outputs)
+              && r.sub_outputs.some((s: { response?: unknown }) => typeof s?.response === "string" && s.response.trim().length > 0);
+            if (!conRisposta) console.warn("[silvio-chat] council senza risposte dalle aree: percorso normale");
+            councilSynthesis = conRisposta ? (r.synthesis as string | null) ?? null : null;
+            if (conRisposta) councilData = {
               is_multi_area: true,
               involved_personas: r.classification?.involved_personas ?? [],
               involved_areas: r.classification?.involved_areas ?? [],
@@ -1393,6 +1413,10 @@ serve(async (req: Request) => {
     let iteration = 0;
     let totalCostEur = 0;
     const authorizationDenials: string[] = [];
+    // Letture consentite riuscite e scritture andate a segno: decidono se, con un rifiuto nella
+    // stessa domanda, la parte consentita può restare nella risposta (07/12/2026).
+    let lettureRiuscite = 0;
+    let scrittureRiuscite = 0;
     const executionFailures = new Map<string, string>();
     const toolCallsLog: Array<{
       name: string;
@@ -1702,6 +1726,8 @@ serve(async (req: Request) => {
           const firma = toolCallSignature([tc]);
           if (toolResult.success) {
             executionFailures.delete(firma);
+            if ((toolResult.riskLevel ?? "safe") === "safe") lettureRiuscite++;
+            else scrittureRiuscite++;
           } else {
             const motivo = toolResult.error?.message?.replace(/\s*\[Riferisci all'utente[^\n]*\]\s*$/, "") || "Operazione non eseguita.";
             executionFailures.set(firma, motivo);
@@ -1848,7 +1874,11 @@ serve(async (req: Request) => {
     // leak (tool names, opener narrativi tipo "Ho i dati dai tool. Analizzo:").
     // Anche con BAD/GOOD example nel prompt, Claude Haiku/Mistral Medium
     // dumpano internals dentro answer. Questo è l'ultimo guardiano.
-    if(authorizationDenials.length)finalContent='Non ho eseguito le richieste non autorizzate. '+[...new Set(authorizationDenials)].slice(0,3).join(' ');
+    // Domanda mista (una parte consentita, una no): se almeno una lettura consentita è riuscita e
+    // nessuna scrittura è andata a segno, la risposta resta e il rifiuto si aggiunge in fondo,
+    // scritto dal codice. Prima il rifiuto cancellava anche la parte che l'utente poteva leggere.
+    if(authorizationDenials.length&&lettureRiuscite>0&&scrittureRiuscite===0&&finalContent.trim())finalContent=finalContent.trim()+'\n\n_Non ho eseguito le richieste non autorizzate: '+[...new Set(authorizationDenials)].slice(0,3).join(' ')+'_';
+    else if(authorizationDenials.length)finalContent='Non ho eseguito le richieste non autorizzate. '+[...new Set(authorizationDenials)].slice(0,3).join(' ');
     else if(executionFailures.size)finalContent='Non ho completato le operazioni richieste. '+[...new Set(executionFailures.values())].slice(0,3).join(' ');
     if(executionFailures.size)structured=null;
     if (finalContent) {

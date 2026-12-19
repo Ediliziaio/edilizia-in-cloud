@@ -79,6 +79,14 @@ describe("contratto di composizione del dettaglio commessa", () => {
     expect(area(named("EsposizioneCommessa")[0])).toBe("finanza");
   });
 
+  it("condivide un solo conto economico tra finestra e scheda finanza", () => {
+    expect(named("OrderEconomicsSummary")).toHaveLength(1);
+    const code = source.getFullText();
+    expect(code.match(/\{contoEconomico\}/g)).toHaveLength(2);
+    expect(code).toMatch(/mostraConto && <Dialog[^]*?\{contoEconomico\}[^]*?<\/Dialog>/);
+    expect(code).toMatch(/activeEconomiaView === "margini" && !mostraConto[^]*?\{contoEconomico\}/);
+  });
+
   it("ha cinque pannelli senza implementazioni separate mobile/desktop", () => {
     expect(named("TabsContent").map(tag => value(tag, "value")).sort()).toEqual(['"articoli"', '"cantiere"', '"costi"', '"finanza"', '"panoramica"']);
     expect(named("OrderDetailNavigation")).toHaveLength(1);
@@ -103,7 +111,7 @@ describe("contratto di composizione del dettaglio commessa", () => {
     ["cantiere", ["OrderWorkPhases", "OrderSurveysCard", "OrderAssistenzaTab", "PianoMezziCantiere", "OrdineRapportiniCampo", "OrdineFotoCantiere", "WhatsAppActivityFeed", "TimelineCantiere", "OrderAcceptanceReports", "CantiereViewNav", "OreEPersone", "OrderResourceStatistics", "DaApprovareCommessa", "CollaudiDalCantiere"]],
     ["articoli", ["OrderMeasureControl", "MaterialiPerFase", "OrderProcurementTools", "OrderUsciteCard", "LinkedPurchaseOrdersCard", "OrderSerialsTrackingCard", "OrderBolleDdtCard"]],
     ["costi", ["OrderFattureFornitoriCard", "OrderCostiCommessaCard", "OrderLaborEconomics"]],
-    ["finanza", ["OrderEconomicsSummary", "OrdineEconomico", "EsposizioneCommessa", "AltroIncassiCommessa", "OrderCommissions", "PrevisioneCassaMateriali", "OrdineVariazione", "QuadroPagamentiCommessa", "OrderErrors", "OrdineSAL"]],
+    ["finanza", ["OrdineEconomico", "EsposizioneCommessa", "AltroIncassiCommessa", "OrderCommissions", "PrevisioneCassaMateriali", "OrdineVariazione", "QuadroPagamentiCommessa", "OrderErrors", "OrdineSAL"]],
   ] as const)("preserva ogni funzione una sola volta nell'area %s", (expected, components) => {
     for (const component of components) {
       const matches = named(component);
@@ -171,11 +179,17 @@ describe("contratto di composizione del dettaglio commessa", () => {
   it("gli allegati non diventano modificabili per chi non può editare la commessa", () => {
     expect(value(named("OrderAttachments")[0], "editable")).toBe("{permissions.canEditOrders}");
   });
-  it("l'AI della commessa è un solo menu in testa, «Silvio AI», non un blocco in Lavorazioni", () => {
-    expect(named("SilvioCommessa")).toHaveLength(1);
+  it("la commessa usa i pulsanti dell’elenco rapportini e una sola verifica alla chiusura", () => {
+    expect(named("VerificaChiusuraCommessa")).toHaveLength(1);
+    expect(value(named("VerificaChiusuraCommessa")[0], "magazzino")).toBe("{!!permissions.canEditWarehouse}");
+    expect(value(named("VerificaChiusuraCommessa")[0], "costi")).toBe("{!!permissions.canViewCosts}");
+    expect(named("SilvioCommessa")).toHaveLength(0);
     expect(named("AllocazioneOperaiAIDialog")).toHaveLength(0);
     expect(named("ChiediASilvio")).toHaveLength(0);
-    expect(named("RapportiniUfficio")).toHaveLength(1);
+    expect(named("RapportiniUfficio")).toHaveLength(0);
+    expect(named("OrdineRapportiniCampo")).toHaveLength(1);
+    const elenco = readFileSync("src/components/orders/OrdineRapportiniCampo.tsx", "utf8");
+    expect(elenco.match(/<NuoviRapportiniUfficio\b/g)).toHaveLength(1);
   });
   it("date e appuntamenti stanno in Panoramica, visibili e modificabili", () => {
     expect(named("OrdineCliente")[0].pos).toBeLessThan(named("OrdineTempistiche")[0].pos);

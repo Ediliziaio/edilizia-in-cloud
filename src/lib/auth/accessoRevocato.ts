@@ -16,6 +16,7 @@
  * del 24/09 — e non dipende da una riga che si può chiudere senza chiudere
  * l'accesso, cioè il difetto che questa correzione chiude.
  */
+import { tokenScaduto } from "./tokenScaduto";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,9 +94,16 @@ export function creaControlloAccesso(opzioni: {
       const ora = adesso();
       if (!token || inCorso || ora - ultimo < DISTANZA_MINIMA_CONTROLLI_MS) return false;
       inCorso = true;
-      ultimo = ora;
-      const controllato = token;
       try {
+        // Al risveglio della scheda il rinnovo dell'SDK può essere già partito.
+        // Lasciagli il tempo di aggiornare il token. Il controllo server resta
+        // obbligatorio anche se il rinnovo non conclude entro la pausa.
+        if (tokenScaduto(token, ora)) {
+          await new Promise<void>(resolve => setTimeout(resolve, 750));
+          if (!token) return false;
+        }
+        ultimo = adesso();
+        const controllato = token;
         const { error } = await opzioni.chiediUtente(controllato);
         if (!accessoChiusoDalServer(error)) return false;
         // Il SIGNED_OUT di supabase-js arriva prima della risposta, e il token

@@ -1,3 +1,4 @@
+import { QuadraturaBanca } from "./QuadraturaBanca";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { TabellaContabile } from "./TabellaContabile";
@@ -566,6 +567,8 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const filtroGiornale = conFiltri ? new Set(filtrate.map(s => s.id)) : undefined;
   const g = costruisciGiornale(elenco, conti, 0, filtroGiornale);
   const nGiornale = useMemo(() => numeriGiornale(scritture.data ?? []), [scritture.data]);
+  const etichetta = (x: Pick<Scrittura, "id" | "numero" | "esercizio">) => `${nGiornale.get(x.id) ?? x.numero}/${x.esercizio}`;
+  const notaStorico = notaStoricoScrittura(dettaglio, elenco, stornate, nGiornale, tTesto);
   // Il filtro dell'origine vale per l'elenco delle scritture; ricerca e mese valgono anche nel libro giornale.
   // In ordine di data (la più recente in alto), poi di numero: per numero le date saltavano avanti e indietro
   // perché le fatture importate si registrano dopo, non nell'ordine in cui sono arrivate.
@@ -575,7 +578,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const stornabili = selezione.selezionate.filter((s) => !percheScritturaNonRettificabile(s, stornate));
   const escluse = selezione.selezionate.flatMap((s) => {
     const motivo = percheScritturaNonRettificabile(s, stornate);
-    return motivo ? [{ nome: `${s.numero}/${s.esercizio}`, motivo }] : [];
+    return motivo ? [{ nome: etichetta(s), motivo }] : [];
   });
   const stornaSelezionate = useMutation({
     mutationFn: () => eseguiPerRiga([...stornabili], async (s) => {
@@ -585,7 +588,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
     onSuccess: ({ completate, errori }) => {
       void qc.invalidateQueries({ queryKey: chiave(companyId) });
       selezione.mantieni(errori.map((e) => e.riga.id));
-      setErroriStorni(errori.map((e) => ({ nome: `${e.riga.numero}/${e.riga.esercizio}`, motivo: e.motivo })));
+      setErroriStorni(errori.map((e) => ({ nome: etichetta(e.riga), motivo: e.motivo })));
       setStorniAperti(false);
       if (completate.length) toast.success(tTesto("{n} scritture stornate", { n: completate.length }));
       else toast.error(tTesto("Nessuna scrittura stornata"));
@@ -619,12 +622,14 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
           title={tTesto("Libro giornale — anteprima di stampa")} fileName={`libro-giornale-${anno}`} soloPdf />
       )}
       <DaGuardare esito={esercizio?.generato_esito} />
+      <AperturaMancante companyId={companyId} anno={anno} scritture={elenco} />
+      <QuadraturaBanca companyId={companyId} />
       {/* 14/11/2026: i numeri dell'esercizio in riquadri, con le scritture mese per mese. */}
       {!giornale && elenco.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <RiquadroNumero
             etichetta={tTesto("Scritture dell'esercizio")}
-            valore={elenco.length.toLocaleString(intlCampo())}
+            valore={elencoVisibile.length.toLocaleString(intlCampo())}
             periodo={ultima ? tTesto("Ultima del {data}", { data: new Date(`${ultima}T12:00:00`).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" }) }) : tTesto("Esercizio {a}", { a: anno })}
             tendenza={perMese}
             etichettaTendenza={tTesto("Scritture registrate mese per mese")}
@@ -633,9 +638,9 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
           <RiquadroNumero etichetta={tTesto("Da fatture emesse")} valore={quante("emesse").toLocaleString(intlCampo())} periodo={tTesto("Ricavi")} />
           <RiquadroNumero
             etichetta={tTesto("Da guardare")}
-            valore={String((esercizio?.generato_esito?.avvisi?.length ?? 0) + (esercizio?.generato_esito?.errori?.length ?? 0) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0))}
+            valore={String((esercizio?.generato_esito?.avvisi?.length ?? 0) + ((esercizio?.generato_esito?.errori?.length ?? 0) + (esercizio?.generato_esito?.errore ? 1 : 0)) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0))}
             periodo={tTesto("Dall'ultimo aggiornamento")}
-            tono={(esercizio?.generato_esito?.errori?.length ?? 0) > 0 ? "male" : ((esercizio?.generato_esito?.avvisi?.length ?? 0) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0)) > 0 ? "attenzione" : "buono"}
+            tono={((esercizio?.generato_esito?.errori?.length ?? 0) + (esercizio?.generato_esito?.errore ? 1 : 0)) > 0 ? "male" : ((esercizio?.generato_esito?.avvisi?.length ?? 0) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0)) > 0 ? "attenzione" : "buono"}
           />
         </div>
       )}
@@ -657,7 +662,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">
-          {conFiltri ? tTesto("{anno}: {n} scritture su {totale}", { anno, n: g.scritture, totale: elenco.length }) : tTesto("{anno}: {n} scritture", { anno, n: g.scritture })} · {tTesto("dare {importo}", { importo: euro(g.totaleDare) })} · {tTesto("avere {importo}", { importo: euro(g.totaleAvere) })}
+          {conFiltri ? tTesto("{anno}: {n} scritture su {totale}", { anno, n: g.scritture, totale: elenco.length }) : !giornale && !mostraStorico && elencoVisibile.length !== elenco.length ? tTesto("{anno}: {n} scritture attive ({totale} con storni e annullate)", { anno, n: elencoVisibile.length, totale: elenco.length }) : tTesto("{anno}: {n} scritture", { anno, n: g.scritture })} · {tTesto("dare {importo}", { importo: euro(g.totaleDare) })} · {tTesto("avere {importo}", { importo: euro(g.totaleAvere) })}
           {esercizio?.generato_il && !esercizio.generato_esito?.errore ? <> · {aggiornataAlle(esercizio.generato_il, tTesto)}</> : null}
         </span>
         <div className="flex flex-wrap gap-2">
@@ -806,7 +811,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
         </div>
       ) : null}
 
-      <DettaglioScrittura dettaglio={dettaglio} companyId={companyId} nomi={nomi} numeroGiornale={dettaglio ? nGiornale.get(dettaglio.id) : undefined}
+      <DettaglioScrittura dettaglio={dettaglio} nota={notaStorico} companyId={companyId} nomi={nomi} numeroGiornale={dettaglio ? nGiornale.get(dettaglio.id) : undefined}
         onClose={() => setDettaglioId(null)}
         onConto={conto => periodo.set({ vista: "mastrini", conto, anno: String(anno) })}
         onStorno={dettaglio && !dettaglio.storno_di && !stornate.has(dettaglio.id) ? setStorno : undefined}
@@ -818,10 +823,10 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
         onStampa={(dal, al) => setStampa(htmlLibroGiornale({ azienda: intestazioneDa(anagrafica.data), scritture: elenco, conti, dal, al, definitiva: true }))} />
       <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
-      <StornaScrittura scrittura={storno} onClose={() => setStorno(null)}
+      <StornaScrittura scrittura={storno} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
       <Dialog open={!!daEliminare} onOpenChange={(v) => { if (!v && !elimina.isPending) { setDaEliminare(null); setMotivoEliminazione(""); } }}><DialogContent>
-        <DialogHeader><DialogTitle>{tTesto("Elimina scrittura provvisoria")}</DialogTitle><DialogDescription>{tTesto("La scrittura {numero}/{esercizio} verrà rimossa e i saldi seguiranno le registrazioni rimaste. Il motivo e la copia precedente restano nello storico delle revisioni.", { numero: String(daEliminare?.numero ?? ""), esercizio: String(daEliminare?.esercizio ?? "") })}{daEliminare && daEliminare.origine !== "manuale" ? ` ${tTesto("Nasce da un documento: quel documento resta fuori dal giornale finché non lo riprendi da «Documenti tenuti fuori».")}` : ""}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{tTesto("Elimina scrittura provvisoria")}</DialogTitle><DialogDescription>{tTesto("La scrittura {numero}/{esercizio} verrà rimossa e i saldi seguiranno le registrazioni rimaste. Il motivo e la copia precedente restano nello storico delle revisioni.", { numero: String(daEliminare ? (nGiornale.get(daEliminare.id) ?? daEliminare.numero) : ""), esercizio: String(daEliminare?.esercizio ?? "") })}{daEliminare && daEliminare.origine !== "manuale" ? ` ${tTesto("Nasce da un documento: quel documento resta fuori dal giornale finché non lo riprendi da «Documenti tenuti fuori».")}` : ""}</DialogDescription></DialogHeader>
         <Label htmlFor="motivo-eliminazione-scrittura">{tTesto("Motivo dell’eliminazione")}</Label><Input id="motivo-eliminazione-scrittura" value={motivoEliminazione} disabled={elimina.isPending} onChange={e => setMotivoEliminazione(e.target.value)} />
         <DialogFooter><Button variant="outline" disabled={elimina.isPending} onClick={() => { setDaEliminare(null); setMotivoEliminazione(""); }}>{tTesto("Annulla")}</Button><Button variant="destructive" disabled={elimina.isPending || !motivoEliminazione.trim()} onClick={() => elimina.mutate()}>{elimina.isPending ? tTesto("Eliminazione…") : tTesto("Elimina scrittura")}</Button></DialogFooter>
       </DialogContent></Dialog>
@@ -835,7 +840,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   );
 }
 
-function DettaglioScrittura({ dettaglio, companyId, nomi, numeroGiornale, onClose, onConto, onStorno, onRettifica, onElimina, onRiallinea, modificabile }: {
+function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, onClose, onConto, onStorno, onRettifica, onElimina, onRiallinea, modificabile }: {
   dettaglio: Scrittura | undefined;
   /** Il numero nel libro giornale (ordine di data): può differire da quello di registrazione. */
   numeroGiornale?: number;
@@ -849,18 +854,20 @@ function DettaglioScrittura({ dettaglio, companyId, nomi, numeroGiornale, onClos
   /** Solo per una scrittura corretta a mano: la rimette sotto la generazione automatica. */
   onRiallinea?: () => void;
   modificabile?: boolean;
+  nota?: string | null;
 }) {
   const tTesto = useT();
   return (
     <Dialog open={!!dettaglio} onOpenChange={open => { if (!open) onClose(); }}>
         {dettaglio && <DialogContent className="max-h-[88dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>{tTesto("Scrittura {numero}/{esercizio}", { numero: dettaglio.numero, esercizio: dettaglio.esercizio })}{riferimentoDocumento(dettaglio) ? ` · ${riferimentoDocumento(dettaglio)}` : ""}</DialogTitle>
+            <DialogTitle>{tTesto("Scrittura {numero}/{esercizio}", { numero: numeroGiornale ?? dettaglio.numero, esercizio: dettaglio.esercizio })}{riferimentoDocumento(dettaglio) ? ` · ${riferimentoDocumento(dettaglio)}` : ""}</DialogTitle>
             <p className="text-sm text-muted-foreground">
               {dataIt(dettaglio.data_registrazione)} · {dettaglio.causale}
-              {numeroGiornale && numeroGiornale !== dettaglio.numero ? ` · ${tTesto("n. {numeroGiornale}/{esercizio} nel libro giornale", { numeroGiornale, esercizio: dettaglio.esercizio })}` : ""}
+              {numeroGiornale && numeroGiornale !== dettaglio.numero ? ` · ${tTesto("ins. n. {numero}", { numero: String(dettaglio.numero) })}` : ""}
             </p>
           </DialogHeader>
+          {nota && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{nota}</p>}
           {dettaglio.descrizione && <p className="break-words text-sm">{dettaglio.descrizione}</p>}
           <div className="flex flex-wrap items-baseline gap-2 border-y py-3 text-sm">
             <span className="text-muted-foreground">{tTesto("Documento collegato")}</span>
@@ -996,7 +1003,7 @@ function VersamentoCollegato({ companyId, id }: { companyId: string; id: string 
  * delle addizionali, «non so come crearli». Basta il nome e il mastro: codice, natura e voce CEE
  * vengono dal mastro, come gli altri conti sotto di lui.
  */
-function NuovoContoVeloce({ companyId, tutti, nome, onCreato, onAnnulla }: {
+export function NuovoContoVeloce({ companyId, tutti, nome, onCreato, onAnnulla }: {
   companyId: string; tutti: ContoContabile[]; nome: string; onCreato: (id: string) => void; onAnnulla: () => void;
 }) {
   const t = useT();
@@ -1196,7 +1203,7 @@ function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRetti
   );
 }
 
-function StornaScrittura({ scrittura, onClose, onFatto }: { scrittura: Scrittura | null; onClose: () => void; onFatto: () => void }) {
+function StornaScrittura({ scrittura, etichetta, onClose, onFatto }: { scrittura: Scrittura | null; etichetta?: string; onClose: () => void; onFatto: () => void }) {
   const t = useT();
   const [data, setData] = useState(oggi());
   const [motivo, setMotivo] = useState("");
@@ -1211,7 +1218,7 @@ function StornaScrittura({ scrittura, onClose, onFatto }: { scrittura: Scrittura
   return (
     <Dialog open={!!scrittura} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>{t("Storna la scrittura {numero}", { numero: scrittura ? `${scrittura.numero}/${scrittura.esercizio}` : "" })}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{t("Storna la scrittura {numero}", { numero: scrittura ? (etichetta ?? `${scrittura.numero}/${scrittura.esercizio}`) : "" })}</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
           {t("Una scrittura registrata non si cancella: si registra quella inversa, con la data dello storno. Poi, se serve, si registra quella giusta.")}
         </p>
@@ -1524,6 +1531,34 @@ function ModificaConto({ conto, onClose, onFatto }: { conto: ContoContabile | nu
 }
 
 /** Mastrino di un conto e, per clienti e fornitori, il partitario: quanto deve o avanza ognuno. */
+/**
+ * Una scrittura rifatta (es. F24 ripartito per tributo) resta nel giornale con il suo storno e la nuova:
+ * chi la apre deve vedere che non pesa più sul saldo e dov'è quella buona. I numeri sono quelli del libro giornale.
+ */
+function notaStoricoScrittura(d: Scrittura | undefined, elenco: readonly Scrittura[], stornate: ReadonlySet<string>, nGiornale: ReadonlyMap<string, number>, tTesto: ReturnType<typeof useT>): string | null {
+  if (!d) return null;
+  const num = (x: Scrittura) => nGiornale.get(x.id) ?? x.numero;
+  if (d.storno_di) {
+    const originale = elenco.find(x => x.id === d.storno_di);
+    return originale ? tTesto("Questo storno annulla la scrittura {n}.", { n: num(originale) }) : null;
+  }
+  if (!stornate.has(d.id)) return null;
+  const storno = elenco.find(x => x.storno_di === d.id);
+  const nuova = d.origine_id ? elenco.find(x => x.id !== d.id && x.origine === d.origine && x.origine_id === d.origine_id && !x.storno_di && !stornate.has(x.id) && x.numero > d.numero) : undefined;
+  if (storno && nuova) return tTesto("Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.", { storno: num(storno), nuova: num(nuova) });
+  return storno ? tTesto("Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.", { storno: num(storno) }) : tTesto("Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.");
+}
+
+/** Scritture annullate e il loro storno, presenti entrambe: tolte dalla vista il saldo non cambia (si compensano). */
+function senzaRifatte(elenco: readonly Scrittura[]): Scrittura[] {
+  const ids = new Set(elenco.map(x => x.id));
+  const daNascondere = new Set<string>();
+  for (const x of elenco) {
+    if (x.storno_di && ids.has(x.storno_di)) { daNascondere.add(x.id); daNascondere.add(x.storno_di); }
+  }
+  return elenco.filter(x => !daNascondere.has(x.id));
+}
+
 function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
   const tTesto = useT();
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -1532,11 +1567,33 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const anagrafica = useAnagraficaAzienda();
   const periodo = useFiscalPeriod();
   const contoId = periodo.params.get("conto");
+  const identita = useQuery({
+    queryKey: chiave(companyId, "identita-partite", anno),
+    enabled: !!companyId && !!scritture.data?.some(r => r.origine_id),
+    queryFn: async () => {
+      const risultato = new Map<string,string>();
+      for (let da=0; ; da+=1000) {
+        const { data,error } = await db.from("contabilita_identita_partite").select("id,soggetto_id")
+          .eq("company_id",companyId).eq("esercizio",anno).order("id").range(da,da+999);
+        if (error) throw error;
+        for (const r of data ?? []) if (r.soggetto_id) risultato.set(r.id,r.soggetto_id);
+        if ((data?.length ?? 0)<1000) return risultato;
+      }
+    },
+  });
   const [soggetto, setSoggetto] = useState<string | null>(null);
   const [stampa, setStampa] = useState<string | null>(null);
   const [mostra, setMostra] = useState(500);
   // Cerca un cliente/fornitore nel partitario o un movimento nel mastrino (16/11/2026).
   const [cercaM, setCercaM] = useState("");
+  // Scritture rifatte (annullata + storno): nascoste di default, il saldo non cambia.
+  const [nascondiRifatte, setNascondiRifatte] = useState(true);
+  const tutte = useMemo(() => (scritture.data ?? []).map(r => ({
+    ...r, soggetto_id: identita.data?.get(r.id) ?? null,
+  })),[scritture.data,identita.data]);
+  const nGiornaleM = useMemo(() => numeriGiornale(tutte), [tutte]);
+  const stornateM = useMemo(() => new Set(tutte.flatMap((s) => [...(s.storno_di ? [s.storno_di] : []), ...(s.stornata ? [s.id] : [])])), [tutte]);
+  const conRifatte = useMemo(() => senzaRifatte(tutte).length !== tutte.length, [tutte]);
   const movimentati = useMemo(() => {
     const usati = new Set((scritture.data ?? []).flatMap((s) => s.contabilita_righe.map((r) => r.conto_id)));
     return conti.filter((c) => c.movimentabile && usati.has(c.id));
@@ -1544,15 +1601,19 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   if (scritture.isLoading || scritture.isError) {
     return <FiscalQueryState loading={scritture.isLoading} error={scritture.isError} onRetry={() => void scritture.refetch()} />;
   }
-  const elenco = scritture.data ?? [];
+  const elencoCompleto = tutte;
+  const elenco = nascondiRifatte ? senzaRifatte(tutte) : tutte;
   const conto = movimentati.find((c) => c.id === contoId) ?? movimentati.find((c) => contoAPartite(c)) ?? movimentati[0];
   if (!conto) return <p className="rounded-xl border p-4 text-sm text-muted-foreground">{tTesto("Nessun conto movimentato nel {anno}.", { anno })}</p>;
   const aPartite = contoAPartite(conto) && soggetto === null;
   const qm = cercaM.trim().toLowerCase();
-  const partiteTutte = aPartite ? partitario(elenco, conto.id) : [];
+  const partiteTutte = contoAPartite(conto) ? partitario(elenco, conto.id) : [];
+  if (contoAPartite(conto) && identita.isLoading) return <p role="status">{tTesto("Verifica delle anagrafiche in corso…")}</p>;
+  const nomeSoggetto = partiteTutte.find(x=>x.chiave===soggetto)?.soggetto ?? null;
+  if (contoAPartite(conto) && soggetto && !nomeSoggetto) return <Button onClick={() => setSoggetto(null)}>{tTesto("Elenco aggiornato. Torna ai soggetti")}</Button>;
   const partite = qm ? partiteTutte.filter((x) => x.soggetto.toLowerCase().includes(qm)) : partiteTutte;
   const totPartite = partite.reduce((t, x) => ({ dare: t.dare + x.dare, avere: t.avere + x.avere, saldo: t.saldo + x.saldo, movimenti: t.movimenti + x.movimenti }), { dare: 0, avere: 0, saldo: 0, movimenti: 0 });
-  const mTutto = aPartite ? null : mastrino(elenco, conto.id, soggetto ?? undefined);
+  const mTutto = aPartite ? null : mastrino(elenco, conto.id, soggetto ?? undefined, nGiornaleM);
   const m = mTutto && qm
     ? { ...mTutto, movimenti: mTutto.movimenti.filter((x) => `${x.causale} ${x.descrizione ?? ""} ${x.numero}`.toLowerCase().includes(qm)) }
     : mTutto;
@@ -1565,7 +1626,12 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   }
   return (
     <div className="space-y-3">
-      <DettaglioScrittura dettaglio={elenco.find(s => s.id === dettaglioId)} companyId={companyId} nomi={nomi}
+      {(conto.codice_standard ?? conto.codice) === "13.31" && elenco.some(s => s.origine === "cedolini" && s.contabilita_righe?.some(r => r.conto_id === conto.id)) && (
+        <p className="text-sm text-muted-foreground">{tTesto("Per le righe dei cedolini, le altre trattenute sono il lordo meno contributi del dipendente, IRPEF e netto. Verifica il dettaglio nel prospetto paghe prima di attribuire il residuo.")}</p>
+      )}
+      <DettaglioScrittura dettaglio={elencoCompleto.find(s => s.id === dettaglioId)} companyId={companyId} nomi={nomi}
+        numeroGiornale={dettaglioId ? nGiornaleM.get(dettaglioId) : undefined}
+        nota={notaStoricoScrittura(elencoCompleto.find(s => s.id === dettaglioId), elencoCompleto, stornateM, nGiornaleM, tTesto)}
         onClose={() => setDettaglioId(null)}
         onConto={id => { setDettaglioId(null); if (id !== conto.id) cambiaConto(id); }} />
       {stampa && (
@@ -1587,13 +1653,21 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
           <Input type="search" value={cercaM} onChange={(e) => { setCercaM(e.target.value); setMostra(500); }}
             placeholder={aPartite ? tTesto("Cerca cliente o fornitore…") : tTesto("Cerca nei movimenti…")} aria-label={tTesto("Cerca nel mastrino")} className="h-8 pl-8" />
         </div>
+        {conRifatte ? (
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={tTesto("Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.")}>
+            <input type="checkbox" checked={nascondiRifatte} onChange={(e) => setNascondiRifatte(e.target.checked)} />
+            {tTesto("Nascondi le scritture rifatte")}
+          </label>
+        ) : null}
         {!aPartite ? (
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStampa(htmlMastrino({
-            azienda: intestazioneDa(anagrafica.data), scritture: elenco, conto, soggetto: soggetto ?? undefined,
+            azienda: intestazioneDa(anagrafica.data), scritture: elenco, numeri: nGiornaleM, conto, soggetto: nomeSoggetto ?? undefined, chiaveSoggetto: soggetto ?? undefined,
             dal: `${anno}-01-01`, al: `${anno}-12-31`,
           }))}><Printer className="mr-1 h-4 w-4" />{soggetto ? tTesto("Stampa scheda") : tTesto("Stampa mastrino")}</Button>
         ) : null}
       </div>
+      {aPartite && identita.isError && <p role="alert">{tTesto("Identità delle partite non disponibili. Verifica le anagrafiche prima di compensare.")}</p>}
+      {aPartite && partite.some(x=>!x.identificata) && <p role="status">{tTesto("Le righe senza anagrafica certa richiedono verifica. Il solo nome non prova che si tratti della stessa impresa.")}</p>}
       {aPartite ? (
         <TabellaContabile>
           <table className="w-full text-sm">
@@ -1605,7 +1679,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
                 <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">{tTesto("Nessun soggetto con «{cercaM}».", { cercaM: String(cercaM ?? "") })}</td></tr>
               )}
               {partite.map((x) => (
-                <tr key={x.soggetto} className="cursor-pointer border-t hover:bg-muted/40" title={tTesto("Apri la scheda di questo soggetto")} onClick={() => { setSoggetto(x.soggetto); setCercaM(""); }}>
+                <tr key={x.chiave} className="cursor-pointer border-t hover:bg-muted/40" title={tTesto("Apri la scheda di questo soggetto")} onClick={() => { setSoggetto(x.chiave); setCercaM(""); }}>
                   <td className="p-2"><button type="button" className="text-left text-primary hover:underline">{x.soggetto}</button></td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground">{x.movimenti}</td>
                   <td className="p-2 text-right tabular-nums">{euro(x.dare)}</td>
@@ -1630,7 +1704,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
       ) : m ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {soggetto ? `${soggetto} · ` : ""}{tTesto("{n} movimenti · dare {dare} · avere {avere} · saldo {saldo}", { n: m.movimenti.length, dare: euro(m.dare), avere: euro(m.avere), saldo: saldoTesto(m.saldo) })}
+            {soggetto ? `${nomeSoggetto} · ` : ""}{tTesto("{n} movimenti · dare {dare} · avere {avere} · saldo {saldo}", { n: m.movimenti.length, dare: euro(m.dare), avere: euro(m.avere), saldo: saldoTesto(m.saldo) })}
           </p>
           <TabellaContabile>
             <table className="w-full text-sm">
@@ -1989,7 +2063,9 @@ function aggiornataAlle(iso: string, t: (testo: string, valori?: Record<string, 
 function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) {
   const tr = useT();
   const avvisi = esito?.avvisi ?? [];
-  const errori = esito?.errori ?? [];
+  // Un giro fallito per intero scrive `errore` (al singolare), non `errori[]`: senza questa riga la schermata
+  // diceva «aggiornata» su una generazione ferma.
+  const errori = [...(esito?.errori ?? []), ...(esito?.errore ? [String(esito.errore)] : [])];
   const incompleti = esito?.saltate_solo_testata ?? 0;
   if (avvisi.length + errori.length + incompleti === 0) return null;
   return (
@@ -2007,6 +2083,31 @@ function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) 
         {avvisi.map((t, i) => <li key={`a${i}`}>{t}</li>)}
       </ul>
     </details>
+  );
+}
+
+/**
+ * Un'azienda che inizia la partita doppia a metà vita non ha l'apertura: i saldi di banca, crediti e debiti
+ * dell'anno prima non ci sono, e il bilancio mostra solo i flussi dell'anno senza dirlo.
+ */
+function AperturaMancante({ companyId, anno, scritture }: { companyId: string | undefined; anno: number; scritture: readonly Scrittura[] }) {
+  const tr = useT();
+  const annoPrima = useQuery({
+    queryKey: chiave(companyId, "scritture-anno-prima", anno),
+    enabled: !!companyId && scritture.length > 0,
+    queryFn: async () => {
+      const { count, error } = await db.from("contabilita_scritture").select("id", { count: "exact", head: true })
+        .eq("company_id", companyId).eq("esercizio", anno - 1);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  if (scritture.length === 0 || annoPrima.data !== 0) return null;
+  if (scritture.some((s) => s.origine === "apertura")) return null;
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
+      {tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
+    </div>
   );
 }
 
@@ -2136,6 +2237,15 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
       return data as EsitoFineAnno;
     },
   });
+  // Quanti mesi di cedolini ci sono: con un solo mese il costo del personale e il TFR sono parziali.
+  const mesiCedolini = useQuery({
+    queryKey: chiave(companyId, "cedolini-mesi", anno),
+    queryFn: async () => {
+      const { data, error } = await db.from("hr_cedolini").select("mese").eq("company_id", companyId).eq("anno", anno);
+      if (error) throw error;
+      return new Set((data ?? []).map((r: { mese: number }) => r.mese)).size;
+    },
+  });
   const chiusura = useQuery({
     queryKey: chiave(companyId, "chiusura", anno),
     enabled: !chiuso,
@@ -2224,8 +2334,18 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
           <span>{t("Accantonamento TFR")} {f.tfr_da_aggiornare ? <span className="text-amber-700">· {t("da aggiornare: i cedolini sono cambiati")}</span> : f.tfr_registrato ? `· ${t("registrato")}` : ""}</span>
           <span className="tabular-nums">{euro(f.tfr)}</span>
         </div>
+        {(() => {
+          const n = mesiCedolini.data ?? 0;
+          const oggi = new Date();
+          const attesi = anno < oggi.getFullYear() ? 12 : anno === oggi.getFullYear() ? oggi.getMonth() : 0;
+          return n > 0 && n < attesi ? (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{t("I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.", { anno, n, attesi })}</p>
+          ) : null;
+        })()}
         <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={chiuso} />
-        <p className="text-xs text-muted-foreground">{t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
+        <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) - Number(f.retribuzioni) / 13.5) > 0.02
+          ? t("Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
+          : t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
       </section>
 
       <section id="fine-2" className="scroll-mt-20 space-y-2 border-t pt-3">

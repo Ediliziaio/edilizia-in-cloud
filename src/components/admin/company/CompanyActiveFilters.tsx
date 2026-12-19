@@ -11,8 +11,8 @@ interface ActiveFilter {
 
 interface CompanyActiveFiltersProps {
   filters: ActiveFilter[];
-  totalCount: number;
-  filteredCount: number;
+  totalCount: number | null;
+  filteredCount: number | null;
   onClearAll: () => void;
 }
 
@@ -23,7 +23,7 @@ export function CompanyActiveFilters({ filters, totalCount, filteredCount, onCle
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <span className="text-xs text-muted-foreground">
-        {filteredCount} di {totalCount} aziende
+        {filteredCount === null ? "Risultati in aggiornamento" : totalCount === null ? `${filteredCount} aziende nei risultati` : `${filteredCount} di ${totalCount} aziende`}
       </span>
       <span className="text-muted-foreground/30">|</span>
       {activeFilters.map((filter) => (
@@ -35,6 +35,8 @@ export function CompanyActiveFilters({ filters, totalCount, filteredCount, onCle
           <span className="text-muted-foreground">{filter.label}:</span>
           <span className="font-medium">{filter.value}</span>
           <button
+            type="button"
+            aria-label={`Rimuovi filtro ${filter.label}: ${filter.value}`}
             onClick={filter.onClear}
             className="ml-0.5 rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
           >

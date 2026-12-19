@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,12 +6,14 @@ import { useAdminMarketing } from "@/hooks/useAdminMarketing";
 import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
 import { LeadImportCard } from "@/components/admin/outreach/LeadImportCard";
 import { SuppressionAddCard } from "@/components/admin/outreach/SuppressionAddCard";
+import { OutreachDitteEscluse } from "@/components/admin/outreach/OutreachDitteEscluse";
 import { OutreachSenderPool } from "@/components/admin/outreach/OutreachSenderPool";
 import { OutreachWarmupDashboard } from "@/components/admin/outreach/OutreachWarmupDashboard";
 import { OutreachSetupChecklist } from "@/components/admin/outreach/OutreachSetupChecklist";
 import { OutreachLaunchReadiness } from "@/components/admin/outreach/OutreachLaunchReadiness";
 import { OutreachBrands } from "@/components/admin/outreach/OutreachBrands";
 import { OutreachDeliverabilityScore } from "@/components/admin/outreach/OutreachDeliverabilityScore";
+import { OutreachInviiFermi } from "@/components/admin/outreach/OutreachInviiFermi";
 import { OutreachQueueStatus } from "@/components/admin/outreach/OutreachQueueStatus";
 import { OutreachPilotPulse } from "@/components/admin/outreach/OutreachPilotPulse";
 import { OutreachSequences } from "@/components/admin/outreach/OutreachSequences";
@@ -108,6 +110,11 @@ function OutreachCockpit() {
     { value: "deliverability", icon: ShieldCheck, label: "Deliverability" },
   ];
   const tab = tabs.find((entry) => entry.value === params.get("tab"))?.value ?? "oggi";
+  // Da telefono le ultime schede stanno fuori dallo schermo: quella aperta si porta in vista.
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    barra.current?.querySelector('[role="tab"][data-state="active"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [tab]);
   const setTab = (value: string) => {
     if (value === tab) return;
     const next = new URLSearchParams(params);
@@ -120,26 +127,26 @@ function OutreachCockpit() {
 
   return (
     <div className="min-h-full bg-muted/30">
-      <div className="space-y-6 p-4 sm:p-6">
+      <div className="space-y-4 p-4 sm:p-6">
         {/* Header pagina — hero brand (navy + arancione): titolo, una riga di
             spiegazione, azione a destra. Compatta: è una console di tutti i giorni. */}
         <BrandPageHeader
+          compact
           icon={Radar}
-          eyebrow="Cold Outreach"
           title="Outreach Engine"
-          subtitle="Contatti a freddo su email, SMS, WhatsApp e telefono: cosa parte oggi, chi risponde, cosa diventa trattativa."
+          subtitle={<span className="max-sm:hidden">Contatti a freddo: cosa parte oggi, chi risponde, cosa diventa trattativa.</span>}
           actions={<OutreachComposeDialog companyId={companyId} />}
         />
 
         <Tabs value={tab} onValueChange={setTab}>
           {/* Tab bar segmented/underline alla Instantly */}
-          <div className="-mx-1 overflow-x-auto px-1 pb-px">
+          <div ref={barra} className="-mx-1 overflow-x-auto px-1 pb-px">
             <TabsList className="inline-flex h-auto items-center gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
               {tabs.map((t) => (
                 <TabsTrigger
                   key={t.value}
                   value={t.value}
-                  className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:shadow-orange-500/30"
+                  className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-amber-500 data-[state=active]:!text-white data-[state=active]:shadow-md data-[state=active]:shadow-orange-500/30"
                 >
                   <t.icon className="h-4 w-4" />
                   {t.label}
@@ -149,8 +156,9 @@ function OutreachCockpit() {
             </TabsList>
           </div>
 
-          <TabsContent value="oggi" className="mt-5 space-y-6">
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
+          <TabsContent value="oggi" className="mt-4 space-y-4">
+            <OutreachInviiFermi companyId={companyId} />
+            <div className="grid items-start gap-4 min-[1800px]:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
               <OutreachTodayTasks companyId={companyId} />
               <OutreachQueueStatus companyId={companyId} />
             </div>
@@ -158,7 +166,7 @@ function OutreachCockpit() {
             <OutreachLaunchReadiness companyId={companyId} />
 
             <Reveal className="space-y-3">
-              <SectionLabel>Motore &amp; performance</SectionLabel>
+              <SectionLabel>Motore</SectionLabel>
               <OutreachPilotPulse companyId={companyId} />
               {/* Il funnel completo (aperture/clic/risposte + trend) vive nella
                   tab Statistiche: qui basta il polso del motore (coda + pilota). */}
@@ -225,13 +233,13 @@ function OutreachCockpit() {
           {/* Layout denso stile Instantly: liste protagoniste a sinistra,
               operatività (chiamate da fare, import, scorciatoie) a destra.
               Sotto xl le sezioni tornano impilate nello stesso ordine. */}
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <Reveal className="space-y-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <Reveal className="min-w-0 space-y-3">
               <SectionLabel>Le tue liste — arruola in una sequenza</SectionLabel>
               <OutreachLists companyId={companyId} />
             </Reveal>
 
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               {!chiamata && <Reveal className="space-y-3" delay={0.03}>
                 <SectionLabel>Chiamate da fare</SectionLabel>
                 <OutreachCallTasks companyId={companyId} />
@@ -257,7 +265,7 @@ function OutreachCockpit() {
         {/* ── SEQUENZE ── */}
         <TabsContent value="sequenze" className="mt-4 space-y-4">
           <OutreachSequences companyId={companyId} />
-          <Shortcut to="/admin/marketing/automazioni" icon={Workflow} label="Builder automazioni (esistente)" desc="Flussi event-based, complementari alle sequenze cold" />
+          <Shortcut to="/admin/marketing/automazioni" icon={Workflow} label="Automazioni" desc="Flussi che partono da un evento, accanto alle sequenze" />
         </TabsContent>
 
         {/* ── PIPELINE ──
@@ -311,7 +319,8 @@ function OutreachCockpit() {
           <Reveal className="space-y-3" delay={0.12}>
             <SectionLabel>Blocklist — chi non va contattato</SectionLabel>
             <SuppressionAddCard companyId={companyId} />
-            <EmailSuppressionsTable />
+            <EmailSuppressionsTable aziendaOutreach={companyId} />
+            <OutreachDitteEscluse companyId={companyId} />
           </Reveal>
         </TabsContent>
         </Tabs>

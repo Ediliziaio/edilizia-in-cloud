@@ -1,3 +1,5 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import {TaskContext,TaskHistory} from "./TaskDocuments";
 import { useState, useMemo } from "react";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -467,12 +469,13 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
         updates.status !== "in_attesa"
       )
         throw new Error("Completa prima la dipendenza indicata.");
-      const { data, error } = await supabase
+      let write = supabase
         .from("tasks")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("id", task.id)
-        .eq("company_id", companyId)
-        .select("id");
+        .eq("company_id", companyId);
+      if (task.updated_at) write = write.eq("updated_at", task.updated_at);
+      const { data, error } = await write.select("id");
       if (error) throw error;
       if (!data?.length)
         throw new Error(
@@ -553,9 +556,10 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
   };
 
   // Build correlations list from FK fields
+  const crmBase = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/marketing" : "/azienda/marketing";
   const correlations = task
     ? [
-        task.order_id && {
+        task.order_id && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && {
           icon: Briefcase,
           label:
             task.order?.order_code ||
@@ -569,14 +573,14 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
           icon: Users,
           label: `${task.contact.first_name} ${task.contact.last_name}`,
           tipo: "Contatto",
-          to: linkContatto("/azienda/marketing", task.contact_id),
+          to: linkContatto(crmBase, task.contact_id),
           fkField: "contact_id",
         },
         task.opportunity && {
           icon: TrendingUp,
           label: task.opportunity.name,
           tipo: "Opportunità",
-          to: linkOpportunita("/azienda/marketing", task.opportunity_id),
+          to: linkOpportunita(crmBase, task.opportunity_id),
           fkField: "opportunity_id",
         },
         task.stock_item && {
@@ -905,11 +909,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
             }
           >
             <div className="space-y-2">
-              {correlations.length === 0 && (
-                <p className="text-xs text-muted-foreground/70 italic">
-                  {tr("Nessuna correlazione")}
-                </p>
-              )}
+              <TaskContext company={companyId} taskId={task.id}/><TaskHistory company={companyId} id={task.id}/>
               {correlations.map((c: any, i: number) => {
                 const Icon = c.icon;
                 return (

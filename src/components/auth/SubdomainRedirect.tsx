@@ -43,6 +43,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { LoadingTimeoutFallback } from "./LoadingTimeoutFallback";
 import { useSubdomainRoute } from "@/hooks/useSubdomainRoute";
 import { useAuth } from "@/contexts/AuthContext";
 import { RoleBasedRedirect } from "@/components/auth/RoleBasedRedirect";
@@ -61,6 +62,18 @@ const Home = lazyWithRetry(() => import("@/pages/Home"));
  * eliminando ogni flash di Home/landing durante il bootstrap auth.
  */
 function FullScreenSpinner({ label }: { label?: string }) {
+  const [lento, setLento] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLento(true), 15_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (lento) return (
+    <LoadingTimeoutFallback
+      title="Accesso ancora in verifica"
+      description="Controlla la connessione. Puoi aspettare o riprovare senza cancellare la sessione."
+      homePath="/login"
+    />
+  );
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-background"

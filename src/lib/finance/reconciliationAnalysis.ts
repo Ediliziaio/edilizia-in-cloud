@@ -343,8 +343,15 @@ export function detectReconAnomalies(transactions: any[], invoices: any[]): Reco
 
 /** La ricerca vale anche per importo: «1.234,50», «1234.50» o «1234,5 €». */
 export function coincideImporto(ricerca: string, importo: number): boolean {
-  const n = leggiImporto(ricerca);
-  return n !== null && Math.abs(n - importo) < 0.005;
+  const q = ricerca.replace(/[€\s]/g, "");
+  if (!q || q.length > 32) return false;
+  const valore = q.replace(/^[+−-]/, "");
+  const n = /^\d{1,3}(?:\.\d{3})+$/.test(valore)
+    ? Number(valore.replace(/\./g, ""))
+    : leggiImporto(valore);
+  const assoluto = Math.abs(importo);
+  return n !== null && (Math.abs(n - assoluto) < 0.005 ||
+    (/^\d{3,}$/.test(q) && Math.abs(n / 100 - assoluto) < 0.005));
 }
 
 /** «1.234,50», «1234.5», «1234,5 €» → 1234.5; null se non è un importo. */

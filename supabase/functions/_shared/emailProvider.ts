@@ -247,7 +247,10 @@ export async function sendViaProvider(
           subject: req.subject,
           bodyHtml: req.html,
           bodyText: req.text ?? null,
-          headers: req.headers,
+          headers: req.replyTo ? { ...req.headers, "Reply-To": req.replyTo } : req.headers,
+          attachments: req.attachments?.map(a => ({
+            filename: a.filename, mimeType: a.type || "application/octet-stream", contentBase64: a.content,
+          })),
         });
         return { ok: true, status: 200, body: { messageId }, providerMessageId: messageId, providerUsed: "smtp" };
       } catch (e) {
@@ -498,7 +501,9 @@ export async function sendViaProviderWithFailover(
       const withProvider = { ...result, providerUsed: candidate.provider };
       attempts.push({ provider: candidate.provider, status: result.status, ok: result.ok });
       lastResult = withProvider;
-      if (result.ok || !shouldFailover(result.status)) {
+      // Il server SMTP potrebbe aver già accettato il messaggio.
+      if ((result.body as { error?: string } | null)?.error === "smtp_acceptance_unknown" ||
+          result.ok || !shouldFailover(result.status)) {
         return attempts.length > 1
           ? { ...withProvider, body: { result: withProvider.body, failover_attempts: attempts } }
           : withProvider;

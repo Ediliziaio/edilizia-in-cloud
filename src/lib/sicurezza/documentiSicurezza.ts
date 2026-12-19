@@ -1,5 +1,6 @@
 import type { EvidenzaFascicolo } from "./fascicolo";
 import type { StatoAvvioPsc, RuoloDittaSicurezza } from "@/hooks/useAvvioSicurezza";
+import type { StatoPosCommessa } from "./posIter";
 /** Promemoria documentali: la raccolta dei file non dimostra l’applicabilità
  * di un obbligo né l’idoneità complessiva dell’impresa. Le scelte del caso
  * concreto vengono registrate nel fascicolo, con soggetto e riferimenti. */
@@ -90,6 +91,23 @@ export interface DatiControllo {
   ponteggiMontati: boolean;
 }
 
+type PosControllo = DatiControllo["pos"][number];
+
+/** La riga del POS per la lista di controllo, presa dallo stato unico (`statoPosCommessa`): niente regole proprie. */
+export function vocePosDaStato(status: string | null, stato: Pick<StatoPosCommessa, "esitoNegativo" | "prossimoPasso">): PosControllo {
+  return { status, verificaNegativa: stato.esitoNegativo, prossimoPasso: stato.prossimoPasso };
+}
+
+/**
+ * Il POS che decide la voce della commessa. Prima era solo l'ultimo creato: un esito negativo su un POS più
+ * vecchio ma ancora in uso non si vedeva. Ora un esito negativo su un POS non archiviato vince sempre; altrimenti
+ * resta il più recente non archiviato (l'elenco arriva dal più recente).
+ */
+export function posDiRiferimento(pos: PosControllo[]): PosControllo | undefined {
+  const inUso = pos.filter((p) => p.status !== "archiviato");
+  return inUso.find((p) => p.verificaNegativa) ?? inUso[0] ?? pos[0];
+}
+
 const GIORNI_PREAVVISO = 30;
 
 function giorniTra(da: string, a: string): number {
@@ -138,7 +156,7 @@ export function listaControlloCommessa(d: DatiControllo): VoceControllo[] {
   const voci: VoceControllo[] = [];
   const docsCantiere=d.documenti.filter(x=>!!x.order_id&&(!d.orderId||x.order_id===d.orderId)&&!x.subappaltatore_id);
 
-  const posCorrente = d.pos[0];
+  const posCorrente = posDiRiferimento(d.pos);
   const dettaglioPos = posCorrente?.verificaNegativa
     ? "Verifica negativa. Prepara una revisione."
     : posCorrente?.prossimoPasso === null

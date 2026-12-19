@@ -8,7 +8,7 @@
  *
  * Riusa il pattern jsPDF di `pacchetto-custom/exportOfferPdf.ts` (stesso oggetto
  * BRAND navy `#1E3A5F` + accento orange `#F97316`, footer legale con
- * Domus Group S.r.l. SOLO nel footer). Nelle pagine il brand è EdiliziaInCloud.
+ * i dati del titolare SOLO nel footer). Nelle pagine il brand è EdiliziaInCloud.
  *
  * Struttura:
  *  1. Copertina — wordmark, "Proposta di valore", preparata per {cliente}, data
@@ -18,7 +18,7 @@
  *  5. Il confronto — due barre disegnate (inazione vs canone) + hero guadagno + ROI/payback
  *  6. Le funzioni incluse — moduli EdiliziaInCloud su 2 colonne
  *  7. L'investimento + CTA — canone, payback, call to action
- *  8. Footer legale su ogni pagina (Domus Group S.r.l. solo qui)
+ *  8. Footer legale su ogni pagina (dati del titolare solo qui)
  *
  * Uso:  generateRoiPdf(inputs, results, clientName)                  → scarica il file
  *       generateRoiPdf(inputs, results, clientName, { mode: "datauristring" })
@@ -37,9 +37,9 @@ import { ROI_LOGO_PNG, ROI_LOGO_W, ROI_LOGO_H } from "@/lib/roiLogo";
 const BRAND = {
   name: "EdiliziaInCloud",
   tagline: "Il gestionale per imprese edili italiane",
-  legalName: "Domus Group S.r.l.",
-  taxId: "P.IVA 13132010961",
-  address: "Via Aurelio Saffi 29 — 20123 Milano",
+  legalName: "Andriciuc Florin Ovidiu",
+  taxId: "P.IVA 02010390439",
+  address: "Via 1° Maggio 7F — 20097 San Donato Milanese (MI)",
   email: "info@ediliziaincloud.com",
   phone: "+39 350 178 0908",
   // Palette (RGB) — coerente con exportOfferPdf.
@@ -182,7 +182,7 @@ class PdfDoc {
     doc.text(`per ${this.cliente}`, A4.w - MARGIN, 11.5, { align: "right" });
   }
 
-  /** Footer legale su OGNI pagina (Domus Group solo qui) + numero pagina. */
+  /** Footer legale su OGNI pagina (dati del titolare solo qui) + numero pagina. */
   private footer(pageNo: number, pageCount: number) {
     const { doc } = this;
     this.draw(BRAND.hair);

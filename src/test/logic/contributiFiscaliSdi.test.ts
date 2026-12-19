@@ -34,7 +34,7 @@ it('forfettario ordinario: niente IVA o ritenuta; le integrazioni estere restano
 
 it('XML rivalsa coerente con riepilogo e ritenuta, anche con lo sconto globale',()=>{
  const righe=[r()];const t=calcolaTotaliDocumento(righe,{scontoGlobalePerc:10,rivalsaInps:true,rivalsaAliquota:4,ritenutaAcconto:true,ritenutaAliquota:20});
- const doc={...t,tipo:'parcella',numero:'1',data_emissione:'2026-11-13',cliente_snapshot:cliente,righe,sconto_globale_percentuale:10,rivalsa_inps:true,rivalsa_aliquota:4,ritenuta_acconto:true,ritenuta_aliquota:20,ritenuta_causale:'A'};
+ const doc={...t,tipo:'parcella',metodo_pagamento_codice:'MP05',numero:'1',data_emissione:'2026-11-13',cliente_snapshot:cliente,righe,sconto_globale_percentuale:10,rivalsa_inps:true,rivalsa_aliquota:4,ritenuta_acconto:true,ritenuta_aliquota:20,ritenuta_causale:'A'};
  const xml=generateXML(doc,azienda);const d=new DOMParser().parseFromString(xml,'application/xml');
  expect(t.rivalsa_importo).toBe(36);expect(t.riepilogo_iva[0].imponibile).toBe(936);expect(t.ritenuta_importo).toBe(187.2);
  expect(d.getElementsByTagName('DatiCassaPrevidenziale')[0].getElementsByTagName('Ritenuta')[0].textContent).toBe('SI');

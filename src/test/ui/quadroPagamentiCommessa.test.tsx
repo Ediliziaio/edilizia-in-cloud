@@ -24,7 +24,17 @@ const quadro: QuadroPagamenti = {
 };
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: mockRpc },
+  supabase: {
+    rpc: mockRpc,
+    // Le date delle fatture dei costi: qui nessuna, la colonna resta vuota.
+    from: (table: string) => ({ select: () => ({ in: async () => ({ data: table === "company_costs" ? [
+      { id: "c1", order_id: "o1", amount: 90 },
+      { id: "c2", amount: 200, allocations: [{ order_id: "o1", pct: 25 }, { order_id: "o2", pct: 75 }] },
+    ] : [], error: null as unknown }) }) }),
+  },
+}));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/components/orders/ExpensePaymentDialog", () => ({ ExpensePaymentDialog: ({ costId }: { costId: string }) => <div>dialogo costo {costId}</div> }));
 vi.mock("@/components/orders/PurchasePaymentsDialog", () => ({ PurchasePaymentsDialog: ({ orderId }: { orderId: string }) => <div>dialogo ordine {orderId}</div> }));
@@ -71,6 +81,30 @@ describe("Incassi e pagamenti della commessa", () => {
     const daPagare = screen.getAllByText("Da pagare").find((e) => e.tagName === "P")!.parentElement!;
     expect(daPagare).toHaveTextContent(/7\.812,72/);
     expect(daPagare).toHaveTextContent(/ordinati senza fattura/);
+  });
+
+  it("cerca per fattura e fornitore, separando il costo della commessa dal pagamento", async () => {
+    const voce = { ...quadro.uscite[2], controparte: "Klasse SRL", fatture: "5034", origine_id: "c1",
+      importo: 109.80, pagato: 0, residuo: 109.80, stato: "da_pagare" };
+    mockRpc.mockResolvedValueOnce({ data: { ...quadro, uscite: [
+      voce, { ...voce, chiave: "costo:c2", origine_id: "c2", fatture: "5035", ripartito: true, quota_pct: 25, importo: 61, residuo: 61 },
+    ] }, error: null });
+    mostraUscite();
+    const campo = await screen.findByRole("searchbox");
+    expect(await screen.findByText(/Costo netto · 50,00/)).toBeInTheDocument();
+    fireEvent.change(campo, { target: { value: "klasse 5034" } });
+    expect(screen.getByText(/Costo netto · 90,00/)).toBeInTheDocument();
+    expect(screen.queryByText(/5035/)).toBeNull();
+    expect(within(screen.getByRole("table")).getAllByText(/109,80/)).toHaveLength(2);
+  });
+
+  it("mantiene la ricerca passando dalle aperte a tutte le fatture", async () => {
+    mostraUscite();
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "N008" } });
+    expect(screen.getByText("Nessun risultato")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button"));
+    expect(screen.getByText(/FOR-DEMO-2026-N008/)).toBeInTheDocument();
+    expect(screen.queryByText(/Tassa comunale/)).toBeNull();
   });
 
   it("elenca le uscite aperte con documento, scadenza e azione; il pagato si vede solo con «Tutti»", async () => {

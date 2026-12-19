@@ -16,10 +16,17 @@ export interface KeyCtx {
   /** Token OAuth dell'utente (solo collegamenti OAuth): per le funzioni che
    *  devono applicare le sue regole sulle righe. Mai registrato né restituito. */
   tokenUtente?: string;
+  /** Azienda su cui sta lavorando questa chiamata (la mette resolveCompany). Serve al
+   *  super admin che lavora su un'azienda non sua: vedi clienteUtente. */
+  aziendaScheda?: string;
   /** request_id della chiamata in corso: chiave contro i doppioni per gli invii verso l'esterno. */
   requestId?: string;
   /** Chi ha collegato e cosa può fare nell'app (caricato a ogni richiesta). */
   attore?: Attore;
+  /** Solo collegamenti OAuth: "consulente" | "proponi" | "operativo". Le chiavi
+   *  API hanno scope assegnati a mano da un amministratore, senza livello —
+   *  non accodano mai (vedi coda in index.ts). */
+  livello?: string;
   name: string;
   scopes: string[];
   rate_limit_per_minute: number;
@@ -60,11 +67,16 @@ const SCOPE_AZIONI = [
 const SCOPE_SENSIBILI = ["actions:sensitive", "email:send"];
 
 // Ambito piattaforma (area superadmin): in più platform:read, e platform:write
-// col livello operativo. Rispecchiato in mcp_reserve_tool_call (database).
+// coi livelli che scrivono. Rispecchiato in mcp_reserve_tool_call (database).
+//
+// "proponi" ottiene GLI STESSI scope di "operativo": lo strumento di scrittura
+// resta visibile e autorizzato (altrimenti il connettore non lo vedrebbe
+// nemmeno), ma non viene eseguito — l'intercettazione che lo accoda invece di
+// chiamare tool.handler avviene in index.ts, PRIMA di arrivare qui.
 export function scopesPerLivello(livello: string, invii: boolean, ambito: string = "azienda"): string[] {
   const piattaforma = ambito === "piattaforma";
   const lettura = piattaforma ? [...SCOPE_LETTURA, "platform:read"] : [...SCOPE_LETTURA];
-  if (livello !== "operativo") return lettura;
+  if (livello !== "operativo" && livello !== "proponi") return lettura;
   const azioni = piattaforma ? [...SCOPE_AZIONI, "platform:write"] : [...SCOPE_AZIONI];
   return invii ? [...lettura, ...azioni, ...SCOPE_SENSIBILI] : [...lettura, ...azioni];
 }
@@ -83,6 +95,17 @@ export interface ToolDef {
   inputSchema: Record<string, unknown>;
   handler: (admin: SupabaseClient, ctx: KeyCtx, args: Record<string, unknown>) => Promise<unknown>;
 }
+
+/**
+ * Convenzione per un futuro strumento "massivo" (scrive su più righe/destinatari
+ * indipendenti in una sola chiamata, non le righe di UN documento come
+ * crea_bozza_fattura): deve accettare un parametro booleano `dry_run` nel suo
+ * inputSchema e, se true, calcolare e restituire cosa farebbe (quante righe,
+ * quali destinatari) SENZA scrivere né inviare nulla — nessuna riga nuova,
+ * nessuna chiamata a sendEmailUnified o equivalente. 11/12/2026: nessuno
+ * strumento registrato oggi è "massivo" in questo senso (righe/voci di un solo
+ * documento non contano); questa è la regola per quando ne arriverà uno.
+ */
 
 /** Errore "di dominio" da mostrare all'AI (non un bug del server). */
 export class ToolError extends Error {}
@@ -131,6 +154,40 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 /** Risolve l'azienda su cui operare: chiave scoped → la sua; piattaforma → arg. */
 export async function resolveCompany(
+  admin: SupabaseClient,
+  ctx: KeyCtx,
+  args: Record<string, unknown>,
+): Promise<{ id: string; name: string }> {
+  const azienda = await aziendaRichiesta(admin, ctx, args);
+  ctx.aziendaScheda = azienda.id;
+  return azienda;
+}
+
+/** Errori del database e delle funzioni interne, in parole che l'assistente può riferire
+ *  all'utente. Prima arrivavano così com'erano: inglese, nomi di funzioni, codici. */
+export function erroreLeggibile(testo: string): string {
+  const t = testo.trim();
+  const noti: [RegExp, string][] = [
+    [/authenticated resource-aware reader required|privileged operation requires a resource-aware adapter/i,
+      "Operazione non riuscita per una regola di accesso del gestionale: non è stato salvato niente. Segnalalo all'assistenza."],
+    [/quote not found or access denied/i, "Preventivo non trovato, oppure non hai il permesso di modificarlo."],
+    [/^quote permission denied$/i, "Non hai il permesso di lavorare sui preventivi."],
+    [/company access denied|^accesso negato$/i, "Non hai accesso a questa azienda o a questo dato."],
+    [/actor unavailable/i, "Utente del collegamento non riconosciuto: ricollega l'assistente dalle Impostazioni."],
+    [/permission denied for|new row violates row-level security|violates row-level security/i,
+      "Non hai il permesso per questa operazione: non è stato salvato niente."],
+    [/duplicate key value/i, "Esiste già un elemento uguale: non è stato creato un doppione."],
+    [/violates foreign key constraint/i, "Uno degli elementi indicati non esiste più o non appartiene a questa azienda."],
+    [/violates check constraint|violates not-null constraint|invalid input (syntax|value)/i,
+      "Uno dei valori indicati non è ammesso: controlla i dati e riprova."],
+    [/statement timeout|canceling statement/i, "Il gestionale ha impiegato troppo: riprova tra poco."],
+    [/^errore \d+ da [a-z0-9-]+$/i, "Il gestionale non ha completato l'operazione: riprova tra poco."],
+  ];
+  for (const [forma, messaggio] of noti) if (forma.test(t)) return messaggio;
+  return t;
+}
+
+async function aziendaRichiesta(
   admin: SupabaseClient,
   ctx: KeyCtx,
   args: Record<string, unknown>,

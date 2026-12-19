@@ -80,8 +80,8 @@ describe("useProdottiListino", () => {
     expect(ha(q.filtri, "eq", "mostra_preventivo", true)).toBe(true);
     expect(ha(q.filtri, "is", "deleted_at", null)).toBe(true);
     expect(ha(q.filtri, "in", "modalita_prezzo_base", ["pz", "mq"])).toBe(true);
-    expect(ha(q.filtri, "eq", "vertical", "bagno")).toBe(true);
-    expect(ha(q.filtri, "limit", 40)).toBe(true);
+    expect(q.colonne).toContain("verticali_abilitati");
+    expect(ha(q.filtri, "range", 0, 199)).toBe(true);
     expect(q.colonne).toContain("immagine_url");
     expect(q.colonne).toContain("descrizione");
     expect(result.current.data?.map((p) => p.nome)).toEqual(["Box doccia", "Piatto doccia"]);
@@ -89,15 +89,10 @@ describe("useProdottiListino", () => {
 
   it("scrivendo un nome: cerca per nome e per codice, e propone anche le altre aree (senza serramenti e fotovoltaico)", async () => {
     risposte.propri = [famiglia("a", "Piatto doccia")];
-    risposte.altri = [famiglia("r", "Radiatore scaldasalviette", { vertical: "termoidraulico" })];
+    risposte.propri.unshift(famiglia("r", "Radiatore scaldasalviette", {vertical:"termoidraulico"}), famiglia("fv","Modulo",{vertical:"fotovoltaico"}),famiglia("s","Infisso",{vertical:"serramentista"}));
     const { result } = monta("doccia");
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(chiamate).toHaveLength(2);
-    const [propri, altri] = chiamate;
-    for (const q of [propri, altri]) expect(ha(q.filtri, "or", "nome.ilike.%doccia%,codice.ilike.%doccia%")).toBe(true);
-    expect(ha(altri.filtri, "neq", "vertical", "bagno")).toBe(true);
-    expect(ha(altri.filtri, "not", "vertical", "in", "(serramenti,serramentista,fotovoltaico)")).toBe(true);
-    expect(ha(altri.filtri, "limit", 15)).toBe(true);
+    expect(ha(chiamate[0].filtri, "or", "nome.ilike.%doccia%,codice.ilike.%doccia%")).toBe(true);
     // Prima i prodotti dell'area del preventivo, poi quelli delle altre.
     expect(result.current.data?.map((p) => p.nome)).toEqual(["Piatto doccia", "Radiatore scaldasalviette"]);
   });
@@ -146,4 +141,16 @@ describe("useProdottiListino", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe("permission denied");
   });
+});
+
+it("rispetta aree multiple, linea ereditata e disattivazione anche in ricerca",async()=>{
+ const tipo={attivo:true,verticali_abilitati:["bagni","termoidraulico"]};
+ risposte.propri=[
+ {...famiglia("a","Modulo"),vertical:"termoidraulico",macrocategoria_id:"m",tipo},
+ {...famiglia("b","Modulo 2"),vertical:"elettrico",linea:{tipo}},
+ {...famiglia("c","Escluso"),macrocategoria_id:"n",tipo:{...tipo,verticali_abilitati:["tetti"]}},
+ {...famiglia("d","Inattivo"),macrocategoria_id:"m",tipo:{...tipo,attivo:false}}];
+ const {result}=monta("modulo");
+ await waitFor(()=>expect(result.current.isSuccess).toBe(true));
+ expect(result.current.data?.map(x=>x.id)).toEqual(["a","b"]);
 });

@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -69,6 +70,8 @@ import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esige
 import { ESIGENZE_DI_SERIE } from "@/lib/preventivatore/esigenzeDiSerie";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, leggiCollegamentoBagno, mqRivestimento, riempiBagnoVuoto } from "@/lib/bagni/catenaSopralluogo";
+import { collegamentoDelProgetto, salvaCollegamentoBagno, useRilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
 
 const STEP_ICONS: Record<BgnWizardStepKey, React.FC<React.SVGProps<SVGSVGElement>>> = {
   cliente: User,
@@ -141,6 +144,7 @@ export default function BagniWizard() {
   const [statoComputo, setStatoComputo] = useState<StatoSalvataggio | null>(null);
 
   const { data: detail, isLoading, isError, refetch } = useBagniProgetto(id);
+  const statoMeta = useStatoPreventivoModulo("bagni", detail?.progetto, BGN_STATI_LABEL[(detail?.progetto.stato as BgnProgetto["stato"]) ?? "bozza"]);
   const upsertMut = useUpsertProgetto();
   const savedModel = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: detail ? leggiModelloPreventivo("bagni", detail.progetto.modello_snapshot, detail.progetto.company_id) : null, error: null }; }
@@ -208,6 +212,53 @@ export default function BagniWizard() {
       });
     }
   }, [isNew, urlContactId, urlOpportunityId]);
+
+  // «Crea preventivo bagno» dal sopralluogo: ?sopralluogo=…&area=…&pianta=… Il preventivo nasce coi dati del locale
+  // già scritti e resta collegato al sopralluogo e alla pianta (lib/bagni/collegamentoBagno).
+  const collegamentoUrl = useMemo(() => (isNew ? leggiCollegamentoBagno(searchParams) : null), [isNew, searchParams]);
+  const collegamento = useMemo(
+    () => (isNew ? collegamentoUrl : collegamentoDelProgetto(detail?.progetto as unknown as ({ id: string } & Record<string, unknown>) | undefined)),
+    [isNew, collegamentoUrl, detail?.progetto],
+  );
+  const rilievo = useRilievoDelBagno(collegamento);
+  const didPrefillDalRilievoRef = useRef(false);
+  useEffect(() => {
+    if (!isNew || didPrefillDalRilievoRef.current || !rilievo.data) return;
+    didPrefillDalRilievoRef.current = true;
+    const dati = rilievo.data.dati;
+    // Solo i campi ancora vuoti: quello che si è già scritto nel frattempo non si tocca.
+    setForm((prev) => riempiBagnoVuoto(prev, dati));
+    setDirty(true);
+    if (dati.cliente_id && !urlContactId) {
+      void leggiClienteDelContatto(dati.cliente_id).then((cliente) => {
+        if (cliente) setForm((prev) => riempiClienteVuoto(prev, cliente));
+      });
+    }
+  }, [isNew, rilievo.data, urlContactId]);
+  // Collegamento rimasto nel browser (colonne non ancora nel database): si riprova a salvarlo, una volta per apertura.
+  const didRisalvaCollegamentoRef = useRef(false);
+  useEffect(() => {
+    const progetto = detail?.progetto as unknown as ({ id: string; company_id: string } & Record<string, unknown>) | undefined;
+    if (isNew || !progetto || !collegamento || didRisalvaCollegamentoRef.current) return;
+    didRisalvaCollegamentoRef.current = true;
+    if (!leggiCollegamentoBagno(progetto)) void salvaCollegamentoBagno(progetto.id, progetto.company_id, collegamento);
+  }, [isNew, detail?.progetto, collegamento]);
+  // Pavimento e rivestimento come sono scritti nel passo «Dati del bagno» (quindi già corretti a mano, se serve);
+  // con la pianta il rivestimento è al netto di porte e finestre.
+  const localePerComputo = useMemo(() => {
+    const perimetro = form.perimetro_ml ?? 0, h = form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M;
+    const aperture = rilievo.data?.misure?.aperture;
+    return {
+      pavimentoMq: form.immobile_superficie_mq && form.immobile_superficie_mq > 0 ? form.immobile_superficie_mq : null,
+      rivestimentoMq: perimetro > 0 ? mqRivestimento(perimetro, h, aperture ?? []).nettoMq : null,
+      netto: !!aperture?.length,
+    };
+  }, [form.immobile_superficie_mq, form.perimetro_ml, form.altezza_rivestimento_m, rilievo.data]);
+  /** Dopo la creazione: il preventivo ricorda da quale sopralluogo e da quale pianta arriva. */
+  const collegaAlRilievo = async (creato: { id: string; company_id: string }) => {
+    const c = rilievo.data?.collegamento ?? collegamentoUrl;
+    if (c) await salvaCollegamentoBagno(creato.id, creato.company_id, c);
+  };
 
   // Link diretto a un passo (?step=pdf): appena il progetto è caricato, apre
   // quel passo. Vince sull'auto-advance qui sotto (che lo salterebbe).
@@ -364,6 +415,7 @@ export default function BagniWizard() {
       setCreating(true);
       try {
         const created = await upsertMut.mutateAsync(await createInput());
+        await collegaAlRilievo(created);
         navigate(`/azienda/bagni/${created.id}/modifica`, { replace: true });
       } catch (e) {
         toast.error(tr("Creazione progetto fallita"), {
@@ -445,7 +497,6 @@ export default function BagniWizard() {
 
   if (savedModel.error || (isNew && requestedModel && !model)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{tr("Intervento non disponibile")}</h1><p>{savedModel.error ?? tr("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=bagni")}>{tr("Scegli un intervento")}</Button></div>;
 
-  const statoMeta = BGN_STATI_LABEL[(detail?.progetto.stato as BgnProgetto["stato"]) ?? "bozza"];
   const ultimoPasso = currentStepIndex === BGN_WIZARD_STEPS.length - 1;
 
   // Lo step Computo dice come sta salvando (il suo autosave è suo): il piede lo riporta.
@@ -505,7 +556,8 @@ export default function BagniWizard() {
             <AlertDialogAction
               onClick={async () => {
                 try {
-                  await upsertMut.mutateAsync(isNew ? await createInput() : { ...form });
+                  const salvata = await upsertMut.mutateAsync(isNew ? await createInput() : { ...form });
+                  if (isNew) await collegaAlRilievo(salvata);
                   toast.success(tr("Bozza salvata — la ritrovi nella lista"));
                 } catch (e) {
                   toast.error(tr("Salvataggio bozza fallito"), { description: motivoSalvataggioNonRiuscito(e) });
@@ -583,7 +635,7 @@ export default function BagniWizard() {
               libreria={leggiEsigenze(templatePdf?.esigenze)}
               dellaCasa={ESIGENZE_DI_SERIE.bagni}
             />
-            <StepImmobile form={form} onChange={onChange} model={model} />
+            <StepImmobile form={form} onChange={onChange} model={model} rilievo={rilievo.data} />
           </>
         )}
         {currentStep === "computo" && id && detail && (
@@ -599,10 +651,12 @@ export default function BagniWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "bagni", title: model?.title ?? "Bagni", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
+            locale={localePerComputo}
           />
         )}
         {currentStep === "media" && id && detail && (
-          <StepMedia progettoId={id} media={detail.media} />
+          <StepMedia progettoId={id} media={detail.media} rilievo={rilievo.data} />
         )}
         {currentStep === "economia" && detail && (
           <StepEconomia

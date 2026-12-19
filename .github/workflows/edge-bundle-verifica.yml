@@ -7,7 +7,7 @@ permissions:
 jobs:
   bundle:
     name: Real ESZIP / shard ${{ matrix.shard }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -32,7 +32,7 @@ jobs:
           retention-days: 7
   baseline:
     name: Original archives / five source-dependent functions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

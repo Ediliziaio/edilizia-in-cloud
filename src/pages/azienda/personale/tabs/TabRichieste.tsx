@@ -375,7 +375,7 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
   const [motivo, setMotivo] = useState("");
   const activeProfili = useMemo(() => profili.filter((p) => p.attivo), [profili]);
   const selectedProfilo = useMemo(() => profili.find((p) => p.id === profiloId), [profili, profiloId]);
-  const needsCalendar = ["ferie", "permesso", "rol"].includes(tipo);
+  const needsCalendar = tipo === "rol";
   let calendarWarning: string | null = null;
   let durataGiorni = 0;
   if (dataInizio && dataFine && dataFine >= dataInizio) {
@@ -391,19 +391,10 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
 
   const saldoHint = useMemo(() => {
     if (!selectedProfilo || durataGiorni <= 0) return null;
-    if (tipo === "ferie") {
-      return {
-        label: t("Ferie"),
-        available: t("{n} gg disponibili", { n: Number(selectedProfilo.ferie_residue ?? 0) }),
-        requested: t("{n} gg richiesti", { n: durataGiorni }),
-      };
-    }
-    if (tipo === "permesso") {
-      return {
-        label: t("Permessi"),
-        available: t("{n}h disponibili", { n: Number(selectedProfilo.permessi_residui_ore ?? 0) }),
-        requested: t("{n}h richieste", { n: oreStimate || 0 }),
-      };
+    if (tipo === "ferie" || tipo === "permesso") {
+      return { label: t(tipo === "ferie" ? "Ferie" : "Permessi retribuiti"),
+        available: t("Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili."),
+        requested: ore.trim() ? t("{n}h richieste", { n: Number(ore) }) : t("Giornate lavorative del periodo selezionato") };
     }
     if (tipo === "rol") {
       return {
@@ -413,7 +404,7 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
       };
     }
     return null;
-  }, [durataGiorni, oreStimate, selectedProfilo, tipo, t]);
+  }, [durataGiorni, oreStimate, ore, selectedProfilo, tipo, t]);
 
   const handleSubmit = () => {
     if (!profiloId || !dataInizio || !dataFine) {
@@ -484,8 +475,8 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
               <Input type="date" value={dataFine} onChange={(e) => setDataFine(e.target.value)} />
             </div>
           </div>
-          {/* Mobile no: le ore si calcolano dai giorni e dall'orario del profilo. */}
-          <div className="max-sm:hidden">
+          {/* Le richieste parziali devono essere possibili anche da telefono. */}
+          <div>
             <Label>{t("Ore richieste (opzionale)")}</Label>
             <Input type="number" min={0} step={0.5} value={ore} onChange={(e) => setOre(e.target.value)} placeholder={t("Es. 4")} />
           </div>
@@ -495,7 +486,7 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-medium">{saldoHint.label}: {saldoHint.requested}</p>
-                  <p className="text-amber-800">{saldoHint.available}<span className="max-sm:hidden">{t(". Il sistema blocca richieste sopra saldo o sovrapposte.")}</span></p>
+                  <p className="text-amber-800">{saldoHint.available}<span className="max-sm:hidden">{tipo === "rol" ? t(". Il sistema blocca richieste sopra saldo o sovrapposte.") : ""}</span></p>
                 </div>
               </div>
             </div>

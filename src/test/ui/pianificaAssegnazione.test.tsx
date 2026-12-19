@@ -5,7 +5,7 @@ import { PianificaAssegnazione } from "@/components/orders/PianificaAssegnazione
 import type { Squadra } from "@/hooks/useOperai";
 
 vi.mock("@/hooks/useAssignmentHourlyCost", () => ({
-  useDipendentiDeiProfili: () => ({}),
+  useDipendentiDeiProfili: () => legami,
   useCostiOrariPrevisione: () => ({ allowed: true, data: new Map([["mario", 25]]), isPending: false }),
 }));
 afterEach(cleanup);
@@ -76,4 +76,97 @@ it("porta la proposta dalla mappa al salvataggio esistente dopo la conferma", as
   fireEvent.click(screen.getByRole("button", { name: "Salva assegnazione" }));
   await waitFor(() => expect(assegna).toHaveBeenCalledOnce());
   expect(onPassaggi).toHaveBeenCalledWith(expect.objectContaining({ persone: ["mario"], periodo: null }));
+});
+
+const legami = { isLoading: false, isError: false, data: new Map<string, string>() };
+afterEach(() => {
+  legami.isLoading = false;
+  legami.isError = false;
+  legami.data.clear();
+});
+
+it("attende il profilo e non aggiunge una seconda volta un operaio compreso in squadra", async () => {
+  const onPassaggi = vi.fn(() => [{ nome: "squadra", esegui: async (): Promise<void> => undefined }]);
+  const squadra: Squadra = { id: "sq", nome: "Posatori", colore: null, responsabile: null, commesse: [],
+    componenti: [{ id: "profilo", nome: "Mario", cognome: "Rossi", colore_avatar: null, mansione: null, ha_accesso_app: true }] };
+  const form = <PianificaAssegnazione ambiti={[{ id: "f", nome: "Posa", faseId: "f" }]}
+    persone={[{ id: "mario", label: "Mario Rossi" }]} squadre={[squadra]} calendario={{ lavorativo: () => true, sabato: false }}
+    puoPersone puoSquadre puoVoci puoDate onPassaggi={onPassaggi} onOccupato={vi.fn()} />;
+  legami.isLoading = true;
+  const ui = render(form);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Mario Rossi" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Posatori/ }));
+  const salva = screen.getByRole("button", { name: "Salva assegnazione" });
+  expect(salva).toBeDisabled();
+  legami.isLoading = false;
+  legami.isError = true;
+  ui.rerender(<PianificaAssegnazione {...form.props} />);
+  expect(salva).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent("componenti");
+  legami.isError = false;
+  legami.data.set("profilo", "mario");
+  ui.rerender(<PianificaAssegnazione {...form.props} />);
+  fireEvent.click(salva);
+  await waitFor(() => expect(onPassaggi).toHaveBeenCalledWith(expect.objectContaining({ persone: [], squadre: ["sq"] })));
+});
+
+it("non ignora una data inserita a metà", () => {
+  render(<PianificaAssegnazione ambiti={[{ id: "f", nome: "Posa", faseId: "f" }]}
+    persone={[{ id: "m", label: "Mario" }]} squadre={[]} calendario={{ lavorativo: () => true, sabato: false }}
+    puoPersone puoSquadre puoVoci puoDate onPassaggi={vi.fn()} onOccupato={vi.fn()} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Mario" }));
+  fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-12-17" } });
+  expect(screen.getByRole("button", { name: "Salva assegnazione" })).toBeDisabled();
+  expect(screen.getByText(/Completa la data/)).toBeVisible();
+});
+
+it("anticipa le assegnazioni parziali e le date sovrascritte prima della conferma", () => {
+  const salva = vi.fn();
+  render(<PianificaAssegnazione ambiti={[{ id: "a", nome: "Posa", faseId: "a", dal: "2026-12-01" }, { id: "b", nome: "Scavi", faseId: "b" }]}
+    persone={[{ id: "mario", label: "Mario" }]} squadre={[]} calendario={{ lavorativo: () => true, sabato: false }}
+    puoPersone puoSquadre puoVoci puoDate doveAssegnato={() => 1} onPassaggi={salva} onOccupato={vi.fn()} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Mario/ }));
+  const riepilogo = screen.getByRole("region", { name: "Riepilogo assegnazione" });
+  expect(riepilogo).toHaveTextContent("Nuovi incarichi 1 · Già presenti 1");
+  fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-12-17" } });
+  fireEvent.change(screen.getByLabelText("Al"), { target: { value: "2026-12-18" } });
+  expect(riepilogo).not.toHaveTextContent("Date esistenti");
+  fireEvent.click(screen.getByRole("checkbox", { name: /Applica il periodo/ }));
+  expect(riepilogo).toHaveTextContent("Periodi da aggiornare 2");
+  expect(riepilogo).toHaveTextContent("Date esistenti da sostituire (1)");
+  expect(salva).not.toHaveBeenCalled();
+});
+
+it("distingue il costo del nuovo incarico dalla stima totale e invia soltanto la quota mancante", async () => {
+  const passo = vi.fn().mockResolvedValue(true);
+  const salva = vi.fn(() => [{ nome: "assegnazione", esegui: passo }]);
+  render(<PianificaAssegnazione ambiti={[{ id: "a", nome: "Posa", faseId: "a" }, { id: "b", nome: "Scavi", faseId: "b" }]}
+    persone={[{ id: "mario", label: "Mario" }]} squadre={[]} calendario={{ lavorativo: () => true, sabato: false }}
+    puoPersone puoSquadre puoVoci puoDate doveAssegnato={(_id, _tipo, ambiti) => ambiti.filter(a => a.id === "a").length}
+    onPassaggi={salva} onOccupato={vi.fn()} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Mario/ }));
+  for (const nome of ["Dal", "Al"]) fireEvent.change(screen.getByLabelText(nome), { target: { value: "2026-12-17" } });
+  expect(screen.getByRole("region", {name: "Riepilogo assegnazione"})).toHaveTextContent(/4 h · 100,00/);
+  fireEvent.click(screen.getByRole("button", { name: "Salva assegnazione" }));
+  await waitFor(() => expect(passo).toHaveBeenCalledOnce());
+  expect(salva).toHaveBeenCalledWith(expect.objectContaining({ diretti: [
+    { persona: "mario", ambito: expect.objectContaining({ id: "b" }), ore: 4 },
+  ] }));
+});
+
+it("non esegue scritture separate dopo un timeout o quando manca la funzione senza una nuova conferma", async () => {
+  const prima = vi.fn().mockRejectedValueOnce(new Error("Timeout")).mockResolvedValueOnce(false);
+  const singola = vi.fn().mockResolvedValue(undefined);
+  render(<PianificaAssegnazione ambiti={[{ id: "a", nome: "Posa", faseId: "a" }]}
+    persone={[{ id: "mario", label: "Mario" }]} squadre={[]} calendario={{ lavorativo: () => true, sabato: false }}
+    puoPersone puoSquadre puoVoci puoDate onOccupato={vi.fn()}
+    onPassaggi={() => [{ nome: "blocco", esegui: prima, compatibilita: [{ nome: "fase", esegui: singola }] }]} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Mario/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Salva assegnazione" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Timeout");
+  fireEvent.click(screen.getByRole("button", { name: "Completa il salvataggio" }));
+  await screen.findByText(/Salvataggio unico non disponibile/);
+  expect(singola).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Completa il salvataggio" }));
+  await waitFor(() => expect(singola).toHaveBeenCalledOnce());
 });

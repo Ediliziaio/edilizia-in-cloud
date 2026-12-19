@@ -58,6 +58,8 @@ export function useManualTreasury() {
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["manual-treasury"] });
+    qc.invalidateQueries({ queryKey: ["bank-movimenti-workspace"] });
+    qc.invalidateQueries({ queryKey: ["bank-workspace-accounts", companyId] });
     // I conti/movimenti manuali alimentano tesoreria, forecast e cruscotto.
     qc.invalidateQueries({ queryKey: ["cashflow"] });
     qc.invalidateQueries({ queryKey: ["treasury"] });
@@ -115,9 +117,14 @@ export function useManualTreasury() {
     onError: (e) => toast.error("Errore", { description: String((e as Error).message) }),
   });
 
+  function currencyFor(id: string) {
+    return accountsQuery.data?.find(account => account.id === id)?.currency || "EUR";
+  }
+
   const upsertTx = useMutation({
     mutationFn: async (tx: ManualTxInput & { id?: string }) => {
-      const amount = Number(tx.amount) || 0;
+      const amount = Number(tx.amount);
+      if (!Number.isFinite(amount)) throw new Error("Importo non valido.");
       const row = {
         company_id: companyId!,
         account_id: tx.account_id,
@@ -125,20 +132,21 @@ export function useManualTreasury() {
         value_date: tx.booking_date,
         description: tx.description?.trim() || "Movimento",
         amount,
-        currency: "EUR",
+        currency: currencyFor(tx.account_id),
         transaction_type: amount >= 0 ? "credit" : "debit",
         status: "booked",
         category: tx.category?.trim() || null,
         // counterparty_name è generata dal DB: scrivere solo i campi sorgente.
         creditor_name: amount < 0 ? tx.counterparty_name?.trim() || null : null,
         debtor_name: amount >= 0 ? tx.counterparty_name?.trim() || null : null,
-        source: tx.source || "manuale",
-        // external_transaction_id è NOT NULL + UNIQUE (company_id, ...): per i
-        // movimenti manuali senza id esterno ne generiamo uno sintetico univoco.
-        external_transaction_id: tx.external_transaction_id ?? `manual:${crypto.randomUUID()}`,
+        ...(tx.id ? {} : {
+          source: tx.source || "manuale",
+          external_transaction_id: tx.external_transaction_id ?? `manual:${crypto.randomUUID()}`,
+        }),
       };
       if (tx.id) {
-        const { error } = await supabase.from("bank_transactions").update(row as never).eq("id", tx.id).eq("company_id", companyId!);
+        const { error } = await supabase.from("bank_transactions").update(row as never)
+          .eq("id", tx.id).eq("company_id", companyId!).eq("account_id",tx.account_id).select("id").single();
         if (error) throw error;
       } else {
         const { error } = await supabase.from("bank_transactions").insert(row as never);
@@ -151,7 +159,7 @@ export function useManualTreasury() {
 
   const deleteTx = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("bank_transactions").delete().eq("id", id).eq("company_id", companyId!);
+      const { error } = await supabase.from("bank_transactions").delete().eq("id", id).eq("company_id", companyId!).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Movimento eliminato"); invalidate(); },
@@ -166,6 +174,7 @@ export function useManualTreasury() {
       // dialog (csv:/ai:) è unico solo dentro un file, non tra conti diversi.
       // Lo prefissiamo con l'account_id → unico per l'azienda e la dedup resta
       // per-conto (re-import dello stesso estratto sullo stesso conto = skip).
+      if (params.rows.some(r => !Number.isFinite(Number(r.amount)))) throw new Error("Importo non valido.");
       const prefixed = params.rows.map((r) => ({
         ...r,
         external_transaction_id: r.external_transaction_id
@@ -175,17 +184,22 @@ export function useManualTreasury() {
       // dedup vs movimenti già presenti sul conto con lo stesso external_transaction_id
       const extIds = prefixed.map((r) => r.external_transaction_id);
       const existing = new Set<string>();
-      for (let i = 0; i < extIds.length; i += 300) {
-        const slice = extIds.slice(i, i + 300);
+      for (let i = 0; i < extIds.length; i += 25) {
+        const slice = extIds.slice(i, i + 25);
         const { data, error } = await supabase
           .from("bank_transactions")
           .select("external_transaction_id")
+          .eq("company_id",companyId!)
           .eq("account_id", params.account_id)
           .in("external_transaction_id", slice);
         if (error) throw error;
         (data ?? []).forEach((r) => { const v = (r as { external_transaction_id: string | null }).external_transaction_id; if (v) existing.add(v); });
       }
-      const toInsert = prefixed.filter((r) => !existing.has(r.external_transaction_id));
+      const toInsert = prefixed.filter((r) => {
+        if (existing.has(r.external_transaction_id)) return false;
+        existing.add(r.external_transaction_id);
+        return true;
+      });
       let inserted = 0;
       // batch da 500
       for (let i = 0; i < toInsert.length; i += 500) {
@@ -194,7 +208,7 @@ export function useManualTreasury() {
           return {
             company_id: companyId!, account_id: params.account_id,
             booking_date: tx.booking_date, value_date: tx.booking_date,
-            description: tx.description?.trim() || "Movimento", amount, currency: "EUR",
+            description: tx.description?.trim() || "Movimento", amount, currency: currencyFor(params.account_id),
             transaction_type: amount >= 0 ? "credit" : "debit", status: "booked",
             category: tx.category?.trim() || null, // counterparty_name è generata dal DB: scrivere solo i campi sorgente.
         creditor_name: amount < 0 ? tx.counterparty_name?.trim() || null : null,
@@ -203,7 +217,11 @@ export function useManualTreasury() {
           };
         });
         const { error } = await supabase.from("bank_transactions").insert(chunk as never);
-        if (error) throw error;
+        if (error) {
+          if (!inserted) throw error;
+          invalidate();
+          throw new Error(`Importazione interrotta dopo ${inserted} movimenti salvati. ${error.message}`);
+        }
         inserted += chunk.length;
       }
       return { inserted, skipped: params.rows.length - toInsert.length };

@@ -1,0 +1,80 @@
+Importati e ricontati 31603 record Demo
+PASS 14 migrazioni in ordine, rollback e seconda applicazione
+Saldi, commesse con saldi, sospesi, negativi, incongruenti, duplicati 874|161|839|8|0|0
+prima 4699358 1d60ff202281856e90ab788f832303b3dca3ce982dd3358b51a137f65bf4ff00
+dopo 4761617 d6726dfe24a0614fc8b38d3288fa0c12c4dd0f319676d3f51c2dac8e982eaa42
+PASS scheda sullo schema ricostruito, un carico e un costo dopo retry
+PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato
+PASS fusione, differenze di prezzo, prenotazioni e codici protetti, due movimenti e 15 metri dopo retry
+PASS costo interno 150, prezzo cliente 25, reso ulteriore zero, conflitto due salvataggi
+PASS 64 bozza, conferma ripetuta, 20→15, conflitto, disponibilità e unità, riapertura, annullamento
+PASS cantiere 1 458 424 34
+PASS cantiere 2 286 248 38
+PASS cantiere 3 352 306 46
+PASS cantiere 4 352 310 42
+PASS cantiere 5 203 173 30
+PASS cantiere 6 292 256 36
+PASS BIMESTRE 6 ODA, 178 DDT, 278 XML, 169 valorizzazioni, euro 16522 rapporti 113 metri 1943 1717 226
+PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80
+PASS 80 due conferme DDT HTTP simultanee
+PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino
+PASS HTTP fattura successiva al consumo, costo 1000 una volta, saldo 70
+PASS 14/84/91 duplicato con nuovo UUID respinto, interruzione e ripresa del lotto 1100 invii, 1000 poi 0
+PASS backup ripristinato su database vuoto, impronte invariate 22
+RIPRODOTTO fusione precedente, 15 metri da 80 a 60 euro
+PASS ripristino archivi, impronte complete su 21 tabelle
+PASS riferimenti operativi 58
+PASS saldi su commessa storica, amministratore ammesso, lettore e altra azienda respinti
+negativo|pz|8|8|8
+ok|pz|19|0|2
+ok|sacco|4|0|4
+ok|ml|2|0|1
+ok|rotolo|1|0|1
+ok|scatola|1|0|1
+sospeso|a corpo|834|10|144
+sospeso|mq|5|5|5
+negativo|pz|0|1|0|-1
+negativo|pz|0|4|0|-4
+negativo|pz|0|4|0|-4
+negativo|pz|0|4|0|-4
+negativo|pz|0|2|0|-2
+negativo|pz|0|8|0|-8
+negativo|pz|0|1|0|-1
+negativo|pz|0|8|0|-8
+commesse|328|255
+anomalie stock|0
+PASS chiusura, saldo negativo prioritario e 20 righe navigabili webkit 375
+PASS prelievo, confezioni, unità incompatibile, rimozione webkit 375
+PASS chiusura, saldo negativo prioritario e 20 righe navigabili chromium 360
+PASS prelievo, confezioni, unità incompatibile, rimozione chromium 360
+PASS chiusura, saldo negativo prioritario e 20 righe navigabili chromium 1280
+PASS prelievo, confezioni, unità incompatibile, rimozione chromium 1280
+fatturaDdtCommesse.test.ts 16 passed
+attrezzatureCommessa.test.tsx 8 passed
+campoRapportinoMaterials.test.tsx 40 passed
+fornitureSchedeRefresh.test.tsx 3 passed
+generaleDdtDiretti.test.tsx 4 passed
+importaFattureDialog.test.tsx 14 passed
+pianoAcquistiComputo.test.tsx 6 passed
+purchaseOrderItemRow.test.tsx 20 passed
+rapportiniUfficio.test.tsx 6 passed
+rapportiniUfficioTipo.test.tsx 6 passed
+rendicontiGiornalieri.test.tsx 18 passed
+verificaChiusuraCommessa.test.tsx 5 passed
+acquistiCatena.test.ts 31 passed
+articoloInizialeSql.test.ts 11 passed
+attrezzatureCommessa.test.ts 10 passed
+comeIeri.test.ts 3 passed
+computoFabbisognoMaster.test.ts 24 passed
+consumiMateriali.test.ts 20 passed
+costiFaseDdt.test.ts 2 passed
+ddtPrezziDaFatturaSql.test.ts 10 passed
+fatturaRicezioneAutonomaSenzaDdtSql.test.ts 16 passed
+generaleDdtDiretti.test.ts 8 passed
+importaFatture.test.ts 15 passed
+listinoMaterialiRicevuti.test.ts 9 passed
+ordinaDalFabbisogno.test.ts 6 passed
+pianoAcquistiComputo.test.ts 34 passed
+rapportiniUfficio.test.ts 21 passed
+saldiCantiere.test.ts 4 passed
+sdiNotificheConcorrenti.test.ts 13 passed

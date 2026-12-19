@@ -1,3 +1,4 @@
+import { compatibili, regole, type Regole } from "@/lib/custom-fields/anagrafica";
 import { useState, useMemo } from "react";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +32,9 @@ import { format } from "date-fns";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { queryKeys } from "@/lib/queryKeys";
 import { FederatedFieldCatalogue } from "@/components/settings/FederatedFieldCatalogue";
+import { RegistroCampiModuli } from "@/components/settings/RegistroCampiModuli";
+import { useRegistroCampi } from "@/hooks/useRegistroCampi";
+import { OGGETTI_MODULO, nomiDoppiAltroImpianto } from "@/lib/custom-fields/registroCampi";
 import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
 import { fieldObjectType, customFieldKey, customFieldCapabilities, GROUP_OPTIONS, OBJECT_NAME_MAP, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -47,12 +51,14 @@ export interface UnifiedField {
   createdAt: string;
   isSystem: boolean;
   fieldType?: string;
+  criteri?: Regole; required?: boolean; aiuto?: string; position?: number;
   options?: string[];
   section?: string;
   objectType?: string;
 }
 
 interface MarketingCustomFieldRow {
+  anagrafica?: unknown; is_required?: boolean; help_text?: string | null; position?: number;
   id: string;
   name: string;
   object_type: string;
@@ -1384,11 +1390,11 @@ const OGGETTI_SENZA_SCHEDA = OGGETTI_SCELTA.filter((g) => !isObjectRendered(g.va
 /* ───── component ───── */
 export function CustomFieldsConfig() {
   const tr = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
   // I campi li cambia chi ha «Personalizzazione» in modifica: è la stessa regola
   // del database (policy «Permesso personalizzazione»).
   const permissions = usePermissions();
-  const puoModificare = !permissions.isLoading && permissions.canEditSettingsCustomization;
+  const puoModificare = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditSettingsCustomization;
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
 
@@ -1408,16 +1414,21 @@ export function CustomFieldsConfig() {
   const [purgeTarget, setPurgeTarget] = useState<MarketingCustomFieldRow | null>(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<UnifiedField | null>(null);
+  const [criteri, setCriteri] = useState<Regole>({});
+  const [aiuto, setAiuto] = useState("");
+  const [required, setRequired] = useState(false);
+  const [ordine, setOrdine] = useState("");
+  const anagrafica = ["contact", "customer"].includes(objectType) && fieldType !== "file";
   const [fieldBaseline, setFieldBaseline] = useState("");
   const conferma = useSettingsDraftGuard(
-    dialogOpen && JSON.stringify([name, fieldType, objectType, optionsInput]) !== fieldBaseline,
+    dialogOpen && JSON.stringify([name, fieldType, objectType, optionsInput, criteri, aiuto, required, ordine]) !== fieldBaseline,
   );
   const chiudiCampo = (open: boolean) => { if (!busy && (open || conferma())) { setDialogOpen(open); if (!open) resetForm(); } };
 
   // I campi eliminati restano nel database con `deleted_at` (si possono ripristinare): qui si leggono
   // solo quelli attivi, e nella scheda «Campi eliminati» solo gli altri.
   const { data: customFields = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["marketing_custom_fields", companyId],
+    queryKey: ["marketing_custom_fields", companyId, user?.id, viewAsUserId, permissions.isAdmin],
     queryFn: async ({ signal }): Promise<MarketingCustomFieldRow[]> => {
       if (!companyId) return [];
       return await readDefinitionPages(async (from, to) => {
@@ -1437,7 +1448,7 @@ export function CustomFieldsConfig() {
   });
 
   const { data: deletedFields = [], isLoading: deletedLoading, isError: deletedError, refetch: refetchDeleted } = useQuery({
-    queryKey: ["marketing_custom_fields_deleted", companyId],
+    queryKey: ["marketing_custom_fields_deleted", companyId, user?.id, viewAsUserId, permissions.isAdmin],
     queryFn: async ({ signal }): Promise<MarketingCustomFieldRow[]> => {
       if (!companyId) return [];
       return await readDefinitionPages(async (from, to) => {
@@ -1477,7 +1488,7 @@ export function CustomFieldsConfig() {
         uniqueKey: customFieldKey(f),
         createdAt: f.created_at,
         isSystem: false,
-        fieldType: f.field_type,
+        fieldType: f.field_type, criteri: regole(f), aiuto: f.help_text ?? "", required: !!f.is_required, position: f.position,
         options: f.options ?? [],
         section: f.section,
         objectType: f.object_type,
@@ -1514,6 +1525,7 @@ export function CustomFieldsConfig() {
   );
 
   const resetForm = () => {
+    setCriteri({}); setAiuto(""); setRequired(false); setOrdine("");
     setName("");
     setFieldType("text");
     setObjectType("contact");
@@ -1523,20 +1535,34 @@ export function CustomFieldsConfig() {
 
   const openCreateDialog = () => {
     resetForm();
-    setFieldBaseline(JSON.stringify(["", "text", "contact", ""]));
+    setFieldBaseline(JSON.stringify(["", "text", "contact", "", {}, "", false, ""]));
     setDialogOpen(true);
   };
 
   const openEditDialog = (field: UnifiedField) => {
     if (!field.objectType) return;
     setEditTarget(field);
+    setCriteri(field.criteri ?? {}); setAiuto(field.aiuto ?? ""); setRequired(!!field.required); setOrdine(String(field.position ?? ""));
     setName(field.name);
     setFieldType(field.fieldType || "text");
     setObjectType(field.objectType);
     setOptionsInput((field.options || []).join(", "));
-    setFieldBaseline(JSON.stringify([field.name, field.fieldType || "text", field.objectType, (field.options || []).join(", ")]));
+    setFieldBaseline(JSON.stringify([field.name, field.fieldType || "text", field.objectType, (field.options || []).join(", "), field.criteri ?? {}, field.aiuto ?? "", !!field.required, String(field.position ?? "")]));
     setDialogOpen(true);
   };
+
+  // Il registro unico: serve alla scheda «Rapportini e verbali» e, in questa pagina, ad avvisare che un
+  // nome esiste già nei moduli di cantiere. Avvisa, non blocca: a volte lo stesso nome è voluto.
+  // Si legge sempre: il numero sulla scheda è il modo in cui l'azienda scopre che quei campi esistono.
+  const registro = useRegistroCampi(true);
+  const nomiDoppi = useMemo(
+    () => nomiDoppiAltroImpianto(registro.data ?? [], name, "custom_field", (o) => OGGETTI_MODULO[o] ?? OBJECT_NAME_MAP[o] ?? o),
+    [registro.data, name],
+  );
+  const campiModuliCount = useMemo(
+    () => (registro.data ?? []).filter((c) => c.provenienza === "modulo_cantiere" && !c.archiviato).length,
+    [registro.data],
+  );
 
   const needsOptions = OPTION_FIELD_TYPES.has(fieldType);
   const normalizedOptions = needsOptions ? normalizeOptions(optionsInput) : [];
@@ -1546,6 +1572,14 @@ export function CustomFieldsConfig() {
   const validateForm = () => {
     if (!puoModificare || isLoading || isError) throw new ErroreCampo(tr("Modifica non consentita: controlla i permessi e riprova quando i campi sono caricati."));
     if (!companyId) throw new ErroreCampo(tr("Azienda non disponibile"));
+    if (ordine && (!Number.isSafeInteger(Number(ordine)) || Number(ordine) < 0 || Number(ordine) > 2147483647)) throw new ErroreCampo("Indica una posizione intera positiva o zero.");
+    if (objectType === "contact" && criteri.destinazione) {
+      const destinazione = customFields.find(c => c.id === criteri.destinazione && c.object_type === "customer");
+      if (!destinazione || !compatibili({id:"", name, field_type:fieldType, options:normalizedOptions}, destinazione))
+        throw new ErroreCampo("Scegli una destinazione attiva e compatibile.");
+      if (customFields.some(c => c.id !== editTarget?.id && regole(c).destinazione === criteri.destinazione))
+        throw new ErroreCampo("Un altro campo viene già copiato in questa destinazione.");
+    }
     if (!normalizedName) throw new ErroreCampo(tr("Inserisci il nome del campo"));
     if (fieldType === "file" && !editTarget) throw new ErroreCampo(tr("Gli allegati si gestiscono nell’area Documenti. Non viene creato un campo File privo di caricamento protetto."));
     if (normalizedName.length > 100) throw new ErroreCampo(tr("Il nome del campo deve restare sotto i 100 caratteri"));
@@ -1576,11 +1610,22 @@ export function CustomFieldsConfig() {
     queryClient.invalidateQueries({ queryKey: ["email-merge-custom-fields"] });
   };
 
+  const datiAnagrafica = () => {
+    if (!anagrafica && !["contact", "customer"].includes(editTarget?.objectType ?? "")) return {};
+    const precedente = editTarget?.criteri ?? {};
+    const nuovi = anagrafica ? criteri : {};
+    const testo = anagrafica ? aiuto.trim() : "";
+    const obbligo = anagrafica && required;
+    return {
+      ...(obbligo !== !!editTarget?.required ? { is_required: obbligo } : {}),
+      ...(testo !== (editTarget?.aiuto ?? "") ? { help_text: testo || null } : {}),
+      ...(JSON.stringify(precedente) !== JSON.stringify(nuovi) ? { anagrafica: nuovi } : {}),
+      ...(ordine && Number(ordine) !== editTarget?.position ? { position: Number(ordine) } : {}),
+    };
+  };
   const addMutation = useMutation({
     mutationFn: async () => {
       validateForm();
-      // «Obbligatorio» e «Testo di aiuto» non ci sono più: nessuna scheda li leggeva. Le colonne restano
-      // nel database con il loro valore di partenza (non obbligatorio, nessun testo).
       const { error } = await supabase.from("marketing_custom_fields").insert({
         company_id: companyId!,
         name: normalizedName,
@@ -1588,8 +1633,8 @@ export function CustomFieldsConfig() {
         options: normalizedOptions,
         section: sezioneDiPartenza(objectType),
         position: customFields.length,
-        object_type: objectType,
-      });
+        object_type: objectType, ...datiAnagrafica(),
+      }).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -1625,7 +1670,7 @@ export function CustomFieldsConfig() {
           name: normalizedName,
           field_type: fieldType,
           options: normalizedOptions,
-          object_type: objectType,
+          object_type: objectType, ...datiAnagrafica(),
           // La sezione non si sceglie più: si riscrive solo se il campo cambia scheda, perché segua l'oggetto.
           ...(objectChanged ? { section: sezioneDiPartenza(objectType) } : {}),
         })
@@ -1745,6 +1790,15 @@ export function CustomFieldsConfig() {
                 </span>
               )}
             </TabsTrigger>
+            {/* Lo stesso registro, dal lato del cantiere: i campi dei moduli di rapportino e verbale. */}
+            <TabsTrigger value="moduli" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+              {tr("Rapportini e verbali")}
+              {campiModuliCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                  {campiModuliCount}
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="models" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2.5 pt-1 shrink-0 max-md:min-h-11">{tr("Modelli e schede tecniche")}</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -1759,6 +1813,7 @@ export function CustomFieldsConfig() {
       </div>
 
       {activeTab === "models" && <FederatedFieldCatalogue key={companyId} />}
+      {activeTab === "moduli" && <RegistroCampiModuli key={companyId} />}
 
       {!puoModificare && (
         <div className="pt-3">
@@ -2087,7 +2142,7 @@ export function CustomFieldsConfig() {
           <fieldset disabled={busy} className="m-0 min-w-0 space-y-4 border-0 p-0">
             <div className="space-y-1.5">
               <Label htmlFor="cf-object">{tr("Dove compare *")}</Label>
-              <Select value={objectType} onValueChange={setObjectType}>
+              <Select value={objectType} onValueChange={v => { setObjectType(v); setCriteri({}); }}>
                 <SelectTrigger id="cf-object" className="max-md:h-11"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -2124,6 +2179,19 @@ export function CustomFieldsConfig() {
                 maxLength={100}
                 className="max-md:h-11"
               />
+              {/* Un nome che esiste già nei moduli di cantiere: si avvisa, non si blocca. Serve a non far
+                  nascere tre «Metri posati» che significano cose diverse. */}
+              {nomiDoppi.length > 0 && (
+                <p role="status" className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {nomiDoppi.length === 1
+                      ? tr("Esiste già un campo «{nome}» su «{oggetto}».", { nome: nomiDoppi[0].nome, oggetto: tr(nomiDoppi[0].oggetto) })
+                      : tr("Esiste già un campo «{nome}» su: {oggetti}.", { nome: nomiDoppi[0].nome, oggetti: nomiDoppi.map((d) => tr(d.oggetto)).join(", ") })}
+                    {" "}{tr("Puoi usarlo comunque: controlla che significhi la stessa cosa.")}
+                  </span>
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cf-type">{tr("Tipo")}</Label>
@@ -2137,6 +2205,41 @@ export function CustomFieldsConfig() {
               </Select>
               {fieldType === "file" && <p className="text-xs text-muted-foreground">{tr("Il riferimento esistente si conserva; il caricamento dei file resta nell’area Documenti.")}</p>}
             </div>
+            {anagrafica && <div className="space-y-3 rounded-lg border p-3 text-sm">
+              <label className="block">Istruzioni per chi compila<Input value={aiuto} maxLength={300} onChange={e => setAiuto(e.target.value)} /></label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>Gruppo<Input value={criteri.gruppo ?? ""} maxLength={60} onChange={e => setCriteri({...criteri, gruppo: e.target.value})} /></label>
+                <label>Posizione<Input type="number" min={0} step={1} placeholder={String(customFields.length)} value={ordine} onChange={e => setOrdine(e.target.value)} /></label>
+              </div>
+              <label className="block">Quando è richiesto
+                <select className="block w-full rounded-md border bg-background p-2" value={required ? "sempre" : criteri.conversione ? "conversione" : "mai"}
+                  onChange={e => { setRequired(e.target.value === "sempre"); setCriteri({...criteri, conversione: e.target.value === "conversione"}); }}>
+                  <option value="mai">Facoltativo</option>
+                  {criteri.ambito !== "committente" && <option value="conversione">Alla conversione da contatto</option>}
+                  <option value="sempre">{objectType === "contact" ? "Creazione rapida, conversione e modifica del valore" : "Conversione e modifica del valore"}</option>
+                </select>
+              </label>
+              {objectType === "customer" ? <>
+                <label className="block">Visibile su
+                  <select className="block w-full rounded-md border bg-background p-2" value={criteri.ambito ?? "entrambi"} onChange={e => setCriteri({...criteri, ambito: e.target.value as Regole["ambito"], conversione: e.target.value !== "committente" && !!criteri.conversione})}>
+                    <option value="entrambi">Clienti e committenti</option><option value="cliente">Clienti</option><option value="committente">Committenti</option>
+                  </select>
+                </label>
+                <label className="block"><input type="checkbox" checked={!!criteri.soloAdmin} onChange={e => setCriteri({...criteri, soloAdmin: e.target.checked})} /> Riservato agli amministratori</label>
+              </> : <>
+                <label className="block"><input type="checkbox" disabled={required} checked={required || criteri.rapido !== false} onChange={e => setCriteri({...criteri, rapido: e.target.checked})} /> Mostra nella creazione rapida</label>
+                <label className="block"><input type="checkbox" checked={criteri.filtra !== false} onChange={e => setCriteri({...criteri, filtra: e.target.checked})} /> Proponi nei filtri contatti</label>
+                <label className="block"><input type="checkbox" checked={criteri.esporta !== false} onChange={e => setCriteri({...criteri, esporta: e.target.checked})} /> Includi nell’esportazione contatti</label>
+                <label className="block">Sul profilo cliente
+                  <select className="block w-full rounded-md border bg-background p-2" value={criteri.destinazione || (criteri.mostraCRM ? "leggi" : "")}
+                    onChange={e => setCriteri({...criteri, mostraCRM: e.target.value === "leggi", destinazione: e.target.value === "leggi" ? "" : e.target.value})}>
+                    <option value="">Resta nel CRM</option><option value="leggi">Sola lettura con accesso CRM</option>
+                    {customFields.filter(c => c.object_type === "customer" && compatibili({id:"", name, field_type: fieldType, options: normalizedOptions}, c)).map(c => <option key={c.id} value={c.id}>Copia alla conversione in {c.name}</option>)}
+                  </select>
+                </label>
+                {!!criteri.destinazione && <p>La copia sarà visibile a chi può leggere il campo di destinazione.</p>}
+              </>}
+            </div>}
             {needsOptions && (
               <div className="space-y-1.5">
                 <Label htmlFor="cf-options">{tr("Opzioni")}</Label>

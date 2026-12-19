@@ -8,7 +8,7 @@ import { erroreArrivi, MAX_MEZZI_TRASPORTO, type ArrivoRapportino as DatiArrivo 
 
 interface MezzoArrivo { id: string; nome: string; targa?: string | null }
 
-export function ArrivoRapportino({ valore, onChange, mezzi, suggeriti = [], caricamento, errore, riprova }: {
+export function ArrivoRapportino({ valore, onChange, mezzi, suggeriti = [], caricamento, errore, riprova, compatto }: {
   valore: DatiArrivo[];
   onChange: (value: DatiArrivo[]) => void;
   mezzi: MezzoArrivo[];
@@ -16,6 +16,10 @@ export function ArrivoRapportino({ valore, onChange, mezzi, suggeriti = [], cari
   caricamento?: boolean;
   errore?: boolean;
   riprova?: () => void;
+  /** Nei moduli d'ufficio (RapportiniUfficio, CorreggiRapportino) i campi vicini sono un'etichetta piccola
+   *  senza riquadro: la scheda con bordo e titolo grande di questo componente, pensata per il modulo da
+   *  cantiere, ci spiccava sopra anche da vuota. Qui si allinea al loro stesso peso visivo. */
+  compatto?: boolean;
 }) {
   const t = useT();
   const [scegli, setScegli] = useState(false);
@@ -32,14 +36,15 @@ export function ArrivoRapportino({ valore, onChange, mezzi, suggeriti = [], cari
   const aggiorna = (mezzoId: string, modifica: Partial<DatiArrivo>) =>
     onChange(valore.map(a => a.mezzoId === mezzoId ? { ...a, ...modifica } : a));
 
-  return <section aria-label={t("Trasporto al cantiere")} className="space-y-2 rounded-xl border bg-card px-3 py-2.5">
+  return <section aria-label={t("Trasporto al cantiere")}
+    className={compatto ? "space-y-1.5" : "space-y-2 rounded-xl border bg-card px-3 py-2.5"}>
     <header className="flex flex-wrap items-center justify-between gap-1.5">
-      <h4 className="flex items-center gap-2 text-sm font-semibold">
-        <CarFront className="size-4 text-primary" aria-hidden /> {t("Trasporto al cantiere")}
+      <h4 className={compatto ? "flex items-center gap-1.5 text-xs font-medium text-muted-foreground" : "flex items-center gap-2 text-sm font-semibold"}>
+        <CarFront className={compatto ? "size-3.5" : "size-4 text-primary"} aria-hidden /> {t("Trasporto al cantiere")}
         {valore.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">{valore.length}</span>}
       </h4>
       {aggiungibile && <Button type="button" size="sm" variant="ghost" aria-expanded={scegli}
-        onClick={() => setScegli(v => !v)} className="h-8 gap-1 px-2">
+        onClick={() => setScegli(v => !v)} className={compatto ? "h-7 gap-1 px-2 text-xs" : "h-8 gap-1 px-2"}>
         {scegli ? t("Chiudi scelta") : <><Plus className="size-4" aria-hidden /> {t("Aggiungi mezzo")}</>}
       </Button>}
     </header>

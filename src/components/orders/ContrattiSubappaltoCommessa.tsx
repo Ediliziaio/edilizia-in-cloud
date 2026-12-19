@@ -149,6 +149,7 @@ function Contratto({ companyId, orderId, dati, voci, affidamenti, inRicarica, co
           </div>
           {!c.firmato_il && <p className="text-sm text-muted-foreground">{t("Completa condizioni e firma del contratto per gestire misure e SAL.")}</p>}
           <p className="text-xs text-muted-foreground">{t("Da verificare {verificare} · Pagato {pagato} · Netto approvato da pagare {netto}", { verificare: formatCurrency(costi.daVerificare), pagato: formatCurrency(costi.pagato), netto: formatCurrency(costi.daPagareApprovato) })}</p>
+          {costi.eccedenzaPagata > 0 && <p role="status" className="text-xs text-amber-800">{t("Pagamenti oltre il netto dei singoli SAL da verificare · {importo}", { importo: formatCurrency(costi.eccedenzaPagata) })}</p>}
           {dettaglio.data.sal.length === 0 ? <p className="text-sm text-muted-foreground">{t("Nessun SAL registrato.")}</p> : <ul className="divide-y rounded-md border" aria-label={t("SAL del contratto")}>{dettaglio.data.sal.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
             <div><p className="font-medium">SAL {s.numero_sal} · {dataIt(s.data_emissione)} · {statoSal[s.stato] ? t(statoSal[s.stato]) : s.stato}</p>
               <p className="text-xs text-muted-foreground">{t("Lordo {lordo} · Ritenuta {ritenuta} · Netto {netto}", { lordo: formatCurrency(Number(s.importo_lordo)), ritenuta: formatCurrency(Number(s.ritenuta_importo)), netto: formatCurrency(Number(s.importo_netto)) })}</p></div>

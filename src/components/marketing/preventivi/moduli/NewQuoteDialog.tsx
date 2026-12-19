@@ -1,3 +1,5 @@
+import { settore, specializzazione } from "@/lib/moduli-vendita/settori";
+import { sports, sportPhoto } from "@/lib/moduli-vendita/sportCatalog";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, FileText, Search, Check } from "lucide-react";
@@ -21,6 +23,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   params: URLSearchParams;
   trigger?: ReactNode;
+  fonti?: ReactNode;
   ai?: boolean;
 }
 
@@ -28,16 +31,16 @@ interface Props {
 const MODULI_CON_MODELLI_E_FV = [...MODULI_CON_MODELLI, "fotovoltaico"] as const;
 
 /** One entry point, on top of the quote list. No template-editing destinations. */
-export function NewQuoteDialog({ open, onOpenChange, params, trigger, ai = false }: Props) {
+export function NewQuoteDialog({ open, onOpenChange, params, trigger, fonti, ai = false }: Props) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
     {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-    {open && <QuoteChooser ai={ai} params={params} onSelect={() => onOpenChange(false)} />}
+    {open && <QuoteChooser fonti={fonti} ai={ai} params={params} onSelect={() => onOpenChange(false)} />}
   </Dialog>;
 }
 
 function AreaImage({ area }: { area: SalesArea }) {
   const [failed, setFailed] = useState(false);
-  const src = `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
+  const src = settore(area.id) ? `/quote-picker/area-${area.id}.webp` : area.id === "sport" ? sportPhoto(19) : `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
   return src && !failed
     ? <img src={src} alt="" width={320} height={120} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-20 w-full object-cover sm:h-24 max-sm:h-14" />
     : <span className="flex h-20 items-center justify-center bg-orange-50 text-orange-600 sm:h-24 max-sm:h-14"><FileText aria-hidden="true" className="h-8 w-8 max-sm:h-5 max-sm:w-5" /></span>;
@@ -45,10 +48,10 @@ function AreaImage({ area }: { area: SalesArea }) {
 
 function InterventionImage({ area, modelId }: { area: SalesArea; modelId: string }) {
   const [failed, setFailed] = useState(false);
-  return failed ? <AreaImage area={area} /> : <img src={`/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
+  return failed ? <AreaImage area={area} /> : <img src={specializzazione(modelId)?.cover.startsWith("/pdf-stock/settori/") ? `/quote-picker/area-${area.id}.webp` : area.id === "sport" ? sportPhoto(sports.find(s => s.id === modelId)?.cover ?? 19) : `/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
 }
 
-function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSelect: () => void; ai: boolean }) {
+function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; params: URLSearchParams; onSelect: () => void; ai: boolean }) {
   const t = useT();
   const permissions = usePermissions();
   const hrefComputo = quoteCreationHref("/azienda/marketing/preventivi/nuovo", params);
@@ -105,6 +108,7 @@ function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSel
       <DialogTitle ref={heading} tabIndex={-1} className="pr-7 text-2xl font-semibold tracking-tight outline-none max-sm:text-lg">{area ? t("Preventivo {numero}", { numero: String(area.title ?? "") }) : ai ? t("Preventivo AI · scegli come partire") : t("Che preventivo vuoi creare?")}</DialogTitle>
       <DialogDescription className="pr-3 max-sm:sr-only">{ai ? t("Scegli prima il modello. Nel relativo wizard puoi aprire Silvio AI con chat, voci modificabili e anteprima del preventivo. Il nuovo popup è in prova locale su Demo Azienda 2.") : area ? t("Scegli l’intervento e apri il relativo preventivatore.") : t("Parti da un’offerta libera o scegli una delle aree abilitate per la tua azienda.")}</DialogDescription>
     </DialogHeader>
+    {!area && !searching && fonti && <div className="max-h-[24dvh] shrink-0 overflow-auto border-b pt-3">{fonti}</div>}
 
     <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2 sm:px-6">
         {area && (
@@ -136,7 +140,7 @@ function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSel
         : isError ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{t("Non è stato possibile verificare i moduli aziendali. Chiudi e riprova: nessun accesso viene dato per confermato.")}</p>
         : !area && !searching ? <>
           <h3 className="mb-3 text-sm font-semibold max-sm:mb-2 max-sm:text-xs max-sm:font-medium max-sm:uppercase max-sm:tracking-wide max-sm:text-muted-foreground">{t("Preventivi per area")} <span className="ml-1 font-normal text-muted-foreground max-sm:hidden">{t("· {n} disponibili", { n: areas.length })}</span></h3>
-          {areas.length === 0 && <p className="py-4 text-sm text-muted-foreground">{t("Nessun modulo specifico abilitato per il tuo ruolo e la tua azienda.")}</p>}
+          {areas.length === 0 && <p className="py-4 text-sm text-muted-foreground">{t("Nessun modulo specifico abilitato per il tuo ruolo e la tua azienda.")} {permissions.canEditSettingsPricing && <Link className="font-semibold text-primary underline" onClick={onSelect} to="/azienda/impostazioni/template-preventivi?tab=moduli-vendita">{t("Gestisci settori attivi")}</Link>}</p>}
           <div className="grid grid-cols-2 gap-3 max-sm:gap-2 md:grid-cols-3 lg:grid-cols-4">{areas.map(item => <button type="button" key={item.id} onClick={() => scegliArea(item)}
             className="tap-compact group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-card text-left shadow-sm transition-colors hover:border-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-sm:flex max-sm:min-h-14 max-sm:items-center" aria-label={t("Scegli area {title}", { title: String(item.title ?? "") })}>
             <span className="block max-sm:w-10 max-sm:shrink-0"><AreaImage area={item} /></span>
@@ -163,10 +167,11 @@ function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSel
                 ? { supported: modelliSupport.supportato(item.sourceModule), isLoading: modelliSupport.isLoading, isError: modelliSupport.isError }
                 : srSupport;
             const ready = href && support.supported && !support.isLoading && !support.isError;
+            const spec = specializzazione(intervention.id);
             const content = <>
               <span className="block max-sm:w-16 max-sm:shrink-0 max-sm:bg-muted"><InterventionImage area={item} modelId={intervention.id} /></span>
               <span className="block min-w-0 flex-1 p-3 max-sm:p-2.5">
-                <span className="text-[11px] text-muted-foreground">{item.title}</span>
+                <span className="text-[11px] text-muted-foreground">{item.title}{spec && " · " + ({mq:"m²",mc:"m³",ml:"m",cad:"cad.",kg:"kg",h:"ore",corpo:"a corpo"} as const)[spec.unit]}</span>
                 <span className="mt-1 block break-words font-semibold max-sm:mt-0 max-sm:leading-snug">{intervention.title}</span>
                 <span className="mt-2 block text-xs leading-relaxed text-muted-foreground max-sm:hidden">{intervention.summary}</span>
                 <span className={`mt-3 flex items-center gap-2 text-xs ${ready ? (ai && workflow.kind === "manual-only" ? "text-amber-800 max-sm:mt-1" : "text-blue-700 max-sm:hidden") : "text-amber-800 max-sm:mt-1"}`}>

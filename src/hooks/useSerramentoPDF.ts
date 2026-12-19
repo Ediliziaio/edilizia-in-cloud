@@ -25,7 +25,7 @@ import { toDataUrl } from "@/lib/serramenti/pdfImageUtils";
 import { leggiAnalisiIntervento, SCENARI_ESISTENTI } from "@/lib/serramenti/analisiIntervento";
 import { disegniDelPreventivo, type DisegnoPdf, type RigaPerDisegno } from "@/lib/serramenti/disegniPerPdf";
 import { blocchiAccesi, fotoDeiBlocchi, fotoDellePagine } from "@/lib/pdf/fotoBlocchi";
-import { caricaFotoPianoLavori, type FotoPianoLavoriPdf } from "@/lib/serramenti/fotoPianoLavoriPdf";
+import { caricaFotoStudioSr, caricaFotoPianoLavori, type FotoPianoLavoriPdf } from "@/lib/serramenti/fotoPianoLavoriPdf";
 import { immaginiCatalogoPdf } from "@/lib/serramenti/immaginiCatalogoPdf";
 import { memoriaCatalogoPdf, type MemoriaCatalogo } from "@/lib/serramenti/memoriaCatalogoPdf";
 import { immaginePrincipale, type ImmagineCatalogo } from "@/lib/listino/immaginiCatalogo";
@@ -106,6 +106,7 @@ export interface SerramentoPdfLineaPagina {
 
 export interface SerramentoPdfEnriched {
   fotoConfrontoStandard?: string | null;
+  fotoStudio?: import("@/lib/serramenti/fotoPianoLavoriPdf").FotoStudioSr;
   fotoPianoLavori?: FotoPianoLavoriPdf | null;
   detail: SrProgettoDetail;
   template?: SrTemplatePdfRow | null;
@@ -173,6 +174,15 @@ export interface SerramentoPdfPayload {
    */
   useFreshTemplate?: boolean;
   company?: SerramentoPdfEnriched["company"];
+  /**
+   * La copia «senza prezzi»: tutto il documento (prodotti, disegni, schede, lavori) senza la pagina economica e
+   * senza le pagine da firmare. Per il tecnico, il posatore, o il cliente che deve prima scegliere cosa mettere.
+   */
+  senzaPrezzi?: boolean;
+  /** Senza la data sul documento. */
+  senzaData?: boolean;
+  /** Senza la pagina finale coi passi numerati. */
+  senzaPassi?: boolean;
 }
 
 // ─── Helper pre-fetch ──────────────────────────────────────────────────────
@@ -209,7 +219,8 @@ export async function enrichForPdfPublic(opts: SerramentoPdfPayload): Promise<Se
 /** Il PDF A4 come file: dal telefono si manda col foglio di condivisione. */
 export async function renderSerramentoBlob(opts: SerramentoPdfPayload): Promise<Blob> {
   const p = opts.detail.progetto;
-  if (p.firmato_il || p.stato === "accettato") {
+  // La copia senza prezzi è un documento di lavoro: si rifà sempre, anche di un preventivo già firmato.
+  if (!opts.senzaPrezzi && !opts.senzaData && !opts.senzaPassi && (p.firmato_il || p.stato === "accettato")) {
     const firmato = await pdfFirmatoPreventivo({ companyId: p.company_id, progettoId: p.id, tipo: "sr" });
     if (firmato) return firmato.blob;
     if (p.firmato_il) throw new Error("La copia firmata non è disponibile. Riprova senza rigenerare il documento.");
@@ -219,7 +230,7 @@ export async function renderSerramentoBlob(opts: SerramentoPdfPayload): Promise<
     import("@/components/serramenti/SerramentoPDF"),
     import("react"),
   ]);
-  return generaPdfDocumento(React.createElement(SerramentoPDF, enriched));
+  return generaPdfDocumento(React.createElement(SerramentoPDF, { ...enriched, senzaPrezzi: opts.senzaPrezzi === true, senzaData: opts.senzaData === true, senzaPassi: opts.senzaPassi === true }));
 }
 
 function getPublicAppOrigin(): string {
@@ -740,6 +751,8 @@ async function enrichForPdf(opts: SerramentoPdfPayload): Promise<SerramentoPdfEn
     inlinedCoverImage,
     lineeDedicate,
     mostraSconti,
+    fotoStudio,
+    fotoPianoLavori,
     fotoBlocchi,
     fotoPagine,
   ] = await Promise.all([
@@ -751,8 +764,10 @@ async function enrichForPdf(opts: SerramentoPdfPayload): Promise<SerramentoPdfEn
     caricaLineeDedicate(companyId, detail, memo),
     mostraScontiNelPdf(companyId, memo),
     // Le foto dei blocchi accesi (come è fatto un serramento, protezione…).
+    caricaFotoStudioSr(template),
+    caricaFotoPianoLavori(template),
     fotoDeiBlocchi("serramenti", template?.pdf_blocchi, blocchiAccesi(normalizePdfPagesOrder(template?.pdf_pages_order ?? null))),
-    fotoDellePagine("serramenti", template?.pdf_blocchi, ["percorso", "confronto", "cta", "proposta", "allegato", "dettagli", "investimento"]),
+    fotoDellePagine("serramenti", template?.pdf_blocchi, ["confronto", "cta", "proposta", "allegato", "dettagli", "investimento"]),
   ]);
 
   // Applica i data URL pre-caricati ai rispettivi oggetti
@@ -842,7 +857,8 @@ async function enrichForPdf(opts: SerramentoPdfPayload): Promise<SerramentoPdfEn
     detail,
     fotoConfrontoStandard: await toDataUrl(SCENARI_ESISTENTI[leggiAnalisiIntervento(prog.analisi_intervento)?.esistente ?? "altro"].immagine),
     disegni,
-    fotoPianoLavori: await caricaFotoPianoLavori(template),
+    fotoStudio,
+    fotoPianoLavori,
     accessoriFamilies,
     template: inlinedTemplate,
     company: inlinedCompany,
@@ -873,7 +889,7 @@ export function useSerramentoPDF() {
       const a = document.createElement("a");
       const filename = `Preventivo-${opts.detail.progetto.code ?? "stima"}-${
         [opts.detail.progetto.cliente_nome, opts.detail.progetto.cliente_cognome].filter(Boolean).join("_") || "cliente"
-      }.pdf`;
+      }${opts.senzaPrezzi ? "-senza-prezzi" : ""}.pdf`;
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);

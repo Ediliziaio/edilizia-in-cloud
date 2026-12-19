@@ -1,5 +1,7 @@
+import { misureLogoFv } from "../../../supabase/functions/_shared/fvLogoPdf";
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import {copertinaIndustrialeAttiva,IMMAGINE_COPERTINA_INDUSTRIALE} from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
+import {copertinaIndustrialeAttiva,fotoIndustrialeStandard} from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
 import {FvAmbitoOffertaSettings} from "./FvAmbitoOffertaSettings";
 import {leggiAmbitoOffertaFv} from "../../../supabase/functions/_shared/fvAmbitoOfferta";
 import type {CampioneEditorFv} from "./FvPersonalizzazionePagine";
@@ -42,7 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Save, Plus, Trash2, Loader2, Sparkles, Quote, BadgeCheck, Building2,
-  Upload, Image as ImageIcon, AlertTriangle, CheckCircle2, ShieldCheck, Sun,
+  ChevronLeft, ChevronRight, Upload, Image as ImageIcon, AlertTriangle, CheckCircle2, ShieldCheck, Sun,
   Settings2, FileText, ExternalLink, Eye, Wand2, Clock,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -76,7 +78,6 @@ import { useCompanyAnagraficaForTemplate, inheritedPlaceholder } from "@/hooks/u
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { COVER_STOCK_IMAGES, COVER_STOCK_CATEGORIE, type CoverStockImage } from "./coverStockImages";
 import {
-  buildFvTemplateQualityItems,
   DEFAULT_FV_FAQ,
   DEFAULT_FV_GARANZIE,
   DEFAULT_FV_USP,
@@ -85,7 +86,6 @@ import {
   type FvGaranziaConversione,
   type FvUspItem,
   type FvCronoprogrammaFase,
-  type FvTemplateQualityItem,
 } from "@/lib/fotovoltaico/preventivatore";
 
 // Anteprima PDF completa (lazy: trascina renderFvPdfHtml ~1700 righe fuori dal chunk iniziale)
@@ -516,61 +516,6 @@ function sanitizeTemplatePayload(value: FvTemplate): Record<string, unknown> {
   return payload;
 }
 
-function FvTemplateQualityPanel({ items, local = false }: { items: FvTemplateQualityItem[]; local?: boolean }) {
-  const t = useT();
-  const critical = items.filter((item) => item.level === "critical").length;
-  const warnings = items.filter((item) => item.level === "warning").length;
-  const ok = critical === 0 && warnings === 0;
-
-  return (
-    <div className={`rounded-md border p-4 ${ok ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-start gap-2">
-          {ok ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-700 mt-0.5" />
-          ) : (
-            <AlertTriangle className="h-5 w-5 text-amber-700 mt-0.5" />
-          )}
-          <div>
-            <p className={`font-semibold text-sm ${ok ? "text-emerald-900" : "text-amber-950"}`}>
-              {local ? t("Prima di utilizzare questo modulo") : ok ? t("Template fotovoltaico pronto alla vendita") : t("Checklist advertiser e venditore")}
-            </p>
-            <p className={`text-xs mt-0.5 ${ok ? "text-emerald-800" : "text-amber-900"}`}>
-              {local ? t("Controlla contenuti aziendali, condizioni e configurazione effettiva. L'anteprima usa dati dimostrativi.") : ok
-                ? t("Contenuti, garanzie, FAQ e default economici sono coerenti.")
-                : t("{critical} blocchi critici e {warnings} warning da sistemare prima di scalare campagne o inviare offerte.", { critical: String(critical ?? ""), warnings: String(warnings ?? "") })}
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2 text-[11px] font-semibold">
-          <span className="rounded-full bg-white/80 px-2 py-1 text-rose-700">{t("Critici {critical}", { critical: String(critical ?? "") })}</span>
-          <span className="rounded-full bg-white/80 px-2 py-1 text-amber-700">{t("Warning {warnings}", { warnings: String(warnings ?? "") })}</span>
-        </div>
-      </div>
-      <div className="mt-3 grid gap-2 md:grid-cols-2">
-        {items.slice(0, 6).map((item, idx) => (
-          <div key={`${item.title}-${idx}`} className="rounded-md bg-white/80 border border-white px-3 py-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  item.level === "critical"
-                    ? "bg-rose-500"
-                    : item.level === "warning"
-                      ? "bg-amber-500"
-                      : "bg-emerald-500"
-                }`}
-              />
-              {item.section && <span className="text-slate-500">{t(item.section)}</span>}
-              <span>{t(item.title)}</span>
-            </div>
-            <p className="text-[11px] text-slate-600 mt-1">{t(item.detail)}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function FvSectionHeader({
   title,
   description,
@@ -716,7 +661,8 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
   // Il PDF, senza un logo nel modello, usa quello aziendale (fv-genera-pdf,
   // _shared/logoAzienda.ts): l'anteprima fa lo stesso.
   const { effectiveCompany } = useAuth();
-  const logoAnteprima = (form.logo_url as string | null) || effectiveCompany?.logo_url || null;
+  const logoAnteprima = form.logo_url?.trim() || effectiveCompany?.logo_url || null;
+  const misureLogo = misureLogoFv(form.pdf_blocchi);
   const companyId = useEffectiveCompanyId();
   const [dirty, setDirty] = useState(false);
   const [localSaved, setLocalSaved] = useState(localModule?.saved ?? true);
@@ -962,23 +908,6 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
     () => listinoMacrocategorie.filter(listinoMacroIsForFotovoltaico),
     [listinoMacrocategorie],
   );
-  const qualityItems = useMemo(
-    () =>
-      localModule ? [
-        { level: "warning", section: "Intervento", title: t("Configurazione da confermare"), detail: t("Modello, compatibilità, capacità utile, potenza e dotazioni devono corrispondere alla fornitura reale.") },
-        ...(!form.condizioni_legali_attivo || !String(form.condizioni_legali_testo ?? "").trim() ? [{ level: "critical", section: "Condizioni", title: t("Condizioni da aggiungere"), detail: t("Inserisci e verifica i testi approvati dell'azienda prima di utilizzare il modulo per un'offerta.") }] : []),
-        { level: "warning", section: "Azienda", title: t("Verifica i contenuti ereditati"), detail: t("La presentazione proviene dal modello aziendale. Conferma che sia corretta; aggiungi solo referenze e certificazioni reali.") },
-      ] as FvTemplateQualityItem[] : buildFvTemplateQualityItems({
-        ...form,
-        recensioni: form.recensioni?.map(r => ({ ...r })),
-        certificazioni: form.certificazioni?.map(r => ({ ...r })),
-        cantieri_galleria: form.cantieri_galleria?.map(r => ({ ...r })),
-        listino_macrocategorie_fv: fvListinoMacrocategorie,
-      }),
-    [form, fvListinoMacrocategorie, localModule],
-  );
-  const qualityCriticalCount = qualityItems.filter((item) => item.level === "critical").length;
-  const qualityWarningCount = qualityItems.filter((item) => item.level === "warning").length;
   const aziendale=!!modelloAzienda(form);
   const usaCopertinaIndustriale=aziendale&&copertinaIndustrialeAttiva(form.pdf_blocchi);
   const fotoCopertinaDiSerie=eFotoDiSerie(form.pdf_cover_image_url);
@@ -987,6 +916,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
     const custom = localModule?.id === "accumulo" ? FV_ACCUMULO_LABELS[key] : undefined;
     return custom ? { ...section, description: custom.descrizione } : section;
   });
+  const indiceSezione = editorSections.findIndex(item => item.id === activeSection);
   const activeMeta = editorSections.find((section) => section.id === activeSection) ?? editorSections[0];
 
   const recensioni = form.recensioni ?? [];
@@ -1539,19 +1469,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
               {localSaved ? t("✓ Salvato") : t("Modello pronto · non ancora salvato")}
             </span>
           )}
-          <span
-            className={
-              "hidden items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium lg:inline-flex " +
-              (qualityCriticalCount > 0
-                ? "border-rose-200 bg-rose-50 text-rose-700"
-                : qualityWarningCount > 0
-                  ? "border-amber-200 bg-amber-50 text-amber-700"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-700")
-            }
-          >
-            {qualityCriticalCount > 0 ? "!" : qualityWarningCount > 0 ? "!" : "✓"}
-            {t("Qualità:")} {qualityCriticalCount > 0 ? t("{qualityCriticalCount} critici", { qualityCriticalCount: String(qualityCriticalCount ?? "") }) : qualityWarningCount > 0 ? t("{qualityWarningCount} avvisi", { qualityWarningCount: String(qualityWarningCount ?? "") }) : t("pronto")}
-          </span>
+
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {localModule && moduleDefaults && <InterventionTextPicker title={localModule.id === "accumulo" ? t("Accumulo fotovoltaico") : moduleDefaults.pdf_cover_eyebrow || t("Fotovoltaico")} choices={accumuloCopyChoices(moduleDefaults)} onApply={patch => { setForm(prev => ({ ...prev, ...patch })); setDirty(true); }} />}
@@ -1590,9 +1508,17 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
         </div>
       </div>
 
-      <FvTemplateQualityPanel items={qualityItems} local={!!localModule} />
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace navigazioneFv={
+        <div className="mr-auto flex min-w-0 items-center gap-1">
+          <Button type="button" variant="ghost" size="icon" aria-label={t("Sezione precedente")} disabled={indiceSezione <= 0} onClick={() => selectSection(editorSections[indiceSezione - 1].id)}><ChevronLeft size={16}/></Button>
+          <strong className="max-w-[200px] truncate text-sm">{t(activeMeta.label)}</strong>
+          <Button type="button" variant="ghost" size="icon" aria-label={t("Sezione successiva")} disabled={indiceSezione < 0 || indiceSezione >= editorSections.length - 1} onClick={() => selectSection(editorSections[indiceSezione + 1].id)}><ChevronRight size={16}/></Button>
+        </div>
+      } modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":fotovoltaico:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>
             <div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1610,7 +1536,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
         <>
           <FvSectionHeader
             title={t("Copertina")}
-            description={t("Come nel serramento: puoi controllare immagine, titolo, sottotitolo dinamico, colori e card cliente della prima pagina.")}
+            description={t("Personalizza immagine, titolo e dati del cliente in copertina.")}
             number={1}
           />
           {/* ─── Preset stili cover 1-click (parità Serramenti) ───────────── */}
@@ -1621,7 +1547,7 @@ if (field === "subtitle") { update("pdf_cover_subhero", (value ?? "") || null); 
 if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?? "") || null); } }} dynamicSubtitle  placeholders={(value, onChange) => <PlaceholderChips value={value} onChange={onChange} accumulo={localModule?.id==="accumulo"} />} /></div>
           {/* Colonna singola: l'anteprima è ora nel pannello live globale a destra. */}
           <div className="grid gap-4">
-            {aziendale&&<div className="space-y-2 rounded-lg border p-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={usaCopertinaIndustriale} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),attiva:e.target.checked}})}/>{t("Copertina industriale editoriale")}</label>{usaCopertinaIndustriale&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={fotoCopertinaDiSerie} checked={fotoCopertinaDiSerie||(form.pdf_blocchi?.copertina_industriale as {foto_illustrativa?:boolean})?.foto_illustrativa===true} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),foto_illustrativa:e.target.checked}})}/>{t("Indica la foto come immagine illustrativa")}</label>}{usaCopertinaIndustriale&&<Button type="button" variant="outline" size="sm" onClick={()=>update("pdf_cover_image_url",IMMAGINE_COPERTINA_INDUSTRIALE)}>{t("Usa immagine industriale standard")}</Button>}</div>}
+            {aziendale&&<div className="space-y-2 rounded-lg border p-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={usaCopertinaIndustriale} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),attiva:e.target.checked}})}/>{t("Copertina industriale editoriale")}</label>{usaCopertinaIndustriale&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={fotoCopertinaDiSerie} checked={fotoCopertinaDiSerie||(form.pdf_blocchi?.copertina_industriale as {foto_illustrativa?:boolean})?.foto_illustrativa===true} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),foto_illustrativa:e.target.checked}})}/>{t("Indica la foto come immagine illustrativa")}</label>}{usaCopertinaIndustriale&&<Button type="button" variant="outline" size="sm" onClick={()=>update("pdf_cover_image_url",fotoIndustrialeStandard(modelloAzienda(form)))}>{t("Usa immagine industriale standard")}</Button>}</div>}
             <TemplateCoverDesignControls hasImage={!!form.pdf_cover_image_url} photoHint={usaCopertinaIndustriale?"Foto e testi hanno aree separate. Colori, dimensioni, logo e scheda cliente restano personalizzabili.":undefined} fields={([
 {id:"eyebrowSize",kind:"range",value:form.pdf_cover_eyebrow_size ?? 11,min:8,max:14,step:1,unit:"pt",onChange:value=>update("pdf_cover_eyebrow_size", value)},
 {id:"titleSize",kind:"range",value:usaCopertinaIndustriale?Math.min(44,form.pdf_cover_title_size??40):form.pdf_cover_title_size??40,hint:usaCopertinaIndustriale?"Dimensione massima: il titolo si adatta se il testo è lungo.":undefined,min:28,max:usaCopertinaIndustriale?44:64,step:1,unit:"pt",onChange:value=>update("pdf_cover_title_size", value)},
@@ -1656,7 +1582,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
         <>
       <FvSectionHeader
         title={t("Azienda e stile")}
-        description={t("Questa sezione allinea il modulo FV alla struttura serramenti: identità, contatti e dati usati nel PDF.")}
+        description={t("Scegli il logo, i colori e i recapiti del preventivo.")}
         number={1}
       />
       <FvSettingsCard
@@ -1666,7 +1592,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
       >
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-12 md:col-span-3">
-            <Label className="text-xs mb-1 block">{t("Logo PDF")}</Label>
+            <Label className="text-xs mb-1 block">{t("Logo del preventivo")}</Label>
             <input
               ref={logoInputRef}
               type="file"
@@ -1675,11 +1601,11 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
               onChange={(e) => e.target.files?.[0] && handleLogoUpload(e.target.files[0])}
             />
             <div
-              className="aspect-square rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-sky-300 hover:bg-sky-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
+              className="h-24 rounded-md border-2 border-dashed border-slate-200 bg-muted/20 hover:border-sky-300 hover:bg-sky-50/30 cursor-pointer flex items-center justify-center overflow-hidden relative"
               onClick={() => !uploadingLogo && logoInputRef.current?.click()}
             >
-              {form.logo_url ? (
-                <ImgRiservata loading="lazy" src={form.logo_url} alt={t("Logo azienda")} className="w-full h-full object-contain p-2" />
+              {logoAnteprima ? (
+                <ImgRiservata loading="lazy" src={logoAnteprima} alt={t("Logo azienda")} className="w-full h-full object-contain p-2" />
               ) : (
                 <div className="text-center p-3">
                   <ImageIcon className="h-8 w-8 mx-auto text-muted-foreground/40 mb-1" />
@@ -1705,7 +1631,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
               {form.logo_url && (
                 <Button
                   size="sm" variant="outline"
-                  onClick={() => update("logo_url", null)}
+                  title={t("Ripristina logo aziendale")} aria-label={t("Ripristina logo aziendale")} onClick={() => update("logo_url", null)}
                   className="h-7 text-[11px] text-rose-600"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -1715,22 +1641,21 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
             <p className="text-[10px] text-muted-foreground mt-1">{t("PNG/JPG, max 5 MB. Sfondo trasparente consigliato.")}</p>
           </div>
 
-          {/* Logo copertina: UNIFORMATO — la copertina usa automaticamente il logo
-              principale (il PDF FV usa sempre logo_url). Niente secondo upload. */}
-          <div className="col-span-12 md:col-span-3">
-            <Label className="text-xs mb-1 block">{t("Logo copertina")}</Label>
-            <div className="rounded-md border border-sky-200 bg-sky-50/50 p-2.5 flex items-center gap-2 dark:border-sky-900/40 dark:bg-sky-950/30">
-              <div className="h-10 w-10 rounded bg-slate-900 flex items-center justify-center overflow-hidden shrink-0 p-1">
-                {form.logo_url ? (
-                  <ImgRiservata loading="lazy" src={form.logo_url as string} alt="" className="h-full w-full object-contain" />
-                ) : (
-                  <ImageIcon className="h-4 w-4 text-slate-500" />
-                )}
-              </div>
-              <p className="text-[10px] text-sky-900 dark:text-sky-200 leading-snug">
-                {(() => { const [logoPrima, logoDopo = ""] = t("Usa automaticamente il {logo}. Nessun secondo logo da caricare.").split("{logo}"); return <>{logoPrima}<strong>{t("logo principale")}</strong>{logoDopo}</>; })()}
-              </p>
-            </div>
+          <div className="col-span-12 md:col-span-3 space-y-3">
+            <p className="text-xs font-medium">{form.logo_url ? t("Logo personalizzato del modello") : logoAnteprima ? t("Logo del profilo aziendale") : t("Nessun logo · verrà usato il nome")}</p>
+            {form.logo_url && effectiveCompany?.logo_url && <Button type="button" variant="outline" size="sm" onClick={()=>update("logo_url",null)}>{t("Usa logo aziendale")}</Button>}
+            {([
+              ["logo_copertina_mm", t("Copertina"), misureLogo.copertina, 14, usaCopertinaIndustriale ? 22 : 30],
+              ["logo_testata_mm", t("Pagine interne"), misureLogo.testata, 6, 12],
+            ] as const).map(([key,label,value,min,max]) => (
+              <label key={key} className="block text-xs">
+                <span className="flex justify-between gap-1">{label}<strong>{Math.min(value,max)} mm</strong></span>
+                <input type="range" className="mt-1 w-full accent-primary" min={min} max={max} value={Math.min(value,max)}
+                  disabled={!logoAnteprima || (key==="logo_copertina_mm" && form.pdf_cover_logo_position==="hidden")}
+                  onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,[key]:Number(e.target.value)})}/>
+              </label>
+            ))}
+            <p className="text-xs text-muted-foreground">{form.pdf_cover_logo_position==="hidden" ? t("Logo nascosto in copertina. Puoi riattivarlo nella sezione Copertina.") : t("Un unico logo per copertina e pagine interne. Le proporzioni restano invariate.")}</p>
           </div>
 
           <div className="col-span-12 md:col-span-6 grid grid-cols-12 gap-3">
@@ -1826,15 +1751,20 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
         <>
           <FvSectionHeader
             title={t("Chi siamo e garanzie")}
-            description={t("La pagina dopo la copertina: chi siete, poi le garanzie, perché scegliervi e le certificazioni (più sotto).")}
+            description={t("Scegli dove mostrare la presentazione e la foto della squadra.")}
             number={2}
           />
           <FvSettingsCard
             title={t("Presentazione azienda")}
-            description={t("Racconta specializzazione FV, metodo, squadra e affidabilita operativa.")}
+            description={t("Racconta come lavorate e chi seguirà il cliente.")}
             icon={<Building2 className="h-4 w-4" />}
           >
             <label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={normalizeFvPdfPagesOrder(form.pdf_pages_order).some(p=>p.id==="chi_siamo"&&p.visible)} onChange={e=>update("pdf_pages_order",conPaginaVisibile(ordinePagineFv,"chi_siamo",e.target.checked))}/>{t("Presentazione Chi siamo su una pagina dedicata")}</label>
+            <p className="mb-4 text-xs text-slate-600">{ordinePagineFv.some(p=>p.id==="chi_siamo"&&p.visible)
+              ? t("La presentazione ha una pagina dedicata con foto panoramica.")
+              : ordinePagineFv.some(p=>p.id==="garanzie"&&p.visible)
+              ? t("La presentazione appare nella pagina Garanzie, con la foto accanto al testo.")
+              : t("Presentazione nascosta. Attiva la pagina dedicata oppure la pagina Garanzie.")}</p>
             <div className="grid grid-cols-12 gap-3">
               <div className="col-span-12 md:col-span-5">
                 <Label className="text-xs">{t("Titolo pagina")}</Label>
@@ -1847,15 +1777,15 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
               </div>
               <div className="col-span-12 md:col-span-7">
                 <Label className="text-xs">{t("Foto team / azienda")}</Label>
-                <div className="flex items-center gap-3 mt-1">
+                <div className="flex flex-wrap items-center gap-3 mt-1">
                   {form.foto_team_url ? (
                     <ImgRiservata
                       src={form.foto_team_url}
                       alt={t("Foto azienda")}
-                      className="h-12 w-16 rounded object-cover border border-slate-200"
+                      className="h-24 w-40 rounded object-cover border border-slate-200"
                     />
                   ) : (
-                    <div className="h-12 w-16 rounded border border-dashed border-slate-300 bg-slate-50" />
+                    <div className="h-24 w-40 rounded border border-dashed border-slate-300 bg-slate-50" />
                   )}
                   <input
                     ref={fotoTeamInputRef}
@@ -2131,7 +2061,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
         <>
       <FvSectionHeader
         title={t("Macro-categorie dal listino prodotti")}
-        description={t("Il PDF FV usa la stessa logica dei serramenti: foto, nomi e descrizioni arrivano dal listino prodotti aziendale.")}
+        description={t("Foto, nomi e descrizioni provengono dal listino aziendale.")}
         number={2}
       />
       <FvSettingsCard
@@ -2231,7 +2161,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
 
       <FvSettingsCard
         title={t("Pagine dedicate macrocategoria")}
-        description={t("Attiva le pagine PDF storytelling direttamente dal listino prodotti, come nei serramenti.")}
+        description={t("Attiva le pagine PDF storytelling direttamente dal listino prodotti.")}
         icon={<FileText className="h-4 w-4" />}
       >
         {localModule ? <p className="rounded-lg border p-4 text-sm">{t("Le schede prodotto provengono dal listino. In questo modello non vengono modificati i dati condivisi.")}</p> : <MacroPagineDedicateManager vertical="fotovoltaico" />}
@@ -2573,6 +2503,9 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
           <div className={templateEditorLayout.previewPanel}>
             <Suspense fallback={<div className="h-full rounded-lg border bg-muted/20 flex items-center justify-center text-xs text-muted-foreground">{t("Carico anteprima…")}</div>}>
               <FvLivePreviewPanel
+              companyId={companyId}
+              phone={companyAnagrafica?.telefono}
+              email={companyAnagrafica?.email}
                 form={form as unknown as Record<string, unknown>}
                 companyName={form.ragione_sociale || companyAnagrafica?.ragione_sociale || null}
                 logoUrl={logoAnteprima}
@@ -2690,6 +2623,9 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
       {previewOpen && (
         <Suspense fallback={null}>
           <FvTemplatePreviewDialog
+              companyId={companyId}
+              phone={companyAnagrafica?.telefono}
+              email={companyAnagrafica?.email}
             open={previewOpen}
             renderCampione={localModule?.renderCampione}
             onOpenChange={setPreviewOpen}

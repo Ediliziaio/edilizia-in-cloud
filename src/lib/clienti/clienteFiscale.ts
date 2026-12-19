@@ -1,3 +1,4 @@
+import { sedeFiscale } from "../../../supabase/functions/_shared/sedeFiscale";
 // Il cliente come lo vede la fattura: Privato, Azienda o Pubblica Amministrazione
 // (lotto 1 del piano «Clienti privati, aziende e PA», 15/11/2026).
 //
@@ -60,6 +61,10 @@ export interface ClienteFiscaleForm {
 const t = (v: unknown): string => String(v ?? "").trim();
 const senzaSpazi = (v: unknown): string => t(v).replace(/\s+/g, "");
 
+export function sedeCliente(f: ClienteFiscaleForm) {
+  return sedeFiscale({indirizzo_comune:f.indirizzoComune, indirizzo_provincia:f.indirizzoProvincia,
+    indirizzo_nazione:f.indirizzoNazione, indirizzo_cap:f.indirizzoCap});
+}
 export function pulisciClienteFiscale(f: ClienteFiscaleForm): ClienteFiscaleForm {
   return {
     ...f,
@@ -77,7 +82,7 @@ export function pulisciClienteFiscale(f: ClienteFiscaleForm): ClienteFiscaleForm
     indirizzoVia: t(f.indirizzoVia),
     indirizzoCap: senzaSpazi(f.indirizzoCap),
     indirizzoComune: t(f.indirizzoComune),
-    indirizzoProvincia: senzaSpazi(f.indirizzoProvincia).toUpperCase(),
+    indirizzoProvincia: sedeCliente(f).sigla || t(f.indirizzoProvincia).toUpperCase(),
     indirizzoNazione: senzaSpazi(f.indirizzoNazione).toUpperCase() || "IT",
     codiceIpa: senzaSpazi(f.codiceIpa),
     split: f.split ?? "azienda",
@@ -141,6 +146,8 @@ export function problemiClienteFiscale(form: ClienteFiscaleForm, perFattura = fa
     const u = erroreCodiceUfficio(f.ufficioCodice);
     if (u) e.ufficioCodice = u;
   }
+  const sede = sedeCliente(f);
+  if (italia && sede.errore && (perFattura || f.indirizzoProvincia)) e.indirizzoProvincia = sede.errore;
   if (perFattura) {
     if (!f.indirizzoVia) e.indirizzoVia = "L'indirizzo è obbligatorio per fatturare";
     if (!f.indirizzoComune) e.indirizzoComune = "Il comune è obbligatorio per fatturare";

@@ -10,8 +10,10 @@ import { useMemo } from "react";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { cn } from "@/lib/utils";
 import { RilevazioniMezziRapportino } from "@/components/orders/RilevazioniMezziRapportino";
-import { CampiModuloLettura } from "@/components/campo/CampiModuloLettura";
-import { bloccoFasi, oreBrevi, type FaseBlocco, type MaterialeBlocco } from "../../../supabase/functions/genera-pdf-rapportino/model";
+import { CampiModuloLettura, valoreDaLeggere } from "@/components/campo/CampiModuloLettura";
+import { useTestoModulo } from "@/lib/campo/lingua/TestiModulo";
+import { valoreInTesto, valoriDaStampare } from "../../../supabase/functions/_shared/moduliCantiere";
+import { bloccoFasi, oreBrevi, type FaseBlocco, type MaterialeBlocco, type MaterialeNota, type SottofaseNota } from "../../../supabase/functions/genera-pdf-rapportino/model";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -25,20 +27,54 @@ interface Props {
    * (hanno solo phase_id e ore): senza, la scheda si chiamerebbe «Lavorazione non identificata».
    */
   nomiFasi?: ReadonlyMap<string, string>;
+  /** Nome, unità e quantità a contratto delle voci del computo: senza, «6» resta un numero senza contratto. */
+  nomiSottofasi?: ReadonlyMap<string, SottofaseNota>;
+  /** Quanto prevede il computo di ogni materiale: senza, le quantità restano nude com'erano. */
+  previstiMateriali?: ReadonlyMap<string, MaterialeNota>;
 }
 
 const NESSUN_NOME: ReadonlyMap<string, string> = new Map();
+const NESSUN_PREVISTO: ReadonlyMap<string, MaterialeNota> = new Map();
+const NESSUNA_VOCE: ReadonlyMap<string, SottofaseNota> = new Map();
 
 const ETICHETTA = "text-xs font-semibold uppercase tracking-wide text-slate-500";
 
 const conto = (t: ReturnType<typeof useT>, n: number, singolare: string, plurale: string) => t(n === 1 ? singolare : plurale, { n });
 
+/**
+ * Un materiale dichiarato, coi campi propri che l'azienda chiede sulla riga (lotto, scarto…).
+ *
+ * Fino all'08/12/2026 questa riga mostrava solo nome, quantità, unità e origine: il valore si
+ * scriveva e non si rileggeva più. Il PDF lo stampava già (`nomeMateriale` in
+ * `genera-pdf-rapportino/render.ts`) e l'export lo metteva nel foglio «Materiali»: era rimasta
+ * indietro solo la lettura a schermo, cioè il posto dove chi ha scritto il rapportino va a
+ * controllare quello che ha scritto.
+ *
+ * Il filtro `stampa` c'è anche qui, benché la scheda si apra solo dall'app: un campo `mai` non
+ * deve comparire da nessuna parte, e il giorno che questo blocco finisse in una pagina per il
+ * committente la regola sarebbe già al suo posto, non da ricordare.
+ *
+ * Etichette e risposte passano da `useTestoModulo`, come in `CampiModuloLettura`: chi legge il
+ * rapportino nella sua lingua le vede tradotte anche qui.
+ */
 function RigaMateriale({ m }: { m: MaterialeBlocco }) {
+  const testo = useTestoModulo();
+  const campi = valoriDaStampare(m.campi ?? [], "interno");
   return (
     <li className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
-      <span className="min-w-0 break-words text-slate-900">{m.nome}</span>
+      <span className="min-w-0 break-words text-slate-900">
+        {m.nome}
+        {campi.length > 0 && (
+          <span className="mt-0.5 block text-xs text-slate-500">
+            {campi.map((v) => `${testo(v.etichetta)}: ${valoreInTesto(valoreDaLeggere(v, testo))}`).join(" · ")}
+          </span>
+        )}
+      </span>
       <span className="shrink-0 text-right tabular-nums text-slate-700">
-        <span className="font-semibold">{m.quantita}</span> {m.unita !== "-" ? m.unita : ""}
+        {/* «20 di 300 sacchi»: la stessa lingua delle lavorazioni e del verbale SAL. Senza il previsto
+            accanto, il numero dichiarato non dice se si è a metà o se si è già sforato. */}
+        <span className="font-semibold">{m.quantita}</span>
+        {m.su ? <span className="text-slate-500"> {m.su}</span> : null} {m.unita !== "-" ? m.unita : ""}
         <span className="block text-xs text-slate-500">{m.origine}</span>
       </span>
     </li>
@@ -72,6 +108,7 @@ function SchedaFase({ fase, compatto, onFoto }: { fase: FaseBlocco; compatto: bo
   );
   if (compatto) {
     const dettagli = [
+      fase.sottofasi.length ? conto(t, fase.sottofasi.length, "{n} voce", "{n} voci") : "",
       fase.materiali.length ? conto(t, fase.materiali.length, "{n} materiale", "{n} materiali") : "",
       fase.foto.length ? conto(t, fase.foto.length, "{n} foto", "{n} foto") : "",
     ].filter(Boolean).join(" · ");
@@ -99,6 +136,20 @@ function SchedaFase({ fase, compatto, onFoto }: { fase: FaseBlocco; compatto: bo
         )}
         {fase.ore !== null && <p className="mt-1.5 text-xs text-slate-600">{t("{ore} dichiarate su questa lavorazione", { ore: oreBrevi(fase.ore) })}</p>}
       </header>
+      {fase.sottofasi.length > 0 && (
+        <div>
+          <p className={cn(ETICHETTA, "px-3 pt-2")}>{t("Cosa è stato fatto")}</p>
+          <ul className="divide-y">
+            {fase.sottofasi.map((s, i) => (
+              <li key={i} className="flex items-start justify-between gap-3 px-3 py-1.5">
+                <span className="min-w-0 break-words text-sm text-slate-800">{s.nome}</span>
+                <span className={cn("shrink-0 whitespace-nowrap text-xs font-medium tabular-nums",
+                  s.fatta ? "text-emerald-700" : "text-slate-600")}>{s.esito}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {fase.materiali.length > 0 && (
         <div>
           <p className={cn(ETICHETTA, "px-3 pt-2")}>{t("Materiali usati")}</p>
@@ -116,17 +167,17 @@ function SchedaFase({ fase, compatto, onFoto }: { fase: FaseBlocco; compatto: bo
           <CampiModuloLettura titolo="Dati della lavorazione" valori={fase.campi.map(c => ({ ...c, fase_nome: undefined as string | undefined }))} />
         </div>
       )}
-      {fase.materiali.length === 0 && fase.foto.length === 0 && fase.campi.length === 0 && (
+      {fase.materiali.length === 0 && fase.foto.length === 0 && fase.campi.length === 0 && fase.sottofasi.length === 0 && (
         <p className="px-3 py-2 text-xs text-slate-500">{t("Nessun materiale né foto legati a questa lavorazione.")}</p>
       )}
     </section>
   );
 }
 
-export function RapportinoBlocchi({ report, onFoto, compatto = false, className, nomiFasi = NESSUN_NOME }: Props) {
+export function RapportinoBlocchi({ report, onFoto, compatto = false, className, nomiFasi = NESSUN_NOME, nomiSottofasi = NESSUNA_VOCE, previstiMateriali = NESSUN_PREVISTO }: Props) {
   const b = useMemo(
-    () => bloccoFasi({ fasi_lavorate: report.fasi_lavorate, materiali_usati: report.materiali_usati, foto_urls: report.foto_urls, campi_extra: report.campi_extra }, nomiFasi),
-    [report.fasi_lavorate, report.materiali_usati, report.foto_urls, report.campi_extra, nomiFasi],
+    () => bloccoFasi({ fasi_lavorate: report.fasi_lavorate, materiali_usati: report.materiali_usati, foto_urls: report.foto_urls, campi_extra: report.campi_extra }, nomiFasi, nomiSottofasi, previstiMateriali),
+    [report.fasi_lavorate, report.materiali_usati, report.foto_urls, report.campi_extra, nomiFasi, nomiSottofasi, previstiMateriali],
   );
   const t = useT();
   const conFasi = b.fasi.length > 0;

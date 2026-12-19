@@ -115,7 +115,7 @@ describe("Company WhatsApp: actual database and HTTP handler", () => {
     await ctx.db.query("INSERT INTO company_openwa_access(company_id,enabled) VALUES($1,true)", [A]);
     // The deployed v0.23.3 Create/UpdateWebhookDto accepts these subscriptions;
     // message.receipt is a parser compatibility alias, not a gateway event.
-    const supported = new Set(["message.received", "session.status", "message.ack", "message.failed"]);
+    const supported = new Set(["message.received", "message.sent", "session.status", "message.ack", "message.failed"]);
     remote.mockImplementation(async (path, init) => {
       if (path === "/api/sessions" && init?.method === "POST") return ok({ id: "created-remote" });
       if (path.endsWith("/webhooks") && !init) return ok(existing ? [{ id: "hook-1", url: "https://test/webhook", events: ["message.received", "session.status"] }] : []);
@@ -468,6 +468,46 @@ describe("Authenticated provider callbacks", () => {
     await Promise.all([hook(payload), hook(payload)]);
     expect((await ctx.db.query("SELECT * FROM company_openwa_messages")).rows)
       .toHaveLength(1);
+  });
+  it("subscribes existing verified lines to phone sends without changing other hooks", async () => {
+    await seed();
+    const url = "https://test/webhook";
+    remote.mockImplementation(async (path) => path.endsWith("/webhooks")
+      ? ok([{id:"other",url:"https://other.invalid",events:[]},{id:"own",url,events:["message.received","message.ack"]}])
+      : ok({status:"ready",phone:"393331234567"}));
+    expect((await reconcileCompanyOpenWa(ctx.admin, remote, url)).failed).toBe(0);
+    const writes = remote.mock.calls.filter(([,init]) => init?.method === "PUT");
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toMatch(/webhooks\/own$/);
+    expect(JSON.parse(String(writes[0][1]?.body)).events).toEqual(["message.received","message.ack","message.sent"]);
+  });
+  it("preserves the original request when the gateway echoes a CRM send", async () => {
+    await seed();
+    const data = {id:"msg-1",fromMe:true,to:"393339876543@c.us",body:"Ciao"};
+    const echo = () => hook({event:"message.sent",session:"remote-a",data});
+    let raceStatus = 0;
+    remote.mockImplementation(async path => {
+      if (path.endsWith("send-text")) {
+        raceStatus = (await echo()).status;
+        return ok({id:data.id});
+      }
+      return ok({status:"ready",phone:"393331234567"});
+    });
+    expect((await call("send_text",A,{session_id:SA,to:"+393339876543",text:data.body,request_id:USER})).status).toBe(200);
+    expect(raceStatus).toBe(503);
+    expect((await echo()).status).toBe(200);
+    expect((await ctx.db.query("SELECT request_id,status FROM company_openwa_messages")).rows)
+      .toEqual([{request_id:USER,status:"sent"}]);
+  });
+  it("stores linked-device sends once on the recipient thread and ignores group sends", async () => {
+    await seed();
+    const data = {id:"phone-1", fromMe:true, from:"393331234567@c.us", to:"393339876543@s.whatsapp.net", body:"Confermato"};
+    for (const event of ["message.sent","message.received"]) {
+      expect((await hook({event,session:"remote-a",data})).status).toBe(200);
+    }
+    await hook({event:"message.sent",session:"remote-a",data:{...data,id:"group",to:"123@g.us"}});
+    expect((await ctx.db.query("SELECT direction,status,chat_id,body FROM company_openwa_messages")).rows)
+      .toEqual([{direction:"outbound",status:"sent",chat_id:"393339876543@c.us",body:"Confermato"}]);
   });
   it("ignores echo, unknown events, groups and disabled company callbacks", async () => {
     await seed();
@@ -1062,4 +1102,35 @@ describe("Unresolved identities cannot be guessed as phone numbers", () => {
       false,
     );
   });
+});
+
+it("syncs private marks independently from assignment and pauses the operative bridge",async()=>{
+  await seed();
+  await ctx.db.query("insert into profiles(id,company_id) values($1,$2)",[USER,A]);
+  await ctx.db.query("update company_openwa_sessions set purpose='operativo' where id=$1",[SA]);
+  const key={session_id:SA,chat_id:"393339876543@c.us"};
+  await ctx.db.query("insert into company_openwa_messages(company_id,session_id,chat_id,direction,status) values($1,$2,$3,'inbound','received')",[A,SA,key.chat_id]);
+  for(const [field,value] of [["pinned",true],["assignee",USER],["paused",true]]){
+    const res=await call("update_chat",A,{...key,field,value});
+    expect(res.status,await res.text()).toBe(200);
+  }
+  const result=await (await call("threads",A,{workspace:true})).json();
+  expect(result.threads[0].workspace).toMatchObject({pinned:true,assignee:USER,paused:true});
+  expect((await call("update_chat",A,{...key,field:"archived",value:true,last_id:"stale"})).status).toBe(409);
+  expect((await call("update_chat",B,{...key,field:"paused",value:false})).status).toBe(403);
+  expect((await hook({event:"message.received",session:"remote-a",data:{id:"paused-1",from:key.chat_id,body:"Presente"}})).status).toBe(200);
+  expect((await ctx.db.query("select id from company_openwa_messages")).rows).toHaveLength(2);
+});
+it("accepts a PCM voice file as a document and rejects spoofed audio",async()=>{
+  await seed();
+  remote.mockImplementation(async (path:string)=>path.endsWith("send-document")?ok({id:"wav-1"}):ok({status:"ready"}));
+  const args={session_id:SA,to:"+393339876543",text:"",request_id:USER,media_type:"audio/wav"};
+  expect((await call("send_media",A,{...args,media_base64:btoa("invalid")})).status).toBe(400);
+  const bytes=new Uint8Array(46);
+  const view=new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("RIFF"));bytes.set(new TextEncoder().encode("WAVEfmt "),8);bytes.set(new TextEncoder().encode("data"),36);
+  for(const [k,v] of [[4,38],[16,16],[20,1],[22,1],[24,16000],[28,32000],[32,2],[34,16],[40,2]])view.setUint16(k,v,true);
+  const res=await call("send_media",A,{...args,request_id:SA,media_base64:btoa(String.fromCharCode(...bytes))});
+  expect(res.status,await res.text()).toBe(200);
+  expect(remote.mock.calls.some(([p,o])=>p.endsWith("send-document")&&String(o?.body).includes("vocale.wav"))).toBe(true);
 });

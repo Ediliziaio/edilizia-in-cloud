@@ -36,7 +36,7 @@ export interface PrezziVoce {
 const ordine = (a: PrezzoDitta, b: PrezzoDitta) =>
   Number(b.is_default ?? false) - Number(a.is_default ?? false)
   || (a.sort_order ?? 0) - (b.sort_order ?? 0)
-  || String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));
+  || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || a.id.localeCompare(b.id);
 
 /** Per ogni voce del listino, il prezzo della ditta che vale quel giorno, gli altri e la storia. */
 export function prezziPerVoce(prezzi: ReadonlyArray<PrezzoDitta>, giorno: string): Map<string, PrezziVoce> {
@@ -87,4 +87,28 @@ export function righeDaSalvare(
 export function scartoDalCosto(prezzoDitta: number | null | undefined, costoNostro: number | null | undefined): number | null {
   if (prezzoDitta == null || !costoNostro) return null;
   return Math.round(((prezzoDitta - costoNostro) / costoNostro) * 1000) / 10;
+}
+
+/** Confronto ottimistico anche quando non esiste ancora un prezzo. */
+export function conPrezzoAtteso(riga: RigaListinoDitta, prezzi: ReadonlyMap<string, PrezziVoce>) {
+  const p = prezzi.get(riga.tariffa_id)?.principale;
+  return { ...riga, atteso: p ? { id: p.id, costo: p.costo } : null };
+}
+
+/** Ricalcolo solo delle tariffe principali già concordate e filtrate. */
+export function variazioniListino(
+  voci: readonly {id:string; tipo:string; nome:string; costo:number|null}[],
+  prezzi: ReadonlyMap<string, PrezziVoce>, tipo:string, percentuale:string, dalCosto:boolean,
+) {
+  const testo = percentuale.trim();
+  if (!/^[+-]?\d{1,3}([.,]\d{1,2})?$/.test(testo)) return [];
+  const punti = Math.round(Number(testo.replace(",", ".")) * 100);
+  if (punti <= -10000 || (dalCosto && punti < 0)) return [];
+  return voci.flatMap(v => {
+    const attuale = Number(prezzi.get(v.id)?.principale?.costo);
+    const base = dalCosto ? Number(v.costo) : attuale;
+    if ((tipo && tipo !== v.tipo) || !(attuale > 0) || !(base > 0) || !Number.isSafeInteger(Math.round(base*10000))) return [];
+    const nuovo = Number((BigInt(Math.round(base*10000))*BigInt(10000+punti)+5000n)/10000n)/10000;
+    return nuovo > 0 && nuovo !== attuale ? [{id:v.id, nome:v.nome, attuale, nuovo}] : [];
+  });
 }

@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 /**
  * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, più rendiconti anche nello stesso
  * giorno, coi prezzi. Nasce prendendo le voci di tutti i rapportini di quel giorno, o si scrive a mano;
@@ -9,6 +10,7 @@
  * lavori», «Rendiconto trasporti») e «Crea documento PDF» di tutti quelli che si stanno guardando.
  * Senza il permesso sugli importi la scheda dice perché non mostra l'elenco.
  */
+import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Loader2, Plus, Search, Truck, Wand2, X } from "lucide-react";
@@ -21,6 +23,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { cn } from "@/lib/utils";
 import {
   elencoRendiconti, salvaRendiconto, rendicontiDaRapportini, riassuntoTestata,
@@ -52,9 +56,14 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
 }) {
   const tr = useT();
   const qc = useQueryClient();
+  const companyId = useAuth().effectiveCompany?.id;
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
   const [aperto, setAperto] = useState<{ id: string | null; trasporti?: boolean } | null>(null);
-  const [prova, setProva] = useState<EsitoDaRapportini | null>(null);
+  const [esito, setProva] = useState<(EsitoDaRapportini & {ordine:string; dal:string; al:string}) | null>(null);
+  const [periodo, setPeriodo] = useState({dal:"", al:""});
+  const prova = esito?.ordine === orderId ? esito : null;
+  const aggiornato = prova && periodo.dal === prova.dal && periodo.al === prova.al;
+  const invertito = !!periodo.dal && !!periodo.al && periodo.al < periodo.dal;
   // «Nuovo rendiconto» chiede prima il giorno: ogni apertura crea un documento distinto, anche nello stesso giorno.
   const [scegliGiorno, setScegliGiorno] = useState<{ data: string; trasporti: boolean; richiestaId: string } | null>(null);
   const [filtri, setFiltri] = useState<FiltriRendiconti>(FILTRI_RENDICONTI_VUOTI);
@@ -76,8 +85,13 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
   const righe = useMemo(() => elenco.data ?? [], [elenco.data]);
 
   const calcola = useMutation({
-    mutationFn: () => rendicontiDaRapportini(orderId, true),
-    onSuccess: setProva,
+    mutationFn: async (date: typeof periodo) => ({
+      ...await rendicontiDaRapportini(orderId, true, date.dal || null, date.al || null), ...date, ordine:orderId,
+    }),
+    onSuccess: risultato => {
+      setPeriodo({dal:risultato.dal, al:risultato.al});
+      setProva(risultato);
+    },
     onError: (e) => toast.error(messaggioErrore(e, tr("Controllo non riuscito"))),
   });
   const apriGiorno = useMutation({
@@ -85,21 +99,23 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     onSuccess: ({ r, trasporti }) => {
       setScegliGiorno(null);
       if (r.aggiunti > 0) toast.success(tr("Prese le voci di {n} rapportini", { n: r.rapportini }));
-      void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
-      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+      refreshRendicontoQueries(qc, orderId, companyId);
       setAperto({ id: r.id, trasporti });
     },
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconto non aperto"))),
   });
   const crea = useMutation({
-    mutationFn: () => rendicontiDaRapportini(orderId, false),
+    mutationFn: () => {
+      if (!prova || !aggiornato || invertito || !canEditOrders || !canViewOrderAmounts) throw new Error(tr("Controllo non riuscito"));
+      return rendicontiDaRapportini(orderId, false, prova.dal || null, prova.al || null);
+    },
     onSuccess: (r) => {
       setProva(null);
-      toast.success(r.creati.length === 1 ? tr("1 rendiconto creato in bozza") : tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
+      if (r.creati.length) toast.success(r.creati.length === 1 ? tr("1 rendiconto creato in bozza") : tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
+      else if (!r.errori?.length) toast.info(tr("Già fatti: {n}", { n: r.gia_fatti }));
       // Un rapportino difettoso non ferma gli altri: chi non è passato va detto, col motivo.
       if (r.errori?.length) toast.error(tr("{n} giorni non trasformati: {motivo}", { n: r.errori.length, motivo: r.errori[0].errore }));
-      void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
-      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+      refreshRendicontoQueries(qc, orderId, companyId);
     },
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconti non creati"))),
   });
@@ -140,6 +156,19 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     return out;
   }, [filtrati, quanti]);
 
+  // Ordinando col clic sulla testa i giorni si riordinano dentro il loro mese: i titoli dei mesi restano.
+  const ORDINE_STATO: Record<StatoRendiconto, number> = { bozza: 0, confermato: 1, annullato: 2 };
+  const tab = useTabellaAScelta<RendicontoGiornaliero>("commessa_rendiconti_giornalieri", [
+    { chiave: "giorno", titolo: tr("Giorno"), prima: true, classe: "w-28 px-3", valore: (r) => r.data },
+    { chiave: "numero", titolo: tr("N."), destra: true, classe: "w-12", valore: (r) => r.numero },
+    { chiave: "lavori", titolo: tr("Lavori"), valore: (r) => r.descrizione_lavori?.trim() || null },
+    { chiave: "contenuto", titolo: tr("Contenuto"), classe: "w-40 max-md:hidden", valore: (r) => r.righe },
+    { chiave: "origine", titolo: tr("Origine"), classe: "w-44 max-lg:hidden", valore: (r) => r.rapportini },
+    { chiave: "totale", titolo: tr("Totale"), destra: true, classe: "w-28", valore: (r) => r.totale },
+    { chiave: "stato", titolo: tr("Stato"), classe: "w-24", valore: (r) => ORDINE_STATO[r.stato] },
+    { chiave: "pdf", titolo: tr("PDF"), ultima: true, destra: true, classe: "w-16" },
+  ]);
+
   if (!canViewOrderAmounts) {
     return (
       <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -171,7 +200,10 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
               <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: true })}>
                 <Truck className="mr-1.5 h-4 w-4" />{tr("Rendiconto trasporti")}
               </Button>
-              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => calcola.mutate()}>
+              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => {
+                const mese = filtri.mese;
+                calcola.mutate(mese ? {dal:mese+"-01", al:new Date(Date.UTC(Number(mese.slice(0,4)), Number(mese.slice(5)), 0)).toISOString().slice(0,10)} : {dal:"", al:""});
+              }}>
                 {calcola.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}{tr("Crea dai rapportini")}
               </Button>
             </>
@@ -277,45 +309,39 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                  I mesi sono righe di separazione dentro la stessa tabella, così le colonne non si
                  spostano passando da un mese all'altro. Sul telefono restano le colonne che contano. */
               <div className="overflow-x-auto rounded-lg border bg-card">
+                <div className="flex justify-end border-b px-2 py-1"><SceltaColonne colonne={tab.scelta} compatto /></div>
                 <table className="w-full table-fixed border-collapse text-sm">
                   <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                   <thead>
-                    <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-                      <th scope="col" className="w-28 px-3 py-1.5 text-left font-medium">{tr("Giorno")}</th>
-                      <th scope="col" className="w-12 px-2 py-1.5 text-right font-medium">{tr("N.")}</th>
-                      <th scope="col" className="px-2 py-1.5 text-left font-medium">{tr("Lavori")}</th>
-                      <th scope="col" className="w-40 px-2 py-1.5 text-left font-medium max-md:hidden">{tr("Contenuto")}</th>
-                      <th scope="col" className="w-44 px-2 py-1.5 text-left font-medium max-lg:hidden">{tr("Origine")}</th>
-                      <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Totale")}</th>
-                      <th scope="col" className="w-24 px-2 py-1.5 text-left font-medium">{tr("Stato")}</th>
-                      <th scope="col" className="w-16 px-2 py-1.5 text-right font-medium">{tr("PDF")}</th>
-                    </tr>
+                    <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">{tab.teste("px-2 py-1.5 font-medium")}</tr>
                   </thead>
                   {gruppi.map((gruppo) => (
                     <tbody key={gruppo.mese}>
                       <tr className="border-y bg-slate-50/70">
-                        <th scope="colgroup" colSpan={5} className="px-3 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                          {gruppo.etichetta}
+                        <th scope="colgroup" colSpan={tab.quante} className="px-3 py-1 text-left">
+                          <span className="flex items-center justify-between gap-3">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{gruppo.etichetta}</span>
+                            <span className="text-xs font-normal text-slate-500">
+                              <span className="tabular-nums">{formatCurrency(gruppo.euro)}</span>
+                              <span className="ml-3">{tr(gruppo.totale === 1 ? "{n} rendiconto" : "{n} rendiconti", { n: gruppo.totale })}</span>
+                            </span>
+                          </span>
                         </th>
-                        <td className="px-2 py-1 text-right text-xs tabular-nums text-slate-500">{formatCurrency(gruppo.euro)}</td>
-                        <td colSpan={2} className="px-2 py-1 text-right text-xs text-slate-500">
-                          {tr(gruppo.totale === 1 ? "{n} rendiconto" : "{n} rendiconti", { n: gruppo.totale })}
-                        </td>
                       </tr>
-                      {gruppo.righe.map((r) => (
+                      {tab.ordina(gruppo.righe).map((r) => (
                         <tr key={r.id}
                           className={cn("cursor-pointer border-b last:border-b-0 align-middle hover:bg-slate-50 focus-within:bg-slate-50",
-                            r.stato === "annullato" && "opacity-60")}>
-                          <td className="whitespace-nowrap px-3 py-1.5">
+                            r.stato === "annullato" && "opacity-60")}>{tab.celle({
+                          giorno: <td className="whitespace-nowrap px-3 py-1.5">
                             <button type="button" onClick={() => setAperto({ id: r.id })}
                               className="text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                               <span className={cn("inline-block rounded px-1.5 py-0.5 font-medium ring-1", TESSERA_STATO[r.stato])}>
                                 {fmtSafeDate(r.data, "dd/MM/yyyy")}
                               </span>
                             </button>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-xs text-muted-foreground">{r.numero}</td>
-                          <td className="overflow-hidden px-2 py-1.5">
+                          </td>,
+                          numero: <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-xs text-muted-foreground">{r.numero}</td>,
+                          lavori: <td className="overflow-hidden px-2 py-1.5">
                             <button type="button" onClick={() => setAperto({ id: r.id })}
                               className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                               <span dir="auto" className="truncate font-medium">{r.descrizione_lavori?.trim() || riassuntoTestata(r, tr)}</span>
@@ -327,14 +353,14 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                                 </span>
                               )}
                             </button>
-                          </td>
-                          <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-md:hidden">
+                          </td>,
+                          contenuto: <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-md:hidden">
                             <span>{riassuntoTestata(r, tr)}</span>
                             <span className="ml-2 text-muted-foreground">{r.righe === 1 ? tr("1 riga") : tr("{n} righe", { n: r.righe })}</span>
-                          </td>
-                          {/* Gli avvisi su una riga sola, corti: per esteso nel titolo, così la colonna
-                              dei lavori non si stringe per far posto a una frase. */}
-                          <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
+                          </td>,
+                          // Gli avvisi su una riga sola, corti: per esteso nel titolo, così la colonna
+                          // dei lavori non si stringe per far posto a una frase.
+                          origine: <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
                             {r.rapportini > 0 && <span className="mr-2">{r.rapportini === 1 ? tr("da 1 rapp.") : tr("da {n} rapp.", { n: r.rapportini })}</span>}
                             {r.rapportini_nuovi > 0 && (
                               <span className="mr-2 font-medium text-amber-700" title={tr("Rapportini di questo giorno non ancora dentro: aprilo e prendi le loro voci")}>
@@ -348,15 +374,15 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                             )}
                             {r.senza_prezzo > 0 && <span className="mr-2 font-medium text-amber-700">{tr("{n} senza prezzo", { n: r.senza_prezzo })}</span>}
                             {r.sal_id && <span className="text-blue-800" title={tr("Il giorno è dentro il rendiconto del periodo: non si modifica più")}>{tr("nel periodo")}</span>}
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
-                          <td className="whitespace-nowrap px-2 py-1.5">
+                          </td>,
+                          totale: <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>,
+                          stato: <td className="whitespace-nowrap px-2 py-1.5">
                             <span className={cn("rounded border px-1.5 text-[10px]", colore[r.stato])}>{nomeStato[r.stato]}</span>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                          </td>,
+                          pdf: <td className="whitespace-nowrap px-2 py-1.5 text-right">
                             {r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-7 px-2 text-xs" />}
-                          </td>
-                        </tr>
+                          </td>,
+                        })}</tr>
                       ))}
                     </tbody>
                   ))}
@@ -405,12 +431,12 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!prova} onOpenChange={(o) => { if (!o) setProva(null); }}>
+      <Dialog open={!!prova} onOpenChange={(o) => { if (!o && !crea.isPending && !calcola.isPending) setProva(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{tr("Crea dai rapportini")}</DialogTitle>
             <DialogDescription>
-              {prova && (prova.da_creare > 0 || prova.da_aggiornare > 0)
+              {!aggiornato ? tr("Ricalcola") : prova && (prova.da_creare > 0 || prova.da_aggiornare > 0)
                 ? [
                     prova.da_creare === 1 ? tr("Creo 1 rendiconto") : tr("Creo {n} rendiconti, uno per giorno", { n: prova.da_creare }),
                     prova.da_aggiornare === 1 ? tr("aggiorno 1 bozza.") : tr("aggiorno {m} bozze.", { m: prova.da_aggiornare }),
@@ -418,7 +444,15 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                 : tr("Non c'è niente da creare.")}
             </DialogDescription>
           </DialogHeader>
-          {prova && (
+          <div className="grid grid-cols-2 gap-3">
+            {(["dal","al"] as const).map(k => <label key={k} className="min-w-0 text-sm">
+              {k === "dal" ? tr("Dal") : tr("Al")}
+              <Input type="date" disabled={calcola.isPending || crea.isPending} value={periodo[k]} aria-invalid={invertito}
+                onChange={e => setPeriodo({...periodo,[k]:e.target.value})} />
+            </label>)}
+          </div>
+          {invertito && <p role="alert" className="text-sm text-destructive">{tr("Verifica i dati prima di salvare.")}</p>}
+          {prova && aggiornato && (
             <ul className="space-y-0.5 text-sm text-muted-foreground">
               <li>{tr("Giorni con rapportini: {n}", { n: prova.giorni })}</li>
               <li>{tr("Da creare: {n}", { n: prova.da_creare })}</li>
@@ -427,10 +461,11 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
             </ul>
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setProva(null)}>{tr("Chiudi")}</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={calcola.isPending || crea.isPending} onClick={() => setProva(null)}>{tr("Chiudi")}</Button>
+            {!aggiornato ? <Button type="button" size="sm" disabled={calcola.isPending || invertito} onClick={() => calcola.mutate(periodo)}>{tr("Ricalcola")}</Button> :
             <Button type="button" size="sm" disabled={!prova || (prova.da_creare === 0 && prova.da_aggiornare === 0) || crea.isPending} onClick={() => crea.mutate()}>
               {crea.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Crea")}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

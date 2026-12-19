@@ -41,6 +41,7 @@ type Step = "riepilogo" | "note" | "firma";
 type StatoChiusura = "completato" | "in_lavorazione";
 
 interface TicketData {
+  piano_visita_id?: string | null;
   id: string;
   subject: string;
   company_id: string;
@@ -147,35 +148,35 @@ export default function ChiusuraIntervento() {
   const rapportinoCreato = useRef<string | null>(null);
   // Se la firma è stata salvata ma l'aggiornamento del ticket fallisce, il
   // nuovo tentativo deve riprendere dalla chiusura senza riscrivere il PDF firmato.
-  const rapportinoFirmato = useRef<string | null>(null);
-  const dataEsecuzione = useRef<string | null>(null);
+  const uploadFirma = useRef<{id:string; firma:string; url:string} | null>(null);
+
 
   // ── Query ticket ──────────────────────────────────────────────────────────
   const { data: ticket, isLoading } = useQuery({
-    queryKey: ["ticket-chiusura", id],
+    queryKey: ["ticket-chiusura", id, effectiveCompany?.id, user?.id],
     queryFn: async () => {
       if (!id) throw new Error("ID mancante");
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, subject, company_id, customer_id, assigned_to, impianto_id, indirizzo_intervento, customer:profiles!tickets_customer_id_fkey(first_name, last_name)"
+          "id, piano_visita_id, subject, company_id, customer_id, assigned_to, impianto_id, indirizzo_intervento, customer:profiles!tickets_customer_id_fkey(first_name, last_name)"
         )
-        .eq("id", id)
+        .eq("id", id).eq("company_id",effectiveCompany!.id)
         .single();
       if (error) throw error;
       return data as TicketData;
     },
-    enabled: !!id,
+    enabled: !!id && !!effectiveCompany?.id,
   });
 
   // ── Query existing rapportino ─────────────────────────────────────────────
   const { data: rapportiniEsistenti = [], isLoading: caricaRapportini, isError: erroreRapportini } = useQuery({
-    queryKey: ["rapportini-chiusura", id],
+    queryKey: ["rapportini-chiusura", id, effectiveCompany?.id, user?.id],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("rapportini_intervento")
         .select("id, numero, stato, firma_tecnico_url, impianto_id, materiali_usati")
-        .eq("ticket_id", id!)
+        .eq("ticket_id", id!).eq("company_id",effectiveCompany!.id)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Array<{
@@ -187,7 +188,7 @@ export default function ChiusuraIntervento() {
         materiali_usati: Array<{ nome: string; quantita: number; unita?: string }> | null;
       }>;
     },
-    enabled: !!id,
+    enabled: !!id && !!effectiveCompany?.id,
   });
 
   const piani = useQuery({
@@ -195,7 +196,7 @@ export default function ChiusuraIntervento() {
     enabled: !!ticket?.impianto_id && !!effectiveCompany?.id,
     queryFn: async () => {
       const { data, error } = await supabase.from("piani_manutenzione").select("id,titolo,prossima_scadenza")
-        .eq("company_id", effectiveCompany!.id).eq("impianto_id", ticket!.impianto_id!);
+        .eq("company_id", effectiveCompany!.id).eq("impianto_id", ticket!.impianto_id!).eq("attivo",true);
       if (error) throw error;
       return data ?? [];
     },
@@ -249,7 +250,7 @@ export default function ChiusuraIntervento() {
         rapportinoCreato.current = rapportinoId;
       }
 
-      if (!rapportinoFirmato.current) {
+      if (uploadFirma.current?.id !== rapportinoId || uploadFirma.current.firma !== firmaDataUrl) {
       // 3. Upload firma to Supabase Storage
       // Ogni tentativo usa un oggetto nuovo: il bucket privato permette INSERT
       // ma non UPDATE, quindi l'upsert falliva al primo tentativo ripetuto.
@@ -273,46 +274,26 @@ export default function ChiusuraIntervento() {
         .from("firme-tecnici")
         .getPublicUrl(fileName);
 
-      const firmaUrl = urlData.publicUrl;
+      uploadFirma.current = {id:rapportinoId, firma:firmaDataUrl, url:urlData.publicUrl};
+      }
 
-      // 4. Update rapportino
-      const { error: updateErr } = await (supabase as any)
-        .from("rapportini_intervento")
-        .update({
-          ...(ticket?.impianto_id && !rapportiniEsistenti.find((r) => r.id === rapportinoId)?.impianto_id ? { impianto_id: ticket.impianto_id } : {}),
-          ...(materiali.length ? { materiali_usati: [
-            ...(Array.isArray(rapportiniEsistenti.find((r) => r.id === rapportinoId)?.materiali_usati) ? rapportiniEsistenti.find((r) => r.id === rapportinoId)!.materiali_usati! : []),
-            ...materiali.map((m) => ({ nome: m.nome.trim(), quantita: Number(m.quantita), unita: m.unita.trim() || "pz" })),
-          ] } : {}),
-          firma_tecnico_url: firmaUrl,
-          firmato_tecnico_at: new Date().toISOString(),
+      const { error } = await supabase.rpc("firma_visita", {
+        p_azienda: companyId, p_ticket:id, p_rapporto:rapportinoId,
+        p_completo: statoChiusura === "completato",
+        p_piano: statoChiusura === "completato" ? ticket?.piano_visita_id || pianoCompletato || null : null,
+        p_dati: {
+          firma_tecnico_url: uploadFirma.current.url,
+          materiali_usati: materiali.map(m => ({nome:m.nome.trim(),quantita:Number(m.quantita),unita:m.unita.trim() || "pz"})),
           note_chiusura: noteChiusura.trim() || null,
-          ore_lavoro_effettive: parseFloat(oreLavoro) || null,
-          coordinatore_gps: gps ? JSON.stringify(gps) : null,
-          stato_chiusura: "firmato",
-          stato: "firmato",
-        })
-        .eq("id", rapportinoId);
-      if (updateErr) throw updateErr;
-      rapportinoFirmato.current = rapportinoId;
-      }
-
-      const { error: ticketError } = await supabase.from("tickets").update({
-        status: statoChiusura === "completato" ? "risolto" : "in_lavorazione",
-        ...(statoChiusura === "completato" ? { data_intervento_effettiva: new Date().toISOString() } : {}),
-        updated_at: new Date().toISOString(),
-      }).eq("id", id).eq("company_id", companyId).select("id").single();
-      if (ticketError) throw new Error("Rapportino salvato, ma stato dell'intervento non aggiornato. Riprova.");
-      if (statoChiusura === "completato" && pianoCompletato && ticket?.impianto_id) {
-        dataEsecuzione.current ??= new Date().toLocaleDateString("en-CA");
-        const { error } = await supabase.rpc("manutenzione_registra_esecuzione", {
-          p_piano_id: pianoCompletato, p_impianto_id: ticket.impianto_id,
-          p_operazione: rapportinoId, p_data: dataEsecuzione.current, p_esito: "ok", p_note: null,
-        });
-        if (error) throw new Error("Rapportino salvato, ma visita non registrata. Riprova oppure registrala dalla manutenzione.");
-      }
+          ore_lavoro_effettive: oreLavoro.trim() ? Number(oreLavoro) : null,
+          coordinatore_gps: gps ? {...gps} : null,
+        },
+      });
+      if (error) throw new Error(t("Chiusura non confermata. Riprova senza uscire per riutilizzare la firma."));
     },
     onSuccess: () => {
+      for (const key of ["company-tickets","ticket-chiusura","storico-rapportini-impianto","piani-attivi","cal-manutenzioni","rapportini-chiusura","visite-pianificate"])
+        void queryClient.invalidateQueries({queryKey:[key]});
       void queryClient.invalidateQueries({ queryKey: ["admin-ticket", id] });
       void queryClient.invalidateQueries({ queryKey: ["rapportini-intervento"] });
       void queryClient.invalidateQueries({ queryKey: ["materiali-manutenzione"] });
@@ -548,9 +529,10 @@ export default function ChiusuraIntervento() {
               </Select>
             </div>
 
+            {ticket?.piano_visita_id && <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">{t("Il piano collegato si aggiorna solo a intervento completato.")}</p>}
             {ticket?.impianto_id && statoChiusura === "completato" && <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3">
               <Label htmlFor="piano-manutenzione-chiusura">{t("Collega alla visita periodica (facoltativo)")}</Label>
-              {piani.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento piani…")}</p> : piani.isError ? <p role="alert" className="text-sm text-amber-700">{t("Piani non disponibili. Puoi registrare la visita dalla manutenzione.")} <button type="button" className="underline" onClick={() => void piani.refetch()}>{t("Riprova")}</button></p> : <select id="piano-manutenzione-chiusura" value={pianoCompletato} onChange={(e) => setPianoCompletato(e.target.value)} className="h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="">{t("Non registrare una visita periodica")}</option>{(piani.data ?? []).map((piano) => <option key={piano.id} value={piano.id}>{piano.titolo}{piano.prossima_scadenza ? ` · ${piano.prossima_scadenza}` : ""}</option>)}</select>}
+              {piani.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento piani…")}</p> : piani.isError ? <p role="alert" className="text-sm text-amber-700">{t("Piani non disponibili. Puoi registrare la visita dalla manutenzione.")} <button type="button" className="underline" onClick={() => void piani.refetch()}>{t("Riprova")}</button></p> : <select id="piano-manutenzione-chiusura" disabled={!!ticket.piano_visita_id} value={ticket.piano_visita_id || pianoCompletato} onChange={(e) => setPianoCompletato(e.target.value)} className="h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="">{t("Non registrare una visita periodica")}</option>{(piani.data ?? []).map((piano) => <option key={piano.id} value={piano.id}>{piano.titolo}{piano.prossima_scadenza ? ` · ${piano.prossima_scadenza}` : ""}</option>)}</select>}
               <p className="text-xs text-muted-foreground">{t("Selezionando un piano confermi che la visita è stata eseguita con esito regolare: saranno aggiornati lo storico e la prossima scadenza.")}</p>
             </div>}
 
@@ -595,7 +577,7 @@ export default function ChiusuraIntervento() {
                 <div className="flex justify-between">
                   <Button
                     variant="outline"
-                    onClick={() => setFirmaDataUrl(null)}
+                    disabled={submitMutation.isPending} onClick={() => setFirmaDataUrl(null)}
                     className="text-red-600 border-red-200 hover:bg-red-50"
                   >
                     {t("Rifirma")}

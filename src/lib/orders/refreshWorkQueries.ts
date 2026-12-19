@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import type { QueryClient } from "@tanstack/react-query";
 import { isRapportinoQueryKey, refreshRapportinoQueries } from "./refreshRapportinoQueries";
 import { FASI_PIPELINE, queryConteggioPipeline } from "./conteggiPipeline";
@@ -17,6 +18,7 @@ export function refreshWorkQueries(
   opzioni: { leggero?: boolean } = {},
 ) {
   if (!orderId) return;
+  commessaModificata(qc, companyId);
   void qc.invalidateQueries({
     predicate: ({ queryKey }) => queryConteggioPipeline(queryKey, FASI_PIPELINE, orderId, companyId)
       || (opzioni.leggero && queryKey[0] === "generale-movimenti-operazione" && isRapportinoQueryKey(queryKey, orderId, companyId)),
@@ -64,6 +66,8 @@ export function refreshWorkQueries(
     "campo-squadra",
     "order_work_subphases",
     "order-avanzamento",
+    "campo-quantita-sottofasi", "avanzamento-del-giorno", "avanzamento-del-giorno-voci",
+    "avanzamento-del-giorno-importi", "prezzi-computo-rendiconto", "anteprima-computo",
     "order-supplier-payments",
     "esposizione-commessa",
     "order-economics-canonical",
@@ -97,9 +101,6 @@ export function refreshWorkQueries(
     "campo-labor-review",
     "campo-sottofasi",
     // «Ore e persone» e «Cantieri oggi» della stessa pagina
-    "daily-hours",
-    "hr-labor-reconciliation",
-    "hr-month-closure",
     "commessa-ore-timbrate",
     "ufficio-cantieri-oggi",
     "ufficio-da-approvare",

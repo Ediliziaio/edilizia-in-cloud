@@ -205,3 +205,29 @@ describe("Contabilità del subappalto", () => {
     ).toBeTruthy();
   });
 });
+
+it("mostra l'importo residuo di un SAL parziale e nasconde la registrazione quando il saldo è zero", () => {
+  const p = props();
+  const parziale = { ...base, pagato_registrato: 500 };
+  const view = render(<SALContabilita {...p} sal={[parziale]} />);
+  const scheda = within(screen.getByRole("listitem"));
+  expect(scheda.getByText("Pagamento parziale")).toBeVisible();
+  expect(scheda.getByText(/450,00/)).toBeVisible();
+  fireEvent.click(scheda.getByRole("button", { name: "Registra versamento" }));
+  expect(p.onPagamento).toHaveBeenCalledWith(parziale);
+  const completo = {...base, pagato_registrato: 950};
+  view.rerender(<SALContabilita {...p} sal={[completo]} />);
+  expect(screen.queryByRole("button", {name:"Registra versamento"})).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Dettagli"}));
+  expect(screen.queryByRole("button", {name:"Registra pagamento"})).toBeNull();
+});
+
+it("filtra anche due SAL per stato e apre la verifica senza approvare",()=>{
+  const p=props();
+  render(<SALContabilita {...p} sal={[base,{...base,id:"s2",numero_sal:2,stato:"ricevuto"}]} />);
+  fireEvent.click(screen.getByRole("button",{name:"Ricevuto · 1"}));
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button",{name:"Verifica SAL"}));
+  expect(screen.getByRole("dialog")).toHaveTextContent("SAL #2");
+  expect(p.onApprova).not.toHaveBeenCalled();
+});

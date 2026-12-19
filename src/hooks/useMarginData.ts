@@ -20,6 +20,22 @@ import { queryKeys } from "@/lib/queryKeys";
 import { costoMensileVero } from "@/lib/costoPersonale";
 import { quotaNonRipartita } from "@/lib/controlloGestione/strutturaCommessa";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
+import { percentuale, rapporto } from "@/lib/kpi/definizioniComuni";
+
+/**
+ * Se il punto di pareggio si può calcolare (18/12/2026).
+ * - `calcolabile`: margine positivo e costi fissi noti.
+ * - `margine_non_positivo`: le commesse valutabili perdono (o sono a zero): dividere i
+ *   costi fissi per un margine ≤ 0 non dà un pareggio. Prima usciva «0 €», e il
+ *   riquadro diventava verde («sopra il break-even») proprio per chi perde su ogni commessa.
+ * - `dati_mancanti`: nessuna commessa con ricavo e costi, o nessun costo fisso.
+ */
+export type StatoPareggio = "calcolabile" | "margine_non_positivo" | "dati_mancanti";
+
+export function statoPareggio(marginePerc: number | null, costiFissiMensili: number): StatoPareggio {
+  if (marginePerc === null || !(costiFissiMensili > 0)) return "dati_mancanti";
+  return marginePerc > 0 ? "calcolabile" : "margine_non_positivo";
+}
 
 export interface OrderMargin {
   orderId: string;
@@ -49,6 +65,10 @@ export interface MarginData {
   // KPIs
   avgMarginEur: number;
   avgMarginPercent: number;
+  /** Lo stesso margine %, `null` se nessuna commessa ha ricavo e costi (in `avgMarginPercent` è 0). */
+  marginePercentuale: number | null;
+  /** Se il pareggio esiste: con margine ≤ 0 `breakEvenRevenue` resta 0 ma NON vuol dire «pareggio a zero». */
+  statoPareggio: StatoPareggio;
   minMarginOrder: OrderMargin | null;
   maxMarginOrder: OrderMargin | null;
   stdDeviation: number;
@@ -84,7 +104,16 @@ interface MarginViewRow {
   margine_perc: number | null;
 }
 
-export function useMarginData(): MarginData {
+/**
+ * @param opzioni.conVendutoMensile `false` per chi usa solo margine, costi fissi e pareggio
+ *   (gli indicatori guida in cima al Cruscotto). Il venduto medio mensile chiede le date di
+ *   TUTTE le commesse e di tutte le rate dell'azienda: serve solo al riquadro del punto di
+ *   pareggio, che sta in una scheda chiusa all'apertura. Senza, `currentMonthlyRevenue`,
+ *   `breakEvenDelta` e `breakEvenMonthOfYear` sono calcolati sulla data di creazione e non
+ *   vanno mostrati (18/12/2026, tappa 8). Il riquadro lo chiama senza opzioni: numeri invariati.
+ */
+export function useMarginData(opzioni: { conVendutoMensile?: boolean } = {}): MarginData {
+  const conVendutoMensile = opzioni.conVendutoMensile !== false;
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id || null;
 
@@ -142,7 +171,7 @@ export function useMarginData(): MarginData {
       }
       return new Map(ordini.map((o) => [o.id, dataVendita(o, dateRate.get(o.id))]));
     },
-    enabled: !!companyId,
+    enabled: !!companyId && conVendutoMensile,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -232,9 +261,9 @@ export function useMarginData(): MarginData {
   const ordersWithRevenue = orders.filter(o => o.totalAmount > 0 && o.totalVariableCosts > 0);
   const totalRevenueAll = ordersWithRevenue.reduce((s, o) => s + o.totalAmount, 0);
   const totalMarginAll = ordersWithRevenue.reduce((s, o) => s + o.grossMargin, 0);
-  const avgMarginPercent = totalRevenueAll > 0
-    ? (totalMarginAll / totalRevenueAll) * 100
-    : 0;
+  // Margine sui totali, con la divisione comune (`percentuale`): `null` senza commesse valutabili.
+  const marginePercentuale = percentuale(totalMarginAll, totalRevenueAll);
+  const avgMarginPercent = marginePercentuale ?? 0;
   const avgMarginEur = ordersWithRevenue.length > 0
     ? ordersWithRevenue.reduce((s, o) => s + o.grossMargin, 0) / ordersWithRevenue.length
     : 0;
@@ -273,8 +302,9 @@ export function useMarginData(): MarginData {
   const totalFixedCostsMonthly = totalFixedCostsFromCosts + salariesMonthly;
 
   // Break even
-  const breakEvenRevenue = avgMarginPercent > 0
-    ? totalFixedCostsMonthly / (avgMarginPercent / 100)
+  const pareggio = statoPareggio(marginePercentuale, totalFixedCostsMonthly);
+  const breakEvenRevenue = pareggio === "calcolabile"
+    ? rapporto(totalFixedCostsMonthly, avgMarginPercent / 100) ?? 0
     : 0;
 
   // Fatturato medio mensile degli ultimi 12 mesi (08/11/2026). Prima: created_at, e una
@@ -287,7 +317,8 @@ export function useMarginData(): MarginData {
     ? fatturatoMedioMensile([...giorniVendita.entries()].map(([id, giorno]) => ({ giorno, importo: importoPerCommessa.get(id) ?? 0 })))
     : fatturatoMedioMensile((ordersRaw || []).map((r) => ({ giorno: r.created_at ? r.created_at.slice(0, 10) : null, importo: Number(r.preventivo_totale) || 0 })));
 
-  const breakEvenDelta = currentMonthlyRevenue - breakEvenRevenue;
+  // Senza un pareggio calcolabile non c'è nemmeno una distanza dal pareggio: 0, non «+venduto».
+  const breakEvenDelta = pareggio === "calcolabile" ? currentMonthlyRevenue - breakEvenRevenue : 0;
 
   // Annual break-even & break-even month of year (based on ACTUAL revenue pace)
   const breakEvenAnnual = breakEvenRevenue * 12;
@@ -302,6 +333,8 @@ export function useMarginData(): MarginData {
     orders,
     avgMarginEur,
     avgMarginPercent,
+    marginePercentuale,
+    statoPareggio: pareggio,
     minMarginOrder,
     maxMarginOrder,
     stdDeviation,

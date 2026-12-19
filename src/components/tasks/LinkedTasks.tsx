@@ -193,11 +193,13 @@ export function LinkedTasks({
         if (oppRes.error) throw oppRes.error;
 
         // Find the contact_id from the opportunity
-        const { data: opp } = await supabase
+        const { data: opp, error: erroreScheda } = await supabase
           .from("marketing_opportunities")
           .select("contact_id")
           .eq("id", opportunityId)
+          .eq("company_id", companyId)
           .maybeSingle();
+        if (erroreScheda) throw erroreScheda;
 
         let contactTasks: any[] = [];
         if (opp?.contact_id) {
@@ -259,7 +261,9 @@ export function LinkedTasks({
     mutationFn: async ({
       id,
       completed,
+      version,
     }: {
+      version?: string;
       id: string;
       completed: boolean;
     }) => {
@@ -274,6 +278,7 @@ export function LinkedTasks({
         .eq("id", id)
         .eq("company_id", companyId);
       if (orderId) query = query.eq("order_id", orderId);
+      if (version) query = query.eq("updated_at", version);
       const { data, error } = await query.select("id,status").maybeSingle();
       if (error) throw error;
       if (!data || data.status !== (completed ? "completata" : "da_fare"))
@@ -312,6 +317,14 @@ export function LinkedTasks({
     if (!editable) return;
     setEditingTask({
       id: task.id,
+      updated_at: task.updated_at,
+      completed_at: task.completed_at,
+      activity_scope: task.activity_scope,
+      ufficio_id: task.ufficio_id,
+      estimated_hours: task.estimated_hours,
+      is_recurring: task.is_recurring,
+      recurrence_rule: task.recurrence_rule,
+      recurrence_end_date: task.recurrence_end_date,
       title: task.title,
       notes: task.notes,
       status: task.status,
@@ -398,7 +411,7 @@ export function LinkedTasks({
           // il passaggio di consegne.
           const isBlocked = task.status === "in_attesa";
           const isOverdue =
-            task.due_date && !isCompleted && isPast(parseISO(task.due_date));
+            task.due_date && !isCompleted && isPast(parseISO(task.callback_at || task.due_date));
 
           return (
             <div
@@ -422,6 +435,7 @@ export function LinkedTasks({
                       toggleMutation.mutate({
                         id: task.id,
                         completed: !isCompleted,
+                        version: task.updated_at,
                       });
                   }}
                 >
@@ -491,6 +505,7 @@ export function LinkedTasks({
                       {isOverdue && <AlertTriangle className="h-3 w-3" />}
                       <CalendarDays className="h-3 w-3" />
                       {format(parseISO(task.due_date), "dd/MM")}
+                      {task.callback_at && " · " + new Date(task.callback_at).toLocaleTimeString("it-IT", {timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})}
                     </span>
                   )}
                 </div>

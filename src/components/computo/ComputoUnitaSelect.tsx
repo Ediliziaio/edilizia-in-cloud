@@ -3,12 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const unita = [
-  ["mq", "Metri quadrati"], ["ml", "Metri lineari"], ["m", "Metri"], ["mc", "Metri cubi"],
-  ["cad", "Cadauno"], ["pz", "Pezzi"], ["kg", "Chilogrammi"], ["t", "Tonnellate"],
-  ["l", "Litri"], ["h", "Ore"], ["gg", "Giorni"], ["corpo", "A corpo"],
-  ["a corpo", "A corpo (esteso)"], ["%", "Percentuale"], ["punto", "Punti"],
-] as const;
+import { unitaStandard as unita } from "@/lib/computo/unitaStandard";
 const personalizzata = "__unita_personalizzata__";
 
 export default function ComputoUnitaSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {

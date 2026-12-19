@@ -1,13 +1,20 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
+import { oggiLocale } from "@/lib/orders/generali/documenti";
+import { SogliaVendita } from "./SogliaVendita";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/unita/SchedaUnita.tsx
 // La scheda «Unità e vendite» della generale: tabellone disponibilità (o tabella), avviso delle
 // garanzie per gli immobili da costruire, nuove unità in serie, l'unità aperta.
 // Da telefono si guarda il tabellone e si cambia lo stato di vendita, nient'altro.
 import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUnita";
+import { stimePerUnita } from "@/lib/orders/generali/verificaMargini";
+import { confrontoUnita, euroMq, lordoScenario } from "@/lib/orders/generali/confrontoUnita";
+import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IntestazioneScheda } from "../design/ElementiScheda";
-import { LayoutGrid, Plus, Ruler, Search, ShieldAlert, Table2, FolderUp, ListChecks } from "lucide-react";
+import { ArrowUpDown, LayoutGrid, Plus, Ruler, Search, ShieldAlert, Table2, FolderUp, ListChecks, WalletCards } from "lucide-react";
 import { useUnitaDalPiano } from "@/hooks/useUnitaDalPiano";
 import type { RigaSerie } from "@/lib/orders/generali/unitaSerie";
 import { Button } from "@/components/ui/button";
@@ -18,19 +25,23 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
 import { DividiUnitaDialog } from "@/components/orders/generali/unita/DividiUnitaDialog";
 import { SerieUnitaDialog } from "@/components/orders/generali/unita/SerieUnitaDialog";
-import { TabellaUnita } from "@/components/orders/generali/unita/TabellaUnita";
+import { TabellaUnita, valoreUnita } from "@/components/orders/generali/unita/TabellaUnita";
+import { leggiOrdinamento, ordinaPer, prossimoOrdinamento, scriviOrdinamento } from "@/lib/tabelle/ordinamento";
 import { TabelloneUnita } from "@/components/orders/generali/unita/TabelloneUnita";
+import { RiordinaUnita } from "@/components/orders/generali/unita/RiordinaUnita";
 import { UnitaDialog } from "@/components/orders/generali/unita/UnitaDialog";
+import { IncassiUnita } from "@/components/orders/generali/unita/IncassiUnita";
 import { BottoneListino } from "@/components/orders/generali/vendita/BottoneListino";
 import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
-import { NOMI_STATO, STATI_VENDITA, confrontaSigle, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
+import { NOMI_STATO, STATI_VENDITA, confrontaSigle, ordineTabella, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
 import { cantiereInAmbito, cercaNellOperazione, paginaRegistro } from "@/lib/orders/generali/registroOperazione";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { avvisoGaranzie, contiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useVistaUnita } from "@/hooks/useVistaUnita";
 
 /** Mette al posto di «{nome}» nella frase (già tradotta) il pezzo di pagina corrispondente. */
 function conValoriInEvidenza(frase: string, pezzi: Record<string, ReactNode>): ReactNode {
@@ -41,6 +52,8 @@ function conValoriInEvidenza(frase: string, pezzi: Record<string, ReactNode>): R
 }
 
 const RIGHE_UNITA = [24, 48, 96];
+/** Fin qui il tabellone non va a pagine: tutte le caselle in una schermata. */
+const TABELLONE_SENZA_PAGINE = 120;
 
 export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const t = useT();
@@ -59,11 +72,19 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     p.delete("pagina-unita");
     setParametri(p, { replace: true });
   };
+  const { effectiveCompany, user } = useAuth();
   const generaleId = riepilogo.generale.id;
   const telefono = useIsMobile();
   const { data: e, isLoading, isError, refetch } = useUnitaGenerale(generaleId);
-  const vista = !telefono && parametri.get("vista-unita") === "tabella" ? "tabella" : "tabellone";
-  const setVista = (scelta: string) => aggiornaFiltro({ "vista-unita": scelta === "tabella" ? scelta : "" });
+  // «incassi» (07/12/2026): tutti i pagamenti delle unità in una tabella, anche dal telefono.
+  const vistaChiesta = parametri.get("vista-unita");
+  const preferenzaVista = useVistaUnita(vistaChiesta, (e?.unita.filter(u => !u.divisaIl).length ?? 0) > 12);
+  const vista = preferenzaVista.vista === "incassi" ? "incassi" : !telefono && preferenzaVista.vista === "tabella" ? "tabella" : "tabellone";
+  const setVista = (scelta: string) => {
+    const nuova = scelta === "tabella" || scelta === "incassi" ? scelta : "tabellone";
+    preferenzaVista.salva(nuova);
+    aggiornaFiltro({ "vista-unita": nuova });
+  };
   const aperta = parametri.get("unita");
   const setAperta = (id: string | null) => {
     const p = new URLSearchParams(parametri);
@@ -72,11 +93,28 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     setParametri(p, { replace: !id });
   };
   const [daDividere, setDaDividere] = useState<string | null>(null);
+  // Dagli incassi l'unità si apre sui suoi pagamenti; dal resto, sulla vendita.
+  const [schedaUnita, setSchedaUnita] = useState("vendita");
   const [serie, setSerie] = useState(false);
   const [caricaFile, setCaricaFile] = useState(false);
+  const [priorita, filtraPriorita] = useState("tutte");
+  const [oggi, setOggi] = useState(false);
+  const [iva, setIva] = useState("scheda");
+  const [riordina, setRiordina] = useState(false);
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
   const conti = useMemo(() => (e ? contiUnita(e, criterio.data?.criterio ?? "auto") : null), [e, criterio.data]);
+  const analisi = (vista === "tabella" || !!aperta) && !!e?.permessi.importi && !!e.permessi.margini && e.permessi.costi && riepilogo.permessi.margini && riepilogo.permessi.importi && riepilogo.permessi.costi && conti?.costiComuni != null;
+  const pianoUnita = useGeneralePianoNumeri(riepilogo, { enabled: analisi });
+  const budget = analisi && !pianoUnita.isError && !criterio.isError && !criterio.isLoading ? pianoUnita.piano?.confronto.totali.costi.stima ?? null : null;
+  const stima = !oggi && budget != null && budget > 0;
+  const confronto = pianoUnita.piano?.confronto;
+  const criteri = pianoUnita.inVista?.criteri;
+  const stime = useMemo(() => {
+    const base = analisi && e && conti ? confrontoUnita(e.unita, conti, budget) : [];
+    return budget && confronto?.costi && base.length ? stimePerUnita(base, confronto, criteri ?? {}) : { righe: base, errore: undefined };
+  }, [analisi, e, conti, budget, confronto, criteri]);
+  const valori = useMemo(() => new Map(stime.righe.map(r => [r.u.orderId,r])), [stime]);
   const vendite = useMemo(() => (e ? riepilogoVendite(e) : null), [e]);
 
   // Le vendite del piano che non sono ancora unità: si propongono già compilate.
@@ -124,11 +162,36 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     (!filtroStato || u.stato === filtroStato) && (!edificio || u.edificio === edificio) && (!piano || u.piano === piano) &&
     (!cerca.trim() || cercaNellOperazione(cerca, [u.sigla, u.codice, u.nome, u.edificio, u.tipologia, u.acquirente, u.piano && etichettaPiano(u.piano)])),
   );
+  // Prima le unità abitative e commerciali, poi box, posti moto e cantine (07/12/2026).
+  // In tabella un clic sulla testa ordina tutte le unità filtrate, prima delle pagine (07/12/2026).
+  const ordinamento = leggiOrdinamento(parametri.get("ordina-unita"));
+  const ordineEconomico = (u: typeof vive[number], chiave: string) => {
+    const r = valori.get(u.orderId);
+    if (r) {
+      if (chiave === "lordo") return lordoScenario(r.prezzo, iva === "scheda" ? u.aliquotaIva ?? null : Number(iva));
+      if (chiave === "costoStimatoMq") return euroMq(r.stimato, u.mq);
+      if (chiave === "costoRealeMq") return euroMq(r.registrato, u.mq);
+      if (chiave === "margineMq") return euroMq(stima ? r.margine : r.c?.margine, u.mq);
+      if (chiave === "costoTotale") return r.stimato;
+      if (chiave === "registrato") return r.registrato;
+      if (stima && chiave === "margine") return r.margine;
+      if (stima && chiave === "marginePct") return r.prezzo && r.margine != null ? r.margine / r.prezzo : null;
+    }
+    return valoreUnita(u, chiave, conti);
+  };
   const ordinate = vista === "tabella"
-    ? [...filtrate].sort((a, b) => confrontaSigle(a.sigla, b.sigla))
+    ? ordinaPer([...filtrate].sort(ordineTabella), ordinamento, ordineEconomico)
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
+  const controlli = verificheVendite({ ...e, unita: filtrate }, oggiLocale()).filter(r => r.azioni.length)
+    .sort((a,b)=>a.priorita-b.priorita || a.giorni-b.giorni);
+  const gruppiAzioni = ["Rogiti oggi o scaduti","Saldi dopo il rogito","Rogiti entro 14 giorni","Clienti da ricontattare","Altre verifiche"];
+  const gruppo = controlli.some(c=>String(c.priorita)===priorita) ? priorita : "tutte";
   const dimensione = Number(parametri.get("righe-unita"));
-  const righePerPagina = RIGHE_UNITA.includes(dimensione) ? dimensione : RIGHE_UNITA[0];
+  // Il tabellone sta su una pagina sola finché le caselle sono una schermata ragionevole: a pagine,
+  // su Via Callimaco 28 due unità da 300 mila euro finivano a pagina 2 dietro 19 posti auto.
+  // Gli incassi stanno su una pagina sola: è la tabella che li ordina, non le pagine delle unità.
+  const tabelloneIntero = vista === "incassi" || (vista !== "tabella" && ordinate.length <= TABELLONE_SENZA_PAGINE);
+  const righePerPagina = tabelloneIntero ? Math.max(1, ordinate.length) : RIGHE_UNITA.includes(dimensione) ? dimensione : ordinate.length > 24 && ordinate.length <= 48 ? 48 : RIGHE_UNITA[0];
   const pagine = Math.max(1, Math.ceil(ordinate.length / righePerPagina));
   const pagina = Math.min(pagine, paginaRegistro(parametri.get("pagina-unita")));
   const elencoInVista = { ...e, unita: ordinate.slice((pagina - 1) * righePerPagina, pagina * righePerPagina) };
@@ -138,18 +201,18 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
 
   return (
     <div className="generale-sheet space-y-3">
-      <IntestazioneScheda icona={LayoutGrid} titolo={t("Unità e vendite")} descrizione={telefono ? undefined : t("Disponibilità, acquirenti e incassi. L’analisi economica resta sull’intera operazione.")} />
+      <IntestazioneScheda icona={LayoutGrid} titolo={t("Unità e vendite")} />
       {/* I m² mancanti: senza, l'operazione non ha i €/m² (16/11/2026). Si scrivono in tabella. */}
       {gestisci && senzaMq > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed bg-muted/30 px-3 py-2 text-sm">
           <Ruler className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             {senzaMq === 1 ? t("Un'unità non ha i metri quadri:") : t("{n} unità su {totale} non hanno i metri quadri:", { n: senzaMq, totale: vendite.unita })}
-            <span className="text-muted-foreground"> {t("senza, l'operazione non ha il costo e il prezzo al metro quadro.")}</span>
+            <span className="text-muted-foreground"> {t("inserisci i m² commerciali per calcolare costi, ricavo e margine al m². Le medie richiedono superfici complete.")}</span>
           </span>
-          <Button size="sm" variant="outline" className="h-7" onClick={() => setVista("tabella")}>
+          {vista !== "tabella" && <Button size="sm" variant="outline" className="h-7" onClick={() => setVista("tabella")}>
             {t("Scrivili in tabella")}
-          </Button>
+          </Button>}
         </div>
       )}
       {!vuota && <div className="generale-table-toolbar generale-filtri-unita flex-wrap gap-2">
@@ -191,18 +254,38 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               </li>
             ))}
           </ul>
-          {!telefono && e.permessi.importi && (
-            <span className="text-xs text-muted-foreground">
-              {t("Venduto {venduto} · incassato {incassato}", { venduto: euro(vendite.venduto), incassato: euro(vendite.incassato) })}
-            </span>
-          )}
+          {!telefono && e.permessi.importi && (() => {
+            // Il valore, non solo i conteggi (07/12/2026): quanto vale tutto a listino e quanto è venduto.
+            const valore = (vendite.venduto ?? 0) + (vendite.prenotato ?? 0) + (vendite.inVendita ?? 0);
+            const quota = valore > 0 ? Math.round(((vendite.venduto ?? 0) / valore) * 100) : 0;
+            return (
+              <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{t("Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}", {
+                  valore: euro(valore), venduto: euro(vendite.venduto), quota: String(quota), incassato: euro(vendite.incassato),
+                })}</span>
+                {/* A 0% la barra era un rettangolo grigio vuoto in fondo alla riga (07/12/2026). */}
+                {quota > 0 && <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, quota)}%` }} />
+                </span>}
+              </span>
+            );
+          })()}
           {!telefono && (
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
               <ToggleGroup type="single" size="sm" value={vista} onValueChange={v => v && setVista(v)} aria-label={t("Vista")}>
                 <ToggleGroupItem value="tabellone" aria-label={t("Tabellone")}><LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> {t("Tabellone")}</ToggleGroupItem>
                 <ToggleGroupItem value="tabella" aria-label={t("Tabella")}><Table2 className="mr-1.5 h-3.5 w-3.5" /> {t("Tabella")}</ToggleGroupItem>
+                {e.permessi.importi && <ToggleGroupItem value="incassi" aria-label={t("Incassi")}><WalletCards className="mr-1.5 h-3.5 w-3.5" /> {t("Incassi")}</ToggleGroupItem>}
               </ToggleGroup>
               <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
+              {gestisci && vive.length > 1 && (
+                <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => {
+                  if (!riordina) aggiornaFiltro({ "ordina-unita": "", "pagina-unita": "" });
+                  setRiordina((r) => !r);
+                }} aria-pressed={riordina}>
+                  <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" /> {t("Riordina")}
+                </Button>
+              )}
               {gestisci && (
                 <Button size="sm" variant="outline" onClick={() => setCaricaFile(true)}><FolderUp className="mr-1.5 h-3.5 w-3.5" /> {t("Carica piante e documenti")}</Button>
               )}
@@ -220,7 +303,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       )}
 
       {garanzie && (telefono ? (
-        <details className="rounded-md border border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <details className="generale-freccia-apribile rounded-md border border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
           <summary className="cursor-pointer px-3 py-2.5 font-medium">
             {t(garanzie.sigle.length === 1 ? "Garanzie pre-rogito · {n} unità interessata" : "Garanzie pre-rogito · {n} unità interessate", { n: garanzie.sigle.length })}
           </summary>
@@ -237,6 +320,26 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         </div>
       ))}
 
+      {controlli.length > 0 && <details className="rounded-lg border bg-card p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Vendite da seguire · {controlli.length}</summary>
+        <p className="my-2 text-xs text-muted-foreground">Prenotazioni da almeno 30 giorni e rogiti entro 14 giorni sono promemoria interni. Nessuna scadenza contrattuale viene modificata.</p>
+        <div className="mb-2 flex flex-wrap gap-2">
+          {["tutte","0","1","2","3","4"].map(k=>{
+            const n = k==="tutte" ? controlli.length : controlli.filter(c=>String(c.priorita)===k).length;
+            return n>0 && <button type="button" key={k} aria-pressed={gruppo===k} onClick={()=>filtraPriorita(k)}
+              className={cn("rounded-md border px-2 py-1 text-xs",gruppo===k && "border-primary bg-primary/5 text-primary")}>
+              {k==="tutte" ? "Tutte" : gruppiAzioni[Number(k)]} · {n}
+            </button>;
+          })}
+        </div>
+        <ul className="max-h-72 divide-y overflow-auto">{controlli.filter(c=>gruppo==="tutte" || String(c.priorita)===gruppo).map(c => <li key={c.id}>
+          <button type="button" className="w-full py-2 text-left hover:underline" onClick={() => setAperta(c.id)}>
+            <strong>{c.nome}</strong> · {c.azioni.join(" · ")}
+          </button>
+        </li>)}</ul>
+      </details>}
+      {!vuota && !criterio.isLoading && !criterio.isError && e.permessi.margini && e.permessi.costi && e.permessi.importi && conti.costiComuni !== null &&
+        <SogliaVendita key={generaleId} unita={vive} conti={conti} />}
       {vuota ? (
         <div className="rounded-lg border bg-card px-4 py-6 text-center">
           {gestisci && dalPiano ? (
@@ -271,22 +374,41 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
             </>
           )}
         </div>
-      ) : elencoInVista.unita.length === 0 ? <div className="generale-panel p-6 text-sm text-muted-foreground">{t("Nessuna unità corrisponde ai filtri.")}</div> : vista === "tabella" && !telefono ? (
-        <TabellaUnita elenco={elencoInVista} conti={conti} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
+      ) : riordina && gestisci ? (
+        <RiordinaUnita generaleId={generaleId} unita={vive} onChiudi={() => setRiordina(false)} />
+      ) : elencoInVista.unita.length === 0 ? <div className="generale-panel p-6 text-sm text-muted-foreground">{t("Nessuna unità corrisponde ai filtri.")}</div> : vista === "incassi" && e.permessi.importi ? (
+        <IncassiUnita generaleId={generaleId} unita={ordinate} vedeImporti={e.permessi.importi} gestisci={gestisci}
+          onApri={(id) => { setSchedaUnita("pagamenti"); setAperta(id); }} />
+      ) : vista === "tabella" && !telefono ? (
+        <>
+        {analisi && (pianoUnita.isError || criterio.isError) && <p className="text-sm text-destructive" role="alert">
+          Stima finale non disponibile. I dati a oggi non includono i costi residui.{" "}
+          <button type="button" className="underline" onClick={() => { pianoUnita.refetch(); void criterio.refetch(); }}>Riprova</button>
+        </p>}
+        {stime.errore && <p role="alert" className="text-sm text-destructive">Stima per unità sospesa. {stime.errore}</p>}
+        <TabellaUnita chiaveScenari={effectiveCompany?.id && user?.id && pianoUnita.inVista?.id
+          ? `scenari-unita-v1:${effectiveCompany.id}:${user.id}:${generaleId}:${pianoUnita.inVista.id}` : undefined}
+          criteri={criteri} salvaRiparto={gestisci && criteri && pianoUnita.inVista?.stato === "bozza" ? pianoUnita.salvaRiparto : undefined}
+          piano={budget != null ? pianoUnita.piano?.confronto : undefined} valori={valori} stima={stima} conPiano={budget != null && budget > 0}
+          origine={pianoUnita.inVista ? `Piano v${pianoUnita.inVista.numero} · ${pianoUnita.inVista.stato}` : ""}
+          cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva}
+          elenco={elencoInVista} selezione={ordinate} tutte={vive} conti={conti} ordinamento={ordinamento}
+          onOrdina={(chiave) => aggiornaFiltro({ "pagina-unita": "", "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
+        </>
       ) : (
         <div className={cn(!telefono && "rounded-lg border bg-card p-3")}>
           <TabelloneUnita unita={elencoInVista.unita} vedeImporti={e.permessi.importi} onApri={setAperta} telefono={telefono} />
         </div>
       )}
-      <TablePagination currentPage={pagina} totalPages={pagine} pageSize={righePerPagina} totalItems={ordinate.length}
+      {!tabelloneIntero && !(riordina && gestisci) && <TablePagination currentPage={pagina} totalPages={pagine} pageSize={righePerPagina} totalItems={ordinate.length}
         pageSizeOptions={RIGHE_UNITA} onPageSizeChange={n => aggiornaFiltro({ "righe-unita": String(n) })}
         onPageChange={n => {
           const p = new URLSearchParams(parametri);
           if (n > 1) p.set("pagina-unita", String(n));
           else p.delete("pagina-unita");
           setParametri(p);
-        }} />
+        }} />}
 
       {!telefono && divise.length > 0 && (
         <p className="text-xs text-muted-foreground">
@@ -300,6 +422,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       )}
 
       <UnitaDialog
+        stima={aperta && !stime.errore ? valori.get(aperta) : undefined}
+        provvisoria={pianoUnita.piano?.budgetCompleto === false}
         generaleId={generaleId}
         operazione={riepilogo.generale.nome}
         unita={unitaAperta}
@@ -308,7 +432,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         gestisci={gestisci}
         telefono={telefono}
         linkCantiere={linkCantiere}
-        onChiudi={() => setAperta(null)}
+        schedaIniziale={schedaUnita}
+        onChiudi={() => { setAperta(null); setSchedaUnita("vendita"); }}
         onDividi={(id) => { setAperta(null); setDaDividere(id); }}
       />
       {gestisci && (

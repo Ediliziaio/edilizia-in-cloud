@@ -13,6 +13,7 @@
  * le voci iniziali una sola volta. L'autosave invalida la query ma NON rimonta
  * (la key è l'id stabile del progetto), così le modifiche locali non si perdono.
  */
+import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
@@ -27,10 +28,11 @@ import { versoVoceLocale } from "@/lib/computo/importaVoci";
 import { VoiceComputoDialog } from "@/components/computo/VoiceComputoDialog";
 import { useSaveComputo, useEffectiveCompanyId } from "@/hooks/useRistrutturazioneProgetto";
 import { useListinoVociSearch } from "@/hooks/useListinoLavorazioni";
-import type { RstComputoVoce, RstUnitaMisura } from "@/types/ristrutturazione";
+import type { RstComputoVoce, RstProgettoMedia, RstUnitaMisura } from "@/types/ristrutturazione";
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/ristrutturazione/ComputoEditor/ComputoEditor";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
+import { ConfiguraServizio } from "@/components/moduli/ConfiguraServizio";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
@@ -48,12 +50,13 @@ interface Props {
   initialDirty?: boolean;
   /** L'intervento della libreria, se il preventivo nasce da un modello. */
   model?: SalesIntervention;
+  /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
+  media?: RstProgettoMedia[];
 }
 
-const LISTINO_SETTINGS_HREF =
-  "/azienda/ristrutturazione/listino";
+const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("rst");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -210,7 +213,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
     if (dirty) return { icon: "dot" as const, text: t("Modifiche non salvate"), cls: "text-amber-600" };
     if (savedOnce) return { icon: "ok" as const, text: t("Computo salvato"), cls: "text-emerald-600" };
     return null;
-  }, [saveMut.isPending, dirty, savedOnce]);
+  }, [saveMut.isPending, dirty, savedOnce, t]);
 
   return (
     // Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima.
@@ -234,6 +237,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         )}
       </div>
 
+      {model && companyId && <ConfiguraServizio key={companyId+":"+progettoId+":"+model.id} id={model.id} azienda={companyId} progetto={progettoId} righe={computo} aggiungi={handleChange} />}
       {model && <LavorazioniDelModello intervento={model} />}
       {/* Hint listino vuoto */}
       {/* Telefono no: il listino si imposta da computer, e le voci libere ci sono comunque. */}
@@ -243,53 +247,35 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
           <div className="flex-1 text-[11px] text-blue-900">
             <p className="font-medium">{t("Il tuo listino lavorazioni è ancora vuoto.")}</p>
             <p className="text-blue-800/80">
-              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino ristrutturazione nelle impostazioni.")}
+              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.")}
             </p>
             <Link
               to={LISTINO_SETTINGS_HREF}
               className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline"
             >
-              <Settings2 className="h-3 w-3" /> {t("Vai al listino ristrutturazione")}
+              <Settings2 className="h-3 w-3" /> {t("Vai al listino lavorazioni")}
             </Link>
           </div>
         </div>
       )}
 
-      {/* Import computo da PDF con AI */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setImportOpen(true)}
-        >
-          <FileUp className="h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setVoiceOpen(true)}
-        >
-          <Mic className="h-3.5 w-3.5 text-violet-500" /> <span className="max-sm:hidden">{nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}</span><span className="sm:hidden">{nativeAi ? t("Silvio AI") : t("Detta a voce")}</span>
-        </Button>
-        {/* Telefono: due bottoni affiancati, senza la frase di spiegazione. */}
-        <span className="text-[11px] text-muted-foreground max-sm:hidden">
-          {t("Da PriMus, PDF, Excel, CSV, Word o una foto: rivedi le voci prima di aggiungerle.")}
-        </span>
-      </div>
-
-      {/* Editor */}
+      {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
         <ComputoEditor
           value={computo}
           onChange={handleChange}
           progettoId={progettoId}
           companyId={companyId}
+          azioniExtra={
+            <>
+              <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
+                <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
+              </Button>
+              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+                <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
+              </Button>
+            </>
+          }
         />
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
@@ -312,6 +298,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         vociPresenti={computo.length}
         consentiAi
         onAggiungi={voci => handleImportVoci(voci.map(versoVoceLocale))}
+        mediaGalleria={media?.map(m => ({ id: m.id, url: m.url, tipo: m.tipo, caption: m.caption }))}
       />
     </div>
   );

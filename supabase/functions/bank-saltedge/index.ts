@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
@@ -30,6 +31,8 @@ Deno.serve(async req => {
       // Provider authorization widgets can display balances outside our app.
       await verificaPermessoAzienda(db, user.id, companyId, ["can_view_bank_balances"], "autorizzare i conti bancari");
     }
+    const blocked = ["disconnect", "status"].includes(body.action) ? null : await planBlock(db, companyId, "bank_psd2");
+    if (blocked) return json(blocked, 403);
     let config;
     try { config = saltConfiguration(name => Deno.env.get(name), companyId); }
     catch (e) { if (body.action === "status") return json({ ready: false, ...saltPublicError(e) }); throw e; }

@@ -12,6 +12,7 @@ import {
   type RigaContrattoSub,
 } from "@/components/subappaltatori/ElencoContrattiSub";
 import type { ContrattoCompleto } from "@/components/subappaltatori/ContrattiSubappalto";
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 afterEach(cleanup);
 function riga(
   i: number,
@@ -37,6 +38,8 @@ function riga(
       valore: i * 100,
       eseguito: 0,
       approvato: 0,
+      maturatoNonFatturato: 0,
+      residuoSuApprovato: i * 100,
       fatturato: 0,
       pagato: 0,
       daPagare: 0,

@@ -6,7 +6,7 @@ import { retryAuthorizedRead } from '@/lib/retryAuthorizedRead';
 const state=vi.hoisted(()=>({user:null as null|{id:string},loading:false,permitted:false,permissionsLoading:false,rpc:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:state.user,isLoading:state.loading})}));
 vi.mock('@/hooks/useSuperAdminPermissions',()=>({useSuperAdminPermissions:()=>({permissions:{can_view_platform_stats:state.permitted},isLoading:state.permissionsLoading})}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:state.rpc}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:(...args: unknown[])=>({abortSignal:()=>state.rpc(...args)})}}));
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import { BriefingOperativo } from '@/components/admin/dashboard/BriefingOperativo';
 afterEach(()=>{cleanup();vi.clearAllMocks();state.user=null;state.loading=false;state.permitted=false;state.permissionsLoading=false;});

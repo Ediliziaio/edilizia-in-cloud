@@ -35,7 +35,7 @@ describe("NuovoInterventoLibero", () => {
     fireEvent.change(screen.getByLabelText("Ora d'inizio"), { target: { value: "07:30" } });
     fireEvent.change(screen.getByLabelText("Ora di fine"), { target: { value: "08:15" } });
     fireEvent.change(screen.getByLabelText("Cosa sapere"), { target: { value: "Chiedere di Luca" } });
-    fireEvent.change(screen.getByLabelText("Persone"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Persone necessarie"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi alla giornata" }));
     expect(onAggiungi).toHaveBeenCalledWith("commissione", "Ritirare la guaina da Brico", expect.objectContaining({
       indirizzo: "Viale Cremona 100, Pavia", inizio: "07:30", fine: "08:15", momento: null,

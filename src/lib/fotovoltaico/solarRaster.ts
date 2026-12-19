@@ -179,6 +179,7 @@ export function misureTettoSolarFv(
 ): MisureTettoSolarFv {
   if (!m.falde.length) throw Error("Traccia prima le falde sulla foto Google");
   const terra: number[] = [];
+  const celle=new Map<string,{settore:number;quote:number[]}>();
   const contorno = m.falde.flatMap((f) => f.punti),
     xmin = Math.min(...contorno.map((p) => p.x)) - 8,
     xmax = Math.max(...contorno.map((p) => p.x)) + 8,
@@ -201,7 +202,14 @@ export function misureTettoSolarFv(
       if (
         p.x >= xmin && p.x <= xmax && p.y >= ymin && p.y <= ymax &&
         valore(mask, g) === 0
-      ) terra.push(z);
+      ){
+        terra.push(z);
+        const key=Math.floor(p.x/2)+","+Math.floor(p.y/2);
+        const settore=Number(p.x>(xmin+xmax)/2)+2*Number(p.y>(ymin+ymax)/2);
+        const cella=celle.get(key)??{settore,quote:[] as number[]};
+        cella.quote.push(z);
+        celle.set(key,cella);
+      }
     }
   }
   let avvisoAltezza = terra.length < 30
@@ -209,7 +217,21 @@ export function misureTettoSolarFv(
     : quantile(terra, .8) - quantile(terra, .2) > 1.5
     ? "Il terreno vicino al tetto è irregolare: conferma manualmente le altezze"
     : undefined;
-  const terreno = avvisoAltezza ? null : quantile(terra, .2);
+  let terreno = avvisoAltezza ? null : quantile(terra, .2);
+  // Un DSM comprende anche alberi e auto. Richiedi suolo pianeggiante distribuito
+  // su almeno tre lati e rifiuta un secondo livello stabile concorrente.
+  if(terreno==null && terra.length>=60){
+    const stabili=Array.from(celle.values()).filter(c=>c.quote.length>=4&&quantile(c.quote,.8)-quantile(c.quote,.2)<.45)
+      .map(c=>({z:quantile(c.quote,.5),settore:c.settore}));
+    if(stabili.length>=8){
+      const base=quantile(stabili.map(c=>c.z),.2);
+      const bassi=stabili.filter(c=>Math.abs(c.z-base)<.5);
+      if(bassi.length>=8 && bassi.length>=stabili.length*.65 && new Set(bassi.map(c=>c.settore)).size>=3 && Math.abs(quantile(terra,.15)-base)<.6){
+        terreno=quantile(bassi.map(c=>c.z),.5);
+        avvisoAltezza=undefined;
+      }
+    }
+  }
   const fits = m.falde.map((f) => {
     const pts = f.punti.map((p) => dsm.pixel(coordinateDaMetri(p, m.origine))),
       minX = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.x)))),

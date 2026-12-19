@@ -1,3 +1,4 @@
+import { clienteUtente } from "./aziendaTools.ts";
 // Strumenti dell'area superadmin (25/11/2026).
 //
 // Visibili solo a un collegamento di ambito «piattaforma»: un consenso OAuth
@@ -179,7 +180,7 @@ const STRUMENTI: ToolDef[] = [
     handler: async (admin, ctx, args) => {
       const az = await aziendaCliente(admin, args.company);
       const [{ data: riga }, { data: eventi }, tutte] = await Promise.all([
-        admin.from("companies").select("id, name, email, phone, vat_number, sector, status, trial_ends_at, payment_method, payment_notes, subscription_plan_id, stripe_subscription_status, created_at, legal_city, subscription_plans(name, price_monthly)").eq("id", az.id).maybeSingle(),
+        admin.from("companies").select("id, name, email, phone, updated_at, vat_number, sector, status, trial_ends_at, payment_method, payment_notes, subscription_plan_id, stripe_subscription_status, created_at, legal_city, subscription_plans(name, price_monthly)").eq("id", az.id).maybeSingle(),
         admin.from("subscription_logs").select("created_at, event_type, old_status, new_status, notes").eq("company_id", az.id).order("created_at", { ascending: false }).limit(10),
         chiama(admin, ctx, "home_aziende"),
       ]);
@@ -315,6 +316,28 @@ const STRUMENTI: ToolDef[] = [
   },
 
   // ── Azioni ────────────────────────────────────────────────────────────────
+  {
+    name: "modifica_azienda",
+    description: "Modifica anagrafica e recapiti aziendali. Leggi scheda_azienda_piattaforma, mostra prima e dopo, chiedi conferma. Non cambia credenziali o abbonamento.",
+    scope: "platform:write",
+    conferma: true,
+    inputSchema: {
+      type: "object", properties: {
+        company: { type: "string", format: "uuid" },
+        versione: { type: "string", description: "updated_at della scheda appena letta" },
+        nome: { type: "string" }, email: { type: "string" }, telefono: { type: "string" }, comune: { type: "string" },
+      }, required: ["company", "versione"], additionalProperties: false,
+    },
+    handler: async (admin, ctx, args) => {
+      const az = await aziendaCliente(admin, args.company);
+      const { data, error } = await clienteUtente(ctx).rpc("mcp_modifica_anagrafica_azienda", {
+        p_company_id: az.id, p_versione: args.versione, p_nome: str(args.nome),
+        p_email: str(args.email), p_telefono: str(args.telefono), p_comune: str(args.comune),
+      });
+      if (error) throw new ToolError(error.message);
+      return data;
+    },
+  },
   {
     name: "crea_azienda",
     description: "Crea un'azienda cliente con il suo amministratore e manda l'email di benvenuto con le credenziali. Mostra prima tutti i dati all'utente e chiedi conferma.",
@@ -471,4 +494,8 @@ export const ISTRUZIONI_PIATTAFORMA = `Sei collegato all'AREA SUPERADMIN di Edil
 - Azioni su aziende e piani (chiedono conferma): crea_azienda, cambia_stato_azienda, proroga_prova, cambia_piano, regala_piano, aggiungi_crediti_ai.
 - CRM, calendario ed email del superadmin: usa gli strumenti di contatti/opportunità/attività con company="piattaforma".
 - Gestionale di un'azienda cliente: gli stessi strumenti con company=<nome o UUID dell'azienda>.
+- Chat di assistenza ricevute dai clienti EiC: assistenza_leggi, assistenza_risposte_pronte, assistenza_rispondi,
+  assistenza_chiudi/assistenza_riapri, assistenza_priorita, assistenza_crea_task (apre un'attività sul CRM piattaforma).
+- Automazioni, CRM avanzato, marketing e vendita (sposta_opportunita, prossime_azioni, rapporto_vendite, …) funzionano
+  anche con company="piattaforma": sono le vendite e il marketing di Edilizia in Cloud stessa (prove in corso, demo).
 Prima di ogni azione che cambia piani, stato, crediti o crea un'azienda, riepiloga cosa farai e chiedi conferma.`;

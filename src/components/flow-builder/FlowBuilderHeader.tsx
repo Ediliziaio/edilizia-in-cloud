@@ -34,7 +34,7 @@ interface FlowBuilderHeaderProps {
 }
 
 const TABS: { key: BuilderTab; label: string }[] = [
-  { key: "builder", label: "Builder" },
+  { key: "builder", label: "Disegno" },
   { key: "impostazioni", label: "Impostazioni" },
   { key: "cronologia", label: "Cronologia" },
   { key: "registro", label: "Registro" },

@@ -6,6 +6,8 @@
     "pdfmake-fonts": "../_shared/vendor/pdf/pdfFonts.mjs",
     "fontkit": "../_shared/vendor/pdf/fontkit.mjs",
     "parse5": "npm:parse5@7.3.0",
-    "fflate": "npm:fflate@0.8.2"
+    "fflate": "npm:fflate@0.8.2",
+    "https://esm.sh/@supabase/supabase-js@2": "npm:@supabase/supabase-js@2.105.3",
+    "https://esm.sh/pdf-lib@1.17.1": "npm:pdf-lib@1.17.1"
   }
 }

@@ -71,14 +71,15 @@ it("avvia letture e realtime solo quando servono e li sospende se la voce non è
     expect(result.current.notifiche.tutteLeNonLetteVisibili).toBe(true);
   });
   expect(richieste.letture.mock.calls.flat().sort()).toEqual([
-    "conversazioni_non_lette", "email_inbox", "get_internal_chat_sidebar_state",
+    "company_task_statuses", "conversazioni_non_lette", "email_inbox", "get_internal_chat_sidebar_state",
     "lifecycle_notifications", "notifications", "notifications", "tasks_personali_e_aree",
   ]);
   expect(richieste.apriCanale).toHaveBeenCalledTimes(1);
 
+  const letturePrimaDellaSospensione = richieste.letture.mock.calls.length;
   rerender({ pronti: false });
   await act(() => client.invalidateQueries());
-  expect(richieste.letture).toHaveBeenCalledTimes(7);
+  expect(richieste.letture).toHaveBeenCalledTimes(letturePrimaDellaSospensione);
   expect(richieste.chiudiCanale).toHaveBeenCalledTimes(1);
   unmount();
   client.clear();

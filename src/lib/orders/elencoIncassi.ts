@@ -2,17 +2,15 @@ import type { Installment } from '@/lib/orderUtils';
 import { isDocumentoScartatoSdi } from '@/lib/fatturazione/registroVendite';
 import { incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
 import { documentoAnnullato, documentoConIncassi, statoIncassoDocumento, type FatturaCommessa } from './fattureCommessa';
+import { chiaveDocumentoRata, documentoDellaRata } from './documentoRata';
 export interface VoceIncasso { key: string; rata?: Installment; documento?: FatturaCommessa }
 /** Ogni fattura compare una volta: la riga della sua rata la contiene già. */
 export function vociIncassi(rate: Installment[], documents: FatturaCommessa[]): VoceIncasso[] {
   const used = new Set<string>();
-  const native = documents.filter(d => d.origine !== 'importata');
   const rows = rate.map(rata => {
-    const invoiceId = rata.documento_fiscale_id ?? rata.fattura?.id;
-    const collegato = native.find(d => d.id === invoiceId)
-      ?? native.find(d => d.copie_importate?.some(c => c.id === invoiceId));
-    const documento = collegato && !used.has(collegato.id) ? collegato : undefined;
-    if (documento) used.add(documento.id);
+    const collegato = documentoDellaRata(rata, documents);
+    const documento = collegato && !used.has(chiaveDocumentoRata(collegato)) ? collegato : undefined;
+    if (documento) used.add(chiaveDocumentoRata(documento));
     // La query della fattura può aggiornarsi prima della scheda commessa. Stato e
     // parziale della riga devono leggere gli stessi incassi del dettaglio, senza scritture.
     const quota = documento ? incassoQuotaCommessa(documento) : null;
@@ -24,7 +22,7 @@ export function vociIncassi(rate: Installment[], documents: FatturaCommessa[]): 
     } : rata;
     return { key: `rata:${rata.id ?? rata.position}`, rata: aggiornata, documento };
   });
-  const senzaRata = documents.filter(d => d.origine === 'importata' || !used.has(d.id))
+  const senzaRata = documents.filter(d => !used.has(chiaveDocumentoRata(d)))
     .sort((a,b)=>(b.data_emissione ?? '').localeCompare(a.data_emissione ?? '') || a.numero.localeCompare(b.numero,'it',{numeric:true}));
   return [...rows, ...senzaRata.map(documento => ({ key: `documento:${documento.origine ?? 'nativa'}:${documento.id}`, documento }))];
 }

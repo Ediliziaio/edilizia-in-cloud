@@ -4,6 +4,12 @@ import { svgIconaEditorialeFv } from "./fvIconeEditoriali.ts";
 
 export const IMMAGINE_COPERTINA_INDUSTRIALE = "/pdf-stock/fotovoltaico/industriale/capannone-copertina-v1.webp";
 
+export const IMMAGINE_COPERTINA_NOLEGGIO = "/pdf-stock/interventi/fv-locazione.jpg";
+
+export function fotoIndustrialeStandard(modello: unknown) {
+  return modello === "aziendale-noleggio" ? IMMAGINE_COPERTINA_NOLEGGIO : IMMAGINE_COPERTINA_INDUSTRIALE;
+}
+
 export function copertinaIndustrialeAttiva(blocchi?: Record<string, unknown> | null) {
   const c = blocchi?.copertina_industriale;
   return !!c && typeof c === "object" && (c as { attiva?: unknown }).attiva === true;
@@ -23,7 +29,7 @@ export function coverIndustrialeFv(d: FvPdfTemplateData, p: StileCopertina): str
   return `<div class="page"><div class="cover cover--flat cover--industrial" style="background:${escHtml(p.bgColor)};color:${escHtml(p.textColor)};">
 <style>
 .cover--industrial::before,.cover--industrial::after{display:none}.cover--industrial{display:flex;flex-direction:column;padding:0;height:100%;overflow:hidden}
-.ic-brand{flex:0 0 30mm;background:#fff;color:#203d50;margin:0!important;padding:7mm 16mm;gap:4mm;min-height:0}.ic-brand .icon{width:13mm;height:13mm;border-radius:3mm;background:#edf4ee;color:#188569;display:flex;align-items:center;justify-content:center}.ic-brand .name{font-size:17pt;line-height:1.15;color:#203d50;overflow-wrap:anywhere}.ic-brand .tagline{font-size:8pt;line-height:1.35;color:#647986;opacity:1}.ic-brand .logo-img{width:auto;height:auto;max-width:65mm;max-height:16mm;border-radius:0;background:transparent;padding:0;object-fit:contain}
+.ic-brand{flex:0 0 30mm;background:#fff;color:#203d50;margin:0!important;padding:4mm 16mm;gap:4mm;min-height:0}.ic-brand .icon{width:13mm;height:13mm;border-radius:3mm;background:#edf4ee;color:#188569;display:flex;align-items:center;justify-content:center}.ic-brand .name{font-size:17pt;line-height:1.15;color:#203d50;overflow-wrap:anywhere}.ic-brand .tagline{font-size:8pt;line-height:1.35;color:#647986;opacity:1}.ic-brand .logo-img{width:auto;height:22mm;max-width:85mm;max-height:22mm;border-radius:0;background:transparent;padding:0;object-fit:contain}
 .ic-photo{margin:0;flex:0 0 103mm;position:relative;overflow:hidden;background:#e1e9e5}.ic-photo img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 50%}.ic-photo figcaption{position:absolute;left:16mm;bottom:3mm;font-size:7.5pt;line-height:1.3;padding:1mm 2mm;border-radius:1mm;background:rgba(255,255,255,.93);color:#405965}
 .ic-panel{flex:1;min-height:0;padding:9mm 16mm 7mm;display:flex;flex-direction:column;position:relative}.ic-eyebrow{font-size:8pt;line-height:1.3;letter-spacing:1.1px;font-weight:700;margin:0 0 3mm}.ic-title{font-weight:750;line-height:1.05!important;letter-spacing:-1.2px;margin:0 0 3mm!important;overflow-wrap:anywhere}.ic-subtitle{font-size:11pt;line-height:1.45;max-width:165mm;margin:0 0 5mm;opacity:.85}
 .ic-metrics{display:grid;grid-template-columns:1fr .85fr 1.4fr;gap:4mm;padding:4mm 0;margin:0 0 4mm;border-top:1px solid currentColor;border-bottom:1px solid currentColor}.ic-metrics>div+div{border-left:1px solid currentColor;padding-left:4mm}.ic-metrics small{display:block;font-size:7.5pt;line-height:1.3;letter-spacing:.5px;margin-bottom:1.5mm;opacity:.8}.ic-metrics strong{font-size:22pt;line-height:1.2;letter-spacing:-.6px}.ic-metrics strong span{font-size:11pt;letter-spacing:0}.ic-metrics .formula{display:block;font-size:14pt;line-height:1.25;letter-spacing:-.2px;overflow-wrap:anywhere}

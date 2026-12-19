@@ -1,3 +1,5 @@
+import { campiRapportino } from "../../../supabase/functions/whatsapp-ai-processor/tools/operaio/campi_rapportino";
+import { aggiungiOreRapportini, type OreRapportino } from "@/lib/campo/presenzeDaRapportini";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DbMinimo } from "../helpers/edgeFinto";
 import { creaRapportino } from "../../../supabase/functions/whatsapp-ai-processor/tools/operaio/crea_rapportino";
@@ -21,6 +23,23 @@ beforeEach(() => {
   ctx = { supabase: db, company_id: "company", user_id: "user", employee_id: null, phone: "0000", waNumberId: "number", sessionId: null, kind: "operaio", role_grants: ["rapportino.write"], locale: "it" } as unknown as ToolCtx;
 });
 describe("WhatsApp report persistence is scoped and truthful", () => {
+  it("somma due cantieri una volta sola anche dopo un reinvio, senza duplicare le timbrature", async () => {
+    db.tabelle.orders.push({ ...db.tabelle.orders[0], id: "secondo", order_code: "TEST-02" });
+    db.tabelle.order_campo_assignments.push({ ...db.tabelle.order_campo_assignments[0], order_id: "secondo" });
+    for (const order_id of ["order", "secondo"]) {
+      const dati = { ...input, order_id, ore_lavorate: 4 };
+      expect(await creaRapportino(ctx, dati)).toMatchObject({ ok: true });
+      expect(await creaRapportino(ctx, dati)).toMatchObject({ ok: false, error: "rapportino_locked" });
+    }
+    const rapporti = db.tabelle.campo_rapportini as unknown as OreRapportino[];
+    expect(rapporti).toHaveLength(2);
+    const giorno = input.data_lavoro;
+    expect(aggiungiOreRapportini({}, rapporti)[giorno]).toMatchObject({ ore: 8, daRapportino: true });
+    const timbrate = { [giorno]: { status: "presente", ore: 8 } };
+    expect(aggiungiOreRapportini(timbrate, rapporti)).toEqual(timbrate);
+    rapporti[1].annullato_at = "2026-10-07T18:00:00Z";
+    expect(aggiungiOreRapportini({}, rapporti)[giorno].ore).toBe(4);
+  });
   it("non accetta giorni futuri né più vecchi di una settimana", async () => {
     for (const data_lavoro of ["2026-10-08", "2026-09-29"]) {
       const result = await creaRapportino(ctx, { ...input, data_lavoro });
@@ -40,6 +59,13 @@ describe("WhatsApp report persistence is scoped and truthful", () => {
     db.tabelle.campo_rapportini = [{ ...row(), stato }];
     expect(await creaRapportino(ctx, input)).toMatchObject({ ok: false, error: "rapportino_locked" });
     expect(db.scritture).toHaveLength(0);
+  });
+  it("le ore in più su un rapportino in attesa non si perdono: vanno nella nota per l'ufficio", async () => {
+    db.tabelle.campo_rapportini = [{ ...row(), stato: "inviato" }];
+    const esito = await aggiungiAttivitaRapportino(ctx, { ...input, attivita: ["pulizia corridoio"], ore_in_piu: 2 });
+    expect(esito.ok).toBe(true);
+    expect(db.tabelle.campo_rapportini[0].note).toContain("ore in più dichiarate: 2 h, da registrare dall’ufficio");
+    expect(esito.ok && esito.user_message).toContain("Le 2 ore in più le registra l’ufficio");
   });
   it("un rapportino approvato non riceve aggiunte", async () => {
     db.tabelle.campo_rapportini = [{ ...row(), stato: "approvato" }];
@@ -106,4 +132,112 @@ describe("WhatsApp report persistence is scoped and truthful", () => {
     expect((await creaRapportino(ctx, { ...input, ore_lavorate: 6.75 })).ok).toBe(true);
     expect(db.tabelle.campo_rapportini.map(r => r.ore_lavorate)).toEqual([6.75, 7.25]);
   });
+});
+
+describe("WhatsApp, identificazione univoca del giornaliero", () => {
+  it.each([
+    [{...row(),annullato_at:"2026-10-07T11:00:00Z"}],
+    [row(),{...row(),id:"secondo"}],
+    Array.from({length:5},(_,i)=>({...row(),id:String(i),lavoro_completato:true})),
+  ].map(righe=>({righe})))("non modifica né reinserisce se la selezione è incerta ($righe.length righe)",async({righe})=>{
+    db.tabelle.campo_rapportini=righe;
+    expect((await creaRapportino(ctx,input)).ok).toBe(false);
+    expect((await aggiungiAttivitaRapportino(ctx,{...input,attivita:["Posa battiscopa"]})).ok).toBe(false);
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("usa il solo giornaliero attivo anche se prima trova una bozza annullata e un collaudo",async()=>{
+    db.tabelle.campo_rapportini=[{...row(),id:"annullato",annullato_at:"2026-10-07T11:00:00Z"},
+      {...row(),id:"collaudo",firma_cliente_url:"firma"},row()];
+    expect((await creaRapportino(ctx,input)).ok).toBe(true);
+    expect(db.tabelle.campo_rapportini.map(r=>r.stato)).toEqual(["bozza","bozza","inviato"]);
+  });
+});
+
+it("non conferma una bozza annullata tra lettura e scrittura anche a parità di versione",async()=>{
+  db.tabelle.campo_rapportini=[row()];
+  const original=db.from.bind(db);
+  let reads=0;
+  db.from=(table:string)=>{
+    if(table==="campo_rapportini" && ++reads===2) db.tabelle.campo_rapportini[0].annullato_at="2026-10-07T11:00:00Z";
+    return original(table);
+  };
+  expect(await creaRapportino(ctx,input)).toMatchObject({ok:false,error:"rapportino_update_unconfirmed"});
+  expect(db.tabelle.campo_rapportini[0].stato).toBe("bozza");
+});
+it("un timeout della sessione dopo l'inserimento non invita a rispedire il rapporto",async()=>{
+  const original=db.from.bind(db);
+  db.from=(table:string)=>{
+    if(table==="whatsapp_sessions")throw Error("timeout");
+    return original(table);
+  };
+  expect(await creaRapportino({...ctx,sessionId:"sessione"},input)).toMatchObject({
+    ok:true,user_message:expect.stringContaining("indica di nuovo il cantiere"),
+  });
+  expect(db.tabelle.campo_rapportini).toHaveLength(1);
+});
+
+describe("Aggiunte WhatsApp e regole Campo", () => {
+  it.each([
+    { solo_ore: true, solo_timbratura: false, giorni_indietro: 1 },
+    { solo_ore: false, solo_timbratura: true, giorni_indietro: 1 },
+    { solo_ore: false, solo_timbratura: false, giorni_indietro: 0 },
+  ])("non aggiunge materiali se le regole non lo consentono %o", async regole => {
+    db.rpcs.whatsapp_contesto_rapportino = () => ({ ...regole, persone: [] });
+    const data_lavoro = regole.giorni_indietro === 0 ? "2026-10-06" : input.data_lavoro;
+    db.tabelle.campo_rapportini = [{ ...row(), data_lavoro }];
+    const esito = await aggiungiAttivitaRapportino(ctx, { order_id: "order", data_lavoro,
+      materiali_usati: [{ descrizione: "Sigillante", quantita: 2 }] });
+    expect(esito.ok).toBe(false);
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("una conferma già applicata non aggiunge una seconda volta le stesse righe", async () => {
+    db.tabelle.campo_rapportini = [row()];
+    const richiesta = { ...input, versione_rapportino: { id: row().id, updated_at: row().updated_at },
+      materiali_usati: [{ descrizione: "Malta", quantita: 3 }] };
+    expect((await aggiungiAttivitaRapportino(ctx, richiesta)).ok).toBe(true);
+    expect((await aggiungiAttivitaRapportino(ctx, richiesta)).ok).toBe(false);
+    expect(db.tabelle.campo_rapportini[0].materiali_usati).toHaveLength(1);
+  });
+});
+
+describe("allineamento al modulo effettivo della commessa", () => {
+  const articolo = {descrizione:"Malta",quantita:2,unita_misura:"kg"};
+  it.each([
+    {blocchi:{materiali:false}},
+    {materiali:{sorgenti:["magazzino"]}},
+    {materiali:{unita:["pz"]}},
+  ])("non registra materiali incompatibili in creazione o aggiunta (%j)", async config => {
+    db.rpcs.modulo_rapportino_servizio = () => config;
+    const args = {...input,materiali_usati:[articolo]};
+    expect(await creaRapportino(ctx,args)).toMatchObject({ok:false,error:"modulo_incompatibile"});
+    db.tabelle.campo_rapportini = [row()];
+    expect(await aggiungiAttivitaRapportino(ctx,args)).toMatchObject({ok:false,error:"modulo_incompatibile"});
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("esige quantità e rispetta la disattivazione dello straordinario", async () => {
+    db.rpcs.modulo_rapportino_servizio = () => ({blocchi:{straordinario:false},materiali:{quantita_obbligatoria:true}});
+    expect(await creaRapportino(ctx,{...input, materiali_usati:[{descrizione:"Malta"}]})).toMatchObject({ok:false,error:"modulo_incompatibile"});
+    expect(await creaRapportino(ctx,{...input,ore_straordinario:1})).toMatchObject({ok:false,error:"modulo_incompatibile"});
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("non salva se la lettura del modello fallisce", async () => {
+    db.rpcs.modulo_rapportino_servizio = () => { throw new Error("offline"); };
+    expect(await creaRapportino(ctx,input)).toMatchObject({ok:false,error:"modulo_non_disponibile"});
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("chiede al responsabile anche i campi a lui riservati", async () => {
+    db.rpcs.whatsapp_contesto_rapportino = () => ({responsabile:true, persone:[],solo_ore:false,solo_timbratura:false,giorni_indietro:7});
+    db.rpcs.modulo_rapportino_servizio = () => ({campi:[{chiave:"zona",tipo:"text",etichetta:"Zona",chi:"capo",obbligatorio:true,livello:"rapportino"}]});
+    expect(await creaRapportino(ctx,input)).toMatchObject({ok:false,error:"campi_obbligatori_mancanti"});
+    expect(db.scritture).toHaveLength(0);
+  });
+});
+
+it("non legge i campi della commessa dopo la revoca dell’assegnazione", async () => {
+  const lettura = vi.fn(() => null);
+  db.rpcs.modulo_rapportino_servizio = lettura;
+  db.tabelle.order_campo_assignments = [];
+  expect(await campiRapportino(ctx, { order_id: input.order_id })).toMatchObject({ ok: false });
+  expect(lettura).not.toHaveBeenCalled();
+  expect(db.scritture).toHaveLength(0);
 });

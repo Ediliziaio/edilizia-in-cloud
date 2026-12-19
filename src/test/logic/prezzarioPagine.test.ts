@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   usePrezzarioCapitoli,
+  usePrezzarioVociGlobalSearch,
   usePrezzarioVociPagina,
 } from "@/lib/prezzario/queries";
 const stato = vi.hoisted(() => ({
@@ -48,6 +49,11 @@ vi.mock("@/integrations/supabase/client", () => ({
           from = a;
           to = b;
           stato.calls.push([table, "range", a, b]);
+          return q;
+        },
+        limit: () => q,
+        textSearch: (...args: unknown[]) => {
+          stato.calls.push([table, "textSearch", ...args]);
           return q;
         },
         abortSignal: () => q,
@@ -99,7 +105,7 @@ describe("Prezziari: consultazione completa", () => {
     expect(stato.calls).toContainEqual([
       "prezzario_voce",
       "select",
-      "*",
+      "id,fonte_id,capitolo_id,codice,descrizione,unita_misura,prezzo,incidenza_manodopera_pct,incidenza_sicurezza_pct,note,ordine",
       { count: "exact" },
     ]);
     expect(
@@ -143,4 +149,13 @@ describe("Prezziari: consultazione completa", () => {
     expect(r).toHaveLength(1050);
     expect(stato.calls.filter((c) => c[1] === "range")).toHaveLength(5);
   });
+});
+
+it("filtra sul vettore italiano senza trasferirlo al browser", async () => {
+  stato.righe = [];
+  await esegui(usePrezzarioVociGlobalSearch("intonaco"));
+  expect(stato.calls).toContainEqual(["prezzario_voce", "textSearch", "search", "intonaco", {type:"websearch", config:"italian"}]);
+  const campi = stato.calls.find(c => c[1] === "select")?.[2];
+  expect(campi).toContain("fonte:prezzario_fonte!inner(regione,anno,nome,stato)");
+  expect(campi).not.toMatch(/search|\*/);
 });

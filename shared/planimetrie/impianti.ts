@@ -45,11 +45,14 @@ const QUOTA: Record<string, number> = {
   inverter: 140, batteria_accumulo: 40, wallbox: 120, camino_elettrico: 30, camino_pellet: 30,
   vmc:245,termostato:150,bocchetta_vmc_mandata:240,bocchetta_vmc_estrazione:240,presa_aria_esterna:220,espulsione_aria:220,
   scarico: 0, colonna_scarico: 0, collettore: 40, termosifone: 15, pompa_calore: 30, bollitore: 120,
+  // Punti del rilievo di un bagno (shared/planimetrie/puntiRilievo.ts): l'attacco della lavatrice è
+  // carico e scarico insieme; la valvola d'arresto e la scatola di derivazione non sono utenze.
+  attacco_lavatrice: 60, valvola_arresto: 100, aspiratore: 230, scatola_derivazione: 250,
 };
 
-const UTENZE_ELETTRICHE = new Set(["presa", "interruttore", "punto_luce", "split", "unita_esterna", "caldaia", "pompa_calore", "camino_elettrico", "camino_pellet", "unita_canalizzata", "vmc", "termostato"]);
-const UTENZE_ACQUA = new Set(["punto_acqua", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavastoviglie", "cucina", "cucina_lineare", "cucina_angolare"]);
-const UTENZE_SCARICO = new Set(["scarico", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavastoviglie", "cucina", "cucina_lineare", "cucina_angolare"]);
+const UTENZE_ELETTRICHE = new Set(["presa", "interruttore", "punto_luce", "split", "unita_esterna", "caldaia", "pompa_calore", "camino_elettrico", "camino_pellet", "unita_canalizzata", "vmc", "termostato", "aspiratore"]);
+const UTENZE_ACQUA = new Set(["punto_acqua", "attacco_lavatrice", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavastoviglie", "cucina", "cucina_lineare", "cucina_angolare"]);
+const UTENZE_SCARICO = new Set(["scarico", "attacco_lavatrice", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavastoviglie", "cucina", "cucina_lineare", "cucina_angolare"]);
 const CUCINE = new Set(["cucina", "cucina_lineare", "cucina_angolare"]);
 const UTENZE_DEDICATE = ["cappa", "frigorifero", "lavastoviglie", "lavatrice", "scaldasalviette"] as const;
 const CIRCUITI_CUCINA = ["induzione", "forno", "lavastoviglie", "frigorifero", "cappa"] as const;

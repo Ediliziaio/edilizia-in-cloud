@@ -35,7 +35,10 @@ export function RiquadroUnita({ riepilogo }: PropsScheda) {
         <span className="generale-section-icon"><Building2 aria-hidden="true" /></span>
         {t("Unità e vendite")} <span className="generale-count">{quante}</span>
       </h2>
-      {vendite && <ul aria-label={t("Stati di vendita")} className="flex flex-wrap gap-1.5">
+      {/* Tutte nello stesso stato (07/12/2026): «26 · Libere 26» ripeteva il numero. */}
+      {vendite && STATI_VENDITA.filter(s => vendite.conteggi[s] > 0).length === 1 && vendite.conteggi.libera === quante ? (
+        <span className="text-xs text-muted-foreground">{t("nessuna ancora venduta")}</span>
+      ) : vendite && <ul aria-label={t("Stati di vendita")} className="flex flex-wrap gap-1.5">
         {STATI_VENDITA.filter(s => vendite.conteggi[s] > 0).map(s => (
           <li key={s}>
             <Link to={destinazione(s)} className="inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted">

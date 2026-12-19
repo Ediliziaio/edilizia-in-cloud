@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CampoRapportino from "@/pages/campo/CampoRapportino";
 import { summarizeCampoTime } from "@/lib/campo/timeSummary";
@@ -54,7 +54,9 @@ vi.mock("@/components/campo/FirmaPad", () => ({ FirmaPad: ({ label, onChange }: 
 vi.mock("@/lib/campo/rapportinoAssignment", () => ({ hasRapportinoAssignment: async () => true }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), warning: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data:
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({
+    isSuccess: queryKey[0] === "campo-quantita-sottofasi",
+    data: queryKey[0] === "campo-quantita-sottofasi" ? new Map() :
     queryKey[0] === "campo-articoli-commessa-rapportino" ? [] :
     queryKey[0] === "campo-rapportino-cantiere" ? { order_code: "C-123", description: "Ristrutturazione Via Roma" } :
     queryKey[0] === "campo-fasi-commessa" ? state.fasi :
@@ -587,9 +589,11 @@ describe("Le sottofasi nel rapportino del capocantiere", () => {
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.getByText("Già fatta")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tracce: finita" })).toBeNull();
-    expect(screen.getByText("33%")).toBeInTheDocument();
+    // Il 33% compare due volte: nella colonna delle fasi e sopra le sottofasi. Qui conta quello delle sottofasi.
+    const sottofasi = within(screen.getByRole("list", { name: "Sottofasi di Impianto elettrico" }).parentElement!);
+    expect(sottofasi.getByText("33%")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cavi: finita" }));
-    expect(screen.getByText("67%")).toBeInTheDocument();
+    expect(sottofasi.getByText("67%")).toBeInTheDocument();
   });
 
   it("il rapportino porta le spunte, dentro la voce della fase, e l'avanzamento che ne deriva", async () => {

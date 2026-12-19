@@ -22,9 +22,15 @@ const ROTTE_PER_TUTTI = new Set([
   "abbonamento", "impostazioni", "silvio-ai", "chat", "attivita",
   // Si protegge da sola, scheda per scheda (src/lib/manodopera/schede.ts).
   "manodopera",
+  // Si proteggono da sole (verificate il 07/12/2026): Gare solo per l'azienda pilota e per chi ha
+  // un ruolo gare dal database (useGarePilot → gare_pilot_role, altrimenti torna alla home);
+  // Centralino con withCompanyPermission dentro CentralinoRouter, scheda per scheda.
+  "gare/*", "centralino",
+  // Il centro attività del proprio assistente, come «silvio-ai»: cosa legge lo decidono i suoi strumenti.
+  "silvio-ai/attivita",
   // Solo rimandi: la pagina di arrivo ha il suo permesso.
   "commesse/:id", "commesse/:id/diario", "commesse/:id/modifica", "interventi/:id", "interventi/:id/chiudi",
-  "fatturazione", "fatturazione/:id", "acquisti-da-fare",
+  "fatturazione", "fatturazione/:id", "acquisti-da-fare", "marketing/sales-os",
   // Ritorni dai login esterni.
   "impostazioni/integrazioni/email-callback", "impostazioni/integrazioni/calendar-callback",
   "impostazioni/integrazioni/gbp-callback", "impostazioni/integrazioni/google-ads-callback",
@@ -42,8 +48,31 @@ const TABELLE_VERIFICATE: Record<string, string> = {
   order_item_misure_storico: "lettura: user_can_access_company + materiali_puo('can_view_orders')",
   cg_rimanenze_lavori: "lettura: staff d'ufficio dell'azienda, mai clienti esterni né squadre di campo",
   giornale_da_aggiornare: "nessun GRANT ad authenticated: coda interna del giornale",
+  ddt_discordanze_decisioni: "nessun GRANT ad authenticated né ad anon (provato sul database 08/12/2026): la leggono e scrivono solo discordanza_decidi e ddt_discordanze, che controllano costi o acquisti",
   login_lock_resets: "nessun GRANT ad authenticated: la scrive solo la funzione di sblocco",
   contabilita_esercizi: "lettura: contabilita_puo_leggere(company_id)",
+  // 07/12/2026: regola restrittiva permessi_finanza con aziende_area(permessi di finanza) più il
+  // blocco degli utenti bloccati; provata con utenti veri: cliente esterno 0 righe.
+  cg_tfr_movimenti: "lettura: aziende_area(controllo di gestione, costi, tesoreria…), mai clienti esterni",
+  // 07/12/2026, provate con un cliente esterno (0 righe o rifiuto) e con il titolare di un'altra
+  // azienda (nessuna riga estranea). Senza GRANT di lettura ad authenticated: le usa solo il server.
+  tesoreria_iban_verificati: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  bollette_viste: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  ai_crediti_illimitati: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  tesoreria_controparti_apprese: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  listino_fornitore_equivalenze: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  fornitori_conti_generali: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  ops_completezza_storico: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  sms_checkout_receipts: "nessun GRANT di lettura ad authenticated: ricevute dei pagamenti, solo server",
+  materiali_proposti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  pos_ocr_letture: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  pos_letture_documenti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  // Leggibili dallo staff della propria azienda, mai dai clienti esterni (07/12/2026).
+  ai_debiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: il debito AI dell'azienda",
+  lavori_ai_esiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: esiti dei lavori AI",
+  email_ai_coda_blocchi: "lettura: user_can_access_company: blocchi tecnici della coda email AI, senza contenuti",
+  ritenute_garanzia_avvisi: "lettura: propria azienda; solo id della ritenuta e data dell'avviso, nessun importo",
+  ddt_whatsapp_invii: "lettura: user_can_access_company + campo_e_ufficio, o il lavoro DDT collegato",
 };
 
 /**
@@ -64,6 +93,18 @@ const VISTE_CHE_FILTRANO_DENTRO: Record<string, string> = {
   employees_visibili: "private.office_company_rights(company_id)",
   order_installments_visibili: "private.office_order_rights(order_id)",
   order_employees_visibili: "private.office_order_rights(order_id)",
+  // 20290316090000: vista del proprietario di proposito (supera i GRANT per colonna dei saldi),
+  // filtra dentro. Provata il 07/12/2026: cliente esterno 0 conti, staff senza tesoreria né saldi
+  // 0 conti, ogni amministratore solo i conti della sua azienda; i saldi nulli a chi non può vederli.
+  bank_accounts_operativi: "has_permission_for_company(can_view_tesoreria | can_view_bank_balances) o commercialista; saldi via puo_vedere_saldi_bancari",
+  // 20290316090000, gemella della precedente per i movimenti: provata il 07/12/2026, cliente
+  // esterno 0 righe, titolare di un'altra azienda solo i movimenti della sua.
+  bank_transactions_operativi: "stessi controlli di bank_accounts_operativi (tesoreria o saldi, o commercialista)",
+  // La pagina pubblica di prenotazione (CLAUDE.md, «Viste: security_invoker non si mette per
+  // sicurezza»): le legge anon, che non ha SELECT su marketing_calendars; filtrano dentro i soli
+  // calendari con booking_slug attivo e mostrano orari occupati senza titoli.
+  public_booking_calendars: "solo calendari con prenotazione pubblica attiva; letta da anon di proposito",
+  public_calendar_busy_slots: "solo orari occupati dei titolari con prenotazione pubblica, senza titoli; letta da anon di proposito",
 };
 
 function rotteSenzaPermesso(sorgente: string): string[] {
@@ -115,12 +156,68 @@ describe("le novità nascono con un permesso", () => {
     for (const { nome, testo } of migrazioniNuove()) {
       for (const m of testo.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*\(([\s\S]*?)\n\);/gi)) {
         if (!/\bcompany_id\b/.test(m[2])) continue;
+        if (["email_saved_segments","email_studio_items"].includes(m[1])) {
+          const tabella = "public." + m[1];
+          const filtro = "owner_id = (select auth.uid()) and company_id = (select public.get_user_company_id(auth.uid()))";
+          expect(testo).toContain("alter table " + tabella + " enable row level security;");
+          const policies = testo.split(";").filter(s=>s.includes("create policy") && s.includes(" on "+tabella+" "));
+          expect(policies.map(s=>s.trim().replace(/\s+/g," "))).toEqual([m[1] === "email_saved_segments"
+            ? "create policy own_segments on public.email_saved_segments for all to authenticated using ("+filtro+") with check ("+filtro+")"
+            : "create policy personal_studio on public.email_studio_items for all to authenticated using ("+filtro+
+              " and (campaign_id is null or exists(select from public.email_campaigns c where c.id=email_studio_items.campaign_id and c.company_id=email_studio_items.company_id)))"]);
+          continue;
+        }
+        // Per le tabelle interne verifichiamo la revoca effettiva nella migrazione,
+        // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
+        const tabellaInterna = "public." + m[1].toLowerCase();
+        if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti"].includes(m[1])) {
+          const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
+            .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
+          const revoca = istruzioni.some(sql=>{
+            const elenco = sql.match(/^revoke all on (?:table )?([\w.,]+) from public,anon,authenticated$/);
+            return elenco?.[1].split(",").includes(tabellaInterna);
+          });
+          expect(revoca).toBe(true);
+          expect(istruzioni.some(sql=>sql.startsWith("create policy ") && sql.includes(" on "+tabellaInterna+" "))).toBe(false);
+          expect(istruzioni).toContain("alter table "+tabellaInterna+" enable row level security");
+          for (const sql of istruzioni) {
+            if (!sql.startsWith("grant ") || !sql.includes(tabellaInterna)) continue;
+            expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
+          }
+          continue;
+        }
+        // Solo lettura SuperAdmin. L'audit è riservato alle funzioni del database.
+        const transizioni = nome === "20291213180000_attivita_coordinamento.sql" && m[1] === "task_transitions";
+        if (transizioni || (nome === "20290901620000_superadmin_client_owner.sql" &&
+            ["admin_client_owners", "admin_client_owner_audit"].includes(m[1]))) {
+          const sql = testo.toLowerCase().replace(/\s+/g, " ").replace(/, /g, ",");
+          const tabella = "public." + m[1];
+          expect(sql).toContain("alter table " + tabella + " enable row level security;");
+          expect(sql).toContain("revoke all on " + tabella + " from public,anon,authenticated;");
+          const policies = sql.split(";").filter(s=>s.includes("create policy") && s.includes(" on "+tabella+" "));
+          const grants = sql.split(";").filter(s=>s.includes("grant ") && s.includes(" on "+tabella+" "));
+          const audit = m[1] === "admin_client_owner_audit";
+          expect(grants.map(s=>s.trim())).toEqual(audit ? [] : ["grant select on " + tabella + " to authenticated"]);
+          expect(policies.map(s=>s.trim())).toEqual(audit ? [] : transizioni ? [
+            "create policy read_task_transitions on public.task_transitions for select to authenticated using( " +
+            "company_id=public.get_effective_company_id() and public.utente_bloccato() is false and public.utente_e_cliente_esterno() is false and " +
+            "exists(select 1 from public.tasks t where t.id=task_id and t.company_id=task_transitions.company_id))"
+          ] : [
+            "create policy admin_client_owners_read on public.admin_client_owners for select to authenticated using (public.has_role(auth.uid(),'super_admin'::public.app_role))"
+          ]);
+          continue;
+        }
         const dichiarata = new RegExp(`permesso\\s+${m[1]}:`, "i").test(testo);
         // `puo_vedere_commessa` / `puo_modificare_commessa` sono il cancello
         // delle tabelle agganciate a una commessa: `sal_certificati` (20/11)
         // ci costruisce sopra insert, update e delete, e risultava «non dice
         // chi può vederla» solo perché il cancello non era in questo elenco.
-        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso/.test(testo);
+        // 07/12/2026: anche gli altri cancelli di permesso usati dalle migrazioni da aprile in poi
+        // (aree di finanza, contabilità, scadenze, costi, persone, documenti fiscali, importazioni,
+        // ruolo nelle gare, accesso commerciale). Provati sul database con un cliente esterno
+        // (0 righe) e con il titolare di un'altra azienda (nessuna riga estranea).
+        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|\brole_for\(/.test(testo);
         const verificata = m[1] in TABELLE_VERIFICATE;
         expect(dichiarata || controllata || verificata, `${nome}: la tabella ${m[1]} non dice chi può vederla`).toBe(true);
       }

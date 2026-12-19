@@ -1,3 +1,5 @@
+import {collectBathroomReferenceImages} from "../../../shared/render-references/bathroomReferences.ts";
+import {ConfrontoCampioni} from "@/components/render/ConfrontoCampioni";
 import { QualitaRender } from "@/components/render/QualitaRender";
 import type { CSSProperties } from "react";
 import { Check } from "lucide-react";
@@ -421,6 +423,7 @@ function VisualOptionGrid(props: {
     <div className="space-y-2">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <Label className="text-xs max-md:text-[11px]">{label}</Label>
+        <ConfrontoCampioni title={label} options={options} value={value} onChange={onChange} />
         {helper ? <span className="text-[11px] text-muted-foreground max-md:hidden">{helper}</span> : null}
       </div>
       {/* Telefono: tre per riga con campione basso e nome a 11px (prima due per
@@ -555,6 +558,8 @@ function BathroomMoodPreview({ value }: { value: BathroomConfig }) {
 export function BathroomConfigForm({ value, onChange, companyId }: Props) {
   const t = useT();
   const isMobile = useIsMobile();
+  const catalogCount=value.catalogo_reference_ids?.length??0
+  const samples=collectBathroomReferenceImages(value as unknown as Record<string,unknown>).slice(0,Math.max(0,4-catalogCount))
   const update = (partial: Partial<BathroomConfig>) => onChange({ ...value, ...partial });
   /**
    * "Dal tuo catalogo" per una sezione. Scegliere un prodotto dal catalogo
@@ -580,6 +585,11 @@ export function BathroomConfigForm({ value, onChange, companyId }: Props) {
       {/* Telefono: l'anteprima disegnata (e le sue note) resta al computer: la
           foto vera è sopra e il render arriva tra poco. */}
       {!isMobile && <BathroomMoodPreview value={value} />}
+      <details className="rounded-lg border p-3 text-sm">
+        <summary className="cursor-pointer">Riferimenti previsti · {catalogCount} dal catalogo e fino a {samples.length} campioni</summary>
+        <div className="mt-2 flex gap-2">{samples.map(x=><div key={x.filename} className="h-20 w-20 overflow-hidden rounded"><ReferenceThumb photo={x} alt={x.filename.replace(/-BN.webp$|.webp$/,"").replaceAll("-"," ")} /></div>)}</div>
+        <p className="mt-2 text-xs text-muted-foreground">Le foto aziendali hanno la precedenza e possono sostituire i campioni della stessa categoria. Gli altri dettagli seguono la descrizione.</p>
+      </details>
 
       <div>
         <Label className="mb-2 block text-sm font-semibold max-md:text-[13px]">{t("Tipo intervento")}</Label>

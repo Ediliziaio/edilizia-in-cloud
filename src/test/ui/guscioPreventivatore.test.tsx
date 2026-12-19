@@ -23,7 +23,7 @@ const passi = [
 
 describe("BarraFasi", () => {
   it("segna la fase attuale, le spunte e il totale sempre in vista", () => {
-    render(<BarraFasi passi={passi} corrente="bom" completati={new Set(["cliente", "immobile"])} onSelect={vi.fn()} totale={{ valore: "€ 5.121" }} />);
+    render(<BarraFasi compatta={false} passi={passi} corrente="bom" completati={new Set(["cliente", "immobile"])} onSelect={vi.fn()} totale={{ valore: "€ 5.121" }} />);
     const nav = screen.getByRole("navigation", { name: "Fasi del preventivo" });
     const attiva = within(nav).getByRole("button", { name: /Composizione offerta/ });
     expect(attiva.getAttribute("aria-current")).toBe("step");
@@ -51,7 +51,7 @@ describe("BarraFasi", () => {
   });
 
   it("nella tab si legge il nome corto (stanno tutte in riga), per esteso nella striscia e per chi usa lo screen reader", () => {
-    render(<BarraFasi passi={passi} corrente="bom" onSelect={vi.fn()} />);
+    render(<BarraFasi compatta={false} passi={passi} corrente="bom" onSelect={vi.fn()} />);
     const tab = screen.getByRole("button", { name: "Composizione offerta" });
     expect(tab.textContent).toContain("Offerta");
     expect(tab.textContent).not.toContain("Composizione");

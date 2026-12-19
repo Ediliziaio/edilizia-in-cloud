@@ -1,6 +1,7 @@
 import { describe,expect,it,vi } from "vitest";
 import { providersAppuntamento } from "../../../supabase/functions/_shared/providersAppuntamento";
 import { sincronizzaCalendariEsterni } from "../../../supabase/functions/_shared/appuntamentiPubblici";
+import { bookingCalendarDestination } from "../../../supabase/functions/_shared/bookingCalendarDestination";
 
 const companyId="azienda",appointmentId="appuntamento",userId="admin";
 const args={companyId,appointmentId,userId,azione:"push-event" as const};
@@ -31,6 +32,12 @@ describe("Provider degli appuntamenti pubblici",()=>{
   });
   it("sceglie soltanto il provider agganciato, anche se il responsabile ne ha altri",async()=>{
     const f=fixture({binding:"google",apple:true});expect(await providersAppuntamento(f.db,args)).toEqual(["google"]);
+  });
+  it("mantiene il calendario personale selezionato anche se la scheda CRM è assegnata a un collega",async()=>{
+    const f=fixture({binding:"google"});f.rows.marketing_calendars[0].owner_id="william";
+    const appointment=f.rows.appointments[0];
+    expect(await bookingCalendarDestination(f.db,appointment,companyId)).toEqual(appointment);
+    expect(await providersAppuntamento(f.db,args)).toEqual(["google"]);
   });
   it("in assenza di aggancio usa il responsabile, non l'amministratore che ha prenotato",async()=>{
     const f=fixture({google:true});expect(await providersAppuntamento(f.db,args)).toEqual(["google"]);

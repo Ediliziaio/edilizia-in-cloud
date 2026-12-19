@@ -1,3 +1,4 @@
+import { moduloAttivo } from "../_shared/moduloAttivo.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -29,13 +30,25 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import {
-  type KeyCtx, type ToolDef, ToolError, authorizePrincipal, assertToolSucceeded,
+  type KeyCtx, type ToolDef, ToolError, erroreLeggibile, authorizePrincipal, assertToolSucceeded,
   sha256Hex, hasScope, isSensitiveScope, richiedeConferma, scopesPerLivello, str, num, intLimit, resolveCompany, UUID_RE,
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
-import { AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
-import { type Attore, motivoNegato } from "./permessiStrumenti.ts";
+import { controlliPasso, riferimentiPasso, statoLavoro } from "./lavori.ts";
+import { rispostaPdf, incorporaClassico } from "./pdfChat.ts";
+import { COMPUTI_MCP, MODELLI_VENDITA_TOOLS, interventoNegato } from "./modelliTools.ts";
+import { OPERAZIONI_TOOLS } from "./operazioniTools.ts";
+import { clienteUtente, URL_APP, AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
+import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assistenzaTools.ts";
+import { AUTOMAZIONI_TOOLS } from "./automazioniTools.ts";
+import { CRM_AVANZATO_TOOLS } from "./crmAvanzatoTools.ts";
+import { RENDER_TOOLS } from "./renderTools.ts";
+import { avvisaPropostaInAttesa } from "./avvisoProposta.ts";
+import { PREVENTIVO_TOOLS } from "./preventivoTools.ts";
+import { CLIENTI_TOOLS, CAMPI_CLIENTE_COMMESSA, risolviCliente, pulisci, intestatarioPreventivo } from "./clientiTools.ts";
+import { MARKETING_VENDITA_TOOLS } from "./marketingVenditaTools.ts";
+import { type Attore, motivoNegato, destinazioneNegata, moduloStrumento, richiedeSessionePersonale } from "./permessiStrumenti.ts";
 import { ruoloPrincipaleSilvio } from "../_shared/ruoloSilvio.ts";
 import { avvisaSuperAdmin } from "../_shared/avvisaSuperAdmin.ts";
 import { argumentError, canonicalJson, isRecord, validOAuthClaims, validRpcMessage } from "./protocol.ts";
@@ -50,15 +63,58 @@ se la chiave API è limitata a una singola azienda il parametro viene ignorato e
 Usa prima "lista_aziende" (se disponibile) per scoprire le aziende, poi opera con gli altri tool.
 Valori: gli importi sono in euro (numero), le date in formato YYYY-MM-DD.
 Stati opportunità: open | won | lost. Stati attività: da_fare | in_corso | completata.
+Per lavori a più passaggi con OAuth genera un lavoro_id UUID, riusalo nelle scritture e comunicalo. Per riprendere consulta stato_lavoro e verifica i dati prima del prossimo passo.
 Per ogni scrittura genera un request_id UUID e riusa LO STESSO UUID e gli stessi argomenti nei retry.
 Non ripetere con un nuovo UUID un invio con esito incerto. Prima degli invii mostra destinatario e testo
 all'utente e richiedi conferma esplicita: confirmed=true. Email accodata non significa consegnata;
-usa stato_invio. WhatsApp/SMS non sono disponibili qui.
+usa stato_invio. Usa WhatsApp solo se disponibile tra gli strumenti autorizzati.
+Per qualsiasi preventivo con modello o tipo di lavoro, prima cerca con catalogo_modelli_vendita e modelli_preventivo.
+Distingui modello classico e intervento specialistico, chiedi quale se ambiguo. Non sostituire mai quello richiesto.
+Per ogni intervento usa chiave e strumento indicati, chiedi le misure e i prezzi mancanti, mostra il riepilogo prima di creare.
+Per preparare turni scegli addetti_programmazione e anteprima_turno_cantiere. Salva solo dopo conferma. La pubblicazione è separata e può aprire accessi e avvisare tutta la squadra. Richiedi autorizzazione esplicita dopo anteprima_pubblicazione_cantieri.
+Per il calendario cantieri usa la vista personale, oppure quella di squadra solo se richiesta e consentita. Distingui le bozze dalle giornate pubblicate. Per il reso al fornitore scegli l’ingresso con verifica_righe_ddt e usa anteprima_reso_fornitore. Per trovare le linee della fattura usa righe_fattura_fornitore.
+Se il DDT arriva dopo il carico usa ddt_per_ricezioni_oda e collega_ddt_ricezione. Per rettificare una quota leggi ricezioni_per_fattura e, se presente una nota, note_credito_per_ricezione. Richiedi quantità e motivo.
+Se arriva merce con matricole e DDT verifica la riga con verifica_righe_ddt e anteprima_ricevi_matricole_ddt. Per il lotto controlla lotti_magazzino e matricole_lotto. Associare non sposta scorte. Non inventare matricole o scadenze.
+Per i rientri usa materiali_restituibili_commessa. Verifica le matricole reali con cerca_matricola. Per arrivi senza DDT usa anteprima_matricole_oda. Per riconciliare una fattura usa ricezioni_per_fattura e conferma con l’utente che si tratta dello stesso articolo prima del collegamento. Non caricare due volte la merce.
+Per rettificare un rapportino o una sua voce mostra le differenze e il motivo prima della conferma. Non cambiare ore derivate dalle presenze.
+Per i computi metrici di commessa usa computi_commessa e voci_computo_commessa. Crea una variante solo su richiesta, in bozza da un contrattuale, dopo anteprima e conferma.
+Per gli acquisti usa fabbisogno_acquisti_commessa e crea_bozza_ordine_materiali dopo conferma. Un preavviso non dimostra l’arrivo. Prima del carico usa verifica_righe_ddt, anteprima_ingresso_ddt e solo dopo conferma fisica conferma_ingresso_ddt. Ricontrolla i movimenti e il residuo.
+Per i modelli delle lavorazioni consulta modelli_computo e voci_modello_computo. Chiedi le dimensioni effettive e conferma i prezzi, anche quando sono presenti nella versione salvata.
+Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggiungere un prodotto mancante usa carica_voce_listino solo con permesso e prezzo confermato.
+Per le bozze esistenti usa cerca_preventivi_intervento. Rileggi le voci con dettaglio_preventivo_intervento dopo eventuali calcoli. Genera il PDF con pdf_preventivo_chat (chiave, progetto_id e revisione), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
+Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
+crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Con il modulo attivo non ripiegare sul generico. Chiedi i dati mancanti.
+Per un obiettivo di margine usa simula_margine_preventivo con costi netti confermati e ricavi al netto di IVA e sconti. Chiedi i costi mancanti. Non modificare i prezzi senza conferma.
+Per collegare una bozza specializzata a una trattativa rileggi dettaglio_preventivo_intervento e lista_opportunita, conferma con l’utente il possibile aggiornamento del valore CRM e usa collega_preventivo_opportunita. Rileggi entrambe dopo il collegamento.
+Per salvare una bozza email di un preventivo specializzato verifica caselle_email_personali e dettaglio_preventivo_intervento, mostra mittente, destinatario, testo e versione e chiedi conferma per bozza_email_preventivo. La bozza resta nella posta senza invio.
+Per trasformare un intervento firmato in commessa usa anteprima_commessa_intervento. Mostra tutte le pagine e le esclusioni, poi dopo conferma usa converti_commessa_intervento con identiche opzioni e revisione. Non usare crea_commessa per aggirare un blocco.
+Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
+Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
+Clienti: quando l'utente nomina un cliente per una commessa passa il nome a crea_commessa nel parametro cliente: se è in anagrafica lo collega, se manca lo crea. Non fermarti a chiedere di crearlo dall'app. Se i nomi sono ambigui lo strumento elenca i candidati: chiedi quale e ripeti con cliente_id. Per i preventivi basta cliente_nome (meglio con email o telefono): il collegamento a cliente o contatto è automatico.
+Voci libere: in crea_preventivo e crea_preventivo_intervento una voce senza famiglia_id è una voce libera con descrizione e prezzo scelti dall'utente. Se il listino non ha la voce, non bloccarti: proponi la voce libera e chiedi il prezzo.
+File della chat: una planimetria caricata va trasformata in pianta con disegna_planimetria (file=percorso), un computo con importa_computo; caricato e basta, il file non compare nell'app. Render: foto caricata con tipo foto_render, poi genera_render dopo conferma del credito, poi stato_render.
+Preventivo classico fino in fondo: crea_preventivo → modifica_preventivo (sconto, note, validità, intestatario) → bozza_email_preventivo_classico oppure invia_preventivo_in_firma → quando il cliente ha firmato su carta, carica la scansione (tipo contratto_firmato) e usa accetta_preventivo_firmato → trasforma_preventivo_in_commessa. Senza documento firmato il preventivo non si accetta.
+Se l'azienda non ha il modulo Fotovoltaico (lo strumento risponde che non è disponibile), il preventivo fotovoltaico si fa con crea_preventivo a voci libere.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
 su ChatGPT carica_file_dalla_chat; altrimenti link_caricamento e, se puoi eseguire codice, carica tu il file con il
 comando di «caricamento_diretto» (se no, dai all'utente il «link»). Poi leggi_file_caricato / importa_computo.
-Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.`;
+Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.
+Se questo collegamento è a livello "proponi", una scrittura
+non esegue subito: finisce in coda per l'approvazione di un amministratore e lo strumento te lo dice nella risposta —
+verifica con stato_proposta senza ripetere la chiamata. Prima di uno spostamento o un'iscrizione di
+massa (automazioni, tag, liste, pipeline) usa prima dry_run=true, mostra l'esito previsto e solo dopo conferma esplicita
+ripeti senza dry_run. Assistenza clienti: assistenza_leggi/assistenza_rispondi/assistenza_chiudi (piattaforma),
+lista_ticket_assistenza/ticket_assistenza (azienda). Automazioni: crea_automazione nasce sempre in bozza, non attiva;
+attiva_automazione e iscrivi_contatto sono azioni sensibili (confirmed=true, contano nel tetto giornaliero). CRM: oltre
+a crea/modifica_contatto e le opportunità, hai lista_pipeline, sposta_opportunita, segna_vinta/segna_persa,
+cronologia_contatto per la linea del tempo completa di un contatto. Marketing e vendita: prossime_azioni è il punto di
+partenza per "cosa devo fare oggi" (lead da richiamare, follow-up scaduti, preventivi in scadenza, in un solo elenco
+ordinato con motivo). Prima di registra_preavviso_ddt leggi dettaglio_ordine_acquisto e verifica i DDT già attesi.
+Per le gare consulta fascicolo_gara prima di apri_pratica_gara. La pratica è solo interna.
+Per i social usa anteprima_post_social prima di ogni modifica e chiedi conferma della versione corrente.
+Una programmazione attiva la pubblicazione futura. Non presentarla come contenuto già pubblicato.
+Per le differenze tra DDT e consegne usa verifica_righe_ddt.`;
 
 // Tipi e helper (KeyCtx, ToolDef, ToolError, resolveCompany, str/num/…) sono in
 // ./lib.ts, condivisi con silvioTools.ts.
@@ -66,17 +122,53 @@ Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negat
 // ── Registry dei tool ────────────────────────────────────────────────────────
 
 const TOOLS_MANUALI: ToolDef[] = [
+  statoLavoro(nome=>TOOLS.find(t=>t.name===nome),visibile),
+  {
+    name:"stato_proposta",
+    description:"Verifica una proposta del tuo collegamento per ID. Solo lo stato eseguita indica il completamento. Non ripetere la scrittura.",
+    scope:"tasks:read",
+    inputSchema:{type:"object",properties:{proposta_id:{type:"string",format:"uuid"}},required:["proposta_id"],additionalProperties:false},
+    handler:async(admin,ctx,args)=>{
+      const {data,error}=await admin.rpc("mcp_stato_proposta",{
+        p_id:args.proposta_id,p_grant:ctx.id,p_actor:ctx.created_by,p_company:ctx.company_id,p_ambito:ctx.ambito,
+      });
+      const origine=TOOLS.find(t=>t.name===data?.strumento);
+      if(error || !origine?.scope || origine.scope.endsWith(":read") || !visibile(ctx,origine)
+        || !isRecord(data.destinazione) || destinazioneNegata(ctx.attore,origine.name,data.destinazione)){
+        throw new ToolError("Proposta non disponibile per questo collegamento.");
+      }
+      return {proposta_id:args.proposta_id,strumento:origine.name,stato:data.stato,scadenza:data.scadenza,
+        decisa_il:data.decisa_il,completata_il:data.completata_il,eseguita:data.stato==="eseguita"};
+    },
+  },
   {
     name: "guida_piattaforma",
-    description: "Spiega come usare questa API: convenzioni, ambiti, elenco capacità. Chiamala se hai dubbi.",
+    description: "Verifica ruolo, ambito e capacità effettive di questo collegamento. Usa cerca per trovare azioni per argomento, con parametri obbligatori e modalità di esecuzione.",
     scope: null,
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    handler: async (_admin, ctx) => ({
-      piattaforma: "Edilizia in Cloud — gestionale per imprese edili italiane",
-      chiave: { nome: ctx.name, ambito: ctx.company_id ? "azienda singola" : "piattaforma (area superadmin, tutte le aziende)", scopes: ctx.scopes },
-      convenzioni: istruzioniPer(ctx),
-      tool_disponibili: TOOLS.filter((t) => visibile(ctx, t)).map((t) => t.name),
-    }),
+    inputSchema: { type: "object", properties: {cerca:{type:"string",minLength:1,maxLength:100}}, additionalProperties: false },
+    handler: async (_admin, ctx,args) => {
+      const parole=str(args.cerca)?.toLowerCase().split(/\s+/).filter(Boolean);
+      const strumenti=TOOLS.filter(t=>visibile(ctx,t));
+      const risultati=parole?.length ? strumenti.filter(t=>parole.every(p=>
+        (t.name+" "+t.description).toLowerCase().includes(p))) : [];
+      return {
+        piattaforma: "Edilizia in Cloud — gestionale per imprese edili italiane",
+        chiave: { nome: ctx.name, ambito: ctx.company_id ? "azienda singola" : "piattaforma (area superadmin, tutte le aziende)", scopes: ctx.scopes },
+        convenzioni: istruzioniPer(ctx),
+        livello: ctx.livello,
+        azienda_id:ctx.company_id,
+        ruolo:ctx.ambito==="piattaforma"?"super_admin":ctx.attore?.ruolo,
+        tool_disponibili: strumenti.map(t=>t.name),
+        // Perché uno strumento manca: prima l'assistente non lo trovava e non sapeva dirlo.
+        ...(parole?.length?{non_disponibili:TOOLS.filter(t=>!visibile(ctx,t) && !t.scope?.startsWith("platform:")
+          && parole.every(p=>(t.name+" "+t.description).toLowerCase().includes(p))).slice(0,10)
+          .map(t=>({nome:t.name,motivo:!hasScope(ctx,t.scope)?"Non compreso nel livello di accesso di questo collegamento.":(negatoAllAttore(ctx,t)??"Non disponibile.")}))}:{}),
+        ...(parole?.length?{totale:risultati.length,azioni:risultati.slice(0,20).map(t=>({
+          nome:t.name,descrizione:t.description,obbligatori:toolToMcp(t).inputSchema.required??[],
+          modalita:!t.scope||t.scope.endsWith(":read")?"lettura":ctx.livello==="proponi"?"proposta":"scrittura",
+        }))}:{}),
+      };
+    },
   },
   {
     name: "lista_aziende",
@@ -219,7 +311,7 @@ const TOOLS_MANUALI: ToolDef[] = [
         // Le note non stanno più sull'opportunità: dal 23/09/2026 il campo
         // viene svuotato e il testo finisce nel registro (marketing_contact_notes),
         // da cui si prende l'ultima (ordine e tetto valgono sull'annidata).
-        .select("id, name, value, status, source, expected_close_date, created_at, contact:marketing_contacts(first_name, last_name, email), note:marketing_contact_notes(content, created_at)")
+        .select("id, name, value, status, source, expected_close_date, created_at, updated_at, contact:marketing_contacts(id, first_name, last_name, email), note:marketing_contact_notes(content, created_at)")
         .eq("company_id", company.id)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
@@ -235,6 +327,11 @@ const TOOLS_MANUALI: ToolDef[] = [
       // L'annidata torna comunque come elenco: qui è una nota sola.
       const opportunita = (data ?? []).map((riga: Record<string, unknown>) => {
         const { note, ...resto } = riga;
+        if (!ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false) delete resto.value;
+        if (!ctx.attore?.admin && ctx.attore?.permessi?.can_view_marketing_contacts !== true) {
+          delete resto.contact;
+          return resto;
+        }
         const ultima = Array.isArray(note) ? note[0] : null;
         return { ...resto, ultima_nota: ultima?.content ?? null, ultima_nota_del: ultima?.created_at ?? null };
       });
@@ -252,7 +349,7 @@ const TOOLS_MANUALI: ToolDef[] = [
         value: { type: "number", description: "Valore stimato in euro" },
         contact_id: { type: "string", description: "UUID contatto esistente" },
         contact_email: { type: "string", description: "In alternativa: email del contatto (creato se non esiste)" },
-        contact_name: { type: "string", description: "Nome contatto (usato solo se va creato)" },
+        contact_name: { type: "string", description: "Nome e cognome del contatto: basta questo, se non c'è viene creato" },
         source: { type: "string", description: "Fonte (default: api)" },
         notes: { type: "string" },
         company: { type: "string", description: "Nome o UUID azienda (chiavi piattaforma)" },
@@ -298,7 +395,11 @@ const TOOLS_MANUALI: ToolDef[] = [
           contactId = created.id;
         }
       }
-      if (!contactId) throw new ToolError("Serve contact_id oppure contact_email per collegare l'opportunità a un contatto.");
+      // Solo il nome, senza email: si cerca il contatto per nome e, se manca, lo si crea.
+      if (!contactId && str(args.contact_name)) {
+        contactId = (await intestatarioPreventivo(admin, company.id, { nome: str(args.contact_name)!, soloContatto: true })).contact_id;
+      }
+      if (!contactId) throw new ToolError("Per collegare l'opportunità a un contatto serve almeno il nome (contact_name), oppure contact_email o contact_id.");
 
       const { data, error } = await admin.from("marketing_opportunities").insert({
         company_id: company.id,
@@ -350,7 +451,8 @@ const TOOLS_MANUALI: ToolDef[] = [
         .select("id, name, value, status").maybeSingle();
       if (error) throw error;
       if (!data) throw new ToolError("Opportunità non trovata per questa azienda");
-      return { aggiornata: true, opportunita: data };
+      const nascondi = !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false;
+      return { aggiornata: true, opportunita: nascondi ? { ...data, value: undefined } : data };
     },
   },
   {
@@ -444,12 +546,13 @@ const TOOLS_MANUALI: ToolDef[] = [
       if (status) q = q.eq("status", status);
       const { data, error } = await q;
       if (error) throw error;
-      return { azienda: company.name, commesse: data ?? [] };
+      const nascondi = !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false;
+      return { azienda: company.name, commesse: (data ?? []).map(r => nascondi ? { ...r, total_amount: undefined } : r) };
     },
   },
   {
     name: "crea_commessa",
-    description: "Crea una commessa/cantiere come dall'app: numero progressivo dell'azienda, stato iniziale configurato, importo come imponibile. Bastano la descrizione; opzionali numero, importo e aliquota IVA. Cliente, fasi e piano di pagamento si completano poi dall'app.",
+    description: "Crea una commessa/cantiere come dall'app: numero progressivo dell'azienda, stato iniziale configurato, importo come imponibile. Basta la descrizione. Passa anche il cliente: se è in anagrafica lo collega, se non c'è lo crea (niente da chiedere all'utente oltre al nome). Opzionali indirizzo del cantiere, date, numero, importo e aliquota IVA. Fasi e piano di pagamento si completano poi dall'app.",
     scope: "orders:write",
     inputSchema: {
       type: "object",
@@ -458,6 +561,10 @@ const TOOLS_MANUALI: ToolDef[] = [
         numero: { type: "string", description: "Codice commessa (opzionale; se vuoto si usa il prossimo numero dell'azienda)" },
         importo: { type: "number", description: "Imponibile del contratto in euro (opzionale)" },
         iva: { type: "number", description: "Aliquota IVA % (default 22)" },
+        ...CAMPI_CLIENTE_COMMESSA,
+        indirizzo_cantiere: { type: "string", description: "Dove si lavora (via, numero, città)" },
+        data_inizio: { type: "string", description: "Inizio lavori YYYY-MM-DD (facoltativa)" },
+        data_fine: { type: "string", description: "Fine lavori YYYY-MM-DD (facoltativa)" },
         company: { type: "string", description: "Nome o UUID azienda (chiavi piattaforma)" },
       },
       required: ["descrizione"],
@@ -486,6 +593,22 @@ const TOOLS_MANUALI: ToolDef[] = [
         .limit(1).maybeSingle();
       if (!stato?.id) throw new ToolError("L'azienda non ha ancora gli stati commessa: impostali nell'app in Commesse → Stati e riprova.");
 
+      const DATA = /^\d{4}-\d{2}-\d{2}$/;
+      const dal = str(args.data_inizio), al = str(args.data_fine);
+      if ((dal && !DATA.test(dal)) || (al && !DATA.test(al))) throw new ToolError("Le date vanno scritte come YYYY-MM-DD.");
+      if (dal && al && al < dal) throw new ToolError("La fine lavori non può venire prima dell'inizio.");
+      const cantiere = pulisci(args.indirizzo_cantiere, 300);
+
+      // Il cliente si risolve PRIMA di creare la commessa: se è ambiguo ci si
+      // ferma qui, senza lasciare una commessa a metà.
+      const vuoleCliente = !!(str(args.cliente) || str(args.cliente_id));
+      const esitoCliente = vuoleCliente ? await risolviCliente(admin, company.id, {
+        id: str(args.cliente_id), nome: str(args.cliente) ?? "",
+        azienda: typeof args.cliente_azienda === "boolean" ? args.cliente_azienda : null,
+        email: str(args.cliente_email), telefono: str(args.cliente_telefono), indirizzo: str(args.cliente_indirizzo),
+        partita_iva: str(args.cliente_partita_iva), codice_fiscale: str(args.cliente_codice_fiscale),
+      }, args.crea_cliente_se_manca !== false, args.cliente_nuovo === true) : null;
+
       const { data: esito, error } = await admin.rpc("create_order_atomic", {
         p_order_data: {
           company_id: company.id,
@@ -498,6 +621,10 @@ const TOOLS_MANUALI: ToolDef[] = [
           current_status_id: stato.id,
           vat_rate: iva != null && iva >= 0 && iva <= 100 ? iva : 22,
           internal_notes: "Creata dall'assistente AI (connettore)",
+          ...(esitoCliente ? { customer_id: esitoCliente.cliente.id } : {}),
+          ...(cantiere ? { work_address: cantiere } : {}),
+          ...(dal ? { work_start_date: dal } : {}),
+          ...(al ? { work_end_date: al } : {}),
         },
         p_items: [],
         p_salesperson: null,
@@ -510,8 +637,14 @@ const TOOLS_MANUALI: ToolDef[] = [
       // Col service role la RPC non conosce l'utente: l'autore si scrive qui.
       if (ctx.created_by) await admin.from("orders").update({ created_by: ctx.created_by }).eq("id", id).is("created_by", null);
       const { data: commessa } = await admin.from("orders")
-        .select("id, order_code, description, total_amount, vat_rate, status").eq("id", id).maybeSingle();
-      return { creata: true, azienda: company.name, commessa };
+        .select("id, order_code, description, total_amount, vat_rate, status, work_address, work_start_date, work_end_date").eq("id", id).maybeSingle();
+      return {
+        creata: true, azienda: company.name, commessa,
+        ...(esitoCliente
+          ? { cliente: esitoCliente.cliente, cliente_creato: esitoCliente.creato }
+          : { nota: "Commessa senza cliente: se l'utente ha nominato un cliente, la prossima volta passa il parametro cliente." }),
+        apri: `${URL_APP}/azienda/ordini/${id}`,
+      };
     },
   },
   {
@@ -635,7 +768,7 @@ const TOOLS_MANUALI: ToolDef[] = [
 
 // Tool scritti a mano + ponte verso il catalogo silvio_tool_* (silvioTools.ts)
 // + area superadmin (platformTools.ts, solo per i collegamenti di piattaforma).
-const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, {
+const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...MODELLI_VENDITA_TOOLS, ...COMPUTI_MCP, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...CLIENTI_TOOLS, ...RENDER_TOOLS, ...PREVENTIVO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
   name: "stato_invio",
   description: "Verifica un'email accodata tramite outbound_id. queued = in attesa, failed = errore, sent = accettata dal provider (non prova di lettura o consegna).",
   scope: "email:read",
@@ -659,11 +792,23 @@ const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, .
  *  una chiave d'azienda con «*» non li vede (e il gestore li rifiuterebbe). */
 function visibile(ctx: KeyCtx, t: ToolDef): boolean {
   if (t.scope?.startsWith("platform:") && (ctx.ambito !== "piattaforma" || ctx.company_id)) return false;
+  if (t.name === "lista_aziende" && ctx.company_id) return false;
   return hasScope(ctx, t.scope) && !negatoAllAttore(ctx, t);
 }
 
 /** Permessi dell'app di chi ha collegato (vedi permessiStrumenti.ts). */
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
+  if (t.name==="cerca_progetto_fotovoltaico" && !ctx.company_id) return "Serve un collegamento aziendale.";
+  if (["stato_proposta","stato_lavoro"].includes(t.name) && ctx.kind!=="oauth") return "Serve un collegamento personale.";
+  if ((OPERAZIONI_TOOLS.includes(t) || MODELLI_VENDITA_TOOLS.includes(t) || COMPUTI_MCP.includes(t)) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
+    return "Serve un collegamento personale aziendale.";
+  }
+  if (richiedeSessionePersonale(t.name) && (ctx.livello !== "operativo" && ctx.kind === "oauth")) {
+    return "Questa azione richiede una sessione OAuth operativa personale.";
+  }
+  if (ctx.kind === "api_key" && (t.name.endsWith("_fotovoltaico") || ["modifica_azienda","ordini_acquisto","ddt_ricevuti"].includes(t.name))) {
+    return "Questo strumento richiede una sessione OAuth personale.";
+  }
   if (t.scope?.startsWith("platform:")) return null; // li controlla assicuraSuperadmin
   return motivoNegato(ctx.attore, t.name, !!t.scope && !t.scope.endsWith(":read"));
 }
@@ -673,14 +818,32 @@ function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
 async function caricaAttore(admin: SupabaseClient, ctx: KeyCtx): Promise<Attore> {
   // Area superadmin e chiavi API: le crea solo un amministratore (mcp_authorize_principal).
   if (ctx.ambito === "piattaforma" || ctx.kind === "api_key") return { admin: true, ruolo: "company_admin", permessi: null };
-  const { data: eAdmin } = await admin.rpc("mcp_e_admin_azienda", { p_user: ctx.created_by, p_company: ctx.company_id });
-  if (eAdmin === true) return { admin: true, ruolo: "company_admin", permessi: null };
+  if (!ctx.company_id) throw new ToolError("Azienda non verificabile");
+  let moduli: Set<string> | undefined;
+  let gare = false;
+  if (ctx.tokenUtente) {
+    const { data, error } = await clienteUtente(ctx).rpc("resolve_company_features", { p_company_id: ctx.company_id });
+    if (error || !Array.isArray(data)) throw new ToolError("Piano aziendale non verificabile");
+    // Parità con useGarePilot: solo azienda primaria del pilota e ruolo attivo.
+    if (ctx.company_id === "d2000000-0000-4000-a000-000000000002") {
+      const utente = clienteUtente(ctx);
+      const {data: profilo} = await utente.from("profiles").select("company_id").eq("id",ctx.created_by).maybeSingle();
+      if (profilo?.company_id === ctx.company_id) {
+        const ruolo = await utente.rpc("gare_pilot_role",{cid:ctx.company_id});
+        gare = !ruolo.error && (ruolo.data === "admin" || ruolo.data === "editor");
+      }
+    }
+    moduli = new Set(data.filter(r => r.is_enabled === true).map(r => r.feature_key));
+  }
+  const { data: eAdmin, error: erroreAdmin } = await admin.rpc("mcp_e_admin_azienda", { p_user: ctx.created_by, p_company: ctx.company_id });
+  if (erroreAdmin) throw new ToolError("Ruolo non verificabile");
+  if (eAdmin === true) return { moduli, gare, admin: true, ruolo: "company_admin", permessi: null };
   const [{ data: ruoli }, { data: permessi }] = await Promise.all([
     admin.from("user_roles").select("role").eq("user_id", ctx.created_by),
     admin.from("staff_permissions").select("*").eq("user_id", ctx.created_by).eq("company_id", ctx.company_id).maybeSingle(),
   ]);
   return {
-    admin: false,
+    admin: false, moduli, gare,
     ruolo: ruoloPrincipaleSilvio(((ruoli ?? []) as { role: string }[]).map((r) => r.role)),
     permessi: (permessi as Record<string, unknown> | null) ?? null,
   };
@@ -716,13 +879,14 @@ function annotazioni(t: ToolDef) {
   };
 }
 
-function toolToMcp(t: ToolDef) {
+function toolToMcp(t: ToolDef, personale = true) {
   const write = !!t.scope && !t.scope.endsWith(":read");
   const sensitive = richiedeConferma(t);
   const inputSchema = {
     ...t.inputSchema,
     properties: {
       ...(t.inputSchema.properties as Record<string, unknown> ?? {}),
+      ...(write && personale ? { lavoro_id: { type:"string",format:"uuid",description:"Per più passaggi usa lo stesso UUID di lavoro e un request_id distinto per passaggio." } } : {}),
       ...(write ? { request_id: { type: "string", format: "uuid", description: "UUID univoco dell'operazione. Riusa lo stesso UUID con gli stessi dati nei retry." } } : {}),
       ...(sensitive ? { confirmed: { type: "boolean", enum: [true], description: "Solo dopo conferma esplicita dell'utente su cosa verrà fatto (destinatario e contenuto, o azienda e modifica)." } } : {}),
     },
@@ -732,6 +896,115 @@ function toolToMcp(t: ToolDef) {
   const securitySchemes = [{ type: "oauth2", scopes: [] }];
   return { name: t.name, description: t.description, inputSchema, annotations: annotazioni(t),
     securitySchemes, _meta: { securitySchemes, ...(t.meta ?? {}) } };
+}
+
+// ── Tetto per destinatario: stesso elenco di campi che legge la pagina «Da
+// approvare» (ApprovazioniAgente.tsx) per mostrare "a chi" — qui serve solo
+// per contare, non per mostrare. Generico perché gli strumenti non condividono
+// uno schema comune per il destinatario (to/email/telefono/numero…).
+const CAMPI_DESTINATARIO = ["to", "destinatario", "telefono", "numero", "email"];
+function destinatarioDaArgs(args: Record<string, unknown>): string | null {
+  for (const campo of CAMPI_DESTINATARIO) {
+    const v = args[campo];
+    if (typeof v === "string" && v.trim()) return v.trim().toLowerCase().slice(0, 300);
+  }
+  return null;
+}
+
+// ── Livello "proponi": esecuzione di un'azione approvata ───────────────────
+// Confronto a tempo costante, come in _shared/cronAuth.ts: niente oracolo
+// temporale a chi provasse a indovinare il segreto byte per byte.
+function confrontoCostante(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function segretoAgenteInternoValido(req: Request): boolean {
+  const atteso = Deno.env.get("MCP_AGENTE_INTERNAL_SECRET");
+  if (!atteso) return false;
+  const inviato = req.headers.get("x-mcp-agente-secret");
+  if (!inviato) return false;
+  return confrontoCostante(inviato, atteso);
+}
+
+/**
+ * Reclama atomicamente l'azione approvata (`agente_azione_reclama`: una sola
+ * esecuzione anche se la sveglia arriva due volte), ricostruisce un KeyCtx
+ * FRESCO dal grant — rilegge revoca/scope al momento dell'esecuzione, non
+ * quello salvato quando l'azione è stata accodata — e chiama lo stesso
+ * `tool.handler` usato dalla chiamata diretta: nessuna logica duplicata.
+ *
+ * ctx.tokenUtente resta assente (il token OAuth originale non si conserva):
+ * uno strumento che lo richiede (vedi aziendaTools.ts) fallisce con un
+ * ToolError chiaro, registrato come esito "fallita" — non un'esecuzione a
+ * metà né un fallimento silenzioso.
+ */
+async function eseguiAzioneInAttesa(
+  admin: SupabaseClient, azioneId: string, rpcId: unknown, jsonHeaders: HeadersInit,
+): Promise<Response> {
+  const fallita = async (motivo: string) => {
+    await admin.rpc("agente_azione_completa", { p_id: azioneId, p_ok: false, p_esito: { error: motivo } });
+    return new Response(JSON.stringify(rpcResult(rpcId, { ok: false, error: motivo })), { headers: jsonHeaders });
+  };
+
+  const { data: reclamo, error: errReclamo } = await admin.rpc("agente_azione_reclama", { p_id: azioneId });
+  if (errReclamo) return new Response(JSON.stringify(rpcResult(rpcId, { ok: false, error: "reclamo non disponibile" })), { headers: jsonHeaders });
+  if (!reclamo) return new Response(JSON.stringify(rpcResult(rpcId, { ok: true, skipped: true })), { headers: jsonHeaders });
+  const r = reclamo as {
+    id: string; kind: string; principal_id: string; ambito: string; company_id: string | null;
+    actor_id: string; tool_name: string; args: Record<string, unknown>; scope: string | null;
+  };
+
+  const tool = TOOLS.find((t) => t.name === r.tool_name);
+  if (!tool) return fallita(`Strumento "${r.tool_name}" non esiste più`);
+
+  const { data: grant } = await admin.from("mcp_oauth_grants")
+    .select("id, company_id, ambito, client_name, livello, invii, rate_limit_per_minute, rate_limit_per_day, sensitive_actions_per_day, user_id, revoked_at")
+    .eq("id", r.principal_id).maybeSingle();
+  if (!grant || grant.revoked_at) return fallita("Collegamento revocato");
+
+  const ctx: KeyCtx = {
+    kind: "oauth",
+    id: grant.id,
+    company_id: grant.company_id,
+    ambito: grant.ambito === "piattaforma" ? "piattaforma" : "azienda",
+    name: grant.client_name ?? "Assistente AI (OAuth)",
+    scopes: scopesPerLivello(grant.livello as string, grant.invii as boolean, grant.ambito as string),
+    livello: grant.livello as string,
+    rate_limit_per_minute: grant.rate_limit_per_minute ?? 60,
+    rate_limit_per_day: grant.rate_limit_per_day ?? 5000,
+    sensitive_actions_per_day: grant.sensitive_actions_per_day ?? 100,
+    created_by: grant.user_id,
+  };
+  if (ctx.company_id !== r.company_id || ctx.ambito !== r.ambito || ctx.created_by !== r.actor_id) {
+    return fallita("Ambito o titolare del collegamento cambiati dopo l'accodamento");
+  }
+  try { await authorizePrincipal(admin, ctx); } catch { return fallita("Collegamento non più autorizzato"); }
+  try { ctx.attore = await caricaAttore(admin, ctx); } catch { return fallita("Permessi non verificabili"); }
+
+  if (ctx.company_id) {
+    try {
+      await assertCommercialServiceSurface(admin, ctx.company_id, ctx.created_by);
+      const modulo = moduloStrumento(tool.name);
+      if (modulo && !await moduloAttivo(admin,ctx.company_id,modulo)) return fallita("Modulo non più disponibile");
+    }
+    catch { return fallita("Permessi sulle risorse aziendali cambiati"); }
+  }
+  const negata = destinazioneNegata(ctx.attore, tool.name, r.args);
+  if (negata) return fallita(negata);
+  if (!visibile(ctx, tool)) return fallita(negatoAllAttore(ctx, tool) ?? `Scope '${tool.scope}' non più autorizzato`);
+
+  try {
+    const result = await tool.handler(admin, ctx, r.args);
+    assertToolSucceeded(result);
+    await admin.rpc("agente_azione_completa", { p_id: azioneId, p_ok: true, p_esito: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } });
+    return new Response(JSON.stringify(rpcResult(rpcId, { ok: true })), { headers: jsonHeaders });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return fallita(message);
+  }
 }
 
 // ── OAuth 2.1 (Supabase) — discovery e validazione token ────────────────────
@@ -810,6 +1083,7 @@ async function ctxDaOAuth(admin: SupabaseClient, token: string): Promise<KeyCtx 
     ambito: selected.ambito === "piattaforma" ? "piattaforma" : "azienda",
     name: selected.client_name ?? "Assistente AI (OAuth)",
     scopes: scopesPerLivello(selected.livello as string, selected.invii as boolean, selected.ambito as string),
+    livello: selected.livello as string,
     tokenUtente: token,
     rate_limit_per_minute: selected.rate_limit_per_minute ?? 60,
     rate_limit_per_day: selected.rate_limit_per_day ?? 5000,
@@ -862,7 +1136,7 @@ Deno.serve(async (req) => {
     if (method === "ping") return new Response(JSON.stringify(rpcResult(id, {})), { headers: jsonHeaders });
     if (method.startsWith("notifications/") && id === undefined) return new Response(null, { status: 202, headers: cors });
     // Gli strumenti dell'area superadmin si vedono solo dopo il collegamento.
-    if (method === "tools/list") return new Response(JSON.stringify(rpcResult(id, { tools: TOOLS.filter((t) => !t.scope?.startsWith("platform:")).map(toolToMcp) })), { headers: jsonHeaders });
+    if (method === "tools/list") return new Response(JSON.stringify(rpcResult(id, { tools: TOOLS.filter((t) => !t.scope?.startsWith("platform:")).map(t=>toolToMcp(t)) })), { headers: jsonHeaders });
     if (method === "tools/call") return sfidaOAuth("Collega l'assistente prima di usare gli strumenti.", cors, id);
   }
 
@@ -870,6 +1144,20 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  // ── Esecuzione interna di un'azione approvata (livello "proponi") ──────────
+  // Metodo NON esposto in tools/list, sconosciuto a qualunque client MCP: lo
+  // invoca solo private.agente_azione_sveglia (trigger dopo l'approvazione, o
+  // il cron di manutenzione) con un segreto dal Vault, mai con le credenziali
+  // del connettore AI. Nessuna delle autenticazioni normali sotto si applica.
+  if (method === "interno/agente_esegui") {
+    if (!segretoAgenteInternoValido(req)) {
+      return new Response(JSON.stringify(rpcError(id ?? null, -32001, "Non autorizzato")), { status: 401, headers: jsonHeaders });
+    }
+    const azioneId = typeof params.id === "string" ? params.id : null;
+    if (!azioneId) return new Response(JSON.stringify(rpcError(id ?? null, -32602, "id mancante")), { headers: jsonHeaders });
+    return await eseguiAzioneInAttesa(admin, azioneId, id, jsonHeaders);
+  }
 
   // ── Autenticazione: chiave API oppure token OAuth ─────────────────────────
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
@@ -944,7 +1232,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify(rpcResult(id, {})), { headers: jsonHeaders });
     case "tools/list": {
       const visible = TOOLS.filter((t) => visibile(ctx, t));
-      return new Response(JSON.stringify(rpcResult(id, { tools: visible.map(toolToMcp) })), { headers: jsonHeaders });
+      return new Response(JSON.stringify(rpcResult(id, { tools: visible.map(t=>toolToMcp(t,ctx.kind==="oauth")) })), { headers: jsonHeaders });
     }
     case "tools/call": {
       const started = Date.now();
@@ -973,9 +1261,10 @@ Deno.serve(async (req) => {
       };
 
       // Scope e permessi dell'utente che ha collegato
-      if (!visibile(ctx, tool)) {
+      const negata = destinazioneNegata(ctx.attore, tool.name, args) ?? interventoNegato(ctx,tool.name,args.chiave);
+      if (!visibile(ctx, tool) || negata) {
         await log(403, null);
-        const motivo = negatoAllAttore(ctx, tool);
+        const motivo = negata ?? negatoAllAttore(ctx, tool);
         return new Response(JSON.stringify(rpcResult(id, {
           content: [{ type: "text", text: motivo ?? `Scope '${tool.scope}' non autorizzato per questo collegamento.` }],
           isError: true,
@@ -992,17 +1281,20 @@ Deno.serve(async (req) => {
         if (error || data !== true) throw new ToolError("Operazione eseguita ma esito non registrato: verifica i dati, non ripetere con un nuovo request_id.");
       };
       try {
-        const invalid = argumentError(rawArgs, toolToMcp(tool).inputSchema);
+        const invalid = argumentError(rawArgs, toolToMcp(tool,ctx.kind==="oauth").inputSchema);
         if (invalid) throw new ToolError(invalid);
         // Covers hand-written tools as well as Silvio adapters, BEFORE any
         // cached response can be returned under changed resource permissions.
         if(ctx.company_id) await assertCommercialServiceSurface(admin,ctx.company_id,ctx.created_by);
         const requestId = typeof args.request_id === "string" ? args.request_id : crypto.randomUUID();
         const fingerprint = await sha256Hex(canonicalJson({ tool: tool.name, args }));
-        const { data: reservation, error: reserveError } = await admin.rpc("mcp_reserve_tool_call", {
+        const lavoro = ctx.kind === "oauth" && tool.scope && !tool.scope.endsWith(":read") && typeof args.lavoro_id==="string" ? args.lavoro_id : null;
+        const { data: reservation, error: reserveError } = await admin.rpc(lavoro ? "mcp_prenota_passo" : "mcp_reserve_tool_call", {
+          ...(lavoro ? {p_lavoro:lavoro,p_ambito:ctx.ambito,p_controlli:controlliPasso(tool.name,args)} : {}),
           p_kind: ctx.kind, p_id: ctx.id, p_request_id: requestId, p_fingerprint: fingerprint,
           p_sensitive: richiedeConferma(tool), p_scope: tool.scope,
           p_company_id: ctx.company_id, p_actor_id: ctx.created_by,
+          p_tool_name: tool.name, p_destinatario: destinatarioDaArgs(args),
         });
         if (reserveError) throw new ToolError("Controllo di sicurezza non disponibile: nessuna azione eseguita. Verifica che la migrazione MCP sia installata.");
         assertToolSucceeded(reservation);
@@ -1010,12 +1302,51 @@ Deno.serve(async (req) => {
         if (reservation.cached === true) return new Response(JSON.stringify(rpcResult(id, reservation.response)), { headers: jsonHeaders });
         if (typeof reservation.receipt !== "string") throw new ToolError("Ricevuta della richiesta mancante");
         receipt = reservation.receipt;
+        if(lavoro) delete args.lavoro_id;
         delete args.request_id;
         delete args.confirmed;
         ctx.requestId = requestId;
+
+        // Livello "proponi": l'azione di scrittura non esegue, finisce in coda per
+        // l'approvazione di un amministratore (private.agente_azioni_in_attesa).
+        // La prenotazione/dedup/rate-limit sopra (mcp_reserve_tool_call) è già
+        // avvenuta: la stessa richiesta, ripetuta con lo stesso request_id, torna
+        // sempre questa stessa risposta "in coda" (mcp_tool_requests la cache).
+        const write = !!tool.scope && !tool.scope.endsWith(":read");
+        if (ctx.livello === "proponi" && write) {
+          const { data: coda, error: codaError } = await admin.rpc("agente_azione_coda", {
+            p_kind: ctx.kind, p_id: ctx.id, p_tool: tool.name, p_args: args,
+            p_request_id: requestId, p_fingerprint: fingerprint, p_scope: tool.scope,
+            p_company_id: ctx.company_id, p_actor_id: ctx.created_by, p_ambito: ctx.ambito,
+          });
+          if (codaError) throw new ToolError("Impossibile accodare l'azione per l'approvazione: non è stata eseguita.");
+          assertToolSucceeded(coda);
+          if (!isRecord(coda) || coda.ok !== true) {
+            throw new ToolError(isRecord(coda) && typeof coda.error === "string" ? coda.error : "Accodamento non riuscito");
+          }
+          // Solo alla prima messa in coda: una richiesta ripetuta non rimanda l'avviso.
+          if (coda.cached !== true) {
+            const avviso = avvisaPropostaInAttesa(admin, {
+              ambito: ctx.ambito, companyId: ctx.company_id, attoreId: ctx.created_by,
+              strumento: tool.name, propostaId: String(coda.id), collegamento: ctx.name,
+            });
+            const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+            if (runtime) runtime.waitUntil(avviso); else await avviso;
+          }
+          const response: Json = { content: [{ type: "text", text:
+            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). L'amministratore è stato avvisato adesso e la trova in Impostazioni → Da approvare: dillo all'utente. Verifica con stato_proposta usando questo ID, senza ripetere la chiamata. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
+          if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,proposta_id:coda.id};
+          await complete(response);
+          await log(202, ctx.company_id);
+          return new Response(JSON.stringify(rpcResult(id, response)), { headers: jsonHeaders });
+        }
+
         const result = await tool.handler(admin, ctx, args);
         assertToolSucceeded(result);
-        const response: Json = { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        const response: Json = (tool.name === "pdf_preventivo_chat" || tool.name === "pdf_preventivo") && (result as Json)?.link_pdf
+          ? rispostaPdf(tool.name==="pdf_preventivo" && args.incorpora===true && !(result as Json).firmato ? await incorporaClassico(result as Json) : result as Json)
+          : { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,eic_riferimenti:riferimentiPasso(result)};
         await complete(response);
         await log(200, typeof (result as Json)?.company_id === "string" ? (result as Json).company_id as string : null);
         const { data: primoUso } = await admin.from(ctx.kind === "oauth" ? "mcp_oauth_grants" : "api_keys")
@@ -1045,7 +1376,7 @@ Deno.serve(async (req) => {
               : JSON.stringify(e));
         console.error(`[platform-mcp] ${tool.name} failed:`, message);
         const response: Json = {
-          content: [{ type: "text", text: friendly ? message : "Errore interno. Verifica l'esito nell'app prima di ritentare una scrittura." }], isError: true,
+          content: [{ type: "text", text: friendly ? erroreLeggibile(message) : "Errore interno. Verifica l'esito nell'app prima di ritentare una scrittura." }], isError: true,
         };
         try { await complete(response); } catch { /* pending receipt: reconcile, never repeat */ }
         return new Response(JSON.stringify(rpcResult(id, response)), { headers: jsonHeaders });

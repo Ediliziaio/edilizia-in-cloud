@@ -18,6 +18,9 @@ const SEZIONI: Array<{ key: string; titolo: string }> = [
   { key: "backup_mancanti", titolo: "Aziende senza un backup da più di 8 giorni" },
   { key: "quadratura_aziende", titolo: "Scadenzario che non torna con la banca (Ri.Ba.)" },
   { key: "completezza_aziende", titolo: "Completezza degli acquisti: cosa manca, e se sta crescendo" },
+  { key: "contabilita_salute", titolo: "Contabilità generale ferma, in errore o bloccata" },
+  { key: "banche_salute", titolo: "Conti bancari collegati che non portano movimenti" },
+  { key: "rate_coperte_aperte", titolo: "Rate dei fornitori pagate dalla banca ma ancora da pagare" },
   { key: "dunning_fermo", titolo: "Aziende in mancato pagamento SENZA solleciti" },
   { key: "cron_silenti", titolo: "Cron giornalieri che non girano da 26 ore" },
   { key: "http_errori_24h", titolo: "Errori HTTP dei cron (ultime 24h)" },
@@ -224,6 +227,57 @@ export async function statoPiattaforma(
   } catch (errCompletezza) {
     (vitali as Record<string, unknown>)["completezza_aziende"] = [
       { problema: "impossibile misurare la completezza degli acquisti", dettaglio: (errCompletezza as Error).message },
+    ];
+  }
+
+  // La contabilità generale (09/12/2026): su Impresa Vulcano due fatture con lo stesso numero hanno fermato la
+  // generazione delle scritture di TUTTA l'azienda, e la schermata scriveva «aggiornata» con l'ora di adesso.
+  // `ops_contabilita_salute` dice quali aziende hanno la generazione ferma, in errore, senza piano dei conti o
+  // con fatture sovrapposte da riconciliare: una riga per problema, alle 06:00, senza aspettare che qualcuno guardi.
+  try {
+    const { data: contabilita, error: errContabilita } = await supabase.rpc("ops_contabilita_salute");
+    if (errContabilita) throw new Error(errContabilita.message);
+    const daSegnalare = (Array.isArray(contabilita) ? contabilita : [])
+      .filter((r: { problema?: string }) => r.problema !== "scritture congelate con la partita doppia spenta");
+    if (daSegnalare.length > 0) {
+      (vitali as Record<string, unknown>)["contabilita_salute"] = daSegnalare;
+    }
+  } catch (errContabilita) {
+    (vitali as Record<string, unknown>)["contabilita_salute"] = [
+      { problema: "impossibile controllare la contabilità generale", dettaglio: (errContabilita as Error).message },
+    ];
+  }
+
+  // Rate pagate dalla banca e ancora «da pagare» (11/12/2026): da `20290901800000` lo stato
+  // della rata si calcola dalle prove, quindi qui non dovrebbe esserci niente. Una riga vuol dire
+  // una strada nuova che scrive lo stato senza passare dalle prove: il debito verso i fornitori
+  // risulta più alto del vero (su un'impresa cliente erano 196.000 €).
+  try {
+    const { data: rate, error: errRate } = await supabase.rpc("ops_rate_coperte_ma_aperte");
+    if (errRate) throw new Error(errRate.message);
+    if (Array.isArray(rate) && rate.length > 0) {
+      (vitali as Record<string, unknown>)["rate_coperte_aperte"] = rate;
+    }
+  } catch (errRate) {
+    (vitali as Record<string, unknown>)["rate_coperte_aperte"] = [
+      { azienda: "impossibile controllare le rate dei fornitori", dettaglio: (errRate as Error).message },
+    ];
+  }
+
+  // I conti bancari (12/12/2026): Paving Stone aveva il conto collegato, il saldo aggiornato ogni
+  // giorno e ZERO movimenti. La banca rifiutava la lettura dei movimenti, l'errore finiva in un
+  // toast che spariva e la Tesoreria diceva soltanto «Nessun movimento con questi filtri». Una
+  // settimana così, senza che nulla lo segnalasse. `ops_banche_salute` dice quali collegamenti
+  // sono in errore, quali non hanno mai portato un movimento e quali non si aggiornano più.
+  try {
+    const { data: banche, error: errBanche } = await supabase.rpc("ops_banche_salute");
+    if (errBanche) throw new Error(errBanche.message);
+    if (Array.isArray(banche) && banche.length > 0) {
+      (vitali as Record<string, unknown>)["banche_salute"] = banche;
+    }
+  } catch (errBanche) {
+    (vitali as Record<string, unknown>)["banche_salute"] = [
+      { problema: "impossibile controllare i collegamenti bancari", dettaglio: (errBanche as Error).message },
     ];
   }
 

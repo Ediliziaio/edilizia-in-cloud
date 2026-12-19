@@ -6,7 +6,7 @@ vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({impersonateCompany:mocks.st
 vi.mock('@/hooks/useSuperAdminPermissions',()=>({useSuperAdminPermissions:()=>({permissions:{impersonation:true,can_manage_companies:true,allowed_company_ids:null as null}})}));
 vi.mock('@/utils/safeRedirect',()=>({safeRedirect:mocks.redirect}));
 vi.mock('@/utils/subdomainNav',()=>({getSubdomainUrl:(path:string)=>path}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({order:()=>({limit:()=>Promise.resolve({data:[{id:'demo',name:'Azienda Demo',sector:'edilizia',logo_url:null}],error:null})})})})})}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({order:()=>({limit:()=>({abortSignal:()=>Promise.resolve({data:[{id:'demo',name:'Azienda Demo',sector:'edilizia',logo_url:null}],error:null})})})})})})}}));
 import { CompanyQuickEnterPopover } from '@/components/admin/CompanyQuickEnterPopover';
 afterEach(cleanup);
 beforeEach(()=>{mocks.start.mockReset();mocks.redirect.mockReset();mocks.tokens.accessToken='access-test';});

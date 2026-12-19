@@ -30,7 +30,7 @@ export function confrontoOfferta(
     | "validita_offerta"
     | "trasporto_tipo"
     | "costo_trasporto"
-  >,
+  > & { aggancio_da_confermare?: boolean },
   righe: { totale: number | null; righeCoperte: number; daRighe?: boolean },
   numeroVoci: number,
   oggi: string,
@@ -48,23 +48,25 @@ export function confrontoOfferta(
         ? righe.totale + extra
         : null;
   const daRighe = righe.daRighe === false ? null : righe.totale;
+  const centesimi = totale == null ? null : Math.round(totale * 100);
   const coerente =
     f.totale_offerto == null ||
     daRighe == null ||
-    Math.abs(Number(f.totale_offerto) - daRighe - extra) <= 0.02;
+    Math.abs(Math.round(Number(f.totale_offerto)*100) - Math.round((daRighe + extra)*100)) <= 2;
   const completa = numeroVoci > 0 && righe.righeCoperte === numeroVoci;
   return {
-    totale,
+    totale: centesimi == null ? null : centesimi / 100,
     scaduta,
     trasportoNoto,
     coerente,
     completa,
     confrontabile:
       f.status === "risposta" &&
+      !f.aggancio_da_confermare &&
       completa &&
       !scaduta &&
       trasportoNoto &&
       coerente &&
-      totale != null,
+      centesimi != null && Number.isSafeInteger(centesimi) && centesimi > 0,
   };
 }

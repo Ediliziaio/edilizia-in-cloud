@@ -1,3 +1,4 @@
+import { useQuantitaSottofasi } from "@/hooks/campo/useQuantitaSottofasi";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 // src/components/orders/RapportiniUfficio.tsx
 import { VociRapportinoUfficio } from "@/components/orders/VociRapportinoUfficio";
@@ -7,18 +8,21 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useCatalogoVociRapportino } from "@/hooks/useCatalogoVociRapportino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Camera, Check, FileUp, Hammer, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
+import { CalendarRange, Camera, FileUp, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
+import { TipoRapportino } from "./TipoRapportino";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { CampiModulo } from "@/components/campo/CampiModulo";
 import { useModuloRapportino } from "@/hooks/useModuliCantiere";
-import { campiPerContesto } from "../../../supabase/functions/_shared/moduliCantiere";
+import { campiDelLivello, campiPerContesto } from "../../../supabase/functions/_shared/moduliCantiere";
+import { etichettaProdottoCampo, materialeDaTesto, useListinoRapportino } from "@/lib/campo/listinoRapportino";
+import { sorgenteAmmessa, unitaDelModulo } from "@/lib/campo/rapportinoMaterials";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrderWorkPhases } from "@/hooks/useOrderWorkPhases";
 import { useSottofasi } from "@/hooks/useSottofasi";
@@ -32,8 +36,10 @@ import { compressImage } from "@/lib/campo/compressImage";
 import { riferimentoFile } from "@/lib/storage/fileRiservati";
 import { applicaParti, commessaDeiTrasporti, fasiDelGiorno, senzaViaggiVuoti, voceViaggioNuova, type TipoRapportinoUfficio,
   METEO, caricoRapportini, erroriGiorni, giornoDaLetto, giorniDaPeriodo, giornoVuoto,
-  type GiornoUfficio, type PersonaPresenza, type RapportinoLetto,
+  type GiornoUfficio, type PersonaPresenza, type RapportinoLetto, type StatoSottofaseGiorno,
 } from "@/lib/campo/rapportiniUfficio";
+import type { DatoAvanzata } from "@/components/campo/SottofasiRapportino";
+import { TabellaFasiLavorate } from "./TabellaFasiLavorate";
 import { OfficeSelect } from "./OfficeSelect";
 import { Blocco } from "./BloccoTitolato";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -141,7 +147,7 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, gior
   const t = useT();
   return (
     <Dialog open={aperta} onOpenChange={onApertaChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[94dvh] overflow-y-auto p-4 sm:max-w-5xl sm:p-6">
         <DialogHeader>
           <DialogTitle>{t("Rapportini dall'ufficio")}</DialogTitle>
           <DialogDescription>{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
@@ -165,9 +171,18 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const { schema: moduloCantiere } = useModuloRapportino(orderId);
   const parti = moduloCantiere.blocchi;
   const campiModulo = useMemo(() => campiPerContesto(moduloCantiere, { ruolo: "ufficio", momento: "giornaliero", subappaltatore: false, soloOre: false }), [moduloCantiere]);
+  const configMateriali = moduloCantiere.materiali;
+  const ammetteLiberi = sorgenteAmmessa(configMateriali, "libero");
+  const { data: listino = [] } = useListinoRapportino(companyId, parti.materiali && ammetteLiberi);
+  const [testiMateriali, setTestiMateriali] = useState<Record<string, string>>({});
+  const materialiDalComputo = sorgenteAmmessa(configMateriali, "computo");
+  const campiDiRigaMateriale = useMemo(() => campiDelLivello(campiModulo, "riga_materiale"), [campiModulo]);
   const oggi = giornoLocale(new Date().toISOString());
   const { phases, unassigned, employees } = useOrderWorkPhases(orderId);
-  const { perFase: sottofasiDi } = useSottofasi(orderId);
+  const { perFase: sottofasiDi, isError: erroreFasi, isLoading: caricaFasi, refetch: rileggiFasi } = useSottofasi(orderId);
+  // Quantità e unità delle sottofasi, come in cantiere: con un computo si dichiara quanto si è fatto
+  // oggi, senza si dice la percentuale (SottofasiRapportino).
+  const quantitaSottofasi = useQuantitaSottofasi(companyId, orderId);
   const { data: accessi = [] } = useAccessiCommessa(orderId);
   const mezziQuery = useMezzi();
   const tuttiMezzi = mezziQuery.data ?? [];
@@ -189,7 +204,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   });
   const articoli = useQuery({
     queryKey: ["rapportini-ufficio-articoli", companyId, orderId],
-    enabled: !!companyId,
+    enabled: !!companyId && materialiDalComputo,
     queryFn: async () => {
       const { data, error } = await dbx.from("order_items").select("id, name, unita_misura").eq("order_id", orderId).order("name").limit(500);
       if (error) throw error;
@@ -249,7 +264,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const soloVuoto = giorni.length === 1 && !giorni[0].descrizione.trim() && !Object.keys(giorni[0].presenze ?? {}).length && !giorni[0].ore_aggregate?.length;
   const nomiFasi = useMemo(() => new Map(phases.map((p) => [p.id, p.name])), [phases]);
   const giorniDaSalvare = useMemo(() => giorni.map((g) => applicaParti(g, parti)), [giorni, parti]);
-  const errori = erroriGiorni(giorniDaSalvare, oggi, campiModulo, nomiFasi);
+  const errori = erroriGiorni(giorniDaSalvare, oggi, campiModulo, nomiFasi, { config: configMateriali, articoli: articoli.data ?? [] });
   const cambia = (chiave: string, patch: Partial<GiornoUfficio>) => setGiorni((gs) => gs.map((g) => (g.chiave === chiave ? { ...g, ...patch } : g)));
 
   async function caricaDocumentiOrigine(files: File[]) {
@@ -347,7 +362,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
       }
       const letti = ((data as { rapportini?: RapportinoLetto[] })?.rapportini ?? []);
       const avvisi = ((data as { avvisi?: string[] })?.avvisi ?? []);
-      const nuovi = letti.map((r, i) => giornoDaLetto(r, `ai-${Date.now()}-${i}`));
+      const nuovi = letti.map((r, i) => giornoDaLetto(r, `ai-${Date.now()}-${i}`, ammetteLiberi && parti.materiali));
       const conOrigineDaCollegare = nuovi.filter(g => g.ore_aggregate?.length || Object.keys(g.persone_a_mano ?? {}).length);
       // Con un solo documento la provenienza è univoca. Con più documenti la conferma la fa l'ufficio.
       if (conOrigineDaCollegare.length && files.length === 1) {
@@ -368,6 +383,10 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const idRichieste = useRef(new Map<string, string>());
   const salva = useMutation({
     mutationFn: async () => {
+      if ((erroreFasi || caricaFasi || quantitaSottofasi.isError || quantitaSottofasi.isLoading)
+          && giorniDaSalvare.some(g => g.fasi.length > 0)) {
+        throw new Error(tr("Ricarica le lavorazioni prima di salvare le fasi selezionate."));
+      }
       const carico = caricoRapportini(giorniDaSalvare, phases.map((p) => ({ id: p.id, percentuale: p.percentuale })), sottofasiDi,
         { persone, mezzi, materiali: articoli.data ?? [], campi: campiModulo, nomiFasi });
       const { data, error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(
@@ -391,32 +410,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
 
   return (
     <div className="space-y-4">
-      {nascondiScelta ? null : (() => {
-        const voci = [
-          { v: "lavori" as const, icona: Hammer, corto: tr("Lavori"), titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
-          { v: "trasporti" as const, icona: Truck, corto: tr("Trasporti"), titolo: tr("Rapportino trasporti"),
-            sotto: canViewCosts ? tr("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km") : tr("Serve il permesso Costi o Acquisti") },
-        ];
-        return (
-          <div className="space-y-1.5">
-            <div role="radiogroup" aria-label={tr("Tipo di rapportino")} className={RIGA_PILLOLE}>
-              {voci.map(({ v, icona: Icona, corto, titolo, sotto }) => (
-                <button key={v} type="button" role="radio" aria-checked={tipo === v} aria-label={titolo} title={sotto}
-                  disabled={v === "trasporti" && !canViewCosts} onClick={() => setTipoScelto(v)}
-                  className={cn(PILLOLA, "disabled:cursor-not-allowed disabled:opacity-60", tipo === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
-                  <Icona className="mr-1 inline h-3 w-3" />{corto}
-                  {/* Il motivo sta sul comando spento, per chi legge con lo schermo e per il test. */}
-                  {v === "trasporti" && !canViewCosts && <span className="sr-only"> — {sotto}</span>}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {voci.find((x) => x.v === tipo)?.sotto}
-              {!canViewCosts && tipo !== "trasporti" && <span className="ml-1 text-amber-700">{tr("I trasporti servono il permesso Costi o Acquisti.")}</span>}
-            </p>
-          </div>
-        );
-      })()}
+      {!nascondiScelta && <TipoRapportino tipo={tipo} onChange={setTipoScelto} trasporti={canViewCosts} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8" aria-expanded={!!periodo}
           onClick={() => setPeriodo(periodo ? null : { dal: giorni[giorni.length - 1].data, al: oggi, feriali: true })}>
@@ -491,64 +485,52 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                 placeholder={tr("Es. smontaggio manto lato nord, posa guaina")} aria-label={tr("Cosa si è fatto, rapportino {n}", { n: i + 1 })} />
             </label>
 
-            {parti.fasi && phases.length > 0 && (
-              <Blocco titolo={tr("Fasi lavorate")}>
-                <div className="flex flex-wrap gap-1.5">
-                  {phases.map((p) => {
-                    const si = g.fasi.includes(p.id);
-                    return (
-                      <button key={p.id} type="button" aria-pressed={si} onClick={() => cambia(g.chiave, { fasi: si ? g.fasi.filter((x) => x !== p.id) : [...g.fasi, p.id] })}
-                        className={cn("rounded-full border px-2.5 py-1 text-xs", si ? "border-blue-600 bg-blue-50 font-medium text-blue-900" : "border-border text-muted-foreground hover:bg-slate-50")}>
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-                {g.fasi.map((id) => {
-                  const fase = phases.find((p) => p.id === id);
-                  const sotto = (sottofasiDi.get(id) ?? []).filter((s) => !s.fatta);
-                  return (
-                    <div key={id} className="rounded-md bg-slate-50 p-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-medium">{fase?.name}</p>
-                        {!sotto.length && (
-                          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{tr("Avanzamento")}
-                            <Input type="number" min={0} max={100} className="h-8 w-20" aria-label={tr("Avanzamento di {nome}", { nome: fase?.name ?? "" })}
-                              value={g.percentuali?.[id] ?? fase?.percentuale ?? 0}
-                              onChange={(e) => cambia(g.chiave, { percentuali: { ...g.percentuali, [id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } })} />%
-                          </label>
-                        )}
-                      </div>
-                      {sotto.length > 0 && (
-                        <ul className="mt-1 space-y-1">
-                          {sotto.map((s) => {
-                            const stato = g.sottofasi[s.id];
-                            const imposta = (v: "lavorata" | "finita") => {
-                              const nuove = { ...g.sottofasi };
-                              if (stato === v) delete nuove[s.id]; else nuove[s.id] = v;
-                              cambia(g.chiave, { sottofasi: nuove });
-                            };
-                            return (
-                              <li key={s.id} className="flex flex-wrap items-center gap-2 text-xs">
-                                <span className="min-w-0 flex-1">{s.name}</span>
-                                <button type="button" aria-pressed={stato === "lavorata"} aria-label={tr("{nome}: lavorata", { nome: s.name })} onClick={() => imposta("lavorata")}
-                                  className={cn("flex items-center gap-1 rounded-md border px-2 py-1", stato === "lavorata" ? "border-blue-600 bg-blue-50 text-blue-900" : "border-border text-muted-foreground")}>
-                                  <Hammer className="h-3.5 w-3.5" />{tr("Lavorata")}
-                                </button>
-                                <button type="button" aria-pressed={stato === "finita"} aria-label={tr("{nome}: finita", { nome: s.name })} onClick={() => imposta("finita")}
-                                  className={cn("flex items-center gap-1 rounded-md border px-2 py-1", stato === "finita" ? "border-emerald-600 bg-emerald-50 text-emerald-900" : "border-border text-muted-foreground")}>
-                                  <Check className="h-3.5 w-3.5" />{tr("Finita")}
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
+            {parti.fasi && phases.length > 0 && (() => {
+              // Aggiorna lo stato della SOTTOFASE, dalla versione più recente del giorno: la griglia
+              // può chiamare onSpunta e poi onLavorata/onAvanzata per lo stesso clic, e i due
+              // aggiornamenti non devono correre sulla stessa chiusura di `g` (altrimenti il secondo
+              // cancella il primo).
+              const cambiaStato = (sottofaseId: string, valore: StatoSottofaseGiorno | undefined) =>
+                setGiorni((gs) => gs.map((x) => {
+                  if (x.chiave !== g.chiave) return x;
+                  const nuove = { ...x.sottofasi };
+                  if (valore) nuove[sottofaseId] = valore; else delete nuove[sottofaseId];
+                  return { ...x, sottofasi: nuove };
+                }));
+              const cambiaAvanzata = (sottofaseId: string, dato: DatoAvanzata | null) =>
+                setGiorni((gs) => gs.map((x) => {
+                  if (x.chiave !== g.chiave) return x;
+                  const { [sottofaseId]: _via, ...resto } = x.sottofasiAvanzate ?? {};
+                  return { ...x, sottofasiAvanzate: dato ? { ...resto, [sottofaseId]: dato } : resto };
+                }));
+              const spunte = Object.entries(g.sottofasi).filter(([, s]) => s === "finita").map(([sid]) => sid);
+              const lavorate = Object.entries(g.sottofasi).filter(([, s]) => s === "lavorata").map(([sid]) => sid);
+              const tutteLeFasi = phases.map((p) => ({ id: p.id, nome: p.name, percentuale: p.percentuale ?? 0, sottofasi: sottofasiDi.get(p.id) ?? [] }));
+              return (
+                <Blocco titolo={tr("Fasi lavorate")}>
+                  {erroreFasi || quantitaSottofasi.isError ? (
+                    <div role="alert" className="text-sm text-destructive">
+                      {tr("Impossibile leggere le lavorazioni del computo.")}
+                      <button type="button" className="ml-2 underline" onClick={() => {
+                        if (erroreFasi) void rileggiFasi();
+                        if (quantitaSottofasi.isError) void quantitaSottofasi.refetch();
+                      }}>{tr("Riprova")}</button>
                     </div>
-                  );
-                })}
-              </Blocco>
-            )}
+                  ) : caricaFasi || quantitaSottofasi.isLoading ? <p role="status">{tr("Caricamento lavorazioni…")}</p> :
+                  <TabellaFasiLavorate
+                    fasi={tutteLeFasi}
+                    selezionate={g.fasi}
+                    onSeleziona={(id, si) => cambia(g.chiave, { fasi: si ? [...g.fasi, id] : g.fasi.filter((x) => x !== id) })}
+                    spunte={spunte} onSpunta={(sid, si) => cambiaStato(sid, si ? "finita" : undefined)}
+                    lavorate={lavorate} onLavorata={(sid, si) => cambiaStato(sid, si ? "lavorata" : undefined)}
+                    quantitaDi={quantitaSottofasi.data} avanzate={g.sottofasiAvanzate ?? {}}
+                    onAvanzata={(sid, dato) => cambiaAvanzata(sid, dato)}
+                    percentuali={g.percentuali ?? {}}
+                    onPercentualeFase={(id, value) => cambia(g.chiave, { percentuali: { ...g.percentuali, [id]: value } })}
+                  />}
+                </Blocco>
+              );
+            })()}
 
             <Blocco titolo={tr("Chi ha lavorato")} destra={oreTotali > 0 ? tr("{n} ore", { n: oreTotali.toLocaleString(intlCampo()) }) : undefined}>
               <RigheConValore
@@ -629,7 +611,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
               )}
             </Blocco>
 
-            {parti.mezzi && <ArrivoRapportino valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
+            {parti.mezzi && <ArrivoRapportino compatto valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
               mezzi={tuttiMezzi.filter(mezzoStradale)} suggeriti={tuttiMezzi.filter(m =>
                 Object.hasOwn(g.mezzi ?? {}, m.id) || (g.data === oggi && idQui.has(m.id))).map(m => m.id)}
               caricamento={mezziQuery.isLoading} errore={mezziQuery.isError}
@@ -640,10 +622,72 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                 valori={g.mezzi ?? {}} segnaposto={tr("ore (facolt.)")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: v })} />
             </Blocco>}
 
-            {parti.materiali && (articoli.data?.length ?? 0) > 0 && (
+            {parti.materiali && (ammetteLiberi || (materialiDalComputo && (articoli.data?.length ?? 0) > 0)) && (
               <Blocco titolo={tr("Materiali usati")}>
-                <RigheConValore etichetta={tr("materiale")} voci={(articoli.data ?? []).map((a) => ({ id: a.id, nome: a.nome, coda: a.unita ?? undefined }))}
-                  valori={g.materiali ?? {}} segnaposto={tr("quantità")} valoreNuovo="1" onCambia={(v) => cambia(g.chiave, { materiali: v })} />
+                <RigheConValore etichetta={tr("materiale")} voci={[
+                  ...(materialiDalComputo ? articoli.data ?? [] : []).map(a => ({ id: a.id, nome: a.nome, coda: a.unita ?? undefined })),
+                  ...Object.entries(g.materiali_liberi ?? {}).map(([id, m]) => ({ id, nome: m.nome })),
+                ]}
+                  valori={g.materiali ?? {}} segnaposto={tr("quantità")} valoreNuovo="1"
+                  onCambia={(v) => cambia(g.chiave, { materiali: v,
+                    // Una riga togliata porta via anche i suoi campi propri.
+                    materiali_liberi: Object.fromEntries(Object.entries(g.materiali_liberi ?? {}).filter(([k]) => k in v)),
+                    materiali_campi: Object.fromEntries(Object.entries(g.materiali_campi ?? {}).filter(([k]) => k in v)),
+                    materiali_fase: Object.fromEntries(Object.entries(g.materiali_fase ?? {}).filter(([k]) => k in v)) })} />
+                {ammetteLiberi && <>
+                  <div className="mt-2 flex gap-2">
+                    <Input placeholder={tr("Listino o nuovo materiale")} aria-label={tr("Listino o nuovo materiale")}
+                      list={"listino-" + g.chiave} value={testiMateriali[g.chiave] ?? ""}
+                      onChange={e => setTestiMateriali({ ...testiMateriali, [g.chiave]: e.target.value })} />
+                    <datalist id={"listino-" + g.chiave}>{listino.map(p => <option key={p.id} value={etichettaProdottoCampo(p)} />)}</datalist>
+                    <Button type="button" variant="outline" disabled={!testiMateriali[g.chiave]?.trim()} onClick={() => {
+                      const id = "libero_" + crypto.randomUUID();
+                      cambia(g.chiave, {
+                        materiali: { ...g.materiali, [id]: "1" },
+                        materiali_liberi: { ...g.materiali_liberi, [id]: materialeDaTesto(testiMateriali[g.chiave], listino) },
+                      });
+                      setTestiMateriali({ ...testiMateriali, [g.chiave]: "" });
+                    }}>{tr("Aggiungi alla giornata")}</Button>
+                  </div>
+                  {Object.entries(g.materiali_liberi ?? {}).map(([id, m]) => (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3" key={id}>
+                      <span className="truncate text-sm">{m.nome}</span>
+                      <UniformSelect aria-label={tr("Unità di {nome}", { nome: m.nome })} value={m.unita}
+                        onChange={e => cambia(g.chiave, { materiali_liberi: { ...g.materiali_liberi, [id]: { ...m, unita: e.target.value } } })}>
+                        <option value="">{tr("Scegli unità")}</option>
+                        {unitaDelModulo(configMateriali, m.unita).map(u => <option key={u} value={u}>{u}</option>)}
+                      </UniformSelect>
+                      <UniformSelect aria-label={tr("Provenienza di {nome}", { nome: m.nome })} value={m.provenienza ?? ""}
+                        onChange={e => cambia(g.chiave, { materiali_liberi: { ...g.materiali_liberi, [id]: { ...m, provenienza: e.target.value } } })}>
+                        <option value="">{tr("Origine da verificare")}</option>
+                        <option value="acquistato">{tr("Comprato direttamente")}</option>
+                        <option value="fornitore">{tr("Consegnato dal fornitore")}</option>
+                        <option value="cliente">{tr("Fornito dal cliente")}</option>
+                        <option value="magazzino">{tr("Da magazzino")}</option>
+                        <option value="cantiere">{tr("Già in cantiere")}</option>
+                      </UniformSelect>
+                    </div>
+                  ))}
+                </>}
+                {/* La fase di ogni materiale (serve solo con più fasi scelte: con una sola va lì da sé) e i campi
+                    propri che l'azienda chiede su ogni riga di materiale: stanno dentro la riga. */}
+                {(campiDiRigaMateriale.length > 0 || g.fasi.length > 1) && Object.keys(g.materiali ?? {}).map((id) => (
+                  <div key={id} className="mt-2 space-y-1.5 rounded-md border p-2">
+                    <p className="text-xs font-medium">{g.materiali_liberi?.[id]?.nome ?? (articoli.data ?? []).find((a) => a.id === id)?.nome ?? tr("Materiale")}</p>
+                    {g.fasi.length > 1 && (
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Fase")}
+                        <UniformSelect aria-label={tr("Fase del materiale")} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+                          value={g.materiali_fase?.[id] ?? ""}
+                          onChange={(e) => cambia(g.chiave, { materiali_fase: { ...(g.materiali_fase ?? {}), [id]: e.target.value } })}>
+                          <option value="">{tr("Nessuna fase")}</option>
+                          {g.fasi.map((f) => <option key={f} value={f}>{nomiFasi.get(f) ?? tr("Lavorazione")}</option>)}
+                        </UniformSelect>
+                      </label>
+                    )}
+                    {campiDiRigaMateriale.length > 0 && <CampiModulo campi={campiDiRigaMateriale} valori={g.materiali_campi?.[id] ?? {}} mostraErrori={tentato}
+                      onChange={(k, v) => cambia(g.chiave, { materiali_campi: { ...(g.materiali_campi ?? {}), [id]: { ...(g.materiali_campi?.[id] ?? {}), [k]: v } } })} />}
+                  </div>
+                ))}
               </Blocco>
             )}
 
@@ -652,11 +696,11 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                 <VociRapportinoUfficio companyId={companyId} orderId={orderId} giorno={g.data} voci={g.voci ?? []} onCambia={(voci) => setGiorni((p) => p.map((x) => (x.chiave === g.chiave ? { ...x, voci } : x)))} />
               </Blocco>
             )}
-            {campiModulo.length > 0 && <Blocco titolo={tr("Altre informazioni")}>
+            {campiModulo.some((c) => c.livello !== "riga_materiale") && <Blocco titolo={tr("Altre informazioni")}>
               <div className="space-y-3">
-                <CampiModulo campi={campiModulo.filter((c) => c.livello !== "fase" || !parti.fasi || g.fasi.length === 0)} valori={g.campi ?? {}} mostraErrori={tentato}
+                <CampiModulo campi={campiModulo.filter((c) => c.livello === "rapportino" || (c.livello === "fase" && (!parti.fasi || g.fasi.length === 0)))} valori={g.campi ?? {}} mostraErrori={tentato}
                   onChange={(k, v) => cambia(g.chiave, { campi: { ...(g.campi ?? {}), [k]: v } })} />
-                {campiModulo.some((c) => c.livello === "fase") && fasiDelGiorno(applicaParti(g, parti), nomiFasi).map((f) => (
+                {campiModulo.some((c) => c.livello === "fase") && parti.fasi && fasiDelGiorno(applicaParti(g, parti), nomiFasi).map((f) => (
                   <div key={f.id} className="space-y-1.5 rounded-md border p-2">
                     <p className="text-xs font-medium">{f.nome}</p>
                     <CampiModulo campi={campiModulo.filter((c) => c.livello === "fase")} phaseId={f.id} valori={g.campi ?? {}} mostraErrori={tentato}
@@ -695,8 +739,8 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
         <Plus className="mr-1 h-4 w-4" />{tr("Aggiungi un altro giorno")}
       </Button>
       {tentato && errori.length > 0 && <ul role="alert" className="list-disc pl-5 text-xs text-rose-700">{errori.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <DialogFooter>
-        <Button variant="ghost" onClick={onFatto}>{tr("Annulla")}</Button>
+      <DialogFooter className="sticky -bottom-4 z-10 border-t bg-background py-3 sm:-bottom-6">
+        <Button variant="ghost" disabled={salva.isPending} onClick={onFatto}>{tr("Annulla")}</Button>
         <Button disabled={salva.isPending || !!caricando} onClick={() => { setTentato(true); if (!errori.length) salva.mutate(); }}>
           {salva.isPending ? tr("Salvo…") : giorni.length === 1 ? tr("Salva il rapportino") : tr("Salva {n} rapportini", { n: giorni.length })}
         </Button>

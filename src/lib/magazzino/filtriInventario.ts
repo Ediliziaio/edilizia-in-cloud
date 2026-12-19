@@ -22,3 +22,13 @@ export function filtraInventario(items: StockItem[], filter: InventoryFilter, in
     }
   });
 }
+
+export const INVENTORY_METRIC_LABELS: Record<WarehouseInventoryMetricKey, string> = {
+  inventory_value: "Valore inventario",
+  stock_items: "Articoli a stock",
+  low_stock: "Sotto scorta",
+  incoming_7d: "In arrivo",
+  missing_cost: "Senza costo",
+  non_fatturate: "Arrivata, non fatturata",
+  non_tornano: "Bolla e fattura non tornano",
+};

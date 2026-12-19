@@ -159,7 +159,7 @@ export function DistintaRibaDialog({
   });
 
   const occupato = abbina.isPending || disfa.isPending;
-  const strumento = p?.strumento === "rid" ? t("addebito RID") : t("distinta Ri.Ba.");
+  const strumento = p?.strumento === "rid" ? t("Addebito RID") : t("Distinta Ri.Ba.");
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !occupato) onClose(); }}>
@@ -187,7 +187,14 @@ export function DistintaRibaDialog({
           <p className="p-4 text-sm">{SPIEGAZIONE.non_e_una_distinta}</p>
         ) : (
           <>
-            {/* I tre numeri che decidono, in vista e bassi */}
+            {/* Con un documento il confronto qui sotto ha i suoi numeri: sopra resta solo
+                quanto ha addebitato la banca, per non mostrare due differenze diverse. */}
+            {conDocumenti ? (
+              <div className="flex shrink-0 items-baseline justify-between gap-2 border-b bg-card px-4 py-2">
+                <span className="text-xs text-muted-foreground">{t("La banca ha addebitato")}</span>
+                <span className="text-base font-semibold tabular-nums">{formatCurrency(p.residuo)}</span>
+              </div>
+            ) : (
             <div className="grid shrink-0 grid-cols-3 gap-px border-b bg-border text-center">
               <div className="bg-card px-2 py-2">
                 <p className="text-[11px] text-muted-foreground">{t("La banca ha addebitato")}</p>
@@ -207,6 +214,7 @@ export function DistintaRibaDialog({
                 </p>
               </div>
             </div>
+            )}
 
             {p.altri_addebiti_quel_giorno > 0 && (
               <p className="flex shrink-0 items-start gap-1.5 border-b bg-amber-50/60 px-4 py-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
@@ -215,7 +223,22 @@ export function DistintaRibaDialog({
               </p>
             )}
 
+            {/* Il PDF della banca è il primo passo: senza documenti l'area è una barra in cima,
+                con i documenti diventa il confronto e occupa il posto dell'elenco. */}
+            <div className={conDocumenti ? "flex min-h-0 flex-1 flex-col" : "shrink-0"}>
+              <DistintaDocumentiArea
+                companyId={companyId}
+                movimentoId={movimentoId}
+                dataDistinta={p.data ?? null}
+                onChiusa={onClose}
+              />
+            </div>
+
             {!conDocumenti && (
+            <>
+            <p className="shrink-0 border-b bg-muted/20 px-4 py-1.5 text-[11px] font-medium text-muted-foreground">
+              {t("Oppure scegli a mano le rate che la banca ha ritirato")}
+            </p>
             <div className="min-h-0 flex-1 divide-y overflow-y-auto">
               {p.rate.length === 0 && (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">
@@ -250,7 +273,7 @@ export function DistintaRibaDialog({
                       <span className="block truncate text-[11px] text-muted-foreground">
                         {r.numero_fattura
                           ? t("Fattura {numero}", { numero: r.numero_fattura })
-                          : t("Registrata a mano")}
+                          : t("Senza fattura")}
                         {r.numero_rata ? ` · ${t("rata {n}", { n: String(r.numero_rata) })}` : ""}
                         {r.motivo ? ` · ` : ""}
                         {r.motivo && (
@@ -270,14 +293,8 @@ export function DistintaRibaDialog({
                 );
               })}
             </div>
+            </>
             )}
-
-            <DistintaDocumentiArea
-              companyId={companyId}
-              movimentoId={movimentoId}
-              dataDistinta={p.data ?? null}
-              onChiusa={onClose}
-            />
 
             <div className="shrink-0 space-y-2 border-t bg-background px-4 py-3">
               {blocco && !conDocumenti && (
@@ -300,7 +317,7 @@ export function DistintaRibaDialog({
                   </Button>
                 )}
                 <span className="ml-auto" />
-                {confermaDisfa ? (
+                {!p.riconciliato ? null : confermaDisfa ? (
                   <>
                     <span className="text-xs text-muted-foreground">
                       {t("Riapri le rate e rimetti il movimento da abbinare?")}

@@ -23,6 +23,7 @@ interface FilterBarProps {
   onChange: (next: CGFilters) => void;
   /** Mostra il selettore scenario (solo nella tab piano) */
   showScenario?: boolean;
+  annoSoloExport?: boolean;
   /**
    * Mostra Periodo + Mese. Solo le tab che restringono davvero il calcolo per
    * periodo (oggi il CE riclassificato) li consumano: sulle altre erano controlli
@@ -37,9 +38,9 @@ const MESI = [
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre",
 ];
 
-export function FilterBar({ value, onChange, showScenario = false, showPeriodo = true }: FilterBarProps) {
+export function FilterBar({ value, onChange, showScenario = false, showPeriodo = true, annoSoloExport = false }: FilterBarProps) {
   const t = useT();
-  const { data: scenari = [], isLoading: scenariLoading } = useScenari();
+  const { data: scenari = [], isLoading: scenariLoading } = useScenari(showScenario);
 
   const anniDisponibili = useMemo(() => {
     const oggi = new Date().getFullYear();
@@ -53,12 +54,13 @@ export function FilterBar({ value, onChange, showScenario = false, showPeriodo =
   // dice già cos'è («2026», «Anno completo», «Marzo») — e senza fascia grigia.
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div>
+      <div className="flex items-center gap-2">
+        {annoSoloExport && <span className="text-xs text-muted-foreground">{t("Anno di esportazione")}</span>}
         <Select
           value={String(value.anno)}
           onValueChange={(v) => update({ anno: Number(v) })}
         >
-          <SelectTrigger className="h-8 w-[96px] text-xs" aria-label={t("Anno")}>
+          <SelectTrigger className="h-8 w-[96px] text-xs" aria-label={annoSoloExport ? t("Anno di esportazione") : t("Anno")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -6,9 +6,14 @@
  * (edge function platform-mcp). La chiave creata qui è già limitata all'azienda
  * (api_keys.company_id), quindi l'ambito è forzato dal server, non dal client.
  *
- * Due livelli, come li ha descritti l'utente:
+ * Tre livelli:
  * - «consulente»: legge ed estrae (contatti, opportunità, attività, commesse,
  *   statistiche) — non cambia niente;
+ * - «proponi»: vede e prepara ogni azione di scrittura, ma non la esegue —
+ *   finisce in una coda («Da approvare») ed esegue una sola volta quando un
+ *   amministratore clicca Approva. Per un agente non presidiato (automazioni
+ *   senza supervisione diretta): le stesse capacità di "operativo", senza il
+ *   rischio di un'azione partita da sola.
  * - «operativo»: in più agisce (crea contatti/opportunità/attività/commesse,
  *   listino, proposte d'ordine). Gli invii veri solo con l'opt-in separato.
  *
@@ -24,7 +29,7 @@
  */
 import { MCP_ENDPOINT, claudeCodeCommand, claudeDesktopConfig } from "@/lib/platformApi";
 
-export type LivelloConnettore = "consulente" | "operativo";
+export type LivelloConnettore = "consulente" | "proponi" | "operativo";
 
 const SCOPE_LETTURA = [
   "contacts:read",
@@ -60,10 +65,12 @@ const SCOPE_SENSIBILI = [
   "email:send",
 ] as const;
 
-/** Gli scope da assegnare alla chiave per il livello scelto. */
+/** Gli scope da assegnare alla chiave per il livello scelto. "proponi" ha gli
+ *  stessi scope di "operativo": l'intercettazione che accoda le scritture
+ *  invece di eseguirle avviene nel server MCP, non sugli scope. */
 export function scopePerLivello(livello: LivelloConnettore, includiSensibili = false): string[] {
-  const base = livello === "operativo" ? [...SCOPE_LETTURA, ...SCOPE_AZIONI] : [...SCOPE_LETTURA];
-  return includiSensibili && livello === "operativo" ? [...base, ...SCOPE_SENSIBILI] : base;
+  const base = livello === "consulente" ? [...SCOPE_LETTURA] : [...SCOPE_LETTURA, ...SCOPE_AZIONI];
+  return includiSensibili && livello !== "consulente" ? [...base, ...SCOPE_SENSIBILI] : base;
 }
 
 export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: string; esempi: string[] }[] = [
@@ -75,6 +82,16 @@ export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: stri
       "Quanti preventivi aperti ho questo mese?",
       "Elenca le commesse in ritardo e il loro margine",
       "Chi sono i contatti che non sento da 30 giorni?",
+    ],
+  },
+  {
+    id: "proponi",
+    titolo: "Propone (ogni azione aspetta un tuo clic)",
+    descrizione: "L'assistente prepara le azioni e le mette in coda: partono solo quando le approvi tu.",
+    esempi: [
+      "Propone un contatto per Mario Rossi: resta in attesa finché non approvi",
+      "Prepara un'opportunità da 12.000 € da aprire con un clic",
+      "Mette in coda l'aggiunta a listino di «Piastrella gres» a 28 €/mq",
     ],
   },
   {
@@ -99,6 +116,12 @@ export const LIVELLI_SUPERADMIN: { id: LivelloConnettore; titolo: string; descri
     titolo: "Consulente (sola lettura)",
     descrizione: "Statistiche, MRR, insoluti, aziende, piani, salute della piattaforma, CRM e gestionale delle aziende. Non cambia niente.",
     esempi: ["Com'è andato l'MRR negli ultimi 6 mesi?", "Quali aziende in prova scadono questa settimana?"],
+  },
+  {
+    id: "proponi",
+    titolo: "Propone (ogni azione aspetta un tuo clic)",
+    descrizione: "Come Operativo, ma nessuna azione parte da sola: finisce in «Da approvare» ed esegue una sola volta quando la approvi. Per un agente che lavora senza supervisione diretta.",
+    esempi: ["Propone di prorogare di 14 giorni la prova di Demo Azienda: resta in attesa", "Mette in coda la creazione dell'azienda Rossi Serramenti"],
   },
   {
     id: "operativo",
@@ -137,21 +160,39 @@ export function assistenteDelClient(clientName: string | null | undefined): Assi
 export function statoCollegamentoAi(
   assistente: AssistenteAi,
   grants: { client_name: string | null; last_used_at: string | null }[],
-  keys: { name: string; is_active: boolean; expires_at: string | null }[],
+  keys: { name: string; is_active: boolean; expires_at: string | null; last_used_at?: string | null }[],
   now = Date.now(),
 ): { status: "connected" | "warning" | "disconnected"; detail: string | null } {
   const propri = grants.filter(g => assistenteDelClient(g.client_name) === assistente);
-  const usati = propri.map(g => Date.parse(g.last_used_at ?? "")).filter(t => Number.isFinite(t) && t <= now);
+  // Le chiavi (Claude Code e Desktop) valgono solo per la card Claude. Anche il
+  // loro ultimo utilizzo prova che il collegamento funziona: prima contava solo
+  // quello dei consensi OAuth, e una chiave usata ogni giorno restava «da sistemare».
+  const chiaviClaude = assistente === "claude"
+    ? keys.filter(k => chiaveAssistenteAttiva(k, now))
+    : [];
+  const usati = [...propri, ...chiaviClaude]
+    .map(g => Date.parse(g.last_used_at ?? ""))
+    .filter(t => Number.isFinite(t) && t <= now);
   const ultimo = usati.length ? Math.max(...usati) : null;
   if (ultimo !== null) return {
     status: now - ultimo < 30 * 86400000 ? "connected" : "warning",
     detail: `Ultimo utilizzo ${new Date(ultimo).toLocaleDateString("it-IT")}`,
   };
-  const chiaviClaude = assistente === "claude" && keys.some(k => k.is_active
-    && (!k.expires_at || Date.parse(k.expires_at) > now) && /claude|assistente ai/i.test(k.name));
-  return propri.length || chiaviClaude
-    ? { status: "warning", detail: "Configurato · utilizzo da verificare" }
-    : { status: "disconnected", detail: null };
+  if (propri.length || chiaviClaude.length) return {
+    status: "warning",
+    detail: chiaviClaude.length && !propri.length
+      ? "Chiave mai usata · revocala se non serve"
+      : "Configurato · mai usato",
+  };
+  return { status: "disconnected", detail: null };
+}
+
+/** Una chiave API dell'assistente Claude ancora valida (attiva, non scaduta). */
+export function chiaveAssistenteAttiva(
+  k: { name: string; is_active: boolean; expires_at: string | null },
+  now = Date.now(),
+): boolean {
+  return k.is_active && (!k.expires_at || Date.parse(k.expires_at) > now) && /claude|assistente ai/i.test(k.name);
 }
 
 /** Claude sito, app e telefono: connettore personalizzato con accesso, nessuna chiave. */

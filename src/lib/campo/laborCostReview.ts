@@ -4,7 +4,7 @@
  */
 import {
   ETICHETTA_PROFILO, oneriPercento, parametriDelProfilo, profiloCostoDipendente, type ParametriCostoAzienda,
-} from "../costoPersonale";
+} from "../costoPersonale.ts";
 
 export interface LaborEmployee {
   id: string; user_id: string | null; first_name?: string | null; last_name?: string | null;

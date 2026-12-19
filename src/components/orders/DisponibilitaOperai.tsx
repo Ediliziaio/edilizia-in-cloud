@@ -37,11 +37,12 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
           <span>{ricerca.error.message}</span>
           <Button type="button" variant="outline" size="sm" onClick={() => void ricerca.refetch()}>{t("Riprova")}</Button>
         </div> : <>
-          <p className="text-xs text-muted-foreground">{t("Mostra le commesse accessibili. Usa l’orario della scheda personale oppure 8 h/giorno come riferimento.")}</p>
+          <p className="text-xs text-muted-foreground">{t("Considera le commesse e le assenze approvate visibili al tuo profilo. Usa l’orario della scheda personale oppure 8 h/giorno come riferimento.")}</p>
+          {ricerca.data.assenzeVerificate !== true && <p role="status" className="text-xs text-amber-800">{t("Verifica delle assenze incompleta. Controlla il calendario del personale.")}</p>}
           {!ricerca.data.assegnazioniVerificate && <p role="status" className="text-xs text-amber-800">{t("La lettura delle assegnazioni è parziale. Verifica gli impegni prima di confermare.")}</p>}
           <div className="divide-y rounded-md border">
             {riepilogoDisponibilita(ricerca.data, persone, giorni, ore).map(({ persona, capienza, date }) => {
-              const impegni = date.filter((g) => g.cantieri.length || g.eccedenza > 0);
+              const impegni = date.filter((g) => g.cantieri.length || g.assenza !== undefined || g.eccedenza > 0);
               const eccedenza = date.filter((g) => g.eccedenza > 0).length;
               const daVerificare = date.filter((g) => g.daVerificare).length;
               const residuo = Math.min(...date.map((g) => g.residuo));
@@ -52,7 +53,7 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
                   <span className="ml-2 text-xs text-muted-foreground">{t("{ore} h/giorno", { ore: fmt.format(capienza) })}</span>
                   <span className="ml-2 text-xs">
                     {eccedenza ? <strong className="text-rose-700">{t(eccedenza === 1 ? "{n} giorno oltre orario" : "{n} giorni oltre orario", { n: eccedenza })}</strong>
-                      : daVerificare || !ricerca.data.assegnazioniVerificate ? <strong className="text-amber-800">{t("Disponibilità da verificare")}</strong>
+                      : daVerificare || ricerca.data.assenzeVerificate !== true || !ricerca.data.assegnazioniVerificate ? <strong className="text-amber-800">{t("Disponibilità da verificare")}</strong>
                       : impegni.length ? t("Da {ore} h libere", { ore: fmt.format(residuo) }) : t("Nessun impegno nel periodo")}
                     {codici.length === 1 && <span className="text-muted-foreground"> · {codici[0]}</span>}
                     {codici.length > 1 && <span className="text-muted-foreground"> · {t("{n} cantieri", { n: codici.length })}</span>}
@@ -61,14 +62,17 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
                 {impegni.length > 0 ? <ul className="mt-1 space-y-1.5 border-t pt-2 text-xs">
                   {impegni.map((g) => <li key={g.giorno} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <strong className="w-12">{data(g.giorno)}</strong>
-                    <span>{g.daVerificare ? t("Fino a {ore} h libere", { ore: fmt.format(g.residuo) }) : t("{ore} h libere", { ore: fmt.format(g.residuo) })}</span>
+                    <span>{g.daVerificare || ricerca.data.assenzeVerificate !== true || !ricerca.data.assegnazioniVerificate ? t("Ore libere da verificare") : t("{ore} h libere", { ore: fmt.format(g.residuo) })}</span>
                     {g.eccedenza > 0 && <strong className="text-rose-700">{t("+{ore} h oltre orario", { ore: fmt.format(g.eccedenza) })}</strong>}
+                    {g.assenza !== undefined && <span className="rounded bg-muted px-1.5 py-0.5">
+                      {g.assenza === null ? t("Indisponibilità da verificare") : t("Indisponibile per {ore} h", { ore: fmt.format(g.assenza) })}
+                    </span>}
                     {g.cantieri.map((i) => <span key={i.commessa} className="rounded bg-muted px-1.5 py-0.5">
                       <a className="font-medium text-primary underline-offset-2 hover:underline" href={`/azienda/ordini/${i.commessa}?tab=cantiere&vista_cantiere=lavorazioni`} target="_blank" rel="noreferrer">{i.codice}</a>
                       {" · "}{i.ore === null ? t("assegnato, ore da verificare") : t("{ore} h", { ore: fmt.format(i.ore) })}
                     </span>)}
                   </li>)}
-                </ul> : <p className="mt-1 text-xs text-muted-foreground">{ricerca.data.assegnazioniVerificate ? t("Nessun impegno trovato per queste date.") : t("Verifica il calendario dei cantieri assegnati.")}</p>}
+                </ul> : <p className="mt-1 text-xs text-muted-foreground">{ricerca.data.assegnazioniVerificate && ricerca.data.assenzeVerificate === true ? t("Nessun impegno trovato per queste date.") : t("Verifica il calendario dei cantieri assegnati.")}</p>}
               </details>;
             })}
           </div>

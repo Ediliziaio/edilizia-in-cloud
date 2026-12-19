@@ -21,6 +21,8 @@ export interface RichiestaFonte {
   ore_richieste: number | null;
   consumo_permessi?: number | null;
   consumo_calendario?: string[] | null;
+  consumo_registro?: boolean;
+  consumo_minuti?: {data:string;minuti:number;orderId:null}[] | null;
   updated_at: string | null;
   created_at: string | null;
 }
@@ -126,7 +128,13 @@ export function richiesteNelRegistro(
           ? (r.consumo_permessi ?? r.ore_richieste)
           : r.ore_richieste;
       let giorni: { data: string; minuti: number; orderId: string | null }[];
-      if (dates.length === 1 && explicit !== null) {
+      if (r.consumo_registro && r.consumo_minuti) {
+        giorni = dates.map(data => {
+          const g = r.consumo_minuti!.find(g => g.data === data);
+          if (!g || !Number.isSafeInteger(g.minuti)) throw new Error("Durata approvata da verificare");
+          return { ...g };
+        });
+      } else if (dates.length === 1 && explicit !== null) {
         giorni = [
           {
             data: dates[0],

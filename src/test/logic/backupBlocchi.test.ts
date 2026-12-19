@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Il backup delle aziende grandi (20/09/2026).
  *
@@ -21,47 +22,29 @@ import {
   BLOCCO_MASSIMO,
   BLOCCO_MINIMO,
   BLOCCO_PESANTE,
-  SOGLIA_RIGHE_A_BLOCCHI,
   limiteDopoErrore,
   prossimoLimite,
-  vaABlocchi,
 } from "../../../supabase/functions/_shared/backupBlocchi";
 
 const ROOT = join(__dirname, "../../..");
 const leggi = (f: string) => readFileSync(join(ROOT, f), "utf8");
 
-describe("chi va a blocchi", () => {
-  it("le aziende del 20/09: le tre grandi sì, Green Energy (18 MB, passava) no", () => {
-    expect(vaABlocchi(90_463)).toBe(true); // BeMade
-    expect(vaABlocchi(37_236)).toBe(true); // Best Infissi
-    expect(vaABlocchi(32_111)).toBe(true); // Il Bagno Group
-    expect(vaABlocchi(20_386)).toBe(false); // Green Energy Group
-    expect(vaABlocchi(10_031)).toBe(false); // Demo: poche righe ma pesanti → ci arriva dal ripiego
-  });
-
-  it("la soglia è esclusa, e un conto che non arriva non manda a blocchi", () => {
-    expect(vaABlocchi(SOGLIA_RIGHE_A_BLOCCHI)).toBe(false);
-    expect(vaABlocchi(SOGLIA_RIGHE_A_BLOCCHI + 1)).toBe(true);
-    expect(vaABlocchi(null)).toBe(false);
-    expect(vaABlocchi(undefined)).toBe(false);
-  });
-});
-
 describe("quanto è grande un blocco", () => {
   it("si parte bassi: il primo blocco di una tabella di email non deve pesare 137 MB", () => {
-    expect(BLOCCO_INIZIALE).toBeLessThanOrEqual(500);
+    expect(BLOCCO_INIZIALE * 86_000).toBeLessThan(5_000_000);
   });
 
   it("blocchi leggeri → si raddoppia fino al tetto", () => {
     let limite = BLOCCO_INIZIALE;
     const passi = [limite];
-    for (let i = 0; i < 6; i++) { limite = prossimoLimite(limite, 1_000_000); passi.push(limite); }
-    expect(passi).toEqual([500, 1000, 2000, 4000, 5000, 5000, 5000]);
+    for (let i = 0; i < 8; i++) { limite = prossimoLimite(limite, 500_000); passi.push(limite); }
+    expect(passi).toEqual([50, 100, 200, 400, 800, 1600, 3200, 5000, 5000]);
   });
 
   it("blocco pesante → il prossimo si dimezza, fino al minimo", () => {
     expect(prossimoLimite(500, BLOCCO_PESANTE + 1)).toBe(250);
-    expect(prossimoLimite(60, BLOCCO_PESANTE + 1)).toBe(BLOCCO_MINIMO);
+    expect(prossimoLimite(50, BLOCCO_PESANTE + 1)).toBe(25);
+    expect(prossimoLimite(2, BLOCCO_PESANTE + 1)).toBe(BLOCCO_MINIMO);
     expect(prossimoLimite(BLOCCO_MINIMO, 500_000_000)).toBe(BLOCCO_MINIMO);
   });
 
@@ -83,7 +66,9 @@ describe("quanto è grande un blocco", () => {
   it("un blocco non passato si riprova con un quarto delle righe, e al minimo ci si arrende", () => {
     expect(limiteDopoErrore(5000)).toBe(1250);
     expect(limiteDopoErrore(500)).toBe(125);
-    expect(limiteDopoErrore(125)).toBe(BLOCCO_MINIMO);
+    expect(limiteDopoErrore(125)).toBe(31);
+    expect(limiteDopoErrore(50)).toBe(13);
+    expect(limiteDopoErrore(2)).toBe(BLOCCO_MINIMO);
     expect(limiteDopoErrore(BLOCCO_MINIMO)).toBe(null);
   });
 });
@@ -91,16 +76,9 @@ describe("quanto è grande un blocco", () => {
 describe("company-backup", () => {
   const funzione = leggi("supabase/functions/company-backup/index.ts");
 
-  it("decide la strada dal numero di righe, prima di tentare il dump unico", () => {
-    expect(funzione).toContain('admin.rpc("admin_tabelle_con_dati", { p_company_id: azienda.id })');
-    expect(funzione.indexOf("vaABlocchi(righe)")).toBeLessThan(funzione.indexOf('admin.rpc("admin_esporta_azienda"'));
-  });
-
-  // Dal 23/11 il ripiego ha una lista sua (`ripiego`): la catena delle grandi è
-  // già partita prima dei dump, quindi non si può più accodare lì.
-  it("se il dump unico fallisce non si resta senza copia: si ripiega sui blocchi", () => {
-    expect(funzione).toMatch(/catch \(e\) \{[\s\S]{0,400}ripiego\.push\(\{ id: azienda\.id, nome: azienda\.name \}\)/);
-    expect(funzione).toContain("avviaBackupABlocchi(ripiego[0].id, ripiego.slice(1).map((a) => a.id))");
+  it("non tenta più un dump unico, nemmeno per aziende con poche righe pesanti", () => {
+    expect(funzione).not.toContain('admin.rpc("admin_esporta_azienda"');
+    expect(funzione).not.toContain('admin.rpc("admin_tabelle_con_dati", { p_company_id: azienda.id })');
   });
 
   it("un'azienda per volta: parte la prima, e ognuna fa partire la successiva", () => {
@@ -142,4 +120,14 @@ describe("dove si vede", () => {
     expect(migrazione).toMatch(/REVOKE ALL ON FUNCTION public\.ops_backup_mancanti\(integer\) FROM PUBLIC, anon, authenticated/);
     expect(migrazione).toContain("o.bucket_id = 'company-exports' AND o.name LIKE c.id::text || '/%'");
   });
+});
+
+it("misura in byte UTF-8 i blocchi grandi e conserva le righe indivisibili", async () => {
+  const { riduciBloccoGrande } = await import("../../../supabase/functions/_shared/backupBlocchi");
+  const limite = 15 * 1024 * 1024;
+  const testo = "è".repeat(limite);
+  expect(riduciBloccoGrande(50, testo)).toBeNull();
+  expect(riduciBloccoGrande(50, testo + "a")).toBe(44);
+  expect(riduciBloccoGrande(2, testo + "a")).toBe(1);
+  expect(riduciBloccoGrande(1, testo + "a")).toBeNull();
 });

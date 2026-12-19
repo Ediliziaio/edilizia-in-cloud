@@ -1,4 +1,5 @@
-import { fishActionConsent,fishHasOptoutRequest,fishCallbackNumberAllowed } from "./fishActionConsent.ts";
+import {fishRoutingCheck} from "./fishRoutingCheck.ts";
+import { fishRetryConsent,fishActionConsent,fishHasOptoutRequest,fishCallbackNumberAllowed } from "./fishActionConsent.ts";
 import { fishLeadBusiness,fishMunicipalityKey } from "./fishLeadBusiness.ts";
 import { FISH_PUBLIC_VOICES, isFishPublicVoice } from "./fishVoiceCatalog.ts";
 import { FishAudioClient, buildFishOutboundRequest, fishPhone, verifyFishWebhook } from "./fishAudio.ts";
@@ -19,7 +20,7 @@ export interface FishRuntimeDeps {
   keyConfigured?: boolean;
   allowCostlyAction?: (company: string) => Promise<boolean>;
   authorize?: (req: Request, company: unknown) => Promise<Context>;
-  allowInbound?: (company: string, binding?: any, agent?: any) => Promise<boolean>;
+  allowInbound?: (company: string, binding?: any, agent?: any, lineId?: string) => Promise<boolean>;
   executeTool?: (company: string, phone: string, session: string, name: string, params: Record<string, unknown>, config?: {calendarId?: string; leadBooking?: FishLeadBooking; callback?: { agentId: string; contact: FishLeadContact | null }}) => Promise<any>;
   cors?: (req: Request) => Record<string, string>;
 }
@@ -59,6 +60,10 @@ export function createFishManagementHandler(deps: FishRuntimeDeps) {
         if(!access.isAdmin && !access.isSuperAdmin)return json({error:"Collaudo riservato all’amministratore."},403);
         if(action==="crm_trial_session" && deps.allowCostlyAction && !(await deps.allowCostlyAction(access.companyId)))return json({error:"Attendi prima di avviare un’altra prova."},429);
         return json(await fishCrmTrialAction(deps,access,agent,binding,body));
+      }
+      if (action === "routing_check") {
+        if (!access.isAdmin && !access.isSuperAdmin) return json({error:"Verifica riservata all’amministratore."},403);
+        return json(await fishRoutingCheck(deps,access.companyId,agent,binding));
       }
       if (action === "status") return json({ binding, keyConfigured: deps.keyConfigured !== false, requires_public_backend: true,
         synchronized: !!binding?.config_fingerprint && binding.config_fingerprint === await fishConfigurationFingerprint(agent,binding) });
@@ -136,7 +141,7 @@ export function createFishManagementHandler(deps: FishRuntimeDeps) {
           }
           attached.push(ids[name]);
         }
-        if(agent.tools_config?.fish?.routing==="first_available")nextBinding.transfer_destinations=await fishOperatorDestinations(deps.db,access.companyId,agent);
+        if(agent.tools_config?.system_tools?.transfer_number===true && agent.tools_config?.fish?.routing==="first_available")nextBinding.transfer_destinations=await fishOperatorDestinations(deps.db,access.companyId,agent);
         const config = fishAgentConfig(agent, nextBinding, baseUrl, deps.secret, attached);
         await deps.fish.agentRequest(`/v1/agent/agents/${encodeURIComponent(binding.fish_agent_id)}/config`, "PATCH", config);
         checked(await deps.db.from("ai_fish_agents").update({ tool_ids: ids, transfer_destinations: config.conversation.transfer_destinations, config_fingerprint: await fishConfigurationFingerprint(agent, nextBinding) }).eq("agent_id", agent.id).eq("company_id", access.companyId));
@@ -275,7 +280,7 @@ export function createFishEventHandler(deps: FishRuntimeDeps, inbound = false) {
         const agent = await localAgent(deps.db, binding.company_id, binding.agent_id);
         const number = checked(await deps.db.from("ai_fish_numbers").select("phone_id").eq("company_id", binding.company_id).eq("agent_id", binding.agent_id).eq("fish_phone_id", body.call.phone_number_id).maybeSingle());
         const local = number && checked(await deps.db.from("ai_phone_numbers_v2").select("attivo,agent_id,numero").eq("company_id", binding.company_id).eq("id", number.phone_id).maybeSingle());
-        if (!binding.enabled || !binding.published || binding.billed_per_min_eur == null || agent.stato !== "attivo" || agent.tools_config?.voice_provider !== "fish_audio" || !local?.attivo || local.agent_id !== agent.id || fishPhone(local.numero) !== fishPhone(body.call.dialed_number) || !(await deps.allowInbound?.(binding.company_id, binding, agent))) {
+        if (!binding.enabled || !binding.published || binding.billed_per_min_eur == null || agent.stato !== "attivo" || agent.tools_config?.voice_provider !== "fish_audio" || !local?.attivo || local.agent_id !== agent.id || fishPhone(local.numero) !== fishPhone(body.call.dialed_number) || !(await deps.allowInbound?.(binding.company_id, binding, agent, number.phone_id))) {
           // The mandatory prompt variable has no default: Fish on_missing=reject denies the session.
           return json({ dynamic_variables: {} });
         }
@@ -318,14 +323,23 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       if (!phone && ["stato_consegna", "stato_preventivo", "info_cliente"].includes(body.tool)) return json({ risposta: "Non posso identificare il chiamante. Posso raccogliere una richiesta di richiamo senza consultare dati personali." });
       const def = FISH_TOOLS[body.tool]; const supplied = body.parameters || {};
       const params: Record<string, string> = {};
+      if (body.tool==="passa_a_operatore" && supplied.secondo_tentativo!=null && supplied.secondo_tentativo!=="" &&
+          (supplied.secondo_tentativo!=="si" || supplied.interno || agent.tools_config?.fish?.routing_retry!==true ||
+           !Array.isArray(session.items) || !fishRetryConsent(session.items)))
+        return json({trovato:false,risposta:"Non procedere con un altro collega. Proponi un richiamo."});
+      if (body.tool==="passa_a_operatore" && supplied.interno!=null && supplied.interno!=="" &&
+          (typeof supplied.interno!=="string" || !/^[1-9][0-9]{1,4}$/.test(supplied.interno.trim())))
+        return json({trovato:false,risposta:"Chiedi conferma delle cifre dell’interno. Non trasferire."});
       for (const key of def.fields) if (typeof supplied[key] === "string" && supplied[key].trim()) params[key] = supplied[key].trim().slice(0, 2000);
+      if (body.tool==="passa_a_operatore" && !enabledFishTools(agent).includes("memoria_pratica"))
+        delete params.ticket_id;
       if (def.required.some(key => !params[key])) return json({ risposta: "Prima di procedere devo raccogliere tutti i dati richiesti.", missing: def.required.filter(k => !params[k]) });
       if (body.tool === "richiesta_richiamo") {
         try { params.recapito = fishPhone(params.recapito); }
         catch { return json({ risposta: "Confermi il recapito completo per il richiamo, con prefisso internazionale?", missing: ["recapito"] }); }
       }
       if(body.tool==="fissa_appuntamento" && agent.tools_config?.fish?.flow_id==="lead_qualification"){const business=fishLeadBusiness(agent);if(business.areas.length && !business.areas.some(area=>fishMunicipalityKey(area)===fishMunicipalityKey(params.comune)))return json({creato:false,risposta:"Il comune non è ancora verificato nella zona operativa configurata. Chiedi il comune o proponi una verifica dell’ufficio, senza prenotare."});if(business.appointment_mode==="onsite" && !params.indirizzo)return json({creato:false,risposta:"Per il sopralluogo a domicilio manca l’indirizzo dichiarato e confermato. Raccoglilo oppure registra soltanto una richiesta da verificare."});}
-      if(["fissa_appuntamento","richiesta_richiamo","aggiorna_opportunita"].includes(body.tool)){const consent=fishActionConsent(Array.isArray(session.items)?session.items:[],body.tool,params);if(!consent.ok)return json({creato:false,aggiornata:false,...consent});}
+      if(["crea_ticket","aggiorna_ticket","fissa_appuntamento","richiesta_richiamo","aggiorna_opportunita"].includes(body.tool)){const consent=fishActionConsent(Array.isArray(session.items)?session.items:[],body.tool,params);if(!consent.ok)return json({creato:false,aggiornata:false,...consent});}
       if(body.tool==="non_richiamare"){const last=(session.items || []).filter((m:any)=>m.type==="message" && m.role==="user").at(-1);if(!fishHasOptoutRequest(String(last?.content || "")))return json({registrato:false,risposta:"Non risulta una richiesta esplicita di non ricevere più telefonate. Non registrare un’opposizione sulla base di un semplice non interesse."});}
       if(body.tool==="richiesta_richiamo" && !fishCallbackNumberAllowed(session.items || [],phone,params.recapito))return json({creato:false,risposta:"Il recapito non è quello della chiamata e non è stato dichiarato dal cliente. Chiedi di dettarlo per intero, senza usare numeri da esempi."});
       if (isFishAssistance(agent) && ASSISTANCE_RUNTIME_TOOLS.includes(body.tool)) {
@@ -342,7 +356,10 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
         leadBooking = linked;
       }
       // A lead callback is retriable using the database's unique call link.
-      if (def.writes && !(outboundLead && body.tool === "richiesta_richiamo")) {
+      // La prenotazione SQL è idempotente e ricontrolla il turno anche sui retry.
+      if (body.tool === "passa_a_operatore" && (agent.tools_config?.system_tools?.transfer_number !== true || !binding.transfer_destinations?.length))
+        return json({trovato:false,risposta:"Passaggio non configurato. Proponi un richiamo."});
+      if (def.writes && body.tool!=="passa_a_operatore" && !(outboundLead && body.tool === "richiesta_richiamo")) {
         operationKey = await fishDerivedToken(deps.secret, JSON.stringify([body.session_id, body.tool, params]), "operation");
         const claim = await deps.db.from("ai_fish_tool_results").insert({ operation_key: operationKey, company_id: binding.company_id, session_id: body.session_id });
         if (claim.error) {
@@ -355,7 +372,7 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       if(body.tool==="non_richiamare")result=checked(await deps.db.rpc("fish_record_call_optout",{p_company:binding.company_id,p_agent:agent.id,p_session:body.session_id,p_reason:params.motivo || null}));
       else if(["memoria_pratica","aggiorna_ticket"].includes(body.tool))result=await fishCaseMemoryTool(deps.db,binding.company_id,agent.id,body.session_id,phone,body.tool,params);
       else if(body.tool==="aggiorna_opportunita")result=await fishOpportunityOutcome(deps.db,binding.company_id,agent.id,body.session_id,params);
-      else if(body.tool==="passa_a_operatore" && agent.tools_config?.fish?.routing==="first_available")result=await fishReserveOperator(deps.db,binding.company_id,agent.id,body.session_id,phone,params);
+      else if(body.tool==="passa_a_operatore")result=await fishReserveOperator(deps.db,binding.company_id,agent.id,body.session_id,phone,params);
       else if(calendarId && ["disponibilita","fissa_appuntamento"].includes(body.tool))result=await deps.executeTool!(binding.company_id,phone,body.session_id,body.tool,params,{calendarId,...(leadBooking ? {leadBooking} : {})});
       else if (body.tool === "richiesta_richiamo" && outboundLead) {
         const callbackContact = await fishLeadContact(deps.db, binding.company_id, agent.id, body.session_id, phone);
@@ -369,7 +386,8 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       }
       if (body.tool === "passa_a_operatore" && result.trovato) {
         const destination = (binding.transfer_destinations || []).find((d: any) => d.phone_number === result.numero_operatore);
-        result = destination ? { ...result, destinazione: destination.label } : { trovato: false, risposta: "L'operatore disponibile non ha una destinazione telefonica abilitata. Proponi un richiamo, senza tentare il trasferimento." };
+        delete result.numero_operatore;
+        result = destination && destination.label===result.destinazione ? { ...result, destinazione: destination.label } : { trovato: false, risposta: "L'operatore disponibile non ha una destinazione telefonica abilitata. Proponi un richiamo, senza tentare il trasferimento." };
       }
       if (operationKey) checked(await deps.db.from("ai_fish_tool_results").update({ result }).eq("operation_key", operationKey).eq("company_id", binding.company_id));
       if (isFishAssistance(agent) && ((body.tool === "richiesta_richiamo" && result.creato) || (body.tool === "passa_a_operatore" && result.trovato))) {
@@ -385,7 +403,10 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
 
 export async function initiateFishCall(db: any, fish: FishAudioClient, input: any) {
   if (input.campaignRecipientId) throw new Error("Le campagne automatiche Fish richiedono l'abilitazione della coda dedicata; usa una chiamata singola.");
-  const numbers = checked(await db.from("ai_fish_numbers").select("phone_id").eq("company_id", input.companyId).eq("agent_id", input.agentId).eq("supports_outbound", true).order("created_at").limit(1));
+  const lineQuery = db.from("ai_fish_numbers").select("phone_id").eq("company_id", input.companyId).eq("agent_id", input.agentId).eq("supports_outbound", true);
+  if (input.lineId) lineQuery.eq("phone_id",input.lineId);
+  const numbers = checked(await lineQuery.order("created_at").limit(2));
+  if (numbers?.length > 1) throw new Error("Scegli la linea di uscita dell’assistente.");
   if (!numbers?.[0]) throw new Error("Collega un numero Fish abilitato alle chiamate in uscita.");
   const call = checked(await db.rpc("fish_prepare_outbound", { p_company: input.companyId, p_agent: input.agentId, p_phone: numbers[0].phone_id,
     p_to: input.targetPhone, p_key: input.requestKey || crypto.randomUUID(), p_contact: input.contactId || null }));

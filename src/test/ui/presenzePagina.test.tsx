@@ -10,22 +10,43 @@ import {
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { GiornataWithProfilo } from "@/hooks/useGiornate";
 import type { DailyHoursController } from "@/hooks/useDailyHours";
+import type { DailyHoursLine } from "@/lib/orders/dailyHours";
+import type { PersonaMensile } from "@/lib/personale/hrMensile";
 const state = vi.hoisted(() => ({
   rows: [] as GiornataWithProfilo[],
+  persone: [] as PersonaMensile[],
+  oreCantiere: [] as DailyHoursLine[],
   loading: false,
   error: false,
   refetch: vi.fn(),
+  refetchPersone: vi.fn(),
+  retryCantiere: vi.fn(),
   query: vi.fn(),
 }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewPersone: true }) }));
-vi.mock("@/hooks/useGiornate", () => ({
-  useGiornate: (from: string, to: string) => {
-    state.query(from, to);
+// Giornate HR legge la stessa riconciliazione del prospetto mensile: qui si finge
+// solo il livello dati (useHrMensile), mentre la griglia e le giornate rilevate
+// restano quelle vere.
+vi.mock("@/hooks/useHrMensile", () => ({
+  useHrMensile: (mese: string) => {
+    const fine = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0));
+    state.query(`${mese}-01`, `${mese}-${String(fine.getUTCDate()).padStart(2, "0")}`);
+    const q = <T,>(data: T) => ({
+      data, isPending: state.loading, isError: state.error,
+      isSuccess: !state.loading && !state.error, refetch: state.refetch, dataUpdatedAt: 1,
+    });
+    const dalleGiornate = new Map<string, PersonaMensile>(state.rows.map((r): [string, PersonaMensile] => [r.profilo_id, {
+      id: r.profilo_id, employee_id: r.profilo_id, nome: r.profilo_nome, cognome: r.profilo_cognome,
+      reparto: r.profilo_reparto, mansione: r.profilo_mansione ?? null, sede_id: null,
+      attivo: true, data_assunzione: null, data_cessazione: null,
+    }]));
+    for (const persona of state.persone) dalleGiornate.set(persona.id, persona);
     return {
-      data: state.rows,
-      isLoading: state.loading,
-      isError: state.error,
-      refetch: state.refetch,
+      companyId: "azienda", allowed: true, permissionsLoading: false, isAdmin: false, puoRettificare: false,
+      persone: { ...q([...dalleGiornate.values()]), refetch: state.refetchPersone }, sedi: q([]), giornate: q(state.rows),
+      richieste: q([]), timbrature: q([]),
+      cantiere: { allowed: true, retry: state.retryCantiere, error: null as string | null, data: { lines: state.oreCantiere }, dataUpdatedAt: 1 },
+      verifiche: { data: undefined as undefined, isPending: false, isError: false },
     };
   },
 }));
@@ -85,6 +106,8 @@ beforeEach(() => {
       source: "hr_richiesta",
     }),
   ];
+  state.persone = [];
+  state.oreCantiere = [];
   state.loading = false;
   state.error = false;
   vi.clearAllMocks();
@@ -92,6 +115,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("pagina presenze: una vista alla volta", () => {
+  it("shows one day, crosses month boundaries and preserves unrelated filters", () => {
+    mount("/azienda/personale?tab=presenze&mese=2026-10&keep=yes&periodo_presenze=giorno&presenze_giorno=2026-10-31");
+    expect(state.query).toHaveBeenLastCalledWith("2026-10-01", "2026-10-31");
+    fireEvent.click(screen.getByRole("button", { name: "Giorno successivo" }));
+    expect(state.query).toHaveBeenLastCalledWith("2026-11-01", "2026-11-30");
+    expect(screen.getByTestId("url")).toHaveTextContent("keep=yes");
+    fireEvent.click(screen.getByRole("button", { name: /^Oggi$/ }));
+    expect(screen.getByLabelText("Giorno delle presenze")).toHaveValue("2026-10-26");
+    fireEvent.click(screen.getByRole("button", { name: /^Mese$/ }));
+    expect(state.query).toHaveBeenLastCalledWith("2026-10-01", "2026-10-31");
+  });
+  it("daily view excludes other dates and handles malformed date parameters", () => {
+    mount("/azienda/personale?tab=presenze&mese=2026-10&periodo_presenze=giorno&presenze_giorno=2026-10-05");
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByRole("rowheader", {name:/Carla/})).toBeNull();
+    expect(screen.queryByRole("button", {name:"Registra presenza"})).toBeNull();
+  });
+
   it("starts with the calendar and does not mount the huge site ledger", () => {
     mount();
     expect(
@@ -195,6 +236,28 @@ describe("pagina presenze: una vista alla volta", () => {
       within(dialog).queryByRole("button", { name: /Salva|Approva/ }),
     ).toBeNull();
   });
+  // Il caso Alex Casagranda: 8 ore approvate l'11 e 8 in attesa il 12, nessuna riga
+  // in hr_giornate. Prima del 12/12/2026 non comparivano affatto qui.
+  it("mostra le giornate rilevate dai soli rapportini di cantiere", () => {
+    state.rows = [];
+    state.persone = [{
+      id: "alex", employee_id: "emp-alex", nome: "Alex", cognome: "Casagranda",
+      reparto: "Cantiere", mansione: "Operaio", sede_id: null, attivo: true,
+      data_assunzione: "2026-01-01", data_cessazione: null,
+    } satisfies PersonaMensile];
+    state.oreCantiere = [
+      { key: "a", reportId: "r1", employeeId: "emp-alex", day: "2026-10-11", orderId: "o", hours: 8, cost: null, pending: false, office: false, updatedAt: "", note: null },
+      { key: "b", reportId: "r2", employeeId: "emp-alex", day: "2026-10-12", orderId: "o", hours: 8, cost: null, pending: true, office: false, updatedAt: "", note: null },
+    ];
+    mount();
+    expect(screen.getByText(/1–2 di 2 giornate registrate/)).toBeInTheDocument();
+    const righe = screen.getAllByRole("rowheader", { name: /Alex Casagranda/ });
+    expect(righe).toHaveLength(2);
+    // Le ore di cantiere si vedono; le ore HR restano vuote, perché non si inventano.
+    expect(within(righe[0].closest("tr")!).getByText("8 h in attesa")).toBeInTheDocument();
+    expect(within(righe[1].closest("tr")!).getByText("8 h")).toBeInTheDocument();
+    for (const riga of righe) expect(within(riga.closest("tr")!).getAllByText("Da consolidare").length).toBeGreaterThan(0);
+  });
   it("shows network errors instead of a misleading zero-month", () => {
     state.error = true;
     state.rows = [];
@@ -203,9 +266,11 @@ describe("pagina presenze: una vista alla volta", () => {
       "Impossibile caricare le presenze",
     );
     expect(screen.queryByLabelText("Riepilogo delle giornate visibili")).toBeNull();
-    expect(screen.queryByText(/Nessuna presenza HR registrata/)).toBeNull();
+    expect(screen.queryByText(/Nessuna giornata rilevata/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
-    expect(state.refetch).toHaveBeenCalledOnce();
+    expect(state.refetch).toHaveBeenCalledTimes(3);
+    expect(state.retryCantiere).toHaveBeenCalledOnce();
+    expect(state.refetchPersone).toHaveBeenCalledOnce();
   });
   it("distinguishes loading from an actually empty month", () => {
     state.loading = true;
@@ -217,7 +282,7 @@ describe("pagina presenze: una vista alla volta", () => {
     state.rows = [];
     mount();
     expect(
-      screen.getByText(/Nessuna presenza HR registrata/),
+      screen.getByText(/Nessuna giornata rilevata in questo mese/),
     ).toBeInTheDocument();
   });
 });

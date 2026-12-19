@@ -97,9 +97,11 @@ export function ModificaArticoli({ extract, onModifica }: Props) {
     <div className="space-y-2">
       <div className="max-h-80 space-y-1 overflow-y-auto">
         {extract.voci.map((v, i) => (
-          <div key={`${i}-${extract.voci.length}`} className="grid grid-cols-[minmax(0,1fr)_4rem_6rem_1.75rem] items-center gap-1.5">
+          <div key={`${i}-${extract.voci.length}`} className="grid grid-cols-[minmax(0,1fr)_3.5rem_4rem_6rem_1.75rem] items-center gap-1.5">
             <Input value={v.descrizione} aria-label={t("Descrizione dell'articolo {n}", { n: i + 1 })} className="h-7 text-xs"
               onChange={(e) => metti(extract.voci.map((x, k) => (k === i ? { ...x, descrizione: e.target.value } : x)))} />
+            <Input value={v.unita ?? ""} placeholder={t("U.M.")} aria-label={t("Unità di misura") + " " + (i + 1)} className="h-7 px-1 text-xs"
+              onChange={e => metti(extract.voci.map((x, k) => k === i ? { ...x, unita: e.target.value } : x))} />
             <CampoNumero valore={v.quantita} etichetta={t("Quantità dell'articolo {n}", { n: i + 1 })}
               onValore={(n) => metti(extract.voci.map((x, k) => (k === i ? { ...x, quantita: n ?? 1, quantita_da_confermare: n == null } : x)))} />
             <CampoNumero valore={v.prezzo_unitario_eur} etichetta={t("Prezzo dell'articolo {n}", { n: i + 1 })}

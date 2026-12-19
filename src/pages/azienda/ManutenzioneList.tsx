@@ -1,3 +1,7 @@
+import { istanteRoma } from "@/lib/manutenzione/agenda";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { leggiPagine } from "@/lib/manutenzione/storico";
+import { queryKeys } from "@/lib/queryKeys";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useMemo, useRef, useState } from "react";
@@ -107,9 +111,8 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         .eq("attivo", true)
         .order("created_at", { ascending: false });
       if (soloMie) query = query.eq("piani.tecnico_preferito", soloMie);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data ?? []) as unknown as ImpiantoCliente[];
+      query.order("id");
+      return await leggiPagine((da,a)=>query.range(da,a)) as unknown as ImpiantoCliente[];
     },
     enabled: !!effectiveCompany?.id,
   });
@@ -126,9 +129,8 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         .eq("company_id", effectiveCompany.id)
         .order("created_at", { ascending: false });
       if (soloMie) query = query.eq("piani.tecnico_preferito", user!.id);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data ?? []) as unknown as ContrattoManutenzione[];
+      query.order("id");
+      return await leggiPagine((da,a)=>query.range(da,a)) as unknown as ContrattoManutenzione[];
     },
     enabled: !!effectiveCompany?.id,
   });
@@ -146,9 +148,8 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         .eq("attivo", true)
         .order("prossima_scadenza", { ascending: true });
       if (soloMie) query = query.eq("tecnico_preferito", user!.id);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data ?? []) as unknown as PianoAttivo[];
+      query.order("id");
+      return await leggiPagine((da,a)=>query.range(da,a)) as unknown as PianoAttivo[];
     },
     enabled: !!effectiveCompany?.id,
   });
@@ -184,37 +185,55 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
     },
   });
 
-  const FREQ_GIORNI: Record<string, number> = { mensile: 30, trimestrale: 90, semestrale: 180, annuale: 365 };
-
+  const [visita, setVisita] = useState<{piano:PianoAttivo; data:string; tecnico:string} | null>(null);
+  const [orizzonte, setOrizzonte] = useState(30);
+  const puoPianificare = permissions.canEditTickets && !permissions.solaLettura;
+  const {data: visite=[],isError: erroreVisite} = useQuery({
+    queryKey:["visite-pianificate",effectiveCompany?.id,user?.id,permissions.onlyAssignedWork],
+    enabled:!!effectiveCompany?.id && permissions.canViewTickets,
+    queryFn:()=>leggiPagine((da,a)=>{
+      let q=supabase.from("tickets").select("id,piano_visita_id,data_intervento_prevista,assigned_to")
+        .eq("company_id",effectiveCompany!.id).not("piano_visita_id","is",null)
+        .not("status","in","(risolto,chiuso,annullato,preventivo_rifiutato,da_fatturare)").order("id");
+      if(soloMie) q=q.eq("assigned_to",soloMie);
+      return q.range(da,a);
+    })
+  });
+  const staff = useQuery({
+    queryKey:["visita-staff",effectiveCompany?.id,user?.id],
+    enabled:!!visita && !!effectiveCompany?.id && !!puoPianificare,
+    queryFn:async()=>{
+      const ids=await leggiPagine((da,a)=>supabase.from("staff_permissions").select("user_id")
+        .eq("company_id",effectiveCompany!.id).order("user_id").range(da,a));
+      const nomi:Record<string,string>={};
+      for(let i=0;i<ids.length;i+=100){
+        const {data,error}=await supabase.from("profiles").select("id,first_name,last_name").eq("company_id",effectiveCompany!.id).in("id",ids.slice(i,i+100).map(p=>p.user_id));
+        if(error) throw error;
+        for(const p of data) nomi[p.id]=[p.first_name,p.last_name].filter(Boolean).join(" ")||t("Tecnico");
+      }
+      return nomi;
+    }
+  });
   const pianificaMutation = useMutation({
-    mutationFn: async (piano: PianoAttivo) => {
-      if (permissions.solaLettura) throw new Error(t("Modalità di sola lettura"));
-      const customerId = piano.impianto?.customer_id;
-      if (!piano.impianto_id || !customerId || !effectiveCompany?.id) throw new Error(t("Dati della manutenzione mancanti"));
-      const giorni = piano.frequenza_giorni ?? FREQ_GIORNI[piano.frequenza_tipo] ?? 365;
-      const prossima = format(addDays(new Date(), giorni), "yyyy-MM-dd");
-      const { error: ticketErr } = await supabase.from("tickets").insert({
-        company_id: effectiveCompany.id,
-        customer_id: customerId,
-        subject: `Manutenzione programmata: ${piano.titolo}`,
-        tipo: "intervento",
-        status: "aperto",
-        priority: "normale",
-        assigned_to: piano.tecnico_preferito || null,
-        impianto_id: piano.impianto_id,
+    mutationFn: async () => {
+      if(!visita || !effectiveCompany || !puoPianificare) throw new Error(t("Verifica il piano e i permessi"));
+      const quando=new Date(istanteRoma(visita.data) ?? NaN);
+      if(!Number.isFinite(quando.getTime()) || quando.getTime()<=Date.now()) throw new Error(t("Scegli una data e ora future valide e univoche in Italia"));
+      const {data,error}=await supabase.rpc("pianifica_visita",{
+        p_azienda:effectiveCompany.id,p_piano:visita.piano.id,p_tecnico:visita.tecnico||null,
+        p_data:quando.toISOString(),p_scadenza:visita.piano.prossima_scadenza,
       });
-      if (ticketErr) throw ticketErr;
-      const { error: pianoErr } = await supabase.from("piani_manutenzione").update({ prossima_scadenza: prossima }).eq("id", piano.id);
-      if (pianoErr) throw pianoErr;
+      if(error || !data) throw new Error(t("Visita non confermata. Controlla il piano e riprova."));
+      return data;
     },
-    onSuccess: (_, piano) => {
-      toast.success(t("Intervento pianificato e ticket creato"));
-      queryClient.invalidateQueries({ queryKey: ["piani-attivi", effectiveCompany?.id] });
-      queryClient.invalidateQueries({ queryKey: ["piani-impianto", piano.impianto_id] });
-      queryClient.invalidateQueries({ queryKey: ["interventi-impianto", piano.impianto_id] });
-      queryClient.invalidateQueries({ queryKey: ["cal-manutenzioni", effectiveCompany?.id] });
+    onSuccess: (id) => {
+      setVisita(null);
+      for(const key of ["storico-rapportini-impianto","interventi-impianto","visite-pianificate","cal-manutenzioni"])
+        void queryClient.invalidateQueries({queryKey:[key]});
+      void queryClient.invalidateQueries({queryKey:queryKeys.companyTickets.all});
+      navigate("/azienda/assistenza/"+id);
     },
-    onError: (err: Error) => toast.error(err.message || t("Errore nella pianificazione")),
+    onError: (err:Error)=>toast.error(err.message),
   });
 
   const completaMutation = useMutation({
@@ -320,15 +339,27 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
     : impiantiFiltrati;
 
   const openImpianto = (id: string) => navigate(`/azienda/manutenzione/impianto/${id}`);
+  const oggi=format(new Date(),"yyyy-MM-dd");
+  const limite=format(addDays(new Date(),orizzonte),"yyyy-MM-dd");
+  const visibili=new Map(impiantiFiltrati.map(im=>[im.id,im]));
+  const scadenze=piani.filter(p=>p.impianto_id && visibili.has(p.impianto_id) && (!orizzonte || (p.prossima_scadenza && p.prossima_scadenza<=limite)));
+  const prepara=(piano:PianoAttivo)=>{
+    if(!puoPianificare) return;
+    const esistente=visite.find(v=>v.piano_visita_id===piano.id);
+    if(esistente) return navigate("/azienda/assistenza/"+esistente.id);
+    setVisita({piano,tecnico:piano.tecnico_preferito||"",data:piano.prossima_scadenza && piano.prossima_scadenza>oggi ? piano.prossima_scadenza+"T09:00":""});
+  };
   const pianificaImpianto = (impiantoId: string) => {
     if (permissions.solaLettura) return;
     const piano = pianoPerImpianto.get(impiantoId);
-    if (piano) pianificaMutation.mutate(piano);
+    if (piano) prepara(piano);
   };
   const completaImpianto = (impiantoId: string) => {
     if (permissions.solaLettura) return;
     const piano = pianoPerImpianto.get(impiantoId);
-    if (piano) completaMutation.mutate(piano);
+    if (!piano || erroreVisite) return;
+    if (visite.some(v=>v.piano_visita_id===piano.id)) return prepara(piano);
+    if (window.confirm(t("Confermi che la visita è stata eseguita? La prossima scadenza verrà aggiornata."))) completaMutation.mutate(piano);
   };
   const busy = pianificaMutation.isPending || completaMutation.isPending;
 
@@ -436,7 +467,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         <OperationalSummaryMetric label={t("Senza ricorrenza")} value={contaStato.senza_piano} isLoading={loadingImpianti || loadingPiani} onClick={() => setPill("senza_piano")} active={pill === "senza_piano"} />
       </OperationalSummary>
       </div>
-      {!(impiantiError || contrattiError || pianiError) && <details className="rounded-xl border bg-background p-3 text-sm"><summary className="cursor-pointer font-medium">{t("Contratti e canoni")}</summary><div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-muted-foreground">{t("Contratti attivi")}</p><p className="font-semibold">{loadingContratti ? t("Caricamento…") : contratti.filter(c => c.stato === "attivo").length}</p></div><div><p className="text-muted-foreground">{t("Canoni al mese")}</p><p className="font-semibold">{loadingContratti ? t("Caricamento…") : `${mrr.toLocaleString(intlCampo(), { maximumFractionDigits: 0, useGrouping: true })} €`}</p></div></div></details>}
+      {permissions.canViewCosts && !(impiantiError || contrattiError || pianiError) && <details className="rounded-xl border bg-background p-3 text-sm"><summary className="cursor-pointer font-medium">{t("Contratti e canoni")}</summary><div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-muted-foreground">{t("Contratti attivi")}</p><p className="font-semibold">{loadingContratti ? t("Caricamento…") : contratti.filter(c => c.stato === "attivo").length}</p></div><div><p className="text-muted-foreground">{t("Canoni al mese")}</p><p className="font-semibold">{loadingContratti ? t("Caricamento…") : `${mrr.toLocaleString(intlCampo(), { maximumFractionDigits: 0, useGrouping: true })} €`}</p></div></div></details>}
 
       {(impiantiError || contrattiError || pianiError) && (
         <Alert variant="destructive">
@@ -475,6 +506,53 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         </div>
       )}
 
+      {!mostraContratti && !loadingPiani && !pianiError && !!piani.length && <section className="rounded-xl border bg-background p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{t("Scadenze dei piani")} · {scadenze.length}</h2>
+          <select className="h-11 rounded-md border bg-background px-2 text-sm" aria-label={t("Orizzonte scadenze")} value={orizzonte} onChange={e=>setOrizzonte(Number(e.target.value))}>
+            {[7,30,60,90].map(n=><option key={n} value={n}>{t("Scadute e prossimi")} {n} {t("giorni")}</option>)}
+            <option value={0}>{t("Tutti i piani")}</option>
+          </select>
+        </div>
+        {erroreVisite && <p role="alert">{t("Visite non disponibili. Aggiorna prima di pianificare.")}</p>}
+        {!scadenze.length && <p className="text-sm text-muted-foreground">{t("Nessuna scadenza per i filtri selezionati.")}</p>}
+        <div className="mt-2 max-h-80 divide-y overflow-auto">
+          {scadenze.map(p=>{
+            const v=visite.find(v=>v.piano_visita_id===p.id);
+            const im=visibili.get(p.impianto_id!);
+            return <div key={p.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
+              <div className="min-w-[140px] flex-1 break-words"><strong>{p.titolo}</strong>
+                <p className="text-muted-foreground">{[im?.customer?.first_name,im?.customer?.last_name,im?.codice].filter(Boolean).join(" ")}</p>
+                <span className={p.prossima_scadenza && p.prossima_scadenza<oggi?"font-medium text-red-700":""}>
+                  {p.prossima_scadenza ? (p.prossima_scadenza<oggi?t("Scaduta il"):t("Scadenza"))+" "+p.prossima_scadenza.split("-").reverse().join("/") : t("Senza scadenza")}
+                </span>
+                {v?.data_intervento_prevista && <p className="text-blue-700">{t("Visita")} · {new Date(v.data_intervento_prevista).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"})}</p>}
+              </div>
+              {v ? <Button variant="outline" className="h-11" onClick={()=>navigate("/azienda/assistenza/"+v.id)}>{t("Apri visita")}</Button> :
+                puoPianificare && <Button className="h-11" disabled={busy||erroreVisite} onClick={()=>prepara(p)}>{t("Pianifica")}</Button>}
+            </div>;
+          })}
+        </div>
+      </section>}
+      <Dialog open={!!visita} onOpenChange={v=>{if(!v&&!pianificaMutation.isPending)setVisita(null)}}>
+        {visita && <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl">
+          <DialogTitle>{t("Pianifica visita")}</DialogTitle>
+          <DialogDescription>{visita.piano.titolo} · {t("La scadenza cambia solo quando registri l’esecuzione.")}</DialogDescription>
+          <label className="min-w-0 text-sm">{t("Data e ora locale")}
+            <input type="datetime-local" className="mt-1 block h-11 w-full min-w-0 rounded-md border bg-background px-2" value={visita.data} onChange={e=>setVisita({...visita,data:e.target.value})}/>
+          </label>
+          <label className="min-w-0 text-sm">{t("Tecnico")}
+            <select className="mt-1 block h-11 w-full rounded-md border bg-background px-2" value={visita.tecnico} onChange={e=>setVisita({...visita,tecnico:e.target.value})}>
+              <option value="">{t("Da assegnare")}</option>
+              {Object.entries({...tecnici,...staff.data}).map(([id,n])=><option key={id} value={id}>{n}</option>)}
+            </select>
+          </label>
+          {staff.isError && <p role="alert">{t("Elenco tecnici incompleto.")}</p>}
+          {visita.tecnico && visita.data && visite.some(v=>v.assigned_to===visita.tecnico && v.data_intervento_prevista && Date.parse(v.data_intervento_prevista)===Date.parse(istanteRoma(visita.data) ?? "")) &&
+            <p role="alert" className="text-amber-800">{t("Il tecnico ha già una visita a quest’ora.")}</p>}
+          <Button className="h-11" disabled={busy||!visita.data} onClick={()=>pianificaMutation.mutate()}>{t("Conferma e apri intervento")}</Button>
+        </DialogContent>}
+      </Dialog>
       {/* Contenuto */}
       {mostraContratti ? (
         loadingContratti ? (
@@ -497,10 +575,10 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
                       {[c.customer?.first_name, c.customer?.last_name].filter(Boolean).join(" ") || "—"} · {c.impianto?.tipo_impianto?.replace("_", " ")} {c.impianto?.marca}
                     </div>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className="font-bold text-violet-700 max-sm:text-[13px]">{Number(c.importo_canone).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} €</div>
+                  {permissions.canViewCosts && <div className="shrink-0 text-right">
+                    <div className="font-bold text-blue-900 max-sm:text-[13px]">{Number(c.importo_canone).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} €</div>
                     <div className="text-xs text-muted-foreground">{c.tipo_fatturazione}</div>
-                  </div>
+                  </div>}
                 </div>
               </div>
             ))}
@@ -513,7 +591,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
           {q || pill !== "all" ? t("Nessuna manutenzione con questi filtri") : (
             <div className="space-y-3">
               <p>{t("Nessuna manutenzione registrata")}</p>
-              <Button size="sm" className="gap-2" onClick={() => setWizardOpen(true)}><Plus className="h-4 w-4" /> {t("Aggiungi una manutenzione")}</Button>
+              <Button size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setWizardOpen(true)}><Plus className="h-4 w-4" /> {t("Aggiungi una manutenzione")}</Button>
             </div>
           )}
         </div>
@@ -528,7 +606,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
                 onPianifica={pianificaImpianto}
                 onCompleta={completaImpianto}
                 busy={busy}
-                solaLettura={permissions.solaLettura}
+                solaLettura={!puoPianificare}
               />
             </div>
           )}

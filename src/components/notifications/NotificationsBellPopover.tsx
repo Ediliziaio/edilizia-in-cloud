@@ -1,3 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { formatDistanceToNow, isToday, isYesterday, isThisWeek } from "date-fns";
@@ -26,6 +30,10 @@ const typeConfig: Record<string, { icon: typeof Bell; bg: string; fg: string }> 
   task_assigned: { icon: CheckSquare, bg: "bg-purple-50 ring-purple-200", fg: "text-purple-600" },
   task_due: { icon: CheckSquare, bg: "bg-purple-50 ring-purple-200", fg: "text-purple-600" },
   installment_due: { icon: Banknote, bg: "bg-emerald-50 ring-emerald-200", fg: "text-emerald-600" },
+  operations_approval_turn: { icon: CheckSquare, bg: "bg-orange-50 ring-orange-200", fg: "text-orange-600" },
+  operations_approval_reminder: { icon: CheckSquare, bg: "bg-amber-50 ring-amber-200", fg: "text-amber-700" },
+  operations_approval_escalation: { icon: AlertTriangle, bg: "bg-red-50 ring-red-200", fg: "text-red-600" },
+  operations_approval_outcome: { icon: CheckSquare, bg: "bg-slate-50 ring-slate-200", fg: "text-slate-600" },
   quote_approval_requested: { icon: Percent, bg: "bg-orange-50 ring-orange-200", fg: "text-orange-600" },
   quote_approval_approved: { icon: Percent, bg: "bg-emerald-50 ring-emerald-200", fg: "text-emerald-600" },
   quote_approval_rejected: { icon: Percent, bg: "bg-rose-50 ring-rose-200", fg: "text-rose-600" },
@@ -52,6 +60,25 @@ function periodo(iso: string): Periodo {
   if (isYesterday(date)) return "Ieri";
   if (isThisWeek(date, { weekStartsOn: 1 })) return "Questa settimana";
   return "Precedenti";
+}
+
+function RinviaRichiamo({ voce, online }: { voce: Notification; online: boolean }) {
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  if (viewAsUserId || effectiveCompany?.id !== voce.company_id || user?.id !== voce.user_id) return null;
+  return <Button type="button" size="sm" variant="outline" disabled={!online || busy}
+    title="Rinvia il richiamo di 30 minuti" onClick={async () => {
+      setBusy(true);
+      try {
+        const { error } = await supabase.rpc("rinvia_richiamo", { p_avviso: voce.id, p_company: voce.company_id });
+        if (error) throw error;
+        toast.success("Richiamo rinviato di 30 minuti");
+        await client.invalidateQueries({ predicate: q => /notif|task|opportunit|richiam/i.test(String(q.queryKey[0])) });
+      } catch {
+        toast.error("Rinvio non confermato. Controlla la prossima azione nella trattativa.");
+      } finally { setBusy(false); }
+    }}>+30 min</Button>;
 }
 
 function NotificaRiga({ voce, apri, chiudi, leggi, online }: {
@@ -87,6 +114,9 @@ function NotificaRiga({ voce, apri, chiudi, leggi, online }: {
       {dettaglio}
     </button> : <div className={riga}>{dettaglio}</div>}
     <div className="flex shrink-0 pr-1">
+      {nonLetta && url?.startsWith("/azienda/marketing/opportunita?apri=") &&
+        (voce.type === "task_due" || voce.type === "task_overdue") && voce.title.startsWith("Richiamo ") &&
+        <RinviaRichiamo voce={voce} online={online} />}
       {nonLetta && !avviso && <Button type="button" variant="ghost" size="icon" className="size-11 md:size-9"
         aria-label={t("Segna come letta · {titolo}", { titolo })} title={t("Segna come letta")} disabled={!online} onClick={() => leggi(voce.id)}>
         <Check className="size-4" aria-hidden="true" />

@@ -15,6 +15,9 @@ export interface RicevutaInBlocco {
   tipo: string | null;
   /** La data di pagamento segnata (sulla fattura o dalle rate). */
   pagataIl: string | null;
+  saldoIncerto?: boolean;
+  bloccoAddebito?: string | null;
+  pianoDaVerificare?: boolean;
   /** Il costo risulta pagato, ma non da qui: si cambia dal costo. */
   pagataSulCosto: boolean;
   verificata: boolean;
@@ -31,9 +34,12 @@ export interface RicevutaInBlocco {
 
 /** Perché una fattura resta fuori; null se l'azione vale per lei. */
 export function motivoEsclusione(azione: AzioneRicevute, r: RicevutaInBlocco): string | null {
+  if (r.pianoDaVerificare && (azione === "pagate" || azione === "da_pagare")) return "importi del piano da verificare nella fattura";
+  if (r.saldoIncerto && (azione === "pagate" || azione === "da_pagare")) return "saldo da verificare nella fattura";
   const rifiutata = r.stato === "rifiutata";
   switch (azione) {
     case "pagate":
+      if (r.bloccoAddebito) return r.bloccoAddebito;
       if (rifiutata) return "rifiutata";
       if (nonSiPaga(r.tipo)) return "non si paga (nota di credito o autofattura)";
       if (r.stornata) return "stornata da una nota di credito";

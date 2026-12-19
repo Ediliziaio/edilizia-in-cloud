@@ -23,7 +23,7 @@ export function useLettureBollettaFv(company: string | null | undefined, progett
         setState({ key, jobs, errore: '', ora: Date.now() });
         callback.current(jobs);
         // Dopo scadenza non ripetere richieste inutili: la UI propone la ripresa.
-        if (jobs.some(j => j.stato === 'in_corso' && Date.parse(j.scade_il) > Date.now())) timer = setTimeout(() => void carica(), 3000);
+        if (jobs.some(j => j.stato === 'in_corso' && Date.parse(j.scade_il) > Date.now())) timer = setTimeout((): void => { void carica(); }, 3000);
       } catch {
         if (!controller.signal.aborted) setState({ key, jobs: NESSUNA, errore: 'Stato delle letture non disponibile. Verifica la connessione e riprova.', ora: Date.now() });
       } finally { running = false; }

@@ -8,7 +8,7 @@
  * come redirect verso il tab corrispondente.
  */
 import { lazy, Suspense } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   TrendingUp,
   MessageSquare,
@@ -21,7 +21,7 @@ import {
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+
 import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
 import GlobalTickets from "@/pages/admin/GlobalTickets";
 
@@ -73,7 +73,7 @@ export default function AdminCustomerSuccessHub() {
       id: "lifecycle" as const,
       label: "Aziende",
       icon: LifeBuoy,
-      show: permissions.can_manage_companies,
+      show: permissions.can_manage_companies && !permissions.super_admin,
       description: "Aziende attive, in prova, sospese e da ricontattare",
     },
     {
@@ -93,6 +93,11 @@ export default function AdminCustomerSuccessHub() {
   ].filter((t) => t.show);
 
   if (isLoading) return <HubTabSkeleton />;
+  if (requestedTab === "lifecycle" && permissions.super_admin) {
+    const next = new URLSearchParams(searchParams);
+    next.delete("tab");
+    return <Navigate to={`/admin/aziende${next.size ? `?${next}` : ""}`} replace />;
+  }
   if (!tabs.length) return <AccessDenied />;
 
   const activeTab = tabs.some((t) => t.id === requestedTab) ? requestedTab : tabs[0].id;
@@ -111,10 +116,10 @@ export default function AdminCustomerSuccessHub() {
 
   return (
     <div className="space-y-3 pb-20 sm:pb-0">
-      <AdminHeroHeader
-        icon={HeartHandshake}
-        title="Assistenza Clienti"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="flex items-center gap-2 text-xl font-semibold"><HeartHandshake className="h-5 w-5 text-primary" />Assistenza Clienti</h1>
+        {permissions.super_admin && <Link to="/admin/aziende" className="text-sm font-medium text-primary hover:underline">Apri elenco clienti</Link>}
+      </div>
 
       <AdminHubTabs<CSTab>
         activeTab={activeTab}

@@ -1,3 +1,6 @@
+import { notaSconto, senzaNotaSconto } from "@/lib/rendiconti/notaSconto";
+import { possibiliDuplicati } from "@/lib/rendiconti/controlliRighe";
+import { ScontoRigaRendiconto } from "./ScontoRigaRendiconto";
 /**
  * Editor del rendiconto giornaliero (27/11/2026): data, lavori del giorno, righe per categoria coi prezzi.
  * Stessa veste del rapportino dell'ufficio (RapportiniUfficio): stessa finestra, stessi blocchi titolati,
@@ -5,6 +8,9 @@
  * Il prezzo lo decide il database: dopo ogni salvataggio si rilegge. Chi scrive un prezzo a mano lo segna
  * (prezzo_a_mano) e il listino non lo riscrive più. Conferma rifiuta le righe senza prezzo.
  */
+import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
+import { PrelievoRendiconto } from "./PrelievoRendiconto";
+import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
@@ -33,8 +39,8 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { VoceListino } from "@/lib/campo/prezzoVoceRapportino";
 import {
-  CAMPI_VIAGGIO_RENDICONTO, CATEGORIE, ETICHETTA_FONTE, annullaRendiconto, campiDaPredefinita, vociPredefinite, chiaveRiga, confermaRendiconto, elencoRendiconti, importoRiga, leggiRendiconto,
-  puoCopiare, rendicontoCopia, rendicontoDelGiorno, riapriRendiconto, salvaPrezzoPerCommittente, salvaRendiconto, senzaPrezzo,
+  CAMPI_VIAGGIO_RENDICONTO, CATEGORIE, ETICHETTA_FONTE, annullaRendiconto, campiDaPredefinita, tariffaOreIniziale, vociPredefinite, chiaveRiga, confermaRendiconto, elencoRendiconti, importoRiga, leggiRendiconto,
+  prezzoDaComputo, puoCopiare, rendicontoCopia, rendicontoDelGiorno, riapriRendiconto, salvaPrezzoPerCommittente, salvaRendiconto, senzaPrezzo,
   mezzoCollegaVoce, vociSuggeriteMezzo, leggiIvaRendiconto, salvaIvaRendiconto, totaleConIva,
   vociListinoSimili, commessaVoceManodopera, avvisoUnitaVoce, type VoceSimile,
   type CategoriaRiga, type RigaRendiconto, type StatoRendiconto, type ViaggioRendiconto, type VoceListinoCommittente,
@@ -171,16 +177,41 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     enabled: sulComputo,
     queryFn: () => leggiLavorazioniDelGiorno(orderId, "rendiconto", null),
   });
+  const vociScelte = [...new Set(righe.flatMap(r => r.voce_computo_id && !r.extra_contratto ? [r.voce_computo_id] : []))].sort();
+  const leggiPrezzi = !!companyId && sulComputo && permessi.canViewOrderAmounts && vociScelte.length > 0;
+  const prezziComputo = useQuery({
+    queryKey: ["prezzi-computo-rendiconto", orderId, companyId, vociScelte],
+    enabled: leggiPrezzi,
+    queryFn: async () => {
+      const {data, error} = await supabase.from("order_work_phase_voci")
+        .select("id, quantita, importo, unita").eq("company_id", companyId!).eq("order_id", orderId).in("id", vociScelte);
+      if (error) throw error;
+      return new Map(data.map(v => [v.id, v]));
+    },
+  });
   const { data: mezzi = [] } = useMezzi();
   // Voce, unità e prezzo delle righe aggiunte a mano: una lettura per apertura, rifatta se cambia il giorno.
   const predefinite = useQuery({
-    queryKey: ["rendiconto-giornaliero-predefinite", orderId, data],
+    queryKey: ["rendiconto-giornaliero-predefinite", orderId, data, companyId],
     enabled: !!data,
     queryFn: () => vociPredefinite(orderId, data),
   });
 
+  const ore = predefinite.data?.manodopera;
+  const alternativa = useQuery({
+    queryKey: ["tariffa-ore-iniziale", companyId, orderId, data],
+    enabled: permessi.canViewOrderAmounts && !!data && predefinite.isSuccess && !ore?.listino_voce_id && !ore?.appalto_tariffa_id && puoModificare,
+    queryFn: () => tariffaOreIniziale(orderId, data),
+    retry: false,
+  });
+  const tariffa = ore?.listino_voce_id || ore?.appalto_tariffa_id ? ore : alternativa.data;
+  const inCaricamento = predefinite.isLoading || alternativa.isLoading;
+  const viste = useRef<string[]>([]);
+  const conPrelievi = useRef(false);
   const caricato = useRef<string | null>(null);
   const applica = (d: Awaited<ReturnType<typeof leggiRendiconto>>, conViaggio = false) => {
+    viste.current = d.righe.flatMap(r => r.id_riga ? [r.id_riga] : []);
+    conPrelievi.current = d.righe.some(r => r.consumo_id);
     setId(d.testata.id); setStato(d.testata.stato); setNumero(d.testata.numero); setData(d.testata.data);
     setLavori(d.testata.descrizione_lavori ?? ""); setNote(d.testata.note ?? "");
     // «Rendiconto trasporti» su un foglio ancora vuoto: il primo viaggio è già lì da compilare,
@@ -191,12 +222,19 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     setRapportiniNuovi(d.testata.rapportini_nuovi);
   };
   const lettura = useQuery({
-    queryKey: ["rendiconto-giornaliero", rendicontoId],
+    queryKey: ["rendiconto-giornaliero", rendicontoId, orderId, companyId],
     enabled: !!rendicontoId,
     queryFn: () => leggiRendiconto(rendicontoId!),
   });
   useEffect(() => {
-    if (lettura.data && caricato.current !== rendicontoId) { caricato.current = rendicontoId; applica(lettura.data, partiDaTrasporti); }
+    if (!lettura.data) return;
+    if (caricato.current !== rendicontoId) {
+      caricato.current = rendicontoId;
+      applica(lettura.data, partiDaTrasporti);
+    } else {
+      // Un evento di cantiere aggiorna l'avviso senza sovrascrivere il lavoro in corso.
+      setRapportiniNuovi(lettura.data.testata.rapportini_nuovi);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lettura.data, rendicontoId, partiDaTrasporti]);
 
@@ -215,10 +253,19 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const totale = useMemo(() => righe.reduce((s, r) => s + importoRiga(r), 0), [righe]);
   // Quello che il committente legge: somma delle righe, poi la scelta dell'IVA della commessa.
   const conIva = useMemo(() => totaleConIva(totale, iva), [totale, iva]);
+  const duplicati = useMemo(() => possibiliDuplicati(righe), [righe]);
   const senza = righe.filter(senzaPrezzo).length;
+  const orePersona = new Map<string, number>();
+  for (const r of righe) {
+    if (r.employee_id && r.categoria === "manodopera" && !avvisoUnitaVoce(r.unita, "ora"))
+      orePersona.set(r.employee_id, (orePersona.get(r.employee_id) ?? 0) + Number(r.quantita));
+  }
+  const recuperabili = righe.filter(r => r.categoria === "manodopera" && r.employee_id && senzaPrezzo(r)
+    && !r.listino_voce_id && !r.appalto_tariffa_id && !r.subappaltatore_id && !(Number(r.prezzo_unitario) > 0)
+    && tariffa?.unita && Number(tariffa.prezzo) > 0 && !avvisoUnitaVoce(r.unita, tariffa.unita));
 
   const aggiorna = (chiave: string, patch: Partial<RigaRendiconto>) =>
-    setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...patch } : r)));
+    setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...("prezzo_unitario" in patch ? {note: senzaNotaSconto(r.note)} : {}), ...patch } : r)));
   const aggiungi = (r: Partial<RigaRendiconto> & { categoria: CategoriaRiga }) => {
     const cat = CATEGORIE.find((c) => c.valore === r.categoria)!;
     setRighe((rs) => [...rs, {
@@ -245,18 +292,30 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     aggiungi({
       categoria, descrizione: v.descrizione, unita: v.unita || "cad", appalto_tariffa_id: v.appalto_tariffa_id,
       listino_voce_id: v.tariffa_id ?? null, prezzo_unitario: v.prezzo ?? null, prezzo_a_mano: false,
-      prezzo_fonte: v.prezzo == null ? "mancante" : "committente",
+      prezzo_fonte: v.prezzo == null ? "mancante" : v.fonte === "cantiere" ? "cantiere" : "committente",
     });
 
-  const bozza = () => ({ id, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
+  const bozza = () => ({ id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
+  const [daRileggere, setDaRileggere] = useState<string | null>(null);
   const dopo = async (idSalvato: string) => {
+    if (conPrelievi.current || righe.some(r => r.consumo_id)) {
+      refreshMaterialQueries(qc);
+    }
+    // La scrittura è confermata anche se la rilettura di dettaglio fallisce.
+    refreshRendicontoQueries(qc, orderId, companyId);
     // Il prezzo lo ha deciso il server: si rilegge.
     applica(await leggiRendiconto(idSalvato));
     caricato.current = rendicontoId ?? idSalvato;
-    void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
-    void qc.invalidateQueries({ queryKey: ["rendiconto-giornaliero", idSalvato] });
-    void qc.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
-    void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+  };
+  const rileggiSalvato = async (salvato: string, messaggio: string) => {
+    setId(salvato);
+    try {
+      await dopo(salvato);
+      setDaRileggere(null);
+      toast.success(messaggio);
+    } catch {
+      setDaRileggere(salvato);
+    }
   };
   const errore = (e: unknown) => toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
   const cambiaIva = useMutation({
@@ -279,21 +338,33 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const voceMuta = sulComputo
     ? righe.find((r) => r.categoria === "voce" && !r.voce_computo_id && !r.extra_contratto)
     : undefined;
-  const salva = useMutation({
-    mutationFn: () => {
+  const salvaBozza = () => {
+      if (commessa.isError || commessa.isLoading) throw new Error(tr("Verifica la modalità della commessa prima di salvare."));
       if (senzaQuantita) throw new Error(tr("La riga «{nome}» ha quantità 0: scrivila o toglila", { nome: senzaQuantita.descrizione || tr("senza nome") }));
       if (voceMuta) throw new Error(tr("La riga «{nome}»: di' se è una voce del computo o un lavoro extra", { nome: voceMuta.descrizione || tr("senza nome") }));
       return salvaRendiconto(bozza());
-    },
-    onSuccess: async (nuovo) => { await dopo(nuovo); toast.success(tr("Rendiconto salvato")); },
+  };
+  const salva = useMutation({
+    mutationFn: salvaBozza,
+    onSuccess: (nuovo) => rileggiSalvato(nuovo, tr("Rendiconto salvato")),
     onError: errore,
   });
   const conferma = useMutation({
-    mutationFn: async () => { const nuovo = await salvaRendiconto(bozza()); setId(nuovo); await confermaRendiconto(nuovo); return nuovo; },
-    onSuccess: async (nuovo) => { await dopo(nuovo); toast.success(tr("Rendiconto confermato")); },
-    onError: async (e) => {
+    mutationFn: async () => {
+      const nuovo = await salvaBozza();
+      setId(nuovo);
+      try {
+        await confermaRendiconto(nuovo);
+      } catch (e) {
+        // Si può rileggere il documento solo se la bozza è stata salvata.
+        await dopo(nuovo).catch((): void => undefined);
+        throw e;
+      }
+      return nuovo;
+    },
+    onSuccess: (nuovo) => rileggiSalvato(nuovo, tr("Rendiconto confermato")),
+    onError: (e) => {
       errore(e);
-      if (id) await dopo(id).catch((): void => undefined);
       // Righe senza prezzo: si scorre alla prima, col bordo ambra.
       setTimeout(() => sezione.current?.querySelector('[data-senza-prezzo="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }), 80);
     },
@@ -302,15 +373,15 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   // (28/11/2026). Per i mezzi resta il legame sul mezzo, che vale anche per i giorni dopo.
   const rigaCercata = righe.find((r) => r.chiave === rigaDaPrezzare) ?? null;
   const suggerimentiRiga = useQuery({
-    queryKey: ["voci-listino-simili", orderId, rigaCercata?.categoria, rigaCercata?.descrizione],
+    queryKey: ["voci-listino-simili", orderId, rigaCercata?.categoria, rigaCercata?.descrizione, rigaCercata?.employee_id],
     enabled: !!rigaCercata?.descrizione?.trim(),
-    queryFn: () => vociListinoSimili(orderId, rigaCercata!.descrizione, rigaCercata!.categoria),
+    queryFn: () => vociListinoSimili(orderId, rigaCercata!.employee_id ? "manodopera" : rigaCercata!.descrizione, rigaCercata!.categoria),
   });
   const applicaVoce = (r: RigaRendiconto, v: VoceSimile) => {
     aggiorna(r.chiave, {
       listino_voce_id: v.listino_voce_id, appalto_tariffa_id: v.appalto_tariffa_id,
       prezzo_unitario: v.prezzo == null ? null : Number(v.prezzo), prezzo_a_mano: false,
-      prezzo_fonte: v.prezzo == null ? "mancante" : (v.fonte === "committente" ? "committente" : "generale"),
+      prezzo_fonte: v.prezzo == null ? "mancante" : (v.fonte === "cantiere" || v.fonte === "committente" ? v.fonte : "generale"),
       avviso_unita: avvisoUnitaVoce(r.unita, v.unita)
         ? tr("La voce è a {unita}: controlla la quantità", { unita: v.unita ?? "" })
         : null,
@@ -321,7 +392,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   // Le ore della commessa: la voce si sceglie una volta e vale per ogni rendiconto e rapportino.
   const voceManodoperaCommessa = useMutation({
     mutationFn: (voce: string) => commessaVoceManodopera(orderId, voce),
-    onSuccess: (esito) => { setVoceOreCommessa(esito.tariffa_manodopera_id); toast.success(esito.descrizione
+    onSuccess: (esito) => { setVoceOreCommessa(esito.tariffa_manodopera_id); void qc.invalidateQueries({ queryKey: ["rendiconto-giornaliero-predefinite", orderId] }); toast.success(esito.descrizione
       ? tr("Le ore di questa commessa si prezzano con «{nome}»", { nome: esito.descrizione })
       : tr("Voce delle ore aggiornata")); },
     onError: errore,
@@ -382,14 +453,14 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onSuccess: async (v) => { if (v) await dopo(v); },
     onError: errore,
   });
-  const occupato = salva.isPending || conferma.isPending || cambiaStato.isPending || copiaGiorno.isPending;
+
 
   const nomeStato: Record<StatoRendiconto, string> = { bozza: tr("Bozza"), confermato: tr("Confermato"), annullato: tr("Annullato") };
 
   const aggiungiPersona = (idPersona: string) => {
     const p = employees.find((e) => e.id === idPersona);
     if (!p) return;
-    aggiungi({ categoria: "manodopera", descrizione: p.label, employee_id: p.id, ...campiDaPredefinita(predefinite.data?.manodopera) });
+    aggiungi({ categoria: "manodopera", descrizione: p.label, employee_id: p.id, ...campiDaPredefinita(tariffa) });
   };
   const aggiungiDitta = (idDitta: string) => {
     const d = ditte.data?.find((x) => x.id === idDitta);
@@ -413,7 +484,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   // Rapportini scritti dopo: si salva quello che c'è, poi il database aggiunge le loro voci e si rilegge.
   const prendiNuovi = useMutation({
     mutationFn: async () => {
-      const idSalvato = await salvaRendiconto(bozza());
+      const idSalvato = await salvaBozza();
+      setId(idSalvato);
       const r = await rendicontoDelGiorno(orderId, data, idSalvato);
       return { idSalvato, r };
     },
@@ -424,12 +496,28 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onError: errore,
   });
 
+  const occupato = salva.isPending || conferma.isPending || cambiaStato.isPending || copiaGiorno.isPending || prendiNuovi.isPending;
+
   const fonteRiga = (r: RigaRendiconto) => {
     if (senzaPrezzo(r)) return <span className="text-amber-700">{tr("prezzo da definire")}</span>;
     if (r.prezzo_fonte) return <span className="text-muted-foreground">{tr(ETICHETTA_FONTE[r.prezzo_fonte])}</span>;
     return <span className="text-muted-foreground">{tr("prezzo al salvataggio")}</span>;
   };
 
+  if (daRileggere || (lettura.isError && !lettura.data)) {
+    return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{daRileggere ? tr("Rendiconto salvato") : tr("Rendiconto")}</DialogTitle>
+          <DialogDescription role="alert">{tr("Impossibile rileggere il rendiconto. Riprova per caricare le righe.")}</DialogDescription>
+        </DialogHeader>
+        <Button type="button" disabled={lettura.isFetching} onClick={() => {
+          if (daRileggere) void rileggiSalvato(daRileggere, tr("Rendiconto salvato"));
+          else void lettura.refetch();
+        }}>{tr("Riprova")}</Button>
+      </DialogContent>
+    </Dialog>;
+  }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
@@ -438,8 +526,20 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {id && numero != null ? tr("Rendiconto n. {n}", { n: numero }) : rendicontoId ? tr("Rendiconto") : tr("Nuovo rendiconto del giorno")}
             {id && !lettura.isLoading && <span className="rounded border px-1.5 py-0 text-[11px] font-normal">{nomeStato[stato]}</span>}
           </DialogTitle>
+          {commessa.isError && <p role="alert">{tr("Modalità commessa non disponibile.")} <button type="button" onClick={() => void commessa.refetch()}>{tr("Riprova")}</button></p>}
+          {sulComputo && lavorazioniComputo.isError && <p role="alert">{tr("Lavorazioni non disponibili.")} <button type="button" onClick={() => void lavorazioniComputo.refetch()}>{tr("Riprova")}</button></p>}
+          {leggiPrezzi && prezziComputo.isError && <p role="alert">{tr("Prezzi del computo non disponibili.")} <button type="button" onClick={() => void prezziComputo.refetch()}>{tr("Riprova")}</button></p>}
           <DialogDescription>{tr("Il foglio per il committente: le voci del giorno, con quantità e prezzo. Il rapportino resta il diario interno.")}</DialogDescription>
         </DialogHeader>
+        {Array.from(orePersona).map(([idPersona, oreTotali]) =>
+          (oreTotali > 24 || righe.filter(r => r.employee_id === idPersona && !avvisoUnitaVoce(r.unita, "ora")).length > 1) &&
+          <p role="status" key={idPersona} className="text-xs text-amber-800">{tr("Verifica le ore di manodopera")} · {righe.find(r => r.employee_id === idPersona)?.descrizione} · {oreTotali} h</p>)}
+        {modificabile && recuperabili.length > 1 && tariffa && <Button type="button" variant="outline" onClick={() => {
+          for (const r of recuperabili) aggiorna(r.chiave, {
+            listino_voce_id: tariffa.listino_voce_id, appalto_tariffa_id: tariffa.appalto_tariffa_id ?? null,
+            prezzo_unitario: tariffa.prezzo, prezzo_fonte: tariffa.fonte,
+          });
+        }}>{tr("Recupera prezzi mancanti")} · {recuperabili.length} × {formatCurrency(Number(tariffa.prezzo))} / {tariffa.unita}</Button>}
         {salSigillato && <p className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900">{tr("È già nel rendiconto del periodo, che è uscito: per modificarlo annulla quello.")}</p>}
         {salInBozza && <p className="rounded-md border px-2 py-1 text-xs text-muted-foreground">{tr("È in un rendiconto del periodo ancora in bozza: se lo correggi, il totale del periodo si rifà.")}</p>}
         {/* Confermato non vuol dire chiuso: il lavoro va avanti e il foglio si corregge fino al
@@ -457,7 +557,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 : "Ci sono {n} rapportini nuovi di questo giorno: le loro voci non sono ancora qui.", { n: rapportiniNuovi })}
             </span>
             {modificabile && (
-              <Button type="button" size="sm" variant="outline" className="h-7 gap-1 bg-background text-xs" disabled={occupato || prendiNuovi.isPending} onClick={() => prendiNuovi.mutate()}>
+              <Button type="button" size="sm" variant="outline" className="h-7 gap-1 bg-background text-xs" disabled={occupato} onClick={() => prendiNuovi.mutate()}>
                 {prendiNuovi.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}{tr("Aggiungi le voci dei rapportini nuovi")}
               </Button>
             )}
@@ -502,6 +602,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                     <ul aria-label={tr(c.titolo)} className="divide-y rounded-md border">
                       {dentro.map((r) => {
                         const legata = !!(r.employee_id || r.mezzo_id || r.subappaltatore_id);
+                        const voce = leggiPrezzi && !prezziComputo.isError && r.voce_computo_id ? prezziComputo.data?.get(r.voce_computo_id) : undefined;
+                        const contratto = voce ? prezzoDaComputo(voce, r.unita) : null;
                         const mancante = senzaPrezzo(r);
                         const conVoce = !!(r.listino_voce_id || r.appalto_tariffa_id);
                         const mostraStraord = c.valore === "manodopera" && (r.maggiorazione_pct > 0 || conStraord.has(r.chiave));
@@ -515,6 +617,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 : <Input aria-label={tr("Descrizione")} className="h-7 text-sm" value={r.descrizione} disabled={!modificabile}
                                     onChange={(e) => aggiorna(r.chiave, { descrizione: e.target.value })} />}
                               <span className="block text-[11px]">{fonteRiga(r)}</span>
+                              {duplicati.has(r.chiave) && <span className="text-xs font-medium text-amber-700">{tr("Possibile duplicato")}</span>}
+                              {r.categoria === "materiale" && companyId && (
+                                <PrelievoRendiconto riga={r} azienda={companyId} confermato={stato === "confermato"}
+                                  abilitato={permessi.canEditWarehouse && modificabile && !occupato}
+                                  aggiorna={patch => aggiorna(r.chiave, patch)} />
+                              )}
                               {r.avviso_unita && <span role="alert" className="block text-[11px] text-amber-700">{r.avviso_unita}</span>}
                               {salvabile && (
                                 <button type="button" disabled={salvaPrezzoCommittente.isPending} onClick={() => salvaPrezzoCommittente.mutate(r)}
@@ -538,6 +646,13 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                             <Numero etichetta={tr("Prezzo")} className="h-7 w-20 text-right" disabled={!modificabile} valore={r.prezzo_unitario}
                               onCambia={(n) => aggiorna(r.chiave, { prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale" })} />
                             <span className="w-20 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
+                            {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
+                              <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}
+                                applica={(n, pct) => aggiorna(r.chiave, {
+                                  prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale",
+                                  ...(pct && r.prezzo_unitario ? {note: notaSconto(r.note, r.prezzo_unitario, pct, n)} : {}),
+                                })} />
+                            )}
                             {modificabile && c.valore === "manodopera" && !mostraStraord && (
                               <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
                                 onClick={() => setConStraord((x) => new Set(x).add(r.chiave))}>{tr("+% straord.")}</button>
@@ -545,6 +660,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                             {modificabile && (
                               <button type="button" aria-label={tr("Togli la riga")} className="text-muted-foreground hover:text-rose-600"
                                 onClick={() => setRighe((rs) => rs.filter((x) => x.chiave !== r.chiave))}><X className="h-4 w-4" /></button>
+                            )}
+                            {modificabile && recuperabili.includes(r) && tariffa?.prezzo != null && (
+                              <Button type="button" size="sm" variant="outline" onClick={() => aggiorna(r.chiave, {
+                                listino_voce_id: tariffa.listino_voce_id, appalto_tariffa_id: tariffa.appalto_tariffa_id ?? null,
+                                prezzo_unitario: tariffa.prezzo, prezzo_fonte: tariffa.fonte,
+                              })}>{tr("Applica tariffa")} {formatCurrency(tariffa.prezzo)} / {tariffa.unita}</Button>
                             )}
                             {/* Mezzo senza prezzo: il legame col listino si fa qui, una volta
                                 (28/11/2026). Dopo, ogni rendiconto trova il prezzo da sé. */}
@@ -561,7 +682,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                         .map((v) => ({
                                           value: v.listino_voce_id!,
                                           label: `${v.descrizione}${v.prezzo != null ? ` · ${formatCurrency(v.prezzo)}/${v.unita ?? ""}` : ""}`,
-                                          group: v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
+                                          group: v.fonte === "cantiere" ? tr("Prezzo di cantiere") : v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
                                         }))} />
                                     <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
                                       onClick={() => setMezzoDaCollegare(null)}>{tr("Annulla")}</button>
@@ -591,7 +712,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                       options={(suggerimentiRiga.data ?? []).map((v, i) => ({
                                         value: String(i),
                                         label: `${v.descrizione}${v.prezzo != null ? ` · ${formatCurrency(Number(v.prezzo))}/${v.unita ?? ""}` : ""}`,
-                                        group: v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
+                                        group: v.fonte === "cantiere" ? tr("Prezzo di cantiere") : v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
                                       }))} />
                                     <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
                                       onClick={() => setRigaDaPrezzare(null)}>{tr("Annulla")}</button>
@@ -635,6 +756,14 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                       .filter((l) => !!l.voce_computo_id)
                                       .map((l) => ({ value: l.voce_computo_id!, label: `${l.fase} · ${l.lavorazione}`, group: tr("Voci del computo") })),
                                   ]} />
+                                {voce && contratto == null && <span className="text-xs text-amber-700">{tr("Verifica unità, quantità e importo del computo.")}</span>}
+                                {contratto != null && <span className="text-xs">
+                                  {tr("Computo")} · {formatCurrency(contratto)} / {r.unita}
+                                  {modificabile && (r.prezzo_unitario !== contratto || mancante) &&
+                                    <button type="button" className="ml-2 underline" onClick={() => aggiorna(r.chiave, {
+                                      prezzo_unitario: contratto, prezzo_a_mano: true, prezzo_fonte: "manuale",
+                                    })}>{tr("Usa come prezzo manuale")}</button>}
+                                </span>}
                                 {!r.voce_computo_id && !r.extra_contratto && (
                                   <span role="alert" className="text-[11px] text-amber-700">{tr("Serve la scelta")}</span>
                                 )}
@@ -659,9 +788,14 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                   {modificabile && (
                     <div className="flex flex-wrap items-center gap-2">
                       {c.valore === "manodopera" && (
-                        <OfficeSelect value="" label={tr("Aggiungi persona")} className="h-8 min-w-[12rem] flex-1 text-muted-foreground"
-                          placeholder={tr("+ Aggiungi persona…")} onValueChange={(v) => { if (v) aggiungiPersona(v); }}
+                        <OfficeSelect disabled={inCaricamento} value="" label={tr("Aggiungi persona")} className="h-8 min-w-[12rem] flex-1 text-muted-foreground"
+                          placeholder={inCaricamento ? tr("Carico le tariffe…") : tr("+ Aggiungi persona…")} onValueChange={(v) => { if (v) aggiungiPersona(v); }}
                           options={employees.map((e) => ({ value: e.id, label: e.label }))} />
+                      )}
+                      {c.valore === "manodopera" && (predefinite.isError || alternativa.isError) && (
+                        <Button size="sm" variant="outline" type="button" onClick={() => void (predefinite.isError ? predefinite.refetch() : alternativa.refetch())}>
+                          {tr("Tariffe non caricate. Riprova")}
+                        </Button>
                       )}
                       {c.valore === "manodopera" && (ditte.data ?? []).length > 0 && (
                         <OfficeSelect value="" label={tr("Aggiungi ditta")} className="h-8 min-w-[10rem] flex-1 text-muted-foreground"
@@ -773,7 +907,18 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                   {salva.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Salva")}
                 </Button>
                 {stato === "bozza" && (
-                  <Button type="button" disabled={occupato || righe.length === 0} onClick={() => conferma.mutate()}>
+                  <Button type="button" disabled={occupato || righe.length === 0} onClick={async () => {
+                    const avvisi = [
+                      duplicati.size ? tr("Possibile duplicato") + " (" + duplicati.size + ")" : "",
+                      rapportiniNuovi > 0 ? tr("Aggiungi le voci dei rapportini nuovi") + " (" + rapportiniNuovi + ")" : "",
+                    ].filter(Boolean);
+                    if (avvisi.length && !await chiediConferma({
+                      title: tr("Verifica i dati prima di salvare."),
+                      description: avvisi.join(" · "),
+                      confirmLabel: tr("Conferma"),
+                    })) return;
+                    conferma.mutate();
+                  }}>
                     {conferma.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Conferma")}
                   </Button>
                 )}

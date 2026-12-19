@@ -5,7 +5,7 @@
  * residui, ultimo netto), sotto le pagine personali già esistenti a schede.
  * Lo vede tutto lo staff con un profilo HR, titolare compreso (agli admin le
  * linguette personali di Attività non compaiono: questo è il loro accesso).
- * Chi non ha un profilo HR non lo vede.
+ * Senza profilo HR attivo lo staff conserva il menu personale senza timbrare.
  *
  * Dati e calcoli sono gli STESSI hook delle pagine personali (stesse chiavi di
  * cache): niente doppioni, e timbrare da qui aggiorna anche la scheda «Ore».
@@ -102,8 +102,8 @@ export function TimbraHeaderButton() {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const { role } = useAuth();
-  const { data: profilo, isLoading: loadingProfilo } = useMyHrProfilo();
-  const { data: timbratureOggi = [], isLoading: loadingTimbrature } = useMyTodayTimbrature(profilo?.id);
+  const { data: profilo, isLoading: loadingProfilo, isError: erroreProfilo, refetch: rileggiProfilo } = useMyHrProfilo();
+  const { data: timbratureOggi = [], isLoading: loadingTimbrature, isError: erroreOre, refetch: rileggiOre } = useMyTodayTimbrature(profilo?.id);
   const timbra = useTimbra();
   const [popoverAperto, setPopoverAperto] = useState(false);
   // Scheda aperta in «Il mio stato» (null = popup chiuso). Si apre anche da un
@@ -113,7 +113,7 @@ export function TimbraHeaderButton() {
   const daLink = searchParams.get("stato");
   // Timbrare: chiunque abbia un profilo HR. «Il mio stato»: solo i ruoli a cui le
   // pagine personali (Ore, Ferie, Cedolini) si aprono, altrimenti schede bloccate.
-  const conStato = !role || RUOLI_CON_STATO.includes(role);
+  const conStato = !!role && RUOLI_CON_STATO.includes(role);
   const scheda: SchedaStato | null = !conStato ? null
     : schedaScelta ?? (VOCI_STATO.some((v) => v.scheda === daLink) ? (daLink as SchedaStato) : null);
   const setScheda = (s: SchedaStato | null) => {
@@ -125,8 +125,9 @@ export function TimbraHeaderButton() {
     }
   };
 
-  // Chi non ha un profilo HR non timbra: niente bottone.
-  if (!loadingProfilo && !profilo) return null;
+  if (!companyId || (!conStato && !profilo)) return null;
+  const soloStato = !profilo || erroreProfilo || erroreOre;
+  const nomePulsante = soloStato ? t("Il mio stato") : t("Timbra e il mio stato");
 
   const last = timbratureOggi[timbratureOggi.length - 1];
   const isEntrato = last?.tipo === "entrata" || last?.tipo === "pausa_fine" || last?.tipo === "fine_pausa";
@@ -138,7 +139,7 @@ export function TimbraHeaderButton() {
 
   const dotCls = isEntrato ? "bg-green-500" : isInPausa ? "bg-amber-500" : "bg-slate-400";
   const statoLabel = isUscito ? "Giornata completata" : isInPausa ? "In pausa" : isEntrato ? "In servizio" : "Non hai ancora timbrato";
-  const trigger = loadingTimbrature ? { label: t("Timbra"), cls: "", ore: false }
+  const trigger = soloStato ? { label: nomePulsante, cls: "", ore: false } : loadingTimbrature ? { label: t("Timbra"), cls: "", ore: false }
     : nonHaTimbrato ? { label: t("Timbra entrata"), cls: "border-green-300 bg-green-50 text-green-800 hover:bg-green-100", ore: false }
     : isInPausa ? { label: t("In pausa"), cls: "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100", ore: true }
     : isEntrato ? { label: t("Timbra uscita"), cls: "border-red-200 bg-red-50 text-red-700 hover:bg-red-100", ore: true }
@@ -155,7 +156,7 @@ export function TimbraHeaderButton() {
         <PopoverTrigger asChild>
           {/* Il bottone dice la prossima mossa; il clic apre il popup (mai una
               timbratura per sbaglio da un clic distratto nella barra). */}
-          <Button variant="outline" size="sm" title={t("Timbra e il mio stato")} aria-label={t("Timbra e il mio stato")}
+          <Button variant="outline" size="sm" title={nomePulsante} aria-label={nomePulsante}
             className={cn("inline-flex h-9 shrink-0 gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:px-3", trigger.cls)}>
             <Fingerprint className="h-4 w-4" aria-hidden="true" />
             <span className={cn("h-2 w-2 rounded-full", dotCls, (isEntrato || isInPausa) && "animate-pulse")} />
@@ -169,6 +170,10 @@ export function TimbraHeaderButton() {
             <div className="space-y-2"><Skeleton className="h-8 w-full" /><Skeleton className="h-9 w-full" /></div>
           ) : (
             <div className="space-y-3">
+              {soloStato ? <div className="space-y-2 text-sm text-muted-foreground">
+                <p role="status">{erroreProfilo || erroreOre ? t("Dati non disponibili") : t("Nessun profilo HR attivo")}</p>
+                <Button size="sm" variant="outline" onClick={() => void (erroreOre && profilo && !erroreProfilo ? rileggiOre() : rileggiProfilo())}>{t("Riprova")}</Button>
+              </div> : <>
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", dotCls, (isEntrato || isInPausa) && "animate-pulse")} />
                 <span className="text-sm font-medium">{statoLabel}</span>
@@ -188,6 +193,7 @@ export function TimbraHeaderButton() {
                 </div>
               )}
               {last?.ora_evento && <p className="text-xs text-muted-foreground">{t("Ultima timbratura: {ora_evento}", { ora_evento: last.ora_evento.slice(0, 5) })}</p>}
+              </>}
               {conStato && <div className="border-t pt-2 text-sm">
                 <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Il mio stato")}</p>
                 {VOCI_STATO.map(({ scheda: s, label, icona: Icona }) => (

@@ -1,3 +1,4 @@
+import { ascoltaCalendario } from "@/lib/programmazione/aggiornaCalendario";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { FinancialRefreshBridge } from "@/components/orders/FinancialRefreshBridge";
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
@@ -53,6 +54,7 @@ import { Loader2 } from "lucide-react";
 import { useSubdomainRoute, getCurrentSubdomain } from "@/hooks/useSubdomainRoute";
 // Route modules
 // v8.6.110/115 — Route containers lazy. Bundle iniziale -300KB+.
+const FreeSignup = lazy(() => import("@/pages/FreeSignup"));
 const AdminRoutesContainer = lazy(() => import("@/routes/adminRoutes"));
 const CompanyRoutesContainer = lazy(() => import("@/routes/companyRoutes"));
 const TecnicoRoutesContainer = lazy(() => import("@/routes/tecnicoRoutes"));
@@ -110,7 +112,7 @@ const PageLoader = () => {
         {slow && (
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs text-amber-900">
-              Il caricamento sta durando troppo. Può essere cache/chunk locale.
+              La pagina tarda ad aprirsi. Controlla la connessione o ricarica per riprovare.
             </p>
             <button
               type="button"
@@ -340,6 +342,10 @@ const VsExcel       = lazy(() => import("@/pages/confronto/VsExcel"));
 const VsBuildertrend = lazy(() => import("@/pages/confronto/VsBuildertrend"));
 
 const isNonRetriableQueryError = (error: unknown) => {
+  // PostgREST restituisce anche oggetti semplici con messaggi tradotti.
+  // Non ripetere una query cancellata dal server o rifiutata dai permessi.
+  if (error && typeof error === "object" && "code" in error &&
+      ["57014", "42501", "PGRST301"].includes(String(error.code))) return true;
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   return (
     message.includes("timeout") ||
@@ -447,6 +453,11 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+if (typeof window !== "undefined") {
+  const smetti = ascoltaCalendario(queryClient);
+  if (import.meta.hot) import.meta.hot.dispose(smetti);
+}
 
 // 2026-05-27 (PWA/offline audit): persister IndexedDB per query critiche
 // (dashboard, cantieri, clienti, appointments). Senza, F5 senza rete →
@@ -759,6 +770,7 @@ const Gestionale = () => (
               <Route path="/avviso-legale" element={<AvvisoLegale />} />
               <Route path="/condizioni-utilizzo" element={<CondizioniUtilizzoSito />} />
               <Route path="/dpa" element={<DPA />} />
+              {import.meta.env.VITE_FREE_SIGNUP === "true" && <Route path="/registrati" element={<FreeSignup />} />}
               <Route path="/login" element={<LoginRouter />} />
               <Route path="/admin-login" element={<AdminLogin />} />
               <Route path="/clienti-login" element={<ClientiLogin />} />
@@ -875,7 +887,7 @@ const Gestionale = () => (
               <Route
                 path="/admin/*"
                 element={
-                  <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:"60vh"}}><Loader2 className="h-6 w-6 animate-spin" /></div>}>
+                  <Suspense fallback={<PageLoader />}>
                     <AdminRoutesContainer />
                   </Suspense>
                 }
@@ -883,7 +895,7 @@ const Gestionale = () => (
               <Route
                 path="/azienda/*"
                 element={
-                  <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:"60vh"}}><Loader2 className="h-6 w-6 animate-spin" /></div>}>
+                  <Suspense fallback={<PageLoader />}>
                     <CompanyRoutesContainer />
                   </Suspense>
                 }
@@ -897,7 +909,7 @@ const Gestionale = () => (
               <Route
                 path="/tecnico/*"
                 element={
-                  <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:"60vh"}}><Loader2 className="h-6 w-6 animate-spin" /></div>}>
+                  <Suspense fallback={<PageLoader />}>
                     <TecnicoRoutesContainer />
                   </Suspense>
                 }
@@ -905,7 +917,7 @@ const Gestionale = () => (
               <Route
                 path="/campo/*"
                 element={
-                  <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:"60vh"}}><Loader2 className="h-6 w-6 animate-spin" /></div>}>
+                  <Suspense fallback={<PageLoader />}>
                     <CampoRoutesContainer />
                   </Suspense>
                 }

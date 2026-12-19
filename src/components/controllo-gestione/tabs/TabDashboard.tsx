@@ -116,36 +116,44 @@ export function TabDashboard({ anno }: Props) {
   // Cassa e ricavi/costi si aprono col bottone «Grafici» (25/11/2026), chiusi di serie.
   const [graficiAperti, setGraficiAperti] = useGraficiRicordati("controllo-gestione-dashboard");
   const ce  = useCEriclassificato(anno, 1, 12);
-  const sp  = useStatoPatrimoniale(anno);
-  const cf  = useCashFlow(anno, 1, 12);
-  const pfn = usePFN(anno);
-  const idx = useIndiciAvanzati(anno);
-  const com = useMarginalitaCommesse(anno);
-  const bep = useBEP(anno);
-  const bdg = useBudgetConfronto(anno);
-  const rt  = useRating(anno);
+  // Prima i KPI del CE. Il previsionale apre molte letture e gli indici
+  // ricalcolano il bilancio. Una fonte fallita non blocca le successive.
+  const dettagli = !!ce.data;
+  const sp  = useStatoPatrimoniale(anno, dettagli);
+  const analisi = dettagli && (!!sp.data || sp.isError);
+  const cf  = useCashFlow(anno, 1, 12, dettagli);
+  const pfn = usePFN(anno, analisi);
+  const idx = useIndiciAvanzati(anno, analisi);
+  const com = useMarginalitaCommesse(anno, null, dettagli);
+  const bep = useBEP(anno, dettagli);
+  const bdg = useBudgetConfronto(anno, true);
+  const rt  = useRating(anno, analisi);
   // Confronto con l'anno prima sullo stesso periodo: per l'anno in corso
   // gennaio → mese di oggi, altrimenti l'anno intero. EBITDA e utile dell'anno
   // in corso contano anche i costi programmati: lì il confronto non regge.
-  const annoChiuso = anno < new Date().getFullYear();
-  const meseConfronto = annoChiuso ? 12 : new Date().getMonth() + 1;
-  const cePrec = useCEriclassificato(anno - 1, 1, meseConfronto);
-  // 14/11/2026: il mese in corso è a metà. Prima si confrontava gennaio–14 novembre con
-  // gennaio–30 novembre dell'anno prima; ora il mese dell'anno prima conta per la quota
-  // di giorni passati (mesi interi letti a parte).
-  const cePrecMesiInteri = useCEriclassificato(anno - 1, 1, Math.max(1, meseConfronto - 1));
   const oggiData = new Date();
+  const annoChiuso = anno < oggiData.getFullYear();
+  const meseConfronto = annoChiuso ? 12 : oggiData.getMonth() + 1;
   const quotaMese = annoChiuso
     ? 1
     : oggiData.getDate() / new Date(oggiData.getFullYear(), oggiData.getMonth() + 1, 0).getDate();
-  const mensile = useCEMensile(anno, !isMobile);
+  // Il confronto può aspettare i dati dell'anno selezionato. Nessun secondo
+  // consuntivo se gennaio non ha mesi precedenti o il mese è già completo.
+  const confronta = dettagli && (!!bep.data || bep.isError) && anno <= oggiData.getFullYear();
+  const servonoMesiInteri = confronta && meseConfronto > 1 && quotaMese < 1;
+  const cePrec = useCEriclassificato(anno - 1, 1, meseConfronto, confronta);
+  const cePrecMesiInteri = useCEriclassificato(anno - 1, 1, Math.max(1, meseConfronto - 1), servonoMesiInteri);
+  const mensile = useCEMensile(anno, dettagli && !isMobile && graficiAperti);
   const [cfoQuestion, setCfoQuestion] = useState<string>(CFO_QUICK_PROMPTS[0]);
   const [cfoAnswer, setCfoAnswer] = useState<CfoAnswer | null>(null);
 
   const isPreparingDashboard =
     ce.isLoading || sp.isLoading || cf.isLoading || pfn.isLoading
     || idx.isLoading || com.isLoading || bep.isLoading || bdg.isLoading || rt.isLoading;
-  const hasPartialDataError =
+  const comparisonError = (confronta && cePrec.isError) || (servonoMesiInteri && cePrecMesiInteri.isError);
+  const cassaParziale = (cf.data?.meta.fonti_non_lette?.length ?? 0) > 0;
+  const daVerificare = sp.data?.quadratura.quadrato === false || (rt.data != null && rt.data.attendibile !== true);
+  const hasPartialDataError = comparisonError || cassaParziale ||
     sp.isError || cf.isError || pfn.isError || idx.isError
     || com.isError || bep.isError || bdg.isError || rt.isError;
 
@@ -156,11 +164,12 @@ export function TabDashboard({ anno }: Props) {
   // Denominatore margini = PIL (Valore della Produzione, voce "A") come nel tab
   // CE: con rimanenze/LIC a zero coincide coi ricavi, ma appena si popolano i
   // due tab divergerebbero. Fallback ai ricavi se il PIL non c'è ancora.
-  const pil    = findCe("A") || ricavi;
+  const pil    = ce.data?.voci.find(v => v.codice === "A")?.valore ?? ricavi;
   const ebitda = findCe("E");
   const ebit   = findCe("F");
   const utile  = findCe("L");
   const valorePrec = (codice: string) => {
+    if (!confronta) return undefined;
     const finoAlMese = cePrec.data?.voci.find((v) => v.codice === codice)?.valore;
     if (finoAlMese == null || quotaMese >= 1) return finoAlMese;
     const mesiInteri = meseConfronto > 1 ? cePrecMesiInteri.data?.voci.find((v) => v.codice === codice)?.valore : 0;
@@ -200,7 +209,7 @@ export function TabDashboard({ anno }: Props) {
       };
     }
     return null;
-  }, [bdg.data, bep.data, anno, ricavi]);
+  }, [bdg.data, bep.data, anno, ricavi, t]);
 
   // Mini chart andamento ricavi mensile YTD
   const chartData = useMemo(() => {
@@ -214,7 +223,7 @@ export function TabDashboard({ anno }: Props) {
         saldo: m.saldo_fine,
       })),
     ];
-  }, [cf.data]);
+  }, [cf.data, t]);
 
   const worstCashMonth = useMemo(() => {
     const mesi = cf.data?.mesi ?? [];
@@ -299,11 +308,15 @@ export function TabDashboard({ anno }: Props) {
         severity: "giallo",
         testo: t("Indicatori in aggiornamento: le segnalazioni si ricalcolano appena arrivano tutti i dati."),
       });
+    } else if (out.length === 0 && hasPartialDataError) {
+      out.push({ severity: "giallo", testo: t("Alcuni indicatori non sono aggiornati") });
+    } else if (out.length === 0 && daVerificare) {
+      out.push({ severity: "giallo", testo: t("Dati da riconciliare."), href: "/azienda/controllo-gestione/health" });
     } else if (out.length === 0) {
       out.push({ severity: "verde", testo: t("Nessuna criticità rilevata. Tutti gli indicatori in range.") });
     }
     return out;
-  }, [cf.data, com.data, bep.data, idx.data, budgetRicavi, isPreparingDashboard]);
+  }, [cf.data, com.data, bep.data, idx.data, budgetRicavi, isPreparingDashboard, hasPartialDataError, daVerificare, t]);
 
   const recommendedActions = useMemo<RecommendedAction[]>(() => {
     const out: RecommendedAction[] = [];
@@ -406,7 +419,7 @@ export function TabDashboard({ anno }: Props) {
       });
     }
 
-    if (out.length === 0) {
+    if (out.length === 0 && !hasPartialDataError) {
       out.push({
         id: "nessuna-criticita",
         priority: "bassa",
@@ -423,7 +436,7 @@ export function TabDashboard({ anno }: Props) {
     return out
       .sort((a, b) => ACTION_PRIORITY_ORDER[a.priority] - ACTION_PRIORITY_ORDER[b.priority])
       .slice(0, 4);
-  }, [isPreparingDashboard, sp.data, worstCashMonth, com.data, budgetRicavi, rt.data, pfn.data, ebitda]);
+  }, [isPreparingDashboard, hasPartialDataError, sp.data, worstCashMonth, com.data, budgetRicavi, rt.data, pfn.data, ebitda, t]);
 
   const cfoContext: CfoContext = useMemo(() => ({
     anno,
@@ -475,6 +488,25 @@ export function TabDashboard({ anno }: Props) {
     );
   }
 
+  const fonti = [
+    { nome: t("Conto economico"), q: ce, pagina: "ce" },
+    { nome: t("Stato patrimoniale"), q: sp, pagina: "sp", verifica: sp.data?.quadratura.quadrato === false },
+    { nome: t("Commesse"), q: com, pagina: "commesse" },
+    { nome: t("Punto di pareggio"), q: bep, pagina: "ce" },
+    { nome: t("Budget"), q: bdg, pagina: "budget" },
+    { nome: t("Rating bancario"), q: rt, pagina: "rating", verifica: rt.data && rt.data.attendibile !== true },
+    { nome: t("Indici avanzati"), q: idx, pagina: "indici" },
+    { nome: t("PFN & Debiti"), q: pfn, pagina: "pfn-debiti" },
+    ...(!annoChiuso ? [{ nome: t("Cassa"), q: cf, pagina: "cash-flow", parziale: cassaParziale }] : []),
+    ...(confronta ? [{ nome: t("Confronto") + " · " + (anno - 1), q: cePrec, pagina: "ce" }] : []),
+    ...(servonoMesiInteri ? [{ nome: t("Confronto") + " · 01–" + (meseConfronto - 1) + "/" + (anno - 1), q: cePrecMesiInteri, pagina: "ce" }] : []),
+    ...(!isMobile && graficiAperti ? [{ nome: t("Mensile"), q: mensile, pagina: "ce" }] : []),
+  ];
+  const inCorso = fonti.some(({ q }) => q.isFetching || q.isLoading);
+  const parziale = hasPartialDataError || fonti.some(({ q }) => q.isError);
+  const statoFonti = inCorso ? t("Aggiornamento in corso") : parziale ? t("Dati parziali")
+    : daVerificare ? t("Dati da riconciliare.") : t("Fonti caricate");
+
   // MP-DIR-001 Fase 2.1 — Empty state quando la company ha la feature attiva
   // ma nessun dato classificato. Riconosciamo "empty" se le 4 voci principali
   // del CE riclassificato sono tutte a zero (no ricavi, no ebitda, no ebit,
@@ -484,7 +516,7 @@ export function TabDashboard({ anno }: Props) {
     && (cf.data?.mesi?.length ?? 0) === 0
     && (com.data?.righe?.length ?? 0) === 0;
 
-  if (!ce.isLoading && !cf.isLoading && !com.isLoading && isCogestEmpty) {
+  if (ce.data && !cf.isLoading && !com.isLoading && !hasPartialDataError && !isPreparingDashboard && !daVerificare && isCogestEmpty) {
     return <CogestEmptyState />;
   }
 
@@ -515,12 +547,14 @@ export function TabDashboard({ anno }: Props) {
         </Link>
       </CardHeader>
       <CardContent className="p-3 pt-0">
-        {cf.isLoading && !cf.data ? (
+        {(cf.isLoading || (!annoChiuso && !dettagli)) && !cf.data ? (
           <div className="flex h-56 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
             {t("Dati cassa in aggiornamento...")}
           </div>
         ) : anno < new Date().getFullYear() ? (
           <p className="text-sm text-muted-foreground">{t("Per il {anno} consulta i movimenti registrati. Il previsionale parte dal mese corrente.", { anno: String(anno ?? "") })}</p>
+        ) : cf.isError && !cf.data ? (
+          <ErrorBlock onRetry={() => void cf.refetch()} />
         ) : datiCassa.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("Nessun dato di cassa.")}</p>
         ) : isMobile ? (
@@ -582,7 +616,7 @@ export function TabDashboard({ anno }: Props) {
             {t("Dati mensili in aggiornamento...")}
           </div>
         ) : mensile.isError ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t("Dati mensili non disponibili.")}</p>
+          <ErrorBlock title={t("Dati mensili non disponibili.")} onRetry={() => void mensile.refetch()} />
         ) : (
           <GraficoRicaviCosti righe={mensile.data ?? []} />
         )}
@@ -639,6 +673,32 @@ export function TabDashboard({ anno }: Props) {
 
   return (
     <div className="space-y-3 sm:flex sm:flex-col sm:gap-3 sm:space-y-0">
+      <div className="flex items-start gap-2 rounded-xl border bg-card px-3 py-2 sm:order-first">
+        <details className="min-w-0 flex-1 text-sm">
+          <summary className="cursor-pointer py-1 font-medium">
+            {t("Fonti e aggiornamenti")} · <span role="status" className={parziale || daVerificare ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>{statoFonti}</span>
+          </summary>
+          <div className="mt-2 grid gap-x-6 text-xs md:grid-cols-2">
+            {fonti.map(f => (
+              <div key={f.nome} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
+                <Link className="hover:underline" to={`/azienda/controllo-gestione/${f.pagina}`}>{f.nome}</Link>
+                <span className="text-muted-foreground">
+                  {f.q.isFetching || f.q.isLoading || ("isPending" in f.q && f.q.isPending) ? t("Aggiornamento in corso")
+                    : f.q.isError ? t("Non disponibile")
+                    : "parziale" in f && f.parziale ? t("Dati parziali")
+                    : "verifica" in f && f.verifica ? t("Dati da riconciliare.") : ""}
+                  {f.q.dataUpdatedAt ? " " + new Date(f.q.dataUpdatedAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+        <button type="button" className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
+          disabled={inCorso} onClick={() => {
+            setCfoAnswer(null);
+            for (const { q } of fonti) void q.refetch({ cancelRefetch: false });
+          }}>{t("Aggiorna")}</button>
+      </div>
       {/* 25/11/2026: «Scarica» sulla stessa riga degli avvisi, non su una riga sua (44px in meno). */}
       {/* Telefono: «Scarica» resta sopra, da solo, come prima. */}
       <div className="flex flex-col-reverse gap-3 sm:order-1 sm:flex-row sm:items-start">
@@ -646,14 +706,12 @@ export function TabDashboard({ anno }: Props) {
           {hasPartialDataError && (
             <PartialDataWarning
               onRetry={() => {
-                void sp.refetch();
-                if (anno >= new Date().getFullYear()) void cf.refetch();
-                void pfn.refetch();
-                void idx.refetch();
-                void com.refetch();
-                void bep.refetch();
-                void bdg.refetch();
-                void rt.refetch();
+                for (const q of [sp, pfn, idx, com, bep, bdg, rt]) {
+                  if (q.isError) void q.refetch();
+                }
+                if ((cf.isError || cassaParziale) && anno >= oggiData.getFullYear()) void cf.refetch();
+                if (confronta && cePrec.isError) void cePrec.refetch();
+                if (servonoMesiInteri && cePrecMesiInteri.isError) void cePrecMesiInteri.refetch();
               }}
             />
           )}
@@ -671,6 +729,7 @@ export function TabDashboard({ anno }: Props) {
       </div>
       <div className="sm:order-5">
         <DashboardActionCenter
+          pronto={!isPreparingDashboard && !hasPartialDataError}
           // 14/11/2026: cassa sotto zero, commesse in perdita e budget stanno già negli
           // avvisi, con il loro link: qui non si ripetono (l'assistente li riceve lo stesso).
           actions={recommendedActions.filter((a) => !AZIONI_GIA_NEGLI_AVVISI.has(a.id))}
@@ -903,8 +962,10 @@ function CardCantieri({ com }: { com: ReturnType<typeof useMarginalitaCommesse> 
           {t("Commesse →")}
         </Link>
       </div>
-      {com.isLoading && !com.data ? (
+      {com.isPending && !com.data ? (
         <p className="mt-3 text-sm text-muted-foreground">{t("Dati cantieri in aggiornamento...")}</p>
+      ) : com.isError && !com.data ? (
+        <ErrorBlock onRetry={() => void com.refetch()} />
       ) : k ? (
         <>
           {totale > 0 && (
@@ -959,6 +1020,7 @@ function PartialDataWarning({ onRetry }: { onRetry: () => void }) {
 }
 
 function DashboardActionCenter({
+  pronto,
   actions,
   cfoQuestion,
   cfoAnswer,
@@ -966,6 +1028,7 @@ function DashboardActionCenter({
   onAsk,
 }: {
   actions: RecommendedAction[];
+  pronto: boolean;
   cfoQuestion: string;
   cfoAnswer: CfoAnswer | null;
   onQuestionChange: (value: string) => void;
@@ -1020,7 +1083,7 @@ function DashboardActionCenter({
 
       {/* Assistente CFO (textarea + prompt): strumento da scrivania,
           ingombrante su mobile → solo da tablet in su. */}
-      {!isMobile && (
+      {!isMobile && pronto && (
       <Card className="rounded-2xl border-blue-200 bg-gradient-to-br from-blue-50 via-white to-emerald-50 shadow-sm dark:border-blue-500/30 dark:from-blue-500/10 dark:via-card dark:to-emerald-500/10">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">

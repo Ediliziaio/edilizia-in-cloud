@@ -3,8 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { leggiRegole, type RegoleCampo } from "@/lib/campo/regoleCampo";
 
-// Le RPC Campo non sono ancora nei tipi generati: limita il contratto alle tre funzioni usate qui.
-type RpcRegole = "campo_regole_per_ordine" | "campo_regole_azienda_leggi" | "campo_regole_azienda_salva";
+import type { ModuloAzienda } from "@/hooks/useModuliCantiere";
+
+export type ModelloDaSalvare = Omit<ModuloAzienda, "id" | "predefinito"> & { id: string | null };
+type RpcRegole = "campo_regole_per_ordine" | "campo_regole_azienda_leggi" | "campo_regole_azienda_salva" | "campo_configurazione_salva";
 const db = () => supabase as unknown as {
   rpc: (nome: RpcRegole, args: Record<string, unknown>) => PromiseLike<{
     data: unknown; error: { code: string; message: string } | null;
@@ -50,7 +52,34 @@ export function useRegoleAzienda(companyId: string | undefined) {
 
 export function useSalvaRegoleAzienda(companyId: string | undefined) {
   const qc = useQueryClient();
-  return useMutation({
+  const pacchetto = useMutation({
+    retry: false,
+    mutationFn: async ({ regole, modelli }: { regole: RegoleCampo | null; modelli: ModelloDaSalvare[] }) => {
+      if (!companyId) throw new Error("Seleziona un’azienda prima di salvare.");
+      const { data, error } = await db().rpc("campo_configurazione_salva", {
+        p_company_id: companyId, p_regole: regole, p_modelli: modelli,
+      });
+      if (error) throw error;
+      const esito = data as { modelli?: Record<string, string>; regole?: unknown } | null;
+      const ids = esito?.modelli;
+      if (!ids || modelli.some(m => typeof ids[m.tipo] !== "string" || !ids[m.tipo] || (m.id && m.id !== ids[m.tipo]))) {
+        throw new Error("Conferma modello assente");
+      }
+      const lette = regole ? regoleAzienda(esito?.regole) : null;
+      if (regole && !lette?.sceltaFatta) throw new Error("Conferma regole assente");
+      return { ids, lette, azienda: companyId };
+    },
+    onSuccess: async ({ azienda, lette }) => {
+      if (lette) qc.setQueryData(["campo-regole-azienda", azienda], lette);
+      await Promise.all([
+        ...["moduli-azienda", "moduli-uso", "moduli-assegnazioni", "campo-regole-azienda"].map(k =>
+          qc.invalidateQueries({ queryKey: [k, azienda] })),
+        ...["modulo-rapportino", "modulo-verbale", "campo-regole-ordine"].map(k =>
+          qc.invalidateQueries({ queryKey: [k] })),
+      ]);
+    },
+  });
+  const singola = useMutation({
     mutationFn: async (regole: RegoleCampo) => {
       if (!companyId) throw new Error("Seleziona un’azienda prima di salvare.");
       const { data, error } = await db().rpc("campo_regole_azienda_salva", {
@@ -78,4 +107,5 @@ export function useSalvaRegoleAzienda(companyId: string | undefined) {
       ]);
     },
   });
+  return { ...singola, pacchetto, isPending: singola.isPending || pacchetto.isPending };
 }

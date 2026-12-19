@@ -121,6 +121,15 @@ function misuraDaDocumento(m: ComputoMisura): MisuraEditor {
   const base = { ...misuraVuota(), descrizione: conFormula.slice(0, MAX_TESTO) };
   // Riga con la sola quantità: nell'editor è una formula fatta del solo numero.
   if (dimensioni.every(n => n === null)) return { ...base, formula: cifra(m.quantita) };
+  // Nei rimandi PriMus la quantità base è tra parentesi quadre, fuori dalle colonne.
+  // Usa il prodotto solo se riconcilia la quantità stampata, altrimenti resta l'avviso.
+  const riferimento = /vedi voce[^[]*\[[^\]]*?\s(\d+(?:[.,]\d+)?)\]/i.exec(m.descrizione);
+  if (riferimento && m.quantita != null) {
+    const fattori = [Number(riferimento[1].replace(",", ".")), ...dimensioni.filter((n): n is number => n !== null)];
+    if (arrotondaDecimale(fattori.reduce((a,b) => a*b, 1)) === m.quantita) {
+      return { ...base, formula: fattori.map(cifra).join("*") };
+    }
+  }
   // PriMus può stampare il segno della detrazione solo nella colonna Quantità.
   const segnoDimensioni = dimensioni.reduce<number>((segno, n) => n === null ? segno : segno * Math.sign(n), 1);
   const versoOpposto = m.quantita !== null && Math.sign(m.quantita) * segnoDimensioni < 0;

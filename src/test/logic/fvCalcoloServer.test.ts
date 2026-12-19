@@ -35,7 +35,8 @@ function bancaFinta() {
       const corrispondenti = () => (tabelle[nome] ?? []).filter((r) => filtri.every(([k, v]) => r[k] === v));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const q: any = {};
-      q.select = () => q;
+      let ritornaRighe = false;
+      q.select = () => { ritornaRighe = true; return q; };
       q.eq = (k: string, v: unknown) => { filtri.push([k, v]); return q; };
       q.insert = (d: Riga) => { tipo = "insert"; dati = d; return q; };
       q.update = (d: Riga) => { tipo = "update"; dati = d; return q; };
@@ -49,9 +50,13 @@ function bancaFinta() {
           return { data: [riga], error: null };
         }
         if (tipo === "update") {
-          for (const r of corrispondenti()) Object.assign(r, dati);
+          const righe = corrispondenti();
+          for (const r of righe) {
+            Object.assign(r, dati);
+            if (nome === "fv_progetti") r.updated_at = "2026-12-16T12:01:00Z";
+          }
           scritture.push({ tabella: nome, tipo, dati });
-          return { data: null, error: null };
+          return { data: ritornaRighe ? righe : null, error: null };
         }
         return { data: corrispondenti(), error: null };
       };
@@ -145,6 +150,16 @@ beforeEach(async () => { await carica(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("fv-calcolo-finanziario — prezzo, sconto e IVA", () => {
+  it("restituisce la versione aggiornata e rifiuta una seconda scheda con dati superati", async () => {
+    const versione_attesa = "2026-12-16T12:00:00Z";
+    prepara({ ...progetto(), updated_at: versione_attesa });
+    const prima = await calcola({ versione_attesa });
+    expect(prima.versione_progetto).toEqual({id:"p1",updated_at:"2026-12-16T12:01:00Z"});
+    const scritture = banca.scritture.length;
+    expect((await chiama({versione_attesa})).status).toBe(409);
+    expect(banca.scritture).toHaveLength(scritture);
+    expect((await chiama({versione_attesa:prima.versione_progetto.updated_at})).status).toBe(200);
+  });
   it("senza sconto: 4.380 € di imponibile, IVA 10% = 438, totale 4.818; margine 1.460 (33,3%)", async () => {
     prepara(progetto());
     const r = await calcola();

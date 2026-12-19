@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "incremental": false,
+    "noEmit": true
+  },
+  "include": [
+    "src/components/orders/AttivitaAffidamento.tsx",
+    "src/components/orders/DitteContrattiCommessa.tsx",
+    "src/components/orders/AffidaVociDialog.tsx",
+    "src/components/orders/AffidaContrattoDialog.tsx",
+    "src/components/orders/SubappaltoLavorazioni.tsx",
+    "src/lib/orders/ditteLavori.ts",
+    "src/lib/subappaltatori/affidaEContratto.ts",
+    "src/lib/subappaltatori/affidamentiCommessa.ts",
+    "src/lib/subappaltatori/richiesteDaLavorazioni.ts",
+    "src/test/logic/multiSubappaltatori.test.ts",
+    "src/test/ui/affidaVociDialog.test.tsx",
+    "src/test/ui/ditteAttivitaPercorso.test.tsx",
+    "src/test/ui/multiSubappaltatoriContratto.test.tsx",
+    "src/vite-env.d.ts",
+    "src/types/pdfmake.d.ts",
+    "src/lib/campo/lingua/dizionari.d.ts",
+    "src/test/setup.ts"
+  ]
+}

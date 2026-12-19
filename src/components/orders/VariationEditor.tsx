@@ -1,3 +1,5 @@
+import { costoExtra as costoDelleVoci } from "@/lib/orders/extraOperativo";
+import { PrevisioneExtra } from "./PrevisioneExtra";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/formatters";
-import { CONDIZIONI_STANDARD_VARIANTE, prepareVariation, variationDocumentParts, variationImpact, variationDecimal, variationDatePreview, VARIATION_KINDS, type VariationDraft, type VariationKind } from "@/lib/orders/variationDraft";
+import { CONDIZIONI_STANDARD_VARIANTE, prepareVariation, variationDocumentParts, variationImpact, variationDecimal, VARIATION_KINDS, type VariationDraft, type VariationKind } from "@/lib/orders/variationDraft";
 
 import type {VariationContext} from "@/lib/orders/variationDocumentContext";
 import { OfficeSelect } from "./OfficeSelect";
@@ -55,9 +57,18 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
   );
   const cost = draft.estimatedCost?.trim() ? variationDecimal(draft.estimatedCost) : null;
   const phaseEnd = (draft.phaseId ? phases.find(p => p.id === draft.phaseId) : phases.filter(p => p.name === draft.phase).length === 1 ? phases.find(p => p.name === draft.phase) : undefined)?.end_date;
-  const projectedEnd = variationDatePreview(phaseEnd,draft.days,draft.dayUnit);
+  const ultima = phases.map(p=>p.end_date??"").sort().at(-1)??"";
+  const baseFine = draft.destinazione==="fase" ? phaseEnd : ultima;
   const pdfSnapshot = prepared ? JSON.stringify([prepared.titolo,prepared.descrizione,prepared.motivazione,prepared.richiesto_da,prepared.impatto_economico,context]) : "";
-  const set = <K extends keyof VariationDraft>(key: K, value: VariationDraft[K]) => setDraft({...draft, [key]: value});
+  const set = <K extends keyof VariationDraft>(key: K, value: VariationDraft[K]) => {
+    const prossimo={...draft,[key]:value};
+    if ((key==="lines" || key==="pricing") && (!draft.estimatedCost.trim() ||
+        (costoVoci!==null && variationDecimal(draft.estimatedCost)===costoVoci))) {
+      const totale=prossimo.pricing==="voci"?costoDelleVoci(prossimo.lines):null;
+      prossimo.estimatedCost=totale===null?"":numeroItaliano(totale);
+    }
+    setDraft(prossimo);
+  };
   const input = (key: "title" | "description" | "amount" | "days" | "reason" | "requester" | "internalNotes") =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(key, e.target.value);
   return <div className="space-y-4">
@@ -133,7 +144,7 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
             const scrittoAMano = !!draft.estimatedCost?.trim()
               && (primaCosto === null || draft.estimatedCost.trim() !== numeroItaliano(primaCosto));
             setDraft({ ...draft, lines: righe,
-              ...(scrittoAMano || dopoCosto === null ? {} : { estimatedCost: numeroItaliano(dopoCosto) }) });
+              ...(scrittoAMano ? {} : { estimatedCost: dopoCosto===null?"":numeroItaliano(dopoCosto) }) });
             // La quantità è la prima cosa da cambiare su una voce a mq o a ml: il cursore va lì.
             const posizione = righe.length - 1;
             requestAnimationFrame(() => {
@@ -173,11 +184,7 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
           {draft.lines.length > 0 && <p className="text-sm tabular-nums" aria-label={t("Totale delle voci")}>{t("Totale voci:")} <strong>{formatCurrency(totaleVoci)}</strong></p>}
         </div>
         {rigaContratto}
-        {costoVoci !== null && totaleVoci > 0 && <p className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs text-emerald-900" aria-label={t("Margine del lavoro extra")}>
-          {t("Vendi {vendita} · ti costa {costo} · margine {margine}", { vendita: formatCurrency(totaleVoci), costo: formatCurrency(costoVoci), margine: formatCurrency(totaleVoci - costoVoci) })}
-          {totaleVoci > 0 ? ` · ${Math.round((1 - costoVoci / totaleVoci) * 100)}%` : ""}
-          {draft.lines.some(l => !l.cost) ? ` · ${t("le voci scritte a mano non hanno un costo")}` : ""}
-        </p>}
+        {draft.lines.length>0 && costoVoci===null && cost===null && <p className="text-xs text-amber-700">{t("Costi incompleti. Inserisci il costo totale previsto per stimare il margine.")}</p>}
       </div>}
       {draft.kind !== "riduzione" && <fieldset className="space-y-2 rounded-lg border border-orange-200 bg-orange-50/40 p-3" aria-label={t("Nelle Lavorazioni")}>
         <legend className="px-1 text-sm font-medium">{t("Nelle Lavorazioni, quando il cliente accetta")}</legend>
@@ -252,22 +259,11 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
       {impact.revisedNet !== null && <p className="flex justify-between gap-2 border-t pt-2">{t("Nuovo contratto netto, se approvata")} <strong>{formatCurrency(impact.revisedNet)}</strong></p>}
       <p className="text-xs text-muted-foreground">{t("Stima con l'IVA della commessa. Verifica l'aliquota dei lavori extra prima dell'invio; eventuali aliquote diverse vanno specificate nelle condizioni.")}</p>
     </div>}
-    {impact && cost !== null && <p className="rounded-lg border p-3 text-sm">{t("Solo per l'impresa · variazione margine prevista:")} <strong>{formatCurrency(impact.delta-cost)}</strong>. {persistentDraft ? t("Conservata nella bozza; esclusa dal PDF per il cliente.") : t("Non salvata e non inclusa nel PDF per il cliente.")}</p>}
-    {projectedEnd && Number(draft.days)>0 && <p className="rounded-lg border p-3 text-xs text-muted-foreground">{t("Ipotesi fine della fase: {da} → {a}.", { da: phaseEnd?.split("-").reverse().join("/") ?? "", a: projectedEnd.split("-").reverse().join("/") })} {draft.dayUnit === "lavorativi" ? `${t("Esclusi sabato e domenica; festività e chiusure aziendali non considerate.")} ` : ""}{t("Nessuna data viene modificata; dopo l'approvazione aggiorna il cronoprogramma.")}</p>}
+    {impact && cost !== null && <p className="rounded-lg border p-3 text-sm">{t("Solo per l'impresa · variazione margine prevista:")} <strong>{formatCurrency(impact.delta-cost)}{impact.delta>0 && cost>=0 ? " · "+((impact.delta-cost)*100/impact.delta).toLocaleString("it-IT",{maximumFractionDigits:1})+"%" : ""}</strong>. {persistentDraft ? t("Conservata nella bozza; esclusa dal PDF per il cliente.") : t("Non salvata e non inclusa nel PDF per il cliente.")}</p>}
+    {!review && orderId && context.companyId && baseFine && Number(draft.days)>0 &&
+      <PrevisioneExtra ordine={orderId} azienda={context.companyId} fine={baseFine} ultima={ultima} giorni={Number(draft.days)} feriali={draft.dayUnit==="lavorativi"}/>}
+    {!review && Number(draft.days)>0 && !baseFine && <p className="text-xs">{t("Imposta la fine prevista nel cronoprogramma per simulare i giorni aggiuntivi.")}</p>}
   </div>;
-}
-
-/** Somma dei costi unitari presi dal listino. `null` se nessuna voce ne ha uno. */
-function costoDelleVoci(lines: VariationDraft["lines"]): number | null {
-  let trovato = false, totale = 0;
-  for (const l of lines) {
-    if (!l.cost) continue;
-    const q = variationDecimal(l.quantity), c = variationDecimal(l.cost);
-    if (q === null || c === null) continue;
-    trovato = true;
-    totale += Math.round(q * c * 100) / 100;
-  }
-  return trovato ? Math.round(totale * 100) / 100 : null;
 }
 
 /** 1400 → «1400», 1400.5 → «1400,5»: la stessa forma che accetta `variationDecimal`. */

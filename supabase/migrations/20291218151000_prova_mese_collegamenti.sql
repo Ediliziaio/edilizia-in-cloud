@@ -1,0 +1,1 @@
+update public.subscription_plans set description='Un mese senza carta né rinnovo. Puoi importare fatture e file XML. Sono esclusi i collegamenti ai conti bancari e ai programmi di fatturazione esterni.' where slug='prova-mese';

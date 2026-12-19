@@ -18,7 +18,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "https://esm.sh/pdf-lib@1.17.1";
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
-import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "./addebitoCliente.ts";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario, pianoStampa } from "./addebitoCliente.ts";
 import { nativePdfSnapshot } from "./nativePdfSnapshot.ts";
 import { normalizzaAllineamentoLogo, normalizzaScalaLogo } from "./dimensioniLogo.ts";
 // Clausole e note fiscali sono le stesse della copia di cortesia: si leggono da lì
@@ -197,9 +197,10 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
   const righe: Array<Record<string, any>> = Array.isArray(doc.righe) ? doc.righe : [];
   const riepilogo: Array<Record<string, any>> = Array.isArray(doc.riepilogo_iva) ? doc.riepilogo_iva : [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
-  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
-  const addebito = eAddebitoSulCliente(doc.metodo_pagamento_codice) ? snap.coordinate_addebito : undefined;
   const scadenze: Array<Record<string, any>> = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
+  const piano = pianoStampa(doc.metodo_pagamento_codice, scadenze);
+  const beneficiario = (piano.usaBase || doc.origine === "importata") && mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
+  const addebito = piano.usaBase && doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice) ? snap.coordinate_addebito : undefined;
   const titolo = etichettaTipoDocumento(doc.tipo);
   const numero = pulito(doc.numero);
   const fiscale = TIPI_FISCALI.includes(String(doc.tipo));
@@ -240,9 +241,9 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
     ].filter(Boolean),
   };
 
-  const pagamento = doc.metodo_pagamento_codice
+  const pagamento = (doc.metodo_pagamento_codice || piano.diversi)
     ? {
-      metodo: nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome),
+      metodo: piano.diversi ? "Metodi per rata" : nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome),
       righe: [
         beneficiario && pulito(doc.iban_pagamento) && `IBAN del beneficiario ${ibanLeggibile(doc.iban_pagamento)}`,
         beneficiario && pulito(doc.intestatario_conto) && `Intestatario: ${pulito(doc.intestatario_conto)}`,
@@ -252,7 +253,7 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
         pulito(addebito?.iban) && pulito(addebito.bic) && `BIC di addebito: ${pulito(addebito.bic)}`,
       ].filter(Boolean) as string[],
       rate: scadenze.map((s) => ({
-        etichetta: `Rata ${pulito(s.numero_rata) || "—"}${s.pagato ? " · pagata" : ""}`,
+        etichetta: `Rata ${pulito(s.numero_rata) || "—"}${piano.dettaglio(s)}${s.pagato ? " · pagata" : ""}`,
         scadenza: dataBreve(s.data_scadenza),
         importo: euro(s.importo),
       })),

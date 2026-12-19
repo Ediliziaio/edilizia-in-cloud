@@ -80,12 +80,14 @@ export function SchedaCommessaDialog({
   orderId,
   onClose,
   contestoOrigine = "commessa",
+  origineDitta,
 }: {
   destinazione: DestinazioneScheda;
   companyId: string;
   orderId: string;
   onClose: () => void;
   contestoOrigine?: "commessa" | "impresa";
+  origineDitta?: string;
 }) {
   const t = useT();
   const [origine] = useState(() =>
@@ -203,7 +205,7 @@ export function SchedaCommessaDialog({
             if (origine?.isConnected) origine.focus({ preventScroll: true });
           }}
         >
-          <DialogHeader className="shrink-0 border-b px-4 py-2.5 pr-12">
+          <DialogHeader className="shrink-0 border-b bg-primary/5 px-4 py-3 pr-12">
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
@@ -218,7 +220,10 @@ export function SchedaCommessaDialog({
                     ? t("Torna all’impresa")
                     : t("Torna alla commessa")}
               </Button>
-              <DialogTitle>{titolo}</DialogTitle>
+              <div className="min-w-0 flex-1 basis-44">
+                <DialogTitle className="break-words text-lg">{titolo}</DialogTitle>
+                {origineDitta&&<p className="truncate text-xs text-muted-foreground" title={origineDitta}>{origineDitta}</p>}
+              </div>
             </div>
             {operazioneInCorso && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -234,7 +239,7 @@ export function SchedaCommessaDialog({
           </DialogHeader>
           <div
             ref={scorrimento}
-            className="min-h-0 flex-1 overflow-auto p-4 sm:p-5"
+            className="min-h-0 flex-1 overflow-auto overscroll-contain bg-muted/20 p-3 sm:p-5"
             onClickCapture={(e) => intercettaScheda(e, apri)}
           >
             <ContestoSchedaCommessa.Provider value={contesto}>

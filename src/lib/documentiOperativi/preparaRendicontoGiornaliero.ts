@@ -10,7 +10,13 @@ export const descrizioneRiga = (r: Pick<RigaRendiconto, "descrizione" | "maggior
 /**
  * Un rendiconto di soli trasporti usa il modello PDF dei trasporti (28/11/2026): data, carico →
  * scarico, km, quantità e tariffa, mezzo, DDT, importo. Un giorno misto (manodopera e un viaggio)
- * resta sul modello dell'economia: lì il viaggio si legge nella nota della riga.
+ * usa il modello «Rendiconto giornaliero».
+ *
+ * Il giorno di soli viaggi resta sul modello «Rapporti trasporti» anche dopo il lotto 2
+ * (08/12/2026) e NON passa a «Rendiconto giornaliero»: la tabella che stampa è quella dei
+ * trasporti (carico, scarico, km, mezzo, DDT), non quella dell'economia, e chi personalizza i
+ * rapporti trasporti si aspetta che valga per tutti i rapporti di viaggi, rendiconti compresi.
+ * Un rendiconto di soli viaggi, del resto, è un rapporto trasporti di un giorno solo.
  */
 export const soloTrasporti = (righe: Array<Pick<RigaRendiconto, "categoria" | "viaggio">>) =>
   righe.length > 0 && righe.every((r) => r.categoria === "trasporto") && righe.some((r) => !!r.viaggio);
@@ -56,6 +62,7 @@ export function documentoDaRendiconto(
       prezzo: r.prezzo_unitario,
       importo: importoRiga(r),
       gruppo: c.titolo,
+      categoriaRendiconto: r.categoria,
       data: testata.data,
       // Il viaggio è il contenuto della riga di trasporto: senza, al committente resta «Trasporto».
       nota: [viaggioInParole(r.viaggio), r.note].filter(Boolean).join(" · ") || null,
@@ -79,6 +86,9 @@ export function documentoDaRendiconto(
   }
   return {
     tipo: "economia",
+    // Il documento resta un'economia (titolo, tabella, totali), ma l'azienda lo personalizza
+    // sotto «Rendiconto giornaliero»: prima doveva indovinare «Lavori in economia» (M3).
+    modelloPdf: "rendiconto_giorno",
     rendicontoGiornaliero: true,
     numero: String(testata.numero),
     data: testata.data,
@@ -99,12 +109,13 @@ export function documentoDaRendiconto(
  *   prezzi la comprendono già;
  * - niente di tutto questo → come prima: importi IVA esclusa.
  */
-export async function ivaDellaCommessa(orderId: string): Promise<Pick<DocumentoOperativo, "inversioneContabile" | "ivaRendiconto">> {
+export async function ivaDellaCommessa(orderId: string, rigorosa = false): Promise<Pick<DocumentoOperativo, "inversioneContabile" | "ivaRendiconto">> {
   try {
     const iva = await leggiIvaRendiconto(orderId);
     if (iva.inversione) return { inversioneContabile: true };
     return iva.iva_pct != null ? { ivaRendiconto: { pct: Number(iva.iva_pct), compresa: !!iva.iva_compresa } } : {};
-  } catch {
+  } catch (error) {
+    if (rigorosa) throw error;
     return {}; // Il PDF esce lo stesso: senza la scelta si stampa il totale IVA esclusa di sempre.
   }
 }

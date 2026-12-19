@@ -1,3 +1,4 @@
+import type { PianoMezzo } from "@/lib/mezzi/pianoCantiere";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/hooks/useMezziPianoEconomia", () => ({
   usePersonePianoMezzi: () => ({
@@ -56,6 +57,7 @@ import {
 } from "@testing-library/react";
 const state = vi.hoisted(() => ({
   costi: true,
+  unita: "pz",
   edit: true,
   priceError: false,
   rows: [] as unknown[],
@@ -86,7 +88,9 @@ vi.mock("@/hooks/useMezzi", () => ({
         tipo: "attrezzatura",
         possesso: "proprieta",
         stato: "in_servizio",
-        gestione: "singola",
+        gestione: state.unita === "mq" ? "quantita" : "singola",
+        quantita_totale: 100,
+        unita_misura: state.unita,
       },
     ],
     isLoading: false,
@@ -104,6 +108,7 @@ vi.mock("react-router-dom", () => ({
 }));
 vi.mock("@/hooks/usePianoMezziCantiere", () => ({
   usePianoMezziCantiere: () => ({
+    utentePiano: "test",
     piani: {
       data: state.rows,
       isError: false,
@@ -123,7 +128,7 @@ vi.mock("@/hooks/usePianoMezziCantiere", () => ({
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     data:
-      queryKey[0] === "mezzi-piani-fasi"
+      queryKey[2] === "quantita" ? { giorno: "2026-11-04", quantita: 75 } : queryKey[2] === "conflitti" ? 2 : queryKey[0] === "mezzi-piani-fasi"
         ? [
             {
               id: "fase-a",
@@ -144,10 +149,11 @@ vi.mock("@/components/mezzi/MezziCommessaCard", () => ({
 vi.mock("@/components/mezzi/MezzoFormDialog", () => ({
   MezzoFormDialog: () : null => null,
 }));
-import { PianoMezziCantiere } from "@/components/mezzi/PianoMezziCantiere";
+import { MezziFaseCantiere, PianoMezziCantiere } from "@/components/mezzi/PianoMezziCantiere";
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 beforeEach(() => {
   state.montati = [];
+  state.unita = "pz";
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-02T12:00:00+01:00"));
   state.costi = true;
@@ -160,7 +166,17 @@ beforeEach(() => {
   state.chiudi.mockClear();
 });
 describe("UX pianificazione mezzi", () => {
-  it("dalla fase precompila la lavorazione e riusa le sue date su richiesta", () => {
+  it("segnala prenotazioni esterne solo con mezzo e periodo validi senza esporre altri cantieri", () => {
+    render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi mezzo" }));
+    expect(screen.queryByText(/previsto in altri cantieri/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Mezzo o attrezzatura"), { target: { value: "betoniera" } });
+    expect(screen.getByText(/previsto in altri cantieri/).textContent).toContain("(2)");
+    fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-11-07" } });
+    expect(screen.queryByText(/previsto in altri cantieri/)).toBeNull();
+  });
+
+  it("dalla fase precompila le date e consente di ripristinarle", () => {
     render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi mezzo" }));
     expect(
@@ -170,6 +186,9 @@ describe("UX pianificazione mezzi", () => {
       (screen.getByRole("checkbox", { name: "Getti" }) as HTMLInputElement)
         .checked,
     ).toBe(true);
+    expect((screen.getByLabelText("Dal") as HTMLInputElement).value).toBe("2026-11-02");
+    fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-11-07" } });
+    expect(screen.getByText(/La fine precede/)).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", {
         name: "Usa le date delle fasi selezionate",
@@ -267,6 +286,51 @@ describe("UX pianificazione mezzi", () => {
     expect(state.assegna).not.toHaveBeenCalledWith({ mezzoId: "betoniera", orderId: null });
     expect(state.mutate).not.toHaveBeenCalled();
   });
+  it("avvisa se i metri quadri già prenotati superano la dotazione insieme alla nuova richiesta", () => {
+    state.unita = "mq";
+    render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi mezzo" }));
+    fireEvent.change(screen.getByLabelText("Mezzo o attrezzatura"), { target: { value: "betoniera" } });
+    const quantita = screen.getByLabelText("Quantità (m²)");
+    fireEvent.change(quantita, { target: { value: "40" } });
+    expect(screen.getByText(/mancano 15 m²/)).toBeVisible();
+    fireEvent.change(quantita, { target: { value: "25" } });
+    expect(screen.queryByText(/mancano 15 m²/)).toBeNull();
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+
+  it("imposta una settimana di noleggio contando il giorno di consegna", () => {
+    render(<PianoMezziCantiere orderId="o" />);
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi noleggio" }));
+    fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-12-29" } });
+    fireEvent.click(screen.getByRole("button",{name:"7 giorni"}));
+    expect(screen.getByLabelText("Al (compreso)")).toHaveValue("2027-01-04");
+  });
+  it("converte in forfait solo su richiesta e conserva il periodo di disponibilità", () => {
+    render(<PianoMezziCantiere orderId="o" lavorativo={g=>!["2026-11-07","2026-11-08"].includes(g)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi noleggio" }));
+    fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-11-06" } });
+    fireEvent.change(screen.getByLabelText("Al (compreso)"), { target: { value: "2026-11-09" } });
+    fireEvent.change(screen.getByLabelText("Tariffa"), { target: { value: "giorno" } });
+    fireEvent.change(screen.getByLabelText("Importo €"), { target: { value: "50" } });
+    expect(screen.getByText(/Totale previsto.*200,00/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:/Usa totale fisso/}));
+    expect(screen.getByText(/Totale previsto.*100,00/)).toBeVisible();
+    expect(screen.getByLabelText("Al (compreso)")).toHaveValue("2026-11-09");
+  });
+
+  it("il costo giornaliero parte dalla data effettiva di arrivo", () => {
+    render(<PianoMezziCantiere orderId="o" />);
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi noleggio" }));
+    fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-11-04" } });
+    fireEvent.change(screen.getByLabelText("Al (compreso)"), { target: { value: "2026-11-05" } });
+    fireEvent.change(screen.getByLabelText("Tariffa"), { target: { value: "giorno" } });
+    fireEvent.change(screen.getByLabelText("Importo €"), { target: { value: "30" } });
+    expect(screen.getByText(/Totale previsto.*60,00/)).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox", { name: /arrivato oggi/ }));
+    expect(screen.getByText(/Totale previsto.*120,00/)).toBeVisible();
+  });
+
   it("registra un noleggio a metri quadri senza computo e senza un prezzo confermato", async () => {
     render(<PianoMezziCantiere orderId="o" />);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi noleggio" }));
@@ -281,6 +345,72 @@ describe("UX pianificazione mezzi", () => {
       quantita: 300, dal: "2026-11-20", fornitore_noleggio: "Noli Demo", costo: null,
     })));
   });
+  it("esclude i rientri dal contatore della fase anche se la fine prevista è futura", () => {
+    const piano = { id: "p", mezzo_id: "betoniera", fase_ids: ["fase-a"], dal: "2026-10-25", al: "2026-11-08", annullato: false };
+    state.rows = [piano, { ...piano, id: "r", rientrato_il: "2026-11-01" }, { ...piano, id: "x", annullato: true }];
+    render(<MezziFaseCantiere orderId="o" faseId="fase-a" />);
+    expect(screen.getByRole("button", { name: "Mezzi e attrezzature · 1" })).toBeVisible();
+  });
+
+  it("separa la fase dai mezzi comuni ed esclude le altre fasi", () => {
+    state.rows = ["fase-a","fase-b",""].map((id,i)=>({
+      id:"p"+i, mezzo_id:"betoniera",fase_ids:id?[id]:[],dal:"2026-11-01",al: null as null,quantita:1,annullato:false,
+    }));
+    render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
+    expect(screen.getByRole("button",{name:"Tutti i mezzi · 2"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Assegnati alla fase · 1"}));
+    expect(screen.queryByText("Tutto il cantiere")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Comuni al cantiere · 1"}));
+    expect(screen.getByText("Tutto il cantiere")).toBeVisible();
+  });
+  it("non attribuisce alla fase una presenza compatibile con più prenotazioni della commessa", () => {
+    state.rows = ["fase-a", "fase-b"].map<Partial<PianoMezzo>>(id => ({
+      id, fase_ids: [id], mezzo_id: "betoniera", dal: "2026-11-01", al: null, quantita: 1, annullato: false,
+    }));
+    state.presenti = [{ mezzo_id: "betoniera", adesso: true, periodi: [{ dal: "2026-11-02", al: null }] }];
+    render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
+    expect(screen.queryByRole("button", { name: "È rientrato" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "È arrivato" })).toBeNull();
+    expect(screen.getByText(/Presenza da verificare/)).toBeVisible();
+  });
+
+  it("conserva i decimali del montaggio e accetta punto o virgola senza moltiplicare il rientro", async () => {
+    state.unita = "mq";
+    state.montati = [{ id: "all", mezzo_id: "betoniera", adesso: true, dal: "2026-11-01", quantita: 12.5 }];
+    render(<PianoMezziCantiere orderId="o" />);
+    fireEvent.click(screen.getByRole("button", { name: "Registra rientro" }));
+    const input = screen.getByLabelText(/^Quantità che rientra/);
+    const conferma = screen.getByRole("button", { name: "Conferma rientro" });
+    expect(conferma).toBeEnabled();
+    for (const value of ["", "0", "-1", "12,51", "1.000", "1a2", "1,2.3"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(conferma).toBeDisabled();
+    }
+    for (const value of ["1,25", "1.25"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByText(/Restano in cantiere 11,25/)).toBeVisible();
+    }
+    fireEvent.click(conferma);
+    await waitFor(() => expect(state.chiudi).toHaveBeenCalledWith(expect.objectContaining({ quantita: 1.25, quantitaPresente: 12.5 })));
+  });
+
+  it("blocca il rientro se la quantità cambia mentre la finestra è aperta", () => {
+    const presenza = { id: "all", mezzo_id: "betoniera", adesso: true, dal: "2026-11-01", quantita: 20 };
+    state.montati = [presenza];
+    const vista = render(<PianoMezziCantiere orderId="o" />);
+    fireEvent.click(screen.getByRole("button", { name: "Registra rientro" }));
+    fireEvent.change(screen.getByLabelText(/^Quantità che rientra/), { target: { value: "1.5" } });
+    const conferma = screen.getByRole("button", { name: "Conferma rientro" });
+    expect(conferma).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/^Quantità che rientra/), { target: { value: "5" } });
+    expect(conferma).toBeEnabled();
+    state.montati = [{ ...presenza, quantita: 12 }];
+    vista.rerender(<PianoMezziCantiere orderId="o" />);
+    expect(conferma).toBeDisabled();
+    expect(screen.getByText(/Presenza aggiornata/)).toBeVisible();
+    expect(state.chiudi).not.toHaveBeenCalled();
+  });
+
   it("mantiene sul cantiere il noleggio scaduto e invia solo la quantità rientrata", async () => {
     state.rows = [{ id: "p", mezzo_id: "betoniera", fase_ids: [], dal: "2020-01-01", al: "2020-01-02", quantita: 100, annullato: false }];
     state.montati = [{ id: "all", piano_id: "p", mezzo_id: "betoniera", adesso: true, dal: "2020-01-02", quantita: 100 }];

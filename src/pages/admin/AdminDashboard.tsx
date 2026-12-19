@@ -1,6 +1,7 @@
+import { Collections, SystemPanel, RevenueHistory } from "@/components/admin/dashboard/DashboardInsights";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
+import { Link, useSearchParams } from "react-router-dom";
+import { format, isValid } from "date-fns";
 import { it } from "date-fns/locale";
 import { ArrowRight, Mail, MessageCircle, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,72 +10,35 @@ import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+
+import { AdminReadPanel } from "@/components/admin/AdminReadPanel";
+import { adminMoneySchema, adminCompaniesSchema, adminOutreachSchema, type AdminMoney as Soldi, type AdminOutreach as Outreach } from "@/lib/admin/dashboardPayloads";
+import type { z } from "zod";
 import { BriefingOperativo } from "@/components/admin/dashboard/BriefingOperativo";
+import { ProductUsage } from "@/components/admin/dashboard/ProductUsage";
 import { DashboardHeader } from "@/components/admin/dashboard/DashboardHeader";
 import { DashboardSkeleton } from "@/components/admin/dashboard/DashboardSkeleton";
 
-interface Soldi {
-  mrr_incassato: number;
-  aziende_paganti: number;
-  a_listino_non_fatturato: number;
-  aziende_comped: number;
-  insoluti_n: number;
-  insoluti_totale: number;
-  tool_a_costo_mese: number;
-  calcolato_il: string;
-}
-
-interface Azienda {
-  id: string;
-  nome: string;
-  stato: string;
-  piano: string | null;
-  stripe: string | null;
-  creata_il: string;
-  ultimo_accesso: string | null;
-  utenti_totali: number;
-  utenti_attivi_7g: number;
-  ordini_30g: number;
-  preventivi_30g: number;
-  salute: number | null;
-  insoluto: boolean;
-  mrr_listino: number;
-  mrr_incassato: number;
-}
-
-interface Outreach {
-  whatsapp: {
-    campagne_in_corso: number; in_coda: number; inviati_oggi: number; risposte_oggi: number;
-    risposte_totali: number; numeri_connessi: number; numeri_totali: number;
-  };
-  email: {
-    sequenze_attive: number; in_coda: number; inviati_oggi: number; inviati_7g: number;
-    risposte_7g: number; caselle_attive: number; caselle_in_errore: number; caselle_totali: number;
-  };
-  calcolato_il: string;
-}
-
 const CHIAVI = {
+  history: ["admin-home-history"],
+  payments: ["admin-home-paid"],
+  system: ["admin-home-health"],
+  economics: ["admin-company-economics"],
+  activation: ["admin-home-start"],
   soldi: ["admin-home-soldi"],
   aziende: ["admin-home-aziende"],
   outreach: ["admin-home-outreach"],
   briefing: ["admin-briefing-operativo"],
 };
 
-async function rpc<T>(nome: string): Promise<T> {
-  const { data, error } = await supabase.rpc(nome as never);
+async function rpc<T>(nome: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
+  const { data, error } = await supabase.rpc(nome as never).abortSignal(signal);
   if (error) throw error;
-  return data as unknown as T;
+  return schema.parse(data);
 }
 
-const GIORNO_MS = 24 * 60 * 60 * 1000;
+
 
 /**
  * Home della piattaforma. Risponde a quattro domande, nell'ordine in cui il
@@ -86,14 +50,18 @@ export default function AdminDashboard() {
   const { permissions, isLoading: permissionsLoading } = useSuperAdminPermissions();
   const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
+  const sections = ["Panoramica","Aziende","Economia","Utilizzo","Sistema"];
+  const view = sections.find(item=>item===params.get("vista")) ?? sections[0];
+  const home = view === "Panoramica";
   const enabled = !!user?.id && !authLoading && !permissionsLoading && permissions.can_view_platform_stats;
 
-  const soldi = useQuery({ queryKey: [...CHIAVI.soldi, user?.id], enabled, retry: retryAuthorizedRead, queryFn: () => rpc<Soldi>("admin_home_soldi"), staleTime: 5 * 60_000 });
-  const aziende = useQuery({ queryKey: [...CHIAVI.aziende, user?.id], enabled, retry: retryAuthorizedRead, queryFn: () => rpc<Azienda[]>("admin_home_aziende"), staleTime: 5 * 60_000 });
-  const outreach = useQuery({ queryKey: [...CHIAVI.outreach, user?.id], enabled, retry: retryAuthorizedRead, queryFn: () => rpc<Outreach>("admin_home_outreach"), staleTime: 2 * 60_000 });
+  const soldi = useQuery({ queryKey: [...CHIAVI.soldi, user?.id], enabled, retry: retryAuthorizedRead, queryFn: ({ signal }) => rpc("admin_home_soldi", adminMoneySchema, signal), staleTime: 5 * 60_000 });
+  const aziende = useQuery({ queryKey: [...CHIAVI.aziende, user?.id], enabled, retry: retryAuthorizedRead, queryFn: ({ signal }) => rpc("admin_home_aziende", adminCompaniesSchema, signal), staleTime: 5 * 60_000 });
+  const outreach = useQuery({ queryKey: [...CHIAVI.outreach, user?.id], enabled, retry: retryAuthorizedRead, queryFn: ({ signal }) => rpc("admin_home_outreach", adminOutreachSchema, signal), staleTime: 2 * 60_000 });
 
   if (authLoading || permissionsLoading) return <DashboardSkeleton />;
-  if (!permissions.can_view_platform_stats) return <AccessDenied />;
+  if (!user?.id || !permissions.can_view_platform_stats) return <AccessDenied />;
 
   const isRefreshing = soldi.isFetching || aziende.isFetching || outreach.isFetching;
   const aggiorna = () => Object.values(CHIAVI).forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
@@ -101,30 +69,57 @@ export default function AdminDashboard() {
   if (soldi.isLoading && aziende.isLoading && outreach.isLoading) return <DashboardSkeleton />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 pb-6">
       <DashboardHeader
-        title="Piattaforma"
-        subtitle="Cosa fare oggi, soldi, chi usa il prodotto, outreach"
-        lastUpdatedAt={soldi.data ? `Aggiornato alle ${format(new Date(soldi.data.calcolato_il), "HH:mm", { locale: it })}` : null}
+        title={view}
+        subtitle={({Aziende:"Stati, piani e prime attività",Economia:"Abbonamenti, incassi e costi dei servizi",Utilizzo:"Accessi e documenti creati dalle aziende",Sistema:"Disponibilità, errori e campagne"} as Record<string,string>)[view] ?? "Priorità, ricavi e utilizzo delle aziende"}
+        lastUpdatedAt={(home || view==="Economia") && soldi.data?.calcolato_il && isValid(new Date(soldi.data.calcolato_il)) ? `Dati economici alle ${format(new Date(soldi.data.calcolato_il), "HH:mm", { locale: it })}` : null}
         isRefreshing={isRefreshing}
         onRefresh={aggiorna}
       >
         {/* Nell'hero navy i link ereditano il bianco: il bottone chiaro vuole il suo colore. */}
-        <Button asChild variant="outline" size="sm" className="gap-2 text-foreground hover:text-foreground">
+        {permissions.super_admin && <Button asChild variant="outline" size="sm" className="gap-2 text-foreground hover:text-foreground">
           <Link to="/admin/aziende/nuova">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Nuova azienda</span>
           </Link>
-        </Button>
+        </Button>}
       </DashboardHeader>
 
-      <BriefingOperativo />
 
-      {soldi.data ? <SoldiInUnaRiga s={soldi.data} /> : <Skeleton className="h-24 w-full" />}
 
-      {aziende.data ? <AziendeTabella righe={aziende.data} /> : <Skeleton className="h-64 w-full" />}
+      <nav aria-label="Sezioni dashboard" className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1">
+        {sections.map(item=><Link key={item} to={item===sections[0]?"/admin":"/admin?vista="+item} aria-current={view===item?"page":undefined} className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted aria-[current=page]:bg-slate-900 aria-[current=page]:text-white">{item}</Link>)}
+      </nav>
+      {(home || view==="Economia") && <>
+      <AdminReadPanel title="Riepilogo economico" error={soldi.error} fetching={soldi.isFetching} onRetry={() => void soldi.refetch()}>
+        {soldi.data && <SoldiInUnaRiga s={soldi.data} />}
 
-      {outreach.data ? <OutreachInCorso o={outreach.data} /> : <Skeleton className="h-40 w-full" />}
+      </AdminReadPanel>
+
+      {permissions.billing_read && <RevenueHistory userId={user.id} />}
+      {view==="Economia" && permissions.billing_read && <Collections userId={user.id}/>}
+      </>}
+      {view==="Sistema" && <SystemPanel userId={user.id}/>}
+      {(home || view==="Sistema") && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <BriefingOperativo rows={aziende.error ? undefined : aziende.data} measuredAt={aziende.dataUpdatedAt} />
+        <aside className="rounded-xl border bg-card p-4 shadow-sm">
+          <h2 className="text-sm font-semibold">Accessi rapidi</h2>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+            {([["Servizi e anomalie","/admin/salute"],["Sincronizzazioni","/admin/sync-logs"],...(home ? [["Andamento ricavi","/admin/cohort"]] : [["Processi pianificati","/admin/salute?tab=job"]]),...(permissions.super_admin ? [["Consumi per azienda","/admin/consumi"]] : [])]).map(([label,to]) =>
+              <Link key={to} to={to} className="flex min-h-16 items-center justify-between gap-2 rounded-lg bg-muted/50 p-3 font-medium hover:bg-primary/10 hover:text-primary">{label}<ArrowRight className="size-4 text-muted-foreground" /></Link>)}
+          </div>
+
+        </aside>
+      </div>}
+      {view!=="Sistema" &&
+      <AdminReadPanel title="Attività aziende" error={aziende.error} fetching={aziende.isFetching} onRetry={() => void aziende.refetch()} skeletonClass="h-64">
+        {aziende.data && <ProductUsage key={view} rows={aziende.data} measuredAt={aziende.dataUpdatedAt} canCreate={permissions.super_admin} mode={view} />}
+      </AdminReadPanel>}
+
+      {(home || view==="Sistema") && <AdminReadPanel title="Outreach" error={outreach.error} fetching={outreach.isFetching} onRetry={() => void outreach.refetch()} skeletonClass="h-40">
+        {outreach.data && <OutreachInCorso o={outreach.data} />}
+      </AdminReadPanel>}
     </div>
   );
 }
@@ -146,13 +141,13 @@ function Tessera({
   const contenuto = (
     <>
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{etichetta}</p>
-      <p className={`text-2xl font-semibold tabular-nums leading-tight ${colori}`}>{valore}</p>
+      <p className={`text-lg lg:text-2xl font-semibold tracking-tight tabular-nums leading-tight ${colori}`}>{valore}</p>
       {dettaglio && <p className="text-xs text-muted-foreground mt-0.5">{dettaglio}</p>}
     </>
   );
   if (to) {
     return (
-      <Link to={to} className="block rounded-lg border bg-card p-3 transition-colors hover:bg-muted/50">
+      <Link to={to} className="block rounded-xl border bg-card p-3 shadow-sm transition-colors hover:border-primary/50 hover:bg-muted/40">
         {contenuto}
       </Link>
     );
@@ -167,18 +162,18 @@ function plurale(n: number, uno: string, tanti: string) {
 function SoldiInUnaRiga({ s }: { s: Soldi }) {
   return (
     <section className="space-y-2">
-      <Intestazione titolo="Soldi" link={{ to: "/admin/fatturato", testo: "Fatturato" }} />
+      <Intestazione titolo="Abbonamenti e costi" link={{ to: "/admin/fatturato", testo: "Fatturato" }} />
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
         <Tessera
-          etichetta="Incassato al mese"
+          etichetta="Ricavi ricorrenti mensili"
           valore={formatCurrency(s.mrr_incassato)}
           dettaglio={plurale(s.aziende_paganti, "azienda pagante", "aziende paganti")}
           to="/admin/fatturato"
         />
         <Tessera
-          etichetta="Regalato a listino"
+          etichetta="Listino non fatturato"
           valore={formatCurrency(s.a_listino_non_fatturato)}
-          dettaglio={`${plurale(s.aziende_comped, "azienda", "aziende")} con piano concesso, al mese`}
+          dettaglio={`${plurale(s.aziende_comped, "azienda", "aziende")} attive o gratuite · al mese`}
           to="/admin/aziende?revenue=complimentary"
         />
         <Tessera
@@ -191,12 +186,24 @@ function SoldiInUnaRiga({ s }: { s: Soldi }) {
           to="/admin/insoluti"
         />
         <Tessera
-          etichetta="Tool a costo, questo mese"
+          etichetta="Costi servizi · mese"
           valore={formatCurrency(s.tool_a_costo_mese)}
           dettaglio="Render, AI, email e WhatsApp dal 1° del mese"
           to="/admin/fatturato?vista=servizi-extra"
         />
       </div>
+      <details className="group rounded-lg border bg-card text-xs">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-2 focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+          <span className="font-medium">Proiezione annua dei canoni Stripe</span>
+          <strong className="text-sm tabular-nums">{formatCurrency(s.mrr_incassato * 12)}</strong>
+          <span className="ml-auto text-primary group-open:hidden">Come si calcola ▾</span>
+          <span className="ml-auto hidden text-primary group-open:inline">Chiudi dettagli ▴</span>
+        </summary>
+        <div className="grid gap-3 border-t bg-muted/30 px-4 py-3 leading-5 text-muted-foreground sm:grid-cols-2">
+          <p><strong className="block text-foreground">{formatCurrency(s.mrr_incassato)} al mese × 12 mesi</strong>La stima assume che i piani Stripe attivi a pagamento restino invariati. Gli incassi effettivi possono variare.</p>
+          <p><strong className="block text-foreground">Costi dei servizi esclusi dalla proiezione</strong>Il riquadro dei costi mostra solo i consumi dal primo giorno del mese a oggi.</p>
+        </div>
+      </details>
     </section>
   );
 }
@@ -217,182 +224,54 @@ function Intestazione({ titolo, sottotitolo, link }: { titolo: string; sottotito
   );
 }
 
-function giorniDa(iso: string | null): number | null {
-  if (!iso) return null;
-  return Math.floor((Date.now() - new Date(iso).getTime()) / GIORNO_MS);
-}
-
-function AziendeTabella({ righe }: { righe: Azienda[] }) {
-  const entrateSettimana = righe.filter((a) => (giorniDa(a.ultimo_accesso) ?? 99) < 7).length;
-  return (
-    <section className="space-y-2">
-      <Intestazione
-        titolo="Chi usa il prodotto"
-        sottotitolo={`${plurale(righe.length, "azienda", "aziende")} · ${entrateSettimana} entrate negli ultimi 7 giorni`}
-        link={{ to: "/admin/aziende", testo: "Tutte le aziende" }}
-      />
-      {righe.length === 0 && (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Nessuna azienda cliente ancora.{" "}
-            <Link to="/admin/aziende/nuova" className="font-medium text-primary underline underline-offset-2">Crea la prima</Link>
-          </CardContent>
-        </Card>
-      )}
-      {/* Da telefono: una riga densa per azienda invece della tabella da 760px. */}
-      {righe.length > 0 && (
-        <Card className="md:hidden">
-          <ul className="divide-y">
-            {righe.map((a) => {
-              const giorni = giorniDa(a.ultimo_accesso);
-              return (
-                <li key={a.id} className="flex items-center gap-2 px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <Link to={`/admin/aziende/${a.id}`} className="block truncate text-sm font-medium">{a.nome}</Link>
-                    <p className={`truncate text-xs ${giorni === null || giorni > 30 ? "text-destructive" : "text-muted-foreground"}`}>
-                      {a.ultimo_accesso ? formatDistanceToNow(new Date(a.ultimo_accesso), { addSuffix: true, locale: it }) : "mai entrata"}
-                      {` · ${a.utenti_attivi_7g}/${a.utenti_totali} utenti`}
-                    </p>
-                  </div>
-                  {a.insoluto ? <Badge variant="destructive" className="text-[10px]">insoluto</Badge> : <StatoBadge stato={a.stato} />}
-                  <Salute score={a.salute} />
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
-      <Card className={righe.length === 0 ? "hidden" : "hidden md:block"}>
-        <CardContent className="p-0 overflow-x-auto">
-          <Table className="min-w-[760px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Azienda</TableHead>
-                <TableHead>Stato</TableHead>
-                <TableHead>Ultimo accesso</TableHead>
-                <TableHead className="text-right">Utenti attivi 7gg</TableHead>
-                <TableHead className="text-right">Ordini 30gg</TableHead>
-                <TableHead className="text-right">Preventivi 30gg</TableHead>
-                <TableHead className="text-right">Salute</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {righe.map((a) => {
-                const giorni = giorniDa(a.ultimo_accesso);
-                const accessoTono = giorni === null || giorni > 30
-                  ? "text-destructive"
-                  : giorni > 14 ? "text-amber-600 dark:text-amber-400" : "";
-                return (
-                  <TableRow key={a.id}>
-                    <TableCell>
-                      <Link to={`/admin/aziende/${a.id}`} className="font-medium hover:underline">{a.nome}</Link>
-                      <p className="text-xs text-muted-foreground">{a.piano ?? "senza piano"}</p>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        <StatoBadge stato={a.stato} />
-                        {a.mrr_incassato > 0 && (
-                          <Badge className="text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">paga</Badge>
-                        )}
-                        {a.insoluto && <Badge variant="destructive" className="text-[10px]">insoluto</Badge>}
-                      </div>
-                    </TableCell>
-                    <TableCell className={`text-xs whitespace-nowrap ${accessoTono}`}>
-                      {a.ultimo_accesso
-                        ? formatDistanceToNow(new Date(a.ultimo_accesso), { addSuffix: true, locale: it })
-                        : "mai entrata"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-xs">
-                      {a.utenti_attivi_7g}
-                      <span className="text-muted-foreground"> / {a.utenti_totali}</span>
-                    </TableCell>
-                    <Numero valore={a.ordini_30g} />
-                    <Numero valore={a.preventivi_30g} />
-                    <TableCell className="text-right">
-                      <Salute score={a.salute} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-function Numero({ valore }: { valore: number }) {
-  return (
-    <TableCell className={`text-right tabular-nums text-xs ${valore === 0 ? "text-muted-foreground" : ""}`}>
-      {valore}
-    </TableCell>
-  );
-}
-
-function StatoBadge({ stato }: { stato: string }) {
-  if (stato === "active") return <Badge variant="outline" className="text-[10px]">attiva</Badge>;
-  if (stato === "free") return <Badge variant="outline" className="text-[10px]">gratuita</Badge>;
-  if (stato === "trial") return <Badge variant="secondary" className="text-[10px]">trial</Badge>;
-  return <Badge variant="destructive" className="text-[10px]">{stato === "expired" ? "scaduta" : stato}</Badge>;
-}
-
-function Salute({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-xs text-muted-foreground">—</span>;
-  const tono = score >= 70
-    ? "text-emerald-600 dark:text-emerald-400"
-    : score >= 40 ? "text-amber-600 dark:text-amber-400" : "text-destructive";
-  return <span className={`text-xs font-medium tabular-nums ${tono}`}>{score}</span>;
-}
-
 function OutreachInCorso({ o }: { o: Outreach }) {
   const wa = o.whatsapp;
   const em = o.email;
+  const number = new Intl.NumberFormat("it-IT", { useGrouping: "always" });
+  const offline = Math.max(0, wa.numeri_totali - wa.numeri_connessi);
+  const channels = [
+    {
+      name: "WhatsApp", icon: MessageCircle, color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+      href: "/admin/marketing/whatsapp-locale/campagne",
+      activity: plurale(wa.campagne_in_corso, "campagna in corso", "campagne in corso"),
+      sent: wa.inviati_oggi, queue: wa.in_coda,
+      replies: number.format(wa.risposte_oggi)+" oggi", detail: number.format(wa.risposte_totali)+" totali",
+      connected: wa.numeri_connessi, total: wa.numeri_totali, unit: "numeri collegati",
+      warning: offline ? plurale(offline,"scollegato","scollegati") : "",
+    },
+    {
+      name: "Email", icon: Mail, color: "bg-blue-500/10 text-blue-700 dark:text-blue-300",
+      href: "/admin/marketing/email",
+      activity: plurale(em.sequenze_attive, "sequenza attiva", "sequenze attive"),
+      sent: em.inviati_oggi, queue: em.in_coda,
+      replies: number.format(em.risposte_7g)+" in 7 giorni", detail: number.format(em.inviati_7g)+" inviate in 7 giorni",
+      connected: em.caselle_attive, total: em.caselle_totali, unit: "caselle attive",
+      warning: em.caselle_in_errore ? em.caselle_in_errore+" in errore" : "",
+    },
+  ];
   return (
-    <section className="space-y-2">
-      <Intestazione titolo="Outreach a freddo" sottotitolo="quello che le campagne stanno facendo oggi" />
-      <div className="grid gap-3 md:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center justify-between">
-              <span className="flex items-center gap-2"><MessageCircle className="h-4 w-4 text-emerald-600" /> WhatsApp</span>
-              <Link to="/admin/marketing/whatsapp-locale/campagne" className="text-xs font-normal text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-                {plurale(wa.campagne_in_corso, "campagna in corso", "campagne in corso")} <ArrowRight className="h-3 w-3" />
-              </Link>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Tessera etichetta="Inviati oggi" valore={wa.inviati_oggi} />
-            <Tessera etichetta="Risposte oggi" valore={wa.risposte_oggi} dettaglio={`${wa.risposte_totali} in totale`} tono={wa.risposte_oggi > 0 ? "buono" : "neutro"} />
-            <Tessera etichetta="In coda" valore={wa.in_coda.toLocaleString("it-IT")} />
-            <Tessera
-              etichetta="Numeri collegati"
-              valore={`${wa.numeri_connessi}/${wa.numeri_totali}`}
-              tono={wa.numeri_connessi < wa.numeri_totali ? "critico" : "buono"}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center justify-between">
-              <span className="flex items-center gap-2"><Mail className="h-4 w-4 text-blue-600" /> Email</span>
-              <Link to="/admin/marketing/email" className="text-xs font-normal text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-                {plurale(em.sequenze_attive, "sequenza attiva", "sequenze attive")} <ArrowRight className="h-3 w-3" />
-              </Link>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Tessera etichetta="Inviate oggi" valore={em.inviati_oggi} dettaglio={`${em.inviati_7g} negli ultimi 7 giorni`} />
-            <Tessera etichetta="Risposte 7 giorni" valore={em.risposte_7g} tono={em.risposte_7g > 0 ? "buono" : "neutro"} />
-            <Tessera etichetta="In coda" valore={em.in_coda.toLocaleString("it-IT")} />
-            <Tessera
-              etichetta="Caselle attive"
-              valore={`${em.caselle_attive}/${em.caselle_totali}`}
-              dettaglio={em.caselle_in_errore > 0 ? plurale(em.caselle_in_errore, "in errore", "in errore") : undefined}
-              tono={em.caselle_in_errore > 0 ? "critico" : "buono"}
-            />
-          </CardContent>
-        </Card>
+    <section aria-label="Campagne in uscita" className="space-y-2">
+      <Intestazione titolo="Campagne in uscita" sottotitolo="WhatsApp ed email" />
+      <div className="overflow-hidden rounded-xl border bg-card text-xs tabular-nums">
+        <div className="hidden grid-cols-[1.4fr_.8fr_1fr_.8fr_1.7fr_2rem] items-center gap-3 bg-muted/50 px-4 py-2 font-medium text-muted-foreground lg:grid">
+          <span>Canale</span><span>Invii oggi</span><span>Risposte</span><span>In coda</span><span>Collegamenti</span>
+        </div>
+        {channels.map(({icon: Icon,...c})=>(
+          <Link key={c.name} to={c.href} className="grid grid-cols-3 items-center gap-3 border-t px-4 py-3 hover:bg-muted/40 lg:grid-cols-[1.4fr_.8fr_1fr_.8fr_1.7fr_2rem]">
+            <div className="col-span-3 flex items-center gap-2 lg:col-span-1">
+              <span className={"rounded-lg p-2 "+c.color}><Icon className="size-4"/></span>
+              <div><strong>{c.name}</strong><p className="text-muted-foreground">{c.activity}</p></div>
+            </div>
+            <div><p className="text-muted-foreground lg:hidden">Invii oggi</p><strong>{number.format(c.sent)}</strong></div>
+            <div><p className="text-muted-foreground lg:hidden">Risposte</p><strong>{c.replies}</strong><p className="text-[11px] text-muted-foreground">{c.detail}</p></div>
+            <div><p className="text-muted-foreground lg:hidden">In coda</p><strong>{number.format(c.queue)}</strong></div>
+            <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1">
+              <span>{c.total ? c.connected+"/"+c.total+" "+c.unit : "Da configurare"}</span>
+              {c.warning && <span className="rounded-full bg-amber-500/10 px-2 py-1 font-medium text-amber-800 dark:text-amber-300">{c.warning}</span>}
+            </div>
+            <ArrowRight className="size-4 justify-self-end text-muted-foreground"/>
+          </Link>
+        ))}
       </div>
     </section>
   );

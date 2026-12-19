@@ -61,9 +61,15 @@ describe("La sincronizzazione Google rispetta le preferenze", () => {
     expect(sync).toContain("if (!pref.attiva)");
   });
 
+  const token = readFileSync(resolve(process.cwd(), "supabase/functions/_shared/googleCalendarToken.ts"), "utf8");
+  it("la sincronizzazione usa il gestore condiviso dei token", () => {
+    expect(sync).toContain("await getValidAccessToken(admin, conn)");
+    expect(sync).toContain("../_shared/googleCalendarToken.ts");
+  });
+
   it("non uccide la connessione per un intoppo passeggero di Google", () => {
-    expect(sync).toContain("invalid_grant|invalid_client|unauthorized_client");
-    expect(sync).toContain('status: permanente ? "token_expired" : conn.status');
+    expect(token).toContain("invalid_grant|invalid_client|unauthorized_client");
+    expect(token).toContain('status: permanente ? "token_expired" : conn.status');
   });
 
   it("recupera gli appuntamenti rimasti fuori mentre il collegamento era rotto", () => {
@@ -73,8 +79,8 @@ describe("La sincronizzazione Google rispetta le preferenze", () => {
   });
 
   it("avvisa il titolare quando la connessione e' davvero finita", () => {
-    expect(sync).toContain("async function avvisaConnessioneScaduta(");
-    expect(sync).toContain('entity_type: "google_calendar_connection"');
+    expect(token).toContain("async function avvisaConnessioneScaduta(");
+    expect(token).toContain('entity_type: "google_calendar_connection"');
   });
 });
 

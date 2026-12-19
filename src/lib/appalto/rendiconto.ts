@@ -73,7 +73,7 @@ export function totaliRendiconto(righe: ReadonlyArray<RigaPerTotali>): TotaliRen
   return {
     confermato: somma((r) => (r.stato === "confermata" ? Number(r.importo) : 0)),
     inBozza: somma((r) => (r.stato === "bozza" ? Number(r.importo) : 0)),
-    extra: somma((r) => (r.extra_contratto ? Number(r.importo) : 0)),
+    extra: somma((r) => (r.stato === "confermata" && r.extra_contratto ? Number(r.importo) : 0)),
     costo: costoNoto.length > 0 ? costoNoto.reduce((s, r) => s + Number(r.costo_interno), 0) : null,
     margine,
     confermatoConCosto,
@@ -114,14 +114,55 @@ export interface TotaliCommessaAppalto {
   rendicontatoConCosto: number;
   righeSenzaCosto: number;
   marginePct: number | null;
+  /** Da dove vengono i numeri: le righe dei rendiconti (default) o i SAL classici della commessa. */
+  fonte?: "rendiconti" | "sal";
+  /** Con fonte «sal»: quanti SAL emessi ci sono. */
+  salEmessi?: number;
+}
+
+export interface SalPerTotali {
+  stato: string | null;
+  importo_totale: number | string | null;
+  numero_sal: number | null;
+}
+
+/**
+ * Una commessa in appalto che va avanti coi SAL classici invece che coi rendiconti giornalieri
+ * (08/12/2026, SIM-CP-01: «Rendicontato 0 €» con 163.200 € di SAL emessi). L'importo di un SAL è
+ * cumulativo: il maturato è quello dell'ultimo SAL emesso, la bozza vale per la sua quota nuova.
+ * Costi e fatture non stanno sul SAL: margine e fatturato restano «non noti», non zero.
+ */
+export function totaliDaSalClassici(sal: ReadonlyArray<SalPerTotali>): TotaliCommessaAppalto {
+  const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const ultimo = (rs: ReadonlyArray<SalPerTotali>) =>
+    rs.reduce<SalPerTotali | null>((m, r) => (!m || (r.numero_sal ?? 0) > (m.numero_sal ?? 0) ? r : m), null);
+  const emessi = sal.filter((r) => ["emesso", "approvato", "firmato"].includes(r.stato ?? ""));
+  const maturato = num(ultimo(emessi)?.importo_totale);
+  const bozza = ultimo(sal.filter((r) => r.stato === "bozza"));
+  const inBozza = bozza ? Math.max(0, Math.round((num(bozza.importo_totale) - maturato) * 100) / 100) : 0;
+  return {
+    rendicontato: maturato,
+    inBozza,
+    daRendicontare: 0,
+    chiuso: maturato,
+    fatturato: 0,
+    extra: 0,
+    costo: null,
+    margine: null,
+    rendicontatoConCosto: 0,
+    righeSenzaCosto: 0,
+    marginePct: null,
+    fonte: "sal",
+    salEmessi: emessi.length,
+  };
 }
 
 export function totaliCommessaAppalto(righe: ReadonlyArray<RigaPerTotali>): TotaliCommessaAppalto {
-  const valorizzate = righe.filter((r) => r.stato !== "bozza");
+  const valorizzate = righe.filter((r) => ["confermata", "in_sal", "fatturata"].includes(r.stato));
   const costoNoto = valorizzate.filter((r) => r.costo_interno !== null);
   const sommaDi = (rs: ReadonlyArray<RigaPerTotali>, f: (r: RigaPerTotali) => number) =>
     rs.reduce((s, r) => s + f(r), 0);
-  const margine = costoNoto.length > 0 ? sommaDi(costoNoto, (r) => Number(r.margine ?? 0)) : null;
+  const margine = costoNoto.length > 0 && costoNoto.every(r => r.margine != null) ? sommaDi(costoNoto, (r) => Number(r.margine ?? 0)) : null;
   const rendicontatoConCosto = sommaDi(costoNoto, (r) => Number(r.importo));
   const per = (stati: string[]) =>
     sommaDi(righe.filter((r) => stati.includes(r.stato)), (r) => Number(r.importo));
@@ -132,7 +173,7 @@ export function totaliCommessaAppalto(righe: ReadonlyArray<RigaPerTotali>): Tota
     chiuso: per(["in_sal", "fatturata"]),
     // Dal rendiconto, non dalla riga: vedi `sal_stato`.
     fatturato: sommaDi(
-      righe.filter((r) => r.sal_stato === "fatturato" || r.stato === "fatturata"),
+      valorizzate.filter((r) => r.sal_stato === "fatturato" || r.stato === "fatturata"),
       (r) => Number(r.importo),
     ),
     extra: sommaDi(valorizzate.filter((r) => r.extra_contratto), (r) => Number(r.importo)),

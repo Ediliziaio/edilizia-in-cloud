@@ -20,6 +20,8 @@ interface ComuneAutocompleteProps {
    * Cosa rappresenta questo campo: "comune" mostra il nome, "cap" mostra il CAP.
    * In entrambi i casi la ricerca funziona sia per nome che per CAP.
    */
+  /** onSelect aggiorna già anche il testo insieme agli altri campi. */
+  selezioneCompleta?: boolean;
   mode?: "comune" | "cap";
   placeholder?: string;
   id?: string;
@@ -31,6 +33,7 @@ export function ComuneAutocomplete({
   value,
   onValueChange,
   onSelect,
+  selezioneCompleta = false,
   mode = "comune",
   placeholder,
   id,
@@ -77,7 +80,7 @@ export function ComuneAutocomplete({
 
   const pick = (c: Comune) => {
     onSelect(c);
-    onValueChange(mode === "cap" ? c.cap : c.comune);
+    if (!selezioneCompleta) onValueChange(mode === "cap" ? c.cap : c.comune);
     setResults([]);
     setOpen(false);
   };

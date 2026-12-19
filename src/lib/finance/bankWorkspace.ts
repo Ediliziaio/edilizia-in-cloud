@@ -143,6 +143,7 @@ export function bankFiltersPayload(f: BankFilters): BankFilters {
 export async function bankRpc<T>(
   name: string,
   args: Record<string, unknown>,
+  parentSignal?: AbortSignal,
 ): Promise<T> {
   const read = [
     "bank_movimenti_elenco",
@@ -150,6 +151,7 @@ export async function bankRpc<T>(
     "banca_rate_incasso",
     "bank_context_choices",
     "bank_candidati_movimento",
+    "bank_candidati_pagina",
     "bank_proposte_movimento",
     "bank_proposte_lotto",
     "bank_movimenti_simili",
@@ -165,6 +167,7 @@ export async function bankRpc<T>(
           supabase.rpc(name as never, args as never).abortSignal(signal),
         "Lettura movimenti",
         30_000,
+        parentSignal,
       )
     : await withClientTimeout(
         supabase.rpc(name as never, args as never),
@@ -200,13 +203,14 @@ export async function loadBankPage(
   company: string,
   filters: BankFilters,
   page: number,
+  signal?: AbortSignal,
 ): Promise<BankPage> {
   const result = await bankRpc<BankPage>("bank_movimenti_elenco", {
     p_company: company,
     p_filters: bankFiltersPayload(filters),
     p_offset: page * 50,
     p_limit: 50,
-  });
+  }, signal);
   if (
     !result ||
     !Array.isArray(result.rows) ||

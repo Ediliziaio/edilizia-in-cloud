@@ -15,6 +15,9 @@
  * click, come in useShipmentDDTPDF: sono il pezzo pesante del bundle.
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026).
+ *
+ * Dall'08/12/2026 legge anche il modello PDF `rendiconto_appalto` dell'azienda (Modelli PDF) e lo
+ * passa al documento: senza modello salvato il PDF resta identico a quello di prima.
  */
 import { useCallback, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +28,8 @@ import { raggruppaPerCantiere, type RigaDaStampare } from "@/lib/appalto/fattura
 import { STATI_SAL } from "@/lib/appalto/rendiconto";
 import { giornaleDaAllegare, type RigaGiornaleDb } from "@/lib/appalto/giornaleAllegato";
 import { caricaDatiSocietari, righeSocietarie } from "../../supabase/functions/_shared/datiSocietari";
+import { leggiModelloPdf } from "@/lib/modelliPdf/repository";
+import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
 
 let pdfModulePromise: Promise<{
   pdf: typeof import("@react-pdf/renderer").pdf;
@@ -136,6 +141,11 @@ export function useRendicontoAppaltoPDF() {
           supabase.from("anagrafica_azienda").select("logo_url").eq("company_id", companyId).maybeSingle(),
         ]);
 
+        // Il modello dei Modelli PDF; se la lettura non riesce il rendiconto esce con lo standard,
+        // che è esattamente l'uscita di prima del lotto 2.
+        const modello: ModelloPdf = await leggiModelloPdf(companyId, "rendiconto_appalto")
+          .catch(() => modelloPdfStandard("rendiconto_appalto"));
+
         const cantieri = raggruppaPerCantiere(righe, (cantieriRes.data ?? []) as Array<{
           id: string;
           order_code: string | null;
@@ -190,6 +200,7 @@ export function useRendicontoAppaltoPDF() {
             netto: Number(sal.netto),
             note: sal.note,
             giornale,
+            modello,
           }),
         ).toBlob();
         if (opzioni?.soloFile) return blob;

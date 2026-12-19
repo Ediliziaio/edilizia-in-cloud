@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -43,11 +44,7 @@ const SopralluoghiList = lazy(() => import("@/pages/azienda/sopralluoghi/Soprall
 const RapportiniCommesse = lazy(() => import("@/pages/azienda/RapportiniCommesse"));
 // Chi va dove domani: persone, squadre e mezzi trascinati sugli interventi (26/11/2026).
 const ProgrammazioneGiornata = lazy(() => import("@/components/programmazione/ProgrammazioneGiornata"));
-const OrderCommissionsOverview = lazy(() =>
-  import("@/components/orders/OrderCommissionsOverview").then((module) => ({
-    default: module.OrderCommissionsOverview,
-  }))
-);
+const OrderCommissionsOverview = lazy(() => import("@/components/orders/OrderCommissionsOverview"));
 import { OrdersFilterSidebar, INITIAL_FILTER_STATE, countActiveFilters, type OrdersFilterState } from "@/components/orders/OrdersFilterSidebar";
 const PurchaseOrdersList = lazy(() => import("@/pages/azienda/PurchaseOrdersList"));
 const SupplierRfqsList = lazy(() => import("@/pages/azienda/SupplierRfqsList"));
@@ -60,7 +57,7 @@ import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
 import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
-const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart").then(module => ({default: module.OrdersMonthlyChart})));
+const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart"));
 
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -100,6 +97,7 @@ import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
 import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
 import {
@@ -170,9 +168,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const refreshOrderScope = useCallback(() => {
     for (const key of ["orders", "orders-global-stats", "orders-pipeline", "orders-monthly-sales-chart"])
       void queryClient.invalidateQueries({queryKey:[key]});
+    commessaModificata(queryClient, effectiveCompany?.id);
     for (const queryKey of [queryKeys.calendarOrders.all, queryKeys.dashboard.all, queryKeys.cruscotto.all, queryKeys.cashflow.all])
       void queryClient.invalidateQueries({queryKey});
-  }, [queryClient]);
+  }, [queryClient, effectiveCompany?.id]);
   const { params: urlFilters, setParam: setURLParam, setParams: setURLParams } = useURLFilters({
     searchQuery: { key: "q", defaultValue: "" },
     statusFilter: { key: "status", defaultValue: "all" },
@@ -874,7 +873,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     },
     onSuccess: () => {
       refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       toast({ title: t("Stato aggiornato"), description: t("La commessa è stata spostata al nuovo stato") });
     },
     onError: () => {
@@ -901,7 +899,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     },
     onSuccess: () => {
       refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       toast({ title: t("Commessa nel cestino"), description: t("Puoi ripristinarla dal cestino dell’elenco commesse") });
     },
     onError: (error) => {
@@ -977,7 +974,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     const failed = results.filter((r) => r.status === "rejected").length - trattenute.length;
     const ok = results.length - failed - trattenute.length;
     refreshOrderScope();
-    queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
     setBloccateDaDocumenti(trattenute);
     const primoErrore = (results.find((r) => r.status === "rejected" && !commessaTrattenutaDaiDocumenti(r.reason)) as PromiseRejectedResult | undefined)?.reason?.message;
     if (ok > 0) {
@@ -1497,8 +1493,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && leggiFissi,
     staleTime: 5 * 60_000,
     meta: { silent: true },
-    queryFn: async () => {
-      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear }, signal);
       if (error) throw error;
       return data as BEPResult;
     },
@@ -1506,7 +1502,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const fissiSulFatturato = leggiFissi && pareggio && pareggio.ricavi_consuntivi > 0 && pareggio.costi_fissi > 0
     ? (pareggio.costi_fissi / pareggio.ricavi_consuntivi) * 100 : null;
   const costiDaPagare = useOrdersPayables(effectiveCompany?.id, riepilogoPeriodo?.ids ?? [],
-    riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewCosts && !!riepilogoPeriodo && !hasStatsError);
+    riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewOrderPayables === true && !!riepilogoPeriodo && !hasStatsError);
   // I numeri delle generali li dà il server, già filtrati per permesso: si chiedono solo se un riquadro li usa.
   const { data: numeriGenerali, isPending: numeriGeneraliPending } = useCruscottoGenerali(elencoInizializzato && usaGenerali(riquadriRiepilogo));
   const nettoIncassato = riepilogoPeriodo?.vat.collected;
@@ -1528,10 +1524,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       commesse: { titolo: t("Commesse {anno}", { anno: String(periodo ?? "") }), valore: String(quanteCommesse), icona: ShoppingBag,
         nota: selectedMonthLabel ? t("Per data di creazione") : t("media mese {n}", { n: ordersPerMonth.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) },
       // 07/12/2026: i soldi del cliente IVA inclusa, come la tabella sotto; l'imponibile sta nella «i».
-      venduto: { titolo: t("Venduto {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.sold), icona: Euro, nota: t("{n} commesse", { n: String(quanteCommesse ?? "") }) },
+      venduto: { titolo: t("Totale acquisito {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.sold), icona: Euro, nota: t("{n} commesse", { n: String(quanteCommesse ?? "") }) },
       incassato: { titolo: t("Incassato {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.collected), icona: TrendingUp,
         // Il cerchio si spiega qui sotto la cifra: una parola dentro il cerchio usciva dal bordo.
-        nota: quotaIncassata == null ? "" : t("il {n}% del venduto", { n: String(Math.round(quotaIncassata)) }) },
+        nota: quotaIncassata == null ? "" : t("il {n}% del totale acquisito", { n: String(Math.round(quotaIncassata)) }) },
       da_incassare: { titolo: t("Da incassare {periodo}", { periodo: String(periodo ?? "") }), valore: euro(riepilogoPeriodo?.gross.pending ?? 0), icona: AlertCircle,
         nota: t("residuo sulle commesse") },
       ticket_medio: { titolo: t("Valore medio commessa"), valore: euro(quanteCommesse ? (riepilogoPeriodo?.gross.sold ?? 0) / quanteCommesse : 0), icona: Coins, nota: t("su {n} commesse · IVA inclusa", { n: String(quanteCommesse ?? "") }) },
@@ -1914,25 +1910,25 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
                 const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
                   : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
-                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul venduto"), color: "green" as const, didascalia: t("incassato"),
-                    spiegazione: t("Su 100 € venduti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
+                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "green" as const, didascalia: t("incassato"),
+                    spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
                   // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
-                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul venduto"), color: "amber" as const,
-                    spiegazione: t("Su 100 € venduti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
+                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "amber" as const,
+                    spiegazione: t("Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
                 const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
                 const avvisoAliquote = aliquoteMancanti ? " " + t("{n} commesse senza aliquota IVA: l'imponibile è da verificare.", { n: String(aliquoteMancanti) }) : "";
-                const pct1 = (n: number | null) => n == null ? "—" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
+                const pct1 = (n: number | null) => n == null ? "—" : `${percentualeSincera(n)}%`;
                 const info = id === "venduto"
                   ? t("Valore dei contratti, IVA inclusa. Senza IVA: {importo}.", { importo: euro0(riepilogoPeriodo?.vat.sold) }) + avvisoAliquote
-                    + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € venduti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
+                    + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
                       + (margineAFine.senzaPrevisto ? " " + t("{n} commesse aperte senza costo previsto completo sono escluse.", { n: String(margineAFine.senzaPrevisto) }) : "")
                       + (margineConseguito.percentage != null ? " " + t("Sulle commesse completate: {perc}.", { perc: pct1(margineConseguito.percentage) }) : "") : "")
                   : id === "incassato"
-                    ? t("Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del venduto. Senza IVA: incassato {incassato}, da incassare {residuo}.", { incassato: euro0(nettoIncassato), residuo: euro0(nettoResiduo) }) + avvisoAliquote
+                    ? t("Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.", { incassato: euro0(nettoIncassato), residuo: euro0(nettoResiduo) }) + avvisoAliquote
                   : id === "costi"
                     ? t("Costi registrati sulle commesse, senza IVA (l'IVA sui costi si recupera). Non comprendono i costi fissi dell'azienda. «Da pagare» sono fatture ancora aperte, IVA compresa se dovuta: non vanno sommate ai costi.")
-                      + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del venduto che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Venduto. Sulle commesse completate il margine è {margine} · {percentuale}.", {
+                      + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.", {
                         n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
                   : id === "fatturato"
                     ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
@@ -1940,7 +1936,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
                   // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.
                   note={id === "costi" && incidenzaVariabili != null
-                    ? t("il {n}% del venduto", { n: String(Math.round(incidenzaVariabili)) })
+                    ? t("il {n}% del totale acquisito", { n: String(Math.round(incidenzaVariabili)) })
                     : id === "venduto" && orderPerms.canViewMargins && margineAFine?.percentage != null
                       ? t("{testo} · margine cantieri {m}%", { testo: v.nota, m: String(Math.round(margineAFine.percentage)) })
                       : v.nota}
@@ -1949,8 +1945,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                   {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
                     {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-white">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    {orderPerms.canViewOrderPayables && <>
                     <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-200 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
+                    </>}
                   </>}
                 </OrdersSummaryCard>;
               })}

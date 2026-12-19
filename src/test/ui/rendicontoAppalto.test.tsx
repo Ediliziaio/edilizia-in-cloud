@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   righe: [] as unknown[],
   costi: true, margini: true,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/use-toast", () => ({useToast: () => ({toast: vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {}}));
 // Il blocco dei rendiconti è montato qui dentro: porta con sé router,
@@ -66,17 +67,17 @@ it("senza il permesso sugli importi non mostra niente del rendiconto", () => {
 
 it("mostra il confermato e tiene il margine vuoto quando il costo non si sa", () => {
   draw();
-  // Il riquadro «Confermato», non una delle altre comparse dello stesso numero.
-  expect(screen.getByText("Confermato").parentElement).toHaveTextContent("€ 320,00");
+  // Il riquadro «Rendicontato», non una delle altre comparse dello stesso numero.
+  expect(screen.getByText("Rendicontato").parentElement).toHaveTextContent("€ 320,00");
   // «Margine» c'è come etichetta, ma col trattino: nessun numero inventato.
   expect(screen.getByText("Margine", {selector: "p"}).parentElement).toHaveTextContent("—");
-  expect(screen.getByText("nessun costo noto")).toBeVisible();
+  expect(screen.getAllByText("nessun costo noto")[0]).toBeVisible();
 });
 
 it("il margine compare solo sulle righe che hanno un costo, e dice quante restano fuori", () => {
   m.righe = [riga({costo_interno: 200, margine: 120}), riga({id: "r2", importo: 100, descrizione: "Posa"})];
   draw();
-  expect(screen.getByText(/1 riga confermata non lo ha/)).toBeVisible();
+  expect(screen.getByText(/1 riga non lo ha/)).toBeVisible();
 });
 
 it("avvisa quando il rendicontato supera il tetto concordato", () => {
@@ -161,4 +162,16 @@ it("un costo non numerico resta visibile e blocca il salvataggio, mentre lo zero
   fireEvent.change(costo,{target:{value:"0"}}); fireEvent.blur(costo);
   expect(costo).toHaveValue("0,00");
   expect(screen.queryByText(/Il costo deve essere un numero/)).not.toBeInTheDocument();
+});
+
+it("avvisa se una singola lavorazione è in perdita anche quando il totale è positivo", () => {
+  m.righe = [riga({costo_interno: 350, margine: -30}), riga({id:"altra", costo_interno: 100, margine: 220})];
+  draw();
+  expect(screen.getByText("Margine negativo (1)")).toBeVisible();
+});
+it("senza permesso margini non rivela la perdita", () => {
+  m.margini = false;
+  m.righe = [riga({costo_interno: 350, margine: -30})];
+  draw();
+  expect(screen.queryByText(/Margine negativo/)).toBeNull();
 });

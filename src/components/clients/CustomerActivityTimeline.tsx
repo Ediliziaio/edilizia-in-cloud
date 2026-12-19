@@ -11,7 +11,7 @@
  * `customer_activities` dedicata, quindi aggrego client-side.
  */
 import { etichettaStatoDocumento, etichettaTipoDocumento } from "@/lib/fatturazione/etichetteDocumento";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, isToday, isYesterday } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -171,6 +171,13 @@ export function CustomerActivityTimeline({
   const tr = useT();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<FilterCategory>("all");
+  // Filtri compatti quando non ci stanno (08/12/2026): con Anagrafica e un pannello aperti le
+  // etichette si tagliavano («Chiamat…»). Se la barra trabocca resta il nome del filtro scelto; gli
+  // altri sono icona e numero, col nome al passaggio del mouse e per i lettori di schermo. Si
+  // misura il traboccare, non una larghezza fissa: le etichette cambiano con la lingua.
+  const barraFiltri = useRef<HTMLDivElement | null>(null);
+  const larghezzaPiena = useRef(0);
+  const [filtriCompatti, setFiltriCompatti] = useState(false);
   const [invioAperto, setInvioAperto] = useState<InvioEmailScheda | null>(null);
 
   // Aggrega tutti gli eventi in un unico stream
@@ -416,6 +423,29 @@ export function CustomerActivityTimeline({
     });
     return acc;
   }, [events]);
+  const countsChiave = FILTER_OPTIONS.map((o) => counts[o.key] ?? 0).join(",");
+  useEffect(() => {
+    const el = barraFiltri.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const misura = () => {
+      if (el.clientWidth === 0) return;
+      setFiltriCompatti((compatti) => {
+        if (!compatti) {
+          if (el.scrollWidth > el.clientWidth + 1) {
+            larghezzaPiena.current = el.scrollWidth;
+            return true;
+          }
+          return false;
+        }
+        return el.clientWidth < larghezzaPiena.current;
+      });
+    };
+    misura();
+    const osservatore = new ResizeObserver(misura);
+    osservatore.observe(el);
+    return () => osservatore.disconnect();
+    // i numeri cambiano la larghezza senza ridimensionare la barra: si rimisura quando arrivano
+  }, [countsChiave]);
 
   // Raggruppa per data (label "Oggi", "Ieri", "15 maggio 2026"...)
   const groupedEvents = useMemo(() => {
@@ -431,28 +461,35 @@ export function CustomerActivityTimeline({
   return (
     <div className="flex flex-col h-full">
       {/* Tabs filtro */}
-      <div className="flex items-center gap-1 px-3 py-2 border-b bg-card overflow-x-auto shrink-0">
-        {FILTER_OPTIONS.map((opt) => (
+      <div ref={barraFiltri} className="flex items-center gap-1 px-3 py-2 border-b bg-card overflow-x-auto shrink-0" data-compatti={filtriCompatti || undefined}>
+        {FILTER_OPTIONS.map((opt) => {
+          const soloIcona = filtriCompatti && filter !== opt.key;
+          return (
           <Button
             key={opt.key}
             variant={filter === opt.key ? "default" : "ghost"}
             size="sm"
             className={cn(
-              "h-7 px-2.5 text-xs gap-1.5 shrink-0",
+              "h-7 text-xs shrink-0",
+              soloIcona ? "px-1.5 gap-1" : "px-2.5 gap-1.5",
               filter === opt.key && opt.key === "all" && "bg-blue-600 text-white hover:bg-blue-700",
             )}
+            title={soloIcona ? tr(opt.label) : undefined}
+            aria-label={soloIcona ? `${tr(opt.label)} (${counts[opt.key] ?? 0})` : undefined}
+            aria-pressed={filter === opt.key}
             onClick={() => setFilter(opt.key)}
           >
             {opt.icon}
-            {tr(opt.label)}
+            {!soloIcona && tr(opt.label)}
             <span className={cn(
               "ml-0.5 text-[10px] tabular-nums",
               filter === opt.key ? "opacity-90" : "opacity-60"
             )}>
-              ({counts[opt.key] ?? 0})
+              {soloIcona ? counts[opt.key] ?? 0 : `(${counts[opt.key] ?? 0})`}
             </span>
           </Button>
-        ))}
+          );
+        })}
       </div>
 
       {/* Timeline scrollabile */}

@@ -21,7 +21,7 @@ const stato = vi.hoisted(() => ({
   azienda: { id: "company-1", name: "Rossi Costruzioni" },
 }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: stato.azienda }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: stato.azienda, user: {id:"utente"}, role:"company_admin" }) }));
 vi.mock("sonner", () => ({ toast: { success: stato.success, error: stato.error } }));
 vi.mock("@/integrations/supabase/client", () => {
   /** Una catena che si può aspettare in qualunque punto: cosa risponde dipende dal verbo (select, update, delete). */
@@ -32,7 +32,7 @@ vi.mock("@/integrations/supabase/client", () => {
       if (nome === "update" || nome === "delete") verbo = nome;
       return b;
     };
-    for (const nome of ["select", "eq", "order", "limit", "update", "delete", "in"]) b[nome] = metodo(nome);
+    for (const nome of ["select", "eq", "or", "order", "limit", "update", "delete", "in"]) b[nome] = metodo(nome);
     b.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => {
       const risposta = tabella === "ai_personas_public" ? { data: [], error: null }
         : verbo === "update" ? stato.esitoModifica
@@ -110,12 +110,12 @@ describe("Memoria dell'Assistente AI: le parole di chi legge", () => {
     expect(testo).not.toMatch(/user_id/);
   });
 
-  it("le scritte fissate dai test del progetto restano", async () => {
+  it("la scheda incorporata espone titolo, filtri e collegamento alla mappa", async () => {
     apri();
     await attendi();
-    expect(screen.getByText("Centro controllo memoria")).toBeInTheDocument();
+    expect(screen.getByText("Memoria degli assistenti")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Includi disabilitate/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Completa personas/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Da confrontare/ })).toBeInTheDocument();
     expect(screen.getByTitle("Vedi nel Cervello")).toBeInTheDocument();
   });
 });
@@ -165,13 +165,23 @@ describe("Memoria dell'Assistente AI: gli errori dicono il motivo", () => {
     expect(within(finestra).getByLabelText("Assistente")).toBeInTheDocument();
     expect(within(finestra).getByLabelText("Tipo")).toBeInTheDocument();
     expect(within(finestra).getByLabelText("Sicurezza (100%)")).toBeInTheDocument();
-    expect(finestra).toHaveTextContent("Un ricordo che l'assistente terrà presente nelle prossime conversazioni.");
+    expect(finestra).toHaveTextContent("L’assistente potrà richiamare questo ricordo quando è pertinente.");
     fireEvent.change(within(finestra).getByLabelText("Contenuto"), { target: { value: "Rossi vuole il preventivo entro venerdì" } });
     fireEvent.click(within(finestra).getByRole("button", { name: "Crea memoria" }));
     await waitFor(() => expect(stato.success).toHaveBeenCalledWith("Ricordo salvato"));
     expect(stato.chiamateRpc).toHaveLength(1);
     expect(stato.chiamateRpc[0].nome).toBe("record_persona_memory");
-    expect(stato.chiamateRpc[0].args).toMatchObject({ p_content: "Rossi vuole il preventivo entro venerdì", p_company_id: "company-1" });
+    expect(stato.chiamateRpc[0].args).toMatchObject({ p_user_id:"utente", p_content: "Rossi vuole il preventivo entro venerdì", p_company_id: "company-1" });
+  });
+
+  it("condivide solo dopo la scelta esplicita", async () => {
+    apri();
+    await attendi();
+    fireEvent.click(screen.getByRole("button",{name:/Aggiungi memoria/}));
+    fireEvent.click(screen.getByLabelText("Azienda"));
+    fireEvent.change(screen.getByLabelText("Contenuto"),{target:{value:"Tono professionale"}});
+    fireEvent.click(screen.getByRole("button",{name:"Crea memoria"}));
+    await waitFor(() => expect(stato.chiamateRpc[0]?.args.p_user_id).toBeNull());
   });
 
   it("modificare: salva il testo nuovo; se le regole di accesso non toccano niente, lo dice", async () => {
@@ -212,3 +222,27 @@ describe("Memoria dell'Assistente AI: gli errori dicono il motivo", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
+
+it("simula il richiamo senza inviare la domanda o alterare il filtro della lista", async () => {
+  apri();
+  await attendi();
+  fireEvent.click(screen.getByText("Simula il richiamo"));
+  fireEvent.change(screen.getByLabelText("Assistente"), {target:{value:"cfo"}});
+  fireEvent.change(screen.getByLabelText("Domanda"), {target:{value:"Bianchi"}});
+  expect(await screen.findByText(/Idonei · 1 · Esclusi · 0 · Selezionati · 1/)).toBeInTheDocument();
+  expect(screen.getByText("Tutti gli assistenti")).toBeInTheDocument();
+  expect(stato.chiamateRpc).toHaveLength(0);
+});
+it("prova una correzione senza cambiare la fonte",async()=>{
+    apri();
+    await attendi();
+    fireEvent.click(screen.getByText("Chiedi alla memoria"));
+    fireEvent.change(screen.getByLabelText("Chiedi alla memoria"),{target:{value:"Quando paga Bianchi?"}});
+    fireEvent.click(screen.getByRole("button",{name:"Chiedi"}));
+    fireEvent.click(await screen.findByText("Prova una correzione"));
+    fireEvent.change(screen.getByLabelText("Bozza"),{target:{value:"Bianchi paga a 30 giorni"}});
+    expect(screen.getAllByText("Bianchi paga a 30 giorni").length).toBeGreaterThan(1);
+    fireEvent.click(screen.getByText("Annulla"));
+    expect(screen.queryByText("Bianchi paga a 30 giorni")).toBeNull();
+    expect(screen.getAllByText("Bianchi paga sempre a 45 giorni").length).toBeGreaterThan(1);
+  });

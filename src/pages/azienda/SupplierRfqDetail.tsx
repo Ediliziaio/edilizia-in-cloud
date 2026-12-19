@@ -1,3 +1,4 @@
+import { SintesiOfferte } from "@/components/acquisti/SintesiOfferte";
 import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { CampoVoceRdo } from "@/components/rdo/CampoVoceRdo";
@@ -130,6 +131,8 @@ export default function SupplierRfqDetail() {
   // il secondo, ma l'errore arrivava dopo un'aggiudicazione riuscita
   const aggiudicaInCorso = useRef(false);
 
+  const oggiConfronto = oggiLocale();
+  const prezzi = useMemo(() => new Map(quotes.map(q => [q.rfq_item_id + ":" + q.rfq_supplier_id, q])), [quotes]);
   const totaliPerFornitore = useMemo(() => {
     const out: Record<string, ReturnType<typeof coperturaOfferta>> = {};
     for (const f of fornitori) {
@@ -137,7 +140,7 @@ export default function SupplierRfqDetail() {
       let coperte = 0;
       let indisponibili = 0;
       for (const it of items) {
-        const q = quotes.find((x) => x.rfq_item_id === it.id && x.rfq_supplier_id === f.id);
+        const q = prezzi.get(it.id + ":" + f.id);
         if (q?.disponibile === false) indisponibili += 1;
         const t = totaleRigaOfferta(q, Number(it.quantita));
         if (t != null) {
@@ -148,37 +151,30 @@ export default function SupplierRfqDetail() {
       out[f.id] = coperturaOfferta(f.totale_offerto, { somma, quotate: coperte, indisponibili }, items.length);
     }
     return out;
-  }, [fornitori, items, quotes]);
+  }, [fornitori, items, prezzi]);
   const senzaVociDisponibili = !!aggiudicaA && !!totaliPerFornitore[aggiudicaA.id]?.senzaVociDisponibili;
 
-  /** Chi offre meno su una riga: e' l'unico confronto che conta davvero. */
-  const migliorePerRiga = useMemo(() => {
-    const out: Record<string, string | null> = {};
+  // Prezzi delle singole voci, prima delle spese di trasporto.
+  const minimi = useMemo(() => {
+    const out = new Map<string, number>();
     for (const it of items) {
-      let vincitore: string | null = null;
-      let minimo = Infinity;
       for (const f of fornitori) {
-        if(f.status!=="risposta" || (f.validita_offerta && f.validita_offerta<oggiLocale()))continue;
-        const q = quotes.find((x) => x.rfq_item_id === it.id && x.rfq_supplier_id === f.id);
-        const t = totaleRigaOfferta(q, Number(it.quantita));
-        if (t != null && t < minimo) {
-          minimo = t;
-          vincitore = f.id;
-        }
+        if (f.status !== "risposta" || f.aggancio_da_confermare ||
+            (f.validita_offerta && f.validita_offerta < oggiConfronto)) continue;
+        const t = totaleRigaOfferta(prezzi.get(it.id + ":" + f.id), Number(it.quantita));
+        if (t != null && t >= 0 && t < (out.get(it.id) ?? Infinity)) out.set(it.id, t);
       }
-      out[it.id] = vincitore;
     }
     return out;
-  }, [items, fornitori, quotes]);
+  }, [items, fornitori, prezzi, oggiConfronto]);
 
   // Il totale più basso vale solo fra offerte che coprono le stesse voci: chi
   // quota una voce su due costa meno perché manca metà fornitura, non perché conviene.
-  const confronti = useMemo(()=>Object.fromEntries(fornitori.map(f=>[f.id,confrontoOfferta(f,totaliPerFornitore[f.id]??{totale:null,righeCoperte:0},items.length,oggiLocale())])),[fornitori,totaliPerFornitore,items.length]);
-  const miglioreTotale = useMemo(() => {
-    const valide=fornitori.filter(f=>confronti[f.id]?.confrontabile);
-    valide.sort((a,b)=>(confronti[a.id].totale??Infinity)-(confronti[b.id].totale??Infinity));
-    return valide[0]?.id??null;
-  }, [fornitori,confronti]);
+  const confronti = useMemo(()=>Object.fromEntries(fornitori.map(f=>[f.id,confrontoOfferta(f,totaliPerFornitore[f.id]??{totale:null,righeCoperte:0},items.length,oggiConfronto)])),[fornitori,totaliPerFornitore,items.length,oggiConfronto]);
+  const valide = fornitori.filter(f => confronti[f.id]?.confrontabile);
+  const minimo = Math.min(...valide.map(f => confronti[f.id].totale!));
+  const migliori = new Set(valide.filter(f => confronti[f.id].totale === minimo).map(f => f.id));
+
 
   if (isLoading) {
     return (
@@ -296,18 +292,19 @@ export default function SupplierRfqDetail() {
         </div>
         {rfq.status !== "aggiudicata" && rfq.status !== "annullata" && (
           <div className="flex flex-wrap items-center gap-2">
-            {haRisposte && !chiusa && (
+            {haRisposte && confrontoVisibile && !chiusa && (
               <Button
                 size="sm"
                 className="gap-1.5"
                 disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending || updateRfq.isPending}
                 onClick={() => {
-                  const scelto = fornitori.find((f) => f.id === miglioreTotale) ?? fornitori.find((f) => f.status === "risposta");
+                  const scelto = migliori.size === 1 ? valide.find(f=>migliori.has(f.id)) : undefined;
                   if (scelto) setAggiudicaA(scelto);
+                  else document.getElementById("rdo-scelta")?.focus();
                 }}
               >
                 <Trophy className="h-4 w-4" />
-                {tTesto("Crea ordine da offerta")}
+                {migliori.size===1?tTesto("Crea ordine da offerta"):tTesto("Esamina le offerte")}
               </Button>
             )}
             <Button
@@ -332,8 +329,8 @@ export default function SupplierRfqDetail() {
         riepilogo={[
           { etichetta: tTesto("Voci"), valore: `${items.length}` },
           { etichetta: tTesto("Risposte"), valore: fornitori.length === 0 ? tTesto("nessun fornitore") : tTesto("{n} su {totale}", { n: fornitori.filter(f=>f.status==="risposta").length, totale: fornitori.length }) },
-          ...(!senzaPrezzi && miglioreTotale && confronti[miglioreTotale]?.totale != null
-            ? [{ etichetta: tTesto("Offerta più bassa"), valore: `${formatCurrency(confronti[miglioreTotale].totale ?? 0)} · ${fornitori.find(f=>f.id===miglioreTotale)?.suppliers?.name ?? ""}` }]
+          ...(!senzaPrezzi && migliori.size > 0
+            ? [{ etichetta: tTesto("Offerta più bassa"), valore: `${formatCurrency(minimo)} · ${valide.filter(f=>migliori.has(f.id)).map(f=>f.suppliers?.name).join(", ")}` }]
             : []),
         ]}
       />
@@ -389,8 +386,8 @@ export default function SupplierRfqDetail() {
             ) : (
               <div className="divide-y rounded-md border">
                 {items.map((it, n) => (
-                  <div key={it.id} className="flex items-center gap-2 px-2 py-1.5">
-                    <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
+                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5">
+                    <span className="mt-2 w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
                     <CampoVoceRdo campo="descrizione" valore={it.descrizione} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{descrizione:value}})} />
                     <CampoVoceRdo campo="quantita" valore={Number(it.quantita)} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{quantita:value}})} />
                     <CampoVoceRdo campo="unita_misura" valore={it.unita_misura ?? "pz"} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{unita_misura:value}})} />
@@ -430,10 +427,17 @@ export default function SupplierRfqDetail() {
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {tTesto("Prezzi IVA esclusa. In verde il prezzo più basso; il totale più basso vale solo fra offerte complete, valide e col trasporto chiaro.")}
+                  {tTesto("Prezzi IVA esclusa. Il verde sulle singole voci indica il minimo prima del trasporto. Il confronto complessivo include le spese dichiarate.")}
                 </p>
               </CardHeader>
               <CardContent className="pt-0">
+              <div id="rdo-scelta" tabIndex={-1} className="scroll-mt-24">
+                <SintesiOfferte fornitori={fornitori} confronti={confronti} coperture={totaliPerFornitore} numero={items.length}
+                  apri={id=>{
+                    setFornitoreAperto(id);
+                    document.getElementById("rdo-dettagli-"+id)?.focus();
+                  }}/>
+              </div>
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-xs text-muted-foreground">
@@ -450,14 +454,14 @@ export default function SupplierRfqDetail() {
                   <tbody>
                     {items.map((it) => (
                       <tr key={it.id} className="border-b">
-                        <td className="p-2 pl-3">{it.descrizione}{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
+                        <td className="p-2 pl-3"><span className="block whitespace-pre-wrap">{it.descrizione}</span>{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
                         <td className="p-2 text-right text-slate-500">
                           {Number(it.quantita).toLocaleString(intlCampo())} {it.unita_misura ?? tTesto("pz")}
                         </td>
                         {fornitori.map((f) => {
-                          const q = quotes.find((x) => x.rfq_item_id === it.id && x.rfq_supplier_id === f.id);
+                          const q = prezzi.get(it.id + ":" + f.id);
                           const tot = totaleRigaOfferta(q, Number(it.quantita));
-                          const vince = migliorePerRiga[it.id] === f.id;
+                          const vince = tot != null && tot === minimi.get(it.id) && f.status==="risposta" && !f.aggancio_da_confermare && !confronti[f.id].scaduta;
                           const stato = statoVoceOfferta(q);
                           return (
                             <td key={f.id} className={`p-1 ${vince ? "bg-emerald-50" : ""}`}>
@@ -524,7 +528,7 @@ export default function SupplierRfqDetail() {
                       <td colSpan={2} className="p-2 pl-3 text-right font-bold">{tTesto("Somma righe confrontate")}</td>
                       {fornitori.map((f) => {
                         const t = totaliPerFornitore[f.id]?.totale;
-                        const vince = miglioreTotale === f.id;
+                        const vince = migliori.has(f.id);
                         return (
                           <td
                             key={f.id}
@@ -563,7 +567,7 @@ export default function SupplierRfqDetail() {
                         })}
                       </tr>
                     )}
-                    <tr className="border-t bg-blue-50/40"><th colSpan={2} className="p-2 pl-3 text-right text-xs">{tTesto("Totale complessivo noto")}</th>{fornitori.map(f=>{const c=confronti[f.id];return <td key={f.id} className={`p-2 text-right text-sm font-semibold ${miglioreTotale===f.id?"bg-emerald-50 text-emerald-800":""}`}>{c.totale==null?"—":formatCurrency(c.totale)}{miglioreTotale===f.id&&<span className="block text-[10px]">{tTesto("Più basso tra offerte confrontabili")}</span>}{!c.coerente&&<span className="block text-[10px] text-red-700">{tTesto("Totale documento da riconciliare")}</span>}{!c.trasportoNoto&&<span className="block text-[10px] text-amber-700">{tTesto("Trasporto da definire")}</span>}</td>;})}</tr>
+                    <tr className="border-t bg-blue-50/40"><th colSpan={2} className="p-2 pl-3 text-right text-xs">{tTesto("Totale complessivo noto")}</th>{fornitori.map(f=>{const c=confronti[f.id];return <td key={f.id} className={`p-2 text-right text-sm font-semibold ${migliori.has(f.id)?"bg-emerald-50 text-emerald-800":""}`}>{c.totale==null?"—":formatCurrency(c.totale)}{migliori.has(f.id)&&<span className="block text-[10px]">{tTesto("Più basso tra offerte confrontabili")}</span>}{!c.coerente&&<span className="block text-[10px] text-red-700">{tTesto("Totale documento da riconciliare")}</span>}{!c.trasportoNoto&&<span className="block text-[10px] text-amber-700">{tTesto("Trasporto da definire")}</span>}</td>;})}</tr>
                     {(["Trasporto","Consegna","Pagamento","Validità","Disponibilità"] as const).map(label=><tr key={label} className="border-t text-xs"><th colSpan={2} className="p-2 pl-3 text-right font-medium">{tTesto(label)}</th>{fornitori.map(f=><td key={f.id} className="max-w-[18rem] break-words p-2 text-right text-slate-600">{label==="Trasporto"?<>{tTesto(TRASPORTO_LABELS[f.trasporto_tipo??"da_confermare"])}{f.trasporto_tipo==="extra"&&f.costo_trasporto!=null?` · ${formatCurrency(Number(f.costo_trasporto))}`:""}</>:label==="Consegna"?f.giorni_consegna==null?tTesto("Da indicare"):tTesto("{giorni_consegna} giorni", { giorni_consegna: String(f.giorni_consegna ?? "") }):label==="Pagamento"?f.condizioni_pagamento||tTesto("Da indicare"):label==="Validità"?<span className={confronti[f.id].scaduta?"text-red-700 font-semibold":""}>{dataIt(f.validita_offerta)}{confronti[f.id].scaduta?` ${tTesto("· Scaduta")}`:""}</span>:<>{tTesto("{coperte}/{totale} voci", { coperte: totaliPerFornitore[f.id]?.righeCoperte??0, totale: items.length })}{f.disponibilita_note&&<span className="mt-1 block whitespace-pre-wrap">{f.disponibilita_note}</span>}</>}</td>)}</tr>)}
                   </tfoot>
                 </table>
@@ -628,7 +632,7 @@ export default function SupplierRfqDetail() {
                     <button
                       type="button"
                       className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-slate-50"
-                      aria-expanded={aperto}
+                      id={"rdo-dettagli-"+f.id} style={{scrollMarginTop:100}} aria-expanded={aperto}
                       aria-controls={`rdo-fornitore-${f.id}`}
                       aria-label={tTesto("Dettagli {nome}", { nome: String(nome ?? "") })}
                       onClick={() => setFornitoreAperto(aperto ? null : f.id)}
@@ -652,7 +656,7 @@ export default function SupplierRfqDetail() {
                         size="sm"
                         variant="outline"
                         className="h-7 shrink-0 px-2 text-xs"
-                        disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending}
+                        disabled={f.aggancio_da_confermare || editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending}
                         onClick={() => setAggiudicaA(f)}
                       >
                         <Trophy className="h-3 w-3 sm:mr-1" /><span className="hidden sm:inline">{tTesto("Scegli questo")}</span><span className="sr-only sm:hidden">{tTesto("Scegli {nome}", { nome: String(nome ?? "") })}</span>
@@ -690,6 +694,10 @@ export default function SupplierRfqDetail() {
                       <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5 text-amber-600" />
                       <span>
                         {tTesto("Risposta agganciata dal mittente, non dal codice: controlla che sia davvero per questa richiesta.")}
+                        {!chiusa && <Button size="sm" variant="outline" className="mt-2 block" disabled={updateFornitore.isPending}
+                          onClick={()=>updateFornitore.mutate({id:f.id,updates:{aggancio_da_confermare:false}})}>
+                          {tTesto("Confermo l’abbinamento")}
+                        </Button>}
                       </span>
                     </div>
                   )}
@@ -1038,7 +1046,7 @@ export default function SupplierRfqDetail() {
             })()}
             {aggiudicaA&&confronti[aggiudicaA.id]?.scaduta&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{tTesto("L’offerta è scaduta. Chiedi conferma al fornitore e aggiorna la validità prima di scegliere.")}</p>}
             {aggiudicaA&&!confronti[aggiudicaA.id]?.coerente&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{tTesto("Il totale documento non coincide con voci e trasporto. Correggi gli importi prima di aggiudicare.")}</p>}
-            {aggiudicaA && miglioreTotale && aggiudicaA.id !== miglioreTotale && (
+            {aggiudicaA && migliori.size > 0 && (confronti[aggiudicaA.id]?.totale ?? 0) > minimo && (
               <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
                 <span>

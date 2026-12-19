@@ -1,3 +1,4 @@
+import { TeamCalendars } from "@/components/integrations/TeamCalendars";
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,6 +54,15 @@ const ICONA_DIREZIONE: Record<DirezioneSync, typeof ArrowRightLeft> = {
 };
 
 export function UserCalendarTab() {
+  const { userId } = useParams<{ userId: string }>();
+  const { role, user } = useAuth();
+  if (!userId) return null;
+  if (role === "company_admin" || role === "super_admin") return <TeamCalendars userId={userId} />;
+  if (user?.id !== userId) return <p>Accesso ai collegamenti riservato agli amministratori.</p>;
+  return <CalendarioPersonale key={userId} />;
+}
+
+function CalendarioPersonale() {
   const t = useT();
   const { userId } = useParams<{ userId: string }>();
   const { effectiveCompany, user: authUser } = useAuth();
@@ -60,8 +70,8 @@ export function UserCalendarTab() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const { data: gcalConn, isLoading: connLoading } = useGoogleCalendarConnection(userId, companyId);
-  const { data: prefsData, isLoading: prefsLoading } = useUserCalendarPrefs(userId);
+  const { data: gcalConn, isLoading: connLoading, isError: connError } = useGoogleCalendarConnection(userId, companyId);
+  const { data: prefsData, isLoading: prefsLoading } = useUserCalendarPrefs(userId, companyId);
   const saveMutation = useSaveUserCalendarPrefs(userId, companyId);
   const disconnectMutation = useDisconnectGoogleCalendar(userId, companyId);
   const [syncing, setSyncing] = useState(false);
@@ -154,6 +164,7 @@ export function UserCalendarTab() {
     }
   };
 
+  if (connError) return <p role="alert">Stato del calendario non verificabile.</p>;
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -258,7 +269,7 @@ export function UserCalendarTab() {
             <CardTitle className="text-base">{t("Microsoft Outlook")}</CardTitle>
           </div>
           <CardDescription>
-            {t("La sincronizzazione con Outlook (Microsoft 365) è attiva, in sola lettura: gli impegni Outlook compaiono come occupati nel calendario. Si collega con l'account Microsoft da Impostazioni → Calendari.")}
+            {t("Outlook Calendar (Microsoft 365)")}
           </CardDescription>
         </CardHeader>
         {isOwnProfile && (
@@ -283,7 +294,7 @@ export function UserCalendarTab() {
             <CardTitle className="text-base">{t("Apple Calendar")}</CardTitle>
           </div>
           <CardDescription>
-            {t("La sincronizzazione con Apple Calendar (iCal) è attiva. Si collega da Impostazioni → Calendari, con una password per app di iCloud.")}
+            {t("Apple Calendar (iCloud)")}
           </CardDescription>
         </CardHeader>
         {isOwnProfile && (

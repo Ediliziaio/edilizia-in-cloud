@@ -21,6 +21,10 @@ def instruction(prop):
 def schema(version,kind):
  parser=E.XMLParser(resolve_entities=False,no_network=True,load_dtd=False)
  return E.XMLSchema(E.parse(str(Path(__file__).parent/'schemas'/version/'maindoc'/f'UBL-QualificationApplication{kind}-{version}.xsd'),parser))
+def criterion_groups(criterion):
+ return criterion.findall('.//cac:TenderingCriterionPropertyGroup',NS)+criterion.findall('.//cac:SubsidiaryTenderingCriterionPropertyGroup',NS)
+def indexed_groups(root):
+ return {f'g:{ci}:{gi}':node for ci,criterion in enumerate(root.findall('cac:TenderingCriterion',NS)) for gi,node in enumerate(criterion_groups(criterion))}
 def inspect(raw):
  if len(raw)>10_000_000:raise ValueError('Request troppo estesa: massimo 10 MB')
  if re.search(br'<!DOCTYPE|<!ENTITY',raw,re.I):raise ValueError('DTD ed entità esterne non ammessi')
@@ -36,7 +40,7 @@ def inspect(raw):
  for ci,criterion in enumerate(root.findall('cac:TenderingCriterion',NS)):
   label=text(criterion,'cbc:Name') or text(criterion,'cbc:Description')
   criterion_id=text(criterion,'cbc:ID');criterion_type=text(criterion,'cbc:CriterionTypeCode')
-  group_nodes=criterion.findall('.//cac:TenderingCriterionPropertyGroup',NS)+criterion.findall('.//cac:SubsidiaryTenderingCriterionPropertyGroup',NS)
+  group_nodes=criterion_groups(criterion)
   group_keys={node:f'g:{ci}:{gi}' for gi,node in enumerate(group_nodes)}
   for node,key in group_keys.items():
    direct=[text(x,'cbc:ID') for x in node.findall('.//cac:TenderingCriterionProperty',NS) if text(x,'cbc:TypeCode')=='QUESTION']
@@ -69,17 +73,96 @@ def inspect(raw):
  meta={'request_id':text(root,'cbc:ID'),'profile':profile,'ubl_version':version,'questions':questions,'warnings':warnings,'request_xsd':valid,'can_generate':bool(valid and questions and not unsupported and not ambiguous),'groups':groups,'compiler_revision':3,'lots':[{'id':text(l,'cbc:ID'),'label':text(l,'cbc:ID')} for l in root.findall('cac:ProcurementProjectLot',NS)]}
  return root,meta
 
+def size_list_version(root):
+ customization=root.find('cbc:CustomizationID',NS)
+ return customization.get('schemeVersionID','') if customization is not None else ''
+
+def scope_errors(root,meta,input):
+ answers=input.get('answers',{});chosen=input.get('lots',[]);lot_ids={lot['id'] for lot in meta['lots']}
+ identity=input.get('identity',{});working_only=input.get('working_only')
+ errors=[]
+ if not working_only:
+  if any(not identity.get(k,'').strip() for k in ('name','tax_id','signer')):
+   errors.append(('identity','Completare identità dell’operatore e dichiarante'))
+  if not re.fullmatch('[A-Z]{2,3}',identity.get('country','')):
+   errors.append(('country','Codice paese da verificare nelle istruzioni'))
+ company_size=identity.get('company_size','')
+ if company_size not in ('','MICRO','SMALL','MEDIUM','SME','LARGE'):
+  errors.append(('company_size','Dimensione aziendale non riconosciuta'))
+ elif company_size and not working_only and meta['can_generate'] and size_list_version(root) not in ('2.1.1','3.3.0'):
+  errors.append(('company_size','Verificare la dimensione aziendale sul servizio DGUE: versione dell’elenco non riconosciuta'))
+ if set(answers)-{q['id'] for q in meta['questions']}:
+  errors.append(('answers','Risposta per una domanda non presente nella Request'))
+ if len(set(chosen))!=len(chosen) or set(chosen)-lot_ids or lot_ids and not chosen and not working_only:
+  errors.append(('lots','Confermare i lotti effettivi della Request'))
+ return errors
+
+def checked_questions(root,meta,input):
+ answers=input.get('answers',{});chosen=input.get('lots',[])
+ questions={q['id']:q for q in meta['questions']}
+ items=[];validated=[];repeated=[]
+ def record_error(id,message):
+  items.append({'id':id,'state':'invalid','error':message})
+ def check(q,context,group=None,occurrence=None):
+  qid=q['id'];applicable=active(q,context);value=None;error=None
+  state='inactive' if applicable is False else 'pending' if applicable is None else 'complete'
+  if applicable is None:error='Condizione ancora da risolvere'
+  if applicable is True:
+   try:value=checked(q,context.get(qid),chosen)
+   except ValueError as exc:state='invalid';error=str(exc)
+  item={'id':qid,'state':state,'error':error}
+  if group is not None:
+   item.update(id=f'{group}:{occurrence}:{qid}',question_id=qid,repeat_group=group,occurrence=occurrence)
+  items.append(item)
+  if state=='complete':validated.append((q,value,group,occurrence))
+ for key,message in scope_errors(root,meta,input):record_error(f'scope:{key}',message)
+ for q in meta['questions']:check(q,answers)
+ repetitions=input.get('repetitions',{})
+ if not isinstance(repetitions,dict) or len(repetitions)>100:
+  record_error('repetitions','Gruppi ripetuti non validi')
+  return items,validated,repeated
+ groups={group['key']:group for group in meta['groups'] if group['repeatable']}
+ count=len(questions)
+ for key,instances in repetitions.items():
+  group=groups.get(key)
+  if group is None or not isinstance(instances,list) or len(instances)>20:
+   record_error(key,'Gruppo non ripetibile o troppe ripetizioni')
+   continue
+  qids=set(group['question_ids'])
+  count+=len(instances)*len(qids)
+  if count>3000:
+   record_error(key,'Massimo 3000 risposte comprese le ripetizioni')
+   break
+  outside={qid:value for qid,value in answers.items() if qid not in qids}
+  for occurrence,instance in enumerate(instances,1):
+   if not isinstance(instance,dict) or set(instance)-qids:
+    record_error(f'{key}:{occurrence}','Domanda estranea al gruppo ripetuto')
+    continue
+   repeated.append((key,occurrence))
+   context={**outside,**instance}
+   for qid in group['question_ids']:check(questions[qid],context,key,occurrence)
+ return items,validated,repeated
+
 def compile_request(raw,input):
  root,meta=inspect(raw);answers=input.get('answers',{});identity=input.get('identity',{})
  if input.get('confirmed') is not True:raise ValueError('Confermare le dichiarazioni')
- if not input.get('working_only') and any(not identity.get(k,'').strip() for k in('name','tax_id','signer','country')):raise ValueError('Completare identità dell’operatore e dichiarante')
- if not input.get('working_only') and not re.fullmatch('[A-Z]{2,3}',identity.get('country','')):raise ValueError('Codice paese da verificare nelle istruzioni')
- allowed={q['id'] for q in meta['questions']}
- if set(answers)-allowed:raise ValueError('Risposta per una domanda non presente nella Request')
- chosen=input.get('lots',[]);lot_ids=[l['id'] for l in meta['lots']]
- if len(set(chosen))!=len(chosen) or set(chosen)-set(lot_ids) or lot_ids and not chosen and not input.get('working_only'):raise ValueError('Confermare i lotti effettivi della Request')
+ company_size=identity.get('company_size','')
+ chosen=input.get('lots',[])
  if input.get('working_only') or not meta['can_generate']:
-  return {'name':'QUESTIONARIO_DGUE_DA_COMPLETARE.json','content_base64':base64.b64encode(json.dumps({'kind':'questionario_di_lavoro_NON_Response_DGUE','request':meta,'identity':identity,'lots':chosen,'answers':answers,'repetitions':input.get('repetitions',{})},ensure_ascii=False,indent=2).encode()).decode(),'validation':{'xsd':False,'business_rules':'Questionario di lavoro: usare il servizio DGUE della procedura'},'unresolved':max(1,sum(active(q,answers) is not False and blank(answers.get(q['id'])) for q in meta['questions']))}
+  for _,message in scope_errors(root,meta,input):raise ValueError(message)
+  questionnaire={'kind':'questionario_di_lavoro_NON_Response_DGUE','request':meta,'identity':identity,'lots':chosen,'answers':answers,'repetitions':input.get('repetitions',{})}
+  scope_hash=input.get('questionnaire_scope_hash')
+  if scope_hash:questionnaire['request_scope_hash']=scope_hash
+  content=base64.b64encode(json.dumps(questionnaire,ensure_ascii=False,indent=2,sort_keys=bool(scope_hash)).encode()).decode()
+  return {'name':'QUESTIONARIO_DGUE_DA_COMPLETARE.json','content_base64':content,'validation':{'xsd':False,'business_rules':'Questionario di lavoro: usare il servizio DGUE della procedura'},'unresolved':max(1,sum(active(q,answers) is not False and blank(answers.get(q['id'])) for q in meta['questions']))}
+ items,validated,repeated=checked_questions(root,meta,input)
+ labels={q['id']:q['label'] for q in meta['questions']}
+ for item in items:
+  if item['state'] not in ('invalid','pending'):continue
+  label=labels.get(item.get('question_id',item['id']))
+  detail=f': {label}' if label else ''
+  if item.get('occurrence'):detail+=f' · ripetizione {item["occurrence"]}'
+  raise ValueError(item['error']+detail)
  result=E.Element('{'+ROOT+'Response-2}QualificationApplicationResponse',nsmap={None:ROOT+'Response-2','cbc':CBC,'cac':CAC})
  def add(parent,namespace,name,value,**attrs):
   e=E.SubElement(parent,'{'+namespace+'}'+name,**attrs);e.text=value;return e
@@ -106,56 +189,48 @@ def compile_request(raw,input):
   role=E.SubElement(operator,'{'+CAC+'}EconomicOperatorRole');role_version=next((n.get('listVersionID') for n in root.findall('.//cbc:CriterionTypeCode',NS) if n.get('listVersionID') in ('2.1.1','3.3.0')),meta.get('ubl_version',''))
   add(role,CBC,'RoleCode',input['operator_role_code'],listID='EORoleType',listAgencyID='EU-COM-GROW',listVersionID=role_version)
  party=E.SubElement(operator,'{'+CAC+'}Party')
+ if company_size:
+  add(party,CBC,'IndustryClassificationCode',company_size,listID='EOIndustryClassificationCode',listAgencyID='EU-COM-GROW',listVersionID=size_list_version(root))
  ident=E.SubElement(party,'{'+CAC+'}PartyIdentification');add(ident,CBC,'ID',identity['tax_id'],**technical_attrs)
  name=E.SubElement(party,'{'+CAC+'}PartyName');add(name,CBC,'Name',identity['name'])
- address=E.SubElement(party,'{'+CAC+'}PostalAddress');country=E.SubElement(address,'{'+CAC+'}Country');add(country,CBC,'IdentificationCode',identity['country'])
+ address=E.SubElement(party,'{'+CAC+'}PostalAddress');country=E.SubElement(address,'{'+CAC+'}Country')
+ country_source=next((n for n in root.findall('.//cac:Country/cbc:IdentificationCode',NS) if (n.text or '').strip()==identity['country']),None)
+ country_attrs={k:v for k,v in country_source.attrib.items() if k in ('listID','listAgencyID','listVersionID','listAgencyName')} if country_source is not None else {}
+ add(country,CBC,'IdentificationCode',identity['country'],**country_attrs)
  contact=E.SubElement(party,'{'+CAC+'}Contact');add(contact,CBC,'Name',identity['signer'])
  for n in root.findall('cac:ProcurementProject',NS):result.append(copy.deepcopy(n))
  for n in root.findall('cac:ProcurementProjectLot',NS):
   if text(n,'cbc:ID') in chosen:result.append(copy.deepcopy(n))
  for n in root.findall('cac:TenderingCriterion',NS):result.append(copy.deepcopy(n))
- # Repeated leaf groups are explicit user additions. Clone their properties and
- # regenerate links, preserving every original criterion and requirement.
- evidences=[];work=[(q,answers.get(q['id']),answers) for q in meta['questions']]
- repetitions=input.get('repetitions',{})
- if not isinstance(repetitions,dict) or len(repetitions)>100:raise ValueError('Gruppi ripetuti non validi')
+ # Each repeat starts from the Request so a child repeat cannot be included
+ # accidentally when its parent is also repeated.
+ source_groups=indexed_groups(root)
+ last_group=indexed_groups(result)
+ links={}
  clone_bytes=0
- copied_criteria=result.findall('cac:TenderingCriterion',NS)
- original_groups={}
- for ci,criterion in enumerate(copied_criteria):
-  nodes=criterion.findall('.//cac:TenderingCriterionPropertyGroup',NS)+criterion.findall('.//cac:SubsidiaryTenderingCriterionPropertyGroup',NS)
-  original_groups.update({f'g:{ci}:{gi}':node for gi,node in enumerate(nodes)})
- for key,instances in repetitions.items():
-  group=next((g for g in meta['groups'] if g['key']==key and g['repeatable']),None)
-  if not group or not isinstance(instances,list) or len(instances)>20:raise ValueError('Gruppo non ripetibile o troppe ripetizioni')
-  if len(work)+len(instances)*len(group['question_ids'])>3000:raise ValueError('Massimo 3000 risposte comprese le ripetizioni')
-  original=original_groups[key]
-  clone_bytes+=len(E.tostring(original))*len(instances)
+ for key,occurrence in repeated:
+  original=source_groups[key]
+  clone_bytes+=len(E.tostring(original))
   if clone_bytes>5_000_000:raise ValueError('Gruppi aggiuntivi troppo estesi: ridurre le ripetizioni')
-  for instance in instances:
-   if set(instance)-set(group['question_ids']):raise ValueError('Domanda estranea al gruppo ripetuto')
-   cloned=copy.deepcopy(original);original.addnext(cloned)
-   for node in cloned.findall('.//cbc:ID',NS):node.text=str(uuid.uuid4())
-   # ID on the group itself is not a descendant property.
-   cloned.find('cbc:ID',NS).text=str(uuid.uuid4())
-   props=cloned.findall('.//cac:TenderingCriterionProperty',NS)
-   source_props=original.findall('.//cac:TenderingCriterionProperty',NS)
-   remap={text(a,'cbc:ID'):text(b,'cbc:ID') for a,b in zip(source_props,props)}
-   context={**answers,**{remap[k]:v for k,v in instance.items()}}
-   for source_prop,prop in zip(source_props,props):
-    old_id=text(source_prop,'cbc:ID')
-    q=next((q for q in meta['questions'] if q['id']==old_id),None)
-    if q:work.append(({**q,'id':text(prop,'cbc:ID'),'conditions':[{**c,'id':remap.get(c['id'],c['id'])} for c in q['conditions']]},instance.get(old_id),context))
- for q,answer,context in work:
-  applicable=active(q,context)
-  if applicable is False:continue
-  if applicable is None:raise ValueError('Condizione ancora da risolvere: '+q['label'])
-  try:value=checked(q,answer,chosen)
-  except Exception as e:raise ValueError(str(e)+': '+q['label'])
-  response=E.SubElement(result,'{'+CAC+'}TenderingCriterionResponse');add(response,CBC,'ID',str(uuid.uuid4()),**technical_attrs);add(response,CBC,'ValidatedCriterionPropertyID',q['id'],**q.get('id_attributes',{}))
-  append_value(response,q,value,evidences)
+  cloned=copy.deepcopy(original);last_group[key].addnext(cloned);last_group[key]=cloned
+  for group in [cloned,*criterion_groups(cloned)]:group.find('cbc:ID',NS).text=str(uuid.uuid4())
+  for prop in cloned.findall('.//cac:TenderingCriterionProperty',NS):
+   node=prop.find('cbc:ID',NS)
+   if node is None:continue
+   old_id=text(prop,'cbc:ID');node.text=str(uuid.uuid4())
+   links[key,occurrence,old_id]=node.text
+ evidences=[]
+ lot_attributes={text(n,'cbc:ID'):dict(n.find('cbc:ID',NS).attrib) for n in root.findall('cac:ProcurementProjectLot',NS)}
+ for q,value,key,occurrence in validated:
+  property_id=q['id'] if key is None else links[key,occurrence,q['id']]
+  response=E.SubElement(result,'{'+CAC+'}TenderingCriterionResponse');add(response,CBC,'ID',str(uuid.uuid4()),**technical_attrs);add(response,CBC,'ValidatedCriterionPropertyID',property_id,**q.get('id_attributes',{}))
+  append_value(response,{**q,'lot_attributes':lot_attributes},value,evidences)
  for n in root.findall('cac:AdditionalDocumentReference',NS):result.append(copy.deepcopy(n))
- ref=E.SubElement(result,'{'+CAC+'}AdditionalDocumentReference');add(ref,CBC,'ID',meta['request_id'],**dict(root.find('cbc:ID',NS).attrib));add(ref,CBC,'DocumentDescription','Request originale della procedura')
+ ref=E.SubElement(result,'{'+CAC+'}AdditionalDocumentReference');add(ref,CBC,'ID',meta['request_id'],**dict(root.find('cbc:ID',NS).attrib))
+ customization=root.find('cbc:CustomizationID',NS)
+ if customization is not None and customization.get('schemeVersionID')=='2.1.1':
+  add(ref,CBC,'DocumentTypeCode','ESPD_REQUEST',listID='DocRefContentType',listAgencyID='EU-COM-GROW',listVersionID='2.1.1')
+ add(ref,CBC,'DocumentDescription','Request originale della procedura')
  append_evidence(result,evidences)
  xsd=schema(meta['ubl_version'],'Response')
  if not xsd.validate(result):raise ValueError('Response non valida XSD: '+str(xsd.error_log.last_error.message)[:500])
@@ -163,20 +238,14 @@ def compile_request(raw,input):
  if len(output)>5_000_000:raise ValueError('Response troppo estesa per il compilatore locale')
  return {'name':'BOZZA_DGUE_Response.xml','content_base64':base64.b64encode(output).decode(),'validation':{'xsd':True,'business_rules':'Controllati ID, collegamenti Request/Response, lotti, valori tipizzati, periodi, prove e gruppi ripetuti. Tassonomia italiana e regole del portale da verificare.'},'unresolved':1}
 
-def validate_answers(meta,input):
- answers=input.get('answers',{});chosen=input.get('lots',[]);items=[]
- for q in meta['questions']:
-  state=active(q,answers);error=None
-  if state is True:
-   try:checked(q,answers.get(q['id']),chosen)
-   except Exception as e:error=str(e)
-  items.append({'id':q['id'],'state':'inactive' if state is False else 'pending' if state is None else 'invalid' if error else 'complete','error':error})
- return {'items':items,'complete':sum(i['state']=='complete' for i in items),'inactive':sum(i['state']=='inactive' for i in items),'pending':sum(i['state'] in ('pending','invalid') for i in items),'can_compile':meta['can_generate'] and all(i['state'] in ('complete','inactive') for i in items)}
+def validate_answers(root,meta,input):
+ items,_,_=checked_questions(root,meta,input)
+ return {'items':items,'complete':sum(i['state']=='complete' for i in items),'inactive':sum(i['state']=='inactive' for i in items),'pending':sum(i['state'] in ('pending','invalid') for i in items),'can_compile':not input.get('working_only') and meta['can_generate'] and all(i['state'] in ('complete','inactive') for i in items)}
 
 def main():
  body=json.load(sys.stdin);raw=Path(body['source']).read_bytes()
  if body['operation']=='inspect':_,meta=inspect(raw);print(json.dumps(meta,ensure_ascii=False))
- elif body['operation']=='check':_,meta=inspect(raw);print(json.dumps(validate_answers(meta,body),ensure_ascii=False))
+ elif body['operation']=='check':root,meta=inspect(raw);print(json.dumps(validate_answers(root,meta,body),ensure_ascii=False))
  else:print(json.dumps(compile_request(raw,body),ensure_ascii=False))
 if __name__=='__main__':
  try:main()

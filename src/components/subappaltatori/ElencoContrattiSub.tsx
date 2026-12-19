@@ -1,5 +1,8 @@
+import { IndicatoriDitta } from "./IndicatoriDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { LayoutGrid, Columns3, List, Search, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -165,6 +168,19 @@ export function ElencoContrattiSub({
           )
         : b.contratto.created_at.localeCompare(a.contratto.created_at),
   );
+  // Colonne a scelta (07/12/2026): l'ordine resta quello del menu «Ordina».
+  const colonne = useColonneTabella(`contratti_sub_${contesto}`, [
+    { chiave: "contratto", etichetta: t("Contratto / commessa"), fissa: true, ancorata: "inizio" },
+    { chiave: "stato", etichetta: t("Stato lavori") },
+    { chiave: "firma", etichetta: t("Firma") },
+    { chiave: "valore", etichetta: t("Valore con oneri") },
+    { chiave: "avanzamento", etichetta: t("Avanzamento SAL") },
+    { chiave: "netto", etichetta: t("Netto SAL non pagati") },
+    { chiave: "fine", etichetta: t("Fine prevista") },
+    ...(onCommessa ? [{ chiave: "commessa", etichetta: t("Commessa"), fissa: true, ancorata: "fine" as const }] : []),
+  ]);
+  const chiavi = colonne.colonne.map((c) => c.chiave);
+  const celle = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k]}</Fragment>);
   const ultima = Math.max(0, Math.ceil(filtrate.length / 20) - 1);
   const corrente = Math.min(pagina, ultima);
   const visibili = filtrate.slice(corrente * 20, (corrente + 1) * 20);
@@ -189,32 +205,20 @@ export function ElencoContrattiSub({
   const scheda = (r: RigaContrattoSub) => (
     <div key={r.contratto.id} className="space-y-1">
       <Scheda riga={r} onApri={onApri} />
-      {azioneLavorazioni(r.contratto)}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {azioneLavorazioni(r.contratto)}
+        {onCommessa&&<Button size="sm" variant="outline" onClick={()=>onCommessa(r.contratto.order_id)}>{t("Apri commessa")}</Button>}
+      </div>
     </div>
   );
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ["Contratti", righe.length],
-          [
-            "Attivi",
-            righe.filter((r) => r.contratto.stato === "attivo").length,
-          ],
-          [
-            "Senza firma registrata",
-            righe.filter(
-              (r) => r.firma !== "firmato" && r.firma !== "non_disponibile",
-            ).length,
-          ],
-          ["Valore con oneri", euroSub(totale)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border bg-background p-3">
-            <p className="text-xs text-muted-foreground">{t(String(label))}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
-          </div>
-        ))}
-      </div>
+      <IndicatoriDitta dati={[
+        [t("Contratti"), righe.length],
+        [t("Attivi"), righe.filter((r) => r.contratto.stato === "attivo").length],
+        [t("Senza firma registrata"), righe.filter((r) => r.firma !== "firmato" && r.firma !== "non_disponibile").length],
+        [t("Valore con oneri"), euroSub(totale)],
+      ]} />
       <div className="space-y-3 rounded-xl border bg-background p-3">
         <div className="flex flex-wrap gap-2">
           <div
@@ -241,7 +245,7 @@ export function ElencoContrattiSub({
               </Button>
             ))}
           </div>
-          <div className="relative min-w-48 flex-1">
+          <div className="relative min-w-0 flex-1 basis-56">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca contratti e commesse")}
@@ -275,7 +279,7 @@ export function ElencoContrattiSub({
             <option value="fine">{t("Fine prevista")}</option>
           </UniformSelect>
         </div>
-        <div
+        {(righe.length>1||fase!=="tutti")&&<div
           className="flex flex-wrap items-center gap-1 border-t pt-2"
           role="group"
           aria-label={t("Stato lavori")}
@@ -298,9 +302,9 @@ export function ElencoContrattiSub({
               </Button>
             ),
           )}
-        </div>
+        </div>}
       </div>
-      <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+      {righe.length>1&&<div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
         <p>
           {t("{n} di {totale} contratti ·", { n: filtrate.length, totale: righe.length })}{" "}
           {contesto === "commesse"
@@ -308,7 +312,7 @@ export function ElencoContrattiSub({
             : t("seleziona un contratto per i dettagli")}
         </p>
         <p>{t("Stato lavori e firma sono distinti")}</p>
-      </div>
+      </div>}
       {filtrate.length === 0 ? (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <p className="text-sm text-muted-foreground">
@@ -368,22 +372,21 @@ export function ElencoContrattiSub({
         </div>
       ) : (
         <>
+          <div className="hidden justify-end md:flex"><SceltaColonne colonne={colonne} compatto /></div>
           <div className="hidden overflow-x-auto rounded-xl border bg-background md:block">
             <table className="w-full min-w-[1050px] text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="p-3 font-medium">{t("Contratto / commessa")}</th>
-                  <th className="p-3 font-medium">{t("Stato lavori")}</th>
-                  <th className="p-3 font-medium">{t("Firma")}</th>
-                  <th className="p-3 text-right font-medium">
-                    {t("Valore con oneri")}
-                  </th>
-                  <th className="p-3 font-medium">{t("Avanzamento SAL")}</th>
-                  <th className="p-3 text-right font-medium">
-                    {t("Netto SAL non pagati")}
-                  </th>
-                  <th className="p-3 font-medium">{t("Fine prevista")}</th>
-                  {onCommessa && <th className="p-3 font-medium">{t("Commessa")}</th>}
+                  {celle({
+                    contratto: <th className="p-3 font-medium">{t("Contratto / commessa")}</th>,
+                    stato: <th className="p-3 font-medium">{t("Stato lavori")}</th>,
+                    firma: <th className="p-3 font-medium">{t("Firma")}</th>,
+                    valore: <th className="p-3 text-right font-medium">{t("Valore con oneri")}</th>,
+                    avanzamento: <th className="p-3 font-medium">{t("Avanzamento SAL")}</th>,
+                    netto: <th className="p-3 text-right font-medium">{t("Netto SAL non pagati")}</th>,
+                    fine: <th className="p-3 font-medium">{t("Fine prevista")}</th>,
+                    commessa: onCommessa && <th className="p-3 font-medium">{t("Commessa")}</th>,
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -393,6 +396,8 @@ export function ElencoContrattiSub({
                     className="cursor-pointer hover:bg-muted/30"
                     onClick={() => onApri(c.id)}
                   >
+                    {celle({
+                      contratto: (
                     <td className="max-w-xs p-3">
                       <button
                         className="text-left font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -411,23 +416,36 @@ export function ElencoContrattiSub({
                         <p className="mt-1 text-xs text-amber-800">{t("{n} verifiche contabili", { n: r.avvisi.length })}</p>
                       )}
                     </td>
+                      ),
+                      stato: (
                     <td className="p-3">
                       <Stato stato={c.stato} />
                     </td>
+                      ),
+                      firma: (
                     <td className="p-3 text-xs">{t(FIRME[f])}</td>
+                      ),
+                      valore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
                       {euroSub(r.valore)}
                     </td>
+                      ),
+                      avanzamento: (
                     <td className="p-3">
                       <Avanzamento r={r} />
                     </td>
+                      ),
+                      netto: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
                       {euroSub(r.daPagare)}
                     </td>
+                      ),
+                      fine: (
                     <td className="whitespace-nowrap p-3 text-xs">
                       {data(c.data_fine_prevista)}
                     </td>
-                    {onCommessa && (
+                      ),
+                      commessa: onCommessa && (
                       <td className="p-3"><div className="flex flex-wrap gap-1.5">
                         {azioneLavorazioni(c)}
                         <Button
@@ -441,7 +459,8 @@ export function ElencoContrattiSub({
                           {t("Apri commessa")}
                         </Button>
                       </div></td>
-                    )}
+                      ),
+                    })}
                   </tr>
                 ))}
               </tbody>

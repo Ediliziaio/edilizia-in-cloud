@@ -33,12 +33,14 @@ function genereDi(chiave: GenereLibero) {
   return GENERI.find((g) => g.chiave === chiave) ?? GENERI[GENERI.length - 1];
 }
 
-export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiungi, onIndietro }: {
+export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiungi, onIndietro, submitLabel = "Aggiungi alla giornata" }: {
   genere: GenereLibero;
   /** Quello che l'utente aveva già scritto nella ricerca. */
   testo: string;
   onAggiungi: (tipo: TipoIntervento, titolo: string, extra: Partial<Intervento>) => void;
   onIndietro: () => void;
+  /** Nel percorso guidato prepara il riepilogo, senza inserire ancora nulla. */
+  submitLabel?: string;
 }) {
   const [genere, setGenere] = useState<GenereLibero>(genereIniziale);
   const scelto = genereDi(genere);
@@ -66,7 +68,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); invia(); }}>
       <div className="flex items-center gap-1.5">
-        <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={onIndietro} aria-label="Torna alla ricerca">
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onIndietro} aria-label="Torna alla scelta">
           <ArrowLeft className="h-3.5 w-3.5" />
         </Button>
         <p className="text-xs font-semibold text-slate-800">Nuovo intervento</p>
@@ -126,21 +128,21 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
         <p className="mt-0.5 text-[10px] text-slate-400">«Dopo il cantiere»: passare in magazzino stasera. Non si scontra con la giornata in cantiere.</p>
       </div>
 
-      <div className="grid grid-cols-[1fr_5rem] gap-1.5">
+      <div className="grid grid-cols-[1fr_7rem] gap-1.5">
         <div>
           <Label htmlFor="il-note" className="text-[10px] font-semibold text-slate-500">Cosa sapere</Label>
           <Textarea id="il-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="Chiedere di Luca, bancale 3…" className="min-h-0 resize-none text-xs" />
         </div>
         <div>
-          <Label htmlFor="il-servono" className="text-[10px] font-semibold text-slate-500">Persone</Label>
+          <Label htmlFor="il-servono" className="text-xs font-semibold text-slate-500">Persone necessarie</Label>
           <Input id="il-servono" type="number" min={1} max={20} value={servono} onChange={(e) => setServono(e.target.value)}
             placeholder="—" className="h-8 text-xs" />
         </div>
       </div>
 
-      <Button type="submit" size="sm" className="h-8 w-full gap-1.5 bg-orange-500 text-xs hover:bg-orange-600">
-        Aggiungi alla giornata
+      <Button type="submit" size="sm" className="min-h-10 w-full gap-1.5 bg-orange-500 text-sm hover:bg-orange-600">
+        {submitLabel}
       </Button>
     </form>
   );

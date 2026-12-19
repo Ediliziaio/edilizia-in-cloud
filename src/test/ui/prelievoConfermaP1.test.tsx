@@ -70,3 +70,19 @@ describe("Conferma del prelievo", () => {
   });
 
 });
+
+it("30 · segnala la quantità non disponibile anche prima di scegliere un destinatario", () => {
+  state.available = 4;
+  render(<UscitaMerceSheet open initialWarehouseId="w" onOpenChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi cemento" }));
+  expect(screen.getByText(/richiesti 5, utilizzabili 4/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Controlla prelievo (1)" })).toBeDisabled();
+  expect(state.register).not.toHaveBeenCalled();
+});
+
+it("30 · ripete il controllo se la disponibilità iniziale era insufficiente", () => {
+  state.available = 4;
+  prepare();
+  expect(state.refetch).toHaveBeenCalledOnce();
+  expect(state.register).not.toHaveBeenCalled();
+});

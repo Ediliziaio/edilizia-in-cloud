@@ -23,21 +23,23 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const PASSI = ["Periodo", "Lavori", "Riepilogo"] as const;
 
-export function NuovoSalDialog({ open, onOpenChange, generaleId, contratto, figlie, ultimoAl }: {
+export function NuovoSalDialog({ open, onOpenChange, generaleId, contratto, figlie, ultimoAl, onCreato }: {
   open: boolean; onOpenChange: (o: boolean) => void; generaleId: string; contratto: ContrattoGenerale;
   figlie: FigliaGenerale[]; ultimoAl: string | null;
+  /** Il SAL appena creato: da qui si apre la lettera di trasmissione. */
+  onCreato?: (salId: string) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-        {open && <Procedura chiudi={() => onOpenChange(false)} generaleId={generaleId} contratto={contratto} figlie={figlie} ultimoAl={ultimoAl} />}
+        {open && <Procedura chiudi={() => onOpenChange(false)} onCreato={onCreato} generaleId={generaleId} contratto={contratto} figlie={figlie} ultimoAl={ultimoAl} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Procedura({ chiudi, generaleId, contratto, figlie, ultimoAl }: {
-  chiudi: () => void; generaleId: string; contratto: ContrattoGenerale; figlie: FigliaGenerale[]; ultimoAl: string | null;
+function Procedura({ chiudi, onCreato, generaleId, contratto, figlie, ultimoAl }: {
+  chiudi: () => void; onCreato?: (salId: string) => void; generaleId: string; contratto: ContrattoGenerale; figlie: FigliaGenerale[]; ultimoAl: string | null;
 }) {
   const tr = useT();
   const oggi = oggiIso();
@@ -62,7 +64,7 @@ function Procedura({ chiudi, generaleId, contratto, figlie, ultimoAl }: {
   const conferma = () => {
     // La data del documento la fissa l'emissione, come nei SAL di commessa.
     crea.mutate({ dal: dal || null, al, data: oggi, avanzamenti: inviati, note: note.trim() || null }, {
-      onSuccess: () => { toast.success(tr("Bozza del SAL n. {numero} pronta: controllala ed emettila.", { numero: a?.numero ?? "" })); chiudi(); },
+      onSuccess: (salId) => { toast.success(tr("Bozza del SAL n. {numero} pronta: controllala ed emettila.", { numero: a?.numero ?? "" })); chiudi(); onCreato?.(salId); },
       onError: (e) => toast.error(messaggioContratto(e, "il SAL")),
     });
   };

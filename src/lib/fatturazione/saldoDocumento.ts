@@ -1,4 +1,15 @@
 import type { SaldoRicevuta } from '@/hooks/useSaldiRicevute';
+export function conflittoPagamento(saldo: SaldoRicevuta | null | undefined, marcata = !!saldo?.pagata_il) {
+  return !!saldo && !saldo.stornata && (Number(saldo.segnata_non_registrata) > 0.005 ||
+    (marcata && (saldo.residuo == null || !Number.isFinite(Number(saldo.residuo)) ||
+      Number(saldo.residuo) > 0.005 || Number(saldo.rate_pagate) < Number(saldo.rate_totali))));
+}
+
+export function etichettaPagamento(saldo: SaldoRicevuta | null | undefined, conflitto = conflittoPagamento(saldo)) {
+  if (conflitto && !(Number(saldo?.segnata_non_registrata) > 0.005)) return 'Da verificare';
+  return statoSaldoRicevuta(saldo);
+}
+
 /** Solo proiezione: non inventa un pagamento da stato SDI, date o spunte storiche. */
 export function statoSaldoRicevuta(saldo: SaldoRicevuta | null | undefined) {
   if (!saldo) return 'Da verificare';
@@ -9,7 +20,7 @@ export function statoSaldoRicevuta(saldo: SaldoRicevuta | null | undefined) {
   return Number(saldo.pagato) > 0.005 ? 'Parziale' : 'Da pagare';
 }
 export function saldoRicevutaConfermato(saldo: SaldoRicevuta | null | undefined) {
-  return !!saldo && !(Number(saldo.segnata_non_registrata) > 0.005)
+  return !!saldo && !conflittoPagamento(saldo)
     && saldo.residuo != null && Number.isFinite(Number(saldo.residuo)) && Number(saldo.residuo) <= 0.005;
 }
 /** Il dovuto è già al netto delle note: il chiamante native sottrae stornato una sola volta. */

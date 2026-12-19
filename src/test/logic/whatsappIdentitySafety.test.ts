@@ -23,6 +23,11 @@ function db(employees: IdentityRow[], profiles: IdentityRow[], error = false, so
   } } as unknown as SupabaseClient;
 }
 describe("Identity ambiguity and revocation", () => {
+  it("riconosce il numero operativo senza creare un account", async () => {
+    const operaio = { ...employee, user_id: null as string | null, phone: null as string | null, phone_whatsapp: "333 123 4567", is_active: true } as const;
+    expect(await resolveIdentity(db([operaio], []), "393331234567", "company"))
+      .toMatchObject({ matched: true, employee_id: "employee", kind: "operaio" });
+  });
   it("does not choose one of two employees sharing the phone", async () => {
     expect((await resolveIdentity(db([employee, { ...employee, id: "other" }], []), "393331234567", "company")).matched).toBe(false);
     expect(roles).not.toHaveBeenCalled();
@@ -52,6 +57,15 @@ describe("Identity ambiguity and revocation", () => {
   it("does not treat an inactive employee as an authorized profile or customer", async () => {
     expect(await resolveIdentity(db([{ ...employee, is_active: false }], [{ id: "user", phone: employee.phone }]), "393331234567", "company"))
       .toMatchObject({ matched: false, negata: true, role_grants: [] });
+  });
+  it("keeps every worker's rights intact across consecutive messages (no shared list mutation)", async () => {
+    // 08/12/2026: lo splice sulla lista comune toglieva un permesso a ogni messaggio sullo stesso worker.
+    const primo = (await resolveIdentity(db([employee], []), "393331234567", "company")).role_grants;
+    for (let i = 0; i < 5; i++) await resolveIdentity(db([employee], []), "393331234567", "company");
+    const dopo = (await resolveIdentity(db([employee], []), "393331234567", "company")).role_grants;
+    expect(dopo).toEqual(primo);
+    expect(dopo).toEqual(expect.arrayContaining(["spese.write", "fasi.write", "cantieri.read_assigned"]));
+    expect(dopo).not.toContain("attivita_ufficio.write");
   });
   it("does not grant writes to a read-only user", async () => {
     const identity = await resolveIdentity(db([employee], [], false, true), "393331234567", "company");

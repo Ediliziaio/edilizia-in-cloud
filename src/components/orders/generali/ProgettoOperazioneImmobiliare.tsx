@@ -18,7 +18,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const EURO = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
-export function ProgettoOperazioneImmobiliare({ dati, generaleId, puoDocumenti }: { dati?: DatiSezioni; generaleId: string; puoDocumenti: boolean }) {
+export function ProgettoOperazioneImmobiliare({ dati, generaleId }: { dati?: DatiSezioni; generaleId: string; puoDocumenti: boolean }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
@@ -81,7 +81,7 @@ export function ProgettoOperazioneImmobiliare({ dati, generaleId, puoDocumenti }
       {progetto?.bozzaId && <Button asChild size="sm" variant="outline"><Link to={`/azienda/marketing/preventivi/computo?bozza=${progetto.bozzaId}&esistente=1&fase=3`}>{t("Apri il computo")}</Link></Button>}
       {progetto?.bozzaId && companyId && <ComputoStudioInCommessa companyId={companyId} orderId={generaleId} bozzaId={progetto.bozzaId}
         generale puoSalvare={permessi.canEditOrders && !permessi.solaLettura} />}
-      {puoDocumenti && <Button asChild size="sm" variant="outline"><Link to={`/azienda/ordini/${generaleId}?scheda=documenti`}>{t("Documenti di commessa")}</Link></Button>}
+      {/* «Documenti di commessa» tolto (07/12/2026): i documenti stanno nella riga di «Da fare» e nella scheda. */}
     </div>
   </section>;
 }

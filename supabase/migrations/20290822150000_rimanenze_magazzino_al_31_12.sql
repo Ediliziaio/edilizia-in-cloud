@@ -76,7 +76,9 @@ DECLARE f regprocedure; d text;
   v_prop_mat := round(coalesce((public.magazzino_valore_al(p_company, make_date(p_anno, 12, 31))->>''valore'')::numeric, 0), 2);';
 BEGIN
   FOR f IN SELECT p.oid::regprocedure FROM pg_proc p
-            WHERE p.proname IN ('commercial_rls_rpc_1168143', 'commercial_raw_rpc_1168143', 'contabilita_rimanenze')
+            WHERE p.proname IN ('commercial_rls_rpc_' || to_regprocedure('public.contabilita_rimanenze(uuid,integer,boolean,numeric,numeric)')::oid,
+                                'commercial_raw_rpc_' || to_regprocedure('public.contabilita_rimanenze(uuid,integer,boolean,numeric,numeric)')::oid,
+                                'contabilita_rimanenze')
               AND p.prosrc LIKE '%' || vecchio || '%' LOOP
     d := replace(pg_get_functiondef(f), vecchio, nuovo);
     EXECUTE d;

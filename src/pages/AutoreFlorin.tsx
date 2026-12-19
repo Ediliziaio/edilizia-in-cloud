@@ -15,7 +15,7 @@ import { FLO_AVATAR } from "@/data/blogAuthor";
 
 const AUTORE = {
   nome: BLOG_AUTHOR.name,
-  ruolo: "Fondatore di Edilizia in Cloud · Imprenditore edile · CEO di AEDIX",
+  ruolo: "Fondatore di Edilizia in Cloud · Imprenditore edile",
   url: BLOG_AUTHOR.url,
   sameAs: BLOG_AUTHOR.sameAs,
 };
@@ -27,9 +27,9 @@ export default function AutoreFlorin() {
   useSEO({
     title: "Florin Andriciuc, fondatore di Edilizia in Cloud",
     description:
-      "Chi scrive le guide di Edilizia in Cloud: Florin Andriciuc, imprenditore edile e CEO di AEDIX. Tutti gli articoli, dal margine di commessa alla fatturazione.",
+      "Chi scrive le guide di Edilizia in Cloud: Florin Andriciuc, imprenditore edile e fondatore della piattaforma. Tutti gli articoli, dal margine di commessa alla fatturazione.",
     canonical: "/autore/florin-andriciuc",
-    keywords: "Florin Andriciuc, Edilizia in Cloud, AEDIX, gestionale edilizia, guide imprese edili",
+    keywords: "Florin Andriciuc, Edilizia in Cloud, gestionale edilizia, guide imprese edili",
   });
 
   const articoli = blogPosts
@@ -54,7 +54,7 @@ export default function AutoreFlorin() {
             name: AUTORE.nome,
             jobTitle: "Fondatore",
             description:
-              "Imprenditore edile, fondatore di Edilizia in Cloud e CEO di AEDIX. Scrive guide pratiche per titolari di imprese edili italiane su margini di commessa, preventivi, cantiere, fatturazione e normativa.",
+              "Imprenditore edile, fondatore di Edilizia in Cloud. Scrive guide pratiche per titolari di imprese edili italiane su margini di commessa, preventivi, cantiere, fatturazione e normativa.",
             url: AUTORE.url,
             sameAs: AUTORE.sameAs,
             worksFor: { "@id": "https://www.ediliziaincloud.com/#organization" },
@@ -121,8 +121,8 @@ export default function AutoreFlorin() {
             il preventivo rifatto tre volte, le presenze su un foglio, la fattura che non torna con il DDT.
           </p>
           <p>
-            Oggi guida AEDIX, il gruppo che oltre a Edilizia in Cloud segue le imprese edili sui numeri, sulla vendita e
-            sul marketing. Le guide firmate qui sotto nascono da quel lavoro: casi reali di titolari, capocantiere e
+            Oggi, oltre alla piattaforma, affianca le imprese edili sui numeri, sulla vendita e sul marketing. Le guide
+            firmate qui sotto nascono da quel lavoro: casi reali di titolari, capocantiere e
             amministrative, tradotti in procedure che si possono applicare domani mattina.
           </p>
           <p>

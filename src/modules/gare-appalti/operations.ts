@@ -1,4 +1,6 @@
+import {fulfillsRequest} from './tender-ux';
 import { dateLabel,evidenceValidAt,latestDocuments } from './domain';
+import { tenderFollowUpHref } from './navigation';
 import type { Participation,Tender,Workspace } from './types';
 
 const closed=new Set(['non_partecipare','ritirata','esito']);
@@ -47,16 +49,20 @@ export function todayPriorities(data:Workspace,now=new Date()):Priority[]{
  for(const d of documents){const p=d.participation_id?activeById.get(d.participation_id):undefined;if(!p||['fonte','ricevuta'].includes(d.category)||d.status==='approvato')continue;
   candidates.push({id:`documento:${d.id}`,kind:'documento',title:d.unresolved_fields?'Completa la bozza prima della revisione':'Revisiona il documento',context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:d.name,badge:d.unresolved_fields?`${d.unresolved_fields} dati aperti`:d.status==='in_verifica'?'In attesa di approvazione':'Bozza da rivedere',urgent:false,to:d.ai_draft_id?`/azienda/gare/partecipazioni/${p.id}/documenti/${d.ai_draft_id}`:url(p,'documenti'),action:d.ai_draft_id?'Apri editor':'Apri documento',rank:4,date:today});
  }
- for(const request of data.documentRequests){const p=activeById.get(request.participation_id);if(!p||documents.some(d=>d.id===request.fulfilled_by&&d.status==='approvato'))continue;
+ const currentFiles=new Map(documents.map(d=>[d.id,d]));
+ for(const request of data.documentRequests){
+  const p=activeById.get(request.participation_id);
+  const file=request.fulfilled_by?currentFiles.get(request.fulfilled_by):undefined;
+  if(!p||(file&&fulfillsRequest(request,file)))continue;
   // A pending file already has a specific review action above.
-  if(documents.some(d=>d.id===request.fulfilled_by))continue;
+  if(file&&file.status!=='approvato'&&file.participation_id===p.id&&file.category===request.category)continue;
   const overdue=!!request.due_date&&request.due_date<=today;
   candidates.push({id:`richiesta:${request.id}`,kind:'documento',title:`Prepara ${request.title}`,context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:request.responsible||'Responsabile da assegnare',badge:overdue?'Preparazione in scadenza':'Documento mancante',urgent:overdue,to:url(p,'documenti'),action:'Apri checklist',rank:overdue?1:6,date:request.due_date||today});
  }
  for(const p of active){const rows=data.requirements.filter(r=>r.participation_id===p.id&&openRequirement(r));if(!rows.length)continue;
   candidates.push({id:`requisiti:${p.id}`,kind:'requisito',title:`Verifica ${quantity(rows.length,'requisito aperto','requisiti aperti')}`,context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:'Confronta le condizioni con fonti e prove aziendali.',badge:'Verifica manuale',urgent:false,to:url(p,'requisiti'),action:'Apri requisiti',rank:6,date:today});
  }
- for(const c of data.communications||[]){if(c.status==='chiusa')continue;const p=data.participations.find(p=>p.id===c.participation_id);if(!p)continue;const days=c.due_date?dayDistance(today,c.due_date):null;candidates.push({id:`comunicazione:${c.id}`,kind:'comunicazione',title:c.title,context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:`${c.responsible} · ${c.status==='in_attesa'?'In attesa di terzi':c.kind}`,badge:days===null?'Termine da verificare':days<0?'Risposta arretrata':days===0?'Rispondi oggi':dateLabel(c.due_date),urgent:days!==null&&days<=0,to:`/azienda/gare/partecipazioni/${p.id}/prepara?vista=comunicazioni`,action:'Gestisci richiesta',rank:days!==null&&days<=0?0:c.blocking?1:4,date:c.due_date||today});}
+ for(const c of data.communications||[]){if(c.status==='chiusa')continue;const p=data.participations.find(p=>p.id===c.participation_id);if(!p)continue;const days=c.due_date?dayDistance(today,c.due_date):null;candidates.push({id:`comunicazione:${c.id}`,kind:'comunicazione',title:c.title,context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:`${c.responsible} · ${c.status==='in_attesa'?'In attesa di terzi':c.kind}`,badge:days===null?'Termine da verificare':days<0?'Risposta arretrata':days===0?'Rispondi oggi':dateLabel(c.due_date),urgent:days!==null&&days<=0,to:tenderFollowUpHref(p.id,c.id),action:'Gestisci richiesta',rank:days!==null&&days<=0?0:c.blocking?1:4,date:c.due_date||today});}
  for(const j of data.journeys||[])for(const e of j.extras){if(!e.due_date||['done','na'].includes(j.confirmations[e.id]?.status))continue;const p=data.participations.find(p=>p.id===j.participation_id);if(!p)continue;const days=dayDistance(today,e.due_date);if(days>7)continue;candidates.push({id:`passaggio:${e.id}`,kind:'attivita',title:e.title,context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:e.responsible||p.responsible,badge:days<=0?'Passaggio in scadenza':dateLabel(e.due_date),urgent:days<=0,to:`/azienda/gare/partecipazioni/${p.id}/prepara?fase=${e.stage}`,action:'Apri passaggio',rank:days<=0?1:4,date:e.due_date});}
  const seen=new Set<string>();const documentsById=new Map(documents.map(d=>[d.id,d]));
  return candidates.sort((a,b)=>a.rank-b.rank||a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).filter(item=>{const doc=item.id.startsWith('documento:')?documentsById.get(item.id.slice(10)):undefined;const key=doc?.ai_draft_id?`bozza:${doc.ai_draft_id}`:item.id;if(seen.has(key))return false;seen.add(key);return true;});

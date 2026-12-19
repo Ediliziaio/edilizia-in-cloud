@@ -1,3 +1,6 @@
+import { sedeFiscale } from "./sedeFiscale.ts";
+import { gruppiXml, metodoXml } from "./pagamentiXml.ts";
+import { isValidIban } from "./doc-validation.ts";
 import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 // supabase/functions/_shared/generateXML.ts
 // Generatore XML FatturaPA 1.2.2 — uno solo per tutta l'app: lo usano l'invio
@@ -13,7 +16,7 @@ import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 
 import { naturaCassa, ivaRivalsa } from "./controlliFatturaSdi.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
-import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "./addebitoCliente.ts";
+
 import { riferimentiPaDelDocumento, xmlRiferimentiPa } from "./riferimentiPaFattura.ts";
 import { normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 
@@ -184,7 +187,7 @@ export const TIPI_INVERSIONE = ["TD16", "TD17", "TD18", "TD19", "TD20"];
 /** Fornitore estero: regime RF18, e IdCodice di riserva se non ha partita IVA. */
 const TIPI_FORNITORE_ESTERO = ["TD17", "TD18", "TD19"];
 
-const MODALITA_PAGAMENTO = /^MP(0[1-9]|1\d|2[0-3])$/;
+
 const IBAN = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
 
 /** Stesso sconto per riga di calcolaRiga (src/lib/fatturazione/calcoli.ts): percentuale, se c'è, altrimenti importo. */
@@ -279,7 +282,7 @@ export function generateXML(
         <Indirizzo>${x(`${azienda.indirizzo_via || ""}${azienda.indirizzo_numero_civico ? ` ${azienda.indirizzo_numero_civico}` : ""}`, 60)}</Indirizzo>
         <CAP>${escXml(capSdi(azienda.indirizzo_cap, "IT"))}</CAP>
         <Comune>${x(azienda.indirizzo_comune, 60)}</Comune>
-        ${provinciaIt(azienda.indirizzo_provincia, "IT")}
+        ${provinciaIt(sedeFiscale(azienda).sigla, "IT")}
         <Nazione>IT</Nazione>
       </Sede>`;
 
@@ -287,7 +290,7 @@ export function generateXML(
         <Indirizzo>${x(snap.indirizzo_via, 60)}</Indirizzo>
         <CAP>${escXml(capSdi(snap.indirizzo_cap, nazioneCliente))}</CAP>
         <Comune>${x(snap.indirizzo_comune, 60)}</Comune>
-        ${provinciaIt(snap.indirizzo_provincia, nazioneCliente)}
+        ${provinciaIt(sedeFiscale(snap).sigla, nazioneCliente)}
         <Nazione>${nazioneCliente}</Nazione>
       </Sede>`;
 
@@ -577,36 +580,42 @@ ${riepilogo.map((r: Dati) => {
   // ─── Pagamento ────────────────────────────────────────────────────────────
   // TP01 = pagamento a rate, TP02 = pagamento completo: erano invertiti.
   if (scadenze.length > 0 || doc.metodo_pagamento_codice) {
-    const modalita = (m: unknown) => (MODALITA_PAGAMENTO.test(String(m ?? "")) ? String(m) : "MP05");
+
     const ibanXml = (v: unknown) => {
       const iban = String(v ?? "").replace(/\s/g, "").toUpperCase();
-      return IBAN.test(iban) ? `<IBAN>${iban}</IBAN>` : "";
+      if (!IBAN.test(iban)) return "";
+      const codici = /^IT[0-9]{2}[A-Z][0-9]{10}[A-Z0-9]{12}$/.test(iban) && isValidIban(iban)
+        ? `<ABI>${iban.slice(5, 10)}</ABI><CAB>${iban.slice(10, 15)}</CAB>` : "";
+      return `<IBAN>${iban}</IBAN>${codici}`;
     };
     const istitutoXml = (v: unknown) => (v ? `<IstitutoFinanziario>${x(v, 80)}</IstitutoFinanziario>` : "");
-    const metodoDocumento = modalita(doc.metodo_pagamento_codice);
-    const dettagli = (scadenze.length ? scadenze : [{ importo: doc.totale_da_pagare }])
-      .map((sc: Dati) => {
-        const metodo = modalita(sc.metodo_pagamento || metodoDocumento);
-        // Con RiBa, RID o SDD non si trasmette nessun conto: l'IBAN del tracciato è quello del
-        // beneficiario (2.4.2.13, facoltativo) e il nostro al cliente non serve, è la sua banca
-        // a essere addebitata. Stessa regola della stampa (03/12/2026).
-        const conBeneficiario = mostraCoordinateBeneficiario(metodo, doc.origine as string | undefined);
-        // Una rata con un metodo di natura diversa da quello del documento non eredita il conto:
-        // il bonifico dentro una RiBa porta il proprio IBAN o nessuno.
-        const ereditaConto = conBeneficiario && !eAddebitoSulCliente(metodoDocumento);
-        return `<DettaglioPagamento>
+    const metodoDocumento = doc.metodo_pagamento_codice ? metodoXml(doc.metodo_pagamento_codice) : "";
+    const piano: Dati[] = scadenze.length ? scadenze : [{ importo: doc.totale_da_pagare, data_scadenza: doc.data_scadenza }];
+    for (const gruppo of gruppiXml(piano)) {
+      const dettagli = gruppo.rate
+        .map((sc: Dati) => {
+          const metodo = metodoXml(sc.metodo_pagamento || metodoDocumento);
+          // Con RiBa, RID o SDD non si trasmette nessun conto: l'IBAN del tracciato è quello del
+          // beneficiario (2.4.2.13, facoltativo) e il nostro al cliente non serve, è la sua banca
+          // a essere addebitata. Stessa regola della stampa (03/12/2026).
+          const conBeneficiario = metodo === "MP05";
+          // Una rata con un metodo di natura diversa da quello del documento non eredita il conto:
+          // il bonifico dentro una RiBa porta il proprio IBAN o nessuno.
+          const ereditaConto = conBeneficiario && metodoDocumento === "MP05";
+          return `<DettaglioPagamento>
         <ModalitaPagamento>${metodo}</ModalitaPagamento>
         ${sc.data_scadenza ? `<DataScadenzaPagamento>${fmtDate(sc.data_scadenza)}</DataScadenzaPagamento>` : ""}
         <ImportoPagamento>${fmtNum(sc.importo)}</ImportoPagamento>
         ${conBeneficiario ? istitutoXml(sc.istituto_finanziario || (ereditaConto && !sc.iban ? doc.nome_banca : null)) : ""}
         ${conBeneficiario ? ibanXml(sc.iban || (ereditaConto ? doc.iban_pagamento : null)) : ""}
       </DettaglioPagamento>`;
-      }).join("\n      ");
-    xml += `
+        }).join("\n      ");
+      xml += `
     <DatiPagamento>
-      <CondizioniPagamento>${scadenze.length > 1 ? "TP01" : "TP02"}</CondizioniPagamento>
+      <CondizioniPagamento>${gruppo.anticipo ? "TP03" : gruppo.rate.length > 1 ? "TP01" : "TP02"}</CondizioniPagamento>
       ${dettagli}
     </DatiPagamento>`;
+    }
   }
 
   // Allegati (per esempio il PDF di cortesia), se il documento ne porta.

@@ -1,7 +1,9 @@
+import { settori } from "@/lib/moduli-vendita/settori";
 /** Read-only factory audit. Never imports editors, storage adapters or PDF exporters. */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { FULL_MODULE_COVERS } from "@/lib/moduli-vendita/fullModuleCatalog";
 import { createFullSerramentiTemplate, FULL_SERRAMENTI_MODULES } from "@/lib/moduli-vendita/fullSerramentiModules";
@@ -31,10 +33,46 @@ function register<B, I extends string, T>(ids: readonly I[], factory: (base: B, 
   } };
 }
 export const MODULE68_FACTORIES = {
+  "trasporti": register(settori.find(a=>a.id==="trasporti")!.items.map(i=>i.id), createFullRstTemplate),
+  "subappalti": register(settori.find(a=>a.id==="subappalti")!.items.map(i=>i.id), createFullRstTemplate),
+  "florovivaismo": register(settori.find(a=>a.id==="florovivaismo")!.items.map(i=>i.id), createFullRstTemplate),
+  "verde-ciclico": register(settori.find(a=>a.id==="verde-ciclico")!.items.map(i=>i.id), createFullRstTemplate),
+  "noli": register(settori.find(a=>a.id==="noli")!.items.map(i=>i.id), createFullRstTemplate),
+  "igiene": register(settori.find(a=>a.id==="igiene")!.items.map(i=>i.id), createFullRstTemplate),
+  "spurghi": register(settori.find(a=>a.id==="spurghi")!.items.map(i=>i.id), createFullRstTemplate),
+  "recupero": register(settori.find(a=>a.id==="recupero")!.items.map(i=>i.id), createFullRstTemplate),
+  "bonifiche": register(settori.find(a=>a.id==="bonifiche")!.items.map(i=>i.id), createFullRstTemplate),
+  "terra": register(settori.find(a=>a.id==="terra")!.items.map(i=>i.id), createFullRstTemplate),
+  "stabili": register(settori.find(a=>a.id==="stabili")!.items.map(i=>i.id), createFullRstTemplate),
+  "impianti-fabbrica": register(settori.find(a=>a.id==="impianti-fabbrica")!.items.map(i=>i.id), createFullRstTemplate),
+  "urgenze": register(settori.find(a=>a.id==="urgenze")!.items.map(i=>i.id), createFullRstTemplate),
+  "rurale": register(settori.find(a=>a.id==="rurale")!.items.map(i=>i.id), createFullRstTemplate),
+  "memoriali": register(settori.find(a=>a.id==="memoriali")!.items.map(i=>i.id), createFullRstTemplate),
+  "segnaletica": register(settori.find(a=>a.id==="segnaletica")!.items.map(i=>i.id), createFullRstTemplate),
+  "urbano": register(settori.find(a=>a.id==="urbano")!.items.map(i=>i.id), createFullRstTemplate),
+  "officina": register(settori.find(a=>a.id==="officina")!.items.map(i=>i.id), createFullRstTemplate),
+  "interni-legno": register(settori.find(a=>a.id==="interni-legno")!.items.map(i=>i.id), createFullRstTemplate),
+  "tecnici": register(settori.find(a=>a.id==="tecnici")!.items.map(i=>i.id), createFullRstTemplate),
+  costruzioni: register(settori.find(a=>a.id==="costruzioni")!.items.map(i=>i.id), createFullRstTemplate),
+  scavi: register(settori.find(a=>a.id==="scavi")!.items.map(i=>i.id), createFullRstTemplate),
+  industria: register(settori.find(a=>a.id==="industria")!.items.map(i=>i.id), createFullRstTemplate),
+  metallo: register(settori.find(a=>a.id==="metallo")!.items.map(i=>i.id), createFullRstTemplate),
+  legno: register(settori.find(a=>a.id==="legno")!.items.map(i=>i.id), createFullRstTemplate),
+  strade: register(settori.find(a=>a.id==="strade")!.items.map(i=>i.id), createFullRstTemplate),
+  risanamento: register(settori.find(a=>a.id==="risanamento")!.items.map(i=>i.id), createFullRstTemplate),
+  condomini: register(settori.find(a=>a.id==="condomini")!.items.map(i=>i.id), createFullRstTemplate),
+  strutture: register(settori.find(a=>a.id==="strutture")!.items.map(i=>i.id), createFullRstTemplate),
+  ponteggi: register(settori.find(a=>a.id==="ponteggi")!.items.map(i=>i.id), createFullRstTemplate),
+  antincendio: register(settori.find(a=>a.id==="antincendio")!.items.map(i=>i.id), createFullRstTemplate),
+  ascensori: register(settori.find(a=>a.id==="ascensori")!.items.map(i=>i.id), createFullRstTemplate),
+  falegnameria: register(settori.find(a=>a.id==="falegnameria")!.items.map(i=>i.id), createFullRstTemplate),
+  pulizie: register(settori.find(a=>a.id==="pulizie")!.items.map(i=>i.id), createFullRstTemplate),
+  studi: register(settori.find(a=>a.id==="studi")!.items.map(i=>i.id), createFullRstTemplate),
   serramenti: register(FULL_SERRAMENTI_MODULES, createFullSerramentiTemplate),
   tetti: register(FULL_TETTI_MODULES, createFullTettiTemplate),
   ristrutturazioni: register(FULL_RST_MODULES, createFullRstTemplate),
   "pareti-soffitti": register(FULL_PARETI_SOFFITTI_MODULES, createFullRstTemplate),
+  sport: register(sports.map(s => s.id), createFullRstTemplate),
   pergole: register(FULL_PERGOLE_MODULES, createFullRstTemplate),
   bagni: register(FULL_BGN_MODULES, createFullBgnTemplate),
   fotovoltaico: register(FULL_FV_MODULES, (base: Parameters<typeof createFullFvTemplate>[0], id) => createFullFvTemplate(base, seed.company_id, id)),
@@ -49,13 +87,49 @@ export const MODULE68_FACTORIES = {
 export type AuditArea = keyof typeof MODULE68_FACTORIES;
 /** Independent acceptance inventory: deleting a model from both app lists must still fail. */
 export const MODULE68_EXPECTED: Record<AuditArea, readonly string[]> = {
+  "trasporti": ["trasporti-materiali-edili-su-pallet", "trasporti-fornitura-inerti-in-cantiere", "trasporti-trasporto-terra-tra-cantieri", "trasporti-trasferimento-macchine-operatrici", "trasporti-trasporto-eccezionale", "trasporti-consegna-con-autogru", "trasporti-trasporto-con-bilico", "trasporti-distribuzione-con-motrice", "trasporti-servizio-con-ribaltabile", "trasporti-trasporto-prefabbricati", "trasporti-movimentazione-container", "trasporti-trasferimento-ponteggi", "trasporti-camion-con-conducente", "trasporti-navetta-di-cantiere", "trasporti-logistica-di-piazzale", "trasporti-trasloco-industriale", "trasporti-consegne-programmate"],
+  "subappalti": ["subappalti-subappalto-di-sola-manodopera", "subappalti-subappalto-con-fornitura", "subappalti-subappalto-a-corpo", "subappalti-subappalto-a-misura", "subappalti-lavori-in-economia", "subappalti-tariffa-oraria-specialistica", "subappalti-squadra-a-giornata", "subappalti-mezzi-con-operatori-in-subappalto", "subappalti-affidamento-di-fase", "subappalti-subappalto-chiavi-in-mano", "subappalti-quotazione-su-computo-ricevuto", "subappalti-offerta-a-ribasso", "subappalti-lavorazioni-extracontrattuali", "subappalti-variante-in-subappalto", "subappalti-accordo-quadro-annuale", "subappalti-assistenza-muraria-agli-impiantisti", "subappalti-posa-conto-terzi"],
+  "florovivaismo": ["florovivaismo-fornitura-e-posa-di-fiori", "florovivaismo-aiuole-ornamentali", "florovivaismo-allestimenti-floreali-stagionali", "florovivaismo-piante-da-vivaio", "florovivaismo-alberi-ad-alto-fusto", "florovivaismo-formazione-di-siepi", "florovivaismo-potatura-alberi", "florovivaismo-abbattimento-alberi", "florovivaismo-tree-climbing", "florovivaismo-prato-a-rotoli", "florovivaismo-semina-prato-naturale", "florovivaismo-giardini-verticali", "florovivaismo-tetti-verdi-estensivi", "florovivaismo-giardini-pensili-intensivi", "florovivaismo-giardini-rocciosi", "florovivaismo-fioriere-per-terrazzi", "florovivaismo-laghetti-ornamentali"],
+  "verde-ciclico": ["verde-ciclico-verde-condominiale-annuale", "verde-ciclico-manutenzione-parchi-pubblici", "verde-ciclico-cura-fitosanitaria", "verde-ciclico-recupero-aree-verdi-degradate", "verde-ciclico-arieggiatura-del-prato", "verde-ciclico-trasemina-del-tappeto-erboso", "verde-ciclico-concimazione-stagionale", "verde-ciclico-diserbo-manuale-aiuole", "verde-ciclico-pacciamatura-con-corteccia", "verde-ciclico-fresatura-ceppaie", "verde-ciclico-gestione-filari-stradali", "verde-ciclico-ripristino-dopo-tempesta", "verde-ciclico-cura-uliveti-ornamentali", "verde-ciclico-pulizia-sottobosco", "verde-ciclico-sfalcio-scarpate", "verde-ciclico-cura-piante-da-interno", "verde-ciclico-raccolta-foglie-stagionale"],
+  "noli": ["noli-noleggio-miniescavatore", "noli-noleggio-pala-gommata", "noli-noleggio-rullo-compattatore", "noli-noleggio-dumper", "noli-noleggio-sollevatore-telescopico", "noli-noleggio-carrello-elevatore", "noli-noleggio-gru-a-torre", "noli-noleggio-gruppo-elettrogeno", "noli-noleggio-compressore", "noli-noleggio-torre-faro", "noli-noleggio-pompe-sommerse", "noli-noleggio-betoniera", "noli-noleggio-tagliagiunti", "noli-noleggio-casseri", "noli-noleggio-box-ufficio", "noli-noleggio-bagni-mobili", "noli-noleggio-barriere-mobili"],
+  "igiene": ["igiene-lavaggio-pannelli-fotovoltaici", "igiene-pulizia-autorimesse", "igiene-sanificazione-spogliatoi", "igiene-igiene-cucine-professionali", "igiene-sgrassaggio-cappe", "igiene-pulizia-celle-frigorifere", "igiene-lavaggio-moquette", "igiene-detersione-imbottiti", "igiene-cristallizzazione-marmo", "igiene-deceratura-linoleum", "igiene-lavaggio-tende-da-sole", "igiene-pulizia-silos", "igiene-pulizia-scaffalature", "igiene-depolverazione-travi", "igiene-igiene-strutture-ricettive", "igiene-pulizia-palestre", "igiene-rimozione-graffiti"],
+  "spurghi": ["spurghi-spurgo-fosse-biologiche", "spurghi-svuotamento-vasche-imhoff", "spurghi-disostruzione-colonne", "spurghi-lavaggio-rete-fognaria", "spurghi-videoispezione-tubazioni", "spurghi-pulizia-caditoie", "spurghi-aspirazione-pozzetti", "spurghi-pulizia-degrassatori", "spurghi-disostruzione-pluviali", "spurghi-pulizia-vasche-di-prima-pioggia", "spurghi-svuotamento-locali-allagati", "spurghi-manutenzione-pompe-di-sollevamento", "spurghi-ricerca-tracciato-scarichi", "spurghi-pulizia-canalette", "spurghi-prova-di-tenuta-fognaria", "spurghi-risanamento-scarichi-senza-scavo", "spurghi-pulizia-pozzi-perdenti"],
+  "recupero": ["recupero-cassoni-scarrabili", "recupero-ritiro-cartongesso", "recupero-recupero-rottami-ferrosi", "recupero-recupero-rame-da-cavi", "recupero-ritiro-legno-da-demolizione", "recupero-ritiro-vetro-piano", "recupero-ritiro-imballaggi-misti", "recupero-raccolta-plastiche-da-cantiere", "recupero-recupero-fresato-stradale", "recupero-frantumazione-calcestruzzo", "recupero-vagliatura-terre", "recupero-ritiro-sfalci-e-potature", "recupero-ritiro-guaine-bituminose", "recupero-raccolta-apparecchiature-elettriche", "recupero-ritiro-isolanti", "recupero-sgombero-locali", "recupero-selezione-macerie-in-situ"],
+  "bonifiche": ["bonifiche-bonifica-coperture-in-amianto", "bonifiche-incapsulamento-cemento-amianto", "bonifiche-bonifica-serbatoi-interrati", "bonifiche-rimozione-cisterne-dismesse", "bonifiche-bonifica-terreni-contaminati", "bonifiche-trattamento-acque-di-falda", "bonifiche-decontaminazione-dopo-incendio", "bonifiche-risanamento-da-muffa", "bonifiche-rimozione-guano", "bonifiche-bonifica-fibre-minerali", "bonifiche-ripristino-dopo-sversamento", "bonifiche-campionamento-suolo", "bonifiche-monitoraggio-qualita-aria", "bonifiche-rimozione-discariche-abusive", "bonifiche-disinfestazione-insetti", "bonifiche-derattizzazione-perimetrale", "bonifiche-allontanamento-volatili"],
+  "terra": ["terra-scotico-vegetale", "terra-trincee-per-fibra-ottica", "terra-scavo-piscina-privata", "terra-modellazione-scarpate", "terra-formazione-rilevati", "terra-compattazione-sottofondi", "terra-stabilizzazione-a-calce", "terra-riempimento-cave", "terra-livellamento-laser", "terra-scavo-in-roccia", "terra-spinta-tubazioni-senza-scavo", "terra-abbassamento-falda", "terra-palancolate-provvisorie", "terra-difese-spondali", "terra-gabbionate", "terra-pulizia-fossati", "terra-formazione-argini"],
+  "stabili": ["stabili-portierato-diurno", "stabili-sostituzione-cassette-postali", "stabili-manutenzione-cancelli-condominiali", "stabili-controllo-luci-di-emergenza", "stabili-lettura-contatori-divisionali", "stabili-pulizia-grondaie", "stabili-ispezione-coperture-comuni", "stabili-controllo-linee-vita", "stabili-gestione-locale-rifiuti", "stabili-servizio-neve-condominiale", "stabili-gestione-piscina-condominiale", "stabili-cura-zona-giochi-comune", "stabili-revisione-autoclave", "stabili-manutenzione-citofoni", "stabili-revisione-portoni-di-ingresso", "stabili-tinteggiatura-posti-auto", "stabili-manutenzione-rastrelliere"],
+  "impianti-fabbrica": ["impianti-fabbrica-revisione-nastri-trasportatori", "impianti-fabbrica-allineamento-motori", "impianti-fabbrica-analisi-vibrazionale", "impianti-fabbrica-termografia-quadri", "impianti-fabbrica-revisione-riduttori", "impianti-fabbrica-manutenzione-oleodinamica", "impianti-fabbrica-ricerca-perdite-aria-compressa", "impianti-fabbrica-revisione-ventilatori", "impianti-fabbrica-pulizia-scambiatori", "impianti-fabbrica-taratura-sensori", "impianti-fabbrica-lubrificazione-programmata", "impianti-fabbrica-revisione-pompe-di-processo", "impianti-fabbrica-adeguamento-ripari-macchina", "impianti-fabbrica-ripristino-baie-di-carico", "impianti-fabbrica-manutenzione-carriponte", "impianti-fabbrica-smontaggio-linea-produttiva", "impianti-fabbrica-manutenzione-torri-evaporative"],
+  "urgenze": ["urgenze-apertura-porta-bloccata", "urgenze-sostituzione-urgente-cilindro", "urgenze-chiusura-provvisoria-vetrina", "urgenze-sblocco-serranda", "urgenze-ripristino-blackout", "urgenze-riparazione-tubo-rotto", "urgenze-emergenza-caldaia", "urgenze-ripristino-climatizzatore", "urgenze-protezione-tetto-danneggiato", "urgenze-messa-in-sicurezza-intonaco", "urgenze-recinzione-urgente-cantiere", "urgenze-ripristino-cancello-incidentato", "urgenze-sblocco-basculante", "urgenze-sostituzione-sanitario-danneggiato", "urgenze-tamponamento-infiltrazione", "urgenze-intervento-su-pompa-sommersa", "urgenze-presidio-tecnico-festivo"],
+  "rurale": ["rurale-serre-a-tunnel", "rurale-recinti-per-pascolo", "rurale-ricoveri-per-bestiame", "rurale-fienili", "rurale-trincee-per-insilati", "rurale-stalle-a-stabulazione-libera", "rurale-vasche-per-liquami", "rurale-strade-poderali", "rurale-drenaggio-agricolo", "rurale-impianto-vigneto", "rurale-nuovo-frutteto", "rurale-reti-antigrandine", "rurale-impianto-irriguo-a-goccia", "rurale-bacino-irriguo", "rurale-terrazzamenti-agricoli", "rurale-ripristino-muri-a-secco", "rurale-pozzi-agricoli"],
+  "memoriali": ["memoriali-lapide-in-marmo", "memoriali-incisioni-commemorative", "memoriali-cappella-di-famiglia", "memoriali-monumento-funerario", "memoriali-rivestimento-loculi", "memoriali-restauro-pietra-tombale", "memoriali-posa-accessori-in-bronzo", "memoriali-cornici-portafoto", "memoriali-copertura-tomba-a-terra", "memoriali-fornitura-cippi", "memoriali-vialetti-cimiteriali", "memoriali-ampliamento-ossari", "memoriali-colombari-prefabbricati", "memoriali-pulizia-periodica-sepolture", "memoriali-illuminazione-votiva", "memoriali-impermeabilizzazione-cappelle", "memoriali-recupero-cancellate-storiche"],
+  "segnaletica": ["segnaletica-segnaletica-verticale", "segnaletica-cartelli-di-cantiere", "segnaletica-segnaletica-temporanea", "segnaletica-portali-stradali", "segnaletica-delineatori-di-margine", "segnaletica-segnaletica-tattile", "segnaletica-segnaletica-ciclabile", "segnaletica-numerazione-civica", "segnaletica-specchi-parabolici", "segnaletica-dissuasori-di-velocita", "segnaletica-barriere-di-sicurezza-stradali", "segnaletica-semafori-mobili", "segnaletica-pannelli-a-messaggio-variabile", "segnaletica-indicazioni-turistiche", "segnaletica-rimozione-vecchie-strisce", "segnaletica-occhi-di-gatto-stradali", "segnaletica-segnaletica-interna-magazzini"],
+  "urbano": ["urbano-panchine-pubbliche", "urbano-cestini-per-rifiuti", "urbano-rastrelliere-biciclette", "urbano-fontanelle-pubbliche", "urbano-pensiline-autobus", "urbano-dissuasori-pedonali", "urbano-giochi-a-molla", "urbano-installazione-altalene", "urbano-scivoli-per-parchi", "urbano-torri-gioco-multifunzione", "urbano-pavimentazione-antitrauma", "urbano-giochi-inclusivi", "urbano-aree-cani", "urbano-tavoli-da-picnic", "urbano-orti-urbani", "urbano-bacheche-informative", "urbano-ispezione-parchi-giochi"],
+  "officina": ["officina-passerelle-di-servizio", "officina-grigliati-zincati", "officina-botole-di-ispezione", "officina-scale-alla-marinara", "officina-rampe-di-carico", "officina-balaustre-inox", "officina-basamenti-per-macchinari", "officina-staffe-per-impianti", "officina-portali-di-rinforzo", "officina-lamiere-piegate", "officina-taglio-laser-conto-terzi", "officina-zincatura-a-caldo", "officina-verniciatura-a-polveri", "officina-sabbiatura-carpenterie", "officina-rivestimenti-in-corten", "officina-scaffalature-portapallet", "officina-saldatura-in-opera"],
+  "interni-legno": ["interni-legno-arredo-sottoscala", "interni-legno-nicchie-attrezzate", "interni-legno-parete-tv", "interni-legno-letto-a-scomparsa", "interni-legno-testiere-alberghiere", "interni-legno-banco-reception", "interni-legno-bancone-bar", "interni-legno-espositori-museali", "interni-legno-tavoli-su-disegno", "interni-legno-panche-contenitore", "interni-legno-mensole-sospese", "interni-legno-porte-raso-muro", "interni-legno-pannelli-acustici-in-legno", "interni-legno-frangisole-in-legno", "interni-legno-rivestimento-gradini", "interni-legno-restauro-persiane", "interni-legno-ripristino-parquet"],
+  "tecnici": ["tecnici-rilievo-laser-scanner", "tecnici-fotogrammetria-da-drone", "tecnici-tracciamento-topografico", "tecnici-riconfinamento-particelle", "tecnici-indagine-geologica", "tecnici-prove-penetrometriche", "tecnici-termografia-involucro", "tecnici-prova-di-tenuta-aria", "tecnici-diagnosi-energetica", "tecnici-certificazione-energetica", "tecnici-valutazione-acustica", "tecnici-prove-di-carico", "tecnici-indagini-pacometriche", "tecnici-modellazione-bim", "tecnici-verifica-interferenze-bim", "tecnici-contabilita-di-cantiere", "tecnici-perizia-danni"],
+  costruzioni: ["costruzioni-villa-chiavi-in-mano","costruzioni-villa-bifamiliare","costruzioni-costruzione-al-grezzo","costruzioni-grezzo-avanzato","costruzioni-palazzina-residenziale","costruzioni-demolizione-e-ricostruzione","costruzioni-ampliamento-abitazione","costruzioni-sopraelevazione","costruzioni-garage-e-autorimesse","costruzioni-costruzione-su-progetto"],
+  scavi: ["scavi-scavi-per-fondazioni","scavi-sbancamento","scavi-demolizioni","scavi-trasporto-e-conferimento","scavi-preparazione-del-terreno","scavi-fognature-e-sottoservizi","scavi-drenaggi","scavi-muri-di-contenimento","scavi-sistemazione-piazzali","scavi-noleggio-mezzi-con-operatore"],
+  industria: ["industria-nuovo-capannone","industria-ristrutturazione-capannone","industria-coperture-industriali","industria-pavimenti-industriali","industria-ampliamento-stabilimento","industria-soppalchi-industriali","industria-coibentazione-industriale","industria-portoni-industriali","industria-magazzini-e-logistica","industria-manutenzione-stabilimenti"],
+  metallo: ["metallo-cancelli-carrabili-e-pedonali","metallo-recinzioni-metalliche","metallo-ringhiere-e-parapetti","metallo-scale-in-ferro","metallo-soppalchi-in-acciaio","metallo-strutture-metalliche","metallo-pensiline","metallo-tettoie-metalliche","metallo-inferriate-su-misura","metallo-cancelli-automatici","metallo-carpenteria-su-disegno","metallo-riparazioni-metalliche"],
+  legno: ["legno-casa-in-legno-chiavi-in-mano","legno-casa-a-telaio","legno-casa-in-xlam","legno-modulo-abitativo-prefabbricato","legno-ampliamento-in-legno","legno-sopraelevazione-in-legno","legno-bungalow-prefabbricato","legno-garage-prefabbricato"],
+  strade: ["strade-asfaltatura-strade","strade-rifacimento-asfalto","strade-piazzali-carrabili","strade-parcheggi","strade-marciapiedi","strade-cordoli-stradali","strade-segnaletica-orizzontale","strade-ripristini-dopo-scavo"],
+  risanamento: ["risanamento-terrazzo-con-demolizione","risanamento-terrazzo-senza-demolizione","risanamento-impermeabilizzazione-balconi","risanamento-protezione-delle-fondazioni","risanamento-cantine-e-seminterrati","risanamento-umidita-di-risalita","risanamento-infiltrazioni-localizzate","risanamento-membrane-industriali","risanamento-vasche-e-serbatoi","risanamento-ricerca-perdite"],
+  condomini: ["condomini-rinnovo-androne","condomini-tinteggiatura-vano-scala","condomini-cortile-condominiale","condomini-autorimessa-comune","condomini-lastrico-solare","condomini-colonne-di-scarico","condomini-illuminazione-parti-comuni","condomini-recupero-balconi-in-serie","condomini-manutenzione-condominiale","condomini-interventi-per-l-assemblea"],
+  strutture: ["strutture-consolidamento-fondazioni","strutture-rinforzo-murature","strutture-rinforzo-solai","strutture-recupero-calcestruzzo","strutture-miglioramento-sismico","strutture-cerchiature-strutturali","strutture-ripristino-travi-e-pilastri","strutture-monitoraggio-fessure"],
+  ponteggi: ["ponteggi-ponteggio-di-facciata","ponteggi-ponteggio-multidirezionale","ponteggi-noleggio-mensile-ponteggio","ponteggi-piattaforma-aerea","ponteggi-trabattelli","ponteggi-noleggio-macchine-edili","ponteggi-coperture-provvisorie"],
+  antincendio: ["antincendio-rete-idranti","antincendio-impianto-sprinkler","antincendio-rivelazione-incendi","antincendio-porte-tagliafuoco","antincendio-fornitura-estintori","antincendio-manutenzione-antincendio","antincendio-compartimentazioni"],
+  ascensori: ["ascensori-ascensore-condominiale","ascensori-ascensore-esterno","ascensori-piattaforma-elevatrice","ascensori-servoscala","ascensori-ammodernamento-ascensore","ascensori-manutenzione-ascensori"],
+  falegnameria: ["falegnameria-cucina-su-misura","falegnameria-armadio-a-muro","falegnameria-cabina-armadio","falegnameria-libreria-su-misura","falegnameria-mobile-bagno","falegnameria-boiserie","falegnameria-scala-in-legno","falegnameria-arredi-per-negozi","falegnameria-arredi-per-uffici","falegnameria-restauro-mobili"],
+  pulizie: ["pulizie-pulizia-di-fine-cantiere","pulizie-pulizia-post-ristrutturazione","pulizie-pulizia-uffici","pulizie-pulizia-condomini","pulizie-pulizie-industriali","pulizie-vetri-e-vetrate","pulizie-trattamento-pavimenti"],
+  studi: ["studi-rilievo-architettonico","studi-studio-di-fattibilita","studi-progettazione-architettonica","studi-progettazione-strutturale","studi-progettazione-impiantistica","studi-direzione-lavori","studi-coordinamento-sicurezza","studi-pratiche-edilizie","studi-aggiornamento-catastale","studi-computo-metrico-e-capitolato"],
   serramenti: ["finestre", "persiane", "avvolgibili", "zanzariere", "porte-ingresso", "porte-interne", "combinato", "portoni-garage", "grate"],
   tetti: ["rifacimento", "ripasso", "riparazioni", "isolamento", "impermeabilizzazione", "lattoneria", "amianto", "linea-vita", "lucernari"],
   ristrutturazioni: ["completa", "parziale", "commerciale", "spazi", "computo", "cucina", "sottotetto", "aperture-portanti", "condominio", "montascale"],
   "pareti-soffitti": ["tinteggiatura-interna", "carta-da-parati", "cartongesso", "controsoffitti", "decorativi", "umidita", "acustica"],
+  sport: ["sport-calcio", "sport-calcio-rinnovo", "sport-padel", "sport-padel-rinnovo", "sport-tennis", "sport-tennis-rinnovo", "sport-basket", "sport-basket-rinnovo", "sport-polivalente", "sport-polivalente-rinnovo", "sport-atletica", "sport-atletica-rinnovo", "sport-indoor", "sport-manutenzione", "sport-coperture", "sport-illuminazione", "sport-recinzioni", "sport-centro"],
   pergole: ["pergola-bioclimatica", "pergola-telo", "tende-sole", "vetrate", "carport"],
   bagni: ["completo", "vasca-doccia", "doccia", "sanitari", "accessibilita", "rinnovo"],
-  fotovoltaico: ["nuovo", "accumulo", "ampliamento", "componenti", "manutenzione"],
+  fotovoltaico: ["nuovo", "accumulo", "ampliamento", "componenti", "manutenzione", "aziendale", "aziendale-noleggio"],
   climatizzazione: ["monosplit", "multisplit", "canalizzato", "sostituzione", "manutenzione", "vmc"],
   termoidraulica: ["caldaia", "pompa-calore", "ibrido", "radiante", "terminali", "idrico", "acqua-calda", "manutenzione", "conto-termico", "full-electric", "pellet", "solare-termico", "trattamento-acqua"],
   elettrico: ["completo", "adeguamento", "punti", "quadro", "domotica", "videocitofonia", "ricarica", "antifurto", "illuminazione", "automazioni", "rete-dati"],
@@ -81,8 +155,8 @@ export interface ModelAudit {
   textFields: Record<string, string>;
   visualPdfInspection: "not-performed"; actualPdfImageEmbedding: "not-tested";
 }
-const factoryFiles: Record<AuditArea, string> = { serramenti: "fullSerramentiModules", tetti: "fullTettiModules", ristrutturazioni: "fullRstModules", "pareti-soffitti": "fullRstModules", pergole: "fullRstModules", bagni: "fullBgnModules", fotovoltaico: "fullFvModules", climatizzazione: "fullClmModules", termoidraulica: "fullIdrModules", elettrico: "fullEltModules", pavimenti: "fullPavModules", giardini: "fullPavModules", piscine: "fullPscModules", facciate: "fullRstModules" };
-const sectors: Record<AuditArea, SettoreBlocchi> = { serramenti: "serramenti", tetti: "tetti", ristrutturazioni: "ristrutturazione", "pareti-soffitti": "ristrutturazione", pergole: "ristrutturazione", bagni: "bagni", fotovoltaico: "fotovoltaico", climatizzazione: "climatizzazione", termoidraulica: "termoidraulico", elettrico: "elettrico", pavimenti: "pavimenti", giardini: "pavimenti", piscine: "piscine", facciate: "ristrutturazione" };
+const factoryFiles: Record<AuditArea, string> = { ...Object.fromEntries(settori.map(a=>[a.id,"fullRstModules"])) as Record<typeof settori[number]["id"], "fullRstModules">, serramenti: "fullSerramentiModules", tetti: "fullTettiModules", ristrutturazioni: "fullRstModules", "pareti-soffitti": "fullRstModules", sport: "fullRstModules", pergole: "fullRstModules", bagni: "fullBgnModules", fotovoltaico: "fullFvModules", climatizzazione: "fullClmModules", termoidraulica: "fullIdrModules", elettrico: "fullEltModules", pavimenti: "fullPavModules", giardini: "fullPavModules", piscine: "fullPscModules", facciate: "fullRstModules" };
+const sectors: Record<AuditArea, SettoreBlocchi> = { ...Object.fromEntries(settori.map(a=>[a.id,"ristrutturazione"])) as Record<typeof settori[number]["id"], "ristrutturazione">, serramenti: "serramenti", tetti: "tetti", ristrutturazioni: "ristrutturazione", "pareti-soffitti": "ristrutturazione", sport: "ristrutturazione", pergole: "ristrutturazione", bagni: "bagni", fotovoltaico: "fotovoltaico", climatizzazione: "climatizzazione", termoidraulica: "termoidraulico", elettrico: "elettrico", pavimenti: "pavimenti", giardini: "pavimenti", piscine: "piscine", facciate: "ristrutturazione" };
 const proofFields = ["testimonianze", "testimonianze_default", "recensioni", "gallery_lavori", "cantieri_galleria", "certificazioni"];
 const photoUrls = (value: unknown): string[] => arr(rec(value).foto).map(str).filter(Boolean);
 export const isAuditLocalAsset = (url: string) => /^\/(?:module-art|pdf-stock|cover-stock|render-references)\/[a-z0-9/_-]+\.(?:jpe?g|png|webp)$/i.test(url);
@@ -108,8 +182,13 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
   if (new Set(order.map(orderKey)).size !== order.length) issue("duplicate-page-id", "page-order", "Page identifiers are not unique");
   const requiredPages = schema === "edile" ? ["apertura", "progetto", "percorso", ...operational, "piano", "compreso", "investimento", "garanzie", "tempi", "domande"]
     : schema === "serramenti" ? ["proposta", "come_funziona", "protezione", "controlli", "documenti", "diario", "investimento", "percorso", "garanzie", "faq", "cta"]
+      : (id === "aziendale" || id === "aziendale-noleggio")
+        ? ["come_funziona", "protezione", "controlli", "documenti", "azienda_sintesi", "azienda_flussi", "azienda_scadenze", "azienda_ipotesi", "garanzie", "faq", "decisione"]
       : ["come_funziona", "protezione", "controlli", "documenti", "diario", "garanzie", "faq", "decisione"];
-  for (const page of requiredPages) if (enabled(page) !== true) issue("required-page-not-enabled", `page-order.${page}`, "Expected section not explicitly visible in factory page order");
+  const special = settori.some(a => a.id === area);
+  const optional = new Set(["documenti", "diario", ...(special ? ["garanzie", "controlli"] : [])]);
+  for (const page of optional) if (enabled(page) !== false) issue("unexpected-promise", `page-order.${page}`, "Keep this section available but off until selected");
+  for (const page of requiredPages) if (!optional.has(page) && enabled(page) !== true) issue("required-page-not-enabled", `page-order.${page}`, "Expected section not explicitly visible in factory page order");
   const addList = (field: string, fields: string[], min: number) => {
     const list = arr(template[field]);
     if (list.length < min) issue("missing-list-content", field, `Expected at least ${min} entries; got ${list.length}`);
@@ -117,10 +196,10 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
       if (typeof item === "string") { if (!plain(item)) issue("missing-item-text", `${field}.${index}`, "Empty string entry"); }
       else for (const name of fields) if (!plain(rec(item)[name])) issue("missing-item-text", `${field}.${index}.${name}`, "Required item text is empty");
     });
-    sections.push({ key: field, required: true, visibility: "visible", source: "factory", title: field, intro: "", text: list, itemCount: list.length, photos: [], photoRequired: false });
+    sections.push({ key: field, required: min > 0, visibility: optional.has(field) || !list.length ? "hidden" : "visible", source: "factory", title: field, intro: "", text: list, itemCount: list.length, photos: [], photoRequired: false });
   };
   if (schema === "edile") {
-    for (const field of ["esigenze", "soluzione", "usp", "percorso", "garanzie"]) addList(field, ["titolo", "descrizione"], 1);
+    for (const field of ["esigenze", "soluzione", "usp", "percorso", "garanzie"]) addList(field, ["titolo", "descrizione"], field === "usp" && (special || area === "sport") ? 0 : 1);
     addList("cronoprogramma", ["fase", "descrizione", "durata"], 1);
     addList("faq", ["domanda", "risposta"], 6);
   } else if (schema === "serramenti") {
@@ -154,7 +233,7 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
     if (requiredPhoto && !resolved.foto.length) issue("missing-operational-photo", `pdf_blocchi.${blockKey}.foto`, "Operational page has no resolved photo; library-only images do not count");
     if (resolved.foto.length && !/illustrativ|simulazion/i.test(`${str(raw.nota)} ${str(template.render_disclaimer)}`)) issue("missing-illustration-notice", `pdf_blocchi.${blockKey}.nota`, "Photo lacks an explicit illustrative notice", "review");
     if (JSON.stringify(defaults[blockKey]) !== JSON.stringify(blocks[blockKey])) issue("reset-default-mismatch", `pdf_blocchi.${blockKey}`, "Reset snapshot differs from factory content");
-    const section: AuditSection = { key: blockKey, required: true, visibility: "visible", source: Object.keys(raw).length ? "factory" : "sector-fallback", title: resolved.titolo, intro: resolved.intro || "", text: { items: resolved.voci, exclusions: resolved.escluse, note: raw.nota }, itemCount: resolved.voci.length, photos: resolved.foto, photoRequired: requiredPhoto };
+    const section: AuditSection = { key: blockKey, required: true, visibility: optional.has(blockKey) ? "hidden" : "visible", source: Object.keys(raw).length ? "factory" : "sector-fallback", title: resolved.titolo, intro: resolved.intro || "", text: { items: resolved.voci, exclusions: resolved.escluse, note: raw.nota }, itemCount: resolved.voci.length, photos: resolved.foto, photoRequired: requiredPhoto };
     sections.push(section);
     photos.push(...resolved.foto.map(url => ({ url, role: `block.${blockKey}`, origin: photoUrls(raw).includes(url) ? "factory" as const : "sector-fallback" as const })));
   }
@@ -197,7 +276,7 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
   if (new Set(questions).size !== questions.length) issue("duplicate-faq", "faq", "Duplicate questions in one module");
   // Narrow, objective headline residue rules; do not flag legitimate exclusions/comparisons.
   const headline = `${cover.title} ${cover.subtitle} ${sections.find(s => s.key === "comeFunziona")?.title || ""}`;
-  if (!["piscine", "ristrutturazioni"].includes(area) && /\bpiscin[ae]\b/i.test(headline)) issue("foreign-sector-headline", "cover/comeFunziona", "Pool-specific headline in another sector");
+  if (!["terra-scavo-piscina-privata", "stabili-gestione-piscina-condominiale"].includes(id) && !["piscine", "ristrutturazioni"].includes(area) && /\bpiscin[ae]\b/i.test(headline)) issue("foreign-sector-headline", "cover/comeFunziona", "Pool-specific headline in another sector");
   if (["tetti", "piscine", "facciate"].includes(area) && /\b(?:climatizzator[ei]|zanzariere|fotovoltaic[oa])\b/i.test(headline)) issue("foreign-sector-headline", "cover/comeFunziona", headline);
   return {
     key, area, id, name: SALES_AREAS.find(a => a.id === area)?.interventions.find(m => m.id === id)?.title || "",
