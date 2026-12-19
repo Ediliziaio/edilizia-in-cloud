@@ -152,6 +152,79 @@ function PostCard({ post, featured = false }: PostCardProps) {
   );
 }
 
+// I percorsi affiancano le categorie per argomento, senza cambiare gli URL degli articoli.
+const percorsiBlog = [
+  {
+    id: "guide-generali",
+    titolo: "Guide generali",
+    descrizione: "Marketing, preventivi, organizzazione e margini per chi dirige un’impresa edile.",
+    tag: "guida generale",
+    iniziali: [
+      "aumentare-vendite-impresa-edile",
+      "gestione-richieste-preventivi-edilizia-2027",
+      "budget-cantieri-2027-commesse-squadre-cassa",
+    ],
+  },
+  {
+    id: "guide-gestionale",
+    titolo: "Guide al gestionale",
+    descrizione: "Procedure e prove pratiche per usare un software edile, importare dati e controllare il lavoro.",
+    tag: "guida al gestionale",
+    iniziali: [
+      "importare-listino-fornitori-gestionale-edile-unita-misura",
+      "reso-materiale-fornitore-commessa-gestionale-edile",
+      "rapportino-offline-gestionale-edile-test-sincronizzazione",
+    ],
+  },
+];
+
+function PercorsiBlog() {
+  const articolo = (post: BlogPost) => (
+    <li key={post.slug}>
+      <Link
+        to={`/blog/${post.slug}/`}
+        className="group flex items-start justify-between gap-3 rounded-sm py-2 text-sm font-medium leading-snug text-gray-800 hover:text-orange-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-eic-orange"
+      >
+        <span className="group-hover:underline">{post.title}</span>
+        <ArrowRight size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-orange-700" />
+      </Link>
+    </li>
+  );
+
+  return (
+    <section aria-label="Percorsi del blog" className="mb-10 grid gap-4 md:grid-cols-2">
+      {percorsiBlog.map(({ id, titolo, descrizione, tag, iniziali }) => {
+        const nuovi = blogPosts
+          .filter((post) => post.tags.some((t) => t.toLowerCase() === tag))
+          .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+        const pubblicati = new Map(
+          [...nuovi, ...iniziali.flatMap((slug) => blogPosts.filter((post) => post.slug === slug))]
+            .map((post) => [post.slug, post] as const)
+        );
+        const [primi, altri] = [
+          [...pubblicati.values()].slice(0, 3),
+          [...pubblicati.values()].slice(3),
+        ];
+        return (
+          <section id={id} key={id} aria-labelledby={`${id}-titolo`} className="min-w-0 scroll-mt-44 rounded-2xl border border-gray-200 bg-white p-5 md:p-6">
+            <h2 id={`${id}-titolo`} className="text-xl font-bold text-gray-950">{titolo}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-gray-600">{descrizione}</p>
+            <ul className="mt-3 divide-y divide-gray-100">{primi.map(articolo)}</ul>
+            {altri.length > 0 && (
+              <details className="mt-2 border-t border-gray-100 pt-2">
+                <summary className="cursor-pointer rounded-sm text-sm font-medium text-orange-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-eic-orange">
+                  Altri articoli: {titolo.toLowerCase()}
+                </summary>
+                <ul className="mt-2 divide-y divide-gray-100">{altri.map(articolo)}</ul>
+              </details>
+            )}
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
 /** Su telefono, articoli mostrati prima del «Mostra altri» (oltre all'articolo in evidenza). */
 const ARTICOLI_SU_TELEFONO = 12;
 
@@ -175,8 +248,12 @@ export default function Blog() {
   useEffect(() => {
     const params: Record<string, string> = {};
     if (searchQuery.trim()) params.q = searchQuery.trim();
-    setSearchParams(params, { replace: true });
-  }, [searchQuery, setSearchParams]);
+    // Una visita diretta a #guide-generali non deve perdere l’ancora al primo render.
+    const normalized = new URLSearchParams(params).toString();
+    if (searchParams.toString() !== normalized) {
+      setSearchParams(params, { replace: true });
+    }
+  }, [searchQuery, searchParams, setSearchParams]);
 
   const filteredPosts = useMemo(() => {
     let posts = [...blogPosts].sort(
@@ -330,6 +407,7 @@ export default function Blog() {
 
       {/* Posts Grid */}
       <main className="max-w-6xl mx-auto px-6 py-14">
+        {!searchQuery.trim() && <PercorsiBlog />}
         {filteredPosts.length === 0 ? (
           <div className="text-center py-24">
             <p className="text-gray-400 text-lg">
