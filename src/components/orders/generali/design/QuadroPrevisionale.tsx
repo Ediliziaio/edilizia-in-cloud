@@ -61,12 +61,14 @@ interface Props {
   appalto?: boolean;
   /** La percentuale spesa sta già nella barra sotto: qui non si ripete (07/12/2026). */
   spesoInBarra?: boolean;
+  /** Quanto dei costi registrati è già pagato: sotto «Costi sostenuti», se il piano lo sa. */
+  pagatiCosti?: number | null;
   linkVendite?: string;
   linkCosti?: string;
   linkPiano?: string;
 }
 
-export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, linkVendite, linkCosti, linkPiano }: Props) {
+export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const mq = n.superficie;
@@ -132,7 +134,7 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
           <Cella
             valore={euro(r.costi)}
             href={linkCosti} nome={t("Fatture e costi")}
-            nota={[!appalto && t("Costi sostenuti"), euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
+            nota={[!appalto && t("Costi sostenuti"), pagatiCosti !== null && pagatiCosti > 0 ? t("di cui pagati {importo}", { importo: euro(pagatiCosti) }) : null, euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}

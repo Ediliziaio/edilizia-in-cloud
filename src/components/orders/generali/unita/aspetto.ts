@@ -9,6 +9,8 @@ import type { StatoVendita } from "@/lib/orders/generali/unita";
 /** Nelle celle modificabili i centesimi salvati devono restare visibili. */
 export const euroPreciso = (n: number | null) => n === null ? "—" : n.toLocaleString("it-IT", {
   style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2,
+  // Il CLDR italiano non raggruppa i numeri a quattro cifre: «3306,19 €» accanto a «12.306,19 €».
+  useGrouping: "always" as unknown as boolean,
 });
 
 export const STILE_STATO: Record<StatoVendita, { casella: string; punto: string; scelto: string }> = {

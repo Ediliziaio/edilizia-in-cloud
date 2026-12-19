@@ -144,6 +144,7 @@ it("richiede conferma e salva esclusivamente i criteri nella bozza",async()=>{
     fireEvent.click(screen.getByText(/Verifica margini e simula/));
     fireEvent.change(await screen.findByLabelText(/Sconto su vendite/),{target:{value:"10"}});
     fireEvent.click(screen.getByText(/Riparto dei costi comuni/));
+    fireEvent.click(screen.getByText(/Personalizza per categoria/));
     fireEvent.change(screen.getByLabelText(/Terreno e acquisto/),{target:{value:"uguale"}});
     const applica = screen.getByText("Applica solo i criteri alla bozza");
     fireEvent.click(applica);

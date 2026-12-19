@@ -558,3 +558,24 @@
   font-size: 11px;
   color: hsl(var(--muted-foreground));
 }
+
+/* Differenze sul previsto, a tutta larghezza (19/12/2026): una riga per voce, non schede in una griglia a tre. */
+@media (min-width: 900px) {
+  .generale-plan-priorities[data-largo] > ul { grid-template-columns: 1fr; gap: 6px; padding: 0 14px 10px; }
+  .generale-plan-priorities[data-largo] li {
+    display: flex; align-items: center; gap: 10px;
+    border: 1px solid hsl(30 90% 55% / 0.3); border-radius: 9px; background: hsl(30 90% 55% / 0.04);
+  }
+  .generale-plan-priorities[data-largo] li:hover { background: hsl(30 90% 55% / 0.08); }
+  .generale-plan-priorities[data-largo] li > button {
+    flex: 1; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 18px;
+    padding: 7px 12px; border: 0; background: transparent;
+  }
+  .generale-plan-priorities[data-largo] li > button:hover { background: transparent; }
+  .generale-plan-priorities[data-largo] li strong,
+  .generale-plan-priorities[data-largo] li small,
+  .generale-plan-priorities[data-largo] li b,
+  .generale-plan-priorities[data-largo] li em { margin-top: 0; }
+  .generale-plan-priorities[data-largo] li b { margin-left: auto; font-size: 14px; }
+  .generale-plan-priorities[data-largo] li > div { padding: 0 12px 0 0; white-space: nowrap; }
+}

@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   ClipboardPaste,
   FileSpreadsheet,
@@ -400,7 +401,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             <div className="flex flex-wrap items-center gap-2">
               <Select value={v.id} onValueChange={(id) => setVersioneId(id)}>
                 <SelectTrigger
-                  className="h-9 w-auto min-w-[16rem]"
+                  className="h-9 w-auto min-w-[12rem]"
                   aria-label={tr("Versione del piano")}
                 >
                   <SelectValue />
@@ -435,20 +436,22 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             <div className="flex flex-wrap items-center gap-2">
               {v.stato === "bozza" && (
                 <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setImportaFile(true)}
-                  >
-                    <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" /> {tr("Importa business plan")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIncolla(true)}
-                  >
-                    <ClipboardPaste className="mr-1.5 h-3.5 w-3.5" /> {tr("Incolla da Excel")}
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" /> {tr("Importa")}
+                        <ChevronDown className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setImportaFile(true)}>
+                        <FileSpreadsheet className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {tr("Importa business plan")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setIncolla(true)}>
+                        <ClipboardPaste className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {tr("Incolla da Excel")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <Button
                     variant="outline"
                     size="sm"
@@ -558,14 +561,14 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             />
           </section>
           {g.modello !== "appalto" && riepilogo.permessi.importi && riepilogo.permessi.costi && (
-            <div className="rounded-lg border bg-card px-4 py-3 text-sm tabular-nums">
+            <div className="rounded-lg border bg-card px-3 py-2 text-sm tabular-nums">
               <div className="flex flex-wrap gap-x-6 gap-y-1">
                 <span>Margine sul capitale massimo <strong>{finoAlPicco.length ? quotaTesto(tNetto.stima, piano.capitale.massimoStima) : "—"}</strong></span>
                 <span>{tr("ROI (margine sui costi)")} <strong>{quotaTesto(tNetto.stima, piano.confronto.totali.costi.stima)}</strong></span>
                 <span>Margine sui ricavi <strong>{quotaTesto(tNetto.stima, piano.confronto.totali.ricavi.stima)}</strong></span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
-              {picco && finoAlPicco.length > 0 && <details className="mt-2" onToggle={e => setMostraPicco(e.currentTarget.open)}>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
+              {picco && finoAlPicco.length > 0 && <details className="mt-1 text-[13px]" onToggle={e => setMostraPicco(e.currentTarget.open)}>
                 <summary className="cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>
                 <p className="my-2">Uscite cumulate {euro(finoAlPicco.reduce((s,m) => s + m.uscite,0))} − entrate cumulate {euro(finoAlPicco.reduce((s,m) => s + m.entrate,0))}. È il punto di maggiore fabbisogno prima dei finanziamenti.</p>
                 {mostraPicco && <div className="max-h-64 overflow-auto"><table aria-label="Flussi mensili e picco di capitale" className="w-full text-right text-xs">
@@ -589,7 +592,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         {vista === "voci" && (avvisiSenzaBudget.length > 0 ||
           (n.reale &&
             (!n.reale.permessi.costi || !n.reale.permessi.importi))) && (
-          <section aria-label={tr("Cosa manca")} className="space-y-1.5">
+          <section aria-label={tr("Cosa manca")} className="space-y-1">
             {n.reale && !n.reale.permessi.costi && (
               <Avviso testo={tr("Non hai il permesso di vedere i costi: le colonne «Fatturato» e «Pagato» dei costi restano vuote.")} />
             )}
@@ -933,8 +936,8 @@ function quotaTesto(parte: number, base: number) {
 
 function Avviso({ testo }: { testo: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+    <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[13px] text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>{testo}</span>
     </div>
   );

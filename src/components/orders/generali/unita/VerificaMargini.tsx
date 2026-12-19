@@ -43,6 +43,7 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
   const [errore, avvisa] = useState("");
   const cambiato = [...new Set([...Object.keys(base),...Object.keys(criteri)])].some(k=>(base[k] ?? "attuale") !== (criteri[k] ?? "attuale"));
   const [copiato, copia] = useState("");
+  const [personalizza, pers] = useState(false);
   const [id, scegli] = useState("");
   const verifica = controlloMargini(righe, piano);
   const stime = piano.costi.filter(r => r.voce && stimaMancante(r.voce));
@@ -77,6 +78,14 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const negativi = righe.filter(r => r.margine != null && r.margine < 0).length;
+  const metodi = gruppi.map(k => criteri[k] ?? "attuale");
+  const comune = metodi.length > 0 && metodi.every(v => v === metodi[0]) ? metodi[0] : metodi.length ? "misto" : "attuale";
+  const opzioniMetodo = <>
+    <option value="attuale">Pesi della tabella</option><option value="prezzo">Prezzo</option>
+    <option value="mq" disabled={!!mq}>Superficie</option><option value="millesimi" disabled={righe.some(r=>!r.u.millesimi)}>Millesimi</option>
+    <option value="uguale">Parti uguali</option>
+  </>;
+  const conPrezzo = righe.filter(r => r.vendita != null).length;
   return <div className="space-y-4 px-4 pb-4 tabular-nums">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
       <span className="text-muted-foreground">{origine} · {righe.length} unità anche fuori filtro</span>
@@ -87,6 +96,12 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
       <button type="button" className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium hover:bg-muted disabled:opacity-50"
         disabled={!sim.risultati} onClick={esporta}><Download size={14}/> Esporta CSV</button>
     </div>
+    {(mq > 0 || minimi > 0) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+      <span className="inline-flex items-center gap-1.5 font-medium"><AlertTriangle size={14} className="shrink-0"/> Dati mancanti: la simulazione si regge su stime</span>
+      {mq > 0 && <span>Superfici mancanti · <b>{mq}</b> di {righe.length}</span>}
+      {minimi > 0 && <span>Prezzi minimi mancanti · <b>{minimi}</b> di {righe.length}</span>}
+      <span className="text-amber-900/80 dark:text-amber-200/80">Vendite confermate con prezzo · {conPrezzo} di {righe.length}</span>
+    </div>}
     {!verifica.coerente && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-destructive">
       <strong>Quadratura da verificare</strong> · Differenze tra unità e piano
       {Object.entries(verifica.differenze).map(([k,v]) => <p key={k}>{k} · {euro(v)}</p>)}
@@ -144,21 +159,28 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
       <details>
         <summary>Costi e criteri di calcolo <ChevronDown size={15}/></summary>
         <div className="space-y-2 pb-3 leading-relaxed text-muted-foreground">
-          <p>Costi registrati {euro(t.reale)} + a finire {euro(t.aFinire)} = <b>{euro(t.stima)}</b>. Scostamento dal budget {euro(t.scostamento)}.</p>
-          <p>Vendite confermate con prezzo {righe.filter(r => r.vendita != null).length} di {righe.length} · Margini stimati negativi {negativi} · Superfici mancanti {mq} · Prezzi minimi mancanti {minimi}.</p>
+          <p>Costi registrati {euro(t.reale)}{t.pagato > 0 && <> (di cui pagati {euro(t.pagato)})</>} + a finire {euro(t.aFinire)} = <b>{euro(t.stima)}</b>. Scostamento dal budget <span className={t.scostamento > 0 ? "font-medium text-destructive" : t.scostamento < 0 ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}>{t.scostamento > 0 ? "+" : ""}{euro(t.scostamento)}</span>{t.scostamento > 0 ? " (costi oltre il budget)" : t.scostamento < 0 ? " (costi sotto il budget)" : ""}.</p>
           <p>Il prezzo obiettivo include le varianti e assume pesi invariati. Con il riparto per prezzo, a parità di condizioni il margine percentuale è uguale per tutte le unità.</p>
           <p>Gli importi sono netti. Restano fissi i costi registrati, le varianti e le vendite confermate. I residui specifici seguono la commessa collegata. Le modifiche ai criteri simulano una nuova distribuzione dei soli costi comuni residui.</p>
         </div>
       </details>
       <details>
         <summary>Riparto dei costi comuni a finire per categoria {cambiato && "· Simulazione"} <ChevronDown size={15}/></summary>
-        <div className="scenario-campi pb-3">{gruppi.map(k => <label key={k}>{categoria(k)}
+        <div className="scenario-campi pb-2">
+          <label>Per tutte le categorie
+            <select disabled={inCorso} className={input} value={comune} onChange={e => riparti({ ...criteri, ...Object.fromEntries(gruppi.map(k => [k, e.target.value as Metodo])) })}>
+              {comune === "misto" && <option value="misto" disabled>Diverso per categoria</option>}
+              {opzioniMetodo}
+            </select>
+          </label>
+        </div>
+        {gruppi.length > 1 && <button type="button" className="mb-2 text-xs font-medium text-primary hover:underline" aria-expanded={personalizza || comune === "misto"}
+          onClick={() => pers(!personalizza)}>{personalizza || comune === "misto" ? "Nascondi le categorie" : `Personalizza per categoria (${gruppi.length})`}</button>}
+        {(personalizza || comune === "misto") && <div className="scenario-campi pb-3">{gruppi.map(k => <label key={k}>{categoria(k)}
           <select disabled={inCorso} className={input} value={criteri[k] ?? "attuale"} onChange={e => riparti({...criteri,[k]:e.target.value as Metodo})}>
-            <option value="attuale">Pesi della tabella</option><option value="prezzo">Prezzo</option>
-            <option value="mq" disabled={!!mq}>Superficie</option><option value="millesimi" disabled={righe.some(r=>!r.u.millesimi)}>Millesimi</option>
-            <option value="uguale">Parti uguali</option>
+            {opzioniMetodo}
           </select>
-        </label>)}</div>
+        </label>)}</div>}
         {salvaRiparto && cambiato && <button type="button" disabled={inCorso || !sim.risultati}
           className="mb-3 rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async () => {
             if (!window.confirm("Applicare i criteri alla stima di tutte le unità della bozza? Sconti e aumenti restano temporanei.")) return;

@@ -1924,3 +1924,25 @@ table.unita-griglia .unita-fissa {
 @media print {
   .unita-scorrimento { max-height: none; overflow: visible; }
 }
+
+/* Piano economico compatto (19/12/2026): riquadri dei numeri più bassi, barra versione su una riga. */
+.generale-piano .generale-indicators { gap: 8px; }
+.generale-piano .generale-indicator { padding: 8px 12px; border-radius: 9px; }
+.generale-piano .generale-indicator-value { margin-top: 1px; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.25; }
+.generale-piano .generale-indicator-note { margin-top: 2px; line-height: 1.35; }
+.generale-piano .generale-version-toolbar { padding: 6px 0; gap: 8px; flex-wrap: nowrap; }
+@media (max-width: 1100px) { .generale-piano .generale-version-toolbar { flex-wrap: wrap; } }
+.generale-piano .generale-version-details { margin-top: 0; }
+.generale-piano .generale-version-details summary { padding: 1px 0; }
+/* Cassa, Andamento e pannelli del piano: meno aria (19/12/2026). */
+.generale-piano .generale-sheet-header { padding: 2px 0; }
+.generale-piano .generale-sheet-title p { margin-top: 1px; font-size: 12px; }
+.generale-piano .generale-panel-heading { min-height: 0; padding: 10px 16px; }
+.generale-piano .generale-cassa-effettiva > * + *,
+.generale-piano .generale-andamento > * + * { margin-top: 8px; }
+.generale-piano .generale-cash-notice { margin: 0; padding: 6px 12px; font-size: 12px; line-height: 1.45; }
+.generale-piano .generale-indicator > strong { margin-top: 1px; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.25; }
+.generale-piano .generale-indicator > span:last-child,
+.generale-piano .generale-indicator > small { margin-top: 2px; font-size: 11px; line-height: 1.35; }
+.generale-piano .generale-indicator > p:first-child,
+.generale-piano .generale-indicator > span:first-child { font-size: 11.5px; line-height: 1.35; }
