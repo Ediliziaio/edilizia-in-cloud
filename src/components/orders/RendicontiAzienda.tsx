@@ -270,6 +270,17 @@ export default function RendicontiAzienda() {
                     <Input value={cercaCommittente} onChange={(e) => setCercaCommittente(e.target.value)} placeholder={tr("Cerca committente o commessa")} aria-label={tr("Cerca committente o commessa")} className="h-8 w-full pl-8 text-xs" />
                   </div>
                   <span className="text-xs text-slate-500" title={tr("Conta tutti i rendiconti dell'azienda, non solo quelli del periodo: «da fatturare» deve comprendere anche gli arretrati.")}>{tr("Tutti i periodi")}</span>
+                  {/* Le righe scritte direttamente sulle commesse: qui non si contano, ma finiscono nel rendiconto di
+                      periodo. Una riga discreta, non un riquadro (19/12/2026). */}
+                  {(sciolte.data?.length ?? 0) > 0 && (
+                    <button type="button" onClick={() => imposta({ rap_rvista: "dafatturare" })}
+                      title={tr("Righe confermate scritte direttamente sulle commesse, senza rendiconto del giorno: qui non si contano, ma entrano nel rendiconto di periodo. Si vedono in «Da fatturare».")}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-amber-800 hover:bg-amber-50">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                      {tr("+ {importo} scritti sulle commesse", { importo: formatCurrency(sciolte.data!.reduce((s, r) => s + r.totale, 0)) })}
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )}
                   {caricato && <NumeriBarra numeri={[
                     { etichetta: tr("Committenti"), valore: totCommittenti.committenti },
                     { etichetta: tr("Totale"), valore: formatCurrency(totCommittenti.euro) },
@@ -297,17 +308,7 @@ export default function RendicontiAzienda() {
               : !caricato ? null
               : righe.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto in questo periodo.")}</p>
               : vista === "committenti" ? perCommittente.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun committente o commessa con questo nome.")}</p>
-              : <>
-                {(sciolte.data?.length ?? 0) > 0 && (
-                  <div role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                    <span>{tr("In più ci sono {n} giornate per {importo} scritte direttamente sulle commesse, senza rendiconto del giorno: qui non si contano, ma entrano nel rendiconto di periodo.", {
-                      n: sciolte.data!.length, importo: formatCurrency(sciolte.data!.reduce((s, r) => s + r.totale, 0)),
-                    })}</span>
-                    <Button size="sm" variant="outline" className="ml-auto h-7 bg-white px-2 text-xs" onClick={() => imposta({ rap_rvista: "dafatturare" })}>{tr("Vedi in Da fatturare")}</Button>
-                  </div>
-                )}
-                <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
-              </>
+              : <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
               : filtrati.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto con questi filtri.")}</p>
               : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">

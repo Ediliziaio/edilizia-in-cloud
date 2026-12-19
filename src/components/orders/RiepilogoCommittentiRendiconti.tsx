@@ -81,7 +81,7 @@ export function RiepilogoCommittentiRendiconti({ righe, mostraImporti, onFiltra 
         <caption className="sr-only">{tr("Rendiconti per committente: cosa è fatturato e cosa no")}</caption>
         <thead className="bg-slate-50 text-[11px] text-slate-500">
           <tr>
-            <th scope="col" className="px-2 py-1.5 text-left font-medium">{tr("Committente")}</th>
+            <th scope="col" className="min-w-[14rem] px-2 py-1.5 text-left font-medium">{tr("Committente")}</th>
             <th scope="col" className="px-2 py-1.5 text-right font-medium">{mostraImporti ? tr("Totale") : tr("Interventi")}</th>
             {COLONNE.map(({ s, titolo }) => <th scope="col" key={s} className="px-2 py-1.5 text-right font-medium">{tr(titolo)}</th>)}
             <th scope="col" className="px-2 py-1.5 text-right font-medium text-foreground">{tr("Da fatturare")}</th>
@@ -105,7 +105,7 @@ export function RiepilogoCommittentiRendiconti({ righe, mostraImporti, onFiltra 
                       <span>{c.nome === NOME_SENZA_COMMITTENTE ? tr(NOME_SENZA_COMMITTENTE) : c.nome}</span>
                       <span className="text-xs font-normal text-muted-foreground">({c.commesse.length})</span>
                     </button>
-                    {c.senzaPrezzo > 0 && <span className="ml-5 text-[11px] text-destructive">{tr("{n} righe senza prezzo", { n: c.senzaPrezzo })}</span>}
+                    {c.senzaPrezzo > 0 && <span className="ml-5 text-[11px] text-destructive">{c.senzaPrezzo === 1 ? tr("1 riga senza prezzo") : tr("{n} righe senza prezzo", { n: c.senzaPrezzo })}</span>}
                   </td>
                   {celle(c, { chiave: c.chiave })}
                 </tr>
