@@ -1,20 +1,20 @@
-# Bozze di modifiche al database — NON applicate
+# Bozze di modifiche al database — la 1 e la 4 applicate, le altre no
 
 Qui ci sono **tutte** le bozze del lavoro sulle automazioni: quelle del motore, quelle dei moduli
 operativi e quelle dei moduli economici. Stanno apposta fuori da `supabase/migrations/`, perché un
 file in quella cartella va online al primo push (vedi `CLAUDE.md`).
 
-**Nessuna è stata eseguita su un database vero.** Sono state provate solo su database di prova
-dentro i test. Si applicano una alla volta, con il via di Florin.
+**Le bozze 2, 3, 5, 6 e 7 non sono applicate.** La 2 e la 3 sono state provate sul database vero in
+transazione annullata (19/12/2026); le altre solo su database di prova dentro i test. Si applicano una alla volta, con il via di Florin.
 
 ## In che ordine
 
 | N. | File | Cosa fa, in parole semplici |
 |---|---|---|
-| 1 | `05_tipi_nuovi_nelle_iscrizioni.sql` | Permette alle automazioni di partire su una scadenza d'incasso, una fattura nativa, un mezzo. Senza, il database rifiuta la partenza. |
+| 1 | `20291222100000_automazioni_tipi_iscrizione.sql` | **APPLICATA il 19/12/2026.** Permette alle automazioni di partire su una scadenza d'incasso, una fattura nativa, un mezzo, un ordine al fornitore. |
 | 2 | `02_accesa_dal_per_tutte.sql` | Segna la data in cui un'automazione viene accesa, comunque la si accenda (anche dai modelli pronti). Serve a non recuperare il passato. |
 | 3 | `01_importazione_marcata.sql` | Marca i contatti che arrivano da un'importazione nel momento in cui nascono. |
-| 4 | `03_indici_tetto_persona.sql` | Solo velocità: rende rapido il conto dei messaggi mandati a una persona. |
+| 4 | `20291222103000_automazioni_indici_tetto_persona.sql` | **APPLICATA il 19/12/2026.** Solo velocità: rende rapido il conto dei messaggi mandati a una persona. |
 | 5 | `automazioni_economia_p1_eventi.sql` | Nove segnali economici: margine sotto soglia, margine in calo, costi al 50/75/90/100%, costi più avanti dei lavori, SAL non fatturato, costi non attribuiti, incasso scaduto, controllo acquisti aperto e risolto. |
 | 6 | `automazioni_economia_p1b_fatture_banca_solleciti.sql` | Diciotto segnali: fatture native, banca, solleciti, rate, varianti, ordini ai fornitori. **Dopo la 5**, perché ne usa un pezzo. |
 | 7 | `20291219100000_automazioni_eventi_operativi.sql` | Tredici segnali operativi: ferie decise, assenze, rapportini, varianti, misure cambiate, collaudi, mezzo guasto, lavorazione in ritardo. |

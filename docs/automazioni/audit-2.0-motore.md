@@ -667,7 +667,7 @@ senza unire il ramo).
    peggiora, margine in calo, soglia dei costi, costi avanti ai lavori, SAL non fatturato, costi non attribuiti,
    incasso scaduto, controllo acquisti (problema aperto / risolto). Con etichette, icone e dati in italiano.
 2. **Tipo «scadenza»**: il motore legge la tabella `scadenze` e da lì risale a contatto, commessa e fattura.
-   Il vincolo del database sulle iscrizioni va allargato: bozza `bozze-database/05_tipi_nuovi_nelle_iscrizioni.sql`.
+   Il vincolo del database sulle iscrizioni va allargato: fatto il 19/12/2026 con `20291222100000_automazioni_tipi_iscrizione.sql`.
 3. **Numeri del segnale nelle condizioni**: campo `segnale.<nome>` (soglia, margine, residuo, giorni, gradino…).
    Nell'editor compaiono da soli in cima all'elenco dei campi, in base al punto di partenza scelto.
 4. **Incasso scaduto**: prima di ogni passo il motore rilegge la scadenza. Pagata, annullata o sparita → l'automazione
