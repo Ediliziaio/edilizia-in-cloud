@@ -6,7 +6,8 @@
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, FilePlus2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import SalAppalto from "@/components/orders/SalAppalto";
@@ -39,12 +40,19 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
   const tr = useT();
   const qc = useQueryClient();
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
-  const [giornateAperte, setGiornateAperte] = useState(true);
+  const [giornateAperte, setGiornateAperte] = useState<boolean | null>(null);
+  const [richiesta, setRichiesta] = useState(0);
   const [editor, setEditor] = useState<{ id: string; orderId: string } | null>(null);
   const b = bersaglio;
   const giornate = b?.inAttesa ?? [];
   const totale = giornate.reduce((s, r) => s + (Number(r.totale) || 0), 0);
-  const perCommessa = !b?.orderId && new Set(giornate.map((r) => r.order_id)).size > 1;
+  const senzaPrezzo = giornate.reduce((s, r) => s + (r.senza_prezzo || 0), 0);
+  const commesse = new Set(giornate.map((r) => r.order_id)).size;
+  const perCommessa = !b?.orderId && commesse > 1;
+  // Poche giornate si vedono subito; tante restano chiuse finché non servono.
+  const mostraGiornate = giornateAperte ?? giornate.length <= 8;
+  // Dallo storico si guarda un rendiconto già fatto: niente invito a comporne uno nuovo.
+  const daComporre = !b?.salId && giornate.length > 0;
 
   return (
     <Dialog open={!!b} onOpenChange={(o) => { if (!o && !editor) onClose(); }}>
@@ -60,32 +68,71 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
 
           {/* Scorre solo il corpo: la testata e la X di chiusura restano sempre in vista. */}
           <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* Il passo da fare, in testa: quanto c'è da mettere nel rendiconto e il pulsante per farlo. */}
+          {daComporre ? (
+            <section className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-orange-50/60 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500">{tr("Da mettere nel rendiconto")}</p>
+                <p className="text-lg font-bold tabular-nums text-slate-900">{formatCurrency(totale)}</p>
+              </div>
+              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <div><dt className="inline text-slate-500">{tr("Giornate")} </dt><dd className="inline font-semibold tabular-nums">{giornate.length}</dd></div>
+                <div><dt className="inline text-slate-500">{tr("Periodo")} </dt><dd className="inline font-semibold tabular-nums">{giornoIT(giornate[0].data)} – {giornoIT(giornate[giornate.length - 1].data)}</dd></div>
+                {!b.orderId && <div><dt className="inline text-slate-500">{tr("Commesse")} </dt><dd className="inline font-semibold tabular-nums">{commesse}</dd></div>}
+              </dl>
+              {canEditOrders && (
+                <Button className="ml-auto" onClick={() => setRichiesta((n) => n + 1)}>
+                  <FilePlus2 className="mr-1.5 h-4 w-4" /> {tr("Componi il rendiconto")}
+                </Button>
+              )}
+              {senzaPrezzo > 0 && (
+                <p role="alert" className="flex w-full items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {tr("{n} righe senza prezzo entrerebbero a zero: apri le giornate evidenziate e metti il prezzo prima di comporre.", { n: senzaPrezzo })}
+                </p>
+              )}
+            </section>
+          ) : !b.salId && (
+            <p className="flex items-center gap-1.5 border-b bg-emerald-50/60 px-4 py-2.5 text-xs text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {tr("Niente in attesa: le giornate confermate sono già tutte in un rendiconto.")}
+            </p>
+          )}
+
           {giornate.length > 0 && (
             <section className="border-b">
-              <button type="button" aria-expanded={giornateAperte} onClick={() => setGiornateAperte((v) => !v)}
+              <button type="button" aria-expanded={mostraGiornate} onClick={() => setGiornateAperte(!mostraGiornate)}
                 className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs hover:bg-slate-50">
-                {giornateAperte ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                <span className="font-semibold text-slate-900">{tr("Giornate in attesa")}</span>
+                {mostraGiornate ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                <span className="font-semibold text-slate-900">{tr("Giornate che ci finiranno dentro")}</span>
                 <span className="tabular-nums text-slate-500">{giornate.length}</span>
-                <span className="tabular-nums text-slate-500">{giornoIT(giornate[0].data)} – {giornoIT(giornate[giornate.length - 1].data)}</span>
-                <span className="ml-auto font-semibold tabular-nums text-slate-900">{formatCurrency(totale)}</span>
+                {!mostraGiornate && <span className="text-slate-500">{tr("Mostra")}</span>}
               </button>
-              {giornateAperte && (
+              {mostraGiornate && (
                 <div className="max-h-72 overflow-y-auto">
                   <table className="w-full text-xs">
+                    <thead className="sr-only"><tr><th>{tr("Giorno")}</th><th>{tr("N.")}</th>{perCommessa && <th>{tr("Commessa")}</th>}<th>{tr("Contenuto")}</th><th>{tr("Totale")}</th><th /></tr></thead>
                     <tbody>
                       {giornate.map((r) => (
                         <tr key={r.id} className={cn("border-t border-slate-100", r.senza_prezzo > 0 && "bg-amber-50/60")}>
                           <td className="whitespace-nowrap py-1 pl-9 pr-2 tabular-nums">{giornoIT(r.data)}</td>
-                          <td className="px-2 py-1 tabular-nums text-slate-500">{tr("N.")} {r.numero ?? "—"}</td>
+                          <td className="whitespace-nowrap px-2 py-1 tabular-nums text-slate-500">
+                            {r.sciolte
+                              ? <span title={tr("Righe confermate scritte direttamente sulla commessa, senza rendiconto del giorno")}>{tr("Sulla commessa")}</span>
+                              : <>{tr("N.")} {r.numero ?? "—"}</>}
+                          </td>
                           {perCommessa && <td className="max-w-[12rem] truncate px-2 py-1" title={r.commessa_nome}>{r.commessa_codice ?? r.commessa_nome}</td>}
                           <td className="px-2 py-1 text-slate-600">
                             {riassuntoTestata(r, tr)}
-                            {r.senza_prezzo > 0 && <span className="ml-1 text-amber-700">({r.senza_prezzo} {tr("senza prezzo")})</span>}
+                            {r.senza_prezzo > 0 && <span className="ml-1 font-medium text-amber-700">({r.senza_prezzo} {tr("senza prezzo")})</span>}
                           </td>
                           <td className="px-2 py-1 text-right font-semibold tabular-nums">{formatCurrency(Number(r.totale) || 0)}</td>
                           <td className="py-1 pl-1 pr-3 text-right">
-                            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditor({ id: r.id, orderId: r.order_id })}>{tr("Apri")}</Button>
+                            {r.sciolte
+                              ? <Button asChild size="sm" variant={r.senza_prezzo > 0 ? "outline" : "ghost"} className="h-6 px-2 text-xs">
+                                  <Link to={`/azienda/ordini/${r.order_id}`} target="_blank" rel="noreferrer">{tr("Commessa")}<ExternalLink className="ml-1 h-3 w-3" /></Link>
+                                </Button>
+                              : <Button size="sm" variant={r.senza_prezzo > 0 ? "outline" : "ghost"} className="h-6 px-2 text-xs" onClick={() => setEditor({ id: r.id, orderId: r.order_id })}>{tr("Apri")}</Button>}
                           </td>
                         </tr>
                       ))}
@@ -104,6 +151,7 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
               soloSalId={b.salId ?? null}
               puoModificare={canEditOrders}
               vedeImporti={canViewOrderAmounts}
+              richiestaComponi={daComporre ? richiesta : undefined}
               senzaCornice
             />
           </div>

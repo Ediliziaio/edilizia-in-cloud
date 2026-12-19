@@ -75512,5 +75512,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "Auch die anderen {n} Abrechnungen dieses Auftraggebers anzeigen",
   "Mostra anche i {n} già fatturati": "Auch die {n} bereits fakturierten anzeigen",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "Keine Abrechnungen zu bearbeiten: alle sind fakturiert.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "Noch keine Abrechnung: erstelle sie mit der Schaltfläche oben.",
 };
 export default dizionario;

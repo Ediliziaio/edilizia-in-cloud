@@ -23,7 +23,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
-import { elencoRendicontiAzienda, type RendicontoAzienda } from "@/lib/rendiconti/rendicontiAzienda";
+import { elencoRendicontiAzienda, righeSciolteAzienda, type RendicontoAzienda } from "@/lib/rendiconti/rendicontiAzienda";
 import { cercaCommittenti, committentiDaFatturare, type RigaPeriodoCommittente } from "@/lib/rendiconti/periodoAzienda";
 
 const giornoIT = (iso: string | null) => {
@@ -54,7 +54,12 @@ export default function RendicontiPeriodoAzienda() {
   const lettura = useQuery({
     queryKey: ["appalto-rendiconto", "azienda-giornalieri", companyId],
     enabled: !!companyId && canViewOrderAmounts,
-    queryFn: () => elencoRendicontiAzienda(companyId!, null, null),
+    // Le giornate (rendiconti del giorno) e le righe scritte direttamente sulla commessa: il rendiconto di
+    // periodo le prende tutte e due, e «Da fatturare» deve dire quanto ci finirà dentro davvero.
+    queryFn: async () => {
+      const [giornate, sciolte] = await Promise.all([elencoRendicontiAzienda(companyId!, null, null), righeSciolteAzienda(companyId!)]);
+      return [...giornate, ...sciolte];
+    },
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -137,6 +142,12 @@ export default function RendicontiPeriodoAzienda() {
       inAttesa: c ? c.inAttesa : g.inAttesa,
     });
   };
+  // Le giornate del popup si rileggono dai dati aggiornati: composto il rendiconto, spariscono da lì.
+  const pannelloVivo: BersaglioPannello | null = pannello && (() => {
+    const g = tutti.find((x) => x.committenteId === pannello.committenteId);
+    const c = pannello.orderId ? g?.commesse.find((x) => x.orderId === pannello.orderId) : undefined;
+    return { ...pannello, inAttesa: (pannello.orderId ? c?.inAttesa : g?.inAttesa) ?? [] };
+  })();
   const celle = (x: { giornate: number; importo: number; senzaPrezzo: number; primaData: string | null; ultimaData: string | null; aperti: number }) => <>
     <td className="px-2 py-1.5 text-right tabular-nums">{x.giornate || <span className="text-slate-300">–</span>}</td>
     <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
@@ -256,7 +267,7 @@ export default function RendicontiPeriodoAzienda() {
         </div>
       )}
 
-      <PannelloRendicontoPeriodo bersaglio={pannello} onClose={() => setPannello(null)} />
+      <PannelloRendicontoPeriodo bersaglio={pannelloVivo} onClose={() => setPannello(null)} />
     </div>
   );
 }

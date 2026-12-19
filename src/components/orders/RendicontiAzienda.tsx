@@ -34,7 +34,7 @@ import { meseValido, spostaMese } from "@/lib/orders/rapportiniMese";
 import { intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
 import { riassuntoTestata, type StatoRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
-  chiaveCommittente, elencoRendicontiAzienda, filtraRendicontiAzienda, FILTRI_AZIENDA_VUOTI,
+  chiaveCommittente, elencoRendicontiAzienda, righeSciolteAzienda, filtraRendicontiAzienda, FILTRI_AZIENDA_VUOTI,
   type FiltriRendicontiAzienda, type RendicontoAzienda,
 } from "@/lib/rendiconti/rendicontiAzienda";
 import { situazioneFatturazione, type FiltroFatturazione, type Situazione } from "@/lib/rendiconti/riepilogoCommittenti";
@@ -87,6 +87,13 @@ export default function RendicontiAzienda() {
   const [sposta, setSposta] = useState<RendicontoAzienda | null>(null);
   const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
 
+  // Righe confermate scritte direttamente sulle commesse: questa vista conta i rendiconti del giorno, ma il
+  // rendiconto di periodo prende anche quelle. Si dice quante sono, o i conti non tornano con «Da fatturare».
+  const sciolte = useQuery({
+    queryKey: ["appalto-rendiconto", "sciolte-azienda", companyId],
+    enabled: !!companyId && canViewOrderAmounts && vista === "committenti",
+    queryFn: () => righeSciolteAzienda(companyId!),
+  });
   const lettura = useQuery({
     queryKey: ["rendiconti-azienda", companyId, intervallo?.da ?? null, intervallo?.a ?? null],
     enabled: !!companyId && canViewOrderAmounts && !!intervallo,
@@ -290,7 +297,17 @@ export default function RendicontiAzienda() {
               : !caricato ? null
               : righe.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto in questo periodo.")}</p>
               : vista === "committenti" ? perCommittente.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun committente o commessa con questo nome.")}</p>
-              : <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
+              : <>
+                {(sciolte.data?.length ?? 0) > 0 && (
+                  <div role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <span>{tr("In più ci sono {n} giornate per {importo} scritte direttamente sulle commesse, senza rendiconto del giorno: qui non si contano, ma entrano nel rendiconto di periodo.", {
+                      n: sciolte.data!.length, importo: formatCurrency(sciolte.data!.reduce((s, r) => s + r.totale, 0)),
+                    })}</span>
+                    <Button size="sm" variant="outline" className="ml-auto h-7 bg-white px-2 text-xs" onClick={() => imposta({ rap_rvista: "dafatturare" })}>{tr("Vedi in Da fatturare")}</Button>
+                  </div>
+                )}
+                <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
+              </>
               : filtrati.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto con questi filtri.")}</p>
               : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">

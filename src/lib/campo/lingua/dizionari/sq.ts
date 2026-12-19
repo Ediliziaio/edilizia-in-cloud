@@ -75789,5 +75789,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "Shfaq edhe {n} raportet e tjera të këtij porositësi",
   "Mostra anche i {n} già fatturati": "Shfaq edhe {n} të faturuarat tashmë",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "Asnjë raport për t'u punuar: të gjitha janë faturuar.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "Ende asnjë raport: krijoje me butonin më sipër.",
 };
 export default dizionario;

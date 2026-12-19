@@ -75512,5 +75512,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "بيّن حتى {n} الكشوفات الأخرى ديال هاد الزبون",
   "Mostra anche i {n} già fatturati": "بيّن حتى {n} اللي تفاكتوراو",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "ما كاين حتى كشف خاصو يتخدم: كاملين تفاكتوراو.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "باقي ما كاين حتى تقرير: ديرو من الزر اللي لفوق.",
 };
 export default dizionario;

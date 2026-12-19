@@ -75512,5 +75512,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "Also show the other {n} statements for this client",
   "Mostra anche i {n} già fatturati": "Also show the {n} already invoiced",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "No statements to work on: they are all invoiced.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "No report yet: compose it with the button above.",
 };
 export default dizionario;

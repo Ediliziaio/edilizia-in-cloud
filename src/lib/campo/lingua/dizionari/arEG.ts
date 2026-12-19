@@ -75512,5 +75512,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "اعرض كمان {n} الكشوفات التانية بتاعة العميل ده",
   "Mostra anche i {n} già fatturati": "اعرض كمان الـ{n} اللي اتعملهم فاتورة",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "مفيش كشوفات محتاجة شغل: كلهم اتعملهم فواتير.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "لسه مفيش تقرير: اعمله من الزرار اللي فوق.",
 };
 export default dizionario;

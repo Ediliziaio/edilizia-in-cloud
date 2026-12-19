@@ -75809,5 +75809,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "Arată și celelalte {n} decontări ale acestui beneficiar",
   "Mostra anche i {n} già fatturati": "Arată și cele {n} deja facturate",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "Nicio decontare de lucrat: sunt toate facturate.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "Încă niciun raport: compune-l cu butonul de mai sus.",
 };
 export default dizionario;

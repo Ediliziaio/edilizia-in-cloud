@@ -75512,5 +75512,6 @@ const dizionario: Dizionario = {
   "Mostra anche gli altri {n} rendiconti di questo committente": "Mostrar también los otros {n} informes de este cliente",
   "Mostra anche i {n} già fatturati": "Mostrar también los {n} ya facturados",
   "Nessun rendiconto da lavorare: sono tutti fatturati.": "No hay informes pendientes: están todos facturados.",
+  "Ancora nessun rendiconto: componilo dal pulsante qui sopra.": "Todavía ningún informe: créalo con el botón de arriba.",
 };
 export default dizionario;

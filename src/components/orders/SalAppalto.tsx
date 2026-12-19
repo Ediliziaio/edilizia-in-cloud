@@ -91,6 +91,9 @@ interface Props {
   senzaCornice?: boolean;
   /** Mostra solo questo rendiconto di periodo (dallo storico), con «Mostra tutti» per gli altri. */
   soloSalId?: string | null;
+  /** Ogni volta che cresce apre «Componi il rendiconto»: lo usa la finestra di «Da fatturare»,
+   *  che ha il pulsante principale in testa (19/12/2026). Con questa prop il pulsante del blocco sparisce. */
+  richiestaComponi?: number;
 }
 
 const giornoIT = (iso: string) => {
@@ -98,7 +101,7 @@ const giornoIT = (iso: string) => {
   return g && m && a ? `${g}/${m}/${a.slice(2)}` : iso;
 };
 
-export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModificare, vedeImporti, senzaCornice = false, soloSalId = null }: Props) {
+export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModificare, vedeImporti, senzaCornice = false, soloSalId = null, richiestaComponi }: Props) {
   const t = useT();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -133,6 +136,13 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   );
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
+  const cumulativoModo = modoFatturazione === "mensile_cumulativa";
+  // Richiesta dalla finestra che contiene il blocco: si apre il modulo col periodo delle giornate in attesa.
+  const [ultimaRichiesta, setUltimaRichiesta] = useState(richiestaComponi ?? 0);
+  if ((richiestaComponi ?? 0) !== ultimaRichiesta) {
+    setUltimaRichiesta(richiestaComponi ?? 0);
+    if (richiestaComponi) setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativoModo && !!orderId, note: "" });
+  }
   const ordineAnteprima = form?.soloQuesta ? orderId : null;
   const periodoValido = !!form?.dal && !!form.al && form.dal <= form.al;
   const anteprima = useQuery({
@@ -465,7 +475,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           ? t("Il contratto prevede un documento al mese con tutte le commesse di questo committente.")
           : t("Il contratto prevede un rendiconto per commessa.")
       }
-      action={puoModificare ? (
+      action={puoModificare && richiestaComponi === undefined ? (
         <Button size="sm" variant="outline"
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
           <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
@@ -483,7 +493,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         </p>
       ) : elencoSal.length === 0 ? (
         <p className="text-sm text-slate-500">
-          {t("Nessun rendiconto. Si compone da quello che è già confermato: le righe in bozza restano fuori finché non le guardi.")}
+          {richiestaComponi !== undefined
+            ? t("Ancora nessun rendiconto: componilo dal pulsante qui sopra.")
+            : t("Nessun rendiconto. Si compone da quello che è già confermato: le righe in bozza restano fuori finché non le guardi.")}
         </p>
       ) : (
         <div className="space-y-2">
