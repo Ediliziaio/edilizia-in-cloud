@@ -75300,5 +75300,8 @@ const dizionario: Dizionario = {
   "WhatsApp operativo": "واتساب التشغيل",
   "WhatsApp operativo di {nome}: {stato}": "واتساب التشغيل لـ {nome}: {stato}",
   "WhatsApp operativo · {nome}": "واتساب التشغيل · {nome}",
+  "In «Manodopera e servizi» non ci sono ancora voci di quest'area.": "في «العمالة والخدمات» لسه مفيش بنود للمجال ده.",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.": "تقدر برضه تعمل الحصر ببنود حرة أو منتجات/عمالة. علشان تخلص أسرع، ضيف الشغل في «العمالة والخدمات» بالمجال ده: هيظهر هنا لوحده.",
+  "Apri Manodopera e servizi": "افتح العمالة والخدمات",
 };
 export default dizionario;

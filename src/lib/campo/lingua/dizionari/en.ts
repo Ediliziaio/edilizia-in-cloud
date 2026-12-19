@@ -75300,5 +75300,8 @@ const dizionario: Dizionario = {
   "WhatsApp operativo": "Operational WhatsApp",
   "WhatsApp operativo di {nome}: {stato}": "Operational WhatsApp of {nome}: {stato}",
   "WhatsApp operativo · {nome}": "Operational WhatsApp · {nome}",
+  "In «Manodopera e servizi» non ci sono ancora voci di quest'area.": "«Labour and services» has no items for this area yet.",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.": "You can still build the estimate with free items or products/labour. To go faster, add the works in «Labour and services» with this area: they show up here by themselves.",
+  "Apri Manodopera e servizi": "Open Labour and services",
 };
 export default dizionario;

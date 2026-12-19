@@ -75300,5 +75300,8 @@ const dizionario: Dizionario = {
   "WhatsApp operativo": "WhatsApp opérationnel",
   "WhatsApp operativo di {nome}: {stato}": "WhatsApp opérationnel de {nome} : {stato}",
   "WhatsApp operativo · {nome}": "WhatsApp opérationnel · {nome}",
+  "In «Manodopera e servizi» non ci sono ancora voci di quest'area.": "«Main-d'œuvre et services» ne contient encore aucun poste de ce domaine.",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.": "Vous pouvez quand même composer le métré avec des postes libres ou des produits/main-d'œuvre. Pour aller plus vite, ajoutez les travaux dans «Main-d'œuvre et services» avec ce domaine : ils apparaissent ici tout seuls.",
+  "Apri Manodopera e servizi": "Ouvrir Main-d'œuvre et services",
 };
 export default dizionario;

@@ -75597,5 +75597,8 @@ const dizionario: Dizionario = {
   "WhatsApp operativo": "WhatsApp operativ",
   "WhatsApp operativo di {nome}: {stato}": "WhatsApp operativ pentru {nome}: {stato}",
   "WhatsApp operativo · {nome}": "WhatsApp operativ · {nome}",
+  "In «Manodopera e servizi» non ci sono ancora voci di quest'area.": "În «Manoperă și servicii» nu există încă poziții din această zonă.",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.": "Poți totuși compune antemăsurătoarea cu poziții libere sau produse/manoperă. Ca să mergi mai repede, adaugă lucrările în «Manoperă și servicii» cu această zonă: apar aici singure.",
+  "Apri Manodopera e servizi": "Deschide Manoperă și servicii",
 };
 export default dizionario;
