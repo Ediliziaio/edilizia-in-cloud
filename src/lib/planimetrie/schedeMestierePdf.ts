@@ -277,7 +277,7 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
     const p = nuova(), zona = s.zone.find(z => z.lettera === pr.parete.lettera)?.nome, nome = zona ?? `Parete ${pr.parete.lettera}`;
     await cornice(ctx, p, d.cartiglio, nome, [], `Prospetto della parete ${pr.parete.lettera} vista dall'interno - ${d.locale.nome}`);
     const scala = disegna(ctx, p, disegnoProspetto(pr), AREA_PARETE);
-    disegna(ctx, p, disegnoPiantaLocale(d.locale, d.stato, s.pareti, { evidenzia: pr.parete.lettera }), AREA_CHIAVE);
+    disegna(ctx, p, disegnoPiantaLocale(d.locale, d.stato, s.pareti, { evidenzia: pr.parete.lettera, senzaQuote: true }), AREA_CHIAVE);
     colonna(ctx, p, [
       { titolo: "Elementi", colore: STILE_TAVOLE.navy, righe: s.voci.filter(v => v.mestiere === "montatori" && v.parete === pr.parete.lettera).map(v => ({ testo: v.testo })) },
       { titolo: "Aperture", colore: STILE_TAVOLE.navy, righe: pr.aperture.map(a => ({ testo: `${a.tipo[0].toUpperCase()}${a.tipo.slice(1)} ${cm(a.u2 - a.u1)}x${cm(a.z2 - a.z1)}${a.z1 > 0 ? `, davanzale H ${cm(a.z1)}` : ""}${a.luceNettaCm ? `, luce netta ${cm(a.luceNettaCm)}` : ""}` })) },
@@ -295,7 +295,7 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
     const nome = t.titolo.slice(0, t.titolo.lastIndexOf(" - "));
     await cornice(ctx, p, d.cartiglio, nome, t.mestieri, pr ? `Parete ${pr.parete.lettera} vista dall'interno - ${d.locale.nome}` : `Pianta - ${d.locale.nome}`);
     const scala = disegna(ctx, p, pr ? disegnoProspetto(pr, { mestieri: t.mestieri, voci }) : disegnoPiantaLocale(d.locale, d.stato, s.pareti, { mestieri: t.mestieri, voci }), pr ? AREA_PARETE : AREA);
-    if (pr) disegna(ctx, p, disegnoPiantaLocale(d.locale, d.stato, s.pareti, { evidenzia: pr.parete.lettera }), AREA_CHIAVE);
+    if (pr) disegna(ctx, p, disegnoPiantaLocale(d.locale, d.stato, s.pareti, { evidenzia: pr.parete.lettera, senzaQuote: true }), AREA_CHIAVE);
     const gruppi = t.mestieri.map(m => ({ titolo: NOMI_MESTIERE[m], colore: COLORI_MESTIERE[m], righe: voci.filter(v => v.mestiere === m).map((v: VoceMestiere) => ({ n: v.n, testo: v.testo })) }));
     // Sulla pianta finiscono anche le voci delle pareti che non hanno una tavola loro.
     if (!pr) for (const m of t.mestieri) {

@@ -113,7 +113,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   }, [p, schede, vistaMestiere]);
   const resa = useMemo(() => disegno ? segniInSvg(disegno, 20) : null, [disegno]);
   // Piantina con le lettere delle pareti: per capire da che parte si sta guardando.
-  const piantina = useMemo(() => locale ? segniInSvg(disegnoPiantaLocale(locale, stato, prospetti, { evidenzia: lettera }), 50) : null, [locale, stato, prospetti, lettera]);
+  const piantina = useMemo(() => locale ? segniInSvg(disegnoPiantaLocale(locale, stato, prospetti, { evidenzia: lettera, senzaQuote: true }), 50) : null, [locale, stato, prospetti, lettera]);
 
   // ── Note per mestiere: nel dispositivo, per pianta e locale ──
   const chiaveNote = `eic:prospetti-note:${planimetriaId ?? "locale"}:${locale?.id ?? ""}`;

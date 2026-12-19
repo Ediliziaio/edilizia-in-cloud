@@ -350,6 +350,8 @@ export interface OpzioniDisegnoPianta {
   mestieri?: readonly Mestiere[]; voci?: readonly VoceMestiere[]; titolo?: string;
   /** La parete che si sta guardando: filo interno marcato e lettera in colore, per ritrovarla nella pianta. */
   evidenzia?: string;
+  /** Piantina di orientamento: senza catene di quote, così sta grande in un riquadro piccolo. */
+  senzaQuote?: boolean;
 }
 
 /** La pianta del solo locale, quotata, con le lettere delle pareti. */
@@ -482,9 +484,12 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     const p = pr.parete, spess = Math.max(10, ...stato.muri.filter(x => p.muriId.includes(x.id)).map(x => x.spessore));
     const dist = spess + 2.4 * m, fuori: P2 = [-p.interno.x, -p.interno.y];
     const tacche = [{ t: 0 }, { t: p.lunghezza }, ...pr.aperture.flatMap(ap => [{ t: ap.u1, stimata: ap.stimata }, { t: ap.u2, stimata: ap.stimata }])];
-    const cat = catenaQuote([p.a.x + fuori[0] * dist, p.a.y + fuori[1] * dist], [p.dir.x, p.dir.y], fuori, tacche, m, generale ? QUOTA : GRIGIO);
-    segni.push(...cat.segni);
-    fuoriMax = Math.max(fuoriMax, dist + (cat.righe === 0 ? 1 : cat.righe === 1 ? 2.2 : 3.6) * m);
+    if (o.senzaQuote) fuoriMax = Math.max(fuoriMax, spess);
+    else {
+      const cat = catenaQuote([p.a.x + fuori[0] * dist, p.a.y + fuori[1] * dist], [p.dir.x, p.dir.y], fuori, tacche, m, generale ? QUOTA : GRIGIO);
+      segni.push(...cat.segni);
+      fuoriMax = Math.max(fuoriMax, dist + (cat.righe === 0 ? 1 : cat.righe === 1 ? 2.2 : 3.6) * m);
+    }
     // La lettera sta dentro la stanza, nel primo tratto della parete dove non copre un sanitario.
     const posto = (f: number, d = 2.1 * m) => ({ x: p.a.x + p.dir.x * p.lunghezza * f + p.interno.x * d, y: p.a.y + p.dir.y * p.lunghezza * f + p.interno.y * d });
     // Se la parete è tutta occupata (un mobile lungo), la lettera si sposta verso il centro della stanza.
