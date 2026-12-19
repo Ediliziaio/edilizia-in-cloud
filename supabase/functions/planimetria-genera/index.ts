@@ -76,7 +76,10 @@ const MODELLI = (Deno.env.get("PLANIMETRIA_MODELLI") ?? "anthropic/claude-sonnet
   .split(",").map((m) => m.trim()).filter(Boolean);
 // Gli schizzi quotati richiedono lettura delle note e ragionamento geometrico.
 // Catena separata: i documenti ordinari mantengono la configurazione esistente.
-const MODELLI_SCHIZZO = (Deno.env.get("PLANIMETRIA_MODELLI_SCHIZZO") ?? "anthropic/claude-opus-5.5,anthropic/claude-sonnet-4.5")
+// 19/12/2026: era Opus 5.5 per primo, mai provato dal vivo. In produzione non ha risposto una volta
+// (2 su 2 «Signal timed out» ai 75 s): ogni schizzo e ogni prospetto perdeva 75 s e finiva a Sonnet 4.5
+// con il tempo che restava. Sonnet 5.5 risponde (55 su 55 in 14 giorni, 6 s di media).
+const MODELLI_SCHIZZO = (Deno.env.get("PLANIMETRIA_MODELLI_SCHIZZO") ?? "anthropic/claude-sonnet-5.5,anthropic/claude-sonnet-4.5")
   .split(",").map((m) => m.trim()).filter(Boolean);
 /**
  * Il gateway chiude a 150 s: 140 s per leggere la pianta, di cui al massimo 75 s per un modello solo.
