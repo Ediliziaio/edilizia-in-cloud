@@ -26,7 +26,7 @@ function apri(extra: Partial<Parameters<typeof ProspettiInterniDialog>[0]> = {})
 describe("vista Prospetti nell'editor", () => {
   it("senza altezza del rivestimento la si imposta dal prospetto", () => {
     const { stato } = bagnoRettangolare();
-    const senza = { ...stato, locali: stato.locali.map(l => ({ ...l, finiture: { ...l.finiture, rivestimento: undefined } })) };
+    const senza = { ...stato, locali: stato.locali.map(l => ({ ...l, finiture: { ...l.finiture, rivestimento: undefined as never } })) };
     const onRivestimento = vi.fn();
     const { locale } = apri({ stato: senza, onRivestimento });
     fireEvent.change(screen.getByLabelText("Altezza del rivestimento (cm)"), { target: { value: "120" } });

@@ -159,6 +159,8 @@ function colonna(ctx: Ctx, p: PDFPage, gruppi: Array<{ titolo: string; colore: s
 }
 
 const AREA = { x: MARGINE + 2, y: MARGINE + TESTATA + 2, w: W - 2 * MARGINE - COLONNA - 6, h: H - 2 * MARGINE - TESTATA - PIEDE - 5 };
+/** Sulle tavole di una parete: il prospetto a sinistra e, in alto a destra, la piantina con la parete evidenziata. */
+const CHIAVE = 42, AREA_PARETE = { ...AREA, w: AREA.w - CHIAVE - 4 }, AREA_CHIAVE = { x: AREA.x + AREA.w - CHIAVE, y: AREA.y, w: CHIAVE, h: CHIAVE };
 
 function legendaSigle(tipi: Iterable<TipoPunto>): string[] {
   const voci = [...new Set(tipi)].map(t => `${siglaPunto(t)} ${NOMI_PUNTO[t].toLowerCase()}`), righe: string[] = [];
@@ -274,7 +276,8 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
   for (const pr of d.pareti === "tutte" || !attrezzate.length ? s.pareti : attrezzate) {
     const p = nuova(), zona = s.zone.find(z => z.lettera === pr.parete.lettera)?.nome, nome = zona ?? `Parete ${pr.parete.lettera}`;
     await cornice(ctx, p, d.cartiglio, nome, [], `Prospetto della parete ${pr.parete.lettera} vista dall'interno - ${d.locale.nome}`);
-    const scala = disegna(ctx, p, disegnoProspetto(pr), AREA);
+    const scala = disegna(ctx, p, disegnoProspetto(pr), AREA_PARETE);
+    disegna(ctx, p, disegnoPiantaLocale(d.locale, d.stato, s.pareti, { evidenzia: pr.parete.lettera }), AREA_CHIAVE);
     colonna(ctx, p, [
       { titolo: "Elementi", colore: STILE_TAVOLE.navy, righe: s.voci.filter(v => v.mestiere === "montatori" && v.parete === pr.parete.lettera).map(v => ({ testo: v.testo })) },
       { titolo: "Aperture", colore: STILE_TAVOLE.navy, righe: pr.aperture.map(a => ({ testo: `${a.tipo[0].toUpperCase()}${a.tipo.slice(1)} ${cm(a.u2 - a.u1)}x${cm(a.z2 - a.z1)}${a.z1 > 0 ? `, davanzale H ${cm(a.z1)}` : ""}${a.luceNettaCm ? `, luce netta ${cm(a.luceNettaCm)}` : ""}` })) },
@@ -291,7 +294,8 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
     const voci = vociDellaTavola(s, t.mestieri, t.parete);
     const nome = t.titolo.slice(0, t.titolo.lastIndexOf(" - "));
     await cornice(ctx, p, d.cartiglio, nome, t.mestieri, pr ? `Parete ${pr.parete.lettera} vista dall'interno - ${d.locale.nome}` : `Pianta - ${d.locale.nome}`);
-    const scala = disegna(ctx, p, pr ? disegnoProspetto(pr, { mestieri: t.mestieri, voci }) : disegnoPiantaLocale(d.locale, d.stato, s.pareti, { mestieri: t.mestieri, voci }), AREA);
+    const scala = disegna(ctx, p, pr ? disegnoProspetto(pr, { mestieri: t.mestieri, voci }) : disegnoPiantaLocale(d.locale, d.stato, s.pareti, { mestieri: t.mestieri, voci }), pr ? AREA_PARETE : AREA);
+    if (pr) disegna(ctx, p, disegnoPiantaLocale(d.locale, d.stato, s.pareti, { evidenzia: pr.parete.lettera }), AREA_CHIAVE);
     const gruppi = t.mestieri.map(m => ({ titolo: NOMI_MESTIERE[m], colore: COLORI_MESTIERE[m], righe: voci.filter(v => v.mestiere === m).map((v: VoceMestiere) => ({ n: v.n, testo: v.testo })) }));
     // Sulla pianta finiscono anche le voci delle pareti che non hanno una tavola loro.
     if (!pr) for (const m of t.mestieri) {

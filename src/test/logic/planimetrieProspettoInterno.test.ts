@@ -348,7 +348,7 @@ describe("doccia in un angolo con un risvolto corto", () => {
   });
   it("bagno senza altezza del rivestimento: la scheda del piastrellista lo dice", () => {
     const { locale, stato } = bagnoConRisvolto();
-    const senza = { ...locale, finiture: { ...locale.finiture, rivestimento: undefined } };
+    const senza = { ...locale, finiture: { ...locale.finiture, rivestimento: undefined as never } };
     expect(schedeMestiere(senza, stato).riepiloghi.piastrellista.join(" ")).toMatch(/non indicata/);
   });
   it("il risvolto da 22 cm non diventa una zona né una tavola", () => {
