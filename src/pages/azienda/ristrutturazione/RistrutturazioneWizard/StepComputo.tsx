@@ -262,6 +262,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
         <ComputoEditor
+          kitDove="ristrutturazione"
           value={computo}
           onChange={handleChange}
           progettoId={progettoId}

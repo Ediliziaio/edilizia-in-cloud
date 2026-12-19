@@ -63,6 +63,7 @@ import { userErrorMessage } from "@/lib/userErrorMessage";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { SceltaVoce } from "@/components/listino/SceltaVoce";
+import { AMBITI_KIT, ambitoKit, etichettaAmbitoKit, type AmbitoKit } from "@/lib/listino/ambitoKit";
 
 type VoceType = "family" | "product" | "tariff";
 
@@ -87,6 +88,8 @@ interface DraftBundle {
   sconto_bundle_pct: number;
   attivo: boolean;
   tipo_lavoro: BundleTipoLavoro | null;
+  /** Dove si propone il kit (vedi lib/listino/ambitoKit): nel database è la colonna `vertical`. */
+  ambito: AmbitoKit;
   // FV (solo vertical fotovoltaico): taglia kit + prezzo offerta fisso + copertina PDF
   fv_kwp: number | null;
   fv_accumulo_kwh: number | null;
@@ -253,8 +256,9 @@ export function valorePacchetto(
   return { lordo: Math.round(lordo * 100) / 100, netto: Math.round(netto * 100) / 100, senzaPrezzo };
 }
 
-function emptyDraft(): DraftBundle {
+function emptyDraft(ambito: AmbitoKit = "generico"): DraftBundle {
   return {
+    ambito,
     nome: "",
     descrizione: "",
     sconto_bundle_pct: 0,
@@ -280,6 +284,7 @@ function bundleToDraft(b: Bundle): DraftBundle {
     sconto_bundle_pct: Number(b.sconto_bundle_pct ?? 0),
     attivo: b.attivo,
     tipo_lavoro: b.tipo_lavoro,
+    ambito: ambitoKit(b.vertical),
     fv_kwp: b.fv_kwp != null ? Number(b.fv_kwp) : null,
     fv_accumulo_kwh: b.fv_accumulo_kwh != null ? Number(b.fv_accumulo_kwh) : null,
     prezzo_offerta: b.prezzo_offerta != null ? Number(b.prezzo_offerta) : null,
@@ -433,7 +438,8 @@ export default function SettingsBundle() {
         (b.descrizione ?? "").toLowerCase().includes(q) ||
         (b.tipo_lavoro ?? "").toLowerCase().includes(q) ||
         // si cerca anche col nome che si legge in tabella («installazione» trova «Nuova installazione»)
-        etichettaTipoLavoro(b.tipo_lavoro).toLowerCase().includes(q),
+        etichettaTipoLavoro(b.tipo_lavoro).toLowerCase().includes(q) ||
+        etichettaAmbitoKit(b.vertical).toLowerCase().includes(q),
       );
     }
     return ordinaPacchetti(list, ordine);
@@ -459,7 +465,7 @@ export default function SettingsBundle() {
   const eKitFv = (d: DraftBundle) => vertical === "fotovoltaico" || d.fv_kwp != null || d.prezzo_offerta != null || !!d.cover_image_url;
 
   const openNew = () => {
-    const d = emptyDraft();
+    const d = emptyDraft(vertical === "fotovoltaico" ? "fotovoltaico" : "generico");
     setDraft(d);
     setKitFv(eKitFv(d));
     setDialogOpen(true);
@@ -618,7 +624,7 @@ export default function SettingsBundle() {
         descrizione: draft.descrizione.trim() || null,
         sconto_bundle_pct: draft.sconto_bundle_pct,
         attivo: draft.attivo,
-        vertical,
+        vertical: draft.ambito,
         tipo_lavoro: draft.tipo_lavoro,
         // Si tengono sempre i dati del kit: se l'azienda non vedeva più i campi
         // FV, salvare un kit gli cancellava taglia, prezzo e copertina.
@@ -790,10 +796,11 @@ export default function SettingsBundle() {
             </div>
           ) : (
             // La tabella scorre di lato dentro il suo contenitore (Table): a 375 px le colonne non si schiacciano.
-            <Table aria-label={tr("Elenco dei pacchetti")} className={colonneFv ? "min-w-[860px]" : "min-w-[700px]"}>
+            <Table aria-label={tr("Elenco dei pacchetti")} className={colonneFv ? "min-w-[960px]" : "min-w-[800px]"}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{tr("Nome")}</TableHead>
+                  <TableHead>{tr("Si usa in")}</TableHead>
                   <TableHead>{tr("Tipo di lavoro")}</TableHead>
                   <TableHead>{tr("Voci")}</TableHead>
                   {colonneFv && (
@@ -818,6 +825,7 @@ export default function SettingsBundle() {
                         <div className="text-xs text-muted-foreground line-clamp-1">{b.descrizione}</div>
                       )}
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm">{tr(etichettaAmbitoKit(b.vertical))}</TableCell>
                     <TableCell>
                       {b.tipo_lavoro ? (
                         <Badge variant="outline">{tr(etichettaTipoLavoro(b.tipo_lavoro))}</Badge>
@@ -973,7 +981,21 @@ export default function SettingsBundle() {
                   }
                 />
               </div>
-              <div className="col-span-2 md:col-span-12">
+              <div className="col-span-2 md:col-span-3">
+                <Label htmlFor="pacchetto-ambito" className="mb-1 block">{tr("Si usa in")}</Label>
+                <Select value={draft.ambito} onValueChange={(v) => setDraft((d) => ({ ...d, ambito: v as AmbitoKit }))}>
+                  <SelectTrigger id="pacchetto-ambito" aria-describedby="pacchetto-ambito-aiuto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AMBITI_KIT.map((a) => (
+                      <SelectItem key={a.chiave} value={a.chiave}>{tr(a.etichetta)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p id="pacchetto-ambito-aiuto" className="mt-1 text-xs text-muted-foreground">{tr("Il preventivo in cui il kit si propone.")}</p>
+              </div>
+              <div className="col-span-2 md:col-span-9">
                 <Label htmlFor="pacchetto-descrizione" className="mb-1 block">{tr("Descrizione")}</Label>
                 <Textarea
                   id="pacchetto-descrizione"
@@ -1042,6 +1064,7 @@ export default function SettingsBundle() {
                   checked={kitFv}
                   onCheckedChange={(on) => {
                     setKitFv(on);
+                    setDraft((d) => ({ ...d, ambito: on ? "fotovoltaico" : d.ambito === "fotovoltaico" ? "generico" : d.ambito }));
                     // Spento: potenza, prezzo e copertina non restano nascosti dentro il pacchetto.
                     if (!on) setDraft((d) => ({ ...d, fv_kwp: null, fv_accumulo_kwh: null, prezzo_offerta: null, cover_image_url: null }));
                   }}

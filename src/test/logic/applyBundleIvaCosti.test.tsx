@@ -92,7 +92,7 @@ async function applica(b: Bundle): Promise<QuoteItemPro[]> {
       <ApplyBundleDialog open onClose={vi.fn()} onAddItems={onAddItems} currentSortOrder={3} tariffe={tariffePro} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`Seleziona bundle ${b.nome}`) }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`Seleziona il kit ${b.nome}`) }));
   const conferma = screen.getByRole("button", { name: /Aggiungi \d+ voci/ });
   await waitFor(() => expect(conferma).toBeEnabled());
   fireEvent.click(conferma);

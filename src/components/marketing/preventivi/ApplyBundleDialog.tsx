@@ -38,6 +38,8 @@ import type { QuoteItemPro } from "@/types/quoteItem";
 import type { TariffaPro } from "@/hooks/usePreventivoCosti";
 import type { AxisSelection, FamilyWithAxes } from "@/types/articleFamily";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Input } from "@/components/ui/input";
+import { kitValePer } from "@/lib/listino/ambitoKit";
 
 interface Props {
   open: boolean;
@@ -109,7 +111,15 @@ export default function ApplyBundleDialog({
   const { families, isLoading: familiesLoading } = useFamilies();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const activeBundles = useMemo(() => bundles.filter((b) => b.attivo), [bundles]);
+  // Solo i kit attivi che valgono per il preventivo classico (quelli «per tutti i preventivi» compresi):
+  // un kit dei bagni o del fotovoltaico si propone nel suo preventivatore.
+  const [cerca, setCerca] = useState("");
+  const kitDelPreventivo = useMemo(() => bundles.filter((b) => b.attivo && kitValePer(b.vertical, "preventivo")), [bundles]);
+  const activeBundles = useMemo(() => {
+    const q = cerca.trim().toLocaleLowerCase("it");
+    if (!q) return kitDelPreventivo;
+    return kitDelPreventivo.filter((b) => `${b.nome} ${b.descrizione ?? ""}`.toLocaleLowerCase("it").includes(q));
+  }, [kitDelPreventivo, cerca]);
   const selectedBundle = useMemo(
     () => activeBundles.find((b) => b.id === selectedId) ?? null,
     [activeBundles, selectedId],
@@ -402,7 +412,7 @@ export default function ApplyBundleDialog({
   const handleConfirm = () => {
     if (!expansion || expansion.items.length === 0) return;
     onAddItems(expansion.items, expansion.nextSortOrder);
-    toast.success(tr("Aggiunte {n} voci dal bundle", { n: expansion.items.length }));
+    toast.success(tr("Aggiunte {n} voci dal kit", { n: expansion.items.length }));
     onClose();
   };
 
@@ -412,21 +422,34 @@ export default function ApplyBundleDialog({
         <DialogHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b bg-background">
           <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
             <Package className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{tr("Applica bundle al preventivo")}</span>
+            <span className="truncate">{tr("Aggiungi un kit al preventivo")}</span>
           </DialogTitle>
           <DialogDescription className="text-xs sm:text-sm">
-            {tr("Seleziona un pacchetto pre-configurato. Le voci verranno aggiunte al preventivo, puoi modificarle singolarmente dopo l'inserimento.")}
+            {tr("Scegli un kit: le sue voci entrano nel preventivo e poi si modificano una per una.")}
           </DialogDescription>
         </DialogHeader>
 
         <ScrollArea className="flex-1 min-h-0 px-4 sm:px-6 py-3">
           {isLoading && <p className="text-sm text-muted-foreground">{tr("Caricamento…")}</p>}
-          {!isLoading && activeBundles.length === 0 && (
+          {!isLoading && kitDelPreventivo.length > 6 && (
+            <Input
+              type="search"
+              value={cerca}
+              onChange={(e) => setCerca(e.target.value)}
+              placeholder={tr("Cerca un kit")}
+              aria-label={tr("Cerca un kit")}
+              className="mb-3"
+            />
+          )}
+          {!isLoading && kitDelPreventivo.length > 0 && activeBundles.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">{tr("Nessun kit con questo nome.")}</p>
+          )}
+          {!isLoading && kitDelPreventivo.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
               <AlertCircle className="h-10 w-10 mx-auto mb-2 opacity-30" />
-              <p>{tr("Nessun bundle attivo disponibile.")}</p>
+              <p>{tr("Nessun kit attivo per il preventivo classico.")}</p>
               <p className="text-xs mt-2">
-                {tr("Creane uno in Impostazioni → Listino → Kit e pacchetti. Se sei un serramentista, installa i pacchetti di esempio.")}
+                {tr("Creane uno in Impostazioni → Listino → Kit e pacchetti, con «Si usa in» su «Tutti i preventivi» o «Preventivo classico».")}
               </p>
             </div>
           )}
@@ -465,11 +488,11 @@ export default function ApplyBundleDialog({
                     <p className="text-xs text-destructive/80 mt-1 break-words">
                       {gridsErrorObj instanceof Error
                         ? gridsErrorObj.message
-                        : tr("Impossibile calcolare i prezzi del bundle.")}
+                        : tr("Impossibile calcolare i prezzi del kit.")}
                     </p>
                     {anyVoceNeedsGrid && (
                       <p className="text-xs text-destructive/80 mt-1">
-                        {tr("Il bundle contiene voci che usano la griglia L×H: i prezzi mostrati sarebbero errati. Riprova o rimuovi quelle voci.")}
+                        {tr("Il kit contiene voci che usano la griglia L×H: i prezzi mostrati sarebbero errati. Riprova o rimuovi quelle voci.")}
                       </p>
                     )}
                   </div>
@@ -500,7 +523,7 @@ export default function ApplyBundleDialog({
                 </span>
               </div>
               {Number(selectedBundle.sconto_bundle_pct) > 0 && (
-                <p className="text-xs text-muted-foreground mt-1">{tr("Sconto bundle {sconto_bundle_pct}% applicato a ogni voce.", { sconto_bundle_pct: String(selectedBundle.sconto_bundle_pct ?? "") })}</p>
+                <p className="text-xs text-muted-foreground mt-1">{tr("Sconto del kit {sconto_bundle_pct}% applicato a ogni voce.", { sconto_bundle_pct: String(selectedBundle.sconto_bundle_pct ?? "") })}</p>
               )}
               {expansion.warnings.length > 0 && (
                 <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 dark:border-amber-900/50 dark:bg-amber-950/30">
@@ -570,7 +593,7 @@ function BundleCard({ bundle, selected, onSelect }: BundleCardProps) {
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`Seleziona bundle ${bundle.nome}, ${numVoci} ${numVoci === 1 ? "voce" : "voci"}`}
+      aria-label={`Seleziona il kit ${bundle.nome}, ${numVoci} ${numVoci === 1 ? "voce" : "voci"}`}
       className={`cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
         selected
           ? "ring-2 ring-primary bg-primary/5"

@@ -1654,7 +1654,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       (v) => v.prodotto_id && !quoteArticleIds.has(v.prodotto_id),
     );
     if (vociDaAggiungere.length === 0) {
-      toast.info(tr("Tutte le voci del bundle sono già presenti"));
+      toast.info(tr("Tutte le voci del kit sono già presenti"));
       return;
     }
     const newItems = espondiBundle(
@@ -3007,7 +3007,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                             <Plus className="h-4 w-4 mr-2" /> {tr("Lavorazione libera")}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => setBundleOpen(true)}>
-                            <Layers className="h-4 w-4 mr-2" /> {tr("Bundle")}
+                            <Layers className="h-4 w-4 mr-2" /> {tr("Kit")}
                           </DropdownMenuItem>
                           {haSerramenti && (
                             <DropdownMenuItem onClick={() => setRilievoOpen(true)}>
@@ -3062,7 +3062,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                         size="sm"
                         onClick={() => setBundleOpen(true)}
                       >
-                        <Layers className="h-4 w-4 mr-1" /> {tr("Bundle")}
+                        <Layers className="h-4 w-4 mr-1" /> {tr("Kit")}
                       </Button>
                       {/* MP-preventivi-v2: bottone "Serramento" top-level rimosso.
                           Il wizard serramenti e` ora accessibile tramite "Dal listino"

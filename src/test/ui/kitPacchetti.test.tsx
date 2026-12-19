@@ -508,7 +508,7 @@ describe("Kit e pacchetti: la finestra del pacchetto", () => {
     fireEvent.click(within(finestra).getByRole("button", { name: "Crea pacchetto" }));
     await waitFor(() => expect(state.success).toHaveBeenCalledWith("Pacchetto creato"));
     const [scrittura] = scrittureDi("bundle_prodotti", "insert");
-    expect(scrittura.value).toMatchObject({ company_id: "company-1", nome: "Kit 5 kWp", fv_kwp: 5, prezzo_offerta: 6500, attivo: true, vertical: "serramentista" });
+    expect(scrittura.value).toMatchObject({ company_id: "company-1", nome: "Kit 5 kWp", fv_kwp: 5, prezzo_offerta: 6500, attivo: true, vertical: "fotovoltaico" }); // acceso il kit FV, si usa nel fotovoltaico
     expect(scrittureDi("bundle_voci", "insert")).toHaveLength(0);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
