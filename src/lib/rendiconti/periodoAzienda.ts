@@ -79,7 +79,7 @@ export function committentiDaFatturare<T extends RigaInput>(
     const c = commessa(g, r);
     if (situazioneFatturazione(r) !== "da_sal") continue;
     const euro = Number(r.totale) || 0;
-    const senza = r.senza_prezzo > 0 ? 1 : 0;
+    const senza = r.senza_prezzo;
     g.giornate += 1; g.importo += euro; g.senzaPrezzo += senza; g.inAttesa.push(r); allarga(g, r.data);
     c.giornate += 1; c.importo += euro; c.senzaPrezzo += senza; c.inAttesa.push(r); allarga(c, r.data);
   }
@@ -119,6 +119,7 @@ export function cercaCommittenti<T extends RigaInput>(righe: readonly RigaPeriod
     const date = inAttesa.map((r) => r.data).filter(Boolean) as string[];
     out.push({
       ...g, commesse, inAttesa,
+      aperti: commesse.reduce((s, c) => s + c.aperti, 0),
       giornate: commesse.reduce((s, c) => s + c.giornate, 0),
       importo: tondo(commesse.reduce((s, c) => s + c.importo, 0)),
       senzaPrezzo: commesse.reduce((s, c) => s + c.senzaPrezzo, 0),

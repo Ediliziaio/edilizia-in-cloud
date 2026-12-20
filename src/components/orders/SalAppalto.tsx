@@ -16,8 +16,8 @@
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
-import { anteprimaPeriodo, type RigaPeriodo } from "@/lib/rendiconti/anteprimaPeriodo";
-import { useMemo, useState } from "react";
+import type { anteprimaPeriodo } from "@/lib/rendiconti/anteprimaPeriodo";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +28,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRendicontoAppaltoPDF } from "@/hooks/useRendicontoAppaltoPDF";
 import { MandaFirmaDialog, SegnaAccettatoDialog, StatoAccettazione, useRichiesteFirmaRendiconti } from "@/components/orders/AccettazioneRendiconto";
-import { raggruppaPerCantiere, prefillFatturaDaRendiconto, type RigaDaStampare } from "@/lib/appalto/fattura";
+import { raggruppaPerCantiere, prefillFatturaDaRendiconto } from "@/lib/appalto/fattura";
+import { leggiCantieriSal, leggiRigheSal } from "@/lib/appalto/righeSal";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/utils/logger";
 import { euro } from "@/lib/clienti/schedaCliente";
@@ -57,7 +58,7 @@ export interface Sal {
   /** L'azienda: serve per creare l'anagrafica del committente alla fattura. */
   company_id?: string | null;
   periodo_dal: string; periodo_al: string;
-  totale: number; ritenuta: number; netto: number; righe_contate: number;
+  totale: number; ritenuta_pct: number; ritenuta: number; netto: number; righe_contate: number;
   order_id: string | null; note: string | null;
   contratto_id: string | null;
   documento_fiscale_id: string | null;
@@ -78,6 +79,23 @@ export interface Sal {
 interface DocumentoCollegabile {
   id: string; numero: string; tipo: string; stato: string;
   data_emissione: string; totale_documento: number;
+}
+
+type Anteprima = ReturnType<typeof anteprimaPeriodo> & {
+  prima: string | null;
+  ultima: string | null;
+  versione: string | null;
+  senzaPrezzo: number;
+  commesse: number;
+};
+
+async function leggiAnteprima(cliente: string, ordine: string | null, dal: string | null, al: string | null, signal: AbortSignal) {
+  const { data, error } = await supabase.rpc("appalto_sal_anteprima", {
+    p_committente_id: cliente, p_order_id: ordine, p_dal: dal, p_al: al,
+  }).abortSignal(signal);
+  if (error) throw error;
+  if (!data) throw new Error("Anteprima non disponibile");
+  return data as Anteprima;
 }
 
 interface Props {
@@ -109,64 +127,34 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   const permessi = usePermissions();
   const fatturazioneEsterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
   const { stampa, isGenerating } = useRendicontoAppaltoPDF();
-  /* Le date delle righe gia' confermate e non ancora in un rendiconto: servono
-     solo a proporre il periodo giusto (vedi `periodoDaRigheInAttesa`). */
+  const cumulativoModo = modoFatturazione === "mensile_cumulativa";
+  const ordineIniziale = cumulativoModo ? null : orderId ?? null;
   const inAttesa = useQuery({
-    queryKey: ["appalto-rendiconto", "in-attesa", committenteId, orderId ?? "tutti"],
-    enabled: !!committenteId && vedeImporti,
-    queryFn: async (): Promise<string[]> => {
-      let q = (supabase as any)
-        .from("appalto_rendiconto_righe")
-        .select("data, orders!inner(customer_id, order_type, deleted_at)")
-        .eq("stato", "confermata")
-        .is("sal_id", null)
-        .eq("orders.customer_id", committenteId)
-        .eq("orders.order_type", "appaltatore_lavoro")
-        .is("orders.deleted_at", null)
-        .limit(1000);
-      if (orderId) q = q.eq("order_id", orderId);
-      const { data, error } = await q;
-      if (error) throw error;
-      return ((data ?? []) as { data: string }[]).map((r) => r.data);
-    },
+    queryKey: ["appalto-rendiconto", "estremi", committenteId, ordineIniziale],
+    enabled: !!committenteId && vedeImporti && puoModificare,
+    queryFn: ({signal}) => leggiAnteprima(committenteId!, ordineIniziale, null, null, signal),
   });
-  const proposto = useMemo(
-    () => (inAttesa.data ? periodoDaRigheInAttesa(inAttesa.data) : periodoDaRendicontare()),
-    [inAttesa.data],
-  );
+  const proposto = inAttesa.data?.prima && inAttesa.data.ultima
+    ? periodoDaRigheInAttesa([inAttesa.data.prima, inAttesa.data.ultima])
+    : periodoDaRendicontare();
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
-  const cumulativoModo = modoFatturazione === "mensile_cumulativa";
   // Richiesta dalla finestra che contiene il blocco: si apre il modulo col periodo delle giornate in attesa.
   const [ultimaRichiesta, setUltimaRichiesta] = useState(richiestaComponi ?? 0);
-  if ((richiestaComponi ?? 0) !== ultimaRichiesta) {
+  if (inAttesa.isSuccess && !inAttesa.isFetching && (richiestaComponi ?? 0) !== ultimaRichiesta) {
     setUltimaRichiesta(richiestaComponi ?? 0);
     if (richiestaComponi) setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativoModo && !!orderId, note: "" });
   }
-  const ordineAnteprima = form?.soloQuesta ? orderId : null;
+  const ordineAnteprima = form?.soloQuesta ? orderId ?? null : null;
   const periodoValido = !!form?.dal && !!form.al && form.dal <= form.al;
   const anteprima = useQuery({
-    queryKey: ["appalto-rendiconto", "anteprima", committenteId, ordineAnteprima, form?.dal, form?.al],
+    queryKey: ["appalto-sal-anteprima", "anteprima", committenteId, ordineAnteprima, form?.dal, form?.al],
     enabled: periodoValido && vedeImporti && puoModificare && !!committenteId,
-    queryFn: async ({signal}) => {
-      if (!form) throw new Error("Periodo mancante");
-      const righe: RigaPeriodo[] = [];
-      for (let da = 0; ; ) {
-        let q = supabase.from("appalto_rendiconto_righe_visibili")
-          .select("id,stato,sal_id,importo,categoria,orders!inner(customer_id,deleted_at)")
-          .eq("orders.customer_id", committenteId).is("orders.deleted_at", null)
-          .in("stato", ["bozza", "confermata"]).is("sal_id", null)
-          .gte("data", form.dal).lte("data", form.al).order("id");
-        if (ordineAnteprima) q = q.eq("order_id", ordineAnteprima);
-        const {data,error} = await q.range(da,da+499).abortSignal(signal);
-        if (error) throw error;
-        if (!data?.length) break;
-        righe.push(...data as unknown as RigaPeriodo[]);
-        if (data.length < 500) break;
-        da += data.length;
-      }
-      return anteprimaPeriodo(righe);
-    },
+    // Nessun aggiornamento silenzioso del documento mentre l'operatore lo verifica.
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: ({signal}) => leggiAnteprima(committenteId!, ordineAnteprima, form!.dal, form!.al, signal),
   });
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
   const [daMandare, setDaMandare] = useState<Sal | null>(null);
@@ -184,7 +172,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       let q = (supabase as any)
         .from("appalto_sal")
         .select(
-          "id, company_id, numero, stato, periodo_dal, periodo_al, totale, ritenuta, netto, righe_contate, order_id, note, contratto_id, documento_fiscale_id, accettato_da_nome, accettato_il, accettato_come, accettato_nota, accettato_allegato_path, documenti_fiscali(id, numero, stato), orders(order_code, description)",
+          "id, company_id, numero, stato, periodo_dal, periodo_al, totale, ritenuta_pct, ritenuta, netto, righe_contate, order_id, note, contratto_id, documento_fiscale_id, accettato_da_nome, accettato_il, accettato_come, accettato_nota, accettato_allegato_path, documenti_fiscali(id, numero, stato), orders(order_code, description)",
         )
         .eq("committente_id", committenteId);
       // Su una commessa interessano i documenti che la riguardano: i suoi, e
@@ -235,8 +223,12 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
   const componi = useMutation({
     mutationFn: async (f: { dal: string; al: string; soloQuesta: boolean; note: string }) => {
-      const { data, error } = await (supabase as any).rpc("appalto_sal_crea", {
-        p_committente_id: committenteId,
+      if (!anteprima.data?.versione || anteprima.data.senzaPrezzo || anteprima.isFetching) {
+        throw new Error(t("Verifica i dati prima di salvare."));
+      }
+      const { data, error } = await supabase.rpc("appalto_sal_crea_verificato", {
+        p_versione: anteprima.data.versione,
+        p_committente_id: committenteId!,
         p_dal: f.dal,
         p_al: f.al,
         p_order_id: f.soloQuesta && orderId ? orderId : null,
@@ -252,8 +244,10 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       toast({ title: t("Rendiconto composto"), description: t("Le righe sono raccolte nella bozza. Si congelano quando segni il rendiconto come mandato.") });
     },
     onError: (e) => {
-      logger.error("appalto_sal_crea", e);
-      toast({ title: t("Rendiconto non composto"), description: e instanceof Error ? e.message : t("Riprova"), variant: "destructive" });
+      logger.error("appalto_sal_crea_verificato", e);
+      void anteprima.refetch();
+      void queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto", "azienda-giornalieri"] });
+      toast({ title: t("Rendiconto non composto"), description: e && typeof e === "object" && "message" in e ? String(e.message) : t("Riprova"), variant: "destructive" });
     },
   });
 
@@ -292,18 +286,15 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
    */
   const preparaFattura = useMutation({
     mutationFn: async (s: Sal) => {
-      const [righeRes, contrattoRes, committenteRes] = await Promise.all([
-        (supabase as any)
-          .from("appalto_rendiconto_righe")
-          .select("id, order_id, data, descrizione, unita_misura, prezzo_unitario, quantita, maggiorazione_pct, importo, extra_contratto, note")
-          .eq("sal_id", s.id),
+      const [righe, contrattoRes, committenteRes] = await Promise.all([
+        leggiRigheSal(s),
         // Un rendiconto di una commessa senza contratto non ha un contratto da
         // leggere (dal 27/11/2026 il rendiconto vale anche fuori dall'appalto):
         // senza questa guardia la lettura partirebbe con id nullo.
         s.contratto_id
           ? (supabase as any)
               .from("appalto_contratti")
-              .select("regime_iva, ritenuta_pct, riferimento_committente, giorni_pagamento")
+              .select("regime_iva, riferimento_committente, giorni_pagamento")
               .eq("id", s.contratto_id)
               .maybeSingle()
           : Promise.resolve({ data: null, error: null }),
@@ -313,16 +304,14 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           .eq("id", committenteId!)
           .maybeSingle(),
       ]);
-      if (righeRes.error) throw righeRes.error;
-      const righe = (righeRes.data ?? []) as RigaDaStampare[];
-      if (righe.length === 0) throw new Error(t("Questo rendiconto non ha righe"));
+      if (contrattoRes.error) throw contrattoRes.error;
+      if (committenteRes.error) throw committenteRes.error;
 
       const orderIds = [...new Set(righe.map((r) => r.order_id))];
-      const { data: cantieriData } = await supabase
-        .from("orders").select("id, order_code, description").in("id", orderIds);
+      const cantieriData = await leggiCantieriSal(orderIds);
 
       const contratto = (contrattoRes.data ?? {}) as {
-        regime_iva?: string; ritenuta_pct?: number;
+        regime_iva?: string;
         riferimento_committente?: string | null; giorni_pagamento?: number | null;
       };
 
@@ -371,20 +360,23 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         logger.error("preparaFattura anagrafica", e);
       }
 
-      return prefillFatturaDaRendiconto({
+      const proposta = prefillFatturaDaRendiconto({
         anagraficaId,
         numero: s.numero,
         periodoDal: s.periodo_dal,
         periodoAl: s.periodo_al,
-        cantieri: raggruppaPerCantiere(righe, (cantieriData ?? []) as Array<{
-          id: string; order_code: string | null; description: string | null;
-        }>),
+        cantieri: raggruppaPerCantiere(righe, cantieriData),
         committente: (committenteRes.data ?? {}) as Record<string, string | null>,
         riferimentoCommittente: contratto.riferimento_committente ?? null,
         regimeIva: contratto.regime_iva === "reverse_charge" ? "reverse_charge" : "ordinaria",
-        ritenutaPct: Number(contratto.ritenuta_pct ?? 0),
+        ritenutaPct: Number(s.ritenuta_pct),
+        trattenutaSal: Number(s.ritenuta),
         giorniPagamento: contratto.giorni_pagamento ?? null,
       });
+      if (Math.round(Number(proposta.imponibile_totale) * 100) !== Math.round(s.netto * 100)) {
+        throw new Error("Imponibile diverso dal netto del rendiconto. Verifica gli importi.");
+      }
+      return proposta;
     },
     onSuccess: (prefilled, s) => {
       // L'aggancio lo chiude l'editor appena il documento esiste: è lì che
@@ -476,7 +468,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           : t("Il contratto prevede un rendiconto per commessa.")
       }
       action={puoModificare && richiestaComponi === undefined ? (
-        <Button size="sm" variant="outline"
+        <Button size="sm" variant="outline" disabled={!inAttesa.isSuccess || inAttesa.isFetching}
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
           <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
         </Button>
@@ -678,6 +670,8 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         </div>
       )}
 
+      {inAttesa.isError && <p role="alert">{t("Controllo non riuscito")} <button className="underline" onClick={() => void inAttesa.refetch()}>{t("Riprova")}</button></p>}
+      {richiestaComponi !== ultimaRichiesta && inAttesa.isFetching && <p role="status">{t("Caricamento…")}</p>}
       {/* ─── Comporre ─── */}
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent ampiezza="modulo" struttura="scorrevole">
@@ -719,6 +713,10 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       <span>{t("Anteprima")} · {t("Confermate")} {anteprima.data.confermate}</span>
                       <span>{euro(anteprima.data.importo, true)}</span>
                     </div>
+                    <div>{t("Commesse")} · {anteprima.data.commesse}</div>
+                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-amber-800">
+                      {anteprima.data.senzaPrezzo} {t("senza prezzo")} · {t("Apri il giornaliero o la commessa e completa i prezzi.")}
+                    </p>}
                     {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
                       <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
                     </div>)}
@@ -733,7 +731,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setForm(null)}>{t("Annulla")}</Button>
-            <Button disabled={!periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || componi.isPending} onClick={() => form && componi.mutate(form)}>
+            <Button disabled={!periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || !anteprima.data.versione || anteprima.data.senzaPrezzo > 0 || componi.isPending} onClick={() => form && componi.mutate(form)}>
               {componi.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {t("Componi")}
             </Button>
