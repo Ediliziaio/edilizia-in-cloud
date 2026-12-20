@@ -7,6 +7,7 @@
  *
  * Il numero DEVE corrispondere al numero verificato su WhatsApp Business.
  */
+import { useFondoChat } from "@/hooks/useAlzaChat";
 import { trackPixel } from "@/lib/meta/fbcTracker";
 
 // Numero aziendale in formato internazionale senza "+" (richiesto da wa.me).
@@ -16,6 +17,7 @@ const PREFILLED_MESSAGE = "Buongiorno, vorrei avere maggiori informazioni su Edi
 const WA_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(PREFILLED_MESSAGE)}`;
 
 export default function WhatsAppFab() {
+  const fondoChat = useFondoChat();
   return (
     <a
       href={WA_URL}
@@ -26,9 +28,7 @@ export default function WhatsAppFab() {
       onClick={() => trackPixel("Contact", { content_name: "whatsapp_fab" })}
       className="fixed right-4 sm:right-6 z-50 h-14 w-14 rounded-full bg-[#25D366] hover:bg-[#1DA851] shadow-lg shadow-black/25 hover:scale-110 transition-all flex items-center justify-center text-white"
       style={{
-        // --eic-chat-lift: alzato da StickyBottomBar quando visibile, così
-        // il FAB non resta coperto dalla barra sticky in fondo alla home.
-        bottom: "calc(1rem + var(--eic-chat-lift, 0px))",
+        bottom: fondoChat,
       }}
     >
       {/* Logo WhatsApp ufficiale (lucide non include icone brand) */}
