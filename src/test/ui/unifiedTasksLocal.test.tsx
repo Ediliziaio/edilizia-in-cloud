@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import UnifiedTasks from "@/pages/azienda/UnifiedTasks";
-const data = vi.hoisted(() => ({ readOnly:false, reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
+const data = vi.hoisted(() => ({ readOnly:false, filters: {} as Record<string,string>, reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: data.companyId }, user: { id: "user-a" }, role: "company_admin" }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewTeamTasks: true, solaLettura: data.readOnly, permissionsLoading: false }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -12,7 +12,7 @@ vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, args?
 vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async (): Promise<unknown[]> => [], excludeArchivedOrders: (q: unknown) => q }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  rpc: async (_name: string, args: any) => {
-  data.reads.push("rpc-page");
+  data.filters = args.p_filters; data.reads.push("rpc-page");
   const all = Array.from({length: data.count}, (_, i) => `task-${i}`);
   const filtered = args.p_filters.search ? all.filter(id => `Lavoro ${id.slice(5)}`.toLowerCase().includes(args.p_filters.search.toLowerCase())) : all;
   return { data: { ids: filtered.slice(args.p_offset,args.p_offset+args.p_limit),total:data.count,filtered_total:filtered.length,
@@ -127,4 +127,13 @@ it("in sola lettura non offre azioni multiple in Regia", async () => {
  await screen.findByRole("button", { name: "Lavoro 0" });
  expect(screen.getByRole("checkbox", { name: "Seleziona attività della pagina" })).toBeDisabled();
  expect(screen.queryByTestId("selection-count")).toBeNull();
+});
+
+it("Agenda applica il periodo del link sul server e azzera anche le date", async () => {
+ mount("all", "/azienda/attivita?vista=agenda&dal=2026-11-02&al=2026-11-20");
+ await waitFor(() => expect(data.filters).toMatchObject({fromDay:"2026-11-02",toDay:"2026-11-20"}));
+ fireEvent.change(screen.getByLabelText("Dal"), {target:{value:"2026-11-21"}});
+ await waitFor(() => expect(data.filters).toMatchObject({fromDay:"2026-11-21",toDay:"2026-11-21"}));
+ fireEvent.click(screen.getAllByText("Azzera filtri")[0]);
+ await waitFor(() => expect(data.filters).toMatchObject({fromDay:"",toDay:""}));
 });

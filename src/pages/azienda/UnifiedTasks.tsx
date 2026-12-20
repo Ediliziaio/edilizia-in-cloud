@@ -102,6 +102,16 @@ type UnifiedTasksProps = {
 
 const PLATFORM_ROLES = ["super_admin", "platform_admin", "platform_support", "platform_viewer"];
 
+function periodoAgenda(start?: string | null, end?: string | null) {
+  const valid = (day?: string | null) => {
+    if (!day || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(day)) return "";
+    const date = new Date(day);
+    return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day) ? day : "";
+  };
+  const dal = valid(start), al = valid(end);
+  return { dal, al: al && al < dal ? dal : al };
+}
+
 type ViewMode = "list" | "kanban" | "calendar" | "agenda" | "stats";
 const VIEW_MODES: Array<{ value: ViewMode; label: string; icon: typeof LayoutList; descr: string }> = [
   { value: "list", label: "Lista", icon: LayoutList, descr: "Tabella ordinabile, selezione multipla e trascinamento" },
@@ -155,6 +165,10 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const [activeTab, setActiveTab] = useState(initialTab);
   const [viewMode, setViewMode] = useState<ViewMode>(initialVista);
   const vista: ViewMode = isMobile && !VISTE_MOBILE.includes(viewMode) ? "list" : viewMode;
+  const [periodo, setPeriodo] = useState(() => periodoAgenda(searchParams.get("dal"), searchParams.get("al")));
+  const conDate = vista === "agenda" && filterStatus !== "undated";
+  const dal = conDate ? periodo.dal : "";
+  const al = conDate ? periodo.al : "";
   const [searchText, setSearchText] = useState(initialRicerca);
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [statusSettingsOpen, setStatusSettingsOpen] = useState(false);
@@ -168,6 +182,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       const metti = (k: string, v: string, def: string) => (v === def ? next.delete(k) : next.set(k, v));
+      metti("dal", dal, "");
+      metti("al", al, "");
       metti("vista", viewMode, "list");
       metti("stato", filterStatus, FILTRI_DEFAULT.stato);
       metti("fonte", filterFonte, FILTRI_DEFAULT.fonte);
@@ -177,9 +193,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
       metti("q", searchText, "");
       return next;
     }, { replace: true });
-  }, [viewMode, filterStatus, filterFonte, filterAssignee, filterPriority, filterCategory, searchText, setSearchParams]);
+  }, [dal, al, viewMode, filterStatus, filterFonte, filterAssignee, filterPriority, filterCategory, searchText, setSearchParams]);
 
-  const filtriAttivi =
+  const filtriAttivi = !!dal || !!al ||
     filterStatus !== FILTRI_DEFAULT.stato || filterPriority !== FILTRI_DEFAULT.priorita || filterCategory !== FILTRI_DEFAULT.categoria ||
     filterFonte !== FILTRI_DEFAULT.fonte || filterAssignee !== FILTRI_DEFAULT.assegnatario || !!searchText;
   /** Quanti filtri sono cambiati (la ricerca no: si vede gia' nel campo). */
@@ -191,16 +207,18 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const [crmFilters,setCrmFilters] = useState(false);
   const [filtriAperti, setFiltriAperti] = useState(false);
   const azzeraFiltri = () => {
+    setPeriodo(periodoAgenda());
     setFilterStatus(FILTRI_DEFAULT.stato); setFilterPriority(FILTRI_DEFAULT.priorita); setFilterCategory(FILTRI_DEFAULT.categoria);
     setFilterFonte(FILTRI_DEFAULT.fonte); setFilterAssignee(FILTRI_DEFAULT.assegnatario); setSearchText("");
   };
 
   /** La fotografia dei filtri: è quello che una vista salva e riapre. */
   const filtriCorrenti: FiltriVista = {
-    vista: viewMode, stato: filterStatus, priorita: filterPriority, categoria: filterCategory,
+    dal, al, vista: viewMode, stato: filterStatus, priorita: filterPriority, categoria: filterCategory,
     fonte: filterFonte, assegnatario: filterAssignee, ricerca: searchText, ordina: sort,
   };
   const applicaVista = (f: FiltriVista) => {
+    setPeriodo(periodoAgenda(f.dal, f.al));
     if (f.vista && isViewMode(f.vista)) setViewMode(f.vista as ViewMode);
     setFilterStatus(f.stato ?? FILTRI_DEFAULT.stato);
     setFilterPriority(f.priorita ?? FILTRI_DEFAULT.priorita);
@@ -240,8 +258,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const requestedTaskId = searchParams.get("attivita");
 
   const [month, setMonth] = useState(() => new Date());
-  const fromDay = vista === "calendar" ? format(startOfWeek(startOfMonth(month), {weekStartsOn:1}), "yyyy-MM-dd") : "";
-  const toDay = vista === "calendar" ? format(endOfWeek(endOfMonth(month), {weekStartsOn:1}), "yyyy-MM-dd") : "";
+  const fromDay = vista === "calendar" ? format(startOfWeek(startOfMonth(month), {weekStartsOn:1}), "yyyy-MM-dd") : dal;
+  const toDay = vista === "calendar" ? format(endOfWeek(endOfMonth(month), {weekStartsOn:1}), "yyyy-MM-dd") : al;
   const pageSize = TASK_PAGE_SIZE;
   const pageScope = JSON.stringify([vista, fromDay, toDay, companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks, filterStatus, filterPriority, filterCategory, filterFonte, filterAssignee, debouncedSearch, sort]);
   const [listPage, setListPage] = useState({ scope: "", index: 0 });
@@ -864,6 +882,21 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
               </div>
             </div>
 
+            {conDate && (
+              <div className="grid max-w-md grid-cols-2 gap-2">
+                <label className="min-w-0 text-sm">{tr("Dal")}
+                  <Input type="date" className="min-w-0" value={dal}
+                    onChange={e => setPeriodo(periodoAgenda(e.target.value, al))} />
+                </label>
+                <label className="min-w-0 text-sm">{tr("Al")}
+                  <Input type="date" className="min-w-0" value={al}
+                    onChange={e => {
+                      const end = e.target.value;
+                      setPeriodo(periodoAgenda(end && end < dal ? end : dal, end));
+                    }} />
+                </label>
+              </div>
+            )}
             {vista !== "list" && !page?.report && filteredTotal > pageSize && <p role="status" className="text-sm text-muted-foreground">{tr("Questa vista mostra la pagina corrente. Usa i controlli in fondo per le altre attività.")}</p>}
             {requestedTaskId && !linkedTaskPending && !isLoading && !isError && !requestedTask && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><p>{tr("L’attività richiesta non è disponibile per questa azienda o per i tuoi permessi.")}</p><Button size="sm" variant="outline" onClick={clearRequestedTask}>{tr("Chiudi collegamento")}</Button></div>}
             {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 p-4 text-sm"><p>{tr("Non riesco a caricare le attività. Non significa che siano assenti.")}</p><Button size="sm" variant="outline" onClick={() => refetch()}>{tr("Riprova attività")}</Button></div> : isLoading ? (

@@ -27,6 +27,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /** I filtri che compongono una vista. Deliberatamente piatto: finisce in jsonb. */
 export interface FiltriVista {
   vista?: string;
+  dal?: string;
+  al?: string;
   stato?: string;
   priorita?: string;
   categoria?: string;
