@@ -20,6 +20,7 @@ export function usePlan(
   all: DashboardTask[],
   allowed: boolean,
   locked: (r: DashboardTask) => boolean,
+  visible: DashboardTask[],
 ) {
   const qc = useQueryClient();
   const { user } = useAuth();
@@ -33,6 +34,7 @@ export function usePlan(
   const drag = useRef<(Draft & { x: number; step: number }) | null>(null);
   const lookup = new Map(all.map((r) => [r.id, r]));
   const conflict = overlaps(all.filter((r) => !locked(r)));
+  const visibleIds = new Set(visible.map(r => r.id));
   const parents = new Map<string, string[]>();
   for (const [a, b] of q.data ?? []) {
     const item = lookup.get(a);
@@ -162,14 +164,19 @@ export function usePlan(
               </label>
             )}
             {warning && <p role="alert">{warning}</p>}
-            {changes.map((x) => (
+            {changes.map((x) => {
+              const row = lookup.get(x.id)!;
+              const owner = [row.assignee?.first_name, row.assignee?.last_name].filter(Boolean).join(" ");
+              return (
               <div className="border-t py-2" key={x.id}>
-                {x.title}
+                {x.title} · {owner || (row.assigned_to ? "Assegnata" : "Da assegnare")}
+                {!visibleIds.has(x.id) && <strong> · Fuori filtro</strong>}
                 <div className="text-muted-foreground">
-                  {x.start || "—"} → {x.end || "—"}
+                  Prima {row.planned_start?.slice(0,10) || "—"} / {row.due_date?.slice(0,10) || "—"}
+                  <br />Dopo {x.start || "—"} / {x.end || "—"}
                 </div>
               </div>
-            ))}
+            );})}
           </fieldset>
         )}
         <DialogFooter>
@@ -182,7 +189,7 @@ export function usePlan(
           </Button>
           <Button
             disabled={
-              !allowed ||
+              !allowed || !q.isSuccess || q.isFetching ||
               !!warning ||
               !draft?.delta ||
               !Number.isInteger(draft.delta) ||

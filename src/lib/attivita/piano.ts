@@ -12,12 +12,28 @@ export function planDates(
 ) {
   const reachable = new Set([id]);
   if (cascade) {
-    for (const current of reachable)
-      for (const [a, b] of edges) if (a === current) reachable.add(b);
+    const children = new Map<string, string[]>();
+    for (const [from, to] of edges) {
+      if (!children.has(from)) children.set(from, []);
+      children.get(from)!.push(to);
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    function visit(key: string) {
+      if (visiting.has(key)) throw Error("Ciclo nelle dipendenze. Correggi il piano prima di spostare le attività.");
+      if (visited.has(key)) return;
+      if (reachable.size > 100) throw Error("Sposta al massimo 100 attività insieme.");
+      visiting.add(key);
+      for (const child of children.get(key) ?? []) {
+        reachable.add(child);
+        visit(child);
+      }
+      visiting.delete(key);
+      visited.add(key);
+    }
+    visit(id);
   }
   const lookup = new Map(rows.map((r) => [r.id, r]));
-  if (reachable.size > 100)
-    throw Error("Sposta al massimo 100 attività insieme.");
   return [...reachable].map((key) => {
     const row = lookup.get(key);
     if (!row || !row.updated_at)
