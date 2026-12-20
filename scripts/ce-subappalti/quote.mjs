@@ -7,7 +7,7 @@ const sql = readFileSync(
   "utf8",
 );
 const migrazione = readFileSync(
-  "supabase/migrations/20291224115000_ce_conti_righe_miste.sql",
+  "supabase/migrations/20291224205000_ce_conti_righe_miste.sql",
   "utf8",
 );
 try {

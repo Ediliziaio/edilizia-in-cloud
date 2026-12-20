@@ -124,8 +124,11 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
     if (!m) return;
     const forza = scelta.forza ?? {};
     const tenuti = { ...collegata?.tenuti, ...scelta.tieni };
+    for (const key of Object.keys(forza)) delete tenuti[key];
     const r = campiAreaDallaPianta(m, campi, { ...area.area_data, ...forza }, { ...collegata?.compilati, ...forza }, tenuti);
+    const confermati = Object.fromEntries(Object.entries(forza).filter(([, valore]) => valore !== null));
     const tenutiElementi = { ...collegata?.tenutiElementi, ...scelta.tieniElementi };
+    for (const key of Object.keys(scelta.forzaElementi ?? {})) delete tenutiElementi[key];
     const el = campiElementiDallaPianta(m, tipiElemento, elementiArea, collegata?.compilatiElementi, tenutiElementi, scelta.forzaElementi);
     // Prima gli elementi: se una scrittura non riesce il collegamento non dice «compilato dalla pianta» per un campo che non lo è.
     let nuovi = 0;
@@ -135,7 +138,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
       else await addElement(survey.id, area.id, { element_type: scrittura.elemento, values: scrittura.patch, position: elementiArea.length + nuovi++ });
     }
     await updateArea(area.id, { area_data: { ...area.area_data, ...forza, ...r.patch,
-      [CHIAVE_PIANTA_AREA]: collegamentoArea(id, m, { ...r.compilati, ...forza }, tenuti, { compilati: el.compilati, tenuti: tenutiElementi }) } });
+      [CHIAVE_PIANTA_AREA]: collegamentoArea(id, m, { ...r.compilati, ...confermati }, tenuti, { compilati: el.compilati, tenuti: tenutiElementi }) } });
   };
 
   const leggi = async (file: Blob, fotoPareti: Blob[]) => {
@@ -383,10 +386,10 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
         <ul aria-label={t("Campi scritti a mano diversi dalla pianta")} className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs">
           {proposta.conflitti.map((c) => (
             <li key={c.elemento ? chiaveElemento(c.elemento, c.key) : c.key} className="flex flex-wrap items-center justify-between gap-2">
-              <span><strong>{c.label}</strong>: {t("scritto a mano")} {valoreCampo(c.attuale)} · {t("dalla pianta")} {valoreCampo(c.proposto)}</span>
+              <span><strong>{c.label}</strong>: {c.proposto === null ? valoreCampo(c.attuale) : <>{t("scritto a mano")} {valoreCampo(c.attuale)}</>} · {t("dalla pianta")} {c.proposto === null ? t("Assente") : valoreCampo(c.proposto)}</span>
               <span className="flex gap-1.5">
                 <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void risolviCampo(c, false)}>{t("Tieni il mio")}</Button>
-                <Button type="button" size="sm" className="h-7 px-2 text-xs" onClick={() => void risolviCampo(c, true)}>{t("Usa la pianta")}</Button>
+                <Button type="button" size="sm" className="h-7 px-2 text-xs" onClick={() => void risolviCampo(c, true)}>{c.proposto === null ? t("Rimuovi") : t("Usa la pianta")}</Button>
               </span>
             </li>
           ))}

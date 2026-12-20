@@ -38,7 +38,7 @@ beforeAll(async () => {
     recovery.slice(recovery.indexOf("create or replace function public.rapportino_costo_recupera"), recovery.indexOf("\ndo $$")),
     "begin;",
     read("docs/sql-proposte/hr-costi-sicurezza-20261201.sql"),
-    read("supabase/migrations/20291224113000_sal_squadra_multi_sal.sql"),
+    read("supabase/migrations/20291224203000_sal_squadra_multi_sal.sql"),
     "commit;",
   ].join("\n"));
   await sql(`

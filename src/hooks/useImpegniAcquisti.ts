@@ -20,10 +20,10 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
         const ids = ordini.slice(i, i + 100).map(o => o.id);
         const [c, q] = await Promise.all([
           readAllOrderRows<CostoImpegno>((from, to) => db.from('company_costs').select('id,purchase_order_id,amount')
-            .eq('company_id', companyId).in('purchase_order_id', ids).order('id').range(from, to)),
+            .eq('company_id', companyId).is('annullato_il', null).in('purchase_order_id', ids).order('id').range(from, to)),
           readAllOrderRows<QuotaImpegno>((from, to) => db.from('fattura_ricevuta_ordini')
-            .select('purchase_order_id,importo,fattura:fatture_ricevute(stato,company_cost_id)')
-            .eq('company_id', companyId).in('purchase_order_id', ids).order('id').range(from, to)),
+            .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(stato,company_cost_id,costo:company_costs!fatture_ricevute_company_cost_id_fkey!inner(id))')
+            .eq('company_id', companyId).is('fattura.costo.annullato_il', null).in('purchase_order_id', ids).order('id').range(from, to)),
         ]);
         costi.push(...c); quote.push(...q);
       }

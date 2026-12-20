@@ -40,6 +40,11 @@ export function abbina(
   anno: number,
   mese: number,
 ) {
+  const mesi =
+    "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(
+      " ",
+    );
+  const periodo = mesi[mese - 1];
   const assegnazioni = new Map<string, number>();
   const perImporto = new Map<number, Movimento[]>();
   for (const m of movimenti) {
@@ -65,12 +70,21 @@ export function abbina(
         ),
       );
       const parole = new Set(testo.split(" "));
-      const periodo = new Intl.DateTimeFormat("it-IT", {
-        month: "long",
-        timeZone: "UTC",
-      }).format(new Date(Date.UTC(anno, mese - 1, 1)));
+      const beneficiario = normal(m.creditor_name || m.counterparty_name || "");
+      if (
+        beneficiario &&
+        !tokens.every((t) => beneficiario.split(" ").includes(t))
+      )
+        return false;
+      const causale = normal([m.description, m.reference].join(" ")).split(" ");
+      if (
+        mesi.some(
+          (meseTesto) => meseTesto !== periodo && causale.includes(meseTesto),
+        )
+      )
+        return false;
       const riferito =
-        parole.has(periodo) ||
+        causale.includes(periodo) ||
         (" " + testo + " ").includes(
           " " + String(mese).padStart(2, "0") + " " + anno + " ",
         );
@@ -98,6 +112,7 @@ export function abbina(
       h,
       nome,
       unico,
+      gestito,
       stato: gestito
         ? "Già collegato o pagato · verifica saldo"
         : unico
@@ -121,6 +136,7 @@ export function costiMese(paghe: Paga[], rapporti: Ore[]) {
       stimato: number;
       scoperte: number;
       incompleto: boolean;
+      anomalia: boolean;
     }
   >();
   const unici = new Map<string, Paga>(),
@@ -131,6 +147,8 @@ export function costiMese(paghe: Paga[], rapporti: Ore[]) {
     if (unici.has(p.employee_id)) doppi.add(p.employee_id);
     unici.set(p.employee_id, p);
   }
+  const collegamenti = new Map<string, Set<string>>();
+  const giorniLavoro = new Map<string, Set<string>>();
   let mancanti = 0;
   for (const r of rapporti) {
     const l = lavori.get(r.order_id) ?? {
@@ -139,6 +157,7 @@ export function costiMese(paghe: Paga[], rapporti: Ore[]) {
       stimato: 0,
       scoperte: 0,
       incompleto: false,
+      anomalia: false,
     };
     lavori.set(r.order_id, l);
     if (r.costo_manodopera == null) l.incompleto = true;
@@ -164,7 +183,14 @@ export function costiMese(paghe: Paga[], rapporti: Ore[]) {
       const k = id + "/" + r.data_lavoro;
       giorni.set(k, (giorni.get(k) ?? 0) + n);
       const chiave = k + "/" + r.order_id + "/" + n;
-      if (viste.has(chiave)) ripetute.add(chiave);
+      if (viste.has(chiave)) {
+        ripetute.add(chiave);
+        l.anomalia = true;
+      }
+      if (!collegamenti.has(id)) collegamenti.set(id, new Set());
+      collegamenti.get(id)?.add(r.order_id);
+      if (!giorniLavoro.has(k)) giorniLavoro.set(k, new Set());
+      giorniLavoro.get(k)?.add(r.order_id);
       viste.add(chiave);
       const p = unici.get(id);
       if (
@@ -175,13 +201,32 @@ export function costiMese(paghe: Paga[], rapporti: Ore[]) {
         doppi.has(id)
       )
         l.scoperte += n;
-      else
-        l.stimato += cents(
-          (n * (p.lordo + p.contributi_datore)) / Number(p.ore_lavorate),
-        );
+      else {
+        // Differenza fra progressivi in centesimi: nessuna perdita a fine mese.
+        const totale = ore.get(id) ?? n;
+        const tariffa =
+          (p.lordo + p.contributi_datore) / Number(p.ore_lavorate);
+        l.stimato += cents(totale * tariffa) - cents((totale - n) * tariffa);
+      }
     }
   }
+  function segnala(ids?: Set<string>) {
+    ids?.forEach((id) => {
+      const l = lavori.get(id);
+      if (l) l.anomalia = true;
+    });
+  }
+  for (const [k, n] of giorni) if (n > 24) segnala(giorniLavoro.get(k));
+  const scoperti: { id: string; ore: number }[] = [];
+  for (const [id, p] of unici) {
+    const saldo = Number(p.ore_lavorate) - (ore.get(id) ?? 0);
+    if (doppi.has(id) || (Number(p.ore_lavorate) > 0 && saldo < -0.001))
+      segnala(collegamenti.get(id));
+    else if (saldo > 0.001) scoperti.push({ id, ore: saldo });
+  }
   return {
+    scoperti,
+    multipli: doppi.size,
     ripetute: ripetute.size,
     lavori: [...lavori],
     mancanti,

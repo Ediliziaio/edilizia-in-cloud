@@ -1,6 +1,6 @@
 -- Rilettura delle sole parti richieste. L'invocante deve poter leggere costo e fattura.
 -- Nessuna attribuzione inventata se manca una riga o più documenti condividono il costo.
-create function public.parti_costi_commessa(p_ordine uuid, p_costi uuid[])
+create or replace function public.parti_costi_commessa(p_ordine uuid, p_costi uuid[])
 returns table(costo_id uuid, parti jsonb)
 language sql stable security invoker set search_path = '' as $$
   with quote as (

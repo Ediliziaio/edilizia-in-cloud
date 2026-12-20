@@ -102,3 +102,50 @@ returns numeric language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.commessa_sal_sub_incluso(uuid) from public,anon;
 grant execute on function public.commessa_sal_sub_incluso(uuid) to authenticated;
+
+-- L'annullamento del costo riapre la quota impegnata, senza cancellare l'ordine.
+-- Aggiorna sia il lettore aggregato sia quello per commessa e le quote fra più ordini.
+do $oda$
+declare
+  api regprocedure := 'public.marginalita_costo_oda(uuid)'::regprocedure;
+  firme regprocedure[] := array['public.marginalita_costo_oda()'::regprocedure, 'public.oda_quote_fatturate()'::regprocedure];
+  firma regprocedure;
+  prima text;
+  dopo text;
+  suffisso text;
+begin
+  select prosrc into strict prima from pg_proc where oid = api;
+  suffisso := substring(prima from 'private[.]commercial_raw_rpc_([0-9]+)');
+  if suffisso is not null then
+    if strpos(prima, 'commercial_guard_rpc_' || suffisso) = 0 then raise exception 'Instradamento ODA inatteso'; end if;
+    firme := firme || array[('private.commercial_raw_rpc_' || suffisso || '(uuid)')::regprocedure,
+                           ('private.commercial_rls_rpc_' || suffisso || '(uuid)')::regprocedure];
+  else
+    firme := array_append(firme, api);
+  end if;
+  foreach firma in array firme loop
+    select prosrc into strict prima from pg_proc where oid = firma;
+    if strpos(prima, '/* CE_oda_attive */') > 0 then continue; end if;
+    dopo := prima;
+    if firma <> 'public.oda_quote_fatturate()'::regprocedure then
+      if strpos(prima,'where c.purchase_order_id is not null')=0 then
+        raise exception 'Definizione costo ODA inattesa %', firma;
+      end if;
+      dopo := replace(dopo,'where c.purchase_order_id is not null',
+        'where c.purchase_order_id is not null and c.annullato_il is null');
+    end if;
+    if firma <> 'public.marginalita_costo_oda()'::regprocedure then
+      if strpos(prima,'fr.company_cost_id is not null')=0 then
+        raise exception 'Definizione quote ODA inattesa %', firma;
+      end if;
+      dopo := replace(dopo,'fr.company_cost_id is not null',
+        'exists (select 1 from public.company_costs attivo where attivo.id=fr.company_cost_id and attivo.company_id=fr.company_id and attivo.annullato_il is null)');
+    end if;
+    dopo := '/* CE_oda_attive */ ' || dopo;
+    execute replace(pg_get_functiondef(firma), prima, dopo);
+    if (select prosrc from pg_proc where oid = firma) is distinct from dopo then
+      raise exception 'Funzione ODA non aggiornata %', firma;
+    end if;
+  end loop;
+end
+$oda$;

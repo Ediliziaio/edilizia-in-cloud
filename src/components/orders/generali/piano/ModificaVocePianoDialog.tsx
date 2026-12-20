@@ -1,3 +1,4 @@
+import { ALIQUOTE_IVA, lordoDi, nettoDaLordo } from "@/lib/orders/generali/pianoIva";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,9 @@ function importo(s: string) {
   return leggiImporto(s);
 }
 
-export function ModificaVocePianoDialog({ voce: v, chiudi, salva }: {
+export function ModificaVocePianoDialog({ voce: v, chiudi, salva, conIva = false }: {
   voce: VocePiano;
+  conIva?: boolean;
   chiudi: () => void;
   salva: (modifica: ModificaVoce) => Promise<unknown>;
 }) {
@@ -27,15 +29,22 @@ export function ModificaVocePianoDialog({ voce: v, chiudi, salva }: {
   const [categoria, sposta] = useState(v.categoria);
   const [mese, inizio] = useState(v.mese ?? "");
   const [mesi, durata] = useState(String(v.durataMesi));
-  const [previsto, prevedi] = useState(stimaMancante(v) ? "" : testo(v.importo));
-  const [residuo, aggiorna] = useState(testo(v.aFinire));
+  const [iva, setIva] = useState(v.aliquotaIva ?? null);
+  const mostra = (x: number | null) => x === null || !conIva ? x : lordoDi(x, iva);
+  const leggi = (s: string) => {
+    const x = importo(s);
+    return x === null || !conIva ? x : nettoDaLordo(x, iva);
+  };
+  const [previsto, prevedi] = useState(stimaMancante(v) ? "" : testo(mostra(v.importo)));
+  const [residuo, aggiorna] = useState(testo(mostra(v.aFinire)));
   const [attesa, attendi] = useState(false);
-  const n = importo(previsto);
-  const a = importo(residuo);
-  const errore = (n === null && !(stimaMancante(v) && !previsto.trim())) || (residuo.trim() && a === null)
+  const n = leggi(previsto);
+  const a = leggi(residuo);
+  const errore = conIva && iva === null ? t("Scegli l’aliquota IVA") : (n === null && !(stimaMancante(v) && !previsto.trim())) || (residuo.trim() && a === null)
     ? t("Inserisci importi positivi o zero, con al massimo due decimali.")
     : !Number.isInteger(+mesi) || +mesi < 1 || +mesi > 120 ? t("La durata va da 1 a 120 mesi.") : null;
   const patch: ModificaVoce = {};
+  if (iva !== (v.aliquotaIva ?? null)) patch.aliquotaIva = iva;
   if (descrizione.trim() !== v.descrizione) patch.descrizione = descrizione.trim();
   if (categoria !== v.categoria) patch.categoria = categoria;
   if ((mese || null) !== v.mese) patch.mese = mese || null;
@@ -47,7 +56,7 @@ export function ModificaVocePianoDialog({ voce: v, chiudi, salva }: {
     <DialogContentGenerale className="max-w-lg">
       <DialogHeader>
         <DialogTitle>{t("Modifica voce del piano")}</DialogTitle>
-        <DialogDescription>{t("Il reale arriva dai movimenti. La stima finale somma reale e importo a finire.")}</DialogDescription>
+        <DialogDescription>{t("Stima finale")} = {t("Registrato")} + {t("A finire")}</DialogDescription>
       </DialogHeader>
       <form className="grid gap-4 text-sm" onSubmit={async e => {
         e.preventDefault();
@@ -67,11 +76,24 @@ export function ModificaVocePianoDialog({ voce: v, chiudi, salva }: {
             {categorieDelTipo(v.tipo).map(c => <option key={c.id} value={c.id}>{t(c.nome)}</option>)}
           </select>
         </label>
+        <label>{t("Aliquota IVA")} · {conIva ? t("Con IVA") : t("Senza IVA")}
+          <select className="block h-10 w-full rounded-md border bg-background px-2" value={iva ?? ""} onChange={e => {
+            const nuova = Number(e.target.value);
+            if (conIva) {
+              if (n !== null) prevedi(testo(lordoDi(n, nuova)));
+              if (a !== null) aggiorna(testo(lordoDi(a, nuova)));
+            }
+            setIva(nuova);
+          }}>
+            <option disabled value="">{t("Non indicata")}</option>
+            {[...new Set([...ALIQUOTE_IVA, ...(iva === null ? [] : [iva])])].map(x => <option key={x} value={x}>{x}%</option>)}
+          </select>
+        </label>
         <div className="grid grid-cols-2 gap-3">
           <label>{t("Mese di inizio")}<Input type="month" value={mese} onChange={e => inizio(e.target.value)} /></label>
           <label>{t("Durata in mesi")}<Input type="number" min={1} max={120} value={mesi} onChange={e => durata(e.target.value)} /></label>
-          <label>{t("Previsto (€)")}<Input inputMode="decimal" placeholder={t("Da stimare")} value={previsto} onChange={e => prevedi(e.target.value)} /></label>
-          <label>{t("A finire (€)")}<Input inputMode="decimal" placeholder={t("Automatico")} value={residuo} onChange={e => aggiorna(e.target.value)} /></label>
+          <label>{t("Previsto (€)")}<Input disabled={conIva && iva === null} inputMode="decimal" placeholder={t("Da stimare")} value={previsto} onChange={e => prevedi(e.target.value)} /></label>
+          <label>{t("A finire (€)")}<Input disabled={conIva && iva === null} inputMode="decimal" placeholder={t("Automatico")} value={residuo} onChange={e => aggiorna(e.target.value)} /></label>
         </div>
         <p className="text-xs text-muted-foreground">{t("Lascia vuoto «A finire» per calcolare il residuo in automatico. Scrivi 0 se la voce è conclusa.")}</p>
         {errore && <p role="alert" className="text-destructive">{errore}</p>}

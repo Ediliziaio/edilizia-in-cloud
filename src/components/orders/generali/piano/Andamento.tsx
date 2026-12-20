@@ -164,7 +164,7 @@ export function Andamento({
           <Camera aria-hidden="true" />
           <h3>{t("Lo storico parte dalla prima fotografia")}</h3>
           <p>
-            {t("L’ultimo giorno di ogni mese viene rilevato il piano. Puoi aggiornare la fotografia del mese corrente con «Fotografa adesso»; i valori correnti non vengono trasformati in rilevazioni dei mesi passati.")}
+            {t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.")}
           </p>
           {onInvestitori && (
             <Button variant="outline" onClick={() => onInvestitori()}>
@@ -258,7 +258,7 @@ export function Andamento({
               </div>
               {/* Con un mese solo il grafico era un punto: compare dal secondo (07/12/2026). */}
               {visibili.length < 2 ? (
-                <p className="text-xs text-muted-foreground">{t("Il grafico compare dal secondo mese: l'ultimo giorno di ogni mese il piano si salva da solo.")}</p>
+                <p className="text-xs text-muted-foreground">{t("Il grafico compare dal secondo mese.")}{" "}{t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.")}</p>
               ) : <div className="generale-panel">
                 <header className="generale-panel-heading">
                   <div className="generale-panel-title">

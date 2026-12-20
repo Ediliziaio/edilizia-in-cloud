@@ -187,3 +187,10 @@ export function confrontoConIva(confronto: Confronto, iva: readonly IvaRiga[]): 
     },
   };
 }
+
+export function importoPiano(valore: number, base: string) {
+  if (base === "netto") return { importo: valore };
+  if (!ALIQUOTE_IVA.some(a => String(a) === base)) throw new Error("Seleziona l’aliquota IVA");
+  const aliquotaIva = Number(base);
+  return { importo: nettoDaLordo(valore, aliquotaIva), aliquotaIva };
+}

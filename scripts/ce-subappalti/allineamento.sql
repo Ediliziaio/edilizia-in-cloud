@@ -8,6 +8,9 @@ declare
  r record;
  v record;
  k uuid;
+ oda uuid;
+ oda2 uuid;
+ fattura uuid;
  n int:=0;
 begin
  select ord.id into strict o from orders ord join companies c on c.id=ord.company_id
@@ -45,6 +48,28 @@ begin
  if (select sum(importo) from private.ce_quote_attive(-10.01,jsonb_build_array(
     jsonb_build_object('order_id',o,'pct',50),jsonb_build_object('order_id',gen_random_uuid(),'pct',50)))) is distinct from -10.01
  then raise exception 'Centesimi storno'; end if;
+ insert into purchase_orders(company_id,order_id,supplier_id,oda_number,status,subtotal)
+ select a,o,id,'CE36-ODA-1','confermato',1000 from suppliers where company_id=a order by id limit 1
+ returning id into strict oda;
+ if (select consuntivo from economia_commesse(array[o])) is distinct from 51000 then raise exception 'Impegno ODA mancante'; end if;
+ insert into company_costs(company_id,order_id,purchase_order_id,name,amount,category,due_date)
+ values(a,o,oda,'CE36 con ODA',1450,'materiali',current_date) returning id into k;
+ if (select consuntivo from economia_commesse(array[o])) is distinct from 51450 then raise exception 'Costo superiore a ODA'; end if;
+ update company_costs set annullato_il=now() where id=k;
+ if (select consuntivo from economia_commesse(array[o])) is distinct from 51000 then raise exception 'Costo annullato ancora incluso in ODA, totale %',(select consuntivo from economia_commesse(array[o])); end if;
+ insert into purchase_orders(company_id,order_id,supplier_id,oda_number,status,subtotal)
+ select a,o,supplier_id,'CE36-ODA-2','confermato',500 from purchase_orders where id=oda returning id into strict oda2;
+ insert into company_costs(company_id,name,amount,category,due_date)
+ values(a,'CE36 ripartito',1900,'materiali',current_date) returning id into k;
+ insert into fatture_ricevute(company_id,cedente_piva,cedente_ragione_sociale,numero_fattura,data_fattura,imponibile_totale,totale_documento,iva_totale,tipo_documento,stato,company_cost_id)
+ values(a,'00000000001','Fornitore CE36','CE36-01',current_date,1900,1900,0,'TD01','contabilizzata',k) returning id into fattura;
+ insert into fattura_ricevuta_ordini(company_id,fattura_id,purchase_order_id,importo)
+ values(a,fattura,oda,1200),(a,fattura,oda2,700);
+ if (select consuntivo from economia_commesse(array[o])) is distinct from 51900 then raise exception 'Quote ODA non riconciliate'; end if;
+ update company_costs set annullato_il=now() where id=k;
+ if (select consuntivo from economia_commesse(array[o])) is distinct from 51500 then raise exception 'Quote annullate ancora conteggiate'; end if;
+ update purchase_orders set status='annullato' where id in (oda,oda2);
+ if (select consuntivo from economia_commesse(array[o])) is distinct from 50000 then raise exception 'ODA annullato ancora incluso'; end if;
  perform set_config('ce.prova_ordine',o::text,true);
  raise notice 'CE26 sei coperture parziali, quadro pagamenti, annullamenti e centesimi OK';
 end$$;

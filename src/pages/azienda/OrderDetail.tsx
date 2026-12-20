@@ -543,14 +543,15 @@ function OrderDetailInner() {
       const campi = ["importo", "stato", "extra_contratto", "appalto_sal(stato)"];
       if (permissions.canViewCosts) campi.push("costo_interno");
       if (permissions.canViewCosts && permissions.canViewMargins) campi.push("margine");
-      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
+      type RigaConSal = RigaPerTotali & { appalto_sal?: { stato?: string | null } | null };
+      const data = await leggiTutteLeRighe((da, a) => supabase
         .from("appalto_rendiconto_righe")
         .select(campi.join(","), { count: "exact" })
         .eq("order_id", id!).eq("company_id", companyId!)
-        .order("id").range(da, a));
+        .order("id").range(da, a).overrideTypes<RigaConSal[], { merge: false }>());
       /* Lo stato del rendiconto arriva annidato: lo appiattiamo qui, cosi' i
          conti restano una funzione pura che si prova senza PostgREST. */
-      return ((data ?? []) as Array<RigaPerTotali & { appalto_sal?: { stato?: string | null } | null }>)
+      return data
         .map((r) => ({ ...r, costo_interno: r.costo_interno ?? null, margine: r.margine ?? null, sal_stato: r.appalto_sal?.stato ?? null }));
     },
   });
@@ -586,7 +587,7 @@ function OrderDetailInner() {
     enabled: !!order?.appalto_contratto_id,
     staleTime: 10 * 60 * 1000,
     queryFn: async (): Promise<{ nome: string; modo_fatturazione: "per_commessa" | "mensile_cumulativa" } | null> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("appalto_contratti")
         .select("nome, modo_fatturazione")
         .eq("id", order!.appalto_contratto_id)
@@ -844,8 +845,7 @@ function OrderDetailInner() {
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      // deno-lint-ignore no-explicit-any
-      return (data ?? null) as any;
+      return data ?? null;
     },
   });
 

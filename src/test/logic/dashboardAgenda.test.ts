@@ -117,3 +117,9 @@ describe("Letture complete della Dashboard", () => {
     await expect(loadDashboardRows(a => Promise.resolve({ data: a ? [{ id: "0" }] : Array.from({ length: 250 }, (_, i) => ({ id: `${i}` })), error: null }))).rejects.toThrow("dati sono cambiati");
   });
 });
+
+it("cerca i dati visibili della commessa e della persona", () => {
+ const input = [{...rows[0],order:{order_code:"A01"}, assignee:{first_name:"Ada", last_name:"Rossi"}}];
+ for(const query of ["a01","ada rossi"]) expect(ids(filterDashboardTasks(input,"tutte",today,query))).toEqual(["old"]);
+ expect(filterDashboardTasks(rows,"tutte",today,"Ada")).toHaveLength(0);
+});

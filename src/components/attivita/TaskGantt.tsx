@@ -1,4 +1,5 @@
 import { usePlan } from "./usePlan";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useState } from "react";
 import {
   addDays,
@@ -53,6 +54,7 @@ export default function TaskGantt({
   all,
   editable,
 }: Props) {
+  const t = useT();
   const today = giornoRoma(new Date());
   const [offset, setOffset] = useState(-2);
   const [span, setSpan] = useState(14);
@@ -74,7 +76,13 @@ export default function TaskGantt({
     getTaskStatusDefinition(r.status, statuses);
   const locked = (r: DashboardTask) =>
     !!r.completed_at || ["done", "blocked"].includes(status(r).stage);
-  const plan = usePlan(company, all, editable, locked);
+  const plan = usePlan(company, all, editable, locked, rows);
+  const undated = rows.filter(r => !r.planned_start && !r.due_date).length;
+  const inside = rows.filter(r => {
+    const start = (r.planned_start || r.due_date)?.slice(0, 10);
+    const end = (r.due_date || r.planned_start)?.slice(0, 10);
+    return start && end && start <= days[span-1] && end >= days[0];
+  }).length;
   const style = {
     gridTemplateColumns:
       "clamp(164px,24vw,300px) repeat(" + span + ",minmax(42px,1fr))",
@@ -90,6 +98,9 @@ export default function TaskGantt({
   return (
     <section className="overflow-hidden rounded-2xl border bg-card text-sm shadow-sm">
       {plan.dialog}
+      <p className="px-4 pt-3 text-muted-foreground" role="status">
+        {t("{dentro} nel periodo · {fuori} fuori periodo · {senza} senza data", {dentro: inside, fuori: rows.length-inside-undated, senza: undated})}
+      </p>
       {plan.failed && <p role="alert">Dipendenze non disponibili</p>}
       <div
         onDragOver={(e) => {

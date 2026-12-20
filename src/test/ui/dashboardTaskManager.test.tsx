@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useNavigate } from "react-router-dom";
 import AttivitaStaff, { MieAttivita, TeamTaskPulse } from "@/pages/azienda/AttivitaStaff";
 import { DEFAULT_TASK_STATUS_DEFINITIONS } from "@/lib/taskStatuses";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
@@ -25,7 +25,7 @@ vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: 
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({ OrderSelectCombobox: ({ value, onChange, disabled, id }: { id?: string; value?: string; disabled?: boolean; onChange: (id: string) => void }) => <button type="button" id={id} role="combobox" aria-label="Commessa" disabled={disabled} onClick={() => onChange("order-demo")}>{value || "Scegli commessa"}</button> }));
 vi.mock("@/components/tasks/CollegaAttivitaPicker", () => ({ CollegaAttivitaPicker: () => <div>Collegamento attività</div>, etichettaCollegamento: () => null as null }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "attivita_posta" || args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
   const builder: Record<string, unknown> = {};
   for (const method of ["insert", "update", "delete", "eq", "in", "select"]) builder[method] = (...args: unknown[]) => { state.calls.push({ method, args }); return builder; };
   const reply = () => state.fail ? { data: null as null, error: { message: "Salvataggio rifiutato" } } : { data: { id: "task" }, error: null as null };
@@ -318,3 +318,60 @@ it("passa da Progetti a Pipeline mantenendo filtro e attività della squadra", a
   fireEvent.click(screen.getByText("Attività squadra"));
   expect(open).toHaveBeenCalledWith(state.tasks[1]);
 }, 30000);
+it('P0 cambio di area deve disabilitare Fatte per la riga nascosta',async()=>{
+ state.tasks=[task('solo'),task('area',{ufficio_id:'office',area_mia:true})]
+ page()
+ fireEvent.keyDown(screen.getByLabelText('Opzioni della lista'),{key:'Enter'})
+ fireEvent.click(await screen.findByText('Seleziona più attività'))
+ await scegliNelMenu('Ambito attività','Senza area')
+ fireEvent.click(screen.getByLabelText('Seleziona le attività gestibili di questa pagina'))
+ expect(screen.getByText('1 selezionata')).toBeVisible()
+ await scegliNelMenu('Ambito attività','Tecnica')
+ expect(screen.queryByText('Attività solo')).toBeNull()
+ expect(screen.getByText('Attività area')).toBeVisible()
+ const btn=screen.getByRole('button',{name:'Fatte'})
+ expect(btn).toBeDisabled()
+ fireEvent.click(btn)
+ expect(state.calls.some(c => c.method === 'in')).toBe(false)
+ await scegliNelMenu('Ambito attività','Senza area')
+ expect(screen.getByRole('button',{name:'Fatte'})).toBeDisabled()
+})
+
+it("dopo un errore il nuovo tentativo rapido riusa lo stesso ID e la stessa area", async () => {
+  state.fail = true;
+  page();
+  await scegliNelMenu("Ambito attività", "Tecnica");
+  fireEvent.change(screen.getByPlaceholderText("Aggiungi attività…"), {target:{value:"Rilievo"}});
+  const submit = screen.getByRole("button", {name:"Aggiungi attività rapida"});
+  fireEvent.click(submit);
+  await waitFor(() => expect(state.error).toHaveBeenCalled());
+  await waitFor(() => expect(submit).toBeEnabled());
+  state.fail = false;
+  fireEvent.click(submit);
+  await waitFor(() => expect(state.success).toHaveBeenCalled());
+  const attempts = state.calls.filter(c=>c.method==="insert").map(c=>c.args[0]);
+  expect(attempts[0]).toMatchObject({id:expect.any(String),ufficio_id:"office",assigned_to:"me"});
+  expect(attempts[1]).toEqual(attempts[0]);
+});
+it("Assegnate a me comprende la doppia assegnazione e nasconde la coda libera", async () => {
+  state.tasks=[task("mia",{ufficio_id:"office",area_mia:true}),task("libera",{ufficio_id:"office",area_mia:true,assigned_to:null})];
+  page();
+  await scegliNelMenu("Ambito attività","Assegnate a me");
+  expect(screen.getByText("Attività mia")).toBeVisible();
+  expect(screen.queryByText("Attività libera")).toBeNull();
+});
+
+it("Indietro dalla commessa ripristina la ricerca e la riga di partenza", () => {
+  state.tasks = [task("linked", { order_id: "order", order: { order_code: "ORD-1" } })];
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>Torna</button>; }
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><Routes>
+    <Route path="/" element={<Page />} />
+    <Route path="/azienda/ordini/order" element={<Back />} />
+  </Routes></QueryClientProvider></MemoryRouter>);
+  fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), {target:{value:"linked"}});
+  fireEvent.click(screen.getByRole("link",{name:"ORD-1"}));
+  fireEvent.click(screen.getByText("Torna"));
+  expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("linked");
+  expect(screen.getByRole("button",{name:"Attività linked"})).toHaveFocus();
+});

@@ -21,6 +21,7 @@
  *
  * Uso:
  *   node scripts/typecheck-ratchet.mjs             verifica (quello che fa la CI)
+ *   bun scripts/typecheck-ratchet.mjs --memoria-ridotta   verifica locale in serie
  *   node scripts/typecheck-ratchet.mjs --update    riscrive la fotografia
  *
  * Turno fra sessioni (14/11/2026): tsc prende fino a 12 GB, e più sessioni sulla
@@ -163,23 +164,29 @@ function avvisaSeCartellaIndietro() {
   } catch { /* fuori da un repo, o senza origin: non è compito di questo script dirlo */ }
 }
 
-// Accetta le diagnosi solo quando tutte le letture sono complete e identiche.
-// Se un worker esaurisce la memoria non viene prodotto alcun artefatto parziale.
+// Il limite V8 si applica ai processi Node anche quando il comando parte da Bun.
+// Il profilo leggero non cambia tsconfig, elenco dei sorgenti o soglie CI.
 function controllaPartizioni() {
-  const numero = Number(process.env.EIC_TS_PARTS ?? 2);
-  if (!Number.isInteger(numero) || numero < 1 || numero > 32) throw Error("Numero di parti non valido");
-  const parti = Array.from({length:numero},(_,indice) => {
+  const leggero = process.argv.includes("--memoria-ridotta");
+  const numero = leggero ? 4 : 2;
+  const memoria = leggero ? 10240 : 14336;
+  const node = process.versions.bun ? "node" : process.execPath;
+  const parti = Array.from({ length: numero }, (_, indice) => {
     console.log(`TypeScript, parte ${indice + 1} di ${numero}`);
-    const output = execFileSync(process.execPath, [
-      "--max-old-space-size=14336", join(RADICE, "scripts/typecheck-partition.mjs"), String(indice), String(numero),
+    const output = execFileSync(node, [
+      `--max-old-space-size=${memoria}`, join(RADICE, "scripts/typecheck-partition.mjs"), String(indice), String(numero),
     ], { cwd: RADICE, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    return JSON.parse(output);
+    const dati = JSON.parse(output);
+    if (dati.parte !== indice || dati.parti !== numero || typeof dati.testo !== "string")
+      throw Error("Risposta della partizione non valida");
+    console.log(`${dati.verificati} file, picco RSS ${Math.ceil(dati.piccoKiB / 1024)} MiB`);
+    return dati;
   });
-  const [a] = parti;
-  if (!a.firma || parti.some(b=>a.firma !== b.firma || a.totale !== b.totale) ||
-      !(a.totale > 0) || parti.reduce((n,p)=>n+p.verificati,0) !== a.totale)
+  const a = parti[0];
+  if (!a.firma || !(a.totale > 0) || parti.some(p => p.firma !== a.firma || p.totale !== a.totale) ||
+      parti.reduce((n, p) => n + p.verificati, 0) !== a.totale)
     throw Error("Controllo TypeScript incompleto o sorgenti cambiati durante la verifica");
-  const output = parti.map(p=>p.testo).join("");
+  const output = parti.map(p => p.testo).join("");
   if (/^error TS\d+:/m.test(output) || (output && !/^.+?\(\d+,\d+\): error TS\d+:/m.test(output)))
     throw Error(output);
   console.log(`Verificati ${a.totale} file con ${numero} processi consecutivi`);

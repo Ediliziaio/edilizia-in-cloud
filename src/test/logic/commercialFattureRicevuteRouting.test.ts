@@ -86,7 +86,7 @@ it('applica due volte la ripartizione netta senza sostituire i controlli di acce
   const before = await metadata();
   await db.exec(net);
   await db.exec(net);
-  const cent=readFileSync('supabase/migrations/20291224112000_quote_centesimi.sql','utf8');
+  const cent=readFileSync('supabase/migrations/20291224202000_quote_centesimi.sql','utf8');
   await db.exec(cent);
   await db.exec(cent);
   expect((await metadata()).rows).toEqual(before.rows);

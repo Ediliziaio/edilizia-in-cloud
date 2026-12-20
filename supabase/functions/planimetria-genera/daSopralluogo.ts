@@ -47,7 +47,7 @@ export function rilievoDaElementi(elementi: ElementoSopralluogo[]): RilievoLocal
   if (!v) return null;
   const a = cm(v.parete_a_lunghezza), b = cm(v.parete_b_lunghezza);
   const forma = typeof v.forma_locale === "string" ? v.forma_locale : "rettangolare";
-  if (!a || !b || forma !== "rettangolare" || a > 3000 || b > 3000) return null;
+  if (String(v.altre_pareti ?? "").trim() || !a || !b || forma !== "rettangolare" || a > 3000 || b > 3000) return null;
   // Una C o una D diversa da A o B per più di 3 cm vuol dire locale fuori squadra: non lo si disegna rettangolo.
   const c = cm(v.parete_c_lunghezza), d = cm(v.parete_d_lunghezza);
   if ((c && Math.abs(c - a) > 3) || (d && Math.abs(d - b) > 3)) return null;
@@ -88,7 +88,19 @@ export function stanzeDaAreeSopralluogo(aree: Array<{ id?: string; name: string;
 }
 
 export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: string | null = null): PiantaGenerata {
-  const valide = stanze.filter((s) => s.superficie_mq && s.superficie_mq > 0.5 && s.superficie_mq < 500);
+  const presenti = stanze.filter((s) => s.superficie_mq && s.superficie_mq > 0.5 && s.superficie_mq < 500);
+  // Assegna i nomi prima di separare misurate e stimate. Il costruttore
+  // rinomina gli omonimi e al ritorno perderemmo il legame con la quota.
+  const chiave = (nome: string) => nome.trim().toLocaleLowerCase("it");
+  const riservati = new Set(presenti.map(s => chiave(s.nome)));
+  const valide = presenti.map((s, i) => {
+    if (!presenti.some((altra, j) => i !== j && chiave(altra.nome) === chiave(s.nome))) return s;
+    let n = 1;
+    while (riservati.has(chiave(`${s.nome} ${n}`))) n++;
+    const nome = `${s.nome} ${n}`;
+    riservati.add(chiave(nome));
+    return { ...s, nome };
+  });
   if (!valide.length) throw new Error("Nel sopralluogo non ci sono stanze con la superficie.");
   const misurate = valide.filter((s) => s.rilievo);
   const aStima = valide.filter((s) => !s.rilievo);
@@ -133,17 +145,21 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
       superficie_scritta_mq: null, altezza_scritta_m: s.altezza_m, misure_lette: true,
       ...(r.altezza_rivestimento_cm ? { altezza_rivestimento_m: r.altezza_rivestimento_cm / 100 } : {}),
     });
-    const tratto = (parete: "A" | "B" | "C" | "D", larghezzaCm: number, distanzaCm: number | null): { da: [number, number]; a: [number, number] } => {
-      const lato = parete === "A" || parete === "C" ? A : B, w = Math.min(larghezzaCm / 100, lato);
-      // Senza distanza scritta il vano sta in mezzo alla parete (e resta da confermare).
-      const d = Math.max(0, Math.min(lato - w, distanzaCm === null ? (lato - w) / 2 : distanzaCm / 100));
+    const tratto = (tipo: "porta" | "finestra", parete: "A" | "B" | "C" | "D", larghezzaCm: number, distanzaCm: number | null): { da: [number, number]; a: [number, number] } => {
+      const latoCm = parete === "A" || parete === "C" ? r.a_cm : r.b_cm;
+      const distanza = distanzaCm ?? (latoCm - larghezzaCm) / 2;
+      if (distanza < 0 || distanza + larghezzaCm > latoCm + 1e-8) {
+        const posizione = distanzaCm === null ? "" : `, distanza ${distanzaCm} cm`;
+        throw new Error(`${s.nome}, ${tipo} sulla parete ${parete} di ${latoCm} cm. Correggi il rilievo (larghezza ${larghezzaCm} cm${posizione}).`);
+      }
+      const w = larghezzaCm / 100, d = distanza / 100;
       if (parete === "A") return { da: [x0 + A - d - w, B], a: [x0 + A - d, B] };
       if (parete === "B") return { da: [x0, B - d - w], a: [x0, B - d] };
       if (parete === "C") return { da: [x0 + d, 0], a: [x0 + d + w, 0] };
       return { da: [x0 + A, d], a: [x0 + A, d + w] };
     };
     if (r.porta) {
-      const t = tratto("A", r.porta.larghezza_cm, r.porta.distanza_cm);
+      const t = tratto("porta", "A", r.porta.larghezza_cm, r.porta.distanza_cm);
       risposta.aperture.push({
         tipo: "porta", ...t, altezza_m: r.porta.altezza_cm ? r.porta.altezza_cm / 100 : null, davanzale_m: null, ante: 1,
         sistema: r.porta.verso === "scorrevole" ? "scorrevole" : "battente", luce_netta_cm: r.porta.larghezza_cm,
@@ -153,7 +169,7 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
       });
     }
     if (r.finestra) {
-      const f = r.finestra, t = tratto(f.parete, f.larghezza_cm, f.distanza_cm);
+      const f = r.finestra, t = tratto("finestra", f.parete, f.larghezza_cm, f.distanza_cm);
       const sistema = f.apertura === "vasistas" ? "vasistas" : f.apertura === "anta_ribalta" ? "anta_ribalta" : f.apertura === "scorrevole" ? "scorrevole" : f.apertura === "fissa" || f.apertura === "fisso" ? "fisso" as const : f.apertura?.startsWith("battente") || f.apertura === "due_ante" ? "battente" as const : undefined;
       risposta.aperture.push({
         tipo: "finestra", ...t, altezza_m: f.altezza_cm ? f.altezza_cm / 100 : null, davanzale_m: f.davanzale_cm ? f.davanzale_cm / 100 : null,
@@ -194,7 +210,7 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
       loc.origineMisure = { ...(loc.origineMisure ?? {}), contorno: "rilevata" };
     }
     if (!s?.altezza_m) continue;
-    loc.altezza = s.altezza_m * 100;
+    loc.altezza = Math.round(s.altezza_m * 1000) / 10;
     loc.origineMisure = { ...(loc.origineMisure ?? {}), altezza: "rilevata" };
   }
   const senza = stanze.length - valide.length;

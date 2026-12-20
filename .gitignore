@@ -122,3 +122,5 @@ graphify-out/
 /work/Dettaglio-*.png
 /work/confronto-chromium.xlsx
 /work/confronto-webkit.xlsx
+/output/pdf/CE33*.png
+/output/pdf/CE33*.pdf

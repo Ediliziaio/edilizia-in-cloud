@@ -3,7 +3,7 @@ import {afterEach, beforeAll, beforeEach, expect, it, vi} from "vitest";
 import {SalAppalto} from "@/components/orders/SalAppalto";
 
 const m = vi.hoisted(() => ({
-  sal: [] as unknown[], componi: vi.fn(), stato: vi.fn(),
+  mancanti: 0, caricamento: false, sal: [] as unknown[], componi: vi.fn(), stato: vi.fn(),
   stampa: vi.fn(), naviga: vi.fn(), billing: true, external: false, documenti: [] as unknown[],
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
@@ -30,8 +30,8 @@ vi.mock("@tanstack/react-query", () => ({
   // Due query distinte: i rendiconti e i documenti collegabili. Un mock unico
   // faceva disegnare i rendiconti come se fossero fatture.
   useQuery: ({queryKey}: {queryKey: unknown[]}) => ({
-    data: queryKey[1] === "anteprima" ? {confermate:1,bozze:2,importo:85,categorie:[] as {categoria:string;importo:number}[]} : queryKey[0] === "appalto-sal" ? m.sal : m.documenti,
-    isLoading: false,
+    data: queryKey[1] === "anteprima" ? {versione:"test",commesse:1,senzaPrezzo:m.mancanti,confermate:1,bozze:2,importo:85,categorie:[] as {categoria:string;importo:number}[]} : queryKey[0] === "appalto-sal" ? m.sal : m.documenti,
+    isLoading: m.caricamento, isFetching: m.caricamento, isSuccess: !m.caricamento,
   }),
 }));
 
@@ -50,6 +50,7 @@ beforeAll(() => {
   }
 });
 beforeEach(() => {
+  m.mancanti = 0; m.caricamento = false;
   m.sal = [doc()]; m.componi = vi.fn(); m.stampa = vi.fn(); m.naviga = vi.fn();
   m.billing = true; m.external = false; m.documenti = [];
 });
@@ -202,4 +203,18 @@ it("distingue bozze e confermate e impedisce periodi invertiti",()=>{
   expect(screen.getByText("In bozza · 2")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Dal"),{target:{value:"2100-12-31"}});
   expect(screen.getByRole("button",{name:"Componi"})).toBeDisabled();
+});
+
+it("attende gli estremi prima di proporre il periodo", () => {
+  m.caricamento = true;
+  draw();
+  expect(screen.getByRole("button", {name:"Prepara rendiconto"})).toBeDisabled();
+});
+
+it("blocca le confermate senza prezzo e indica il rimedio", () => {
+  m.mancanti = 2;
+  draw();
+  fireEvent.click(screen.getByRole("button", {name:"Prepara rendiconto"}));
+  expect(screen.getByText(/2 senza prezzo/)).toBeVisible();
+  expect(screen.getByRole("button", {name:"Componi"})).toBeDisabled();
 });

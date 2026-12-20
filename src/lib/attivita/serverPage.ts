@@ -1,6 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 export const TASK_PAGE_SIZE = 50;
+export type TaskReport = {
+ total: number; completed: number; avgHours: number | null; sample: number;
+ statuses: Record<string,number>; priorities: Record<string,number>;
+ categories: Record<string,number>; days: Record<string,number>;
+};
 export type TaskPageSummary = {
+ report?: TaskReport | null; columns?: Record<string,number> | null;
  ids: string[]; total: number; filtered_total: number;
  stats: { active: number; inReview: number; expiring: number; overdue: number; completedThisWeek: number };
  statuses: string[]; assignees: { id: string; name: string }[];

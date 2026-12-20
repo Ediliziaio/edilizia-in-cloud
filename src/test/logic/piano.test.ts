@@ -38,3 +38,8 @@ it("isola le persone e segnala le sovrapposizioni su 5000 schede", () => {
   many[0].assigned_to = "altro";
   expect(overlaps(many).size).toBe(4999);
 });
+it("rifiuta un ciclo raggiungibile anche tra successori fuori filtro", () => {
+  const edges: [string,string][] = [["a","b"],["b","c"],["c","b"]];
+  expect(() => planDates(rows,edges,"a",3,"move",true)).toThrow(/ciclo/i);
+  expect(planDates(rows,edges,"d",3,"move",true)).toHaveLength(1);
+});

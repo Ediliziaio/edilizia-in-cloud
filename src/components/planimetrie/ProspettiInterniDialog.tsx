@@ -3,7 +3,7 @@
  *
  * Non tiene dati suoi: ogni correzione (trascinando o scrivendo distanza dallo spigolo e quota)
  * torna all'editor come modifica dell'elemento della pianta, e il disegno si rifà dal modello.
- * Solo le note per mestiere restano fuori dal modello: stanno nel dispositivo, per locale.
+ * Le note seguono il locale. I PDF selezionati restano sul dispositivo.
  */
 import { useMemo, useRef, useState, type PointerEvent as EventoPuntatore } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -43,10 +43,12 @@ export interface ProspettiInterniDialogProps {
   planimetriaId?: string;
   /** Nuova posizione e/o quota di un elemento della pianta, nelle coordinate del modello. */
   onSposta?: (id: string, campi: { posizione?: Punto; quotaDaPavimento?: number }) => void;
+  onAggiungiGruppo?: (elementi: Elemento[]) => void;
   onAggiungi?: (elemento: Elemento) => void;
   onElimina?: (id: string) => void;
-  /** Altezza del rivestimento letta su un foglio, da scrivere nelle finiture del locale. */
-  onRivestimento?: (localeId: string, altezzaCm: number) => void;
+  onNote?: (localeId: string, note: Partial<Record<Mestiere, string>>) => void;
+  /** Altezza del rivestimento letta su un foglio. */
+  onRivestimento?: (localeId: string, altezzaCm: number, origine?: "da_documento" | "rilevata") => void;
 }
 
 /** I punti che si aggiungono con un tocco. */
@@ -67,15 +69,21 @@ export function ProspettiInterniDialog(props: ProspettiInterniDialogProps) {
 }
 
 /** Campo numerico che scrive nel modello quando si esce o si preme Invio. */
-interface CampoCmProps { valore: number; stimato?: boolean; etichetta: string; disabled?: boolean; onConferma: (v: number) => void }
+interface CampoCmProps { massimo: number; valore: number; stimato?: boolean; etichetta: string; disabled?: boolean; onConferma: (v: number) => void }
 // Quando il modello cambia (trascinamento, annulla) il campo riparte dal valore nuovo.
 const CampoCm = (props: CampoCmProps) => <CampoCmInterno key={props.valore} {...props} />;
-function CampoCmInterno({ valore, stimato, etichetta, disabled, onConferma }: CampoCmProps) {
+function CampoCmInterno({ massimo, valore, stimato, etichetta, disabled, onConferma }: CampoCmProps) {
+  const t = useT();
   const [testo, setTesto] = useState(numero(valore)), [toccato, setToccato] = useState(false);
   // Riscrivere lo stesso numero su una misura stimata la conferma: da lì in poi è un dato della pianta.
   const conferma = () => {
     const v = leggiNumero(testo);
-    if (v === null || (Math.abs(v - valore) < 0.05 && !(stimato && toccato))) setTesto(numero(valore)); else onConferma(v);
+    if (!toccato) return;
+    if (v === null || v < 0 || v > massimo) {
+      toast.error(`${etichetta} · ${t("Numero non valido")} (0–${numero(massimo)} cm)`);
+      setTesto(numero(valore));
+    } else if (Math.abs(v - valore) < 0.05 && !stimato) setTesto(numero(valore));
+    else onConferma(v);
     setToccato(false);
   };
   return (
@@ -86,7 +94,7 @@ function CampoCmInterno({ valore, stimato, etichetta, disabled, onConferma }: Ca
   );
 }
 
-function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura = false, planimetriaId, onSposta, onAggiungi, onElimina, onRivestimento }: ProspettiInterniDialogProps) {
+function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura = false, planimetriaId, onSposta, onAggiungi, onAggiungiGruppo, onElimina, onRivestimento, onNote }: ProspettiInterniDialogProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const { branding } = useBranding();
@@ -115,17 +123,47 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
   // Piantina con le lettere delle pareti: per capire da che parte si sta guardando.
   const piantina = useMemo(() => locale ? segniInSvg(disegnoPiantaLocale(locale, stato, prospetti, { evidenzia: lettera, senzaQuote: true }), 50) : null, [locale, stato, prospetti, lettera]);
 
-  // ── Note per mestiere: nel dispositivo, per pianta e locale ──
+  // ── Note per mestiere: compatibilità con le vecchie note locali ──
   const chiaveNote = `eic:prospetti-note:${planimetriaId ?? "locale"}:${locale?.id ?? ""}`;
   const noteSalvate = useMemo((): Partial<Record<Mestiere, string>> => {
-    try { return JSON.parse(localStorage.getItem(chiaveNote) ?? "{}") ?? {}; } catch { return {}; }
+    try {
+      const salvate = JSON.parse(localStorage.getItem(chiaveNote) ?? "{}");
+      return Object.fromEntries(MESTIERI.filter(m => typeof salvate?.[m] === "string").map(m => [m, salvate[m]]));
+    } catch { return {}; }
   }, [chiaveNote]);
   const [noteScritte, setNoteScritte] = useState<{ chiave: string; valori: Partial<Record<Mestiere, string>> } | null>(null);
-  const note = noteScritte?.chiave === chiaveNote ? noteScritte.valori : noteSalvate;
+  const noteLocale = { ...noteSalvate, ...locale?.finiture?.noteMestieri };
+  const note = noteScritte?.chiave === chiaveNote && !(onNote && scrive) ? noteScritte.valori : noteLocale;
+  const [materiali, setMateriali] = useState<Record<string, File[]>>({});
+  const files = materiali[chiaveNote] ?? [];
+  const [erroreFile, setErroreFile] = useState("");
+  const aggiungiFile = (scelti: File[], foto: boolean) => {
+    const nuovi = [...files];
+    for (const f of scelti) {
+      if (!f.size || !(foto ? /\.(png|jpe?g)$/i : /\.pdf$/i).test(f.name)) {
+        setErroreFile(`${t("File non valido")} · ${f.name}`); return;
+      }
+      if (nuovi.some(x => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) continue;
+      nuovi.push(f);
+    }
+    if (nuovi.filter(f => !/\.pdf$/i.test(f.name)).length > 4) {
+      setErroreFile(`${t("Copertina")} · 4 JPG / PNG max`); return;
+    }
+    if (nuovi.reduce((somma, f) => somma + f.size, 0) > 40 * 1024 * 1024) {
+      setErroreFile(`${t("Allegati")} · 40 MB max`); return;
+    }
+    setMateriali(prima => ({ ...prima, [chiaveNote]: nuovi }));
+    setErroreFile("");
+  };
   const [mestiereNote, setMestiereNote] = useState<Mestiere>("idraulico");
   const scriviNota = (testo: string, mestiere: Mestiere = mestiereNote) => {
     const nuove = { ...note, [mestiere]: testo };
+    if (onNote && scrive && locale) {
+      onNote(locale.id, { ...locale.finiture?.noteMestieri, [mestiere]: testo });
+      return;
+    }
     setNoteScritte({ chiave: chiaveNote, valori: nuove });
+    if (solaLettura) return;
     try { localStorage.setItem(chiaveNote, JSON.stringify(nuove)); } catch { /* memoria piena o negata: le note restano per questa stampa */ }
   };
 
@@ -141,7 +179,9 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
       return data;
     },
   });
-  const [insieme, setInsieme] = useState(true), [stampa, setStampa] = useState(false);
+  const [insieme, setInsieme] = useState<"elettricista" | "muratore" | "nessuno">("elettricista");
+  const [tutte, setTutte] = useState(false);
+  const [stampa, setStampa] = useState(false);
   const esporta = async () => {
     if (!locale) return;
     setStampa(true);
@@ -151,13 +191,17 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
         ? await datiCartiglioDaCollegamenti(effectiveCompany.id, planimetriaId).catch(() => ({} as { committente?: string; cantiere?: string }))
         : {} as { committente?: string; cantiere?: string };
       const esito = await esportaSchedeMestiere({
-        locale, stato, note, accorpa: insieme ? [["idraulico", "elettricista"]] : [],
+        immagini: await Promise.all(files.filter(f => !/\.pdf$/i.test(f.name)).map(async file => ({ didascalia: file.name, dati: new Uint8Array(await file.arrayBuffer()) }))),
+        allegati: await Promise.all(files.filter(f => /\.pdf$/i.test(f.name)).map(async file => ({ nome: file.name, dati: new Uint8Array(await file.arrayBuffer()) }))),
+        locale, stato, note, pareti: tutte ? "tutte" : "attrezzate",
+        accorpa: insieme === "nessuno" ? [] : [["idraulico", insieme]],
         cartiglio: {
           azienda: aziendaDelCartiglio(azienda.data ?? { name: effectiveCompany?.name ?? null }, branding ?? null, logo),
           cliente: collegati.committente || undefined, indirizzoCantiere: collegati.cantiere || undefined, oggetto: titolo, data: new Date(),
         },
       });
       scarica(`schede-${(locale.nome || "locale").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`, esito.dati);
+      setErroreFile(esito.avvisi.join(" "));
       if (esito.avvisi.length) toast.warning(esito.avvisi.join(" "));
     } catch (e) {
       toast.error(messaggioErrore(e, t("Schede non create.")));
@@ -229,22 +273,22 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
       <DialogContent className="flex h-[94dvh] max-w-[min(1180px,98vw)] flex-col gap-2 overflow-hidden p-3 sm:p-4">
         <DialogHeader className="space-y-0.5 pr-8 text-left">
           <DialogTitle className="text-base">{t("Prospetti delle pareti")} · {locale.nome || t("Locale")}</DialogTitle>
-          <DialogDescription className="text-xs">{t("Ogni parete vista da dentro. A è la parete della porta, le altre seguono in senso orario. Le distanze partono dallo spigolo sinistro.")}</DialogDescription>
+          <DialogDescription className="sr-only text-xs lg:not-sr-only">{t("Ogni parete vista da dentro. A è la parete della porta, le altre seguono in senso orario. Le distanze partono dallo spigolo sinistro.")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
           {locali.length > 1 && (
-            <Select value={locale.id} onValueChange={id => { setLocaleId(id); setLettera("A"); }}>
+            <Select value={locale.id} onValueChange={id => { setLocaleId(id); setErroreFile(""); setLettera("A"); setHRivNuova(""); setDaAggiungere(null); setTrascina(null); }}>
               <SelectTrigger className="h-10 w-44" aria-label={t("Locale")}><SelectValue /></SelectTrigger>
               <SelectContent>{locali.map(l => <SelectItem key={l.id} value={l.id}>{l.nome || t("Locale")}</SelectItem>)}</SelectContent>
             </Select>
           )}
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("Parete")}>
+          <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto lg:flex-wrap" role="tablist" aria-label={t("Parete")}>
             {prospetti.map(x => {
               const attiva = x.parete.lettera === p.parete.lettera, piena = x.punti.length + x.elementi.filter(e => !e.diProfilo).length + x.aperture.length > 0;
               return (
                 <Button key={x.parete.lettera} role="tab" aria-selected={attiva} size="sm" variant={attiva ? "default" : "outline"}
-                  className={`h-11 min-w-11 flex-col gap-0 px-2 leading-none ${x.parete.lunghezza < 30 ? "opacity-70" : ""}`}
+                  className={`h-11 min-w-11 shrink-0 flex-col gap-0 px-2 leading-none ${x.parete.lunghezza < 30 ? "opacity-70" : ""}`}
                   title={`${t("Parete")} ${x.parete.lettera} · ${numero(x.parete.lunghezza)} cm`} aria-label={`${t("Parete")} ${x.parete.lettera}, ${numero(x.parete.lunghezza)} cm`}
                   onClick={() => { setLettera(x.parete.lettera); setDaAggiungere(null); }}>
                   <span className="font-semibold">{x.parete.lettera}{piena && <span className={`ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${attiva ? "bg-background" : "bg-primary"}`} />}</span>
@@ -264,7 +308,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
             {numero(p.parete.lunghezza)} × {numero(p.parete.altezza)} cm{p.parete.obliqua ? ` · ${t("obliqua")}` : ""}{p.altezzaRivestimento ? ` · ${t("rivestimento")} H ${numero(p.altezzaRivestimento)}` : ""}
           </span>
           {!p.altezzaRivestimento && onRivestimento && !solaLettura && (
-            <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const n = Number(hRivNuova.replace(",", ".")); if (n > 0 && n <= p.parete.altezza) { onRivestimento(locale.id, n); setHRivNuova(""); } }}>
+            <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const n = Number(hRivNuova.replace(",", ".")); if (n > 0 && n <= p.parete.altezza) { onRivestimento(locale.id, n); setHRivNuova(""); } else toast.error(`${t("Numero non valido")} (0 < H ≤ ${numero(p.parete.altezza)} cm)`); }}>
               <Input aria-label={t("Altezza del rivestimento (cm)")} placeholder={t("Rivestimento H cm")} inputMode="decimal" value={hRivNuova} onChange={e => setHRivNuova(e.target.value)} className="h-8 w-32 text-xs" />
               <Button type="submit" size="sm" variant="outline" className="h-8 text-xs" disabled={!hRivNuova.trim()}>{t("Imposta")}</Button>
             </form>
@@ -337,7 +381,7 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
 
             {scrive && onAggiungi && effectiveCompany?.id && locale && (
               <LeggiFotoProspetto companyId={effectiveCompany.id} parete={p.parete} localeId={locale.id} esistenti={stato.elementi}
-                rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi}
+                rivestimentoInPianta={locale.finiture?.rivestimento?.altezza} onAggiungi={onAggiungi} onAggiungiGruppo={onAggiungiGruppo}
                 onNoteFiniture={righe => {
                   // Si aggiungono in coda, senza ripetere le righe già scritte.
                   const prima = note.piastrellista?.trim() ?? "", gia = new Set(prima.split("\n").map(r => r.trim()));
@@ -345,7 +389,10 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                   if (nuove.length) scriviNota([prima, ...nuove].filter(Boolean).join("\n"), "piastrellista");
                   setMestiereNote("piastrellista");
                 }}
-                onUsaRivestimento={onRivestimento ? a => onRivestimento(locale.id, a) : undefined}
+                onUsaRivestimento={onRivestimento ? a => {
+                  if (a <= 0 || a > locale.altezza) { toast.error(`${t("Numero non valido")} (0 < H ≤ ${numero(locale.altezza)} cm)`); return; }
+                  onRivestimento(locale.id, a, "da_documento");
+                } : undefined}
                 pareti={prospetti.map(x => x.parete)} onScegliParete={l => { setLettera(l); setDaAggiungere(null); }} />
             )}
 
@@ -365,8 +412,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                           <span className="truncate">{t(NOMI_PUNTO[x.tipo])}{x.servizio && !NOMI_PUNTO[x.tipo].toLowerCase().includes(x.servizio.toLowerCase()) ? ` ${x.servizio}` : ""}</span>
                         </span>
                         {esplicito ? <>
-                          <CampoCm etichetta={`${t(NOMI_PUNTO[x.tipo])}: ${t("da sx")}`} valore={x.u} stimato={x.uStimata} disabled={!scrive} onConferma={u => sposta(x.id, { u })} />
-                          <CampoCm etichetta={`${t(NOMI_PUNTO[x.tipo])}: H`} valore={x.z} stimato={x.zStimata} disabled={!scrive} onConferma={z => sposta(x.id, { z })} />
+                          <CampoCm massimo={p.parete.lunghezza} etichetta={`${t(NOMI_PUNTO[x.tipo])}: ${t("da sx")}`} valore={x.u} stimato={x.uStimata} disabled={!scrive} onConferma={u => sposta(x.id, { u })} />
+                          <CampoCm massimo={p.parete.altezza} etichetta={`${t(NOMI_PUNTO[x.tipo])}: H`} valore={x.z} stimato={x.zStimata} disabled={!scrive} onConferma={z => sposta(x.id, { z })} />
                           {scrive && onElimina ? <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={t("Togli il punto")} onClick={() => onElimina(x.id)}><Trash2 className="h-4 w-4" /></Button> : <span />}
                         </> : <>
                           <span className="pr-2 text-right text-sm tabular-nums text-muted-foreground">~{numero(x.u)}</span>
@@ -389,8 +436,8 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
                   {elementiVisti.map(e => (
                     <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem_2.25rem] items-center gap-1">
                       <span className="truncate text-sm">{e.nome} <span className="text-xs text-muted-foreground tabular-nums">{numero(e.u2 - e.u1)}×{numero(e.z2 - e.z1)}</span></span>
-                      <CampoCm etichetta={`${e.nome}: ${t("asse da sx")}`} valore={e.u} stimato={e.posizioneStimata} disabled={!scrive} onConferma={u => sposta(e.id, { u })} />
-                      <CampoCm etichetta={`${e.nome}: ${t("base H")}`} valore={e.z1} stimato={e.quotaStimata} disabled={!scrive} onConferma={z => sposta(e.id, { z })} />
+                      <CampoCm massimo={p.parete.lunghezza} etichetta={`${e.nome}: ${t("asse da sx")}`} valore={e.u} stimato={e.posizioneStimata} disabled={!scrive} onConferma={u => sposta(e.id, { u })} />
+                      <CampoCm massimo={p.parete.altezza} etichetta={`${e.nome}: ${t("base H")}`} valore={e.z1} stimato={e.quotaStimata} disabled={!scrive} onConferma={z => sposta(e.id, { z })} />
                       <span />
                     </li>
                   ))}
@@ -411,14 +458,38 @@ function Aperto({ aperto, onChiudi, stato, titolo, localeIniziale, solaLettura =
               </div>
               <Textarea rows={2} value={note[mestiereNote] ?? ""} onChange={e => scriviNota(e.target.value)} className="min-h-[3.25rem] text-sm"
                 placeholder={t("Finisce nel riquadro note delle sue schede")} aria-label={`${t("Note per")} ${t(NOMI_MESTIERE[mestiereNote])}`} />
-              <label className="flex items-center gap-2 text-xs"><Switch checked={insieme} onCheckedChange={setInsieme} />{t("Idraulico ed elettricista sulla stessa scheda")}</label>
-              <div>
-                <Button size="sm" className="h-10 w-full" onClick={() => void esporta()} disabled={stampa}>
-                  {stampa ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <FileText className="mr-1.5 h-4 w-4" />}{t("Schede per mestiere (PDF)")}
-                </Button>
+              <div className="flex items-center gap-2 text-xs">
+                {t("Raggruppa")}
+                <Select value={insieme} onValueChange={v => setInsieme(v as typeof insieme)}>
+                  <SelectTrigger aria-label={t("Raggruppa")} className="h-9 min-w-0 flex-1 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="nessuno">{t("Nessuno")}</SelectItem>
+                    <SelectItem value="elettricista">{t("Idraulico")} + {t("Elettricista")}</SelectItem>
+                    <SelectItem value="muratore">{t("Idraulico")} + {t("Muratore")}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
+              <label className="flex items-center gap-2 text-xs"><Switch checked={tutte} onCheckedChange={setTutte} />{t("Tutte le pareti")}</label>
+              <label className="block text-xs">{t("Copertina")} · 4 JPG / PNG max
+                <input type="file" accept="image/jpeg,image/png" multiple disabled={stampa}
+                  className="block w-full text-xs" onChange={ev => { aggiungiFile(Array.from(ev.target.files ?? []), true); ev.target.value = ""; }} />
+              </label>
+              <label className="block text-xs">{t("Allegati")} PDF
+                <input key={chiaveNote} type="file" accept="application/pdf,.pdf" multiple disabled={stampa}
+                  className="block w-full text-xs" onChange={ev => { aggiungiFile(Array.from(ev.target.files ?? []), false); ev.target.value = ""; }} />
+              </label>
+              {erroreFile && <p role="alert" className="text-xs text-destructive">{erroreFile}</p>}
+              {files.map((file, i) => <div key={i} className="flex gap-2 text-xs">
+                <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                <button type="button" disabled={stampa} className="underline" onClick={() => { setMateriali(prima => ({ ...prima, [chiaveNote]: files.filter((_, n) => n !== i) })); setErroreFile(""); }}>{t("Rimuovi")}</button>
+              </div>)}
             </section>
           </div>
+        </div>
+        <div className="shrink-0 self-stretch lg:self-end lg:min-w-80">
+          <Button size="sm" className="h-10 w-full" onClick={() => void esporta()} disabled={stampa}>
+            {stampa ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <FileText className="mr-1.5 h-4 w-4" />}{t("Schede per mestiere (PDF)")}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -24,7 +24,7 @@ grant select on orders,contratti_subappalto to authenticated;
 insert into companies select md5(k)::uuid from unnest(array['A','B']) k;
 insert into orders select md5(k||'1')::uuid, md5(k)::uuid from unnest(array['A','B']) k;
 insert into contratti_subappalto select md5(k||'2')::uuid, md5(k||'1')::uuid, md5(k)::uuid from unnest(array['A','B']) k;
-\i supabase/migrations/20291224110000_subappalto_confronti.sql
+\i supabase/migrations/20291224200000_subappalto_confronti.sql
 create function prova(v int,k text) returns void language sql as $$
  insert into subappalto_confronti(company_id,order_id,contratto_id,versione,budget,offerta,motivo)
  values(md5('A')::uuid,md5('A1')::uuid,md5(k||'2')::uuid,v,17000,18000,'Offerta di prova')

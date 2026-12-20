@@ -291,7 +291,9 @@ describe("le protezioni sono agganciate nel motore", () => {
 
   it("la catena viaggia con l'iscrizione, anche quando un'automazione ne iscrive un'altra", () => {
     expect(motore).toContain("_catena: allungaCatena(enrichedPayload, flow.id)");
-    expect(motore).toContain("payload: { ...pPayload, _catena: catenaFinQui }");
+    expect(motore).toContain("catenaBloccata({ _catena: catenaFinQui }, targetFlowId)");
+    expect(motore).toContain("_catena: allungaCatena(item.context_json.payload, item.flow_id)");
+    expect(motore).toContain("...(ingresso ? { context_json: item.context_json } : {})");
   });
 
   it("prima di un invio: consenso e tetto per persona, PRIMA di prenotare il posto al minuto e la conferma", () => {

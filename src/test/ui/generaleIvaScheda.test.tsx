@@ -125,6 +125,7 @@ describe("l'interruttore dell'IVA sul computer", () => {
   it("acceso: scritta fissa, importi lordi, «di cui IVA» sotto il margine", () => {
     disegna();
     accendi();
+    fireEvent.click(screen.getByRole("button", { name: "Vista dettagliata" }));
     expect(screen.getAllByText("Importi con IVA").length).toBeGreaterThan(0);
     apri(/Costruzione/);
     const strutture = rigaDi("Strutture");
@@ -137,6 +138,7 @@ describe("l'interruttore dell'IVA sul computer", () => {
   it("la cella dell'a finire accetta il lordo e salva il netto", () => {
     disegna();
     accendi();
+    fireEvent.click(screen.getByRole("button", { name: "Vista dettagliata" }));
     apri(/Costruzione/);
     const cella = screen.getByLabelText("A finire di Strutture");
     fireEvent.focus(cella);
@@ -191,4 +193,18 @@ describe("l'interruttore dell'IVA da telefono", () => {
     fireEvent.change(aliquota, { target: { value: "22" } });
     expect(m.salva).toHaveBeenCalledWith({ id: "p", modifica: { aliquotaIva: 22 } }, expect.anything());
   });
+});
+
+it("modifica il lordo e conserva gli imponibili se cambia solo l’aliquota", async () => {
+  const { ModificaVocePianoDialog } = await import("@/components/orders/generali/piano/ModificaVocePianoDialog");
+  const salva = vi.fn().mockResolvedValue(null);
+  render(<ModificaVocePianoDialog conIva voce={voce({id:"test", importo:100, aFinire:50})} salva={salva} chiudi={vi.fn()} />);
+  const previsto = screen.getByLabelText("Previsto (€)");
+  expect(previsto).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/IVA · Con IVA/), {target:{value:"22"}});
+  expect(previsto).toHaveValue("122");
+  expect(screen.getByLabelText("A finire (€)")).toHaveValue("61");
+  fireEvent.change(previsto,{target:{value:"244"}});
+  fireEvent.click(screen.getByRole("button",{name:"Salva voce"}));
+  expect(salva).toHaveBeenCalledWith({aliquotaIva:22,importo:200});
 });

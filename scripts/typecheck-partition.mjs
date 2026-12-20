@@ -6,15 +6,8 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 
 const parte = Number(process.argv[2]);
-const numero = Number(process.argv[3] ?? 2);
-if (
-  !Number.isInteger(numero) ||
-  numero < 1 ||
-  numero > 32 ||
-  !Number.isInteger(parte) ||
-  parte < 0 ||
-  parte >= numero
-)
+const parti = Number(process.argv[3] ?? 2);
+if (!Number.isInteger(parti) || parti < 1 || !Number.isInteger(parte) || parte < 0 || parte >= parti)
   throw Error("Partizione non valida");
 const host = {
   ...ts.sys,
@@ -59,15 +52,15 @@ const diagnostics =
 // I .d.ts di libreria rimangono nel Program e sono soggetti allo stesso skipLibCheck di tsc.
 const codice = files.filter((f) => !f.isDeclarationFile);
 if (!codice.length) throw Error("Nessun sorgente da controllare");
-const intervallo = new Set(
-  codice.slice(
-    Math.ceil((codice.length * parte) / numero),
-    Math.ceil((codice.length * (parte + 1)) / numero),
-  ),
-);
+// Intervalli contigui per tenere insieme i moduli vicini. Le dichiarazioni
+// sono visibili ovunque e vengono diagnosticate una sola volta.
+const selezione = new Set(codice.slice(
+  Math.ceil(parte * codice.length / parti),
+  Math.ceil((parte + 1) * codice.length / parti),
+));
 let verificati = 0;
 for (const file of files) {
-  if (file.isDeclarationFile ? parte !== 0 : !intervallo.has(file)) continue;
+  if (file.isDeclarationFile ? parte !== 0 : !selezione.has(file)) continue;
   diagnostics.push(...program.getSemanticDiagnostics(file));
   if (config.options.declaration || config.options.composite)
     diagnostics.push(...program.getDeclarationDiagnostics(file));
@@ -78,5 +71,5 @@ const testo = ts.formatDiagnostics(
   host,
 );
 process.stdout.write(
-  JSON.stringify({ firma, totale: files.length, verificati, testo }),
+  JSON.stringify({ firma, totale: files.length, verificati, testo, parte, parti, piccoKiB: process.resourceUsage().maxRSS }),
 );

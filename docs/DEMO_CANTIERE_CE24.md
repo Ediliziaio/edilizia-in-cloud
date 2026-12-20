@@ -54,13 +54,13 @@ La prova scripts/ce-subappalti/fattura-mista.sql usa tre conti sintetici omonimi
 ### Verifiche e limiti
 
 - 328 test Vitest passati in 36 file mirati. TypeScript sui sorgenti modificati e sui file di supporto, ESLint mirato e build locale completati. Nessuna certificazione dell'intera suite ERP.
-- PostgreSQL del clone CE22 e prova isolata node scripts/ce-subappalti/quote.mjs per destinazione, fonte ambigua e altra azienda. La migrazione 20291224115000_ce_conti_righe_miste.sql sostituisce una funzione di lettura con i permessi dell'invocante. Nessun aggiornamento massivo.
+- PostgreSQL del clone CE22 e prova isolata node scripts/ce-subappalti/quote.mjs per destinazione, fonte ambigua e altra azienda. La migrazione 20291224205000_ce_conti_righe_miste.sql sostituisce una funzione di lettura con i permessi dell'invocante. Nessun aggiornamento massivo.
 - Chromium e Firefox, 1440 e 390 pixel, sei dettagli, 12 documenti, raggruppamenti, fasi, storico, scenari, contenuto Excel e anteprima di stampa. Firefox nativo su macOS ha superato il tempo di avvio. Il collaudo riuscito usa node scripts/ce-subappalti/firefox-locale.mjs in Docker senza rete. Nessun errore JavaScript, REST o autenticazione nel percorso verificato. Restano i due 404 delle Edge Functions escluse dal laboratorio.
 - PDF generato da Chromium sull'HTML dell'anteprima, controllati i totali e il riparto delle fasi. File locali nella cartella work/local-build-dist/ce24. La fattura mista è provata su database e funzioni di interfaccia. Non è stato eseguito un ciclo completo di ricezione SDI.
 - La demo principale ha solo subappalti. Ore e consumi di magazzino non hanno movimenti reali in questo esempio. I pesi misti e manuali nel riparto della struttura sono simulazioni temporanee. Manca una quota storica di struttura, quindi il margine dopo struttura resta indisponibile. Il confronto storico è un suggerimento. Non è stata addestrata alcuna IA.
 - I documenti coperti da ordine di acquisto o squadra restano nel rispettivo flusso. Il collaudo della fattura mista riguarda un acquisto diretto. Restano da verificare separatamente fatture miste con copertura parziale da ordine, sconti di testata su righe ripartite fra più cantieri e IVA parzialmente indetraibile. Sulle quote selettive resta il criterio proporzionale alla quota assegnata. La correzione di lettura riguarda il prospetto di commessa. Le categorie storiche archiviate restano intatte.
 
-Per ripristinare il solo comportamento precedente della lettura nel laboratorio si può ricreare il clone omettendo la migrazione CE31 e la relativa prova, mantenendo la funzione di 20291224111000_quote_commessa_righe.sql. Per tornare alla UI precedente usare il commit locale precedente e rigenerare la build nello stesso ambiente isolato. Nessuna pubblicazione.
+Per ripristinare il solo comportamento precedente della lettura nel laboratorio si può ricreare il clone omettendo la migrazione CE31 e la relativa prova, mantenendo la funzione di 20291224201000_quote_commessa_righe.sql. Per tornare alla UI precedente usare il commit locale precedente e rigenerare la build nello stesso ambiente isolato. Nessuna pubblicazione.
 
 ## CE33 · Casa delle Magnolie
 
@@ -134,3 +134,27 @@ Se una spesa manuale per il personale potrebbe coprire ore già valorizzate, il 
 Il riparto storico è parziale perché tre commesse non hanno date utilizzabili. Con le date disponibili il calcolo attribuisce a CE33 tutte le spese dei tre mesi. Il risultato dopo struttura è quindi una stima condizionata alla qualità delle date.
 
 Le prove automatiche verificano apertura dal nome e dalla fase, due stati paga e un mese senza documento, importi di dettaglio, totale a centesimi, apertura a 390 px, nessuna fattura nel popup, struttura, scostamenti, fase e stampa. I test su CE22 mantengono il controllo separato dei sei subappalti. Il laboratorio non implementa le funzioni track-user-session e manage-totp. Non è stato effettuato un collaudo degli originali paga, del recapito o della riconciliazione bancaria degli stipendi.
+
+## Verifica dopo l’integrazione con main 0ba71c66c
+
+Le sei migrazioni locali hanno identificativi tra 20291224200000 e 20291224205000. La prima versione proposta coincideva con quella di Attività su main. La prova su PostgreSQL isolato è partita dalla base CE22, che conteneva già le prime tre definizioni del laboratorio con i nomi precedenti. Sono state caricate le 18 modifiche SQL in arrivo da main, escludendo solo la chiamata di pianificazione di generale-piano-fotografie perché il clone non avvia pg_cron. Sono stati eseguiti due passaggi delle sei migrazioni aggiornate. Le prove su database vuoto in PGlite riguardano il perimetro di confronto, le versioni e il riparto delle fatture.
+
+### Ordini di acquisto
+
+Il lettore SQL aggregato, quello per commessa e la previsione escludono i costi con annullato_il valorizzato. La copertura dei documenti ripartiti segue la stessa regola. Restano gli impegni degli ordini ancora confermati.
+
+| Operazione nella prova con ripristino automatico | Totale comprensivo di impegni |
+|---|---:|
+| Sei subappalti della CE22 | 50.000 € |
+| Ordine confermato da 1.000 € | 51.000 € |
+| Registrazione di 1.450 € sullo stesso ordine | 51.450 € |
+| Annullamento del costo con ordine ancora aperto | 51.000 € |
+| Secondo ordine da 500 € e fattura divisa in 1.200 € e 700 € | 51.900 € |
+| Annullamento del costo della fattura divisa | 51.500 € |
+| Annullamento di entrambi gli ordini | 50.000 € |
+
+Il test si trova in `scripts/ce-subappalti/allineamento.sql`. Per ripetere la verifica concorrente su un laboratorio isolato già predisposto, con le porte interne di GoTrue e PostgREST libere, eseguire `node scripts/ce-subappalti/api.mjs NOME_CONTENITORE --demo-locale --concorrenza`. Il programma crea un altro clone e lo chiude dopo la prova. Per ciascuno dei sei subappalti due richieste parallele per la stessa versione devono produrre una risposta 201 e una 409 e preservare la prima versione. Nella verifica con la demo già in uso sono state utilizzate porte interne separate.
+
+### Rilascio e ripristino
+
+Prima del rilascio confrontare versioni e definizioni delle funzioni sul database destinatario. Conservare le definizioni precedenti delle funzioni di riparto, marginalità, copertura SAL e della vista privata con i relativi privilegi. La migrazione si interrompe se non riconosce le implementazioni attese. In caso di regressione ripristinare il frontend precedente e le definizioni salvate in ordine inverso, verificare permessi e quadrature e preservare la tabella delle versioni dei confronti. Nessuno script della demo va eseguito sui dati aziendali.

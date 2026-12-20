@@ -106,9 +106,9 @@ try {
         "utf8",
       ),
     );
-    sql(readFileSync("supabase/migrations/20291224113000_sal_squadra_multi_sal.sql", "utf8"));
-    sql(readFileSync("supabase/migrations/20291224114000_ce_consuntivo_quote_attive.sql", "utf8"));
-    sql(readFileSync("supabase/migrations/20291224115000_ce_conti_righe_miste.sql", "utf8"));
+    sql(readFileSync("supabase/migrations/20291224203000_sal_squadra_multi_sal.sql", "utf8"));
+    sql(readFileSync("supabase/migrations/20291224204000_ce_consuntivo_quote_attive.sql", "utf8"));
+    sql(readFileSync("supabase/migrations/20291224205000_ce_conti_righe_miste.sql", "utf8"));
     let source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
     if (demo)
       source = source
@@ -202,8 +202,39 @@ try {
     );
     const contratti = JSON.parse(list.body);
     assert.equal(contratti.length, 6);
-    console.log("GoTrue e PostgREST · 6 contratti");
-    if (demo) {
+    const quoteOda = http(
+      3002,
+      "/fattura_ricevuta_ordini?select=purchase_order_id,importo,fattura:fatture_ricevute!inner(stato,company_cost_id,costo:company_costs!fatture_ricevute_company_cost_id_fkey!inner(id))&fattura.costo.annullato_il=is.null&limit=1",
+      "GET", null, headers,
+    );
+    assert.equal(quoteOda.status, 200, "Quote ODA HTTP " + quoteOda.status + " " + quoteOda.body.slice(0, 150));
+    console.log("GoTrue e PostgREST · 6 contratti e lettura quote ODA");
+    if (process.argv.includes("--concorrenza")) {
+      // Il clone viene distrutto nel finally. Due editor salvano la stessa versione.
+      for (const d of contratti) {
+        const path = "/subappalto_confronti?select=versione,budget,offerta&contratto_id=eq." + d.id + "&order=versione";
+        const prima = JSON.parse(http(3002, path, "GET", null, headers).body);
+        assert.equal(prima.length, 1);
+        const richiesta = (offerta) => [
+          "-sS", "--max-time", "15", "-o", "/dev/null", "-w", "%{http_code}\n",
+          "-H", "Authorization: Bearer " + jwt, "-H", "Content-Type: application/json",
+          "--data-binary", JSON.stringify({
+            company_id: d.company_id, order_id: d.order_id, contratto_id: d.id,
+            versione: 2, budget: prima[0].budget, offerta, motivo: "Due modifiche simultanee",
+          }),
+          "http://127.0.0.1:3002/subappalto_confronti",
+        ];
+        const risposte = docker(["exec", name, "curl", "--parallel", "--parallel-immediate",
+          ...richiesta(1234), "--next", ...richiesta(2345)]);
+        assert.deepEqual(risposte.split(/\s+/).sort(), ["201", "409"]);
+        const dopo = JSON.parse(http(3002, path, "GET", null, headers).body);
+        assert.equal(dopo.length, 2);
+        assert.deepEqual(dopo[0], prima[0]);
+        assert.equal(dopo[1].versione, 2);
+        assert.ok([1234, 2345].includes(Number(dopo[1].offerta)));
+      }
+      console.log("OK · sei coppie di richieste parallele, una revisione per contratto");
+    } else if (demo) {
       const { avvia } = await import("./locale.mjs");
       // Ogni browser della demo riceve la propria sessione sintetica.
       await avvia(contratti[0].order_id, () => {

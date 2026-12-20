@@ -1,3 +1,5 @@
+import { TaskFilters } from "./TaskFilter";
+import { taskToday } from "@/lib/attivita/workspace";
 /**
  * Checklist di un'attività, con responsabile e scadenza per voce.
  *
@@ -13,9 +15,24 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { Plus, Trash2, ListChecks, CalendarClock, UserRound } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
+import {
+  Plus,
+  Trash2,
+  ListChecks,
+  CalendarClock,
+  UserRound,
+} from "lucide-react";
 import { ChipIcona } from "./SezioneCard";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,6 +41,7 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TaskChecklistProps {
+  onDelegate?: (item: VoceChecklist) => void;
   taskId: string;
   companyId?: string;
   taskTitle?: string;
@@ -38,23 +56,34 @@ interface VoceChecklist {
   due_date: string | null;
 }
 
-const oggiIso = () => new Date().toISOString().split("T")[0];
+type View = "all" | "todo" | "mine" | "done";
 
 function dataBreve(iso: string): string {
   const [, m, g] = iso.split("-");
   return `${g}/${m}`;
 }
 
-export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistProps) {
+export function TaskChecklist({
+  onDelegate,
+  taskId,
+  companyId,
+  taskTitle,
+}: TaskChecklistProps) {
   const t = useT();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const [view, setView] = useState<View>("all");
   const [newItem, setNewItem] = useState("");
-  const queryKey = ["task-checklist", taskId,companyId,user?.id];
+  const queryKey = ["task-checklist", taskId, companyId, user?.id];
   const { data: staff = [] } = useCompanyStaffUsers(companyId ?? null);
 
-  const { data: items = [],isError,refetch } = useQuery<VoceChecklist[]>({
-    queryKey,refetchInterval:30000,
+  const {
+    data: items = [],
+    isError,
+    refetch,
+  } = useQuery<VoceChecklist[]>({
+    queryKey,
+    refetchInterval: 30000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_checklist_items")
@@ -69,12 +98,20 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
   const nomeDi = (id: string | null) => {
     if (!id) return null;
     const u = staff.find((s) => s.id === id);
-    return u ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || t("Utente") : t("Utente");
+    return u
+      ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || t("Utente")
+      : t("Utente");
   };
 
   const invalida = () => {
     queryClient.invalidateQueries({ queryKey });
-    queryClient.invalidateQueries({ queryKey: ["task-activity-log", companyId, taskId] });
+    queryClient.invalidateQueries({ queryKey: ["task-mail"] });
+    queryClient.invalidateQueries({
+      queryKey: ["task-site", companyId, user?.id, taskId],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["task-activity-log", companyId, taskId],
+    });
   };
 
   const addMutation = useMutation({
@@ -82,64 +119,120 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
       const { error } = await supabase.from("task_checklist_items").insert({
         task_id: taskId,
         title,
-        position: items.length,
+        position:
+          items.reduce((max, item) => Math.max(max, item.position), -1) + 1,
       } as never);
       if (error) throw error;
       await logTaskActivity({
-        companyId, userId: user?.id, taskId, taskTitle,
+        companyId,
+        userId: user?.id,
+        taskId,
+        taskTitle,
         eventType: "task_checklist_item_added",
         description: "ha aggiunto un elemento checklist",
         metadata: { title },
       });
     },
-    onSuccess: () => { invalida(); setNewItem(""); },
+    onSuccess: () => {
+      invalida();
+      setNewItem("");
+      setView("all");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
   const toggleMutation = useMutation({
-    mutationFn: async ({ id, is_completed }: { id: string; is_completed: boolean }) => {
+    mutationFn: async ({
+      id,
+      is_completed,
+    }: {
+      id: string;
+      is_completed: boolean;
+    }) => {
       const { error } = await supabase
         .from("task_checklist_items")
         .update({ is_completed } as never)
         .eq("id", id);
       if (error) throw error;
       await logTaskActivity({
-        companyId, userId: user?.id, taskId, taskTitle,
-        eventType: is_completed ? "task_checklist_item_completed" : "task_checklist_item_reopened",
-        description: is_completed ? "ha completato un elemento checklist" : "ha riaperto un elemento checklist",
+        companyId,
+        userId: user?.id,
+        taskId,
+        taskTitle,
+        eventType: is_completed
+          ? "task_checklist_item_completed"
+          : "task_checklist_item_reopened",
+        description: is_completed
+          ? "ha completato un elemento checklist"
+          : "ha riaperto un elemento checklist",
         changes: { checklist_item_id: id, is_completed },
       });
     },
     onSuccess: invalida,
+    onError: (e: Error) =>
+      toast.error(t("Modifica non salvata"), { description: e.message }),
   });
 
   /** Responsabile o scadenza della singola voce. */
   const dettaglioMutation = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: { assigned_to?: string | null; due_date?: string | null } }) => {
-      const { error } = await supabase.from("task_checklist_items").update(patch as never).eq("id", id);
+    mutationFn: async ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: { assigned_to?: string | null; due_date?: string | null };
+    }) => {
+      const { error } = await supabase
+        .from("task_checklist_items")
+        .update(patch as never)
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: invalida,
-    onError: (e: Error) => toast.error(t("Modifica non salvata"), { description: e.message }),
+    onError: (e: Error) =>
+      toast.error(t("Modifica non salvata"), { description: e.message }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("task_checklist_items").delete().eq("id", id);
+      const { error } = await supabase
+        .from("task_checklist_items")
+        .delete()
+        .eq("id", id);
       if (error) throw error;
       await logTaskActivity({
-        companyId, userId: user?.id, taskId, taskTitle,
+        companyId,
+        userId: user?.id,
+        taskId,
+        taskTitle,
         eventType: "task_checklist_item_deleted",
         description: "ha eliminato un elemento checklist",
         changes: { checklist_item_id: id },
       });
     },
     onSuccess: invalida,
+    onError: (e: Error) =>
+      toast.error(t("Modifica non salvata"), { description: e.message }),
   });
 
   const completed = items.filter((i) => i.is_completed).length;
   const total = items.length;
-  if(isError)return <Button variant="outline" onClick={()=>refetch()}>{t("Checklist")} · {t("Riprova")}</Button>;
+  const today = taskToday();
+  const groups = {
+    all: items,
+    todo: items.filter((i) => !i.is_completed),
+    mine: items.filter(
+      (i) => !!user && i.assigned_to === user.id && !i.is_completed,
+    ),
+    done: items.filter((i) => i.is_completed),
+  };
+
+  if (isError)
+    return (
+      <Button variant="outline" onClick={() => refetch()}>
+        {t("Checklist")} · {t("Riprova")}
+      </Button>
+    );
   const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   return (
@@ -149,83 +242,165 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
           {t("Checklist")}
         </span>
-        {total > 0 && <span className="ml-auto text-[10px] text-muted-foreground">{completed}/{total}</span>}
+        {total > 0 && (
+          <span className="ml-auto text-[10px] text-muted-foreground">
+            {completed}/{total}
+          </span>
+        )}
       </div>
-      {total > 0 && <Progress value={percent} className="h-1.5" />}
+      {total > 0 && (
+        <Progress value={percent} className="h-1.5 bg-muted-foreground/15" />
+      )}
 
-      <div className="space-y-1">
-        {items.map((item) => {
-          const inRitardo = !item.is_completed && !!item.due_date && item.due_date < oggiIso();
+      <div className="space-y-2">
+        {(total > 2 || view !== "all") && (
+          <TaskFilters<View>
+            active={view}
+            select={setView}
+            items={[
+              ["all", "Tutti", total],
+              ["todo", "Da fare", groups.todo.length],
+              ["mine", "Miei", groups.mine.length],
+              ["done", "Conclusi", completed],
+            ]}
+          />
+        )}
+        {!!total && !groups[view].length && (
+          <p className="py-2 text-sm text-muted-foreground">
+            {t("Nessun risultato")}
+          </p>
+        )}
+        {groups[view].map((item) => {
+          const inRitardo =
+            !item.is_completed && !!item.due_date && item.due_date < today;
           return (
-            <div key={item.id} className="group flex items-center gap-2">
-              <Checkbox
-                checked={item.is_completed}
-                onCheckedChange={(checked) => toggleMutation.mutate({ id: item.id, is_completed: !!checked })}
-                aria-label={item.is_completed ? t("Riapri {voce}", { voce: item.title }) : t("Completa {voce}", { voce: item.title })}
-              />
-              <span dir="auto" className={`flex-1 truncate text-sm ${item.is_completed ? "text-muted-foreground line-through" : ""}`} title={item.title}>
-                {item.title}
-              </span>
-
-              {/* Responsabile della voce */}
-              <Select
-                value={item.assigned_to ?? "none"}
-                onValueChange={(val) => dettaglioMutation.mutate({ id: item.id, patch: { assigned_to: val === "none" ? null : val } })}
-              >
-                <SelectTrigger
-                  className={`h-6 w-auto gap-1 border-none px-1 text-[11px] shadow-none hover:bg-muted ${item.assigned_to ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
-                  aria-label={t("Responsabile di {voce}", { voce: item.title })}
+            <div
+              key={item.id}
+              className="rounded-xl border bg-background px-3 py-2"
+            >
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  className="mt-1 shrink-0"
+                  disabled={
+                    toggleMutation.isPending || deleteMutation.isPending
+                  }
+                  checked={item.is_completed}
+                  onCheckedChange={(checked) =>
+                    toggleMutation.mutate({
+                      id: item.id,
+                      is_completed: !!checked,
+                    })
+                  }
+                  aria-label={
+                    item.is_completed
+                      ? t("Riapri {voce}", { voce: item.title })
+                      : t("Completa {voce}", { voce: item.title })
+                  }
+                />
+                <span
+                  dir="auto"
+                  className={`min-w-0 flex-1 text-sm leading-6 [overflow-wrap:anywhere] ${item.is_completed ? "text-muted-foreground line-through" : ""}`}
+                  title={item.title}
                 >
-                  <UserRound className="h-3 w-3" />
-                  <span className="max-w-[86px] truncate">{nomeDi(item.assigned_to) ?? t("chi?")}</span>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                  {staff.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>{`${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || t("Utente")}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Scadenza della voce */}
-              <Popover>
-                <PopoverTrigger asChild>
+                  {item.title}
+                </span>
+                {onDelegate && !item.is_completed && (
                   <button
                     type="button"
-                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] hover:bg-muted ${inRitardo ? "font-semibold text-red-600" : item.due_date ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
-                    aria-label={t("Scadenza di {voce}", { voce: item.title })}
+                    className="min-h-8 rounded-md bg-primary/10 px-2 text-xs font-medium text-primary"
+                    onClick={() => onDelegate(item)}
                   >
-                    <CalendarClock className="h-3 w-3" />
-                    {item.due_date ? dataBreve(item.due_date) : t("quando?")}
+                    {t("Delega")}
                   </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-2" align="end">
-                  <Input
-                    type="date"
-                    className="h-8 text-sm"
-                    value={item.due_date ?? ""}
-                    onChange={(e) => dettaglioMutation.mutate({ id: item.id, patch: { due_date: e.target.value || null } })}
-                  />
-                  {item.due_date && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="mt-1 h-7 w-full text-xs"
-                      onClick={() => dettaglioMutation.mutate({ id: item.id, patch: { due_date: null } })}
-                    >
-                      {t("Togli la scadenza")}
-                    </Button>
-                  )}
-                </PopoverContent>
-              </Popover>
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                {/* Responsabile della voce */}
+                <Select
+                  value={item.assigned_to ?? "none"}
+                  onValueChange={(val) =>
+                    dettaglioMutation.mutate({
+                      id: item.id,
+                      patch: { assigned_to: val === "none" ? null : val },
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    className={`h-9 w-auto gap-1 border-none px-1.5 text-xs shadow-none hover:bg-muted ${item.assigned_to ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
+                    aria-label={t("Responsabile di {voce}", {
+                      voce: item.title,
+                    })}
+                  >
+                    <UserRound className="h-3 w-3" />
+                    <span className="max-w-[100px] truncate">
+                      {nomeDi(item.assigned_to) ?? t("chi?")}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                    {staff.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {`${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() ||
+                          t("Utente")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-              <button
-                onClick={() => deleteMutation.mutate(item.id)}
-                className="text-muted-foreground opacity-0 transition-all hover:text-destructive group-hover:opacity-100"
-                aria-label={t("Elimina {voce}", { voce: item.title })}
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+                {/* Scadenza della voce */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted ${inRitardo ? "font-semibold text-red-600" : item.due_date ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
+                      aria-label={t("Scadenza di {voce}", { voce: item.title })}
+                    >
+                      <CalendarClock className="h-3 w-3" />
+                      {item.due_date ? dataBreve(item.due_date) : t("quando?")}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-2" align="end">
+                    <Input
+                      type="date"
+                      className="h-8 text-sm"
+                      value={item.due_date ?? ""}
+                      onChange={(e) =>
+                        dettaglioMutation.mutate({
+                          id: item.id,
+                          patch: { due_date: e.target.value || null },
+                        })
+                      }
+                    />
+                    {item.due_date && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="mt-1 h-7 w-full text-xs"
+                        onClick={() =>
+                          dettaglioMutation.mutate({
+                            id: item.id,
+                            patch: { due_date: null },
+                          })
+                        }
+                      >
+                        {t("Togli la scadenza")}
+                      </Button>
+                    )}
+                  </PopoverContent>
+                </Popover>
+
+                <button
+                  disabled={
+                    deleteMutation.isPending || toggleMutation.isPending
+                  }
+                  onClick={() => deleteMutation.mutate(item.id)}
+                  type="button"
+                  className="ms-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  aria-label={t("Elimina {voce}", { voce: item.title })}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
             </div>
           );
         })}
@@ -233,19 +408,26 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
 
       <div className="flex gap-2">
         <Input
+          disabled={addMutation.isPending}
           value={newItem}
           onChange={(e) => setNewItem(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && newItem.trim()) addMutation.mutate(newItem.trim()); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (newItem.trim() && !addMutation.isPending)
+                addMutation.mutate(newItem.trim());
+            }
+          }}
           placeholder={t("Aggiungi elemento...")}
-          className="h-7 text-sm"
+          className="h-10 text-sm"
           maxLength={200}
         />
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 px-2"
+          className="h-10 px-3"
           onClick={() => newItem.trim() && addMutation.mutate(newItem.trim())}
-          disabled={!newItem.trim()}
+          disabled={!newItem.trim() || addMutation.isPending}
           aria-label={t("Aggiungi elemento alla checklist")}
         >
           <Plus className="h-3.5 w-3.5" />
