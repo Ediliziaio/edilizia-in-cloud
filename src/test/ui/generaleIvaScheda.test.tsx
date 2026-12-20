@@ -125,6 +125,7 @@ describe("l'interruttore dell'IVA sul computer", () => {
   it("acceso: scritta fissa, importi lordi, «di cui IVA» sotto il margine", () => {
     disegna();
     accendi();
+    fireEvent.click(screen.getByRole("button", { name: "Vista dettagliata" }));
     expect(screen.getAllByText("Importi con IVA").length).toBeGreaterThan(0);
     apri(/Costruzione/);
     const strutture = rigaDi("Strutture");
@@ -137,6 +138,7 @@ describe("l'interruttore dell'IVA sul computer", () => {
   it("la cella dell'a finire accetta il lordo e salva il netto", () => {
     disegna();
     accendi();
+    fireEvent.click(screen.getByRole("button", { name: "Vista dettagliata" }));
     apri(/Costruzione/);
     const cella = screen.getByLabelText("A finire di Strutture");
     fireEvent.focus(cella);
