@@ -21,9 +21,9 @@ it("periodo, importo e identità devono corrispondere", () => {
       netto: cent / 100,
       stato: "emesso",
       scadenza_id: String(i),
-      lordo: null,
-      contributi_datore: null,
-      ore_lavorate: null,
+      lordo: null as number | null,
+      contributi_datore: null as number | null,
+      ore_lavorate: null as number | null,
     },
   }));
   const m = [{ amount: -2099.99 } as Movimento];
