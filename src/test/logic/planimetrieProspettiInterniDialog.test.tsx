@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProspettiInterniDialog } from "@/components/planimetrie/ProspettiInterniDialog";
 import { bagnoRettangolare } from "@/lib/planimetrie/esempiBagno";
 import { paretiDelLocale, rispettoAllaParete } from "@/lib/planimetrie/prospettoInterno";
-import type { Elemento, Punto } from "../../../shared/planimetrie/modello";
+import { daPlanimetria, aPlanimetria } from "@/components/planimetrie/editor/adattatore";
+import { aggiungiDalProspetto, correggiDalProspetto, rinominaStanza } from "@/components/planimetrie/editor/comandi";
+import { nuovaPlanimetria, type Elemento, type Punto } from "../../../shared/planimetrie/modello";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as never }) }));
 vi.mock("@/hooks/useBranding", () => ({ useBranding: () => ({ branding: null as never }) }));
@@ -105,4 +107,77 @@ describe("vista Prospetti nell'editor", () => {
     expect(screen.queryByRole("button", { name: /Acqua fredda/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Schede per mestiere/ })).toBeEnabled();
   });
+});
+
+it("le note arrivano dalla pianta e le modifiche conservano gli altri mestieri", () => {
+  const { stato, locale } = bagnoRettangolare();
+  locale.finiture = { ...locale.finiture, noteMestieri: { idraulico: "Prova pressione", muratore: "Setto" } };
+  const onNote = vi.fn();
+  apri({ stato, onNote });
+  fireEvent.change(screen.getByDisplayValue("Prova pressione"), { target: { value: "Verifica scarico" } });
+  expect(onNote).toHaveBeenCalledWith(locale.id, { idraulico: "Verifica scarico", muratore: "Setto" });
+});
+
+it("gli allegati PDF si possono controllare e togliere prima della stampa", () => {
+  apri();
+  fireEvent.change(screen.getByLabelText("Allegati PDF"), { target: { files: [new File(["x"], "rubinetto.pdf")] } });
+  expect(screen.getByText("rubinetto.pdf")).toBeVisible();
+  fireEvent.click(screen.getByText("Rimuovi"));
+  expect(screen.queryByText("rubinetto.pdf")).toBeNull();
+});
+
+it("salva e rilegge le note nel documento senza perdere la finitura del bagno", () => {
+  const { stato, locale } = bagnoRettangolare();
+  const base = nuovaPlanimetria();
+  base.livelli[0].fatto = stato;
+  const pianta = daPlanimetria(base);
+  const finiture = { ...locale.finiture, noteMestieri: { idraulico: "Prova pressione" } };
+  const aggiornata = rinominaStanza(pianta, locale.id, locale, { finiture }, "fatto");
+  const salvata = aPlanimetria(aggiornata, base);
+  const riaperta = daPlanimetria(JSON.parse(JSON.stringify(salvata)));
+  expect(riaperta.locali.find(l => l.id === locale.id)?.finiture).toEqual(finiture);
+});
+
+it("rifiuta le quote fuori parete e consente lo zero", () => {
+  const { onSposta } = apri();
+  const campo = screen.getByLabelText("Interruttore: da sx");
+  for (const value of ["-1", "167,5", "0"]) {
+    fireEvent.change(campo, { target: { value } });
+    fireEvent.blur(campo);
+  }
+  expect(onSposta).toHaveBeenCalledOnce();
+});
+
+it("mantiene allegati e copertina distinti e non duplica una seconda selezione", () => {
+  apri();
+  const pdf = new File(["a"], "dati.pdf");
+  const scegli = (nome: RegExp, files: File[]) => fireEvent.change(screen.getByLabelText(nome), { target: { files } });
+  scegli(/Allegati PDF/, [pdf]);
+  scegli(/Allegati PDF/, [pdf, new File(["b"], "vasca.pdf")]);
+  scegli(/Copertina/, [new File(["c"], "vista.jpg")]);
+  expect(screen.getAllByText("dati.pdf")).toHaveLength(1);
+  expect(screen.getByText("vasca.pdf")).toBeVisible();
+  expect(screen.getByText("vista.jpg")).toBeVisible();
+  scegli(/Copertina/, [pdf]);
+  expect(screen.getByRole("alert")).toHaveTextContent("File non valido");
+});
+
+it("più punti sopravvivono al salvataggio, con precisione e provenienza indipendenti", () => {
+  const { stato, locale } = bagnoRettangolare();
+  const doc = nuovaPlanimetria();
+  doc.livelli[0].fatto = { ...stato, elementi: [] };
+  const prima = daPlanimetria(doc);
+  const selezione = [39.5, 85.5, 118].map(x => ({
+    ...stato.elementi.find(e => e.id === "presa-lavabo")!, localeId: locale.id, posizione: { x, y: 0 },
+    origine: "stimata" as const, origineMisure: { posizione: "da_documento" as const, altezza: "stimata" as const },
+  }));
+  const dopo = aggiungiDalProspetto(prima, "fatto", selezione);
+  const corretta = correggiDalProspetto(dopo, dopo.elementi![1].id, { quotaDaPavimento: 112.5 });
+  const riletta = daPlanimetria(JSON.parse(JSON.stringify(aPlanimetria(corretta, doc))));
+  expect(riletta.elementi?.map(e => e.centro.x)).toEqual([39.5, 85.5, 118]);
+  expect(new Set(riletta.elementi?.map(e => e.id)).size).toBe(3);
+  expect(riletta.elementi?.[1]).toMatchObject({ localeId: locale.id, quotaDaPavimento: 112.5,
+    origineMisure: { posizione: "da_documento", altezza: "rilevata" } });
+  expect(riletta.elementi?.[0].origineMisure?.altezza).toBe("stimata");
+  expect(prima.elementi ?? []).toHaveLength(0);
 });

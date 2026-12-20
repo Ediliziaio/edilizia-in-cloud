@@ -315,11 +315,11 @@ export function alzatoElemento(e: Pick<Elemento, "tipo" | "modello" | "altezza" 
     const cima = h ?? (e.tipo === "lavabo" ? 85 : e.tipo === "specchio_parete" ? 185 : 40);
     const base = q ?? (e.tipo === "specchio_parete" ? cima - Math.min(e.larghezza * 1.22, cima * 0.58)
       : e.tipo === "lavabo" ? (sospeso(e) ? Math.max(0, cima - 50) : 0) : sospeso(e) ? 10 : 0);
-    return { z1: r1(base), z2: cima > base ? cima : base + cima, stimata: q === undefined && base > 0 };
+    return { z1: r1(base), z2: cima > base ? cima : base + cima, stimata: h === undefined || (q === undefined && base > 0) };
   }
   if (e.tipo === "scaldasalviette") {
     const alto = h ?? 120, base = q ?? Math.max(15, 180 - alto);
-    return { z1: base, z2: base + alto, stimata: q === undefined };
+    return { z1: base, z2: base + alto, stimata: h === undefined || q === undefined };
   }
   if (e.tipo === "termosifone") {
     const alto = h ?? 60, base = q ?? 15;
@@ -407,7 +407,7 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
       const z = e.quotaDaPavimento ?? (quotaPunto(e.tipo, e.altezza) || QUOTE_STANDARD[tipo]);
       punti.push({
         id: e.id, tipo, nome: e.etichetta?.trim() || NOMI_PUNTO[tipo], u: r1(Math.max(0, Math.min(L, rispettoAllaParete(parete, e.posizione).u))), z,
-        uStimata: origineMisura(e, "posizione") === "stimata", zStimata: e.quotaDaPavimento === undefined,
+        uStimata: origineMisura(e, "posizione") === "stimata", zStimata: e.quotaDaPavimento === undefined || origineMisura(e, "altezza") === "stimata",
       });
     });
     ingombri.forEach((e, i) => {
@@ -418,7 +418,7 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
       const u1 = r1(Math.max(0, m.u1)), u2 = r1(Math.min(L, m.u2));
       elementiParete.push({
         id: e.id, tipo: e.tipo, nome: nomeElementoParete(e), u1, u2, u: r1((u1 + u2) / 2), z1: v.z1, z2: Math.min(v.z2, parete.altezza),
-        sporgenza: r1(m.d2 - Math.max(0, m.d1)), diProfilo, appoggiato: appoggio[i] === k, quotaStimata: v.stimata, posizioneStimata: origineMisura(e, "posizione") === "stimata",
+        sporgenza: r1(m.d2 - Math.max(0, m.d1)), diProfilo, appoggiato: appoggio[i] === k, quotaStimata: v.stimata || origineMisura(e, "altezza") === "stimata", posizioneStimata: origineMisura(e, "posizione") === "stimata",
         stato: e.stato ?? "esistente",
       });
       if (diProfilo || appoggio[i] !== k || opzioni.soloPuntiEspliciti) return;
@@ -508,7 +508,7 @@ export function puntiFuoriParete(locale: Locale, stato: StatoPianta): Array<{ id
   return elementiDelLocale(locale, stato).flatMap(e => {
     const tipo = tipoPuntoDi(e);
     if (!tipo || pareti.some(p => distanzaPuntoSegmento(e.posizione, p.a, p.b) < SOGLIA_PUNTO - 0.01)) return [];
-    return [{ id: e.id, tipo, nome: e.etichetta?.trim() || NOMI_PUNTO[tipo], z: e.quotaDaPavimento ?? (quotaPunto(e.tipo, e.altezza) || QUOTE_STANDARD[tipo]), zStimata: e.quotaDaPavimento === undefined }];
+    return [{ id: e.id, tipo, nome: e.etichetta?.trim() || NOMI_PUNTO[tipo], z: e.quotaDaPavimento ?? (quotaPunto(e.tipo, e.altezza) || QUOTE_STANDARD[tipo]), zStimata: e.quotaDaPavimento === undefined || origineMisura(e, "altezza") === "stimata" }];
   });
 }
 

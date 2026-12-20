@@ -28,20 +28,6 @@ test("Verifica tutti i file con gli stessi tipi globali e le stesse diagnosi di 
     put("d.ts", "let bad = ;");
     for (const syntax of [true, false]) {
       if (!syntax) put("d.ts", "let ok=1");
-      const parts = [0, 1].map((i) =>
-        JSON.parse(
-          execFileSync(
-            process.execPath,
-            [resolve("scripts/typecheck-partition.mjs"), String(i)],
-            { cwd, encoding: "utf8" },
-          ),
-        ),
-      );
-      assert.equal(parts[0].firma, parts[1].firma);
-      assert.equal(parts[0].verificati + parts[1].verificati, parts[0].totale);
-      const errors = parts
-        .flatMap((p) => p.testo.trim().split("\n"))
-        .filter(Boolean);
       let reference;
       try {
         execFileSync(
@@ -59,9 +45,25 @@ test("Verifica tutti i file con gli stessi tipi globali e le stesse diagnosi di 
       } catch (e) {
         reference = e.stdout.trim().split("\n");
       }
-      if (!syntax) assert.deepEqual(errors.sort(), reference.sort());
-      else for (const e of reference) assert(errors.includes(e));
-      assert.equal(errors.length, syntax ? 4 : 3);
+      for (const numero of [2, 4]) {
+        const parts = Array.from({ length: numero }, (_, i) =>
+          JSON.parse(
+            execFileSync(
+              process.execPath,
+              [resolve("scripts/typecheck-partition.mjs"), String(i), String(numero)],
+              { cwd, encoding: "utf8" },
+            ),
+          ),
+        );
+        assert(parts.every((p, i) => p.firma === parts[0].firma && p.parte === i && p.parti === numero));
+        assert.equal(parts.reduce((tot, p) => tot + p.verificati, 0), parts[0].totale);
+        const errors = parts
+          .flatMap((p) => p.testo.trim().split("\n"))
+          .filter(Boolean);
+        if (!syntax) assert.deepEqual(errors.sort(), reference.sort());
+        else for (const e of reference) assert(errors.includes(e));
+        assert.equal(errors.length, syntax ? 4 : 3);
+      }
     }
   } finally {
     rmSync(cwd, { recursive: true });

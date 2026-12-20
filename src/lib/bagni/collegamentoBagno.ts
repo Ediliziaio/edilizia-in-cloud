@@ -76,7 +76,7 @@ export async function leggiRilievoDelBagno(c: CollegamentoBagno): Promise<Riliev
     codice: detail?.survey.code ?? null,
     titoloPianta: pianta?.riga.titolo ?? null,
     misure,
-    dati: datiBagnoDalRilievo({ survey: detail?.survey ?? {}, area, numeroAree: bagni, campi: detail?.template.schema.area_definition?.fields ?? [],
+    dati: datiBagnoDalRilievo({ planimetriaId, survey: detail?.survey ?? {}, area, numeroAree: bagni, campi: detail?.template.schema.area_definition?.fields ?? [],
       // Col modello nuovo le misure del locale stanno negli elementi dell'ambiente, non nei suoi campi.
       elementi: area ? (detail?.elements ?? []).filter((e) => e.area_id === area.id) : [], tipi: detail?.template.schema.element_types ?? [] }, misure),
     foto,

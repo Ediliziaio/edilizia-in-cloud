@@ -258,6 +258,14 @@ export function campiAreaDallaPianta(misure: MisureBagno, campi: FieldDefinition
     else if (esito === "conflitto") conflitti.push({ key, label, attuale, proposto: valore });
     else if (esito === "scrivi") { patch[key] = valore; compilati[key] = valore; }
   }
+  if (!misure.aperture.some(a => a.tipo === "finestra" || a.tipo === "portafinestra")) {
+    const chiavi = [...CHIAVI.finestra, ...CHIAVI.finestra_larghezza, ...CHIAVI.finestra_altezza, ...CHIAVI.finestra_davanzale];
+    for (const { key, label } of piatti(campi)) {
+      if (!chiavi.includes(key) || !daRimuovere(key, dati[key], compilatiPrima, tenuti)) continue;
+      compilati[key] = compilatiPrima[key];
+      conflitti.push({ key, label, attuale: dati[key], proposto: null });
+    }
+  }
   return { patch, conflitti, compilati };
 }
 
@@ -362,6 +370,12 @@ export function valoriElementiDallaPianta(misure: MisureBagno, tipi: ReadonlyArr
   return out;
 }
 
+// La scomparsa di una misura non autorizza la cancellazione. Riproporla
+// finché non viene accettata, conservando solo i valori ancora automatici.
+function daRimuovere(key: string, attuale: unknown, prima: Record<string, unknown>, tenuti: Record<string, unknown>) {
+  return key in prima && prima[key] != null && tenuti[key] !== null && uguali(attuale, prima[key]);
+}
+
 export interface ScritturaElemento {
   /** Tipo di elemento del modello. */
   elemento: string;
@@ -399,6 +413,31 @@ export function campiElementiDallaPianta(
       compilati[chiave] = v.valore;
       campi += 1;
       if (v.stimato) stimati += 1;
+    }
+  }
+  const spariti = new Set<string>();
+  if (!misure.aperture.some(a => a.tipo === "finestra" || a.tipo === "portafinestra")) {
+    for (const key of ["finestra_presente", "fin_parete", "fin_larghezza", "fin_altezza", "fin_altezza_davanzale", "fin_distanza_spigolo"]) spariti.add(key);
+  }
+  if (!misure.rivestimentoAltezzaCm) {
+    for (const key of [...CHIAVI_RIVESTIMENTO_ELEMENTO, "pareti_mq_rivestire"]) spariti.add(key);
+  }
+  for (const tipo of tipi) {
+    const elemento = elementi.find(e => e.element_type === tipo.key);
+    if (!elemento) continue;
+    for (const { key, label } of piatti((tipo.sections ?? []).flatMap(s => s.fields ?? []))) {
+      if (!spariti.has(key)) continue;
+      const chiave = chiaveElemento(tipo.key, key), attuale = elemento.values?.[key];
+      if (!daRimuovere(chiave, attuale, compilatiPrima, tenuti)) continue;
+      if (forza[chiave] === null) {
+        const s = scritture.get(tipo.key) ?? { elemento: tipo.key, elementoId: elemento.id ?? null, patch: {} };
+        s.patch[key] = null;
+        scritture.set(tipo.key, s);
+        campi++;
+      } else {
+        compilati[chiave] = compilatiPrima[chiave];
+        conflitti.push({ key, elemento: tipo.key, label: `${tipo.label} · ${label}`, attuale, proposto: null });
+      }
     }
   }
   return { scritture: [...scritture.values()], conflitti, compilati, campi, stimati };
@@ -450,6 +489,7 @@ export interface DatiBagnoDalRilievo {
 }
 
 export interface RilievoPerBagno {
+  planimetriaId?: string | null;
   survey: { code?: string | null; address?: string | null; address_number?: string | null; city?: string | null; province?: string | null; zip?: string | null;
     notes?: string | null; contact_id?: string | null; opportunity_id?: string | null };
   /** L'area scelta (il bagno) e quante aree ha il sopralluogo. */
@@ -479,14 +519,16 @@ function localeDalleParetiScritte(valore: (key: string) => unknown): { superfici
   const forma = valore("forma_locale");
   const vicini = (x: number, y: number) => Math.abs(x - y) <= 1;
   if (a === null || b === null) return { superficieMq: null, perimetroMl: null };
-  if (forma === "rettangolare" || (vuoto(forma) && c !== null && d !== null && vicini(a, c) && vicini(b, d)))
+  if (!vuoto(valore("altre_pareti")) || forma === "a_l") return { superficieMq: null, perimetroMl: null };
+  const compatibili = (c === null || Math.abs(c - a) <= 3) && (d === null || Math.abs(d - b) <= 3);
+  if ((forma === "rettangolare" && compatibili) || (vuoto(forma) && c !== null && d !== null && vicini(a, c) && vicini(b, d)))
     return { superficieMq: due(a * b / 10_000), perimetroMl: due((a + b + (c ?? a) + (d ?? b)) / 100) };
-  if (c === null || d === null || !vuoto(valore("altre_pareti"))) return { superficieMq: null, perimetroMl: null };
+  if (c === null || d === null) return { superficieMq: null, perimetroMl: null };
   return { superficieMq: null, perimetroMl: due((a + b + c + d) / 100) };
 }
 
 /**
- * I dati del locale per il wizard. Superficie e perimetro: la pianta, poi quello che è scritto
+ * I dati del locale per il wizard. Superficie e perimetro: prima le scelte esplicite del tecnico, poi la pianta e quello che è scritto
  * nel sopralluogo (ambiente, «Rivestimenti», pareti del «Rilievo del locale»). Altezza del
  * rivestimento: quella scritta nel sopralluogo (ambiente o elementi), poi quella scritta sulla
  * pianta, poi il valore di serie.
@@ -510,11 +552,19 @@ export function datiBagnoDalRilievo(rilievo: RilievoPerBagno, misure: MisureBagn
       : null;
   const daPianta = misure?.rivestimentoAltezzaCm && misure.rivestimentoAltezzaCm > 0 ? due(Math.min(misure.rivestimentoAltezzaCm / 100, misure.altezzaM)) : null;
   const pareti = localeDalleParetiScritte(valoreElemento);
+  // tenuti memorizza il valore rifiutato, non quello da usare.
+  const legame = piantaDellArea(dati);
+  const scelta = legame && misure && (!rilievo.planimetriaId || legame.id === rilievo.planimetriaId) && legame.localeId === misure.localeId && legame.livelloId === misure.livelloId ? legame : null;
+  const tenuto = (concetto: "superficie" | "perimetro") => CHIAVI[concetto]
+    .filter(k => Object.prototype.hasOwnProperty.call(scelta?.tenuti ?? {}, k))
+    .map(k => numeroDa(dati[k])).find(n => n !== null);
+  const pavimentoTenuto = Object.prototype.hasOwnProperty.call(scelta?.tenutiElementi ?? {}, "rivestimenti.pavimento_mq")
+    ? numeroDa(elementi.find(e => e.element_type === ELEMENTO_RIVESTIMENTI)?.values?.pavimento_mq) : null;
   const via = [rilievo.survey.address, rilievo.survey.address_number].map((s) => s?.trim()).filter(Boolean).join(" ");
   const note = [rilievo.area?.notes, rilievo.survey.notes].map((s) => s?.trim()).filter(Boolean).join("\n");
   return {
-    immobile_superficie_mq: misure?.superficieMq ?? scritto("superficie") ?? numeroDa(valoreElemento("pavimento_mq")) ?? pareti.superficieMq,
-    perimetro_ml: misure?.perimetroMl ?? scritto("perimetro") ?? pareti.perimetroMl,
+    immobile_superficie_mq: tenuto("superficie") ?? pavimentoTenuto ?? misure?.superficieMq ?? scritto("superficie") ?? numeroDa(valoreElemento("pavimento_mq")) ?? pareti.superficieMq,
+    perimetro_ml: tenuto("perimetro") ?? misure?.perimetroMl ?? scritto("perimetro") ?? pareti.perimetroMl,
     altezza_rivestimento_m: rivestimento ?? daPianta ?? (misure ? Math.min(ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : null),
     numero_bagni: Math.max(1, rilievo.numeroAree ?? 1),
     note: note ? note.slice(0, 4000) : null,

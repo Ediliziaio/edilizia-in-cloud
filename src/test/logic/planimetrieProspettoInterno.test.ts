@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bagnoAElle, bagnoConRisvolto, bagnoObliquo, bagnoRettangolare } from "@/lib/planimetrie/esempiBagno";
 import {
-  QUOTE_STANDARD, elementoDaPunto, paretiDelLocale, prospettiDelLocale, puntiFuoriParete, rispettoAllaParete, spostaSullaParete,
+  alzatoElemento, QUOTE_STANDARD, elementoDaPunto, paretiDelLocale, prospettiDelLocale, puntiFuoriParete, rispettoAllaParete, spostaSullaParete,
 } from "@/lib/planimetrie/prospettoInterno";
 import { schedeMestiere, tavoleMestiere, vociDellaTavola } from "@/lib/planimetrie/schedeMestiere";
 import { disegnoPiantaLocale, disegnoProspetto, disegnoInternoInSvg, riquadriTesti } from "@/lib/planimetrie/disegnoProspettoInterno";
@@ -358,4 +358,13 @@ describe("doccia in un angolo con un risvolto corto", () => {
     expect(s.zone.some(z => z.lettera === risvolto)).toBe(false);
     expect(tavoleMestiere(s).some(t => t.parete === risvolto)).toBe(false);
   });
+});
+
+it("una base confermata non rende certa una quota superiore standard", () => {
+  for (const tipo of ["wc", "lavabo", "vasca", "doccia", "termosifone", "scaldasalviette"] as const) {
+    const e = { tipo, larghezza: 60 };
+    expect(alzatoElemento(e).stimata, tipo).toBe(true);
+    expect(alzatoElemento({ ...e, quotaDaPavimento: 10 }).stimata, tipo).toBe(true);
+    expect(alzatoElemento({ ...e, quotaDaPavimento: 10, altezza: 80 }).stimata, tipo).toBe(false);
+  }
 });
