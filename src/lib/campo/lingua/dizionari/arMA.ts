@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "خارج نتائج البحث",
+  "Includi tutte le commesse": "دخل جميع الأوراش",
+  "Giornalieri e gruppi diretti": "التقارير اليومية ومجموعات التسجيلات المباشرة",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "حل التقرير اليومي أو الورش وكمّل الأثمنة.",
+  "senza prezzo": "بلا ثمن",
   "Agisce sul contatto che ha fatto partire il flusso.": "كيدير على الكونتاكت المسجل فالمسار من الزناد.",
   "Usa il contatto che ha fatto partire il flusso": "استعمل الكونتاكت من الزناد",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "المسار ماعندو حتى زناد: يقدر يتوصل بتسجيلات من أوتوماتيزاسيون خرى.",

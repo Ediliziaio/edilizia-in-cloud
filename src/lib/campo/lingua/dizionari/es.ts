@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "Fuera de los resultados",
+  "Includi tutte le commesse": "Incluir todas las obras",
+  "Giornalieri e gruppi diretti": "Partes diarios y grupos de entradas directas",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "Abre el parte diario o la obra y completa los precios.",
+  "senza prezzo": "sin precio",
   "Agisce sul contatto che ha fatto partire il flusso.": "Actúa sobre el contacto inscrito en el flujo por el disparador.",
   "Usa il contatto che ha fatto partire il flusso": "Usar el contacto del disparador",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "El flujo no tiene disparador: puede recibir inscripciones de otra automatización.",

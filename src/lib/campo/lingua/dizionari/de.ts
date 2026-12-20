@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "Außerhalb der Suchergebnisse",
+  "Includi tutte le commesse": "Alle Aufträge einbeziehen",
+  "Giornalieri e gruppi diretti": "Tagesberichte und gruppierte Direkteinträge",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "Tagesbericht oder Auftrag öffnen und Preise ergänzen.",
+  "senza prezzo": "ohne Preis",
   "Agisce sul contatto che ha fatto partire il flusso.": "Wirkt auf den Kontakt, den der Trigger in den Ablauf eingetragen hat.",
   "Usa il contatto che ha fatto partire il flusso": "Kontakt aus dem Trigger verwenden",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "Der Ablauf hat keinen Trigger: er kann Einträge von einer anderen Automation bekommen.",

@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "خارج نتائج البحث",
+  "Includi tutte le commesse": "ضم كل المشاريع",
+  "Giornalieri e gruppi diretti": "التقارير اليومية ومجموعات الإدخالات المباشرة",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "افتح التقرير اليومي أو المشروع وكمّل الأسعار.",
+  "senza prezzo": "من غير سعر",
   "Agisce sul contatto che ha fatto partire il flusso.": "بيشتغل على جهة الاتصال المسجلة في المسار من المشغّل.",
   "Usa il contatto che ha fatto partire il flusso": "استخدم جهة الاتصال من المشغّل",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "المسار مش عنده مشغّل: يقدر يستقبل تسجيلات من أتمتة تانية.",

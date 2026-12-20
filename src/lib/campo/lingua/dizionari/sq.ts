@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "Jashtë rezultateve",
+  "Includi tutte le commesse": "Përfshi të gjitha kantieret",
+  "Giornalieri e gruppi diretti": "Raporte ditore dhe grupe regjistrimesh të drejtpërdrejta",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "Hap raportin ditor ose kantierin dhe plotëso çmimet.",
+  "senza prezzo": "pa çmim",
   "Agisce sul contatto che ha fatto partire il flusso.": "Vepron mbi kontaktin e regjistruar në rrjedhë nga trigger-i.",
   "Usa il contatto che ha fatto partire il flusso": "Përdor kontaktin nga trigger-i",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "Rrjedha nuk ka trigger: mund të marrë regjistrime nga një automatizim tjetër.",

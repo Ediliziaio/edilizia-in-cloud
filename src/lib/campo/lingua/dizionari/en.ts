@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "Outside the search results",
+  "Includi tutte le commesse": "Include all jobs",
+  "Giornalieri e gruppi diretti": "Daily reports and direct entry groups",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "Open the daily report or job and fill in the prices.",
+  "senza prezzo": "without a price",
   "Agisce sul contatto che ha fatto partire il flusso.": "It acts on the contact enrolled in the flow by the trigger.",
   "Usa il contatto che ha fatto partire il flusso": "Use contact from the trigger",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "The flow has no trigger: it can receive enrolments from another automation.",

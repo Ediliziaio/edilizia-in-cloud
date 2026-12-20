@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "În afara rezultatelor",
+  "Includi tutte le commesse": "Include toate lucrările",
+  "Giornalieri e gruppi diretti": "Rapoarte zilnice și grupuri de înregistrări directe",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "Deschide raportul zilnic sau lucrarea și completează prețurile.",
+  "senza prezzo": "fără preț",
   "Agisce sul contatto che ha fatto partire il flusso.": "Acționează asupra contactului înscris în flux de către trigger.",
   "Usa il contatto che ha fatto partire il flusso": "Folosește contactul din trigger",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "Fluxul nu are trigger: poate primi înscrieri de la o altă automatizare.",

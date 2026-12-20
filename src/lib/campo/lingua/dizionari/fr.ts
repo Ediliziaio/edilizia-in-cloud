@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Fuori ricerca": "Hors des résultats",
+  "Includi tutte le commesse": "Inclure tous les chantiers",
+  "Giornalieri e gruppi diretti": "Rapports journaliers et groupes de saisies directes",
+  "Apri il giornaliero o la commessa e completa i prezzi.": "Ouvrez le rapport journalier ou le chantier et complétez les prix.",
+  "senza prezzo": "sans prix",
   "Agisce sul contatto che ha fatto partire il flusso.": "Agit sur le contact inscrit au flux par le déclencheur.",
   "Usa il contatto che ha fatto partire il flusso": "Utiliser le contact du déclencheur",
   "Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.": "Le flux n’a pas de déclencheur : il peut recevoir des inscriptions d’une autre automatisation.",
