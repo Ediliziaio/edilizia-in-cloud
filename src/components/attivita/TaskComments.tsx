@@ -13,7 +13,7 @@ import {
 import { filtroRicercaComando } from "@/lib/search/commandFilter";
 import { readDraft, writeDraft } from "@/lib/attivita/draft";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -60,6 +60,7 @@ export function TaskComments({
   const tr = t;
   const { user, role, isImpersonating } = useAuth();
   const queryClient = useQueryClient();
+  const editor = useRef<HTMLTextAreaElement>(null);
   const [reply, setReply] = useState<string | null>(null);
 
   const [title, setTitle] = useState<string | null>(null);
@@ -314,7 +315,7 @@ export function TaskComments({
         </p>
       )}
       {comments.length > 0 && (
-        <div className="space-y-2 max-h-[300px] overflow-y-auto">
+        <div className="divide-y max-h-[300px] overflow-y-auto">
           {[...comments]
             .sort(
               (a, b) =>
@@ -327,21 +328,22 @@ export function TaskComments({
                 className={
                   pins?.has(c.id)
                     ? "flex gap-2 group rounded-lg border-l-4 border-amber-400 bg-background p-2"
-                    : "flex gap-2.5 group rounded-xl border border-border/70 bg-background p-3"
+                    : "flex gap-3 group px-1 pt-2 pb-1"
                 }
               >
                 <Avatar className="size-8 shrink-0">
                   <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
                     {(
-                      c.profile?.first_name?.[0] ||
-                      c.user_id?.[0] ||
-                      "?"
+                      [
+                        c.profile?.first_name?.[0],
+                        c.profile?.last_name?.[0],
+                      ].join("") || "?"
                     ).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-2 [overflow-wrap:anywhere]">
-                    <span className="text-xs font-medium">
+                    <span className="text-[13px] font-semibold">
                       {c.profile
                         ? `${c.profile.first_name} ${c.profile.last_name}`
                         : t("Utente")}
@@ -366,7 +368,13 @@ export function TaskComments({
                   </p>
                   {!readOnly && (
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-primary [&>button]:min-h-9">
-                      <button type="button" onClick={() => setReply(c.id)}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReply(c.id);
+                          editor.current?.focus();
+                        }}
+                      >
                         {tr("Rispondi")}
                       </button>
                       {tools?.(c)}
@@ -464,105 +472,6 @@ export function TaskComments({
           </button>
         </div>
       )}
-      {!readOnly && (!!choices.size || office.data) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Popover onOpenChange={() => setSearch("")}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                disabled={addMutation.isPending}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-background px-3 text-xs font-medium text-muted-foreground hover:text-primary"
-              >
-                <AtSign size={14} />
-                {t("Notifica")}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              aria-label={t("Notifiche")}
-              className="w-72 max-w-[calc(100vw-24px)] rounded-xl p-2 text-sm"
-            >
-              {choices.size > 5 && (
-                <input
-                  type="search"
-                  className="mb-1 w-full rounded-lg border bg-background p-2"
-                  aria-label={t("Cerca per nome")}
-                  placeholder={t("Cerca per nome")}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              )}
-              <div className="max-h-56 overflow-y-auto overscroll-contain">
-                {officeOption && (
-                  <label className="flex min-h-11 items-center gap-2 border-b px-2 font-medium">
-                    <input
-                      type="checkbox"
-                      checked={!!selectedOffice}
-                      disabled={addMutation.isPending}
-                      onChange={(e) =>
-                        toggleOffice(
-                          e.target.checked ? officeOption.id : undefined,
-                        )
-                      }
-                    />
-                    <Users size={15} />
-                    {t("Area / Ufficio")} · {officeOption.nome}
-                  </label>
-                )}
-                {options.map(([id, label]) => (
-                  <label
-                    key={id}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-muted"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(id)}
-                      disabled={
-                        addMutation.isPending ||
-                        (id !== assignee &&
-                          others.length >= 10 &&
-                          !selected.includes(id))
-                      }
-                      onChange={(e) => togglePerson(id, e.target.checked)}
-                    />
-                    <span className="sr-only">{tr("Notifica @")}</span>
-                    <span className="break-words">{label}</span>
-                  </label>
-                ))}
-                {!officeOption && !options.length && (
-                  <p className="p-3 text-muted-foreground">
-                    {t("Nessun risultato")}
-                  </p>
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-          {selectedOffice && (
-            <button
-              type="button"
-              disabled={addMutation.isPending}
-              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
-              onClick={() => toggleOffice()}
-            >
-              <Users size={14} />
-              <span className="truncate">{office.data?.nome}</span>
-              <X size={14} />
-            </button>
-          )}
-          {selected.map((id) => (
-            <button
-              type="button"
-              disabled={addMutation.isPending}
-              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
-              key={id}
-              onClick={() => togglePerson(id, false)}
-            >
-              <span className="truncate">@{choices.get(id)}</span>
-              <X size={14} />
-            </button>
-          ))}
-        </div>
-      )}
       {mention && !readOnly && (
         <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
           {office.data &&
@@ -619,30 +528,139 @@ export function TaskComments({
         </div>
       )}
       {!readOnly && (
-        <div className="flex gap-2">
+        <div className="rounded-xl border border-input bg-background shadow-sm focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10">
           <Textarea
+            ref={editor}
+            aria-label={t("Scrivi un commento...")}
             disabled={addMutation.isPending}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={t("Scrivi un commento...")}
             rows={2}
-            className="text-sm min-h-[60px]"
+            className="task-message-input min-h-14 max-h-40 resize-none border-0 bg-transparent text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 [field-sizing:content]"
             maxLength={1000}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
+              if (
+                e.key === "Enter" &&
+                (e.metaKey || e.ctrlKey) &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                handleSubmit();
+              }
             }}
           />
-          <Button
-            size="sm"
-            variant="ghost"
-            className="size-10 self-end rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground"
-            type="button"
-            onClick={handleSubmit}
-            disabled={!content.trim() || addMutation.isPending}
-            aria-label={t("Invia commento")}
-          >
-            <Send className="h-4 w-4" />
-          </Button>
+          <div className="flex items-end gap-2 border-t border-border/60 px-1.5 py-1">
+            {(!!choices.size || office.data) && (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                <Popover onOpenChange={() => setSearch("")}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      disabled={addMutation.isPending}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-primary"
+                    >
+                      <AtSign size={14} />
+                      {t("Notifica")}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    aria-label={t("Notifiche")}
+                    className="w-72 max-w-[calc(100vw-24px)] rounded-xl p-2 text-sm"
+                  >
+                    {choices.size > 5 && (
+                      <input
+                        type="search"
+                        className="mb-1 w-full rounded-lg border bg-background p-2"
+                        aria-label={t("Cerca per nome")}
+                        placeholder={t("Cerca per nome")}
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                    )}
+                    <div className="max-h-56 overflow-y-auto overscroll-contain">
+                      {officeOption && (
+                        <label className="flex min-h-11 items-center gap-2 border-b px-2 font-medium">
+                          <input
+                            type="checkbox"
+                            checked={!!selectedOffice}
+                            disabled={addMutation.isPending}
+                            onChange={(e) =>
+                              toggleOffice(
+                                e.target.checked ? officeOption.id : undefined,
+                              )
+                            }
+                          />
+                          <Users size={15} />
+                          {t("Area / Ufficio")} · {officeOption.nome}
+                        </label>
+                      )}
+                      {options.map(([id, label]) => (
+                        <label
+                          key={id}
+                          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-muted"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(id)}
+                            disabled={
+                              addMutation.isPending ||
+                              (id !== assignee &&
+                                others.length >= 10 &&
+                                !selected.includes(id))
+                            }
+                            onChange={(e) => togglePerson(id, e.target.checked)}
+                          />
+                          <span className="sr-only">{tr("Notifica @")}</span>
+                          <span className="break-words">{label}</span>
+                        </label>
+                      ))}
+                      {!officeOption && !options.length && (
+                        <p className="p-3 text-muted-foreground">
+                          {t("Nessun risultato")}
+                        </p>
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {selectedOffice && (
+                  <button
+                    type="button"
+                    disabled={addMutation.isPending}
+                    className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
+                    onClick={() => toggleOffice()}
+                  >
+                    <Users size={14} />
+                    <span className="truncate">{office.data?.nome}</span>
+                    <X size={14} />
+                  </button>
+                )}
+                {selected.map((id) => (
+                  <button
+                    type="button"
+                    disabled={addMutation.isPending}
+                    className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
+                    key={id}
+                    onClick={() => togglePerson(id, false)}
+                  >
+                    <span className="truncate">@{choices.get(id)}</span>
+                    <X size={14} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button
+              size="sm"
+              className="ms-auto size-9 shrink-0 rounded-lg p-0 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+              type="button"
+              onClick={handleSubmit}
+              disabled={!content.trim() || addMutation.isPending}
+              aria-label={t("Invia commento")}
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       )}
     </div>

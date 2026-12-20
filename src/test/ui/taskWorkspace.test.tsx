@@ -372,3 +372,29 @@ it("separa sei sezioni e due strumenti, mantenendo la bozza quando si cambia vis
   expect(input).toHaveValue("Rilievo da completare");
   expect(state.action).not.toHaveBeenCalled();
 });
+it("Rispondi porta al campo di scrittura senza perdere il testo", async () => {
+  mount();
+  const editor = await screen.findByPlaceholderText("Scrivi un commento...");
+  fireEvent.change(editor, { target: { value: "Misure pronte" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Rispondi" }));
+  expect(editor).toHaveFocus();
+  expect(editor).toHaveValue("Misure pronte");
+  expect(screen.getByRole("button", { name: "Invia commento" })).toBeEnabled();
+  expect(state.action).not.toHaveBeenCalled();
+});
+it.each([
+  ["Segna conversazione come letta", "read"],
+  ["Segna come letto", "ack"],
+])(
+  "distingue la lettura della chat dal singolo messaggio con %s",
+  async (name, kind) => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name }));
+    await waitFor(() => expect(state.action).toHaveBeenCalledTimes(1));
+    expect(state.action.mock.calls[0][4]).toEqual({
+      kind,
+      recipient: "me",
+      ...(kind === "ack" ? { reference_id: "m1" } : {}),
+    });
+  },
+);

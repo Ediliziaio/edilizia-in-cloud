@@ -9,7 +9,7 @@ import type {Extra} from "@/components/attivita/TaskDocuments";
  *
  * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
-import { List, FolderKanban, Columns3 } from "lucide-react";
+import { List, FolderKanban, Columns3, Maximize2, Minimize2 } from "lucide-react";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -1298,9 +1298,24 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
           </DialogHeader>
           {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
             <div className="min-w-0 basis-full break-words sm:flex-1"><span className="block text-xs font-medium text-primary">{editingTask.order?.order_code}</span><b className="text-base">{editingTask.title}</b></div>
-            <span className="rounded-lg bg-muted px-2 py-1">{tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}</span>
-            <span>{editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")} · {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</span>
-            <button type="button" className="hidden rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-muted lg:block" onClick={()=>setExpanded(!dialogExpanded)}>{dialogExpanded?tr("Riduci"):tr("Espandi")}</button>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                <span aria-hidden className={cn("size-1.5 rounded-full", editingTask.completed_at ? "bg-emerald-500" : "bg-slate-400")} />
+                {tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+                <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
+                {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")}
+              </span>
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
+                {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
+              </span>
+            </div>
+            <button type="button" className="ms-2 hidden items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-muted lg:flex" onClick={()=>setExpanded(!dialogExpanded)}>
+              {dialogExpanded ? <Minimize2 size={14} aria-hidden/> : <Maximize2 size={14} aria-hidden/>}
+              {dialogExpanded?tr("Riduci"):tr("Espandi")}
+            </button>
             <div className="flex w-full gap-1 rounded-xl bg-muted p-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</button>)}</div>
           </div>}
           <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>

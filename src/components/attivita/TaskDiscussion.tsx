@@ -9,7 +9,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import TaskSite from "./TaskSite";
 import TaskExternal from "./TaskExternal";
-import { UserRound, CircleCheck, CircleDashed } from "lucide-react";
+import {
+  Bell,
+  BellRing,
+  Sparkles,
+  ChevronDown,
+  CheckCheck,
+  UserRound,
+  CircleCheck,
+  CircleDashed,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
@@ -241,21 +250,27 @@ export default function TaskDiscussion({
     );
   };
   return (
-    <section className="min-w-0 space-y-3 rounded-2xl border bg-muted/30 p-3 text-sm">
+    <section className="task-collaboration min-w-0 space-y-3 rounded-2xl border bg-background p-3 text-sm shadow-sm">
       <div hidden={composing} className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <strong className="mr-auto">
+          <strong className="me-auto text-base tracking-tight">
             {tr("Collaborazione ·").replace(/ ·$/, "")}
           </strong>
           {ready && (
             <button
               type="button"
-              className="min-h-10 text-primary"
+              className="flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted aria-pressed:text-primary"
+              aria-pressed={following}
+              title={following ? tr("Non seguire") : tr("Segui")}
+              aria-label={following ? tr("Non seguire") : tr("Segui")}
               onClick={() =>
                 send({ kind: following ? "unfollow" : "follow", recipient: me })
               }
             >
-              {following ? tr("Non seguire") : tr("Segui")}
+              {following ? <BellRing size={16} /> : <Bell size={16} />}{" "}
+              <span className="task-follow-label">
+                {following ? tr("Non seguire") : tr("Segui")}
+              </span>
             </button>
           )}
           {admin && ready && (
@@ -362,6 +377,9 @@ export default function TaskDiscussion({
         <TaskNavigation
           active={active}
           onChange={select}
+          onRead={
+            ready ? () => send({ kind: "read", recipient: me }) : undefined
+          }
           messages={messageCount}
           jobs={children.length}
           people={members.size}
@@ -554,52 +572,40 @@ export default function TaskDiscussion({
                   )
                 : undefined
             }
-            tools={(c) =>
-              ready ? (
+            tools={(c) => {
+              if (!ready) return null;
+              const receipts = rows.filter(
+                (a) => a.kind === "ack" && a.reference_id === c.id,
+              );
+              const seen = receipts.some((a) => a.actor === me);
+              return (
                 <>
                   {admin && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => open("delegate", c.content, c.id)}
-                      >
-                        {tr("Delega")}
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => open("delegate", c.content, c.id)}
+                    >
+                      {tr("Delega")}
+                    </button>
                   )}
                   <button
                     type="button"
-                    disabled={rows.some(
-                      (a) =>
-                        a.kind === "ack" &&
-                        a.reference_id === c.id &&
-                        a.actor === me,
-                    )}
+                    disabled={seen}
+                    title={tr(seen ? "Letto" : "Segna come letto")}
+                    aria-label={tr(seen ? "Letto" : "Segna come letto")}
+                    className="ms-auto inline-flex items-center gap-1 px-1 text-muted-foreground disabled:text-primary"
                     onClick={() =>
                       send({ kind: "ack", recipient: me, reference_id: c.id })
                     }
                   >
-                    {tr("✓ Letto ·")}{" "}
-                    {
-                      rows.filter(
-                        (a) => a.kind === "ack" && a.reference_id === c.id,
-                      ).length
-                    }
+                    <CheckCheck size={16} aria-hidden />
+                    {receipts.length > 0 && receipts.length}
                   </button>
                 </>
-              ) : null
-            }
+              );
+            }}
             pins={pins}
           />
-          {ready && (
-            <button
-              type="button"
-              className="min-h-10 text-xs text-primary"
-              onClick={() => send({ kind: "read", recipient: me })}
-            >
-              {tr("Segna conversazione come letta")}
-            </button>
-          )}
         </div>
         {active === "jobs" && (
           <div className="space-y-2">
@@ -837,9 +843,15 @@ export default function TaskDiscussion({
           />
         )}
         {active === "external" && <TaskExternal company={company} id={id} />}
-        <details>
-          <summary className="cursor-pointer py-2 font-semibold text-primary">
+        <details className="group/silvio rounded-xl bg-muted/50 open:pb-2">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-[13px] font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">
+            <Sparkles size={16} aria-hidden className="text-primary" />
             {tr("Silvio · Prepara una proposta")}
+            <ChevronDown
+              size={16}
+              aria-hidden
+              className="ms-auto text-muted-foreground group-open/silvio:rotate-180"
+            />
           </summary>
           <div className="flex flex-wrap gap-2">
             {[
@@ -887,7 +899,7 @@ export default function TaskDiscussion({
           )}
         </details>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] leading-4 text-muted-foreground">
         {tr(
           "Messaggi, incarichi, allegati e checklist si salvano separatamente dalle modifiche alla scheda.",
         )}

@@ -53,3 +53,9 @@ Sospendere le scritture e verificare i controlli attivi con il nuovo client. Lo 
 Le sei sezioni principali sono Messaggi, Incarichi, Allegati, Checklist, Persone e Cronologia. Cantiere ed Esterni restano direttamente accessibili nella riga sotto. I numeri indicano messaggi caricati, deleghe registrate e partecipanti espliciti. Oltre 99 si vede 99+. Il progresso delle deleghe è in Incarichi e appare solo se sono disponibili gli stati di tutti i figli.
 
 Verifica locale su dati sintetici a 390 e 1366 px. La griglia si adatta alla larghezza del pannello. Verificata la conservazione del testo del messaggio al cambio di sezione. Vitest ha superato 349 test in 39 file. TypeScript mirato su 52 file senza errori. ESLint sui sorgenti di questa revisione senza errori e con tre avvisi preesistenti su any. La modifica riguarda il client e si può annullare ripristinando il commit precedente senza intervenire sul database.
+
+## Pannello compatto e messaggi
+
+Il menu usa una riga di sei voci quando il pannello offre almeno 460 px interni e due righe nei pannelli stretti. In Messaggi, il comando con la busta segna la conversazione come letta. La doppia spunta sotto un commento conferma la presa visione di quel singolo messaggio. Rispondi porta il cursore nella bozza senza cancellare il testo. Notifica e Invio si trovano nella stessa area di scrittura.
+
+Prova locale con dati sintetici. Verificato il markup React in Chromium a 11 larghezze da 320 a 1440 px, senza scorrimento orizzontale del pannello o delle sei voci. Vitest ha superato 352 test in 39 file inclusi risposta, lettura e presa visione. Controllo TypeScript mirato su 52 file senza errori. ESLint sui file modificati ha riportato 20 avvisi su any e nessun errore. Nessuna modifica al database.
