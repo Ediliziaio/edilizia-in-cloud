@@ -11,7 +11,7 @@ type Lettore = {
   }>;
 };
 
-/** Lettura solo per le fatture miste divise per riga. Nessuna query per singola fattura. */
+/** Lettura per le fatture miste, anche con una sola destinazione. Nessuna query per singola fattura. */
 export async function costiPerDestinazione<T extends CostoRiga>(
   db: Lettore,
   costi: T[],
@@ -22,8 +22,7 @@ export async function costiPerDestinazione<T extends CostoRiga>(
       !c.purchase_order_id &&
       !c.order_external_team_id &&
       Array.isArray(c.ripartizione_categorie) &&
-      c.ripartizione_categorie.length > 0 &&
-      quoteDelCosto(c).some((q) => q.order_id === orderId && q.righe?.length),
+      c.ripartizione_categorie.length > 0,
   );
   if (!mirati.length) return costi;
   const ids = mirati.map((c) => c.id);
@@ -41,7 +40,9 @@ export async function costiPerDestinazione<T extends CostoRiga>(
     if (!richiesti.has(c.id)) return c;
     const parti = perCosto.get(c.id);
     // Documenti condivisi, storici incompleti o senza permesso: conservare il costo senza inventare la voce.
-    if (!Array.isArray(parti))
+    if (!perCosto.has(c.id) && !quoteDelCosto(c).some(q => q.order_id === orderId && q.righe?.length))
+      return c; // Riparto manuale senza fattura o documento storico, intero o per percentuale.
+    if (!Array.isArray(parti) || !parti.length)
       return {
         ...c,
         category: null,

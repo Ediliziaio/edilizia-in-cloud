@@ -102,7 +102,7 @@ export function LottiCommessa({
           </Suspense>
         )}
       {attivo && q.data?.some((r) => r.id === attivo.id) && (
-        <ConfrontoSubappalto
+        <ConfrontoSubappalto mostraMargine
           titolo={attivo.nome}
           modifica={modifica}
           contrattoId={attivo.id}

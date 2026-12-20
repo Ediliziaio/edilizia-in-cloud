@@ -28,6 +28,10 @@ describe("voci della fattura", () => {
     { numero_linea: 3, descrizione: "Anticipo", imponibile: -100 },
     { numero_linea: 4, descrizione: "Nota", imponibile: 0 },
   ]);
+  it("legge prezzo_totale con la stessa priorità della contabilità", () => {
+    expect(vociFattura([{ numero_linea: 20, imponibile: "", prezzo_totale: "200.00", totale: 244 }]))
+      .toEqual([{ numero: 20, descrizione: "Voce 1", imponibile: 200 }]);
+  });
   it("salta le voci a zero e tiene gli anticipi", () => expect(voci.map((v) => v.numero)).toEqual([1, 2, 3]));
   it("somma per commessa, anticipi compresi", () => {
     expect(quoteDaVoci(voci, { 1: "a", 2: "b", 3: "a" })).toEqual([{ order_id: "a", importo: 900, righe: [1, 3] }, { order_id: "b", importo: 200, righe: [2] }]);

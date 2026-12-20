@@ -162,7 +162,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
   if (rF !== rB) tutte.push({ key: "ricavi", label: "Ricavi", impatto: euro(rF - rB) });
   for (const v of voci) {
     const d = v.delta != null ? cent(v.delta) : sforiCerti.get(v.key) ?? 0;
-    if (d !== 0) tutte.push({ key: v.key, label: v.label, impatto: euro(-d) });
+    if (d !== 0) tutte.push({ key: v.key === "struttura" ? "struttura-diretta" : v.key, label: v.label, impatto: euro(-d) });
   }
   if (strutt.finale != null && sB != null && strutt.finale !== sB) tutte.push({ key: "struttura", label: "Quota struttura", impatto: euro(sB - strutt.finale) });
   tutte.sort((a, b) => Math.abs(b.impatto) - Math.abs(a.impatto));

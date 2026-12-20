@@ -1,3 +1,6 @@
+import { ConsumiCantiere, FasiConto, OreFasi } from "./DettagliOperativi";
+import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
+import { Flussi, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { QuadroCantiere } from "./QuadroCantiere";
 import { LottiCommessa } from "./LottiCommessa";
 import { confrontoSal, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
@@ -262,7 +265,7 @@ export function OrderEconomicsSummary({
   }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, manodoperaPerFase.isLoading, manodoperaPerFase.isError, actual.labor, conto.risorseDedicate.consuntivo, t]);
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
-  const impegniOda = useImpegniAcquisti(orderId, true);
+  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts);
   const quadroPagamenti = useQuadroPagamenti(orderId);
   const subappaltiDaMaturare = useMemo(() => residuoSubappaltiNetto(quadroPagamenti.data?.uscite ?? []), [quadroPagamenti.data]);
   const ricaviPrevisione = useMemo(() => ({
@@ -284,8 +287,7 @@ export function OrderEconomicsSummary({
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
 
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
-  const ordini = useImpegniAcquisti(orderId, !!permessi.canViewCosts && !!permessi.canViewMargins);
-  const impegno = permessi.canViewCosts && ordini.isSuccess ? ordini.data.impegno : null;
+  const impegno = permessi.canViewCosts && impegniOda.isSuccess ? impegniOda.data.impegno : null;
   const confronto = quality.canShowMargin ? confrontoSal(salConfermato, actual.costs, impegno) : null;
   const [documento, setDocumento] = useState<{ html: string; nome: string } | null>(null);
   const [preparando, setPreparando] = useState(false);
@@ -439,8 +441,14 @@ export function OrderEconomicsSummary({
   // ("€ Riepilogo" / "Avanzamento incassi"). Fallback al netto per retro-compatibilità.
   const cashColl = cashCollected ?? collectedAmount;
   const cashTot = cashTotal ?? totalAmount;
-  const dueAmount = Math.max(0, cashTot - cashColl);
-  const collectedPct = cashTot > 0 ? Math.min(100, (cashColl / cashTot) * 100) : 0;
+  const quadro = quadroPagamenti.data;
+  const indicatori: IndicatoriCommessa = {
+    avanzamento: avanzamentoPct,
+    budgetIncompleto,
+    consegneAperte: !!daFatturare && (daFatturare.importo > 0 || daFatturare.importoFuori > 0 || daFatturare.righeSenzaValore > 0),
+    cassa: !cassaIncerta && permessi.canViewOrderAmounts && permessi.canViewOrderPayables && quadro ? totaliQuadro(quadro) : null,
+    fatturato: quadro?.crediti_misura?.fatturato,
+  };
 
   // Finché una qualsiasi fonte di costo è in caricamento (articoli dal genitore,
   // o dipendenti/squadre/provvigioni/errori), i costi sarebbero parziali → il
@@ -587,11 +595,18 @@ export function OrderEconomicsSummary({
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
           {maturato.isError && <p role="alert">{t("Ripartizione SAL non disponibile. La differenza resta tra i costi da classificare.")}</p>}
-          <AffidabilitaConto orderId={orderId} className="mb-3" />
+          <AffidabilitaConto soloAvvisi orderId={orderId} className="mb-3" />
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          <PrevisioneFineLavori indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            approfondimenti={previsto.fonti && permessi.canViewCosts ? {
+              manodopera: permessi.canViewEmployees && <OreFasi fonti={previsto.fonti}/>,
+              materiali: permessi.canViewWarehouse && <ConsumiCantiere orderId={orderId} fonti={previsto.fonti}/>,
+            } : undefined}
+            perFase={previsto.fonti && permessi.canViewCosts && permessi.canViewOrderAmounts && permessi.canViewEmployees &&
+              permessi.canViewWarehouse && permessi.canViewSubappaltatoriAmministrazione && quality.canShowMargin
+              ? totale => <FasiConto orderId={orderId} fonti={previsto.fonti} totale={totale}/> : undefined}
             righeSubappalti={permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin &&
               permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables
               ? (voce, colonne, celle) => <LottiCommessa orderId={orderId} voce={voce} colonne={colonne} celle={celle}
@@ -612,27 +627,9 @@ export function OrderEconomicsSummary({
                   </p>
                 )}
 
-                {cassaIncerta ? <p className="text-sm text-amber-700">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> : <div>
-                  <p className="mb-1 text-xs font-medium">{t("Incassi secondo il piano rate")}</p>
-                  {/* gap + flex-wrap: a 375px "Incassato …" e "Da incassare …" si
-                      attaccavano (justify-between senza spazio) → ora minimo gap e
-                      vanno a capo se non entrano. */}
-                  <div className="mb-1 flex items-center justify-between flex-wrap gap-x-3 gap-y-0.5 text-xs">
-                    <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                      {t("Incassato {importo}", { importo: formatCurrency(cashColl) })}
-                    </span>
-                    <span className="text-muted-foreground whitespace-nowrap">
-                      {t("Residuo contratto {importo}", { importo: formatCurrency(dueAmount) })}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-all"
-                      style={{ width: `${collectedPct}%` }}
-                    />
-                  </div>
-                </div>}
-
+                {cassaIncerta ? <p className="text-sm text-amber-700">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> :
+                  indicatori.cassa ? <Flussi dati={indicatori}/> : permessi.canViewOrderAmounts &&
+                    <p className="text-xs">Incassato {formatCurrency(cashColl)} · residuo contratto {formatCurrency(Math.max(0,cashTot-cashColl))}</p>}
               </>,
               costi: <>
                 <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px] md:items-center xl:grid-cols-[minmax(0,1fr)_300px] max-sm:gap-2">

@@ -1,3 +1,4 @@
+import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
 import { quotaAllocata } from "@/lib/orders/quoteCostoCommessa";
 import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import {
@@ -27,6 +28,7 @@ export interface CostoDellaVoce {
   documento_data: string | null;
   ripartizione_categorie: unknown;
   conto_generale_id?: string | null;
+  supplier_id?: string | null;
   suppliers: { name: string | null; tipo: string | null } | null;
 }
 
@@ -118,4 +120,15 @@ export function filtroDelDettaglio(id: string): FiltroCostiVoce | null {
   return CONTO_DEL_DETTAGLIO[id]
     ? { per: "conto", voce: CONTO_DEL_DETTAGLIO[id] }
     : null;
+}
+
+// Nel dettaglio di una voce si mostrano solo le parti che l'hanno generata.
+// La base di riparto è sempre la quota del cantiere, mai l'importo già filtrato.
+export function contiDelDettaglio(c: CostoDellaVoce, filtro: FiltroCostiVoce, orderId: string, mappa?: MappaContoVoce | null) {
+  const importo = quotaDellaCommessa(c, orderId);
+  if (c.purchase_order_id || c.order_external_team_id || (filtro.per !== "voce" && filtro.per !== "conto"))
+    return partiPerCategoria(c, importo);
+  return partiPerVoce(c, { mappa, tipoFornitore: c.suppliers?.tipo, importo })
+    .filter(p => p.voce === filtro.voce)
+    .map(p => ({ categoria: p.conto, importo: p.importo }));
 }

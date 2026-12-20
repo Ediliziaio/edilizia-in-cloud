@@ -108,6 +108,7 @@ try {
     );
     sql(readFileSync("supabase/migrations/20291224113000_sal_squadra_multi_sal.sql", "utf8"));
     sql(readFileSync("supabase/migrations/20291224114000_ce_consuntivo_quote_attive.sql", "utf8"));
+    sql(readFileSync("supabase/migrations/20291224115000_ce_conti_righe_miste.sql", "utf8"));
     let source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
     if (demo)
       source = source
@@ -122,10 +123,13 @@ try {
       source.slice(0, -10) +
         (demo
           ? readFileSync("scripts/ce-subappalti/demo-locale.sql", "utf8") +
-            readFileSync("scripts/ce-subappalti/allineamento.sql", "utf8")
+            readFileSync("scripts/ce-subappalti/venduto-demo.sql", "utf8") +
+            readFileSync("scripts/ce-subappalti/allineamento.sql", "utf8") +
+            readFileSync("scripts/ce-subappalti/storico-demo.sql", "utf8")
           : "") +
         "commit;",
     );
+    if (demo) sql(readFileSync("scripts/ce-subappalti/fattura-mista.sql", "utf8"));
     sql(
       "update auth.users set instance_id='00000000-0000-0000-0000-000000000000',aud='authenticated',role='authenticated',encrypted_password=extensions.crypt('" +
         password +
@@ -196,7 +200,14 @@ try {
     console.log("GoTrue e PostgREST · 6 contratti");
     if (demo) {
       const { avvia } = await import("./locale.mjs");
-      await avvia(contratti[0].order_id, JSON.parse(auth.body), name);
+      // Ogni browser della demo riceve la propria sessione sintetica.
+      await avvia(contratti[0].order_id, () => {
+        const login = http(9999, "/token?grant_type=password", "POST",
+          JSON.stringify({ email: "ce22-admin@example.invalid", password }),
+          { "Content-Type": "application/json" });
+        assert.equal(login.status,200);
+        return JSON.parse(login.body);
+      }, name);
     } else {
       const result = await build({
         stdin: {
@@ -414,6 +425,6 @@ try {
     docker(["exec", name, "dropdb", "-U", "supabase_admin", "--force", db]);
   }
 } catch (e) {
-  console.error(e.stderr?.toString().slice(0, 300) || e.message.slice(0, 220));
+  console.error(e.stderr?.toString().split("\n").filter(l=>!l.startsWith("NOTICE:")).join("\n").slice(-900) || e.message.slice(0, 220));
   process.exitCode = 1;
 }

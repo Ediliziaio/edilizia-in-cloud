@@ -20,3 +20,44 @@ Il primo difetto portava il costo a 100.000 € quando più SAL si riferivano al
 Il secondo difetto lasciava 150 € di costo annullato nella vista e nella lettura per commessa. Le due letture e il controllo del margine ora escludono gli annullamenti. Per il riparto si usano gli importi espliciti in centesimi o, sullo storico, le percentuali con distribuzione dei resti. La quota di SAL ancora scoperta viene attribuita ai subappalti solo quando il dato autorizzato coincide con la differenza da spiegare.
 
 Il ciclo SQL controlla il consuntivo prima e dopo ciascuna fattura e dopo ogni pagamento, oltre al residuo di scadenziario. Il file `allineamento.sql` esegue ulteriori prove sotto savepoint e le annulla prima del commit del clone. Sono inclusi copertura parziale per ciascuna squadra, costi indipendenti, annullamenti, riparti, storni e lettura da altra azienda. Per ripristinare il laboratorio eliminare la sessione sintetica con la normale chiusura del processo e rigenerare il clone dalla base isolata. Nessuna applicazione a database remoti.
+
+## Conto economico e fatture miste · verifica CE31
+
+Lavoro locale sul ramo codex/ce-subappalti-2012. Le prove usano la commessa sintetica “Ristrutturazione completa · CE22” in Demo Azienda 2 S.r.l. La produzione, main e le aziende reali sono rimasti fuori dalla prova.
+
+### Come leggere il conto
+
+In Economia → Margini e costi, la tabella di previsione espone budget, maturato, residuo da eseguire, previsione e scostamento. Le righe si espandono nello stesso prospetto. La riga Subappalti e ditte apre le sei lavorazioni nelle stesse colonne. Il dettaglio si apre in finestra. Per il confronto con lo storico usare Contratto → Margine e storico aziendale. Il riparto dei ricavi usa esclusivamente gli affidamenti espliciti. Quantità eccedenti o ambigue sospendono il calcolo. Le quote sono informative e confluiscono una sola volta nel totale.
+
+| Affidamento | Ricavo attribuito | Budget | Costo | Δ costo | Margine prima degli altri costi |
+|---|---:|---:|---:|---:|---:|
+| Demolizioni | 7.000 | 4.000 | 4.200 | +200 | 2.800 |
+| Elettrico | 13.500 | 8.300 | 8.200 | −100 | 5.300 |
+| Idraulico | 16.000 | 9.000 | 9.500 | +500 | 6.500 |
+| Cartongesso | 5.500 | 3.200 | 3.100 | −100 | 2.400 |
+| Finiture | 12.000 | 6.800 | 7.000 | +200 | 5.000 |
+| Posa | 31.000 | 16.500 | 18.000 | +1.500 | 13.000 |
+| **Totale in euro** | **85.000** | **47.800** | **50.000** | **+2.200** | **35.000** |
+
+Le offerte iniziali sommano 48.850 €. Lavori completati, SAL cliente confermato, 104,6% di budget assorbito, margine diretto del 41,18%. Nella prova non ci sono altri costi diretti. Le 12 fatture passive riepilogano lo stesso valore delle sei squadre. I 24 pagamenti abbassano il saldo di cassa a −50.000 € con zero incassi. Margine e liquidità seguono eventi diversi.
+
+Le voci Ricavi e Costi diretti danno accesso a flussi e fasi. I documenti sono raggruppabili per fornitore, fase o mese. Le somme dei documenti possono differire dai costi maturati in presenza di SAL non fatturati. Il fatturato percentuale richiede dati collegati. Gli indicatori e la finestra degli scenari rispettano i permessi di lettura. I controlli positivi restano compatti.
+
+La posa ha tre confronti sintetici della stessa azienda a 15, 16 e 17 €/m². La mediana di 16 €/m² è un riferimento per valutare il contratto da 18 €/m². Nessun aggiornamento automatico di tariffe o contratti. La stima temporanea di 100 unità a 5 € porta il margine centrale a 34.500 €. Con una variazione del 5% sul residuo libero si ottengono 34.525 € e 34.475 €. Il prospetto di partenza rimane invariato.
+
+### Conti e quadratura
+
+La vecchia ripartizione riportava le descrizioni del piano perdendo la distinzione tra omonimi. Nel dettaglio di una singola voce si applicavano di nuovo le proporzioni dell'intera fattura. La lettura ora mantiene codici e identificativi della stessa azienda. La classificazione usa la mappa aziendale e le categorie di serie. Un conto misto sconosciuto resta da classificare. I trasporti hanno un loro conto, incluso per impostazione iniziale negli oneri di cantiere. La scelta aziendale può cambiare questa voce. I noli rientrano in Noleggi e mezzi. Il dettaglio filtra le parti una volta sola e conserva i centesimi. La selezione delle righe riconosce anche prezzo_totale.
+
+La prova scripts/ce-subappalti/fattura-mista.sql usa tre conti sintetici omonimi e verifica le funzioni di contabilizzazione e di destinazione con il ruolo autenticato. Su 1.220 € totali, 700 € di materiali, 200 € di noleggio e 100 € di trasporto formano 1.000 € di costo. L'IVA di prova è 220 €. Il primo passaggio porta il consuntivo a 51.000 €. Nel secondo, 900 € restano alla ristrutturazione e 100 € vanno alla seconda commessa. Dopo due salvataggi il costo mantiene lo stesso identificativo e i due consuntivi sono 50.900 € e 100 €. Il margine della ristrutturazione è 34.100 €. Una seconda fattura di prova include uno sconto di testata di 50 €. Il conto principale viene impostato con il comando fattura_conto_generale_salva e il controllo della versione. La funzione di lettura assegna la rettifica del documento intero allo stesso conto della scrittura contabile. Le tre quote sono 650 €, 200 € e 100 €, per 950 € complessivi. Si è verificato anche lo storno con importi negativi in PGlite. La transazione termina con rollback. La demo ritorna a 50.000 €. La verifica successiva ha trovato zero fatture CE31, zero conti CE31 e l'impostazione di contabilità generale ripristinata.
+
+### Verifiche e limiti
+
+- 328 test Vitest passati in 36 file mirati. TypeScript sui sorgenti modificati e sui file di supporto, ESLint mirato e build locale completati. Nessuna certificazione dell'intera suite ERP.
+- PostgreSQL del clone CE22 e prova isolata node scripts/ce-subappalti/quote.mjs per destinazione, fonte ambigua e altra azienda. La migrazione 20291224115000_ce_conti_righe_miste.sql sostituisce una funzione di lettura con i permessi dell'invocante. Nessun aggiornamento massivo.
+- Chromium e Firefox, 1440 e 390 pixel, sei dettagli, 12 documenti, raggruppamenti, fasi, storico, scenari, contenuto Excel e anteprima di stampa. Firefox nativo su macOS ha superato il tempo di avvio. Il collaudo riuscito usa node scripts/ce-subappalti/firefox-locale.mjs in Docker senza rete. Nessun errore JavaScript, REST o autenticazione nel percorso verificato. Restano i due 404 delle Edge Functions escluse dal laboratorio.
+- PDF generato da Chromium sull'HTML dell'anteprima, controllati i totali e il riparto delle fasi. File locali nella cartella work/local-build-dist/ce24. La fattura mista è provata su database e funzioni di interfaccia. Non è stato eseguito un ciclo completo di ricezione SDI.
+- La demo principale ha solo subappalti. Ore e consumi di magazzino non hanno movimenti reali in questo esempio. I pesi misti e manuali nel riparto della struttura sono simulazioni temporanee. Manca una quota storica di struttura, quindi il margine dopo struttura resta indisponibile. Il confronto storico è un suggerimento. Non è stata addestrata alcuna IA.
+- I documenti coperti da ordine di acquisto o squadra restano nel rispettivo flusso. Il collaudo della fattura mista riguarda un acquisto diretto. Restano da verificare separatamente fatture miste con copertura parziale da ordine, sconti di testata su righe ripartite fra più cantieri e IVA parzialmente indetraibile. Sulle quote selettive resta il criterio proporzionale alla quota assegnata. La correzione di lettura riguarda il prospetto di commessa. Le categorie storiche archiviate restano intatte.
+
+Per ripristinare il solo comportamento precedente della lettura nel laboratorio si può ricreare il clone omettendo la migrazione CE31 e la relativa prova, mantenendo la funzione di 20291224111000_quote_commessa_righe.sql. Per tornare alla UI precedente usare il commit locale precedente e rigenerare la build nello stesso ambiente isolato. Nessuna pubblicazione.

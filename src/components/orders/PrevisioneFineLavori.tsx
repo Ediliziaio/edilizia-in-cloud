@@ -1,3 +1,4 @@
+import { Indicatori, StrumentiPrevisione, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 /**
@@ -77,6 +78,9 @@ export interface PrevisioneFineLavoriProps {
   subappaltiDaMaturare: number;
   righeSubappalti?: (voce: ColonnePrevisione | null, colonne: number, celle: (v: ColonnePrevisione) => ReactNode) => ReactNode;
   dettagliTotali?: Partial<Record<Totale, ReactNode>>;
+  perFase?: (totale: number) => ReactNode;
+  approfondimenti?: Partial<Record<string, ReactNode>>;
+  indicatori?: IndicatoriCommessa;
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
@@ -136,11 +140,15 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const colonne = useIsMobile() ? 3 : 6;
   const espandi = (key: string, label: string) => (
     <button type="button" className="flex w-full min-w-0 flex-1 items-center gap-1.5 text-left hover:text-primary"
-      aria-expanded={!!aperte[key]} onClick={() => setAperte(s => ({ ...s, [key]: !s[key] }))}>
+      id={"ce-riga-" + key} aria-expanded={!!aperte[key]} onClick={() => setAperte(s => ({ ...s, [key]: !s[key] }))}>
       <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", aperte[key] && "rotate-90")} aria-hidden="true" />
       {label}
     </button>
   );
+  const apriRiga = (key: string) => {
+    setAperte(s => ({ ...s, [key]: true }));
+    requestAnimationFrame(() => document.getElementById("ce-riga-" + key)?.scrollIntoView({ block: "center" }));
+  };
   const impatto = Math.round(ritardo * (props.quotaMensile ?? 0) * 100) / 100;
   const { previsione, approssimate } = useMemo(() => {
     const { voci, approssimate } = vociDaConto(props.righe, {
@@ -240,6 +248,9 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 : d.label,
               "oggi", formatCurrency(d.value));
           })}
+          {props.approfondimenti?.[v.key] && <tr><td className="bg-muted/20 py-2 pl-7 pr-3" colSpan={colonne}>
+            {props.approfondimenti[v.key]}
+          </td></tr>}
           {v.coperto !== 0 && sotto(`${v.key}-coperto`, t("Coperto da ordini e contratti"), "finire", eur(v.coperto),
             t("Ordini ai fornitori ancora aperti e contratti di subappalto non ancora maturati."))}
           {sotto(`${v.key}-libero`,
@@ -285,7 +296,13 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               <ul className="mt-1 space-y-0.5 text-xs">
                 {p.cause.map((c) => (
                   <li key={c.key} className="flex items-baseline justify-between gap-3">
-                    <span className="truncate">{t(c.label)}{p.voci.find((v) => v.key === c.key)?.fuoriBudget ? ` · ${t("senza budget")}` : ""}</span>
+                    <button type="button" className="truncate text-primary hover:underline" onClick={()=>{
+                      if(c.key === "ricavi" || c.key === "struttura") {
+                        const tipo = c.key === "ricavi" ? "ricavi" : "struttura";
+                        if(props.dettagliTotali?.[tipo]) apriRiga("totale-" + tipo);
+                        else setSpiegato(tipo);
+                      } else apriRiga(c.key === "struttura-diretta" ? "struttura" : c.key);
+                    }}>{t(c.label)}{p.voci.find((v) => v.key === c.key)?.fuoriBudget ? ` · ${t("senza budget")}` : ""}</button>
                     <span className="shrink-0 tabular-nums"><Delta v={c.impatto} /></span>
                   </li>
                 ))}
@@ -316,6 +333,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     {contenuto && aperte[key] && (
       <tr className="bg-muted/20">
         <td colSpan={colonne} className="space-y-2 py-2 pl-7 pr-3">
+          {spiega === "costi" && c.consuntivo != null && props.perFase?.(c.consuntivo)}
           {contenuto}
           <button type="button" className="text-xs text-primary hover:underline" onClick={() => setSpiegato(spiega)}>
             {t("Come si calcola")}
@@ -341,6 +359,14 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ce-fine-lavori" className="text-base font-semibold">{t("Previsione a fine lavori")}</h3>
+        {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} mensile={props.quotaMensile ?? null} note={[
+          "Celle vuote = dati non disponibili",
+          ...(ritardo ? ["Simulazione con ritardo di " + ritardo + " mesi"] : []),
+          ...(props.maturatoStimato ? ["Ricavo ad oggi stimato da avanzamento"] : []),
+          ...(props.indicatori.budgetIncompleto ? ["Budget incompleto"] : []),
+          ...(props.indicatori.consegneAperte ? ["Verificare consegne e fatture"] : []),
+          ...(p.vociDaStimare.map(v => "Stima mancante · " + v)),
+        ]}/>}
         <div role="group" aria-label={t("Vista")} className="inline-flex rounded-md border p-0.5 text-xs">
           {(["oggi", "fine"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}
@@ -351,6 +377,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         </div>
       </div>
 
+      {props.indicatori && <Indicatori dati={props.indicatori} p={p} apri={apriRiga} />}
       {props.mostraMargini && (
         <div className="mt-2">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-muted/40 px-2.5 py-2">

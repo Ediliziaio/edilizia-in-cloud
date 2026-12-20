@@ -157,3 +157,46 @@ export function perDitta(voci: ReadonlyArray<VoceChiFaCosa>, affidamenti: Readon
   }
   return out;
 }
+
+/** Margine previsionale. Una voce venduta si distribuisce una sola volta tra
+ * affidamenti a contratto. Nessuna associazione per nome o per importo. */
+export function margineAffidato(
+  id: string, contratto: number, voci: readonly VoceChiFaCosa[],
+  affidamenti: readonly AffidamentoChiFaCosa[],
+) {
+  const confermati = affidamenti.filter(a => a.stato === "a_contratto");
+  const propri = confermati.filter(a => a.contratto_id === id);
+  if (!propri.length) return { motivo: "Manca il collegamento tra contratto e voci vendute." };
+  if (!Number.isFinite(contratto) || new Set(confermati.map(a=>a.id)).size !== confermati.length)
+    return { motivo: "Verifica importo e affidamenti duplicati." };
+  let ricavo = 0, materiali = 0;
+  const perId = new Map(voci.map(v=>[v.id,v]));
+  for (const voceId of new Set(propri.map(a=>a.voce_id))) {
+    const v = perId.get(voceId);
+    if (!v || v.importo == null || !Number.isFinite(v.importo) || !(v.quantita > 0))
+      return { motivo: "Venduto o quantità non disponibili per una voce affidata." };
+    const quote = confermati.filter(a=>a.voce_id === voceId).sort((a,b)=>a.id.localeCompare(b.id));
+    if (quote.some(a=> !a.contratto_id || !Number.isFinite(a.quantita) || a.quantita <= 0))
+      return { motivo: "Quantità o contratto mancanti." };
+    const stato = statoVoce(v,quote);
+    if (stato.attivitaDistinte || stato.oltre > 0)
+      return { motivo: "Verifica la ripartizione tra attività o quantità eccedenti." };
+    if (quote.some(a=>a.contratto_id === id && a.comprende === "posa") && !(v.costo_materiali > 0))
+      return { motivo: "Verifica il costo dei materiali a carico dell’impresa." };
+    // Differenze tra cumulati in centesimi per conservare i resti.
+    let q = 0, posa = 0;
+    const valore = (x: number) => Math.round(v.importo! * x / v.quantita * 100);
+    for (const a of quote) {
+      const m = a.comprende === "posa" ? a.quantita : 0;
+      if (a.contratto_id === id) {
+        ricavo += valore(q+a.quantita) - valore(q);
+        materiali += Math.round((posa+m)*v.costo_materiali*100) - Math.round(posa*v.costo_materiali*100);
+      }
+      q += a.quantita;
+      posa += m;
+    }
+  }
+  const margine = ricavo - Math.round(contratto*100) - materiali;
+  return { ricavo: ricavo/100, materiali: materiali/100, margine: margine/100,
+    percentuale: ricavo > 0 ? Math.round(margine/ricavo*10000)/100 : null };
+}

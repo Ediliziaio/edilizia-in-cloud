@@ -1,19 +1,29 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 const { mkdirSync } = await import("node:fs");
 mkdirSync("work/local-build-dist/ce24", { recursive: true });
-const b = await chromium.launch();
+const b = process.env.CE_FIREFOX_WS
+  ? await firefox.connect(process.env.CE_FIREFOX_WS, {timeout: 30000})
+  : await (process.env.CE_FIREFOX ? firefox : chromium).launch({ timeout: 30000 });
 try {
   const p = await b.newPage({
     viewport: { width: 1440, height: 1000 },
     serviceWorkers: "block",
   });
   p.setDefaultTimeout(12000);
-  await p.route("**/*", (r) =>
-    new URL(r.request().url()).origin === "http://127.0.0.1:49198"
-      ? r.continue()
-      : r.abort(),
-  );
+  const origine = "http://127.0.0.1:49198";
+  await p.route("**/*", async r => {
+    const req = r.request();
+    if (new URL(req.url()).origin !== origine) return r.abort();
+    if (!process.env.CE_FIREFOX_WS) return r.continue();
+    // Firefox è senza rete. Solo il processo del test può raggiungere la demo locale.
+    const headers = await req.allHeaders();
+    for (const k of ["host","content-length","connection","accept-encoding"]) delete headers[k];
+    const res = await fetch(req.url(), {method:req.method(),headers,body:req.postDataBuffer(),redirect:"manual"});
+    const out = Object.fromEntries(res.headers);
+    for (const k of ["connection","keep-alive","transfer-encoding","content-length"]) delete out[k];
+    await r.fulfill({status:res.status, headers:out,body:Buffer.from(await res.arrayBuffer())});
+  });
   const errors = new Set();
   p.on("response", (r) => {
     if (r.status() >= 400)
@@ -23,8 +33,11 @@ try {
     if (r.status() >= 400 && new URL(r.url()).pathname.includes("/rest/"))
       console.log("REST", new URL(r.url()).pathname, (await r.text()).slice(0,220));
   });
-  p.on("pageerror", (e) => console.log(e.message.slice(0, 120)));
-  await p.goto("http://127.0.0.1:49198/", {
+  const eccezioni = [];
+  p.on("pageerror", (e) => eccezioni.push(e.message.slice(0, 120)));
+  const inizio = new URL((await fetch(origine, {redirect:"manual"})).headers.get("location") || "/", origine);
+  assert.equal(inizio.origin, origine);
+  await p.goto(inizio.href, {
     waitUntil: "domcontentloaded",
     timeout: 18000,
   });
@@ -57,6 +70,61 @@ try {
   const totali = async () => Promise.all(["Costi diretti","Margine diretto"].map(name =>
     voce(name).locator("xpath=ancestor::tr[1]").innerText()));
   const prima = await totali();
+  await p.getByRole("button",{name:"Scarica conto economico",exact:true}).click();
+  const iframe = p.frameLocator('iframe[title="Conto economico della commessa"]');
+  const doc = iframe.locator("body");
+  await doc.getByText(/50\.000/).first().waitFor({timeout:30000});
+  const stampa = await doc.innerText();
+  for(const n of ["85.000","50.000","35.000","31.000","Quota di struttura non disponibile"]) assert.ok(stampa.includes(n),n+" assente "+stampa.slice(0,700));
+  if (b.browserType().name()==="chromium") {
+    const anteprima = await b.newPage({serviceWorkers:"block"});
+    await anteprima.route("**/*",r=>r.abort());
+    await anteprima.setContent(await doc.evaluate(el=>el.ownerDocument.documentElement.outerHTML));
+    const pdf = await anteprima.pdf({format:"A4",printBackground:true,path:"work/local-build-dist/ce24/conto-demo.pdf"});
+    assert.equal(pdf.subarray(0,4).toString(),"%PDF");
+    await anteprima.close();
+  }
+  await p.keyboard.press("Escape");
+  await p.locator('iframe[title="Conto economico della commessa"]').waitFor({state:"detached"});
+  await voce("Scenari").click();
+  const scenari = p.getByRole("dialog",{name:"Scenari a fine lavori"});
+  await scenari.getByLabel("Stima da sostituire").selectOption("materiali");
+  await scenari.getByLabel("Quantità residua").fill("100");
+  await scenari.getByLabel(/Costo unitario/).fill("5,00");
+  assert.ok((await scenari.innerText()).includes("34.500,00"));
+  assert.ok((await scenari.innerText()).includes("34.475,00"));
+  await p.screenshot({animations:"disabled",path:"work/local-build-dist/ce24/ce24-scenari.png"});
+  await p.keyboard.press("Escape");
+  await scenari.waitFor({state:"detached"});
+  assert.deepEqual(await totali(), prima);
+  const scaricato = p.waitForEvent("download",{timeout:30000});
+  await voce("Excel").click();
+  const download = await scaricato;
+  assert.equal(download.suggestedFilename(),"previsione-fine-lavori.xlsx");
+  const {default: excel} = await import("exceljs");
+  const libro = new excel.Workbook();
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  await libro.xlsx.load(Buffer.concat(chunks));
+  const foglio = libro.worksheets[0];
+  const righeExcel = foglio.getSheetValues().filter(Boolean);
+  for(const [label, valore] of [["Ricavi",85000],["Costi diretti",50000],["Margine diretto",35000]]) {
+    assert.equal(righeExcel.find(r=>r[1]===label)?.[5],valore);
+  }
+  await voce("Ricavi").click();
+  const flussi = await voce("Ricavi").locator("xpath=ancestor::tr[1]/following-sibling::tr[1]").innerText();
+  assert.match(flussi,/Da incassare 85.000,00.*da pagare 0,00.*saldo -50.000,00/);
+  await voce("Ricavi").click();
+  await voce("Costi diretti").click();
+  await voce("Costi per fase").click();
+  await conto.getByRole("columnheader",{name:"Totale fase"}).waitFor({timeout:30000});
+  const fasi = await conto.getByRole("columnheader",{name:"Totale fase"}).locator("xpath=ancestor::table[1]").locator("tbody tr").evaluateAll(rows=>rows.map(r=>Number(r.cells[6].innerText.replace(/[^0-9,-]/g,"").replace(",","."))));
+  assert.equal(fasi.reduce((s,n)=>s+Math.round(n*100),0),5000000);
+  await voce("Costi diretti").click();
+  await voce("Materiali e articoli").click();
+  await conto.getByText(/Articoli collegati · scarichi/).waitFor({timeout:30000});
+  await voce("Materiali e articoli").click();
+  assert.deepEqual(await totali(),prima);
   await toggle.click();
   await rows.nth(5).waitFor({timeout:60000});
   assert.equal(await rows.count(),6);
@@ -84,6 +152,16 @@ try {
   assert.equal((await dialog.innerText()).match(/50\.000,00/g)?.length, 2);
   assert.equal(await dialog.getByRole("button", {name: /CE22-/}).count(), 12);
   await p.screenshot({animations:"disabled",path:"work/local-build-dist/ce24/ce25-documenti.png"});
+  for(const vista of ["Fornitore","Fase","Mese documento"]) {
+    await dialog.getByRole("button",{name:vista,exact:true}).click();
+    const gruppi = dialog.getByRole("table",{name:"Ripartizione documenti"}).locator("tbody tr");
+    await gruppi.first().waitFor();
+    const somme = await gruppi.evaluateAll(rows=>rows.map(r=>[Number(r.cells[1].innerText),
+      Number(r.cells[2].innerText.replace(/[^0-9,-]/g,"").replace(",","."))]));
+    assert.equal(somme.reduce((s,[n])=>s+n,0),12);
+    assert.equal(somme.reduce((s,[,v])=>s+Math.round(v*100),0),5000000);
+  }
+  await dialog.getByRole("button",{name:"Documenti",exact:true}).click();
   await p.keyboard.press("Escape");
   await dialog.waitFor({state:"detached"});
   await voce("Offerte e pagamenti").click();
@@ -144,6 +222,18 @@ try {
       await popup.getByRole("table", {name:"Varianti contrattuali"}).waitFor();
       assert.equal(await popup.getByRole("table", {name:"Storico delle revisioni"}).count(),1);
       if (nome === "Posa") await p.screenshot({animations:"disabled",path:"work/local-build-dist/ce24/ce24-base.png"});
+      await popup.getByRole("button",{name:"Margine e storico aziendale"}).click();
+      const previsto = popup.getByText(/Margine previsto sull.affidamento/);
+      await previsto.waitFor({timeout:30000});
+      assert.ok((await previsto.innerText()).includes(({Posa:"13.000,00",Cartongesso:"2.400,00",Elettrico:"5.300,00",
+        Idraulico:"6.500,00",Demolizioni:"2.800,00",Finiture:"5.000,00"})[nome]));
+      if (nome === "Posa") {
+        await popup.getByLabel("Storico aziendale").selectOption({index:1});
+        const storico = popup.getByText(/Mediana ditte/);
+        await storico.waitFor({timeout:30000});
+        assert.match(await storico.innerText(),/16,00.*15,00.*17,00/);
+        await p.screenshot({animations:"disabled",path:"work/local-build-dist/ce24/ce24-storico.png"});
+      }
       await scheda("Lavorazioni").click();
       await rilievi.waitFor();
       console.log("OK", nome, importo);
@@ -192,7 +282,9 @@ try {
   await mobile.waitFor({state:"detached"});
   await toggle.click();
   assert.equal(await rows.count(),0);
-  assert.deepEqual([...errors].filter(e => e.includes("/rest/")), []);
+  assert.deepEqual([...errors].filter(e => e.includes("/rest/") || e.includes("/auth/")), []);
+  assert.deepEqual(eccezioni, []);
+  console.log("OK · sei margini, quadrature, storico, Excel e mobile");
 } finally {
   await b.close();
 }

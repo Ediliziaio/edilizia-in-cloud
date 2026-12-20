@@ -18,7 +18,7 @@ const tipi = {
   ".webp": "image/webp",
   ".ico": "image/x-icon",
 };
-export async function avvia(id, session, container) {
+export async function avvia(id, login, container) {
   const url = "/azienda/ordini/" + id + "?tab=finanza&vista_economia=margini";
   const server = createServer(async (req, res) => {
     const fine = (s, t = "") => {
@@ -109,6 +109,7 @@ export async function avvia(id, session, container) {
       }
       if (!req.headers.accept?.includes("text/html")) return fine(404);
       const html = await readFile(root + "/index.html", "utf8");
+      const session = login();
       const init = `if(localStorage.getItem('ce24')!=='${id}'||!localStorage.getItem('sb-127-auth-token')){localStorage.setItem('sb-127-auth-token',${JSON.stringify(JSON.stringify(session)).replaceAll("<", "\\u003c")});localStorage.setItem('ce24','${id}');localStorage.removeItem('auth_profile_v2')}`;
       res.setHeader("Content-Type", "text/html;charset=utf-8");
       fine(

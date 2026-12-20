@@ -22,6 +22,7 @@ const NON_CONTROLLATO: Record<CodiceControllo, string> = {
 };
 
 interface AffidabilitaContoProps {
+  soloAvvisi?: boolean;
   orderId: string;
   className?: string;
   /** Aperto in partenza (per esempio quando ci si arriva da un avviso). */
@@ -36,7 +37,7 @@ interface AffidabilitaContoProps {
  * con l'importo in gioco e dove andare a sistemare. Autonomo: basta l'id della
  * commessa. Chi non vede i costi non lo vede.
  */
-export function AffidabilitaConto({ orderId, className, apertoAllInizio = false, onApri }: AffidabilitaContoProps) {
+export function AffidabilitaConto({ orderId, className, soloAvvisi, apertoAllInizio = false, onApri }: AffidabilitaContoProps) {
   const t = useT();
   const { esito, parziale, visibile, isLoading, isError } = useAffidabilitaConto(orderId);
   const [aperto, setAperto] = useState(apertoAllInizio);
@@ -57,6 +58,7 @@ export function AffidabilitaConto({ orderId, className, apertoAllInizio = false,
     ? t("Non controllato: {elenco}.", { elenco: [...new Set(saltati)].join(", ") })
     : null;
 
+  if (esito.daSistemare === 0 && esito.completo && soloAvvisi) return null;
   if (esito.daSistemare === 0) {
     return (
       <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-3 py-2 text-sm", className)} data-testid="affidabilita-conto">

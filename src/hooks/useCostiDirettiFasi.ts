@@ -1,3 +1,4 @@
+import { quotaDellaCommessa } from "@/lib/orders/filtroDettaglioConto";
 // src/hooks/useCostiDirettiFasi.ts
 // Fatture e spese della commessa, con quello che serve a dire su quale fase stanno: stesse regole di v_ordine_marginalita.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,13 +18,7 @@ type RigaCosto = {
 };
 const COLONNE = "id, name, due_date, amount, order_id, order_work_phase_id, allocations, fornitore:suppliers(name, tipo, subappaltatore_id)";
 
-/** La parte del costo che tocca a questa commessa: tutto, o la quota scritta nelle ripartizioni. Mai negativa. */
-export function quotaDellaCommessa(r: Pick<RigaCosto, "amount" | "order_id" | "allocations">, orderId: string): number {
-  const importo = Number(r.amount) || 0;
-  if (!Array.isArray(r.allocations) || r.allocations.length === 0) return r.order_id === orderId ? importo : 0;
-  const quote = r.allocations as Array<{ order_id?: string; pct?: number | string }>;
-  return quote.filter((a) => a.order_id === orderId).reduce((s, a) => s + (importo * Math.max(0, Number(a.pct) || 0)) / 100, 0);
-}
+export { quotaDellaCommessa } from "@/lib/orders/filtroDettaglioConto";
 
 export function useCostiDirettiFasi(orderId: string | null | undefined, abilitato: boolean) {
   const { effectiveCompany } = useAuth();
@@ -35,7 +30,7 @@ export function useCostiDirettiFasi(orderId: string | null | undefined, abilitat
     queryFn: async (): Promise<DatiCostiDiretti> => {
       const id = orderId!;
       // Il filtro jsonb va passato come testo: con un array il client lo manda come array Postgres e torna un 400.
-      const senzaCollegati = (q: ReturnType<typeof db.from>) => q.is("purchase_order_id", null).is("order_external_team_id", null);
+      const senzaCollegati = (q: ReturnType<typeof db.from>) => q.is("annullato_il", null).is("purchase_order_id", null).is("order_external_team_id", null);
       const [diretti, ripartiti, assegnate, contratti, schede] = await Promise.all([
         allPaymentRows((da, a) => senzaCollegati(db.from("company_costs").select(COLONNE)).eq("company_id", companyId).eq("order_id", id).order("id").range(da, a)),
         allPaymentRows((da, a) => senzaCollegati(db.from("company_costs").select(COLONNE)).eq("company_id", companyId).contains("allocations", JSON.stringify([{ order_id: id }])).order("id").range(da, a)),

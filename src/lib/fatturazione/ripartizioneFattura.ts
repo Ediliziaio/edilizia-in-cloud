@@ -35,7 +35,7 @@ export function vociFattura(righe: unknown): RigaFatturaXml[] {
   if (!Array.isArray(righe)) return [];
   return righe.flatMap((r, i) => {
     const x = (r ?? {}) as Record<string, unknown>;
-    const imponibile = Number(x.imponibile ?? x.totale_riga ?? x.totale);
+    const imponibile = Number([x.imponibile, x.prezzo_totale, x.totale_riga, x.totale].find(v => v != null && v !== ""));
     if (!Number.isFinite(imponibile) || imponibile === 0) return [];
     return [{ numero: Number(x.numero_linea) || i + 1, descrizione: String(x.descrizione ?? `Voce ${i + 1}`), imponibile }];
   });

@@ -214,7 +214,7 @@ table{table-layout:auto;}tr,.k,.grafico{break-inside:avoid;}thead{display:table-
   ${opzioni.mostraMargini && suSal && c.margineMaturato != null ? kpi("Margine su SAL", eur(c.margineMaturato), "SAL confermato meno costi registrati") : opzioni.mostraMargini && !suSal ? kpi("Contratto meno costi e impegni", eur(d.margineDiretto.importo), pct(d.margineDiretto.pct), margineOk ? "#047857" : "#b91c1c", margineOk ? "#f0fdf4" : "#fef2f2") : ""}
   ${opzioni.mostraMargini && c.margineNettoMaturato != null ? kpi("Margine dopo struttura (stima)", eur(c.margineNettoMaturato), "dopo la quota di struttura", c.margineNettoMaturato >= 0 ? "#047857" : "#b91c1c") : ""}
 </div>
-<p class="nota" style="margin:-4px 0 4px;">Importi senza IVA salvo dove indicato. ${suSal ? "Base economica del consuntivo — SAL confermato. La struttura è stimata." : `La differenza sul contratto comprende anche i lavori futuri. Il margine netto è una stima basata sull’avanzamento operativo (${d.ordine.avanzamento == null ? "avanzamento non indicato" : `${d.ordine.avanzamento}%`}).`}</p>
+<p class="nota" style="margin:-4px 0 4px;">Importi senza IVA salvo dove indicato. ${suSal ? `Consuntivo sul SAL confermato. ${c.struttura.consuntivo == null ? "Quota di struttura non disponibile." : "Quota di struttura stimata."}` : `La differenza sul contratto comprende anche i lavori futuri. Il margine netto è una stima basata sull’avanzamento operativo (${d.ordine.avanzamento == null ? "avanzamento non indicato" : `${d.ordine.avanzamento}%`}).`}</p>
 
 ${torta ? `<div class="grafico" style="margin-top:10px;"><h3>${opzioni.mostraMargini && margineResiduo > 0 ? "Dove vanno i ricavi" : "Composizione dei costi"}</h3>${torta}</div>` : ""}
 ${barreVoci ? `<div class="grafico" style="margin-top:8px;"><h3>Previsto e speso per voce</h3>${barreVoci}<p class="nota">In rosso le voci oltre il previsto a questo punto dei lavori.</p></div>` : ""}
@@ -223,8 +223,8 @@ ${titolo("Preventivo e consuntivo per voce")}
 ${tabella(th("Voce", "left") + th("Preventivo") + th("Inc.") + th("Previsto a oggi") + th("Consuntivo") + th("Inc.") + th("Scostamento"),
   totale("Ricavi" + (suSal ? " (consuntivo su SAL)" : d.ordine.avanzamento != null ? ` (stima operativa al ${d.ordine.avanzamento}%)` : ""), c.ricavi, opzioni.baseSal === null ? null : c.ricavoMaturato, true) + righeVoci
   + totale("Totale costi della commessa", c.haPreventivo ? c.costiPreventivo : null, c.costiConsuntivo)
-  + (opzioni.mostraMargini ? totale("Margine lordo", c.margineContribuzione.preventivo, c.margineContribuzione.maturato, false, true)
-    + totale("La tua squadra sul cantiere", c.risorseDedicate.preventivo, c.risorseDedicate.consuntivo)
+  + (opzioni.mostraMargini ? ((c.risorseDedicate.preventivo || c.risorseDedicate.consuntivo) ? totale("Margine prima della squadra interna", c.margineContribuzione.preventivo, c.margineContribuzione.maturato, false, true)
+    + totale("La tua squadra sul cantiere", c.risorseDedicate.preventivo, c.risorseDedicate.consuntivo) : "")
     + totale("Margine diretto", c.haPreventivo ? c.marginePreventivo : null, c.margineMaturato, true, true)
     + totale("Costi di struttura (quota)", c.struttura.preventivo, c.struttura.consuntivo)
     + totale("Margine dopo struttura (stima)", c.margineNettoPreventivo, c.margineNettoMaturato, true, true) : ""))}

@@ -1,3 +1,4 @@
+import { raggruppaCosti, type VistaCosti } from "@/lib/orders/analisiPrevisione";
 import { costiDellaVoce, type CostoDellaVoce, type FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
 import { costiPerDestinazione } from "@/lib/orders/quoteCostoCommessa";
 /**
@@ -22,7 +23,7 @@ import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatters";
-import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
+import { contiDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 import { etichettaCategoria } from "@/lib/fatturazione/contoPerRiga";
 import { useVociCantiereAzienda } from "@/hooks/useVociCantiereAzienda";
 import { VoceCantiereDelCosto } from "@/components/costi/VoceCantiereDelCosto";
@@ -49,23 +50,35 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
   const t = useT();
   const { effectiveCompany } = useAuth();
   const [fatturaAperta, setFatturaAperta] = useState<string | null>(null);
-  const vociAzienda = useVociCantiereAzienda();
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["company-costs", "commessa-dettaglio-voce", orderId],
-    enabled: !!orderId,
+  const [vista, scegli] = useState<VistaCosti>("documenti");
+  const azienda = effectiveCompany?.id;
+  const fasi = useQuery({
+    queryKey: ["commessa-fasi-costi", azienda, orderId],
+    enabled: !!azienda && vista === "fase",
     staleTime: 60_000,
     queryFn: async () => {
-      const campi = "id, name, amount, category, order_id, allocations, purchase_order_id, order_external_team_id, order_work_phase_id, documento_riferimento, documento_data, ripartizione_categorie, conto_generale_id, suppliers(name, tipo)";
+      const elenco = await allPaymentRows<{id: string; name: string}>((da,a) =>
+        db.from("order_work_phases_visibili").select("id,name").eq("order_id",orderId).order("id").range(da,a));
+      return new Map(elenco.map(f => [f.id, f.name]));
+    },
+  });
+  const vociAzienda = useVociCantiereAzienda();
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["company-costs", "commessa-dettaglio-voce", orderId, azienda],
+    enabled: !!orderId && !!azienda,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const campi = "id, name, amount, category, order_id, allocations, purchase_order_id, order_external_team_id, order_work_phase_id, documento_riferimento, documento_data, ripartizione_categorie, conto_generale_id, supplier_id, suppliers(name, tipo)";
       const [diretti, ripartiti] = await Promise.all([
-        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).is("annullato_il", null).order("id").range(da, a)),
-        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi)
+        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("company_id", azienda).eq("order_id", orderId).is("annullato_il", null).order("id").range(da, a)),
+        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("company_id", azienda)
           .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il", null).order("id").range(da, a)),
       ]);
       const costi = await costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);
       const fatture = new Map<string, { id: string; numero: string | null; data: string | null }>();
       for (let i = 0; i < costi.length; i += 100) {
         const blocco = costi.slice(i, i + 100).map((c) => c.id);
-        const { data: righe, error } = await db.from("fatture_ricevute").select("id, company_cost_id, numero_fattura, data_fattura").in("company_cost_id", blocco);
+        const { data: righe, error } = await db.from("fatture_ricevute").select("id, company_cost_id, numero_fattura, data_fattura").eq("company_id", azienda).in("company_cost_id", blocco);
         if (error) throw error;
         for (const f of (righe ?? []) as Array<{ id: string; company_cost_id: string; numero_fattura: string | null; data_fattura: string | null }>) {
           fatture.set(f.company_cost_id, { id: f.id, numero: f.numero_fattura, data: f.data_fattura });
@@ -76,9 +89,10 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
   });
   const righe = useMemo(() => costiDellaVoce(data?.costi ?? [], filtro, orderId, vociAzienda.mappa), [data, filtro, orderId, vociAzienda.mappa]);
   const sub = filtro.per === "voce" && filtro.voce === "subappalti";
-  const totaleCosti = righe.reduce((s, r) => s + r.quota, 0);
-  const conto = (c: CostoDellaVoce, quota: number) => {
-    const parti = partiPerCategoria(c, quota);
+  const totaleCosti = righe.reduce((s, r) => s + Math.round(r.quota * 100), 0) / 100;
+  const gruppi = vista === "documenti" ? null : raggruppaCosti(righe, vista, fasi.data ?? new Map(), data?.fatture ?? new Map());
+  const conto = (c: CostoDellaVoce) => {
+    const parti = contiDelDettaglio(c, filtro, orderId, vociAzienda.mappa);
     const primo = parti[0]?.categoria;
     return {
       testo: `${primo ? t(etichettaCategoria(primo)) : t("Da classificare")}${parti.length > 1 ? ` +${parti.length - 1}` : ""}`,
@@ -117,7 +131,23 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                 )}
                 {!sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
               </dl>
-              {righe.length === 0 ? (
+              {righe.length > 0 && <div role="group" aria-label="Raggruppa documenti" className="flex flex-wrap gap-1">
+                {(["documenti","fornitore","fase","mese"] as const).map((v,i) =>
+                  <button type="button" key={v} aria-pressed={vista === v} onClick={() => scegli(v)}
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                    {["Documenti","Fornitore","Fase","Mese documento"][i]}
+                  </button>)}
+              </div>}
+              {gruppi ? vista === "fase" && fasi.isLoading ? <Skeleton className="h-24" /> :
+                vista === "fase" && fasi.isError ? <button type="button" onClick={()=>void fasi.refetch()}>Fasi non disponibili · Riprova</button> :
+                <div className="max-h-[50vh] overflow-auto">
+                  <table className="w-full text-sm" aria-label="Ripartizione documenti">
+                    <thead><tr className="text-right text-muted-foreground"><th className="text-left">Gruppo</th><th>Righe</th><th>Quota documenti</th></tr></thead>
+                    <tbody>{gruppi.map(g => <tr key={g.id} className="border-t text-right tabular-nums">
+                      <th scope="row" className="py-2 text-left font-medium">{g.nome}</th><td>{g.n}</td><td>{formatCurrency(g.cent/100)}</td>
+                    </tr>)}</tbody>
+                  </table>
+                </div> : righe.length === 0 ? (
                 <p className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">
                   {filtro.per === "fase"
                     ? t("Nessuna fattura o costo è assegnato a questa fase: per ora c'è solo la manodopera. La fase di un costo si sceglie quando lo si registra.")
@@ -142,13 +172,14 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                     <tbody>
                       {righe.map(({ costo: c, quota }) => {
                         const f = data?.fatture.get(c.id);
-                        const cc = conto(c, quota);
+                        const cc = conto(c);
                         const documento = f ? `${f.numero ?? t("Fattura")} · ${dataIt(f.data)}` : c.documento_riferimento ? `${c.documento_riferimento} · ${dataIt(c.documento_data)}` : t("Senza fattura");
                         return (
                           <tr key={c.id} className={`border-t ${f ? "cursor-pointer hover:bg-muted/40" : ""}`} onClick={f ? () => setFatturaAperta(f.id) : undefined}>
                             <td className="truncate py-1.5 pr-2 font-medium" title={c.suppliers?.name ?? undefined}>{c.suppliers?.name ?? t("Senza fornitore")}</td>
                             <td className="truncate py-1.5 pr-2 text-xs text-muted-foreground max-sm:hidden" title={c.name ?? undefined}>{c.name ?? "—"}</td>
                             <td className="break-words py-1.5 pr-2 text-xs" title={documento}>
+                              <span className="block truncate text-xs text-muted-foreground sm:hidden" title={cc.titolo}>{cc.testo}</span>
                               {sub && c.order_external_team_id && <span className="mr-1 rounded bg-muted px-1 text-[11px]">{t("Squadra")}</span>}
                               {f ? <button type="button" className="max-w-full break-words text-left text-primary underline underline-offset-2" onClick={(e) => { e.stopPropagation(); setFatturaAperta(f.id); }}>{documento}</button> : documento}
                             </td>

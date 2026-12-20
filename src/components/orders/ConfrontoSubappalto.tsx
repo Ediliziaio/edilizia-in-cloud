@@ -3,7 +3,7 @@ import {
   imponibileFattura,
 } from "@/lib/subappaltatori/controlloFatturaSubappalto";
 import "./dettaglioSub.css";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, Maximize2, Minimize2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -222,15 +222,19 @@ function Documenti({ dati, risultato, numeri }: {
   );
 }
 
+const AnalisiAffidamento = lazy(() => import("./AnalisiAffidamento"));
+
 export function ConfrontoSubappalto(
   props: DestinazioneSub & {
     titolo: string;
+    mostraMargine?: boolean;
     modifica: boolean;
     chiudi: () => void;
   },
 ) {
   const { query, salva } = useConfrontoSubappalto(props);
   const [errore, setErrore] = useState("");
+  const [analisi, apriAnalisi] = useState(false);
   const [esteso, espandi] = useState(false);
   const dati = query.data;
   const risultato = useMemo(() => dati && confrontoCommessa(dati), [dati]);
@@ -315,6 +319,14 @@ export function ConfrontoSubappalto(
                 ["Contratto attuale", prezzo(c.valore)],
                 ["Scarto sull’offerta", <Scarto key="offerta" valore={risultato.deltaOfferta} />],
               ]} />
+              {props.mostraMargine && <>
+                <button type="button" className="text-sm font-medium text-primary" aria-expanded={analisi}
+                  onClick={()=>apriAnalisi(!analisi)}>{analisi ? "Chiudi analisi" : "Margine e storico aziendale"}</button>
+                {analisi && <Suspense fallback={<p role="status">Apertura analisi…</p>}>
+                  <AnalisiAffidamento key={props.contrattoId} companyId={props.companyId} contrattoId={props.contrattoId}
+                    orderId={props.orderId} contratto={c.valore} voci={risultato.righe.map(r=>r.voce)}/>
+                </Suspense>}
+              </>}
               <h3>Varianti · {dati.varianti.length}</h3>
               {dati.varianti.length > 0 && (
                 <Tabella titolo="Varianti contrattuali" colonne={varianti}>
