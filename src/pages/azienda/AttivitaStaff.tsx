@@ -344,7 +344,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
   const crmBase = platform ? "/admin/marketing" : "/azienda/marketing";
   const regia = platform ? "/admin/attivita?tab=regia" : "/azienda/attivita?tab=regia";
-  const { canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders: orders, canEditOrders, isAdmin: adminAccess } = usePermissions();
+  const { isLoading: loadingAccess, canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders: orders, canEditOrders, isAdmin: adminAccess } = usePermissions();
   const isAdmin = role === "company_admin" || (role === "super_admin" && (platform || isImpersonating) && adminAccess);
   const canViewOrders = !platform && orders;
   const creaTitle = solaLettura ? tr("Sei in sola lettura") : undefined;
@@ -370,13 +370,9 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     quickAddRef.current?.focus();
   };
   const [searchQuery, setSearchQuery] = useState("");
-  const filterKey = JSON.stringify([filter, searchQuery, calendarDate]);
-  const [selection, setSelection] = useState({ key: filterKey, ids: new Set<string>() });
-  const selectedIds = selection.key === filterKey ? selection.ids : new Set<string>();
-  const setSelectedIds = (next: Set<string> | ((previous: Set<string>) => Set<string>)) => setSelection(previous => ({ key: filterKey, ids: typeof next === "function" ? next(previous.key === filterKey ? previous.ids : new Set<string>()) : next }));
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
-  const confermaBulk = useConfermaQuantita(selectedIds.size, bulkConfirmOpen);
+
   const [compact, setCompact] = useState(vista === "elenco");
   // Modalità selezione multipla: di default la card mostra SOLO il cerchio
   // "completa"; il checkbox di selezione compare unicamente in questa modalità,
@@ -417,7 +413,10 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const tasksDiChi = useMemo(() => dashboardTasksForAssignee(allTasks, "me", user?.id).filter(t => areaView === "all" || (areaView === "personal" ? !t.ufficio_id : t.ufficio_id === areaView)), [allTasks, user?.id, areaView]);
   const filteredTasks = useMemo(() => filterDashboardTasks(tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses), [tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses]);
   const stats = useMemo(() => dashboardTaskStats(tasksDiChi, today, taskStatuses), [tasksDiChi, today, taskStatuses]);
+  const filterKey = JSON.stringify([companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks,
+    loadingAccess, vista, areaView, filter, searchQuery, calendarDate]);
   const [pagination, setPagination] = useState({ key: filterKey, page: 1 });
+  if (pagination.key !== filterKey) setPagination({ key: filterKey, page: 1 });
   const page = pagination.key === filterKey ? pagination.page : 1;
   const setPage = (next: number) => setPagination({ key: filterKey, page: next });
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / 20));
@@ -439,6 +438,33 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     }
     return groups;
   }, [visibleTasks, groupBy, today, taskStatuses]);
+
+  // Una modifica del perimetro invalida l’intera selezione, anche tornando indietro.
+  const expanded = groupedTasks
+    ? Array.from(groupedTasks).flatMap(([key, rows]) => collapsedGroups.has(key) ? [] : rows)
+    : visibleTasks;
+  const selectable: DashboardTask[] = loadingAccess || isLoading || isError || solaLettura || !companyId || !user
+    ? [] : expanded.filter(t => !isTaskBlockedStatus(t.status, taskStatuses) && (isAdmin || t.assigned_to === user.id));
+  const selectionKey = JSON.stringify([filterKey, currentPage, groupBy,
+    selectable.map(t => [t.id, t.updated_at, t.status, t.assigned_to])]);
+  const [selection, setSelection] = useState({ key: selectionKey, ids: new Set<string>() });
+  if (selection.key !== selectionKey) {
+    setSelection({ key: selectionKey, ids: new Set() });
+    if (bulkConfirmOpen) setBulkConfirmOpen(false);
+  }
+  const selectedIds = selection.key === selectionKey ? selection.ids : new Set<string>();
+  const setSelectedIds = (next: Set<string> | ((ids: Set<string>) => Set<string>)) =>
+    setSelection(prev => ({ key: selectionKey, ids: typeof next === "function"
+      ? next(prev.key === selectionKey ? prev.ids : new Set<string>()) : next }));
+  const allSelected = selectable.length > 0 && selectable.every(t => selectedIds.has(t.id));
+  const confermaBulk = useConfermaQuantita(selectedIds.size, bulkConfirmOpen);
+  const checkSelection = (ids: string[]) => {
+    checkWrite();
+    if (!ids.length || ids.length !== selectedIds.size || new Set(ids).size !== ids.length ||
+      ids.some(id => !selectedIds.has(id) || !selectable.some(t => t.id === id))) {
+      throw new Error(tr("Selezione cambiata. Seleziona di nuovo le attività."));
+    }
+  };
 
   // ── Mutations ──
   // Anche i cambi di stato e le azioni multiple possono coinvolgere più commesse.
@@ -515,7 +541,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   // Bulk update mutation
   const bulkUpdateStatus = useMutation({
     mutationFn: async ({ ids, status }: { ids: string[]; status: string }) => {
-      checkWrite();
+      checkSelection(ids);
       const updates = buildTaskStatusUpdate(status, taskStatuses);
       let q = supabase.from("tasks").update(updates).in("id", ids).eq("company_id", companyId!);
       if (!isAdmin) q = q.eq("assigned_to", user!.id);
@@ -535,7 +561,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
 
   const bulkDelete = useMutation({
     mutationFn: async (ids: string[]) => {
-      checkWrite();
+      checkSelection(ids);
       let q = supabase.from("tasks").delete().in("id", ids).eq("company_id", companyId!);
       if (!isAdmin) q = q.eq("assigned_to", user!.id);
 
@@ -663,9 +689,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     // Solo le task gestibili: chi ha la visione team (non admin) vede anche
     // task altrui in sola lettura — selezionarle gonfierebbe i conteggi bulk
     // mentre le mutation (assigned_to = me) le salterebbero in silenzio.
-    const selectable = visibleTasks.filter((t: any) => !solaLettura && !isTaskBlockedStatus(t.status, taskStatuses) && (isAdmin || t.assigned_to === user?.id));
-    if (selectedIds.size === selectable.length && selectable.length > 0) setSelectedIds(new Set());
-    else setSelectedIds(new Set(selectable.map((t: any) => t.id)));
+    setSelectedIds(allSelected ? new Set() : new Set(selectable.map(t => t.id)));
   };
 
   const toggleGroup = (key: string) => {
@@ -1035,7 +1059,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
           {(hasSelection || selectionMode) && (
             <div className="flex flex-wrap items-center gap-2 mb-3 p-2 rounded-lg bg-primary/5 border border-primary/20">
               <div className="flex items-center gap-2 flex-1 min-w-0">
-                <input type="checkbox" checked={selectedIds.size > 0 && selectedIds.size === visibleTasks.filter(t => !solaLettura && !isTaskBlockedStatus(t.status, taskStatuses) && (isAdmin || t.assigned_to === user?.id)).length} onChange={selectAll} className="h-4 w-4 accent-primary shrink-0" aria-label={tr("Seleziona le attività gestibili di questa pagina")} />
+                <input type="checkbox" checked={allSelected} disabled={mutationBusy || !selectable.length} onChange={selectAll} className="h-4 w-4 accent-primary shrink-0" aria-label={tr("Seleziona le attività gestibili di questa pagina")} />
                 <span className="text-xs font-medium truncate">
                   {selectedIds.size > 0
                     ? tr(selectedIds.size === 1 ? "{n} selezionata" : "{n} selezionate", { n: selectedIds.size })

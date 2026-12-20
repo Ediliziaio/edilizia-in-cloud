@@ -318,3 +318,21 @@ it("passa da Progetti a Pipeline mantenendo filtro e attività della squadra", a
   fireEvent.click(screen.getByText("Attività squadra"));
   expect(open).toHaveBeenCalledWith(state.tasks[1]);
 }, 30000);
+it('P0 cambio di area deve disabilitare Fatte per la riga nascosta',async()=>{
+ state.tasks=[task('solo'),task('area',{ufficio_id:'office',area_mia:true})]
+ page()
+ fireEvent.keyDown(screen.getByLabelText('Opzioni della lista'),{key:'Enter'})
+ fireEvent.click(await screen.findByText('Seleziona più attività'))
+ await scegliNelMenu('Ambito attività','Solo individuali')
+ fireEvent.click(screen.getByLabelText('Seleziona le attività gestibili di questa pagina'))
+ expect(screen.getByText('1 selezionata')).toBeVisible()
+ await scegliNelMenu('Ambito attività','Tecnica')
+ expect(screen.queryByText('Attività solo')).toBeNull()
+ expect(screen.getByText('Attività area')).toBeVisible()
+ const btn=screen.getByRole('button',{name:'Fatte'})
+ expect(btn).toBeDisabled()
+ fireEvent.click(btn)
+ expect(state.calls.some(c => c.method === 'in')).toBe(false)
+ await scegliNelMenu('Ambito attività','Solo individuali')
+ expect(screen.getByRole('button',{name:'Fatte'})).toBeDisabled()
+})
