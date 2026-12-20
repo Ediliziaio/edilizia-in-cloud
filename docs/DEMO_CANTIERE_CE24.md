@@ -87,3 +87,34 @@ La quota mensile somma ufficio 1.200 €, magazzino 850 €, utenze 300 €, com
 Il SAL cliente è cumulativo. La rettifica porta il maturato a 80.000 € senza generare una terza rata. Le due rate da 40.000 € sono una incassata e una aperta. Per semplicità, IVA simulata a zero sul contratto cliente e sui tre subappalti. Le tre fatture miste includono il 22% di IVA in cassa. I costi degli operai risultano maturati senza esborso registrato. Le 6 uscite lorde di 42.120 € hanno pagamenti di 18.200 € e un residuo di 23.920 €. Il saldo è 21.800 €. La stampa ripartisce le uscite dei contratti sulle date di prima nota solo a parità di importo. Se il cumulato non quadra, la serie mensile viene sospesa.
 
 Con la demo locale attiva, eseguire `CE_MISTO=1 node scripts/ce-subappalti/verifica-locale.mjs` per Chromium e `CE_MISTO=1 node scripts/ce-subappalti/firefox-locale.mjs` per Firefox. Senza la variabile si ripete la prova CE22. Gli script di preparazione non sono migrazioni da pubblicare. Per tornare alla sola CE22 usare una nuova demo del commit precedente, senza eseguire cancellazioni su aziende o documenti.
+
+### Verifica della manodopera e dei margini CE33
+
+La vecchia riga della manodopera usava l'identificativo della fase per aprire un elenco di documenti. In Allestimento e demolizioni il popup mostrava 7.560 €, somma di lavoro interno e acquisti. La voce corretta per le sole persone è 3.360 €. Il totale di 7.560 € rimane consultabile in Costi diretti → Costi per fase.
+
+La nuova tabella legge le assegnazioni interne già caricate, una riga per operaio e fase. Il costo è quello registrato sulla commessa. Il costo medio orario è il rapporto fra costo e ore. In assenza di ore o piano non si stima lo scarto. I costi imputati esplicitamente al personale sono mostrati separatamente. Una differenza rispetto al totale produce un avviso e non viene assegnata arbitrariamente a un lavoratore.
+
+| Fase | Operaio demo | Piano | Ore | Costo orario | Budget | Costo | Δ costo | Cedolino simulato |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Allestimento e demolizioni | Luca | 116 | 120 | 28 € | 3.248 € | 3.360 € | +112 € | Pagato |
+| Murature e intonaci | Marco | 156 | 160 | 25 € | 3.900 € | 4.000 € | +100 € | Emesso |
+| Finiture e consegna | Elia | 136 | 140 | 24 € | 3.264 € | 3.360 € | +96 € | Non disponibile |
+| Totale | | 408 | 420 | | 10.412 € | 10.720 € | +308 € | |
+
+Il dettaglio richiede la lettura dei costi e del personale. Solo l'amministratore può consultare lo stato paga dalla finestra. La query richiede esclusivamente anno, mese, stato e data del pagamento per azienda, dipendente e periodo della fase. Il periodo identifica i mesi da consultare, senza ripartire il netto in busta sulle commesse. Il dato assente resta sconosciuto. La prova usa metadati sintetici privati senza PDF paga o pubblicazione ai dipendenti. Il clone verifica che l'amministratore di un'altra azienda non acceda agli stati.
+
+| Voce | Calcolo di controllo | Risultato |
+|---|---|---:|
+| Acquisti diretti | 14.200 materiali + 1.200 noleggi + 600 trasporto | 16.000 € |
+| Subappalti | 4.800 idraulico + 9.000 elettrico + 8.800 pavimenti | 22.600 € |
+| Costi diretti totali | 16.000 + 22.600 + 10.720 | 49.320 € |
+| Scostamento costi | −1.360 materiali + 1.200 noleggi + 600 trasporto + 308 personale + 100 ditte | +848 € |
+| Margine diretto | 80.000 − 49.320 | 30.680 € · 38,35% |
+| Quota di struttura | 3.600 ufficio + 2.550 magazzino + 1.050 commercialista + 900 software e assicurazioni + 900 utenze e telefonia | 9.000 € |
+| Margine dopo struttura | 30.680 − 9.000 | 21.680 € · 27,10% |
+
+La colonna tecnica costo_diretto della vista v_ordine_marginalita contiene nel caso CE33 i 16.000 € di acquisti diretti. La riga di totale nel prospetto usa tutte le macro-voci, che in questo esempio chiuso quadrano con consuntivo. Duplicare acquisti, SAL, fatture o pagamenti farebbe fallire il controllo. Le sei fasi danno la stessa somma con 7.560 + 4.800 + 9.000 + 10.500 + 8.800 + 8.660 €. Il pagamento mensile di Luca non genera una seconda uscita imputata alla commessa. Un eventuale costo manuale del personale che copra le stesse ore richiede verifica della fonte.
+
+Il confronto con il budget riguarda il margine diretto. Manca il budget di struttura. Il riparto storico è parziale perché tre commesse non hanno date utilizzabili. Con le date disponibili il calcolo attribuisce a CE33 tutte le spese dei tre mesi. Il risultato dopo struttura è quindi una stima condizionata alla qualità delle date.
+
+Le prove automatiche verificano apertura dal nome e dalla fase, due stati paga e un mese senza documento, importi di dettaglio, totale a centesimi, apertura a 390 px, nessuna fattura nel popup, struttura, scostamenti, fase e stampa. I test su CE22 mantengono il controllo separato dei sei subappalti. Il laboratorio non implementa le funzioni track-user-session e manage-totp. Non è stato effettuato un collaudo degli originali paga, del recapito o della riconciliazione bancaria degli stipendi.

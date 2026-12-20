@@ -70,9 +70,8 @@ export interface PrevisioneAFinire {
   costiFinaliNoti: number;
   /** Ricavi finali − costi già certi: con stime mancanti il margine diretto non può essere più alto di così. */
   margineDirettoMassimo: number;
-  /** Le tre cause più pesanti, poi «altre» a chiudere il totale. */
+  /** Tutte le variazioni, ordinate per impatto assoluto sul margine. */
   cause: CausaScostamento[];
-  altreCause: number;
 }
 
 export interface InputPrevisione {
@@ -166,14 +165,11 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
   }
   if (strutt.finale != null && sB != null && strutt.finale !== sB) tutte.push({ key: "struttura", label: "Quota struttura", impatto: euro(sB - strutt.finale) });
   tutte.sort((a, b) => Math.abs(b.impatto) - Math.abs(a.impatto));
-  const cause = tutte.slice(0, 3);
-  const altreCause = euro(tutte.slice(3).reduce((s, c) => s + cent(c.impatto), 0));
-
   return {
     ricavi: colonne(ricavi), voci, costiDiretti: colonne(costi), margineDiretto: colonne(diretto),
     struttura: colonne(strutt), margineDopoStruttura: colonne(dopo), marginePct,
     stimaCompleta: vociDaStimare.length === 0 && sA != null && sC != null && dopo.finale != null,
-    vociDaStimare, cause, altreCause,
+    vociDaStimare, cause: tutte,
     costiFinaliNoti: euro(noti), margineDirettoMassimo: euro(rF - noti),
   };
 }

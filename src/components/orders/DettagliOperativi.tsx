@@ -39,36 +39,6 @@ function Griglia({ titoli, righe }: { titoli: string[]; righe: { id: string; val
   );
 }
 
-export function OreFasi({ fonti }: { fonti: Fonti }) {
-  const gruppi = new Map<string, { ore: number; costo: number; piano: number | null; completo: boolean }>();
-  const nomi = new Map(fonti.phases.map((p) => [p.id, p.name]));
-  for (const a of fonti.allAssignments) {
-    if (a.source !== "employee") continue;
-    const id = a.phase_id || "";
-    const g = gruppi.get(id) ?? { ore: 0, costo: 0, piano: 0, completo: true };
-    g.ore += a.hours ?? 0;
-    g.costo += a.cost_consuntivo;
-    g.completo &&= a.hours != null && !(a.hours > 0 && !a.cost_consuntivo);
-    g.piano = g.piano == null || a.planned_hours == null ? null : g.piano + a.planned_hours;
-    gruppi.set(id, g);
-  }
-  return (
-    <Griglia
-      titoli={["Fase", "Ore pianificate", "Ore registrate", "Δ ore", "Costo medio / h"]}
-      righe={Array.from(gruppi, ([id, g]) => ({
-        id,
-        valori: [
-          nomi.get(id) || "Senza fase",
-          g.piano == null ? "—" : numero(g.piano),
-          numero(g.ore),
-          g.piano == null || !g.completo ? "—" : numero(g.ore - g.piano),
-          g.ore > 0 && g.completo ? euro(g.costo / g.ore) : "—",
-        ],
-      }))}
-    />
-  );
-}
-
 export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fonti }) {
   const q = useCostiMaterialiFasi(orderId, true);
   if (q.isError)

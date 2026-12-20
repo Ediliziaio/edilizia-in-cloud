@@ -1,3 +1,4 @@
+import { ComposizioneConto } from "./ComposizioneConto";
 import { GraficoRisultato } from "./GraficoRisultato";
 import { Indicatori, StrumentiPrevisione, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -78,6 +79,7 @@ export interface PrevisioneFineLavoriProps {
   /** Contratti di subappalto: la parte non ancora maturata. */
   subappaltiDaMaturare: number;
   righeSubappalti?: (voce: ColonnePrevisione | null, colonne: number, celle: (v: ColonnePrevisione) => ReactNode) => ReactNode;
+  riparto?: ReadonlyMap<string, number>;
   dettagliTotali?: Partial<Record<Totale, ReactNode>>;
   perFase?: (totale: number) => ReactNode;
   approfondimenti?: Partial<Record<string, ReactNode>>;
@@ -144,6 +146,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       id={"ce-riga-" + key} aria-expanded={!!aperte[key]} onClick={() => setAperte(s => ({ ...s, [key]: !s[key] }))}>
       <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", aperte[key] && "rotate-90")} aria-hidden="true" />
       {label}
+      {key === "totale-costi" && <span aria-hidden="true" className="rounded bg-slate-200 px-1.5 text-[10px] font-medium text-slate-700">Σ Totale</span>}
     </button>
   );
   const apriRiga = (key: string) => {
@@ -242,7 +245,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             <tr><td colSpan={colonne} className="bg-muted/30 py-2 pl-7 text-xs text-muted-foreground">{t("Nessun costo ad oggi")}</td></tr>
           )}
           {provenienza.map((d) => {
-            const filtro = props.orderId ? filtroDelDettaglio(d.id) : null;
+            const filtro = props.orderId && v.key !== "manodopera" ? filtroDelDettaglio(d.id) : null;
             return sotto(`${v.key}-p-${d.id}`,
               filtro
                 ? <button type="button" className="max-w-full truncate text-left text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid"
@@ -290,9 +293,12 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
 
   const totale = ({ label, c, nota, forte, costo, margineRiga, limite, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; spiega: Totale }) => {
     const mostraCause = spiega === (strutturaNota ? "margineDopo" : "margineDiretto");
-    const contenuto = mostraCause ? <>
+    const extra = mostraCause ? <>
           <div className="max-w-xl py-1">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Scostamenti previsti a fine lavori")}</p>
+            {p.struttura.budget == null && p.struttura.finale != null && (
+              <p className="my-1 text-xs text-muted-foreground">Confronto sul margine diretto. Manca il budget di struttura.</p>
+            )}
             {p.cause.length === 0 ? (
               <p className="mt-1 text-xs text-muted-foreground">{t("Nessuno scostamento dal budget con i dati presenti.")}</p>
             ) : (
@@ -309,11 +315,6 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                     <span className="shrink-0 tabular-nums"><Delta v={c.impatto} /></span>
                   </li>
                 ))}
-                {Math.abs(p.altreCause) >= 0.005 && (
-                  <li className="flex items-baseline justify-between gap-3 text-muted-foreground">
-                    <span>{t("Altre variazioni")}</span><span className="shrink-0 tabular-nums"><Delta v={p.altreCause} /></span>
-                  </li>
-                )}
               </ul>
             )}
             {p.vociDaStimare.length > 0 && p.cause.length > 0 && (
@@ -322,6 +323,10 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           </div>
       {props.dettagliTotali?.[spiega]}
     </> : props.dettagliTotali?.[spiega];
+    const composizione = props.dettagliTotali && spiega !== "ricavi" && spiega !== "marginePct"
+      ? <ComposizioneConto tipo={spiega} periodo={periodo} p={p} riparto={props.riparto} apri={apriRiga} />
+      : null;
+    const contenuto = composizione || extra;
     const key = "totale-" + spiega;
     return <Fragment key={key}>
     <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 bg-emerald-50/60 dark:bg-muted" : "border-t-2 border-slate-200 bg-slate-50 dark:bg-muted/20"))} title={nota}>
@@ -336,8 +341,9 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     {contenuto && aperte[key] && (
       <tr className="bg-muted/20">
         <td colSpan={colonne} className="space-y-2 py-2 pl-7 pr-3">
+          {composizione}
           {spiega === "costi" && c.consuntivo != null && props.perFase?.(c.consuntivo)}
-          {contenuto}
+          {extra}
           <button type="button" className="text-xs text-primary hover:underline" onClick={() => setSpiegato(spiega)}>
             {t("Come si calcola")}
           </button>

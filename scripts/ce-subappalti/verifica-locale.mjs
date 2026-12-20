@@ -257,7 +257,7 @@ try {
   await toggle.click();
   assert.equal(await rows.count(),0);
   assert.deepEqual(await totali(),prima);
-  for (const [name,text] of [["Margine diretto","Scostamenti previsti"],["Ricavi","Contratto iniziale"],["Quota struttura","Nessun costo di struttura disponibile"],["Materiali e articoli","Nessun costo ad oggi"],["Manodopera interna (operai)","Nessun costo ad oggi"],["Costi diretti","Costi e impegni"]]) {
+  for (const [name,text] of [["Margine diretto","Scostamenti previsti"],["Ricavi","Contratto iniziale"],["Quota struttura","Nessun costo di struttura disponibile"],["Materiali e articoli","Nessun costo ad oggi"],["Manodopera interna (operai)","Nessun costo ad oggi"],["Costi diretti","Somma dei costi di commessa"]]) {
     const btn = voce(name);
     await btn.click();
     const dettaglio = await btn.locator("xpath=ancestor::tr[1]/following-sibling::tr[1]").innerText();

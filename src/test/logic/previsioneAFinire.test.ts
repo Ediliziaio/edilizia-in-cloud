@@ -31,10 +31,11 @@ describe("previsioneAFinire", () => {
 
   it("le cause chiudono sul totale perso: 7.000 di costi diretti e 3.000 di struttura", () => {
     const p = previsioneAFinire(prospetto);
-    const totale = p.cause.reduce((s, c) => s + c.impatto, 0) + p.altreCause;
+    expect(p.cause).toHaveLength(4);
+    const totale = p.cause.reduce((s, c) => s + c.impatto, 0);
     expect(totale).toBe(p.margineDopoStruttura.delta);
     expect(p.cause.find((c) => c.key === "struttura")?.impatto).toBe(-3_000);
-    expect(p.cause.filter((c) => c.key !== "struttura").reduce((s, c) => s + c.impatto, 0) + p.altreCause).toBe(-7_000);
+    expect(p.cause.filter((c) => c.key !== "struttura").reduce((s, c) => s + c.impatto, 0)).toBe(-7_000);
   });
 
   it("stima mancante non è zero: il finale resta sospeso, il consuntivo no", () => {
