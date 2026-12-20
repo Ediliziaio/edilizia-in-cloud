@@ -1,3 +1,4 @@
+import { ConsuntivoSviluppo } from "./ConsuntivoSviluppo";
 import { CollegaVendite } from "./CollegaVendite";
 import { scartiVendite } from "@/lib/orders/generali/scartiVendite";
 import { SaldiPiano } from "./SaldiPiano";
@@ -484,6 +485,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               )}
               {/* Le azioni rare e definitive stanno in un menu, lontane dagli strumenti di tutti i giorni (07/12/2026). */}
               <AltreAzioniPiano
+                riepilogo={riepilogo}
                 generaleId={g.id}
                 chiusa={!!piano.chiusa}
                 buttaVia={v.stato === "bozza" && n.approvata ? {
@@ -528,6 +530,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
 
         {/* Riepilogo economico; Cassa e Costi hanno i propri indicatori. */}
         {vista === "voci" && <>
+          {piano.chiusa && <ConsuntivoSviluppo r={riepilogo} />}
           <SaldiPiano dati={pv.confronto} noto={piano.pagatoNoto !== false} lordo={!!ivaVista.conIva} attesa={conIva && !ivaVista.conIva}
             costi={riepilogo.permessi.costi && n.reale?.permessi.costi !== false} ricavi={riepilogo.permessi.importi && n.reale?.permessi.importi !== false} />
           <section className="generale-indicators" aria-label={tr("Indicatori del piano economico")}>
@@ -870,11 +873,13 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
  * nulla «a finire») e «Butta via la revisione». Da chiusa, «Riapri l'operazione» resta in vista.
  */
 function AltreAzioniPiano({
+  riepilogo,
   generaleId,
   chiusa,
   buttaVia,
 }: {
   generaleId: string;
+  riepilogo: PropsScheda["riepilogo"];
   chiusa: boolean;
   buttaVia?: { onClick: () => void; pending: boolean };
 }) {
@@ -922,6 +927,7 @@ function AltreAzioniPiano({
             {t("Il piano smette di prevedere costi e ricavi «a finire»: la stima finale diventa quello che è registrato, e così il margine nel Dossier e nei rendiconti. Si può riaprire in ogni momento.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {conferma && <ConsuntivoSviluppo r={riepilogo} verifica />}
         <AlertDialogFooter>
           <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
           <AlertDialogAction onClick={() => cambia(true)}>{t("Chiudi l'operazione")}</AlertDialogAction>

@@ -1,3 +1,4 @@
+import {ConsuntivoSviluppo} from "../piano/ConsuntivoSviluppo";
 import {useState} from "react";
 import {useChiusuraGenerale} from "@/hooks/useCommesseGenerali";
 import {operazioneChiusa, type RiepilogoGenerale} from "@/lib/orders/commesseGenerali";
@@ -22,7 +23,8 @@ export function EsitoVendite({r,modifica}:{r:RiepilogoGenerale;modifica:boolean}
         <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>setConferma(true)}>Verifica chiusura</button>}
     </div>
     {visibile && aperti.length>0 && <p className="mt-2">Saldi da verificare · {aperti.map(f=>f.nome).join(", ")}</p>}
-    {completo && !chiusa && conferma && <div className="mt-3 border-t pt-3">
+    {modifica && r.permessi.margini && r.permessi.costi && completo && !chiusa && conferma && <div className="mt-3 border-t pt-3">
+      <ConsuntivoSviluppo r={r} verifica />
       <p>Tutte le unità risultano rogitate e saldate. Controlla anche costi e fatture. Chiudendo, la stima finale usa solo gli importi registrati. Puoi riaprire dal piano economico.</p>
       <button type="button" className="mr-3 underline" disabled={chiusura.isPending} onClick={()=>setConferma(false)}>Annulla</button>
       <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" disabled={chiusura.isPending} onClick={()=>chiusura.mutate(true,{onSuccess:()=>setConferma(false)})}>Conferma chiusura</button>

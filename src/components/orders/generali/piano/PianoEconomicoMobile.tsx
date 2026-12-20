@@ -1,3 +1,4 @@
+import { ConsuntivoSviluppo } from "./ConsuntivoSviluppo";
 import { CollegaVendite } from "./CollegaVendite";
 import { SaldiPiano } from "./SaldiPiano";
 import { AccessoCassa } from "./AccessoCassa";
@@ -78,6 +79,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
         <h2 className="text-base font-semibold">{t("Piano economico")}</h2>
         {ivaVista.conIva ? <ScrittaConIva /> : <span className="text-xs text-muted-foreground">{t("Importi al netto dell’IVA")}</span>}
       </div>
+      {piano.chiusa && <ConsuntivoSviluppo r={riepilogo} />}
       {vedeImporti && puoModificare && inVista.stato === "bozza" && riepilogo.generale.modello === "sviluppo" &&
         <CollegaVendite key={inVista.id} generale={riepilogo.generale.id} versione={inVista.id} voci={n.voci} />}
       <div className="flex flex-wrap items-center gap-2">
