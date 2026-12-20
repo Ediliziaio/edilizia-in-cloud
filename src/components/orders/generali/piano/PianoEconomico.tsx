@@ -1,3 +1,4 @@
+import { scartiVendite } from "@/lib/orders/generali/scartiVendite";
 import { SaldiPiano } from "./SaldiPiano";
 import { AccessoCassa } from "./AccessoCassa";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -325,6 +326,8 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   const tNetto = piano.confronto.totali.margine;
   // Con voci ancora da stimare i numeri si mostrano lo stesso, segnati come provvisori.
   const incompleto = piano.budgetCompleto === false;
+  const confrontoVendite = g.modello === "sviluppo" && riepilogo.permessi.importi && n.reale?.permessi.importi !== false
+    ? scartiVendite(riepilogo.figlie, n.voci, g.valore) : null;
   const daStimare = n.voci.filter((x) => stimaMancante(x)).length;
   const apriDati = () => {
     const p = new URLSearchParams(parametri);
@@ -547,10 +550,10 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             <Numero
               etichetta={tr("Margine stimato a fine lavori") + (ivaVista.conIva ? " · " + tr("Senza IVA") : "")}
               provvisorio={incompleto}
-              valore={euro(t.stima)}
+              valore={incompleto ? tr("Da completare") : euro(t.stima)}
               evidenza={incompleto ? undefined : t.stima < 0 ? "rosso" : "verde"}
               nota={incompleto
-                ? tr("{quota} sui ricavi, prima delle voci da stimare", { quota: quotaTesto(t.stima, piano.confronto.totali.ricavi.stima) })
+                ? tr("Completa le stime per calcolare il margine.")
                 : <><span>{tr("Previsto {importo}", { importo: euro(t.previsto) })}</span>{" · "}<span className={tonoScostamento(t.scostamento, "margine")}>{euroSegno(t.scostamento)}</span>
                   {ivaVista.conIva && <span className="block"><TestoDiCuiIva vendite={ivaVista.conIva.iva.vendite} acquisti={ivaVista.conIva.iva.acquisti} /></span>}</>}
             />
@@ -563,13 +566,26 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 : piano.capitale.meseMassimoStima ? tr("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) }) : tr("Previsto {importo}", { importo: euro(piano.capitale.massimoPrevisto) })}
             />
           </section>
+          {confrontoVendite && <details className="rounded-lg border bg-card p-3 text-sm tabular-nums">
+            <summary className="cursor-pointer font-medium">{tr("Verifica vendite")} · {tr("Piano")} {euro(confrontoVendite.piano/100)}
+              {" · "}{tr("Unità collegate")} {confrontoVendite.totale == null ? "—" : euro(confrontoVendite.totale/100)}
+              {confrontoVendite.base != null && <> · {tr("Valore di riferimento")} {euro(confrontoVendite.base/100)}</>}
+            </summary>
+            <p className="my-2 text-muted-foreground">{tr("Importi senza IVA. Il riepilogo usa il valore di riferimento se presente. Il piano somma le voci di vendita della versione selezionata.")}</p>
+            {confrontoVendite.libere > 0 && <p>{tr("Voci di vendita senza collegamento attivo")} · {confrontoVendite.libere}</p>}
+            {confrontoVendite.righe.map(f=><div key={f.id} className="flex flex-wrap justify-between gap-2 border-t py-2">
+              <strong>{f.nome}</strong><span>{tr("Piano")} {f.budget==null ? tr("Non collegata") : euro(f.budget/100)}</span>
+              <span>{tr("Unità")} {f.prezzo==null ? "—" : euro(f.prezzo/100)}</span>
+              {f.budget!=null && f.prezzo!=null && <span>{tr("Piano meno unità")} {euro((f.budget-f.prezzo)/100)}</span>}
+            </div>)}
+          </details>}
           {g.modello !== "appalto" && riepilogo.permessi.importi && riepilogo.permessi.costi && (
             <div className="rounded-lg border bg-card px-3 py-2 text-sm tabular-nums">
-              <div className="flex flex-wrap gap-x-6 gap-y-1">
+              {!incompleto && <div className="flex flex-wrap gap-x-6 gap-y-1">
                 <span>Margine sul capitale massimo <strong>{finoAlPicco.length ? quotaTesto(tNetto.stima, piano.capitale.massimoStima) : "—"}</strong></span>
                 <span>{tr("ROI (margine sui costi)")} <strong>{quotaTesto(tNetto.stima, piano.confronto.totali.costi.stima)}</strong></span>
                 <span>Margine sui ricavi <strong>{quotaTesto(tNetto.stima, piano.confronto.totali.ricavi.stima)}</strong></span>
-              </div>
+              </div>}
               <p className="mt-0.5 text-[11px] text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
               {picco && finoAlPicco.length > 0 && <details className="mt-1 text-[13px]" onToggle={e => setMostraPicco(e.currentTarget.open)}>
                 <summary className="cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>

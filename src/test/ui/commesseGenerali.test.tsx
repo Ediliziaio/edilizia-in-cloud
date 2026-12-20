@@ -389,8 +389,7 @@ describe("le schede dei moduli", () => {
       righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
     });
     disegna();
-    if (!margini) expect(screen.queryByText("Quadro imprenditore")).not.toBeInTheDocument();
-    else fireEvent.click(screen.getByRole("button", { name: "Tutti gli indicatori" }));
+    expect(screen.queryByRole("region", { name: "Quadro imprenditore" })).not.toBeInTheDocument();
     const confronto = screen.queryByText("Margine a fine operazione · Bozza");
     if (!margini) expect(confronto).not.toBeInTheDocument();
     else {
@@ -407,7 +406,7 @@ describe("le schede dei moduli", () => {
       voci:vociPiano(ipotesiDiPartenza("sviluppo","2026-01")),righe:[],incassi:[],immobiliare:true,figlie:[],unita:null});
     m.piano.budgetCompleto=false;
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Tutti gli indicatori" }));
+    expect(screen.getByRole("heading", { name: "La commessa in numeri" })).toBeVisible();
     const area=screen.getByText("Margine a fine operazione · Bozza").closest("a")!;
     expect(area).toHaveTextContent("Stima provvisoria");
     expect(area).toHaveTextContent("Margine a budget");

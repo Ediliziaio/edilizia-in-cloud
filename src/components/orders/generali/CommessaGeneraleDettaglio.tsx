@@ -592,7 +592,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const sintesiVuota = quadroCompleto && barraLavori && fabbisognoNelMargine
     && !numeri.some((x) => x.id === "residuo" || x.id === "assegnare");
 
-  const [analisi, setAnalisi] = useState(false);
+  const [analisi, setAnalisi] = useState(true);
   const direzione = confrontoMargine && r.permessi.margini && r.generale.modello === "sviluppo";
   if (direzione && n.piano && !analisi) {
     const { costi, ricavi } = n.piano.confronto.totali;
@@ -627,7 +627,6 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
 
   return (
     <section aria-labelledby="generale-numeri-titolo" className="generale-hero">
-      {direzione && <button type="button" onClick={()=>setAnalisi(false)}>← {tr("Quadro imprenditore")}</button>}
       <header className="generale-hero-heading">
         <div className="flex-wrap"><span className="generale-hero-icon"><LayoutDashboard aria-hidden="true" /></span><h2 id="generale-numeri-titolo">{tr("La commessa in numeri")}</h2>{budgetInBozza && <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs">{tr("Piano in bozza")}</span>}</div>
         {(mostraDettaglio || compatto) && <button type="button" className="generale-kpi-toggle"
@@ -699,6 +698,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
         </div>
       </div>
       <div id="generale-numeri-dettaglio" hidden={!dettagliAperti}>
+        {direzione && <button type="button" className="text-sm underline" onClick={()=>setAnalisi(false)}>{tr("Vista sintetica")}</button>}
         {dettagliAperti && <>
           {costiComuni.errore && (
             <div role="alert" className="generale-kpi-avviso">
