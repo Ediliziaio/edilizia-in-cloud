@@ -1,4 +1,6 @@
+import { datePagamentiSubappalti } from "./cashFlowQuadro";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
+import { ripartisciCostiDiretti, type CostoDiretto } from "./costiDirettiFasi";
 import { costiPerDestinazione } from "./quoteCostoCommessa";
 /**
  * Dossier economico della commessa: tutto quello che serve per stamparne
@@ -42,6 +44,7 @@ export interface DossierEconomico {
   senzaFase: EconomiaFase;
   quadro: QuadroPagamenti | null;
   totaliQuadro: TotaliQuadro | null;
+  dateSub?: ReturnType<typeof datePagamentiSubappalti>;
   /**
    * Soldi usciti che non hanno una fattura e non stanno nel quadro pagamenti:
    * la manodopera interna e le provvigioni, alla data in cui sono state pagate.
@@ -63,7 +66,7 @@ async function righe<T>(q: PromiseLike<{ data: T[] | null; error: unknown }>): P
 
 export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: { strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
   const conUscite = opzioni.conUscite !== false;
-  const campiCosto = CAMPI_COSTO_DIRETTO;
+  const campiCosto = CAMPI_COSTO_DIRETTO + ", order_work_phase_id";
   const [ordine, marg, persone, ditte, fasi, materiali, voci, acquisti, movimenti, costiDiretti, costiRipartiti, quadroRaw, personePagate, commercialiPagati] = await Promise.all([
     db.from("orders").select("company_id, order_code, description, percentuale_avanzamento, work_start_date, work_end_date").eq("id", orderId).maybeSingle(),
     db.from("v_ordine_marginalita").select(ORDER_ECONOMICS_COLUMNS).eq("id", orderId).maybeSingle(),
@@ -76,8 +79,8 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
       .eq("order_id", orderId).in("movement_type", ["carico", "scarico"])).catch((): Record<string, unknown>[] => []),
-    allPaymentRows<CostoRiga>((da,a) => db.from("company_costs").select(campiCosto).eq("order_id", orderId).filter("annullato_il","is","null").order("id").range(da,a)),
-    allPaymentRows<CostoRiga>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
+    allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).eq("order_id", orderId).filter("annullato_il","is","null").order("id").range(da,a)),
+    allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
     conUscite ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
     righe<Record<string, unknown>>(db.from("order_employees").select("total_cost, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("order_salespeople").select("commission_amount, deduction_amount, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
@@ -91,7 +94,17 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     ...persone.map((e) => ({ phase_id: (e.phase_id as string) ?? null, source: "employee" as const, cost_preventivo: n(e.cost_preventivo), cost_consuntivo: n(e.total_cost) })),
     ...ditte.map((t) => ({ phase_id: (t.phase_id as string) ?? null, source: "team" as const, cost_preventivo: n(t.cost_preventivo), cost_consuntivo: n(t.total_cost), vat_rate: t.vat_rate == null ? null : n(t.vat_rate) })),
   ];
+  const visti = new Map([...costiDiretti, ...costiRipartiti].map((c) => [c.id as string, c]));
   const economia = economiaFasi({
+    // La quota della fattura già coperta da una squadra o da un ordine vale zero.
+    costiDiretti: ripartisciCostiDiretti({
+      fasi: fasi.map(f => ({ id: String(f.id), name: String(f.name) })),
+      costi: [...visti.values()].map<CostoDiretto>(c => ({
+        id: c.id, phase_id: c.order_work_phase_id ?? null,
+        importo: quotaCostoDiretto(c, orderId), subappaltatore_id: null,
+        tipo_fornitore: c.suppliers?.tipo ?? null,
+      })),
+    }),
     fasi: fasi.map((f) => ({ id: f.id as string, importo_venduto: f.importo_venduto == null ? null : n(f.importo_venduto) })),
     righe: materiali.map((r) => ({
       id: r.id as string, phase_id: (r.phase_id as string) ?? null, quantity: n(r.quantity),
@@ -107,7 +120,6 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
 
   // Costi diretti per tipo di fornitore, con la regola della vista del margine.
   const direttiPerTipo: Record<string, number> = {};
-  const visti = new Map([...costiDiretti, ...costiRipartiti].map((c) => [c.id as string, c]));
   for (const c of visti.values()) {
     const q = quotaCostoDiretto(c as Parameters<typeof quotaCostoDiretto>[0], orderId);
     if (q === 0) continue;
@@ -156,7 +168,24 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
   });
 
   const quadro = quadroRaw?.error ? null : normalizzaQuadro(quadroRaw?.data);
+  let dateSub: DossierEconomico["dateSub"];
+  if (quadro && o.company_id && quadro.uscite.some(u => u.origine_tipo === "subappalto" && u.pagato > 0)) {
+    const movimenti = await allPaymentRows<{cost_id:string|null;entry_date:string;amount:number}>((da, a) =>
+      db.from("prima_nota_entries").select("cost_id,entry_date,amount").eq("company_id",o.company_id)
+        .eq("order_id",orderId).eq("direction","uscita").not("cost_id","is",null).order("id").range(da,a))
+      .catch((): never[] => []);
+    const ids = [...new Set(movimenti.flatMap(m => m.cost_id ? [m.cost_id] : []))];
+    const fatture: {company_cost_id:string|null;contratto_subappalto_id:string|null}[] = [];
+    for (let i=0;i<ids.length;i+=50) {
+      const gruppo = await allPaymentRows<(typeof fatture)[number]>((da,a) =>
+        db.from("fatture_ricevute").select("company_cost_id,contratto_subappalto_id").eq("company_id",o.company_id)
+          .in("company_cost_id",ids.slice(i,i+50)).order("id").range(da,a)).catch((): never[] => []);
+      fatture.push(...gruppo);
+    }
+    dateSub = datePagamentiSubappalti(quadro.uscite, fatture, movimenti);
+  }
   return {
+    dateSub,
     ordine: { codice: (o.order_code as string) ?? null, descrizione: (o.description as string) ?? null, avanzamento, inizio, fine },
     conto,
     margineDiretto: { importo: actual.margin, pct: actual.marginPct },

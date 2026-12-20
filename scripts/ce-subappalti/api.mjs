@@ -129,7 +129,10 @@ try {
           : "") +
         "commit;",
     );
-    if (demo) sql(readFileSync("scripts/ce-subappalti/fattura-mista.sql", "utf8"));
+    if (demo) {
+      sql(readFileSync("scripts/ce-subappalti/fattura-mista.sql", "utf8"));
+      sql(readFileSync("scripts/ce-subappalti/cantiere-misto.sql", "utf8"));
+    }
     sql(
       "update auth.users set instance_id='00000000-0000-0000-0000-000000000000',aud='authenticated',role='authenticated',encrypted_password=extensions.crypt('" +
         password +

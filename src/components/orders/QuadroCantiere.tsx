@@ -1,3 +1,4 @@
+import { GraficoRisultato } from "./GraficoRisultato";
 import { useState, useMemo, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -345,18 +346,6 @@ export function QuadroCantiere({
       Icon: Scale,
     },
   ];
-  const passaggi: [string, number | null, number | null][] = [
-    ["Ricavi di riferimento", base, 0],
-    ["Costi della commessa", costi, margine],
-    ["Margine diretto", margine, 0],
-    ["Quota struttura", quota, netto],
-    ["Dopo la struttura", netto, 0],
-  ];
-  const punti = passaggi.flatMap(([, n, start]) =>
-    n == null || start == null ? [] : [start, start + n],
-  );
-  const minimo = Math.min(0, ...punti),
-    scala = Math.max(1, Math.max(0, ...punti) - minimo);
   return (
     <section className="ce23" aria-label="Sintesi economica">
       {!compatto && <div className="ce-kpi">
@@ -379,10 +368,9 @@ export function QuadroCantiere({
           </div>
         ))}
       </div>}
-      <div className="ce-panel ce-bridge">
+      <div className={compatto ? "" : "ce-panel ce-bridge"}>
         <div>
-          <h3>Dal ricavo al risultato</h3>
-          <p>{etichetta} · IVA esclusa</p>
+          {!compatto && <><h3>Dal ricavo al risultato</h3><p>{etichetta} · IVA esclusa</p></>}
           <button
             type="button"
             aria-expanded={sim}
@@ -391,7 +379,7 @@ export function QuadroCantiere({
             <Calculator />
             {sim ? "Chiudi simulazione" : "Simula margine"}
           </button>
-          <details>
+          {!compatto && <details>
             <summary>
               <Info /> Come viene calcolato?
             </summary>
@@ -399,40 +387,9 @@ export function QuadroCantiere({
             presenti nel conto. La struttura segue la quota aziendale attribuita
             ai mesi del cantiere. I pagamenti restano separati. Un trattino
             indica un dato mancante.
-          </details>
+          </details>}
         </div>
-        <div>
-          {passaggi.map(([nome, n, start], i) => (
-            <div className="ce-step" key={nome}>
-              <span>{nome}</span>
-              <div>
-                {n != null && start != null && (
-                  <i
-                    style={{
-                      left:
-                        (100 * (Math.min(start, start + n) - minimo)) / scala +
-                        "%",
-                      width: (Math.abs(n) * 100) / scala + "%",
-                      background:
-                        n < 0
-                          ? "#c33041"
-                          : [
-                              "#2661ce",
-                              "#ee8b39",
-                              "#119681",
-                              "#a999da",
-                              "#0c7467",
-                            ][i],
-                    }}
-                  />
-                )}
-              </div>
-              <b className={n != null && n < 0 ? "ce-red" : ""}>
-                {i % 2 && n != null ? signed(-n) : euro(n)}
-              </b>
-            </div>
-          ))}
-        </div>
+        {!compatto && <GraficoRisultato euro={euro} valori={{ricavi:base,costi,margineDiretto:margine,struttura:quota,margineDopo:netto}}/>}
       </div>
       {sim && (
         <Simula

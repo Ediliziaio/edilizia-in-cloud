@@ -1,3 +1,4 @@
+import { GraficoRisultato } from "./GraficoRisultato";
 import { Indicatori, StrumentiPrevisione, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
@@ -164,7 +165,9 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const vista: Vista = vistaScelta ?? (p.stimaCompleta ? "fine" : "oggi");
   const haStime = Object.values(stime).some((v) => v != null);
   const haBozze = Object.keys(bozze).length > 0 || (!puoSalvare && Object.keys(localiVisibili).length > 0);
-  const strutturaNota = p.struttura.finale != null;
+  const periodo = vista === "fine" ? "finale" : "consuntivo";
+  const limiteGrafico = vista === "fine" && p.margineDiretto.finale == null;
+  const strutturaNota = p.struttura[periodo] != null;
   const titoloMargine = strutturaNota ? t("Margine dopo struttura") : t("Margine diretto");
   const margine = strutturaNota ? p.margineDopoStruttura : p.margineDiretto;
   const percento = (m: number | null, r: number | null) => (m == null || r == null || r <= 0 ? null : Math.round((m / r) * 10000) / 100);
@@ -379,21 +382,24 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
 
       {props.indicatori && <Indicatori dati={props.indicatori} p={p} apri={apriRiga} />}
       {props.mostraMargini && (
-        <div className="mt-2">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-muted/40 px-2.5 py-2">
+        <div className="ce-sintesi mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:px-4 dark:bg-muted/40">
+          <div className="ce-risultato">
+          <div className="space-y-1">
             {vista === "fine" ? (
               p.stimaCompleta || margine.finale != null ? (
                 <>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{titoloMargine} · {t("a fine lavori")}</p>
-                  <p className={cn("text-xl font-bold tabular-nums", (margine.finale ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
+                  <p className={cn("text-2xl font-bold tabular-nums", (margine.finale ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
                     {eur(margine.finale)} <span className="text-sm font-semibold">{pct(percento(margine.finale, p.ricavi.finale))}</span>
                   </p>
-                  <p className="text-xs">{t("Budget {importo}", { importo: eur(margine.budget) })} · <Delta v={margine.delta} /></p>
+                  {margine.budget != null ? <p className="text-xs">{t("Budget {importo}", { importo: eur(margine.budget) })} · <Delta v={margine.delta} /></p>
+                    : p.margineDiretto.delta != null ? <p className="text-xs">{t("Scarto sul margine diretto")} · <Delta v={p.margineDiretto.delta} /></p>
+                    : <p className="text-xs text-muted-foreground">{t("Budget del margine non disponibile")}</p>}
                 </>
               ) : (
                 <>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Margine diretto a fine lavori · al massimo")}</p>
-                  <p className={cn("text-xl font-bold tabular-nums", p.margineDirettoMassimo >= 0 ? "text-amber-700" : "text-red-700")}>
+                  <p className={cn("text-2xl font-bold tabular-nums", p.margineDirettoMassimo >= 0 ? "text-amber-700" : "text-red-700")}>
                     {eur(p.margineDirettoMassimo)} <span className="text-sm font-semibold">{pct(percento(p.margineDirettoMassimo, p.ricavi.finale))}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">{t("Costi già certi {importo}: maturati, ordinati e a contratto.", { importo: eur(p.costiFinaliNoti) })}</p>
@@ -402,7 +408,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             ) : (
               <>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{titoloMargine} · {t("sul lavoro fatto ad oggi")}</p>
-                <p className={cn("text-xl font-bold tabular-nums", (margine.consuntivo ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
+                <p className={cn("text-2xl font-bold tabular-nums", (margine.consuntivo ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
                   {eur(margine.consuntivo)} <span className="text-sm font-semibold">{pct(percento(margine.consuntivo, p.ricavi.consuntivo))}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -419,6 +425,20 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 <span>{t("Per chiudere il finale manca la stima di: {voci}.", { voci: p.vociDaStimare.map((l) => t(l)).join(", ") })}</span>
               </p>
             )}
+          </div>
+          <GraficoRisultato euro={eur} traduci={t} limite={limiteGrafico}
+            valori={{
+              ricavi:p.ricavi[periodo],
+              costi:limiteGrafico ? p.costiFinaliNoti : p.costiDiretti[periodo],
+              margineDiretto:limiteGrafico ? p.margineDirettoMassimo : p.margineDiretto[periodo],
+              struttura:p.struttura[periodo],
+              margineDopo:p.margineDopoStruttura[periodo]
+            }}
+            apri={key => {
+              const id = "totale-"+key;
+              if (document.getElementById("ce-riga-"+id)) apriRiga(id);
+              else setSpiegato(key);
+            }}/>
           </div>
         </div>
       )}

@@ -61,3 +61,29 @@ La prova scripts/ce-subappalti/fattura-mista.sql usa tre conti sintetici omonimi
 - I documenti coperti da ordine di acquisto o squadra restano nel rispettivo flusso. Il collaudo della fattura mista riguarda un acquisto diretto. Restano da verificare separatamente fatture miste con copertura parziale da ordine, sconti di testata su righe ripartite fra più cantieri e IVA parzialmente indetraibile. Sulle quote selettive resta il criterio proporzionale alla quota assegnata. La correzione di lettura riguarda il prospetto di commessa. Le categorie storiche archiviate restano intatte.
 
 Per ripristinare il solo comportamento precedente della lettura nel laboratorio si può ricreare il clone omettendo la migrazione CE31 e la relativa prova, mantenendo la funzione di 20291224111000_quote_commessa_righe.sql. Per tornare alla UI precedente usare il commit locale precedente e rigenerare la build nello stesso ambiente isolato. Nessuna pubblicazione.
+
+## CE33 · Casa delle Magnolie
+
+La modalità `--demo-locale` aggiunge una seconda commessa sintetica dopo la CE22, esclusivamente nel clone CE22 con rete disattivata. Il suo ID è `d2330000-0000-4000-a000-000000000033`. Le date coprono tre mesi di calendario, otto mesi prima del mese di preparazione della demo. Le voci nascono nel database locale. Il computo è collegato a lavorazioni e fasi tramite identificativi, senza caricare un originale su Storage.
+
+In Economia → Margini e costi, selezionare la barra Costi diretti e poi Costi per fase. Selezionare Quota struttura e aprire Ripartizione mensile per leggere le categorie. Simulare un mese di ritardo aggiunge 3.000 € alla proiezione sulla base storica della commessa conclusa. L'ipotesi non modifica il contratto. Il budget dopo struttura rimane indisponibile perché non esiste un preventivo storico di quella quota.
+
+| Verifica | Importo netto |
+|---|---:|
+| 12 voci di vendita su 6 fasi | 80.000 € |
+| 420 ore di 3 operai interni | 10.720 € |
+| Idraulico, elettrico e posa | 22.600 € |
+| Materiali | 14.200 € |
+| Noleggi fuori budget | 1.200 € |
+| Trasporto fuori budget | 600 € |
+| Totale costi diretti | 49.320 € |
+| Scostamento sul budget diretto di 48.472 € | +848 € |
+| Margine diretto | 30.680 € |
+| Struttura | 9.000 € |
+| Margine dopo struttura | 21.680 € |
+
+La quota mensile somma ufficio 1.200 €, magazzino 850 €, utenze 300 €, commercialista 350 € e software e assicurazioni 300 €. La demo usa un unico cantiere con date valide in quei mesi. Gli ordini storici privi di date sono esclusi. La ripartizione è una stima gestionale.
+
+Il SAL cliente è cumulativo. La rettifica porta il maturato a 80.000 € senza generare una terza rata. Le due rate da 40.000 € sono una incassata e una aperta. Per semplicità, IVA simulata a zero sul contratto cliente e sui tre subappalti. Le tre fatture miste includono il 22% di IVA in cassa. I costi degli operai risultano maturati senza esborso registrato. Le 6 uscite lorde di 42.120 € hanno pagamenti di 18.200 € e un residuo di 23.920 €. Il saldo è 21.800 €. La stampa ripartisce le uscite dei contratti sulle date di prima nota solo a parità di importo. Se il cumulato non quadra, la serie mensile viene sospesa.
+
+Con la demo locale attiva, eseguire `CE_MISTO=1 node scripts/ce-subappalti/verifica-locale.mjs` per Chromium e `CE_MISTO=1 node scripts/ce-subappalti/firefox-locale.mjs` per Firefox. Senza la variabile si ripete la prova CE22. Gli script di preparazione non sono migrazioni da pubblicare. Per tornare alla sola CE22 usare una nuova demo del commit precedente, senza eseguire cancellazioni su aziende o documenti.

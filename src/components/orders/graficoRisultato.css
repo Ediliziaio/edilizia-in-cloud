@@ -1,0 +1,36 @@
+.ce-sintesi {container-type:inline-size}
+.ce-risultato {
+  display:grid;
+  grid-template-columns:minmax(230px, 30%) minmax(0, 1fr);
+  align-items:center;
+  gap:20px;
+}
+.ce-risultato > :first-child {border-right:1px solid #dfe6ef;padding-right:16px}
+.ce-grafico {container-type:inline-size;font-variant-numeric:tabular-nums;min-width:0}
+.ce-barra {
+  display:grid;
+  grid-template-columns: minmax(114px, 20%) minmax(0,1fr) minmax(118px,auto);
+  align-items:center;
+  gap:12px;
+  width:100%;
+  min-height:30px;
+  padding:3px 4px;
+  text-align:left;
+  font-size:13px;
+  border-radius:5px;
+}
+.ce-barra strong {text-align:right;font-weight:600;white-space:nowrap}
+button.ce-barra:hover,button.ce-barra:focus-visible {background:#2563eb0c;color:#2261bb}
+button.ce-barra:focus-visible {outline:2px solid #2563eb}
+.ce-traccia {position:relative;background:#e6ecf4;height:11px;border-radius:4px}
+.ce-traccia i {position:absolute;height:100%;border-radius:4px}
+.ce-traccia .ce-zero {height:calc(100% + 6px);top:-3px;background:#64748b;width:1px}
+.dark .ce-traccia {background:#334155}
+@container(max-width:740px) {
+  .ce-risultato {grid-template-columns:100%;gap:8px}
+  .ce-risultato > :first-child {border-right:0;padding:0}
+}
+@container(max-width:445px) {
+  .ce-barra {grid-template-columns:1fr auto;gap:4px;min-height:44px;font-size:12px;padding:4px 0}
+  .ce-traccia {grid-row:2;grid-column:1/-1;height:7px}
+}

@@ -126,33 +126,6 @@
   font-size: 12px;
   color: var(--muted);
 }
-.ce-step {
-  display: grid;
-  grid-template-columns: 145px 1fr 118px;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  min-height: 30px;
-}
-.ce-step > div {
-  background: #f1f5fa;
-  position: relative;
-  height: 12px;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.ce-step i {
-  position: absolute;
-  height: 100%;
-  border-radius: 4px;
-}
-.ce-step b {
-  text-align: right;
-  font-weight: 620;
-}
-.ce-step:last-child {
-  font-weight: 650;
-}
 .ce-row {
   display: flex;
   align-items: center;
@@ -311,16 +284,6 @@
   }
   .ce-kpi > div:first-child {
     grid-column: span 2;
-  }
-  .ce-step {
-    grid-template-columns: 1fr auto;
-    gap: 3px;
-    margin: 9px 0;
-  }
-  .ce-step > div {
-    grid-row: 2;
-    grid-column: span 2;
-    height: 7px;
   }
   .ce-bridge {
     padding: 14px;

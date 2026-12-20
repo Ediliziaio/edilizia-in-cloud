@@ -147,6 +147,9 @@ export function OrderEconomicsSummary({
   const { data: daFatturare } = useMerceDaFatturare(orderId);
   const structure = useCompanyStructure();
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
+  const mensileSimulazione = storico?.totale != null && storico.mesi > 0 &&
+    ((avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" || !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId)))
+    ? storico.totale / storico.mesi : structure.data?.monthlyPerActiveOrder;
   const structureImpact = useMemo(
     () => calculateOrderStructureImpact({
       storico,
@@ -305,7 +308,7 @@ export function OrderEconomicsSummary({
             : null),
       ]);
       const html = htmlContoEconomico({ ...dossier, conto }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
-        { baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
+        { strutturaPerCategoria: storico?.voci, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -599,7 +602,7 @@ export function OrderEconomicsSummary({
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          <PrevisioneFineLavori indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
             approfondimenti={previsto.fonti && permessi.canViewCosts ? {
               manodopera: permessi.canViewEmployees && <OreFasi fonti={previsto.fonti}/>,
               materiali: permessi.canViewWarehouse && <ConsumiCantiere orderId={orderId} fonti={previsto.fonti}/>,
@@ -767,7 +770,7 @@ export function OrderEconomicsSummary({
               </>,
               struttura: <>
                 {structure.isLoading && <Skeleton className="h-8" />}
-                {quality.canShowMargin && structure.data && structure.data.fixedCostsMonthly === 0 && (
+                {quality.canShowMargin && structure.data && storico?.totale == null && structure.data.fixedCostsMonthly === 0 && (
                   <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
                 )}
                 {quality.canShowMargin && structure.data?.storico && (
@@ -783,6 +786,16 @@ export function OrderEconomicsSummary({
                 {quality.canShowMargin && storico && storico.totale != null && (
                   <details className="mt-3 rounded-lg border p-3 text-sm">
                     <summary className="cursor-pointer font-semibold">Ripartizione mensile · {formatCurrency(storico.totale)}</summary>
+                    {storico.voci && storico.voci.size > 0 && (
+                      <dl className="my-2 divide-y">
+                        {[...storico.voci].sort((a,b) => b[1]-a[1]).map(([nome, importo]) => (
+                          <div key={nome} className="flex justify-between gap-2 py-1">
+                            <dt className="min-w-0 break-words">{nome}</dt>
+                            <dd className="whitespace-nowrap font-medium tabular-nums">{formatCurrency(importo)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                     <p className="my-2">Ogni giorno la quota di struttura è divisa tra i cantieri attivi. L’intervallo indica il minimo e il massimo giornaliero.</p>
                     <table className="w-full text-right tabular-nums">
                       <thead><tr><th className="text-left">Mese</th><th>Giorni</th><th>Cantieri</th><th>Quota</th></tr></thead>

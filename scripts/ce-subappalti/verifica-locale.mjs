@@ -37,6 +37,11 @@ try {
   p.on("pageerror", (e) => eccezioni.push(e.message.slice(0, 120)));
   const inizio = new URL((await fetch(origine, {redirect:"manual"})).headers.get("location") || "/", origine);
   assert.equal(inizio.origin, origine);
+  if (process.env.CE_MISTO) {
+    inizio.pathname = "/azienda/ordini/d2330000-0000-4000-a000-000000000033";
+    inizio.search = "?tab=finanza&vista_economia=margini";
+    inizio.hash = "section-conto-economico";
+  }
   await p.goto(inizio.href, {
     waitUntil: "domcontentloaded",
     timeout: 18000,
@@ -55,6 +60,11 @@ try {
     await conto.evaluate((e) => e.scrollIntoView({ block: "start" }));
   await p.waitForTimeout(2100);
   const voce = name => conto.getByRole("button", {name, exact:true});
+  if (process.env.CE_MISTO) {
+    await (await import("./verifica-misto.mjs")).verifica({ p, b, conto, voce });
+    assert.deepEqual(eccezioni, []);
+    assert.deepEqual([...errors].filter(e => e.includes("/rest/")), []);
+  } else {
   const toggle = voce("Subappalti e ditte");
   const rows = conto.locator("tr[data-contratto]");
   assert.equal(await rows.count(), 0);
@@ -70,6 +80,9 @@ try {
   const totali = async () => Promise.all(["Costi diretti","Margine diretto"].map(name =>
     voce(name).locator("xpath=ancestor::tr[1]").innerText()));
   const prima = await totali();
+  const grafico = conto.getByRole("group", { name: "Dal ricavo al risultato" });
+  assert.equal(await grafico.getByRole("button").count(),3);
+  assert.ok((await grafico.innerText()).includes("35.000,00"));
   await p.getByRole("button",{name:"Scarica conto economico",exact:true}).click();
   const iframe = p.frameLocator('iframe[title="Conto economico della commessa"]');
   const doc = iframe.locator("body");
@@ -285,6 +298,7 @@ try {
   assert.deepEqual([...errors].filter(e => e.includes("/rest/") || e.includes("/auth/")), []);
   assert.deepEqual(eccezioni, []);
   console.log("OK · sei margini, quadrature, storico, Excel e mobile");
+  }
 } finally {
   await b.close();
 }

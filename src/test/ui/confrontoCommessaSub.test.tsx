@@ -96,9 +96,11 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", (
     />,
   );
   expect(view.container.textContent).toContain("11.000,00");
+  const grafico = screen.getByRole("group", { name: "Dal ricavo al risultato" });
+  expect(grafico.textContent).toContain("11.000,00");
   const select = screen.getByRole("combobox", { name: /Simula un ritardo/ });
   fireEvent.change(select, { target: { value: "1" } });
-  expect(view.container.textContent).toContain("8.000,00");
+  expect(grafico.textContent).toContain("8.000,00");
   expect(view.container.textContent).toContain("6,67%");
   fireEvent.change(select, { target: { value: "0" } });
   expect(view.container.textContent).toContain("11.000,00");
