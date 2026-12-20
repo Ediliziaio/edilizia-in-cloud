@@ -20,7 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { asseEuro } from "@/lib/orders/generali/cassaLettura";
 import { moduliDelModello } from "@/lib/orders/generali/moduli";
-import { serieUtileMensile, tacchePerLarghezza, type PuntoUtile } from "@/lib/orders/generali/utileMensile";
+import { aggiungiMesi, serieUtileMensile, tacchePerLarghezza, type PuntoUtile } from "@/lib/orders/generali/utileMensile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 
@@ -138,9 +138,8 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
     dopo.set("vista-piano", "andamento");
     setParametri(dopo, { replace: true });
   };
-  const nota = serie.chiusi <= 1
-    ? t("Il grafico cresce di un punto a fine mese: l'ultimo giorno di ogni mese l'utile si salva da solo.")
-    : t("Un punto a ogni fine mese; il mese in corso è provvisorio.");
+  const prima = serie.punti.find(p => p.mese === aggiungiMesi(ultimo.mese, -1));
+  const nota = t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.");
 
   return (
     <section className="generale-panel px-3 py-2.5 sm:px-4 sm:py-3" aria-labelledby="utile-mensile-titolo">
@@ -153,6 +152,9 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
             {ultimo.stato === "in_corso" ? t("Stimato a oggi") : t("Stimato a {mese}", { mese: nomeMese(ultimo.mese) })}{" "}
             <strong className={cn("text-sm tabular-nums text-foreground", utile < 0 && ROSSO)}>{euro(utile)}</strong>
           </span>
+          {prima?.stimato != null && <span className={cn("tabular-nums", tonoUtile(utile - prima.stimato))}>
+            {t("{importo} sul mese precedente", { importo: euroSegno(utile - prima.stimato) })}
+          </span>}
           {ultimo.differenza !== null && Math.abs(ultimo.differenza) >= 1 && (
             <span className={cn("tabular-nums", tonoUtile(ultimo.differenza))}>
               {t("{importo} sul previsto", { importo: euroSegno(ultimo.differenza) })}
@@ -209,6 +211,21 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
           </button>
         )}
       </footer>
+      {conImporti && <details className="my-2 text-sm">
+        <summary className="cursor-pointer font-medium">{t("Come cambia l’utile")}</summary>
+        {serie.punti.map((p,i)=>{
+          if (p.ricavi == null || p.costi == null) return null;
+          const prima = serie.punti[i-1];
+          const delta = prima?.ricavi != null && prima.costi != null
+            ? {ricavi:p.ricavi-prima.ricavi,costi:p.costi-prima.costi} : null;
+          return <div key={p.mese} className="flex flex-wrap justify-between gap-2 border-b py-2">
+            <b>{nomeMese(p.mese)}</b>
+            {delta ? <><span>{t("Ricavi")} {euroSegno(delta.ricavi)}</span><span>{t("Costi")} {euroSegno(delta.costi)}</span>
+              <strong>{t("Variazione utile")} {euroSegno(delta.ricavi-delta.costi)}</strong></> :
+              <span>{t("Utile")} {euro(p.ricavi-p.costi)} · {t("Mese precedente non disponibile")}</span>}
+          </div>;
+        })}
+      </details>}
       {/* Sul telefono la nota di routine non serve: resta quando dice qualcosa (primo punto, mesi mancanti, piano senza mesi). */}
       <p className={cn("mt-0.5 text-[11px] text-muted-foreground", serie.chiusi > 1 && serie.mancanti === 0 && serie.conDatePiano && "max-sm:hidden")}>
         {nota}

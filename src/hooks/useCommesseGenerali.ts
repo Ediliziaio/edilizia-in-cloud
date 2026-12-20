@@ -633,6 +633,8 @@ export function useChiusuraGenerale(generaleId: string) {
       if (error) throw error;
     },
     onSuccess: () => {
+      const canale = supabase.getChannels().find(c => c.topic === "realtime:piano-generale-" + generaleId);
+      if (canale) void canale.send({type:"broadcast",event:"rileggi",payload:{}}).catch((): void => {});
       void qc.invalidateQueries({ queryKey: chiaviGenerali.riepilogo(generaleId) });
       void qc.invalidateQueries({ queryKey: ["orders"] });
     },

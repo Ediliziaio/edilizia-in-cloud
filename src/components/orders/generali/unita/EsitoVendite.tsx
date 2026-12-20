@@ -1,0 +1,32 @@
+import {useState} from "react";
+import {useChiusuraGenerale} from "@/hooks/useCommesseGenerali";
+import {operazioneChiusa, type RiepilogoGenerale} from "@/lib/orders/commesseGenerali";
+import {euro} from "../piano/formato";
+
+export function EsitoVendite({r,modifica}:{r:RiepilogoGenerale;modifica:boolean}){
+  const chiusura=useChiusuraGenerale(r.generale.id);
+  const [conferma,setConferma]=useState(false);
+  const attive=r.figlie.filter(f=>!f.divisa);
+  if(!attive.length) return null;
+  const chiusa=operazioneChiusa(r);
+  const rogiti=attive.filter(f=>f.statoVendita==="rogitata");
+  const visibile=r.permessi.importi && rogiti.every(f=>f.residuoUnita!=null);
+  const aperti=rogiti.filter(f=>f.residuoUnita!=null && Math.abs(f.residuoUnita)>=0.005);
+  const completo=rogiti.length===attive.length && visibile && !aperti.length;
+  return <section className="mb-3 rounded-xl border p-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <strong>{chiusa?"Operazione chiusa":"Avanzamento vendite"}</strong>
+      {(["libera","prenotata","compromesso","rogitata"] as const).map((st,i)=><span key={st}>{["Disponibili","Prenotate","Preliminari","Rogitate"][i]} <b>{attive.filter(f=>f.statoVendita===st).length}</b></span>)}
+      {visibile && <span>Da incassare sui rogiti <b>{euro(rogiti.reduce((s,f)=>s+Math.max(0,f.residuoUnita??0),0))}</b></span>}
+      {modifica && r.permessi.margini && r.permessi.costi && completo && !chiusa && !conferma &&
+        <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>setConferma(true)}>Verifica chiusura</button>}
+    </div>
+    {visibile && aperti.length>0 && <p className="mt-2">Saldi da verificare · {aperti.map(f=>f.nome).join(", ")}</p>}
+    {completo && !chiusa && conferma && <div className="mt-3 border-t pt-3">
+      <p>Tutte le unità risultano rogitate e saldate. Controlla anche costi e fatture. Chiudendo, la stima finale usa solo gli importi registrati. Puoi riaprire dal piano economico.</p>
+      <button type="button" className="mr-3 underline" disabled={chiusura.isPending} onClick={()=>setConferma(false)}>Annulla</button>
+      <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" disabled={chiusura.isPending} onClick={()=>chiusura.mutate(true,{onSuccess:()=>setConferma(false)})}>Conferma chiusura</button>
+      {chiusura.isError && <p role="alert">Chiusura non riuscita. Ricarica e verifica lo stato.</p>}
+    </div>}
+  </section>
+}

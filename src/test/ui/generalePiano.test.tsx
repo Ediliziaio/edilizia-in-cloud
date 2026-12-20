@@ -271,8 +271,8 @@ describe("la scheda del piano economico", () => {
     apriGruppi();
     const tabella = screen.getByRole("table");
     const teste = within(tabella).getAllByRole("columnheader").map((x) => x.textContent?.trim());
-    expect(teste).toEqual(expect.arrayContaining(["Previsto", "Fatturato", "Pagato", "Da pagare", "A finire", "Stima finale", "Differenza sul previsto"]));
-    expect(teste.indexOf("Fatturato")).toBeLessThan(teste.indexOf("Pagato"));
+    expect(teste).toEqual(expect.arrayContaining(["Previsto", "Registrato", "Pagato", "Da pagare", "A finire", "Stima finale", "Differenza sul previsto"]));
+    expect(teste.indexOf("Registrato")).toBeLessThan(teste.indexOf("Pagato"));
     expect(teste.indexOf("Da pagare")).toBeLessThan(teste.indexOf("A finire"));
     expect(screen.queryByText("Reale a oggi")).not.toBeInTheDocument();
     expect(within(tabella).queryByText("Scostamento")).not.toBeInTheDocument();
@@ -296,10 +296,12 @@ describe("la scheda del piano economico", () => {
     const posto = (testo: string) => righeTabella.findIndex((x) => x.includes(testo));
     expect(posto("Totale costi")).toBeLessThan(posto("Totale ricavi"));
     expect(posto("Totale ricavi")).toBeLessThan(posto("Margine"));
-    // In testa: le scritte piccole dicono fatturato e pagato; i costi vengono prima dei ricavi.
+    // In testa: le scritte piccole mostrano il saldato; i costi vengono prima dei ricavi.
     const indicatori = screen.getByLabelText("Indicatori del piano economico");
-    expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("Fatturati 396.000 € · pagati 362.000 €");
-    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("Fatturati 100.000 € · incassati 40.000 €");
+    expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("Pagati 362.000 €");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("Incassati 40.000 €");
+    expect(indicatori).not.toHaveTextContent(/registrati/i);
+    expect(screen.getByLabelText("Saldato")).toHaveTextContent(/322.000/);
     const caselle = indicatori.textContent ?? "";
     expect(caselle.indexOf("Costi finali stimati")).toBeLessThan(caselle.indexOf("Ricavi stimati"));
   });
@@ -310,7 +312,7 @@ describe("la scheda del piano economico", () => {
     const totaleCosti = within(screen.getByRole("table")).getByText("Totale costi").closest("tr")!;
     expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
     expect(totaleCosti).not.toHaveTextContent("pagati");
-    expect(within(screen.getByLabelText("Indicatori del piano economico")).getByText("Costi finali stimati").parentElement).toHaveTextContent("Fatturati 396.000 €");
+    expect(within(screen.getByLabelText("Indicatori del piano economico")).getByText("Costi finali stimati").parentElement).toHaveTextContent("Saldo non disponibile");
   });
 
   it("una voce a zero confermato non segnala un mese mancante quando non ha movimenti o residui", () => {

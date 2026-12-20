@@ -1,3 +1,5 @@
+import { EsitoVendite } from "./unita/EsitoVendite";
+import { useAggiornamentiGenerale } from "@/hooks/useAggiornamentiGenerale";
 import { euroPreciso } from "./unita/aspetto";
 import "../commessa-workspace.css";
 // src/components/orders/generali/CommessaGeneraleDettaglio.tsx
@@ -7,6 +9,8 @@ import "../commessa-workspace.css";
 // Da telefono si legge soltanto: creare, collegare e modificare si fa da tablet o computer.
 // I moduli (contratto, piano economico, unità, investitori, documenti) aggiungono le loro
 // schede accanto a «Panoramica», solo quando sono pronti e accesi dal modello (schede.tsx).
+import "./piano/direzione.css";
+import { nomeMese as mesePicco } from "./piano/formato";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRightLeft, ArrowUpRight, Banknote, Building2, CalendarRange, ChartNoAxesCombined, ChevronDown, ClipboardList, CircleDollarSign, FileCheck2, FolderOpen, HardHat, Info, Landmark, LayoutDashboard, Link2, ListChecks, MoreHorizontal, Pencil, Plus, Search, TrendingUp, Unlink, Wallet } from "lucide-react";
@@ -65,6 +69,7 @@ const VerificaOperazione = lazy(() => import("./VerificaOperazione"));
 
 export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }) {
   const { data: r, isLoading, isError, refetch } = useRiepilogoGenerale(generaleId);
+  useAggiornamentiGenerale(generaleId, r?.figlie);
   const costiComuni = useQuoteCostiComuni(r);
   const { quote } = costiComuni;
   const permissions = usePermissions();
@@ -406,6 +411,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
           <TabsContent value="panoramica" className="mt-2.5 space-y-3">{panoramica}</TabsContent>
           {schede.map((x) => (
             <TabsContent key={x.id} value={x.id} className="mt-2.5">
+              {x.id === "unita" && <EsitoVendite key={generaleId} r={r} modifica={puoModificare}/>}
               <x.Scheda {...propsScheda} />
             </TabsContent>
           ))}
@@ -586,8 +592,42 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const sintesiVuota = quadroCompleto && barraLavori && fabbisognoNelMargine
     && !numeri.some((x) => x.id === "residuo" || x.id === "assegnare");
 
+  const [analisi, setAnalisi] = useState(false);
+  const direzione = confrontoMargine && r.permessi.margini && r.generale.modello === "sviluppo";
+  if (direzione && n.piano && !analisi) {
+    const { costi, ricavi } = n.piano.confronto.totali;
+    const stima = n.piano.indicatori.stima;
+    const saldi = n.piano.pagatoNoto !== false;
+    const completo = budgetCompleto && n.piano.calendarioCompleto !== false;
+    const scarto = stima.margine - (ricavi.previsto - costi.previsto);
+    return <section className="uv-direzione" aria-label="Quadro imprenditore">
+      <header><h2 className="font-semibold">{tr("Quadro imprenditore")}</h2>
+        <small>{budgetInBozza && tr("Bozza") + " · "}{tr("Importi senza IVA")}</small></header>
+      <div className="uv-valori">
+        <div><small>{tr("Utile stimato")}</small><strong>{budgetCompleto ? euroPreciso(stima.margine) : "—"}</strong>
+          <small>{budgetCompleto ? (scarto > 0 ? "+" : "") + euroPreciso(scarto) + " " + tr("sul previsto") : tr("Completa il budget")}</small></div>
+        <div><small>{tr("Pagato")}</small><strong>{saldi ? euroPreciso(costi.pagato) : "—"}</strong><small>{tr("Costi stimati")} · {euroPreciso(costi.stima)}</small></div>
+        <div><small>{tr("Incassato")}</small><strong>{saldi ? euroPreciso(ricavi.pagato) : "—"}</strong><small>{tr("Ricavi stimati")} · {euroPreciso(ricavi.stima)}</small></div>
+        <div><small>{tr("Fabbisogno massimo")}</small><strong>{completo ? euroPreciso(stima.capitaleMassimo) : "—"}</strong>
+          <small>{completo ? (stima.meseCapitaleMassimo ? mesePicco(stima.meseCapitaleMassimo) : tr("Nessuno scoperto")) : tr("Completa date e budget")}</small></div>
+      </div>
+      <details>
+        <summary className="cursor-pointer">{n.piano.chiusa ? tr("Confronto di chiusura") : tr("Confronta col piano")}</summary>
+        <div className="overflow-x-auto"><table className="w-full text-right text-sm tabular-nums">
+          <thead><tr><th/><th>{tr("Previsto")}</th><th>{n.piano.chiusa ? tr("Consuntivo") : tr("Stima finale")}</th><th>{tr("Differenza")}</th></tr></thead>
+          <tbody>{[{nome:tr("Costi"),...costi},{nome:tr("Ricavi"),...ricavi},{nome:tr("Utile"),previsto:ricavi.previsto-costi.previsto,stima:stima.margine}].map(v=>
+            <tr key={v.nome}><th className="text-left">{v.nome}</th><td>{euroPreciso(v.previsto)}</td><td>{euroPreciso(v.stima)}</td><td>{euroPreciso(v.stima-v.previsto)}</td></tr>)}</tbody>
+        </table></div>
+      </details>
+      <footer><button type="button" className="underline" onClick={()=>setAnalisi(true)}>{tr("Tutti gli indicatori")}</button>
+        {linkUnita && <Link to={linkUnita}>{tr("Unità e vendite")}{r.figlie.some(f=>!f.divisa) && <> · {confermate.length}/{r.figlie.filter(f=>!f.divisa).length} {tr("confermate")}</>}</Link>}
+        {!n.piano.chiusa && <Link to={base+"?scheda=piano&vista-piano=cassa"}>{tr("Simula il fabbisogno")} →</Link>}</footer>
+    </section>;
+  }
+
   return (
     <section aria-labelledby="generale-numeri-titolo" className="generale-hero">
+      {direzione && <button type="button" onClick={()=>setAnalisi(false)}>← {tr("Quadro imprenditore")}</button>}
       <header className="generale-hero-heading">
         <div className="flex-wrap"><span className="generale-hero-icon"><LayoutDashboard aria-hidden="true" /></span><h2 id="generale-numeri-titolo">{tr("La commessa in numeri")}</h2>{budgetInBozza && <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs">{tr("Piano in bozza")}</span>}</div>
         {(mostraDettaglio || compatto) && <button type="button" className="generale-kpi-toggle"

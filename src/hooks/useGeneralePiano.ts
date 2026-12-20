@@ -329,6 +329,7 @@ export const vocePerDb = (v: VoceNuova, ordine: number, figliaId: string | null 
   tipo: v.tipo,
   categoria: v.categoria,
   descrizione: v.descrizione.slice(0, 300),
+  ...(v.aliquotaIva == null ? {} : { aliquota_iva: v.aliquotaIva }),
   importo: Math.max(0, Math.round(v.importo * 100) / 100),
   mese: dataDaMese(v.mese),
   durata_mesi: Math.min(120, Math.max(1, Math.round(v.durataMesi))),

@@ -1,3 +1,5 @@
+import { BaseImporto } from "./BaseImporto";
+import { importoPiano } from "@/lib/orders/generali/pianoIva";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileSpreadsheet, Loader2, Upload } from "lucide-react";
@@ -51,6 +53,7 @@ export function ImportaBusinessPlan({
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const lettura = useRef(0);
+  const [base, cambiaBase] = useState("netto");
   const [file, setFile] = useState("");
   const [originale, setOriginale] = useState<File | null>(null);
   const [hash, setHash] = useState("");
@@ -97,9 +100,11 @@ export function ImportaBusinessPlan({
   const mancanti = daImportare.length - valide.length;
   const giaPresenti = righe.filter(r => r.giaPresenti.length > 0).length;
   const totale = (tipo: "costo" | "ricavo") =>
-    valide.filter((r) => r.tipo === tipo).reduce((s, r) => s + (r.importo ?? 0), 0);
+    valide.filter((r) => r.tipo === tipo).reduce((s, r) => s + importoPiano(r.importo ?? 0, base).importo, 0);
   const carica = async (f: File | undefined) => {
     if (!f) return;
+    cambiaBase("netto");
+    setConferma(false);
     const richiesta = ++lettura.current;
     setErrore(null);
     setCaricamento(true);
@@ -186,6 +191,7 @@ export function ImportaBusinessPlan({
         setDurate(s => ({ ...s, ...Object.fromEntries(senza.map(r => [r.riga, durata])) }));
         setConferma(false);
       }} />}
+      {analisi && destinazione === "piano" && <BaseImporto valore={base} cambia={v => { cambiaBase(v); setConferma(false); }} disabilitato={occupato} />}
       {analisi && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -377,7 +383,7 @@ export function ImportaBusinessPlan({
                 tipo: r.tipo,
                 categoria: categorie[r.riga] ?? r.categoria,
                 descrizione: r.descrizione,
-                importo: r.importo !== null && r.importo >= 0 ? r.importo : 0,
+                ...importoPiano(r.importo !== null && r.importo >= 0 ? r.importo : 0, base),
                 mese: r.mese || null,
                 durataMesi: r.durataMesi ?? 1,
                 ...(r.giaPresenti.length > 0 ? { aggiungiGiaPresente: true as const } : {}),
