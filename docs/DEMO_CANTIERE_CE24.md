@@ -66,7 +66,7 @@ Per ripristinare il solo comportamento precedente della lettura nel laboratorio 
 
 La modalità `--demo-locale` aggiunge una seconda commessa sintetica dopo la CE22, esclusivamente nel clone CE22 con rete disattivata. Il suo ID è `d2330000-0000-4000-a000-000000000033`. Le date coprono tre mesi di calendario, otto mesi prima del mese di preparazione della demo. Le voci nascono nel database locale. Il computo è collegato a lavorazioni e fasi tramite identificativi, senza caricare un originale su Storage.
 
-In Economia → Margini e costi, selezionare la barra Costi diretti e poi Costi per fase. Selezionare Quota struttura e aprire Ripartizione mensile per leggere le categorie. Simulare un mese di ritardo aggiunge 3.000 € alla proiezione sulla base storica della commessa conclusa. L'ipotesi non modifica il contratto. Il budget dopo struttura rimane indisponibile perché non esiste un preventivo storico di quella quota.
+In Economia → Margini e costi, selezionare la barra Costi diretti e poi Costi per fase. Selezionare Quota struttura e aprire Ripartizione mensile per leggere le categorie. Simulare un mese di ritardo aggiunge 3.000 € alla proiezione sulla base storica della commessa conclusa. L'ipotesi non modifica il contratto. Il preventivo di prova CE33-P01, convertito in commessa, conserva 8.400 € di struttura.
 
 | Verifica | Importo netto |
 |---|---:|
@@ -115,6 +115,22 @@ Il dettaglio richiede la lettura dei costi e del personale. Solo l'amministrator
 
 La colonna tecnica costo_diretto della vista v_ordine_marginalita contiene nel caso CE33 i 16.000 € di acquisti diretti. La riga di totale nel prospetto usa tutte le macro-voci, che in questo esempio chiuso quadrano con consuntivo. Duplicare acquisti, SAL, fatture o pagamenti farebbe fallire il controllo. Le sei fasi danno la stessa somma con 7.560 + 4.800 + 9.000 + 10.500 + 8.800 + 8.660 €. Il pagamento mensile di Luca non genera una seconda uscita imputata alla commessa. Un eventuale costo manuale del personale che copra le stesse ore richiede verifica della fonte.
 
-Il confronto con il budget riguarda il margine diretto. Manca il budget di struttura. Il riparto storico è parziale perché tre commesse non hanno date utilizzabili. Con le date disponibili il calcolo attribuisce a CE33 tutte le spese dei tre mesi. Il risultato dopo struttura è quindi una stima condizionata alla qualità delle date.
+### Verifica del budget e dei dati mancanti
+
+| Voce | Budget | A lavori completati | Scostamento |
+|---|---:|---:|---:|
+| Ricavi | 80.000 € | 80.000 € | 0 € |
+| Costi diretti | 48.472 € | 49.320 € | +848 € |
+| Margine diretto | 31.528 € | 30.680 € | −848 € |
+| Struttura | 8.400 € | 9.000 € | +600 € |
+| Margine dopo struttura | 23.128 € | 21.680 € | −1.448 € |
+
+Gli 848 € di maggior costo derivano da −1.360 € sui materiali, +308 € sulle ore interne, +100 € sui subappalti, +1.200 € sui noleggi e +600 € sul trasporto. Le varianti incidono sui ricavi aggiornati, mentre il confronto usa il ricavo iniziale. La stampa espone lo scarto dei margini sull'intero budget a lavori completati.
+
+Il preventivo collegato deve essere accettato o convertito, visibile e valorizzato. Se la quota manca, il confronto dopo struttura rimane indisponibile. Senza preventivo collegato, la proiezione della quota corrente è indicata come stima. Il calcolo usa i giorni effettivi di ogni mese e la previsione residua parte da domani. Le ditte esterne sono escluse dal personale di struttura. Le paghe correnti non ricostruiscono automaticamente tutte le variazioni di costo storico.
+
+Se una spesa manuale per il personale potrebbe coprire ore già valorizzate, il dettaglio mostra il riferimento da verificare. In assenza di una relazione certa con le ore, la spesa resta nel totale. Una prova unitaria separata verifica un impegno di acquisto di 1.000 € con rettifica maturata di −200 € e totale finale di 800 €.
+
+Il riparto storico è parziale perché tre commesse non hanno date utilizzabili. Con le date disponibili il calcolo attribuisce a CE33 tutte le spese dei tre mesi. Il risultato dopo struttura è quindi una stima condizionata alla qualità delle date.
 
 Le prove automatiche verificano apertura dal nome e dalla fase, due stati paga e un mese senza documento, importi di dettaglio, totale a centesimi, apertura a 390 px, nessuna fattura nel popup, struttura, scostamenti, fase e stampa. I test su CE22 mantengono il controllo separato dei sei subappalti. Il laboratorio non implementa le funzioni track-user-session e manage-totp. Non è stato effettuato un collaudo degli originali paga, del recapito o della riconciliazione bancaria degli stipendi.

@@ -1,3 +1,4 @@
+import { verificaPersonale } from "@/lib/orders/operaiConto";
 import { OperaiConto } from "./OperaiConto";
 import { ConsumiCantiere, FasiConto } from "./DettagliOperativi";
 import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
@@ -6,6 +7,7 @@ import { QuadroCantiere } from "./QuadroCantiere";
 import { LottiCommessa } from "./LottiCommessa";
 import { confrontoSal, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
 import { useImpegniAcquisti } from "@/hooks/useImpegniAcquisti";
+import { useAuth } from "@/contexts/AuthContext";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -14,8 +16,8 @@ import { useOrderEconomicsBase } from "@/hooks/useOrderEconomicsBase";
 import { useOrderControlTasks } from "@/hooks/useOrderControlTasks";
 import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructure";
 import { residuoSubappaltiNetto } from "@/lib/orders/quadroPagamenti";
-import { calculateOrderStructureImpact, strutturaResidua } from "@/lib/controlloGestione/strutturaCommessa";
-import { fmtMesi, mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
+import { calculateOrderStructureImpact, strutturaResidua, mesiStruttura } from "@/lib/controlloGestione/strutturaCommessa";
+import { fmtMesi } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { leggiSalIncluso, scartoDiretti, useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
@@ -57,6 +59,7 @@ interface EconItem {
 }
 
 interface OrderEconomicsSummaryProps {
+  quoteId?: string | null;
   salConfermato?: number | null;
   orderId: string;
   totalAmount: number;
@@ -88,6 +91,7 @@ interface OrderEconomicsSummaryProps {
 const pct1 = percentualeSincera;
 
 export function OrderEconomicsSummary({
+  quoteId,
   salConfermato = null,
   orderId,
   totalAmount,
@@ -129,7 +133,25 @@ export function OrderEconomicsSummary({
   });
   const salIncluso = maturato.isEnabled ? maturato.data ?? 0 : 0;
   const { data: daFatturare } = useMerceDaFatturare(orderId);
-  const structure = useCompanyStructure();
+  const { effectiveCompany, user } = useAuth();
+  const aziendaId = effectiveCompany?.id;
+  const puoLeggereBudget = !permessi.isLoading && permessi.canViewMargins && permessi.canViewCosts &&
+    permessi.canViewOrderAmounts && permessi.canViewPreventivi && !!quoteId && !!aziendaId && !!user?.id;
+  const preventivo = useQuery({
+    queryKey: ["ce-budget-struttura", aziendaId, user?.id, orderId, quoteId],
+    enabled: puoLeggereBudget,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("quotes")
+        .select("totale_overhead, quote_number")
+        .eq("company_id", aziendaId!).eq("id", quoteId!).is("deleted_at", null)
+        .in("status", ["accettata", "convertita"]).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const offerta = puoLeggereBudget && preventivo.isSuccess ? preventivo.data : null;
+  const budgetPreventivo = offerta?.totale_overhead ?? null;
+  const structure = useCompanyStructure(permessi.canViewMargins && permessi.canViewCosts);
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
   const mensileSimulazione = storico?.totale != null && storico.mesi > 0 &&
     ((avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" || !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId)))
@@ -153,6 +175,7 @@ export function OrderEconomicsSummary({
   const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
   const conto = useMemo(() => contoEconomicoCommessa({
     ricavi: actual.revenue,
+    ricaviBudget: actual.baseRevenue,
     salConfermato,
     avanzamentoPct,
     consuntivo: {
@@ -170,12 +193,25 @@ export function OrderEconomicsSummary({
     },
     previsto: budgetIncompleto ? null : { ...previsto.previsto, provvigioni: actual.commissions },
     struttura: {
+      budgetPreventivo,
       mensile: structure.data?.monthlyPerActiveOrder ?? null,
-      mesiPrevisti: workStartDate && workEndDate ? mesiApertura(workStartDate, workEndDate, workEndDate) : null,
+      // Una commessa collegata a un preventivo non deve ereditare il budget corrente in caso di accesso negato.
+      mesiPrevisti: quoteId ? null : mesiStruttura(workStartDate, workEndDate),
       quotaStorica: structureImpact.allocatedStructure,
       mesiMaturati: structureImpact.months,
     },
-  }), [actual, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
+  }), [actual, budgetPreventivo, quoteId, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
+  const verifiche = useMemo(() => verificaPersonale(previsto.fonti?.allAssignments ?? [],
+    previsto.fonti?.phases ?? [], direttiPerVoce.personale ?? []),
+    [previsto.fonti?.allAssignments, previsto.fonti?.phases, direttiPerVoce.personale]);
+  const daControllare = verifiche.filter(q => q.verifica).reduce((s,q) => s + Math.round(q.importo * 100), 0);
+  const controlloPersonale = permessi.canViewCosts && daControllare > 0
+    ? "Manodopera da verificare · " + formatCurrency(daControllare/100) +
+      " di costi registrati oltre alle ore. Apri la manodopera per verificare eventuali duplicati. Il totale include entrambe le fonti."
+    : undefined;
+  const origineBudget = budgetPreventivo != null ? "Budget da preventivo " + offerta?.quote_number
+    : conto.struttura.preventivo != null ? "Budget stimato sulla quota mensile corrente"
+    : "Budget di struttura non disponibile";
   // Da dove arriva ogni macro-voce del consuntivo: la riga si apre e lo mostra.
   // Nessun numero nuovo — sono le stesse fonti che compongono il totale.
   const dettagliVoci = useMemo(() => {
@@ -246,7 +282,8 @@ export function OrderEconomicsSummary({
             : null),
       ]);
       const html = htmlContoEconomico({ ...dossier, conto }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
-        { strutturaPerCategoria: storico?.voci, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
+        { strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
+          verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -425,7 +462,7 @@ export function OrderEconomicsSummary({
           {t("Conto economico")}
         </CardTitle>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void scaricaConto()} disabled={preparando}
+          <button type="button" onClick={() => void scaricaConto()} disabled={preparando || structure.isFetching || preventivo.isFetching || impegniOda.isLoading}
             className="inline-flex h-7 items-center gap-1 rounded-md border bg-white px-2 text-xs font-medium hover:bg-muted disabled:opacity-60 max-sm:hidden"
             title={t("Conto per voce, fasi, incassi e pagamenti: da stampare o salvare in PDF")}>
             {preparando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}{t("Scarica conto economico")}
@@ -516,6 +553,8 @@ export function OrderEconomicsSummary({
         {/* Conto economico per macro-voci: preventivo, consuntivo, incidenze,
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
+          {preventivo.isError && puoLeggereBudget && <button type="button" className="text-xs text-primary" onClick={()=>void preventivo.refetch()}>Budget del preventivo non disponibile · Riprova</button>}
+          {controlloPersonale && <p role="alert" className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">{controlloPersonale}</p>}
           {maturato.isError && <p role="alert">{t("Ripartizione SAL non disponibile. La differenza resta tra i costi da classificare.")}</p>}
           <AffidabilitaConto soloAvvisi orderId={orderId} className="mb-3" />
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
@@ -526,7 +565,7 @@ export function OrderEconomicsSummary({
               manodopera: !permessi.isLoading && (permessi.canViewEmployees || permessi.canViewPersone) && (
                 previsto.isError ? <p role="alert">Dettaglio operai non disponibile.</p> :
                 previsto.isLoading ? <Skeleton className="h-8" /> :
-                <OperaiConto fonti={previsto.fonti} mostraCedolini={!!permessi.isAdmin}
+                <OperaiConto fonti={previsto.fonti} verifiche={verifiche} mostraCedolini={!!permessi.isAdmin}
                   totale={conto.righe.find(r => r.key === "manodopera")?.consuntivo ?? 0}
                   personale={direttiPerVoce.data?.manodopera ?? 0} />
               ),
@@ -623,6 +662,7 @@ export function OrderEconomicsSummary({
 
               </>,
               struttura: <>
+                <p className="text-xs font-medium">{origineBudget}{conto.struttura.preventivo != null && " · " + formatCurrency(conto.struttura.preventivo)}</p>
                 {structure.isLoading && <Skeleton className="h-8" />}
                 {quality.canShowMargin && structure.data && storico?.totale == null && structure.data.fixedCostsMonthly === 0 && (
                   <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>

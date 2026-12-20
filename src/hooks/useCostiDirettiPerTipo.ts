@@ -12,6 +12,8 @@ const db = supabase as any;
 
 export interface CostoRiga {
   id: string;
+  order_work_phase_id?: string | null;
+  mese_competenza?: string | null;
   category?: string | null;
   ripartizione_categorie?: unknown;
   conto_generale_id?: string | null;
@@ -39,7 +41,7 @@ export function quotaCostoDiretto(c: Pick<CostoRiga, "order_id" | "amount" | "al
 }
 
 /** Le colonne che servono a dividere i costi diretti, per tipo del fornitore e per voce. */
-export const CAMPI_COSTO_DIRETTO = "id, order_id, amount, allocations, purchase_order_id, order_external_team_id, category, ripartizione_categorie, conto_generale_id, suppliers(tipo)";
+export const CAMPI_COSTO_DIRETTO = "id, order_id, order_work_phase_id, mese_competenza, amount, allocations, purchase_order_id, order_external_team_id, category, ripartizione_categorie, conto_generale_id, suppliers(tipo)";
 
 /** Costi diretti per tipo del fornitore; «nessuno» senza fornitore o senza tipo. */
 export function direttiPerTipo(costi: Iterable<CostoRiga>, orderId: string): Record<string, number> {
@@ -69,8 +71,12 @@ export function partiDirettePerVoce(costi: Iterable<CostoRiga>, orderId: string,
 }
 
 export function direttiPerVoce(costi: Iterable<CostoRiga>, orderId: string, mappa?: MappaContoVoce | null): Partial<Record<VoceParte, number>> {
+  return sommaParti(partiDirettePerVoce(costi, orderId, mappa));
+}
+
+function sommaParti(parti: ParteVoce[]) {
   const per: Partial<Record<VoceParte, number>> = {};
-  for (const p of partiDirettePerVoce(costi, orderId, mappa)) per[p.voce] = (per[p.voce] ?? 0) + p.importo;
+  for (const p of parti) per[p.voce] = (Math.round((per[p.voce] ?? 0) * 100) + Math.round(p.importo * 100)) / 100;
   return per;
 }
 
@@ -105,8 +111,18 @@ export function useCostiDirettiPerTipo(orderId: string, abilitato: boolean) {
 export function useCostiDirettiPerVoce(orderId: string, abilitato: boolean) {
   const voci = useVociCantiereAzienda();
   const q = useCostiDirettiCommessa(orderId, abilitato, (costi) => costi);
-  const data = useMemo(() => (q.data ? direttiPerVoce(q.data, orderId, voci.mappa) : undefined), [q.data, orderId, voci.mappa]);
-  return { data, isLoading: q.isLoading || voci.isLoading, isError: q.isError || voci.isError };
+  const lettura = useMemo(() => {
+    if (!q.data) return undefined;
+    const parti = partiDirettePerVoce(q.data, orderId, voci.mappa);
+    const fonti = new Map(q.data.map(c => [c.id, c]));
+    const personale = parti.filter(p => p.voce === "manodopera" && p.importo !== 0).map(p => {
+      const costo = fonti.get(p.costoId);
+      return { id: p.costoId, conto: p.conto, importo: p.importo,
+        fase: costo?.order_work_phase_id ?? null, mese: costo?.mese_competenza?.slice(0,7) ?? null };
+    });
+    return { data: sommaParti(parti), personale };
+  }, [q.data, orderId, voci.mappa]);
+  return { data: lettura?.data, personale: lettura?.personale, isLoading: q.isLoading || voci.isLoading, isError: q.isError || voci.isError };
 }
 
 /** Il maturato non documentato è già compreso nei costi diretti della vista.

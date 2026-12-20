@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
   calculateCompanyStructureSnapshot, spesaFissaMensile,
-  isOperationalEmployee,
+  isOperationalEmployee, personaleInterno,
   isOrderActiveForStructure,
   type CompanyStructureSnapshot,
   type StructureEmployee,
@@ -30,12 +30,12 @@ export interface CompanyStructureResult extends CompanyStructureSnapshot {
  * cantieri restano nella manodopera, non vengono ripetuti nell'overhead.
  */
 export function useCompanyStructure(enabled = true) {
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   return useQuery({
-    queryKey: ["economics", "company-structure", companyId, today],
+    queryKey: ["economics", "company-structure", companyId, today, user?.id],
     enabled: enabled && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<CompanyStructureResult> => {
@@ -101,7 +101,7 @@ export function useCompanyStructure(enabled = true) {
 
       const parametri = parametriDaRighe(parametriRes.data);
       const operativi = new Set(operationalRes.map(r => r.employee_id));
-      const ufficio = employeesRes.filter(e => !isOperationalEmployee(e, operativi.has(e.id)));
+      const ufficio = employeesRes.filter(e => personaleInterno(e) && !isOperationalEmployee(e, operativi.has(e.id)));
       const spese = [
         ...costsRes.map(c => ({ categoria: c.category, importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
         ...ufficio.map(e => ({ categoria: "Personale di struttura", importo: costoMensileVero(e, parametri), dal: e.data_inizio_lavoro ?? e.data_assunzione })),

@@ -6,9 +6,16 @@ export async function verifica({ p, b, conto, voce }) {
   const grafico = conto.getByRole("group", { name: "Dal ricavo al risultato" });
   await grafico.getByText(/21\.680,00/).waitFor();
   const valori = ["80.000,00", "49.320,00", "30.680,00", "9.000,00", "21.680,00"];
+  await conto
+    .getByText(/23\.128,00/)
+    .first()
+    .waitFor({ timeout: 15000 });
   const numeri = await conto.innerText();
   for (const n of [
     ...valori,
+    "23.128,00",
+    "8.400,00",
+    "1.448,00",
     "14.200,00",
     "10.720,00",
     "22.600,00",
@@ -80,6 +87,10 @@ export async function verifica({ p, b, conto, voce }) {
   await voce("Margine dopo struttura").click();
   await barra("Quota struttura").click();
   assert.equal(await voce("Quota struttura").getAttribute("aria-expanded"), "true");
+  await conto
+    .getByText(/Budget da preventivo CE33-P01/)
+    .first()
+    .waitFor({ timeout: 10000 });
   await conto.getByText(/Ripartizione mensile/).click();
   for (const nome of [
     "Affitto ufficio",
@@ -136,6 +147,12 @@ export async function verifica({ p, b, conto, voce }) {
     "18.200,00",
     "23.920,00",
     "21.800,00",
+    "8.400,00",
+    "23.128,00",
+    "-1.448,00",
+    "+600,00",
+    "Budget da preventivo CE33-P01",
+    "Riparto parziale",
     "Flussi mensili",
     "13.800,00",
     "Affitto ufficio",

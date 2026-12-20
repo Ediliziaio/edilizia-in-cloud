@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { operaiConto, mesiPaga } from "@/lib/orders/operaiConto";
+import { verificaPersonale, operaiConto, mesiPaga } from "@/lib/orders/operaiConto";
 const interno = {
   id: "a",
   source: "employee" as const,
@@ -55,4 +55,17 @@ describe("Manodopera del conto economico", () => {
     expect(paghe.slice(1).every((m) => !m.data)).toBe(true);
     expect(mesiPaga("2026-06-01", "2026-04-01", [])).toEqual([]);
   });
+});
+
+it("segnala sovrapposizioni di costo senza fondere rimborsi o altre fasi", () => {
+  const q = { id: "a", conto: "Stipendi", fase: "1", mese: "2026-04", importo: 3360 };
+  const esiti = verificaPersonale(
+    [interno, { ...interno, id: "b", source: "team", phase_id: "2" }],
+    [fase],
+    [q, { ...q, importo: 500 }, { ...q, importo: -3360 }, { ...q, fase: "2" }, { ...q, fase: null }],
+  );
+  expect(esiti.map((x) => x.verifica)).toEqual([true, true, false, false, true]);
+  expect(esiti[0].esito).toBe("Stesso importo delle ore");
+  expect(esiti[2].esito).toBe("Rettifica");
+  expect(esiti.map((x) => x.importo)).toEqual([3360, 500, -3360, 3360, 3360]);
 });

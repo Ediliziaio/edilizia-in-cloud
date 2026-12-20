@@ -21,6 +21,18 @@ describe("conto economico della commessa per macro-voci", () => {
     });
   });
 
+  it("una variante cambia il ricavo aggiornato e lascia intatto il budget iniziale", () => {
+    const conto = contoEconomicoCommessa({
+      ricavi: 110000, ricaviBudget: 100000, avanzamentoPct: 100, consuntivo: consuntivo(),
+      previsto: { materiali: 40000, manodopera: 20000, ditte: 10000 },
+      struttura: { mensile: 1000, mesiPrevisti: 6, mesiMaturati: 6 },
+    });
+    expect(conto.ricavoMaturato).toBe(110000);
+    expect(conto.marginePreventivo).toBe(30000);
+    expect(conto.margineNettoPreventivo).toBe(24000);
+    expect(conto.righe.find(r => r.key === "materiali")?.incidenzaPreventivo).toBe(40);
+  });
+
   it("la scala dei margini: contribuzione, commessa, netto, e i tre si incastrano", () => {
     const k = consuntivo();
     const conto = contoEconomicoCommessa({
@@ -100,4 +112,14 @@ describe("conto economico della commessa per macro-voci", () => {
     expect(quotaCostoDiretto({ ...base, order_external_team_id: "t" }, "o1")).toBe(0);
     expect(quotaCostoDiretto({ ...base, order_id: "o2" }, "o1")).toBe(0);
   });
+});
+
+it("il budget concordato di struttura prevale sulla stima corrente anche se esplicitamente zero", () => {
+  for (const budgetPreventivo of [0,8400]) {
+    const x = contoEconomicoCommessa({ ricavi:80000, avanzamentoPct:100,
+      consuntivo:consuntivo(), previsto:{materiali:15560,manodopera:10412,ditte:22500},
+      struttura:{mensile:4000,mesiPrevisti:3,mesiMaturati:3,budgetPreventivo,quotaStorica:9000}});
+    expect(x.struttura).toEqual({preventivo:budgetPreventivo,consuntivo:9000});
+    expect(x.margineNettoPreventivo).toBe(31528-budgetPreventivo);
+  }
 });

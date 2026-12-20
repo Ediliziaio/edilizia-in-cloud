@@ -128,7 +128,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
       fuoriBudget: b == null && c + i + (l ?? 0) !== 0,
       ...riga,
       // Senza budget il confronto è con zero: tutto il finale è scostamento.
-      delta: riga.finale == null ? null : riga.finale - (riga.budget ?? 0),
+      delta: riga.finale == null ? null : euro(cent(riga.finale) - cent(riga.budget)),
     };
   });
   const costi = { budget: haBudget ? cB : null, consuntivo: cC, aFinire: cA, finale: somma(cC, cA) };
@@ -232,7 +232,8 @@ export function vociDaConto(
   }
   const approssimate: string[] = [];
   const voci = tutte.map((r): VocePrevisione => {
-    const incluso = Math.min(Math.max(0, cent(inclusi[r.key])), Math.max(0, cent(r.consuntivo)));
+    // Una nota di credito può rendere il maturato negativo senza ridurre l’ordine aperto.
+    const incluso = Math.max(0, cent(inclusi[r.key]));
     const c = cent(r.consuntivo) - incluso;
     const i = incluso + Math.max(0, cent(aggiuntivi[r.key]?.importo));
     const b = r.preventivo == null ? null : cent(r.preventivo);

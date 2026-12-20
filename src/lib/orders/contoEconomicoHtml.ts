@@ -34,6 +34,9 @@ interface Stampa {
   mostraMargini: boolean;
   mostraIncassi: boolean;
   baseSal?: number | null;
+  origineBudget?: string;
+  esclusi?: number;
+  verificaPersonale?: string;
   strutturaPerCategoria?: ReadonlyMap<string, number>;
 }
 
@@ -76,12 +79,12 @@ td small{display:block;font-size:7.6pt;white-space:normal}
 `;
 
 const segno = (n: number) => (n < 0 ? "bad" : "good");
-const scarto = (n: number | null) =>
+const scarto = (n: number | null, ricavoOMargine = false) =>
   n == null
     ? "—"
     : Math.abs(n) < 0.005
       ? "in linea"
-      : `<span class="${segno(-n)}">${n > 0 ? "+" : ""}${eur(n)}</span>`;
+      : `<span class="${segno(ricavoOMargine ? n : -n)}">${n > 0 ? "+" : ""}${eur(n)}</span>`;
 
 function tabella(titoli: string[], righe: string[], totali = "", classe = "") {
   return `<table class="${classe}"><thead><tr>${titoli.map((t) => `<th>${t}</th>`).join("")}</tr></thead>
@@ -123,15 +126,18 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
     c.haPreventivo && d.ordine.avanzamento != null
       ? c.righe.reduce((sum, r) => sum + Math.round((r.previstoAOggi ?? 0) * 100), 0) / 100
       : null;
+  const budgetRicavi = c.ricaviBudget ?? c.ricavi;
+  const completato = d.ordine.avanzamento === 100;
   const totale = (
     nome: string,
     prev: number | null,
     cons: number | null,
     forte = false,
     previstoOggi: number | null = null,
+    ricavoOMargine = false,
   ) => `<tr class="${forte ? "total" : ""}"><td>${nome}</td>
- <td>${eur(prev)}</td><td class="muted">${pct(su(prev, c.ricavi))}</td><td>${previstoOggi == null ? "" : eur(previstoOggi)}</td>
- <td>${eur(cons)}</td><td class="muted">${maturato == null ? "—" : pct(su(cons, maturato))}</td><td>${previstoOggi == null || cons == null ? "" : scarto(cons - previstoOggi)}</td></tr>`;
+ <td>${eur(prev)}</td><td class="muted">${pct(su(prev, budgetRicavi))}</td><td>${previstoOggi == null ? "" : eur(previstoOggi)}</td>
+ <td>${eur(cons)}</td><td class="muted">${maturato == null ? "—" : pct(su(cons, maturato))}</td><td>${previstoOggi == null || cons == null ? "" : scarto(cons - previstoOggi, ricavoOMargine)}</td></tr>`;
   const righe = c.righe
     .filter((r) => r.preventivo || r.consuntivo || r.previstoAOggi)
     .map(
@@ -148,10 +154,12 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
       costoPrevistoOggi,
     ) +
     (margini
-      ? totale("Margine diretto", c.haPreventivo ? c.marginePreventivo : null, c.margineMaturato, true) +
+      ? totale("Margine diretto", c.haPreventivo ? c.marginePreventivo : null, c.margineMaturato, true,
+          completato && c.haPreventivo ? c.marginePreventivo : null, true) +
         (struttura != null || c.struttura.preventivo != null
-          ? totale("Quota struttura", c.struttura.preventivo, struttura) +
-            totale("Margine dopo struttura (stima)", c.margineNettoPreventivo, netto, true)
+          ? totale("Quota struttura", c.struttura.preventivo, struttura, false, completato ? c.struttura.preventivo : null) +
+            totale("Margine dopo struttura (stima)", c.margineNettoPreventivo, netto, true,
+              completato ? c.margineNettoPreventivo : null, true)
           : "")
       : "");
   const fasi = d.fasi.map(
@@ -165,13 +173,29 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   );
   const fuori =
     Math.round(100 * (c.costiConsuntivo - d.fasi.reduce((s, f) => s + f.economia.costoConsuntivo, 0))) / 100;
+  const quote = [...(opzioni.strutturaPerCategoria ?? [])];
+  const coerente =
+    struttura != null &&
+    quote.reduce((somma, [, importo]) => somma + Math.round(importo * 100), 0) === Math.round(struttura * 100);
   const vociStruttura =
-    struttura != null
-      ? [...(opzioni.strutturaPerCategoria ?? [])]
-          .sort((a, b) => b[1] - a[1])
-          .map(([nome, n]) => esc(nome) + " " + eur(n))
-          .join(" · ")
+    struttura != null && quote.length
+      ? coerente
+        ? quote
+            .sort((a, b) => b[1] - a[1])
+            .map(([nome, n]) => esc(nome) + " " + eur(n))
+            .join(" · ")
+        : "Riparto per categoria da verificare."
       : "";
+  const note = [
+    margini && opzioni.origineBudget,
+    margini && opzioni.esclusi
+      ? "Riparto parziale · " + opzioni.esclusi + " commesse escluse per date mancanti o incoerenti."
+      : "",
+    opzioni.verificaPersonale,
+  ]
+    .filter(Boolean)
+    .map(esc)
+    .join(" · ");
   const extra = d.cassaSenzaFattura ?? [];
   const pagatiExtra = extra.reduce((s, r) => s + r.importo, 0);
   const movimenti =
@@ -232,12 +256,13 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
  <h2>Preventivo e consuntivo per voce</h2>
  ${tabella(
    ["Voce", "Budget", "Inc.", "Prev. oggi", "Consuntivo", "Inc.", "Scarto oggi"],
-   [totale(sal ? "Ricavi su SAL" : "Ricavi maturati", c.ricavi, maturato, true), ...righe],
+   [totale(sal ? "Ricavi su SAL" : "Ricavi maturati", budgetRicavi, maturato, true, completato ? budgetRicavi : null, true), ...righe],
    somme,
  )}
- <p>Importi al netto IVA. Incidenze sul contratto e sui ricavi maturati. Lo scarto confronta il costo sostenuto con il previsto a oggi.
+ <p>Importi al netto IVA. Incidenze sui ricavi iniziali e maturati. Lo scarto confronta il costo sostenuto con il previsto a oggi.
  ${margini && (c.risorseDedicate.preventivo || c.risorseDedicate.consuntivo) ? `Margine prima della squadra interna · ${eur(c.margineContribuzione.maturato)}. Squadra già inclusa nei costi diretti.` : ""}
  ${margini && struttura == null ? "Quota di struttura non disponibile." : ""}</p>
+ ${note ? `<p><b>${note}</b></p>` : ""}
  ${vociStruttura ? `<p><b>Struttura ripartita sui giorni di attività</b> · ${vociStruttura}</p>` : ""}
  ${
    fasi.length

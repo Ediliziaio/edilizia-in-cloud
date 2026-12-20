@@ -147,6 +147,11 @@ function normalized(value: string | null | undefined) {
   return (value ?? "").trim().toLocaleLowerCase("it-IT").replaceAll("-", "_").replaceAll(" ", "_");
 }
 
+/** Le ditte esterne maturano sui rispettivi affidamenti. */
+export function personaleInterno(employee: StructureEmployee) {
+  return normalized(employee.role_type) !== "subappaltatore";
+}
+
 /** L'anagrafica vince; le assegnazioni storiche sono solo un fallback. */
 export function isOperationalEmployee(employee: StructureEmployee, assignedToOrders: boolean): boolean {
   const role = normalized(employee.role_type);
@@ -249,6 +254,8 @@ export function calculateCompanyStructureSnapshot(input: {
   let officeSalariesMonthly = 0;
   let directLaborSalariesMonthly = 0;
   for (const employee of input.employees) {
+    const dal = employee.data_inizio_lavoro ?? employee.data_assunzione;
+    if (!personaleInterno(employee) || (dal && dal > input.today)) continue;
     const salaryWithContributions = costoMensileVero(employee, input.parametri);
     if (isOperationalEmployee(employee, operationalIds.has(employee.id))) directLaborSalariesMonthly += salaryWithContributions;
     else officeSalariesMonthly += salaryWithContributions;
@@ -330,11 +337,28 @@ export function spesaFissaMensile(cost: StructureFixedCost) {
     * recurrenceMultiplier(cost.recurrence ?? "monthly");
 }
 
-/** Il costo già assorbito resta storico. Solo i giorni ancora da lavorare usano la quota corrente. */
+/** Mesi civili inclusivi. Per i mesi parziali vale lo stesso peso giornaliero dello storico. */
+export function mesiStruttura(inizio: string | null, fine: string | null): number | null {
+  if (!inizio || !fine || fine < inizio) return null;
+  const a = new Date(inizio);
+  const b = new Date(fine);
+  if (!Number.isFinite(+a) || !Number.isFinite(+b) ||
+      a.toISOString().slice(0, 10) !== inizio || b.toISOString().slice(0, 10) !== fine) return null;
+  const giorni = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  const distanza = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+  if (distanza === 0) return (b.getUTCDate() - a.getUTCDate() + 1) / giorni(a);
+  return distanza - (a.getUTCDate() - 1) / giorni(a) + b.getUTCDate() / giorni(b);
+}
+
+/** Oggi è già incluso nella quota maturata. Una fine scaduta su cantiere aperto va aggiornata. */
 export function strutturaResidua(inizio: string | null, fine: string | null, oggi: string,
   mensile: number | null, concluso: boolean): number | null {
   if (concluso) return 0;
-  if (!oggi || !inizio || !fine || fine <= oggi || mensile == null || mensile < 0) return null;
-  const mesi = mesiApertura(inizio > oggi ? inizio : oggi, fine, fine);
+  if (!oggi || !inizio || !fine || fine < oggi || mesiStruttura(inizio, fine) == null ||
+      mesiStruttura(oggi, oggi) == null) return null;
+  if (fine === oggi) return 0;
+  if (mensile == null || !Number.isFinite(mensile) || mensile < 0) return null;
+  const domani = new Date(Date.parse(oggi) + 86400000).toISOString().slice(0, 10);
+  const mesi = mesiStruttura(inizio > domani ? inizio : domani, fine);
   return mesi == null ? null : Math.round(mesi * mensile * 100) / 100;
 }

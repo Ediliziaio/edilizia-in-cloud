@@ -5,7 +5,13 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { operaiConto, mesiPaga, type OperaioConto, type StatoPaga } from "@/lib/orders/operaiConto";
+import {
+  type verificaPersonale,
+  operaiConto,
+  mesiPaga,
+  type OperaioConto,
+  type StatoPaga,
+} from "@/lib/orders/operaiConto";
 import type { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { formatCurrency as euro } from "@/lib/formatters";
 
@@ -72,13 +78,14 @@ type Props = {
   fonti: ReturnType<typeof useCostoPrevistoCommessa>["fonti"];
   totale: number;
   personale: number;
+  verifiche?: ReturnType<typeof verificaPersonale>;
   mostraCedolini: boolean;
 };
-export function OperaiConto({ fonti, totale, personale, mostraCedolini }: Props) {
+export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolini }: Props) {
   const [id, setId] = useState<string | null>(null);
   const dati = operaiConto(fonti.allAssignments, fonti.phases, totale, personale);
   const attivo = dati.righe.find((r) => r.id === id);
-  if (!dati.righe.length && !totale && !personale) return null;
+  if (!dati.righe.length && !totale && !personale && !verifiche?.length) return null;
   return (
     <div className="space-y-2 text-xs">
       {dati.righe.length > 0 && (
@@ -153,11 +160,23 @@ export function OperaiConto({ fonti, totale, personale, mostraCedolini }: Props)
           </table>
         </div>
       )}
-      {personale !== 0 && (
-        <p>
-          Altri costi imputati al personale · <strong>{euro(personale)}</strong>. Verifica che non coprano ore già
-          valorizzate.
-        </p>
+      {(personale !== 0 || !!verifiche?.length) && (
+        <div>
+          <p className="font-semibold">Altri costi imputati al personale · {euro(personale)}</p>
+          <ul className="divide-y">
+            {verifiche?.map((q, i) => (
+              <li className="flex flex-wrap justify-between gap-2 py-2" key={q.id + "-" + i}>
+                <span>
+                  {q.conto || "Personale"} · {q.nomeFase} · {q.mese ?? "Mese non indicato"} · Rif.{" "}
+                  {q.id.slice(0, 8)}
+                </span>
+                <span className={q.verifica ? "text-amber-800" : ""}>
+                  {q.esito} · {euro(q.importo)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {dati.differenza !== 0 && (
         <p role="alert" className="text-amber-800">

@@ -79,3 +79,48 @@ export function mesiPaga(dal: string, al: string, cedolini: StatoPaga[]) {
     return { periodo, stato, data: stato === "Pagato" ? c?.data_pagamento?.split("-").reverse().join("/") : null };
   });
 }
+
+export type QuotaPersonale = {
+  id: string;
+  conto: string | null;
+  importo: number;
+  fase: string | null;
+  mese: string | null;
+};
+
+/** Una somiglianza fra importi non prova che si tratti della stessa prestazione.
+ * Manteniamo il costo registrato e mostriamo la fonte da riconciliare. */
+export function verificaPersonale(assegnazioni: Impiego[], fasi: Fase[], quote: QuotaPersonale[]) {
+  const indice = new Map(fasi.map((f) => [f.id, f]));
+  const personale = assegnazioni.filter((a) => a.source === "employee" && a.cost_consuntivo > 0);
+  const perFase = new Map<string | null, number>();
+  const importi = new Set<string>();
+  let totale = 0;
+  for (const a of personale) {
+    const importo = cent(a.cost_consuntivo);
+    totale += importo;
+    perFase.set(a.phase_id, (perFase.get(a.phase_id) ?? 0) + importo);
+    importi.add(a.phase_id + "|" + importo);
+    importi.add("*|" + importo);
+  }
+  return quote.map((q) => {
+    const fase = q.fase ? indice.get(q.fase) : null;
+    const costo = cent(q.importo);
+    const ore = q.fase ? (perFase.get(q.fase) ?? 0) : totale;
+    const coincidente = costo > 0 && (costo === ore || importi.has((q.fase ?? "*") + "|" + costo));
+    const verifica = costo > 0 && ore > 0;
+    return {
+      ...q,
+      nomeFase: fase?.name ?? (q.fase ? "Fase non disponibile" : "Senza fase"),
+      verifica,
+      esito:
+        costo < 0
+          ? "Rettifica"
+          : coincidente
+            ? "Stesso importo delle ore"
+            : verifica
+              ? "Verifica copertura ore"
+              : "Costo registrato",
+    };
+  });
+}
