@@ -53,6 +53,166 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261220-fatture-rate-xml",
+  "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
+  "publishedAt": "2026-12-20",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/fatture-rate-scadenze-importazione-xml-gestionale-edile.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Per verificare le rate di una fattura importata nel gestionale edile, confronta ogni scadenza con il file XML originale: data, importo e modalità di pagamento devono riferirsi allo stesso documento. Poi fai un controllo distinto sugli incassi: una rata indicata nell’XML è una somma attesa, non un bonifico ricevuto. Anche con il totale corretto, una scadenza accorpata o un pagamento assegnato alla fattura sbagliata può falsare il prospetto di cassa delle prossime settimane."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/fatture-rate-scadenze-importazione-xml-gestionale-edile.jpg",
+      "alt": "Una mano indica lo spazio che separa una ricevuta corta da tre strisce di carta disposte sul piano di lavoro.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Una fattura con un solo saldo, stessa data e stesso importo mostrati dappertutto, non mette davvero alla prova lo scadenzario. Per il primo controllo scegli un documento emesso con almeno due scadenze esplicite, preferibilmente in mesi diversi. Usa un ambiente di prova e mantieni disattivati eventuali invii, avvisi o promemoria. L’obiettivo non è correggere i conti dell’impresa con dati fittizi, ma capire cosa il gestionale trasporta dalla sorgente e cosa invece deve essere ricostruito o verificato dall’ufficio.",
+      "heading": "Prima di partire: scegli una fattura che metta alla prova l’importazione"
+    },
+    {
+      "type": "section",
+      "body": "Annota prima il numero del documento, l’anno, chi emette la fattura e chi la riceve. Se stai usando un archivio di più aziende, aggiungi il nome dell’azienda in cui ti aspetti di trovare il documento. Se il lavoro ha una commessa associata, segna anche quel riferimento, ma non darlo per scontato come dato presente nel documento. Il test deve separare ciò che arriva realmente dall’XML, ciò che deriva dall’archivio precedente e ciò che viene assegnato nel nuovo gestionale."
+    },
+    {
+      "type": "section",
+      "body": "Un buon campione contiene anche una seconda fattura dello stesso cliente con un importo simile. La copia di una vecchia fattura ben conservata può essere utile solo in un ambiente autorizzato; per una demo è meglio costruire un esempio sintetico senza coordinate bancarie, dati fiscali o nominativi reali. Consegna al collega che esegue il test soltanto i file necessari e una scheda con il risultato atteso. In questo modo avrai qualcosa da confrontare, non soltanto un’impressione sull’interfaccia."
+    },
+    {
+      "type": "section",
+      "body": "Nelle [specifiche tecniche del Sistema di Interscambio dell’Agenzia delle Entrate](https://agenziaentrate.gov.it/portale/documents/d/guest/allegato-a-specifiche-tecniche-vers-1-10#page=101), i dati di pagamento stanno nella sezione DatiPagamento. Al suo interno, cerca il dettaglio di ciascun pagamento e annota la modalità, la data esplicita se disponibile e l’importo. I nomi dei campi utili sono DettaglioPagamento, ModalitaPagamento, DataScadenzaPagamento e ImportoPagamento. Non serve saper scrivere XML per fare il controllo: puoi usare la vista leggibile del documento, purché sia chiaro che quella vista rappresenta i valori del file originale.",
+      "heading": "Dove si leggono importi e date nel file XML"
+    },
+    {
+      "type": "section",
+      "body": "Se il riepilogo mostra una sola scadenza, non concludere subito che le rate successive siano perse. Alcune viste espongono la prima data per comodità e lasciano le altre nel dettaglio. Apri il documento, osserva i pagamenti e poi passa al prospetto operativo delle scadenze: sono due verifiche differenti. Se la seconda rata è leggibile nel documento ma assente dal prospetto con cui pianifichi gli incassi, la rappresentazione del file è corretta ma il flusso di lavoro non è ancora validato."
+    },
+    {
+      "type": "section",
+      "body": "Ci sono documenti per cui una data non è scritta nel campo della scadenza. In quel caso non confondere il giorno di emissione con quello di pagamento: cerca eventuali termini e il relativo riferimento, poi verifica l’accordo usato dall’ufficio prima di confermare una data. Se il confronto non consente di ricostruirla con sicurezza, registra la rata come da verificare. Assegnarle un giorno comodo, in modo che la schermata sembri completa, trasferisce un’incertezza reale nel piano di cassa senza renderla visibile."
+    },
+    {
+      "type": "section",
+      "body": "Conta anche le righe valide che hai effettivamente letto. Se una schermata di anteprima dice semplicemente che il file verrà importato, non sai ancora quante scadenze saranno presenti dopo il salvataggio. Annota a parte le informazioni mancanti, le eventuali date calcolate e ogni messaggio di avviso. Quando riaprirai la fattura, il collega dovrà poter spiegare perché una riga è presente, come è stata derivata oppure perché è rimasta da verificare."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l’impresa fittizia abbia una fattura emessa per un intervento di ristrutturazione. Per semplicità, nel caso non ci sono note di credito, componenti pagate a soggetti diversi o altri aggiustamenti: la somma da incassare è €4.000. L’XML riporta due dettagli espliciti via bonifico, €1.600 il 15 gennaio e €2.400 il 15 febbraio. Prima di importare, scrivi proprio queste due righe, con l’anno, senza sostituirle con una cifra unica. L’anno serve soprattutto quando l’operazione è vicina alla chiusura dell’esercizio.",
+      "heading": "Un caso ipotetico: €4.000 corretti a video, €2.400 nel mese sbagliato"
+    },
+    {
+      "type": "section",
+      "body": "Dopo il salvataggio, il gestionale mostra €4.000 aperti. Se però mette tutto al 15 gennaio, il totale del credito è corretto ma il calendario è sbagliato: secondo la fonte, a gennaio erano previsti €1.600 e a febbraio €2.400. Il prospetto di gennaio è gonfiato di €2.400 e quello di febbraio è sottostimato dello stesso importo. Un titolare che guarda soltanto il totale potrebbe prendere un impegno verso i fornitori sulla base di denaro che il piano contrattuale non prevedeva ancora per quel mese."
+    },
+    {
+      "type": "section",
+      "body": "Nel test, la soluzione desiderata non è prendere €2.400 dal totale di gennaio e riscriverli a mano ogni volta. Prima si individua il punto in cui il dettaglio si perde: il file di partenza, il passaggio di importazione, la vista oppure un filtro del prospetto. Se la configurazione disponibile non produce due scadenze verificabili, annota il limite e concorda una procedura esplicita per quel tipo di documento. Tiene meglio un processo semplice e dichiarato che una correzione silenziosa e diversa per ciascun operatore."
+    },
+    {
+      "type": "section",
+      "body": "Prova anche il caso opposto: due righe della stessa fattura con pari importo e date distinte. Una regola che elimina le righe «duplicate» perché cliente e somma coincidono cancellerebbe una scadenza valida. Sono invece data, documento e posizione nel piano a distinguere quelle due righe. Nel passaggio da un archivio all’altro conserva i riferimenti utili e verifica che le scadenze restino distinguibili anche nelle liste, non solo nella scheda della fattura originale."
+    },
+    {
+      "type": "section",
+      "body": "Ora aggiungi all’esempio un bonifico ipotetico di €900, registrato il 12 gennaio e attribuito con evidenza alla prima rata. Il suo residuo diventa €700, la rata di febbraio rimane €2.400 e il credito complessivo residuo è €3.100. Nel controllo di cassa, €900 sono già entrati; non vanno contati di nuovo come attesi il 15 gennaio. Se il bonifico non è ancora attribuito alla fattura, invece, non hai la stessa prova per ridurre quel residuo: registra il movimento come da riconciliare, secondo il flusso dell’ufficio.",
+      "heading": "Verifica il bonifico senza cambiare il piano della fattura"
+    },
+    {
+      "type": "section",
+      "body": "Quali informazioni fanno la differenza? Nel caso di esempio la causale richiama il numero del documento e la contabile individua con chiarezza il pagamento. Nella pratica la causale può essere generica, il pagamento può arrivare da un soggetto diverso oppure il cliente può raggruppare più documenti in un bonifico. In questo caso una coincidenza di importo è una pista, non un riscontro. Prima di chiudere una posizione cerca i riferimenti disponibili e, se serve, lascia la partita aperta alla verifica dell’amministrazione."
+    },
+    {
+      "type": "section",
+      "body": "Per un secondo controllo, immagina che lo stesso cliente debba anche €900 su un’altra fattura e che il bonifico riporti soltanto «lavori». Le due ipotesi danno lo stesso saldo complessivo per cliente, ma cambiano il documento su cui resta aperta la somma e quindi la sua scadenza. Non basta confrontare l’esposizione totale per assicurarsi che l’attribuzione sia giusta. Se l’evidenza manca, il risultato corretto del test è una riconciliazione sospesa, non una scelta automatica tra le due fatture."
+    },
+    {
+      "type": "section",
+      "body": "Un altro errore è importare come pagamento una semplice previsione impostata nel gestionale precedente. Una riga di scadenzario marcata come “attesa” non deve diventare “incassata” perché è passata la data; per aggiornare lo stato occorre il movimento effettivo o altra evidenza attendibile. Conserva separati gli importi previsti, gli importi attribuiti e quelli ancora da assegnare. È questa distinzione, più del colore della schermata, a rendere utilizzabile il prospetto in ufficio."
+    },
+    {
+      "type": "section",
+      "body": "Per provare il flusso in Edilizia in Cloud, usa come punto di riferimento la [pagina dedicata alla fatturazione elettronica](https://www.ediliziaincloud.com/funzionalita/fatturazione-elettronica/) e concorda prima ambiente, ruolo e percorso d’importazione effettivamente disponibili. Il controllo qui descritto riguarda una fattura emessa importata da un XML e le sue rate, non l’invio allo SdI e non la conservazione del documento. Non dare per garantita la stessa procedura per altri tipi di documento, per tutti i formati d’archivio o per ogni configurazione.",
+      "heading": "Cosa controllare in Edilizia in Cloud, senza usare documenti reali nella demo"
+    },
+    {
+      "type": "section",
+      "body": "Apri la fattura importata e confronta i dati di pagamento con l’originale. Poi passa allo scadenzario accessibile a chi seguirà il credito nella pratica e verifica che le due rate appaiano nel mese previsto. Applica e rimuovi i filtri di data e di stato per distinguere una riga non visibile da una riga assente. Se l’interfaccia presenta un totale in testa e uno stato per riga più sotto, controlla entrambi. Esci dalla scheda e riaprila dopo il salvataggio: un risultato mostrato soltanto in anteprima non dimostra che l’ufficio lo ritrovi."
+    },
+    {
+      "type": "section",
+      "body": "Se trasferisci la contabilità di commessa fra due strumenti, chiarisci quale archivio resta la sorgente ufficiale durante la verifica. La [guida al cambio di gestionale e alla migrazione dei dati](https://www.ediliziaincloud.com/blog/cambiare-gestionale-edilizia-migrazione-dati/) inquadra il perimetro più ampio. In questa prova, invece, la singola decisione è se il nuovo prospetto delle rate è utilizzabile senza perdere l’evidenza di ciò che è già stato incassato. Non far correre avvisi di incasso su due archivi in parallelo e non importare un credito di prova tra le posizioni effettive dei clienti."
+    },
+    {
+      "type": "section",
+      "body": "Fai ripetere l’esercizio a chi leggerà normalmente lo scadenzario. L’operatore deve trovare la fattura e il residuo senza dover chiedere all’amministratore come è stata costruita la demo. Se solo chi ha preparato il file riesce a ricostruire la seconda rata, il problema non è ancora risolto: manca un passaggio ripetibile, oppure manca la visibilità corretta del dato. Annota quello che l’utente riesce davvero a consultare e quello che resta da verificare separatamente dall’anagrafica o dalla commessa."
+    },
+    {
+      "type": "section",
+      "body": "Verifica anche quello che succede quando, nel normale percorso di prova, il collega tenta di ricaricare lo stesso documento. Non basta vedere che l’app conserva una sola scheda fattura: controlla quante scadenze fanno capo a quella scheda e quale storia di incassi è collegata. Due scadenze identiche in più, create dal secondo caricamento, raddoppierebbero le attese senza che il numero di fatture sembri cambiato. Nel registro di test, scrivi prima quante righe ti aspetti e poi confronta l’elenco, non soltanto il numero totale che compare in alto.",
+      "heading": "Una prova di ripetizione prima di importare il resto dell’archivio"
+    },
+    {
+      "type": "section",
+      "body": "Se stai confrontando due esportazioni, usa la stessa data di riferimento. Una fotografia dell’archivio del venerdì non può essere confrontata senza spiegazioni con quella del lunedì, quando potrebbero essere arrivati nuovi pagamenti. Annota a parte le operazioni successive al primo export e decidi chi le verificherà. Così una differenza causata da un vero incasso non viene scambiata per un errore di importazione e, al contrario, una rata importata due volte non viene giustificata con un generico «sarà cambiato qualcosa nel fine settimana»."
+    },
+    {
+      "type": "section",
+      "body": "Crea una breve scheda di accettazione: origine della fattura, numero, cliente fittizio, scadenze attese, scadenze effettivamente salvate, incassi provati e residui. Se il primo test non riesce, descrivi quale riga manca o quale valore è diverso, invece di scrivere soltanto «importazione non riuscita». Una differenza di data, un accorpamento e un’errata attribuzione dell’incasso sono problemi distinti e possono richiedere interventi in punti diversi del processo.",
+      "heading": "Come chiudere il collaudo con un risultato che l’ufficio può usare"
+    },
+    {
+      "type": "section",
+      "body": "Il caso base passa quando, riaprendo la fattura, trovi due rate separate con data e importo uguali alla sorgente e riconosci lo stesso calendario nel prospetto operativo. Il caso con bonifico passa quando l’assegnazione motivata dei €900 riduce solo il residuo di gennaio e il credito totale scende a €3.100, senza cambiare la data di febbraio. Il caso ambiguo passa quando l’ufficio vede una posizione da verificare e nessun automatismo chiude un documento senza un riscontro sufficiente."
+    },
+    {
+      "type": "section",
+      "body": "Se il totale del documento e la somma dei pagamenti non coincidono, non forzarli a essere uguali. Parti dal motivo documentato della differenza e separa ciò che il software ha letto da ciò che richiede una verifica amministrativa. L’esempio precedente assume volutamente che le due somme coincidano prima degli incassi: non è una regola da applicare a ogni documento. Quando serve chiarire il trattamento contabile o fiscale, coinvolgi il referente competente senza modificare l’XML originale o alterare una rata soltanto per eliminare l’avviso."
+    },
+    {
+      "type": "section",
+      "body": "Terminato il collaudo, amplia il campione solo quanto serve a coprire i casi comuni nella tua impresa. Se lavori quasi sempre con un saldo, basta verificare quel flusso insieme a un controesempio a rate. Se il tuo archivio è fatto di tranche e pagamenti parziali, prova un caso con data da verificare e uno con assegnazione ambigua. Lo scopo non è passare ogni scenario teorico: è arrivare al cambio di procedura con un prospetto di cassa che dice quanto deve entrare, quando lo aspetti e quali somme sono già entrate davvero."
+    }
+  ],
+  "title": "Fatture a rate nel gestionale edile: come verificare le scadenze dopo l’importazione XML",
+  "excerpt": "Confronta le rate dell’XML con lo scadenzario, verifica l’incasso parziale e controlla che il residuo appaia nel mese giusto. Con un esempio riproducibile.",
+  "category": "Finanza",
+  "tags": [
+    "guida al gestionale",
+    "importazione fatture XML",
+    "scadenzario",
+    "fatture a rate"
+  ],
+  "faqs": [
+    {
+      "q": "Se il totale coincide, le scadenze sono corrette?",
+      "a": "Non necessariamente. Controlla le singole scadenze contro l’XML e verifica che appaiano nei mesi corretti nel prospetto operativo."
+    },
+    {
+      "q": "Una rata indicata nell’XML risulta già incassata?",
+      "a": "No. Il dettaglio di pagamento rappresenta il piano del documento, non un movimento effettivo attribuito alla fattura."
+    },
+    {
+      "q": "Cosa fare se importo e cliente coincidono per più fatture?",
+      "a": "Cerca un riferimento univoco al documento prima di assegnare il pagamento. Se non c’è evidenza sufficiente, lascialo da riconciliare."
+    }
+  ]
+},
+{
   "id": "eic-20261220-capacita-commerciale-squadre",
   "slug": "capacita-squadre-nuove-commesse-budget-pubblicita",
   "title": "Quante nuove commesse puoi avviare prima di aumentare la pubblicità?",
