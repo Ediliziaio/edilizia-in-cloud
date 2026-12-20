@@ -125,7 +125,7 @@ function RigaPersona({ persona, canEdit, dal, oggi, unAnnoFa }: {
       return;
     }
     toast.success(t("Costo salvato per {nome}", { nome }));
-    qc.setQueryData<PersonaSenzaCosto[]>(chiavePersoneSenzaCosto(companyId),
+    qc.setQueriesData<PersonaSenzaCosto[]>({ queryKey: chiavePersoneSenzaCosto(companyId) },
       (elenco) => elenco?.filter((x) => x.profilo_id !== persona.profilo_id));
     prossima?.querySelector<HTMLInputElement>(`input[name="${colonna}"]`)?.focus();
   };

@@ -183,4 +183,65 @@ BEGIN
   IF got IS DISTINCT FROM expected THEN RAISE EXCEPTION 'cruscotto utente %: atteso %, visto %',u,expected,got;END IF;
  END LOOP;
 END $cr$;
+-- Stessa tariffa via funzione, programmazione e storico. Una revoca HR lascia i mezzi.
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.employees(id,company_id,first_name,last_name,costo_orario)
+ VALUES('afc20000-0000-4000-a000-000000000091','afc20000-0000-4000-a000-000000000001','Test','Tariffa',27);
+INSERT INTO public.hr_profili(id,company_id,employee_id,nome,cognome,attivo)
+ VALUES('afc20000-0000-4000-a000-000000000092','afc20000-0000-4000-a000-000000000001','afc20000-0000-4000-a000-000000000091','Test','Tariffa',true);
+INSERT INTO public.costi_orari_storico(company_id,tipo,risorsa_id,valido_dal,costo_orario,origine)
+ SELECT 'afc20000-0000-4000-a000-000000000001',t,'afc20000-0000-4000-a000-000000000091',current_date,27,'prova'
+ FROM unnest(ARRAY['dipendente','mezzo']) t;
+SET LOCAL session_replication_role=origin;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company']
+ WHERE action_id IN ('can_view_employees.1','can_view_employees.2','can_view_employees.3');
+SET LOCAL request.jwt.claim.sub='afc20000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"afc20000-0000-4000-a000-000000000010","role":"authenticated"}';
+DO $tariffe$
+DECLARE azione text; tariffa numeric; piano numeric; attesa numeric; righe int; emp uuid:='afc20000-0000-4000-a000-000000000091';
+BEGIN
+ FOREACH azione IN ARRAY ARRAY['inizio','can_view_costs.1','can_view_costs.2','can_view_costs.3','can_view_employees.1','can_view_employees.2','can_view_employees.3','ripristino'] LOOP
+  attesa:=CASE WHEN azione IN ('inizio','can_view_employees.3','ripristino') THEN 27 END;
+  SET LOCAL session_replication_role=replica;
+  UPDATE public.staff_permissions SET can_view_persone=true,can_edit_persone=true,action_permissions=CASE WHEN azione NOT IN ('inizio','ripristino') THEN
+    jsonb_build_object('version',1,'actions',jsonb_build_object(azione,jsonb_build_object('decision','deny','scope','company'))) END
+    WHERE user_id='afc20000-0000-4000-a000-000000000010';
+  SET LOCAL session_replication_role=origin;
+  PERFORM set_config('eic_diritti.giro',azione,true);
+  SET LOCAL ROLE authenticated;
+  IF (private.office_company_rights('afc20000-0000-4000-a000-000000000001')->>'personal')::boolean
+       IS DISTINCT FROM (azione IN ('inizio','ripristino')) THEN
+    RAISE EXCEPTION 'Scheda retributiva non coerente con %',azione;
+  END IF;
+  IF azione IN ('inizio','ripristino') THEN
+    PERFORM public.personale_costo('afc20000-0000-4000-a000-000000000092');
+    PERFORM public.personale_senza_costo('afc20000-0000-4000-a000-000000000001');
+  ELSE
+    BEGIN
+      PERFORM public.personale_costo('afc20000-0000-4000-a000-000000000092');
+      RAISE EXCEPTION 'Scheda ancora visibile con %',azione;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      PERFORM public.personale_senza_costo('afc20000-0000-4000-a000-000000000001');
+      RAISE EXCEPTION 'Elenco lordo e ore ancora visibile con %',azione;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      PERFORM public.personale_salva_costo('afc20000-0000-4000-a000-000000000092','{"costo_orario":"28"}'::jsonb);
+      RAISE EXCEPTION 'Costo ancora modificabile con %',azione;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END IF;
+  tariffa:=public.costo_orario_dipendente(emp);
+  SELECT costo_orario INTO STRICT piano FROM public.programmazione_persone_extra('afc20000-0000-4000-a000-000000000001')
+   WHERE hr_profilo_id='afc20000-0000-4000-a000-000000000092';
+  SELECT count(*) INTO righe FROM public.costi_orari_storico WHERE risorsa_id=emp AND tipo='dipendente';
+  IF tariffa IS DISTINCT FROM attesa OR piano IS DISTINCT FROM attesa OR righe<>(CASE WHEN attesa IS NULL THEN 0 ELSE 1 END) THEN
+    RAISE EXCEPTION 'Tariffa non coerente con %',azione;
+  END IF;
+  SELECT count(*) INTO righe FROM public.costi_orari_storico WHERE risorsa_id=emp AND tipo='mezzo';
+  IF righe<>(CASE WHEN azione IN ('can_view_costs.1','can_view_costs.2') THEN 0 ELSE 1 END) THEN
+    RAISE EXCEPTION 'Storico mezzi non coerente con %',azione;
+  END IF;
+  RESET ROLE;
+ END LOOP;
+END $tariffe$;
 ROLLBACK;

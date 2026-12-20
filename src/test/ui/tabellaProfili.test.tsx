@@ -102,8 +102,32 @@ describe("Personale → Profili a tabella", () => {
       monta();
       expect(screen.queryByRole("columnheader", { name: /Costo orario/i })).toBeNull();
       expect(m.rpc.mock.calls.map((c) => c[0] as string)).not.toContain("programmazione_persone_extra");
+      expect(m.rpc.mock.calls.map((c) => c[0] as string)).not.toContain("personale_senza_costo");
     },
   );
+
+  it("una revoca a schermata aperta nasconde la tariffa già caricata", async () => {
+    const { ridisegna } = monta();
+    expect(await screen.findByText(/24,50/)).toBeTruthy();
+    m.rpc.mockClear();
+    m.p = Object.assign({ ...m.p, isAdmin: false }, {
+      actionPolicy: { version: 1, actions: { "can_view_employees.2": { decision: "deny", scope: "company" } } },
+      actionPermissionsRevision: 2,
+    });
+    ridisegna();
+    expect(screen.queryByText(/24,50/)).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /Costo orario/i })).toBeNull();
+    expect(m.rpc.mock.calls.map((c) => c[0])).not.toContain("personale_senza_costo");
+  });
+
+  it("la sola revoca della retribuzione conserva la tariffa ma non chiede lordo e ore", async () => {
+    m.p = Object.assign({ ...m.p, isAdmin: false }, {
+      actionPolicy: { version: 1, actions: { "can_view_employees.3": { decision: "deny", scope: "company" } } },
+    });
+    monta();
+    expect(await screen.findByText(/24,50/)).toBeTruthy();
+    expect(m.rpc.mock.calls.map((c) => c[0])).not.toContain("personale_senza_costo");
+  });
 
   it("cliccando la testa si ordina", async () => {
     monta();

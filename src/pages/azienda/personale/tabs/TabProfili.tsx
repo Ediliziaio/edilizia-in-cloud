@@ -1,4 +1,4 @@
-import { tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
+import { costiSchedaPersona, tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import { PannelloWhatsApp, useWhatsAppPersone } from "@/components/hr/WhatsAppPersonaleElenco";
 import { TabellaProfili, useColonneProfili, type DatiTabellaProfili } from "@/components/hr/TabellaProfili";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -50,7 +50,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [search, setSearch] = useState("");
   const [contrattiOpen, setContrattiOpen] = useState(false);
-  const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati" | "senzaAssunzione" | "senzaCosto">("attivi");
+  const [statoScelto, setFilterStato] = useState<"tutti" | "attivi" | "cessati" | "senzaAssunzione" | "senzaCosto">("attivi");
   const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">("tutti");
   const [filterReparto, setFilterReparto] = useState<string>("tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
@@ -61,6 +61,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const [waProfilo, setWaProfilo] = useState<HrProfilo | null>(null);
 
   const vedeCosti = !!permissions.canViewPersone && tariffePersonaleVisibili(permissions);
+  const vedeSchedeCosto = vedeCosti && costiSchedaPersona(permissions).canViewCosts;
+  const filterStato = statoScelto === "senzaCosto" && !vedeSchedeCosto ? "attivi" : statoScelto;
   const { data: costi } = useCostiOrariPersone();
   const { data: senzaCosto } = usePersoneSenzaCosto();
   const mancanti = useMemo(() => new Set((senzaCosto ?? []).map((p) => p.profilo_id)), [senzaCosto]);
@@ -118,7 +120,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
     scadenze: scadCounts,
     utenti: utentiAzienda,
     app: statiApp,
-    costi: vedeCosti ? { perPersona: costi, mancanti, puoScrivere: canEdit } : undefined,
+    costi: vedeCosti ? { perPersona: costi, mancanti, puoScrivere: canEdit && vedeSchedeCosto } : undefined,
   };
   const whatsapp = useWhatsAppPersone(companyId, gestisceWa);
   if (gestisceWa) dati.whatsapp = { perPersona: whatsapp.data?.perProfilo, completo: whatsapp.data?.completo, inCarico: whatsapp.isLoading };
@@ -194,7 +196,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
               <SelectItem value="tutti">{t("Tutti")}</SelectItem>
               <SelectItem value="attivi">{t("Attivi")}</SelectItem>
               <SelectItem value="senzaAssunzione">{t("Senza data di assunzione")}</SelectItem>
-              {vedeCosti && <SelectItem value="senzaCosto">{t("Senza costo orario")}</SelectItem>}
+              {vedeSchedeCosto && <SelectItem value="senzaCosto">{t("Senza costo orario")}</SelectItem>}
               <SelectItem value="cessati">{t("Cessati")}</SelectItem>
             </SelectContent>
           </Select>
@@ -268,7 +270,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
         setSheetOpen(open);
         if (!open) rimuoviProfiloIniziale?.();
-      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} apriSuCosto={sheetOpen && suCosto} />
+      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} apriSuCosto={vedeSchedeCosto && sheetOpen && suCosto} />
       {gestisceWa && <PannelloWhatsApp key={`whatsapp-${companyId}`} azienda={companyId} aperto={waOpen} onAperto={setWaOpen}
         profilo={waProfilo} persona={waProfilo ? whatsapp.data?.perProfilo.get(waProfilo.id) : undefined} profili={profili} apriScheda={handleEdit} />}
 
@@ -287,7 +289,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
             { value: "tutti", label: "Tutti", n: kpis.totali },
             { value: "attivi", label: "Attivi", n: kpis.attivi },
             { value: "senzaAssunzione", label: t("Senza data di assunzione"), n: kpis.senzaAssunzione },
-            ...(vedeCosti ? [{ value: "senzaCosto" as const, label: t("Senza costo orario"), n: mancanti.size }] : []),
+            ...(vedeSchedeCosto ? [{ value: "senzaCosto" as const, label: t("Senza costo orario"), n: mancanti.size }] : []),
             { value: "cessati", label: "Cessati", n: kpis.cessati },
           ]}
         />

@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { messaggioErroreOperai, oggiRoma, useCostoPersona, useSalvaCostoPersona } from "@/hooks/useOperai";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
-import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
+import { costiSchedaPersona } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { FullLaborCostCalculator } from "@/components/hr/FullLaborCostCalculator";
 import { HrLaborReconciliation } from "@/components/hr/HrLaborReconciliation";
@@ -24,10 +24,15 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const testo = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
 
 export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
+  const permissions = costiSchedaPersona(usePermissions());
+  if (!permissions.canViewPersone || !permissions.canViewCosts || permissions.isLoading) return null;
+  return <ModuloCosto key={profiloId} profiloId={profiloId} permissions={permissions} />;
+}
+
+function ModuloCosto({ profiloId, permissions }: { profiloId: string; permissions: ReturnType<typeof usePermissions> }) {
   const t = useT();
   const { data, isLoading, error } = useCostoPersona(profiloId);
   const salva = useSalvaCostoPersona(profiloId);
-  const permissions = costiPersonale(usePermissions());
   const tipo = (data?.tipo && data.tipo in ETICHETTA_PROFILO ? data.tipo : null) as ProfiloCosto | null;
   const server = {
     costo_orario: testo(data?.costo_orario_scritto), stipendio_lordo: testo(data?.stipendio_lordo),
@@ -50,7 +55,6 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
   const ore = parseHrCostAmount(v.ore_mese);
   const change = (key: keyof typeof server, value: string) => setEdit(old => ({ baseline: old?.baseline ?? server, values: { ...(old?.values ?? server), [key]: value } }));
 
-  if (!permissions.canViewPersone || !permissions.canViewCosts || permissions.isLoading) return null;
   if (error) return <p role="alert" className="text-sm text-destructive">{t("Costo della persona non disponibile. Chiudi e riapri la scheda per riprovare.")}</p>;
 
   const campo = (k: keyof typeof v) => ({

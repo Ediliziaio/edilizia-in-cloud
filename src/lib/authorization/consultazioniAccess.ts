@@ -123,5 +123,11 @@ export function costiOreIndividuali<T extends Permissions>(p:T):T {
 
 /** Le tariffe in programmazione richiedono anche l'assenza di revoche individuali. */
 export function tariffePersonaleVisibili(p: Permissions) {
-  return !!costiOreIndividuali(p).canViewCosts;
+  return !p.loadError && !!costiOreIndividuali(p).canViewCosts;
+}
+
+/** Queste schede includono stipendio e ore oltre alla tariffa. */
+export function costiSchedaPersona(p: Permissions): Permissions {
+  if (!p.canViewCosts || (tariffePersonaleVisibili(p) && !consultazioneNegata(p, "can_view_employees.3"))) return p;
+  return { ...p, canViewCosts: false };
 }

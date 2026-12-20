@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { Database } from "@/integrations/supabase/types";
-import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
+import { costiSchedaPersona } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { invalidaSquadreCollegate } from "@/lib/manodopera/cacheSquadre";
 import { normalizeHrCostSave, parseHrCostAmount, type HrCostSaveDraft } from "@/lib/personale/laborCostPlan";
@@ -513,13 +513,21 @@ export interface CostoPersona {
   rapportini_col_costo_di_prima?: number;
 }
 
+// I profili senza revisione conservano la chiave storica. Le bozze in lettura
+// negata non condividono la risposta della scheda attiva.
+function chiaveCostoPersona(profiloId: string | undefined, companyId: string | null, revision: number | undefined, canRead: boolean) {
+  const base = ["personale", "costo", profiloId, companyId] as const;
+  return canRead && revision === undefined ? base : [...base, revision, canRead] as const;
+}
+
 export function useCostoPersona(profiloId: string | undefined) {
   const companyId = useEffectiveCompanyId();
-  const permissions = costiPersonale(usePermissions());
+  const permissions = costiSchedaPersona(usePermissions());
   const canRead = permissions.canViewPersone && permissions.canViewCosts && !permissions.isLoading;
   const query = useQuery({
-    queryKey: ["personale", "costo", profiloId, companyId],
+    queryKey: chiaveCostoPersona(profiloId, companyId, permissions.actionPermissionsRevision, canRead),
     queryFn: async () => {
+      if (!companyId || !profiloId || !canRead) throw new Error("Accesso negato");
       const { data: profile, error: profileError } = await supabase.from("hr_profili").select("id")
         .eq("id", profiloId!).eq("company_id", companyId!).maybeSingle();
       if (profileError) throw profileError;
@@ -548,11 +556,12 @@ export const chiavePersoneSenzaCosto = (companyId: string | null) => ["personale
 /** Le persone attive senza costo orario: la definizione e i permessi li tiene il database. */
 export function usePersoneSenzaCosto() {
   const companyId = useEffectiveCompanyId();
-  const permissions = usePermissions();
+  const permissions = costiSchedaPersona(usePermissions());
   const canRead = permissions.canViewPersone && permissions.canViewCosts && !permissions.isLoading;
   const query = useQuery({
-    queryKey: chiavePersoneSenzaCosto(companyId),
+    queryKey: [...chiavePersoneSenzaCosto(companyId), permissions.actionPermissionsRevision, canRead],
     queryFn: async () => {
+      if (!companyId || !canRead) throw new Error("Accesso negato");
       const { data, error } = await supabase.rpc("personale_senza_costo", { p_company_id: companyId! });
       if (error) throw error;
       return (data ?? []) as PersonaSenzaCosto[];
@@ -566,7 +575,7 @@ export function usePersoneSenzaCosto() {
 export function useSalvaCostoPersona(profiloId: string) {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
-  const permissions = costiPersonale(usePermissions());
+  const permissions = costiSchedaPersona(usePermissions());
   return useMutation({
     mutationFn: async (draft: HrCostSaveDraft) => {
       if (!companyId || permissions.isLoading || !permissions.canViewPersone || !permissions.canViewCosts
@@ -597,12 +606,13 @@ export function useSalvaCostoPersona(profiloId: string) {
           || (key === "netto_mese" && !expected);
         if (clearedRate ? actual != null : Number(actual) !== expected || actual == null) throw new Error("Il costo riletto non corrisponde ai dati inviati: verifica la scheda prima di riprovare.");
       }
-      return { saved, companyId, profiloId };
+      return { saved, companyId, profiloId, revision: permissions.actionPermissionsRevision };
     },
-    onSuccess: ({ saved, companyId: savedCompany, profiloId: savedProfile }) => {
-      qc.setQueryData(["personale", "costo", savedProfile, savedCompany], saved);
+    onSuccess: ({ saved, companyId: savedCompany, profiloId: savedProfile, revision }) => {
+      qc.setQueryData(chiaveCostoPersona(savedProfile, savedCompany, revision, true), saved);
       qc.invalidateQueries({ queryKey: chiavePersoneSenzaCosto(savedCompany) });
       qc.invalidateQueries({ queryKey: chiaveCostiOrariPersone(savedCompany) });
+      qc.invalidateQueries({ queryKey: ["programmazione", "persone-extra", savedCompany] });
       qc.invalidateQueries({ predicate: ({ queryKey: k }) =>
         (k[0] === "employees_active" && k[1] === savedCompany) ||
         (k[0] === "assignment-hourly-cost" && k[1] === savedCompany) ||

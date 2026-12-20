@@ -45,7 +45,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { LinguaAppDipendente } from "@/components/hr/LinguaAppDipendente";
-import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
+import { azioneNegata, costiSchedaPersona } from "@/lib/authorization/consultazioniAccess";
 
 interface Props {
   open: boolean;
@@ -96,7 +96,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const [tab, setTab] = useState("anagrafica");
 
   const companyIdAttiva = useEffectiveCompanyId();
-  const adminWa = usePermissions().isAdmin;
+  const adminWa = permissions.isAdmin;
   const [numeroWa, setNumeroWa] = useState("");
   const [lineaWa, setLineaWa] = useState<Linea | null>(null);
   const [invioWa, setInvioWa] = useState(false);
@@ -393,7 +393,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                         <Info className="h-3 w-3" /> {t("Carica il contratto firmato nella scheda")} <b>{t("Documenti & Scadenze")}</b>.
                       </p>
                     )}
-                    {isEditing && profilo && (
+                    {isEditing && profilo && permissions.canViewPersone && costiSchedaPersona(permissions).canViewCosts && (
                       <details open={apriSuCosto || undefined} className="mt-3 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
                         <CostoPersonaHr key={profilo.id} profiloId={profilo.id} />
                       </details>

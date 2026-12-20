@@ -422,9 +422,11 @@ export interface PersonaExtra {
  * programmazione_persone_extra (migrazione). Senza, niente abilitazioni né costi.
  */
 function usePersoneExtra(companyId: string | null) {
-  const mostraCosti = tariffePersonaleVisibili(usePermissions());
+  const auth = useAuth();
+  const permissions = usePermissions();
+  const mostraCosti = tariffePersonaleVisibili(permissions);
   return useQuery({
-    queryKey: ["programmazione", "persone-extra", companyId, mostraCosti],
+    queryKey: ["programmazione", "persone-extra", companyId, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, permissions.actionPermissionsRevision, mostraCosti],
     queryFn: async (): Promise<Map<string, PersonaExtra> | null> => {
       if (programmazioneAssente()) return null;
       const { data, error } = await dbLibero.rpc("programmazione_persone_extra", { p_company_id: companyId });

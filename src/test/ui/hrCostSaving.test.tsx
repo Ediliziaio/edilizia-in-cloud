@@ -20,7 +20,7 @@ const saveMount = () => {
   return { qc, ...renderHook(() => useSalvaCostoPersona("h"), { wrapper }) };
 };
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.company = "c"; Object.assign(mocks.p, { canViewPersone: true, canViewCosts: true, canEditPersone: true, solaLettura: false, isLoading: false });
+  vi.clearAllMocks(); mocks.company = "c"; Object.assign(mocks.p, { actionPolicy: undefined, actionPermissionsRevision: undefined, canViewPersone: true, canViewCosts: true, canEditPersone: true, solaLettura: false, isLoading: false });
   mocks.from.mockImplementation(() => {
     const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: "h" }, error: null }) };
     q.select.mockReturnValue(q); q.eq.mockReturnValue(q); return q;
@@ -29,6 +29,31 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach(q => q.clear()); });
 describe("Tariffa HR: permessi, conferma e cache delle commesse", () => {
+  it.each(["can_view_employees.1", "can_view_employees.2", "can_view_employees.3", "can_view_costs.3"])(
+    "chiude lettura, rilettura manuale e salvataggio dopo la revoca %s", async (azione) => {
+      Object.assign(mocks.p, { actionPermissionsRevision: 4 });
+      const { result, rerender } = mount(true);
+      await waitFor(() => expect(result.current.data).toEqual(stored));
+      Object.assign(mocks.p, {
+        actionPermissionsRevision: 5,
+        actionPolicy: { version: 1, actions: { [azione]: { decision: "deny", scope: "company" } } },
+      });
+      mocks.from.mockClear();
+      mocks.rpc.mockClear();
+      rerender();
+      expect(result.current.data).toBeUndefined();
+      const query = result.current;
+      if (!("refetch" in query)) throw new Error("Lettura non disponibile");
+      await act(async () => { expect((await query.refetch()).isError).toBe(true); });
+      const save = saveMount();
+      await act(async () => {
+        await expect(save.result.current.mutateAsync({ costo_orario: "26" })).rejects.toThrow("Non puoi modificare");
+      });
+      expect(mocks.from).not.toHaveBeenCalled();
+      expect(mocks.rpc).not.toHaveBeenCalled();
+    },
+  );
+
   it("salvataggio parziale seguito da verifica: non tocca lordo/ore", async () => {
     const { result, qc } = saveMount();
     await act(() => result.current.mutateAsync({ costo_orario: "25,74" }));
