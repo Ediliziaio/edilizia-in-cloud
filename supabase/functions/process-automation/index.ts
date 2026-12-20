@@ -1229,6 +1229,13 @@ async function processQueue(supabase: any) {
         await completeEnrollmentIfIdle(supabase, item);
       };
 
+      if (!result.success && continuaComunque && result.output?.action === "send_email" &&
+          result.output.pianoMarketingScaduto === true) {
+        await proseguiDopoFallimento(result.error || "Piano marketing scaduto");
+        processed++;
+        continue;
+      }
+
       if (!result.success && result.fermaIscrizione && continuaComunque) {
         // Disiscritto o indirizzo che rimbalza: l'email non si manda (e non si
         // ritenta), ma il lead resta nella catena per gli altri canali.
@@ -4539,6 +4546,12 @@ async function dominiCollegati(supabase: any, companyId: string): Promise<any[]>
   return data ?? [];
 }
 
+function pianoMarketingScaduto(provider: string, stream: string, status: number, body: unknown): boolean {
+  return provider === "elastic_email" && stream === "marketing" && status === 400 &&
+    typeof body === "object" && body !== null && "MessageID" in body &&
+    body.MessageID === "plan_expired_for_campaign";
+}
+
 async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityId: string, companyId: string, queueItem?: any, idFlusso: unknown = queueItem?.flow_id) {
   try {
     if(!queueItem?.id)throw new Error("Coda automazione richiesta");
@@ -4920,6 +4933,16 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
         ...(variante ? { ab_variant: variante } : {}),
       },
     });
+
+    // Riprovare subito non rinnova il piano. Conserva il rifiuto dopo log e rimborso.
+    const provider = result.providerUsed ?? settings.provider;
+    if (!result.ok && pianoMarketingScaduto(provider, stream, result.status, result.body)) {
+      return {
+        success: false,
+        error: "Piano marketing Elastic Email scaduto (plan_expired_for_campaign)",
+        output: { action: "send_email", provider, status: result.status, pianoMarketingScaduto: true },
+      };
+    }
 
     // Fire-and-forget auto-topup check after marketing send
     if (stream === "marketing") {

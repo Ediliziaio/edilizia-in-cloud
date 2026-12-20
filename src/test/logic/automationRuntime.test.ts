@@ -1565,3 +1565,14 @@ describe("condizioni sui numeri del segnale", () => {
     expect(esito.branch).toBe("no");
   });
 });
+
+it("riconosce solo il rifiuto definitivo per piano marketing Elastic scaduto", () => {
+  const scaduto = load("pianoMarketingScaduto");
+  const errore = { MessageID: "plan_expired_for_campaign" };
+  expect(scaduto("elastic_email", "marketing", 400, errore)).toBe(true);
+  expect(scaduto("elastic_email", "marketing", 429, errore)).toBe(false);
+  expect(scaduto("elastic_email", "transactional", 400, errore)).toBe(false);
+  expect(scaduto("resend", "marketing", 400, errore)).toBe(false);
+  expect(scaduto("elastic_email", "marketing", 400, null)).toBe(false);
+  expect(scaduto("elastic_email", "marketing", 400, { MessageID: "other" })).toBe(false);
+});
