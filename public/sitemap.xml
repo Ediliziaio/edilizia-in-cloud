@@ -1665,6 +1665,14 @@
 
   <!-- ── Pagine legali (indicizzabili per trasparenza GDPR) ───────────── -->
   <url>
+    <loc>https://www.ediliziaincloud.com/firma-elettronica-avanzata/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="it-IT" href="https://www.ediliziaincloud.com/firma-elettronica-avanzata/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ediliziaincloud.com/firma-elettronica-avanzata/"/>
+  </url>
+  <url>
     <loc>https://www.ediliziaincloud.com/privacy-policy/</loc>
     <lastmod>2026-06-13</lastmod>
     <changefreq>yearly</changefreq>

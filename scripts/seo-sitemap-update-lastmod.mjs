@@ -109,6 +109,7 @@ function urlToSourcePath(url) {
     "/formazione": "src/pages/Formazione.tsx",
     "/glossario-edilizia": "src/pages/Glossario.tsx",
     "/software-gestionale-edilizia": "src/pages/city/CityHub.tsx",
+    "/firma-elettronica-avanzata": "src/pages/public/FirmaAvanzataInfo.tsx",
     "/privacy-policy": "src/pages/PrivacyPolicy.tsx",
     "/termini-e-condizioni": "src/pages/TerminiECondizioni.tsx",
     "/cookie-policy": "src/pages/CookiePolicy.tsx",
