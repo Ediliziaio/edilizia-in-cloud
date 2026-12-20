@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase as db } from "@/integrations/supabase/client";
@@ -21,8 +22,10 @@ export function ControlloStipendi({
   const da = iso(anno, mese, 1),
     a = iso(anno, mese + 1, 0),
     fine = iso(anno, mese + 3, 0);
+  const [cerca, cercaNome] = useState("");
+  const [filtro, seleziona] = useState("Tutti");
   const q = useQuery({
-    queryKey: ["stipendi-mese", company, anno, mese],
+    queryKey: ["stipendi-mese", company, anno, mese, commesse],
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -52,51 +55,57 @@ export function ControlloStipendi({
               .range(i, j)
               .abortSignal(signal),
           ),
-          readAllPages((i, j) =>
-            db
-              .from("bank_transactions")
-              .select(
-                "id,booking_date,amount,description,creditor_name,counterparty_name,reference",
-              )
-              .eq("company_id", company)
-              .eq("status", "booked")
-              .eq("currency", "EUR")
-              .eq("reconciliation_status", "pending")
-              .lt("amount", 0)
-              .gte("booking_date", da)
-              .lte("booking_date", fine)
-              .is("linked_scadenza_id", null)
-              .is("linked_invoice_id", null)
-              .is("linked_cost_id", null)
-              .is("linked_installment_id", null)
-              .is("reconciled_invoice_id", null)
-              .is("chiuso_senza_documento", null)
-              .order("id")
-              .range(i, j)
-              .abortSignal(signal),
-          ),
-          leggiCostiRapportini({ da, a }, signal),
-          readAllPages((i, j) =>
-            db
-              .from("campo_rapportini")
-              .select("id")
-              .eq("company_id", company)
-              .eq("stato", "approvato")
-              .is("annullato_at", null)
-              .gte("data_lavoro", da)
-              .lte("data_lavoro", a)
-              .order("id")
-              .range(i, j)
-              .abortSignal(signal),
-          ),
-          db
-            .from("bank_transactions")
-            .select("booking_date")
-            .eq("company_id", company)
-            .eq("status", "booked")
-            .order("booking_date", { ascending: false })
-            .limit(1)
-            .abortSignal(signal),
+          commesse
+            ? []
+            : readAllPages((i, j) =>
+                db
+                  .from("bank_transactions")
+                  .select(
+                    "id,booking_date,amount,description,creditor_name,counterparty_name,reference",
+                  )
+                  .eq("company_id", company)
+                  .eq("status", "booked")
+                  .eq("currency", "EUR")
+                  .eq("reconciliation_status", "pending")
+                  .lt("amount", 0)
+                  .gte("booking_date", da)
+                  .lte("booking_date", fine)
+                  .is("linked_scadenza_id", null)
+                  .is("linked_invoice_id", null)
+                  .is("linked_cost_id", null)
+                  .is("linked_installment_id", null)
+                  .is("reconciled_invoice_id", null)
+                  .is("chiuso_senza_documento", null)
+                  .order("id")
+                  .range(i, j)
+                  .abortSignal(signal),
+              ),
+          !commesse ? [] : leggiCostiRapportini({ da, a }, signal),
+          !commesse
+            ? []
+            : readAllPages((i, j) =>
+                db
+                  .from("campo_rapportini")
+                  .select("id")
+                  .eq("company_id", company)
+                  .eq("stato", "approvato")
+                  .is("annullato_at", null)
+                  .gte("data_lavoro", da)
+                  .lte("data_lavoro", a)
+                  .order("id")
+                  .range(i, j)
+                  .abortSignal(signal),
+              ),
+          commesse
+            ? { data: [], error: null }
+            : db
+                .from("bank_transactions")
+                .select("booking_date")
+                .eq("company_id", company)
+                .eq("status", "booked")
+                .order("booking_date", { ascending: false })
+                .limit(1)
+                .abortSignal(signal),
         ]);
       if (ultima.error) throw ultima.error;
       const ok = new Set(validi.map((r) => r.id));
@@ -116,29 +125,40 @@ export function ControlloStipendi({
         if (error) throw error;
         for (const o of data) nomi.set(o.id, o.order_code || o.description);
       }
-      const { data: vincoli, error } = await db
-        .rpc(
-          "paghe_riscontri" as never,
-          { p_company: company, p_anno: anno, p_mese: mese } as never,
-        )
-        .abortSignal(signal);
+      const { data: vincoli, error } = commesse
+        ? { data: { occupati: [] as string[], gestiti: [] as string[] }, error: null }
+        : await db
+            .rpc(
+              "paghe_riscontri" as never,
+              { p_company: company, p_anno: anno, p_mese: mese } as never,
+            )
+            .abortSignal(signal);
       if (error || !vincoli)
         throw new Error("Riscontri bancari non disponibili");
       const { occupati, gestiti } = vincoli as {
         occupati: string[];
         gestiti: string[];
       };
-      const righe = abbina(
-        paghe,
-        new Map(persone.map((p) => [p.id, p.first_name + " " + p.last_name])),
-        movimenti,
-        new Set(occupati),
-        new Set(gestiti),
-        anno,
-        mese,
+      const dipendenti = new Map(
+        persone.map((p) => [
+          p.id,
+          [p.first_name, p.last_name].filter(Boolean).join(" "),
+        ]),
       );
+      const righe = commesse
+        ? []
+        : abbina(
+            paghe,
+            dipendenti,
+            movimenti,
+            new Set(occupati),
+            new Set(gestiti),
+            anno,
+            mese,
+          );
       return {
         righe,
+        dipendenti,
         costi,
         nomi,
         esclusi: ok.size - filtrati.length,
@@ -188,6 +208,38 @@ export function ControlloStipendi({
       return result;
     },
   });
+  const elenco = (d?.righe ?? []).map((r) => {
+    const scad = r.h.scadenza_id ? sc.data?.get(r.h.scadenza_id) : null;
+    const anomalia =
+      !r.h.scadenza_id ||
+      !scad ||
+      r.h.netto == null ||
+      scad.amount !== r.h.netto ||
+      !scad.due_date ||
+      Number(scad.paid_amount) > scad.amount;
+    const parziale =
+      !!scad &&
+      Number(scad.paid_amount) > 0 &&
+      Number(scad.paid_amount) < scad.amount;
+    const gruppo =
+      parziale && !anomalia
+        ? "Parziali"
+        : anomalia
+          ? "Scadenza da verificare"
+          : r.unico
+            ? "Proposte"
+            : r.gestito
+              ? "Collegati o pagati"
+              : "Da controllare";
+    return { ...r, gruppo, anomalia, unico: parziale ? null : r.unico };
+  });
+  const visibili = elenco
+    .filter(
+      (r) =>
+        (filtro === "Tutti" || r.gruppo === filtro) &&
+        r.nome.toLowerCase().includes(cerca.trim().toLowerCase()),
+    )
+    .sort((a, b) => a.nome.localeCompare(b.nome, "it"));
   return (
     <section className="space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
@@ -208,10 +260,14 @@ export function ControlloStipendi({
       </div>
       {q.isError ? (
         <p role="alert">
-          Dati non disponibili. Verifica accessi a banca, paghe e rapportini.
+          {commesse
+            ? "Verifica l’accesso a paghe e rapportini."
+            : "Verifica l’accesso a paghe e banca."}
         </p>
       ) : !d ? (
-        <p>Confronto con la banca…</p>
+        <p>
+          {commesse ? "Controllo delle presenze…" : "Confronto con la banca…"}
+        </p>
       ) : (
         <>
           {!commesse ? (
@@ -229,9 +285,47 @@ export function ControlloStipendi({
                   stipendi resta da verificare.
                 </p>
               )}
-              <div className="overflow-auto rounded-lg border">
+              {sc.isError && (
+                <p role="alert">
+                  Scadenze non disponibili. Aggiorna i controlli prima di
+                  procedere.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2 items-center">
+                <input
+                  type="search"
+                  aria-label="Cerca dipendente"
+                  placeholder="Cerca dipendente"
+                  value={cerca}
+                  onChange={(e) => cercaNome(e.target.value)}
+                  className="min-w-0 rounded-lg border px-3 py-2"
+                />
+                {[
+                  "Tutti",
+                  "Scadenza da verificare",
+                  "Da controllare",
+                  "Parziali",
+                  "Proposte",
+                  "Collegati o pagati",
+                ].map((g) => (
+                  <button
+                    type="button"
+                    key={g}
+                    aria-pressed={g === filtro}
+                    onClick={() => seleziona(g)}
+                    className="rounded-lg border px-3 py-2 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  >
+                    {g} ·{" "}
+                    {sc.isLoading || sc.isError
+                      ? "—"
+                      : elenco.filter((r) => g === "Tutti" || r.gruppo === g)
+                          .length}
+                  </button>
+                ))}
+              </div>
+              <div className="overflow-auto max-h-[50vh] rounded-lg border">
                 <table className="w-full text-left tabular-nums [&_td]:p-2 [&_th]:p-2">
-                  <thead className="bg-muted text-xs">
+                  <thead className="sticky top-0 bg-muted text-xs">
                     <tr>
                       <th>Dipendente</th>
                       <th className="text-right">Netto</th>
@@ -242,7 +336,27 @@ export function ControlloStipendi({
                     </tr>
                   </thead>
                   <tbody>
-                    {d.righe.map((r) => {
+                    {!visibili.length && (
+                      <tr>
+                        <td colSpan={6}>
+                          Nessun cedolino{" "}
+                          {elenco.length ? "con questi filtri" : "nel mese"}.{" "}
+                          {elenco.length > 0 && (
+                            <button
+                              type="button"
+                              className="text-primary"
+                              onClick={() => {
+                                cercaNome("");
+                                seleziona("Tutti");
+                              }}
+                            >
+                              Azzera filtri
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    {visibili.map((r) => {
                       const x = r.h.scadenza_id
                         ? sc.data?.get(r.h.scadenza_id)
                         : null;
@@ -280,7 +394,17 @@ export function ControlloStipendi({
                           </td>
                           <td>
                             {" "}
-                            {r.unico ? (
+                            {sc.isLoading ? (
+                              "…"
+                            ) : sc.isError ? (
+                              "Controllo sospeso"
+                            ) : r.anomalia ? (
+                              <span className="text-amber-800">
+                                Verifica scadenza
+                              </span>
+                            ) : r.gruppo === "Parziali" ? (
+                              "Pagamento parziale · verifica saldo"
+                            ) : r.unico ? (
                               <Link
                                 className="text-primary underline"
                                 to={
@@ -320,6 +444,39 @@ export function ControlloStipendi({
                 Presenze identiche da verificare · {d.costi.ripetute} · Dati
                 incompleti · {d.costi.mancanti}
               </p>
+              {d.costi.multipli > 0 && (
+                <p role="alert">
+                  Persone con più cedolini · {d.costi.multipli}. Verifica le
+                  competenze prima del riparto.
+                </p>
+              )}
+              {d.costi.scoperti.length > 0 && (
+                <div className="rounded-lg bg-amber-50 p-3 text-amber-950">
+                  <strong>
+                    Ore da attribuire o giustificare · {d.costi.scoperti.length}{" "}
+                    persone
+                  </strong>
+                  <p>
+                    Confronta le ore del cedolino con presenze approvate,
+                    assenze e attività interne.
+                  </p>
+                  <ul className="max-h-40 overflow-auto">
+                    {d.costi.scoperti.map((x) => (
+                      <li className="flex justify-between py-1" key={x.id}>
+                        <span>
+                          {d.dipendenti.get(x.id) || "Persona da verificare"}
+                        </span>
+                        <b>
+                          {x.ore.toLocaleString("it-IT", {
+                            maximumFractionDigits: 2,
+                          })}{" "}
+                          h
+                        </b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {d.costi.lavori.map(([id, l]) => (
                 <div
                   key={id}
@@ -333,13 +490,11 @@ export function ControlloStipendi({
                   </Link>
                   <span>
                     {l.ore.toFixed(2)} h · Registrato{" "}
-                    {l.incompleto ? "da verificare" : euro(l.registrato / 100)}{" "}
+                    {l.incompleto || l.anomalia
+                      ? "da verificare"
+                      : euro(l.registrato / 100)}{" "}
                     ·{" "}
-                    {l.scoperte ||
-                    l.incompleto ||
-                    d.costi.eccessi ||
-                    d.costi.impossibili ||
-                    d.costi.ripetute
+                    {l.scoperte || l.incompleto || l.anomalia
                       ? "Verifica le ore"
                       : "Stima " +
                         euro(l.stimato / 100) +

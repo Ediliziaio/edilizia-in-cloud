@@ -99,7 +99,7 @@ export function PrimaNotaMese({
   mese: number;
 }) {
   const client = useQueryClient();
-  const [vista, V] = useState("Scrittura");
+  const [vista, V] = useState("Riepilogo");
 
   const [panel, showPanel] = useState("Esito");
   const [filename, setFilename] = useState("");
@@ -393,11 +393,9 @@ export function PrimaNotaMese({
           ))}
         </div>
       )}{" "}
-      <nav
-        aria-label="Dettagli paghe"
-        className="flex overflow-x-auto border-b"
-      >
+      <nav aria-label="Dettagli paghe" className="flex flex-wrap border-b">
         {[
+          "Riepilogo",
           "Scrittura",
           "Scadenze e banca",
           "Confronto PDF",
@@ -433,6 +431,92 @@ export function PrimaNotaMese({
           ? "Operazione in corso…"
           : msg || pre.error?.message || conti.error?.message}
       </div>
+      {vista === "Riepilogo" && (
+        <section aria-label="Controlli del mese">
+          <h3 className="font-semibold">Controlli del mese</h3>
+          <p className="text-muted-foreground text-xs mb-2">
+            La scrittura registrata e il confronto con il consulente sono
+            separati. Aprire una verifica non cambia la contabilità.
+          </p>
+          <div className="divide-y rounded-lg border">
+            {[
+              {
+                title: "Prima nota registrata",
+                text: s.versione.id
+                  ? "N. " +
+                    s.numero +
+                    " · " +
+                    (s.invertite?.length ?? 0) +
+                    " righe"
+                  : "Nessuna scrittura attiva",
+                link: "Scrittura",
+                action: "Vedi Dare e Avere",
+              },
+              {
+                title: "Prospetto del consulente",
+                text: p
+                  ? rows.length +
+                    " voci · " +
+                    missing +
+                    " da assegnare · " +
+                    p.blocchi.length +
+                    " verifiche aperte"
+                  : file
+                    ? "Confronto in elaborazione o non disponibile"
+                    : "Confronta i netti e verifica le destinazioni contabili",
+                link: "Confronto PDF",
+                action: p ? "Rivedi esito" : "Confronta PDF",
+                warn: !!p && (missing > 0 || p.blocchi.length > 0),
+              },
+              {
+                title: "Stipendi e pagamenti",
+                text: s.diagnosi
+                  ? s.diagnosi.totale +
+                    " cedolini · " +
+                    (s.diagnosi.aperte - s.diagnosi.mancanti) +
+                    " scadenze aperte · " +
+                    s.diagnosi.mancanti +
+                    " mancanti · " +
+                    s.diagnosi.difformi +
+                    " da verificare (incluse mancanti)"
+                  : "Dati da verificare",
+                link: "Scadenze e banca",
+                action: "Controlla stipendi",
+                warn: !!s.diagnosi?.difformi,
+              },
+              {
+                title: "Manodopera",
+                text: "Confronta ore lavorate, presenze approvate e costi per cantiere",
+                link: "Commesse",
+                action: "Verifica ore e costi",
+              },
+            ].map((x) => (
+              <button
+                type="button"
+                className="flex w-full flex-wrap gap-2 items-center justify-between p-3 text-left hover:bg-muted"
+                key={x.title}
+                onClick={() => {
+                  V(x.link);
+                  if (x.link === "Confronto PDF") showPanel("Esito");
+                }}
+              >
+                <span>
+                  <strong>{x.title}</strong>
+                  <span
+                    className={
+                      "block text-xs " +
+                      (x.warn ? "text-amber-800" : "text-muted-foreground")
+                    }
+                  >
+                    {x.text}
+                  </span>
+                </span>
+                <span className="text-primary font-medium">{x.action}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {vista === "Impostazioni" && (
         <>
           {" "}
@@ -614,7 +698,9 @@ export function PrimaNotaMese({
               : "Nessuna scrittura registrata per il mese."}
           </p>
         ))}
-      {(vista === "Scadenze e banca" || vista === "Scrittura") && (
+      {(vista === "Scadenze e banca" ||
+        vista === "Scrittura" ||
+        vista === "Riepilogo") && (
         <ScartoPaghe
           company={company}
           anno={anno}
