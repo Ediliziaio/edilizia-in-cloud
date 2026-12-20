@@ -28,17 +28,25 @@ test("Verifica tutti i file con gli stessi tipi globali e le stesse diagnosi di 
     put("d.ts", "let bad = ;");
     for (const syntax of [true, false]) {
       if (!syntax) put("d.ts", "let ok=1");
-      const parts = [0, 1].map((i) =>
+      const numero = syntax ? 2 : 3;
+      const parts = Array.from({ length: numero }, (_, i) =>
         JSON.parse(
           execFileSync(
             process.execPath,
-            [resolve("scripts/typecheck-partition.mjs"), String(i)],
+            [
+              resolve("scripts/typecheck-partition.mjs"),
+              String(i),
+              String(numero),
+            ],
             { cwd, encoding: "utf8" },
           ),
         ),
       );
-      assert.equal(parts[0].firma, parts[1].firma);
-      assert.equal(parts[0].verificati + parts[1].verificati, parts[0].totale);
+      assert(parts.every((p) => p.firma === parts[0].firma));
+      assert.equal(
+        parts.reduce((s, p) => s + p.verificati, 0),
+        parts[0].totale,
+      );
       const errors = parts
         .flatMap((p) => p.testo.trim().split("\n"))
         .filter(Boolean);

@@ -1,0 +1,352 @@
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { chromium } from "playwright";
+const cartella = "work/local-build-dist/assets-cb3";
+const css = readFileSync(
+  cartella + "/" + readdirSync(cartella).find((k) => /^index-.*\.css$/.test(k)),
+  "utf8",
+);
+const name = process.argv[2];
+assert.match(name, /^eic-history-[a-f0-9]{10}$/);
+delete process.env.DOCKER_CONTEXT;
+process.env.DOCKER_HOST =
+  "unix://" + process.env.HOME + "/.colima/ce22/docker.sock";
+const docker = (args, input) =>
+  execFileSync("docker", args, {
+    input,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "pipe"],
+    timeout: 60000,
+  }).trim();
+assert.equal(
+  docker(["inspect", "-f", "{{.HostConfig.NetworkMode}}", name]),
+  "none",
+);
+const token = () => randomBytes(32).toString("hex");
+const db = "ce22_" + token().slice(0, 10),
+  secret = token(),
+  password = token(),
+  containers = [];
+const sql = (input, database = db) =>
+  docker(
+    [
+      "exec",
+      "-i",
+      name,
+      "psql",
+      "-XqAt",
+      "-U",
+      "supabase_admin",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-d",
+      database,
+    ],
+    input,
+  );
+function service(image, env) {
+  const cmd = [
+    "run",
+    "--rm",
+    "--pull=never",
+    "-d",
+    "--network",
+    "container:" + name,
+  ];
+  for (const [k, v] of Object.entries(env)) cmd.push("-e", k + "=" + v);
+  containers.push(docker([...cmd, "public.ecr.aws/supabase/" + image]));
+}
+function http(port, path, method = "GET", body, headers = {}) {
+  assert.match(path, /^\/(?!\/)/);
+  const raw = docker(
+    [
+      "exec",
+      "-i",
+      name,
+      "curl",
+      "-gsS",
+      "--max-time",
+      "15",
+      "-w",
+      "\n%{http_code}",
+      "-X",
+      method,
+      ...Object.entries(headers).flatMap(([k, v]) => ["-H", k + ":" + v]),
+      ...(body ? ["--data-binary", "@-"] : []),
+      "http://127.0.0.1:" + port + path,
+    ],
+    body || "",
+  );
+  return {
+    status: Number(raw.slice(-3)),
+    body: raw.slice(0, -3).trim(),
+    contentType: "application/json",
+  };
+}
+let browser;
+try {
+  docker([
+    "exec",
+    name,
+    "createdb",
+    "-U",
+    "supabase_admin",
+    "-T",
+    "postgres",
+    db,
+  ]);
+  try {
+    sql(
+      readFileSync(
+        "scripts/operations-os360/native-platform-ownership.sql",
+        "utf8",
+      ),
+    );
+    const source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
+    assert.ok(source.endsWith("rollback;\n"));
+    sql(source.slice(0, -10) + "commit;");
+    sql(
+      "update auth.users set instance_id='00000000-0000-0000-0000-000000000000',aud='authenticated',role='authenticated',encrypted_password=extensions.crypt('" +
+        password +
+        "',extensions.gen_salt('bf')),email_confirmed_at=now(),created_at=now(),updated_at=now(),confirmation_token='',recovery_token='',email_change='',email_change_token_new='' where email='ce22-admin@example.invalid';",
+    );
+    const uri = (role) =>
+      "postgresql://" + role + ":offline-fixture-only@127.0.0.1:5432/" + db;
+    service("gotrue:v2.197.0", {
+      GOTRUE_API_HOST: "127.0.0.1",
+      GOTRUE_API_PORT: "9999",
+      API_EXTERNAL_URL: "http://127.0.0.1:9999",
+      GOTRUE_SITE_URL: "http://127.0.0.1",
+      GOTRUE_DB_DRIVER: "postgres",
+      GOTRUE_DB_DATABASE_URL: uri("supabase_auth_admin"),
+      GOTRUE_DISABLE_SIGNUP: "true",
+      GOTRUE_JWT_SECRET: secret,
+      GOTRUE_JWT_AUD: "authenticated",
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true",
+    });
+    service("postgrest:v14.4", {
+      PGRST_DB_URI: uri("authenticator"),
+      PGRST_DB_ANON_ROLE: "anon",
+      PGRST_JWT_SECRET: secret,
+      PGRST_SERVER_HOST: "127.0.0.1",
+      PGRST_SERVER_PORT: "3002",
+      PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions",
+    });
+    let auth;
+    for (let i = 0; i < 30; i++) {
+      try {
+        auth = http(
+          9999,
+          "/token?grant_type=password",
+          "POST",
+          JSON.stringify({ email: "ce22-admin@example.invalid", password }),
+          { "Content-Type": "application/json" },
+        );
+        if (auth.status === 200) break;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    assert.equal(
+      auth?.status,
+      200,
+      "Login sintetico non riuscito " + auth?.status,
+    );
+    const jwt = JSON.parse(auth.body).access_token;
+    const headers = { Authorization: "Bearer " + jwt };
+    let list;
+    for (let i = 0; i < 35; i++) {
+      list = http(
+        3002,
+        "/contratti_subappalto?select=id,order_id,company_id,descrizione_lavori,importo_contrattuale&numero_contratto=like.CE22*",
+        "GET",
+        null,
+        headers,
+      );
+      if (list.status !== 503) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    assert.equal(
+      list.status,
+      200,
+      "Contratti HTTP " + list.status + " " + list.body.slice(0, 90),
+    );
+    const contratti = JSON.parse(list.body);
+    assert.equal(contratti.length, 6);
+    console.log("GoTrue e PostgREST · 6 contratti");
+    const result = await build({
+      stdin: {
+        resolveDir: process.cwd(),
+        loader: "tsx",
+        contents: `import {createRoot} from "react-dom/client";
+ import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
+ import {caricaDossierEconomico} from "./src/lib/orders/dossierEconomico";
+ import {supabase} from "./src/integrations/supabase/client";
+ window.verificaConto=async id=>{const x=await caricaDossierEconomico(supabase,id);return {costo:x.conto.costiConsuntivo, margine:x.margineDiretto.importo,righe:x.conto.righe.map(r=>[r.key,r.consuntivo]),quadro:x.totaliQuadro}};
+ import {ConfrontoSubappalto} from "./src/components/orders/ConfrontoSubappalto";
+ const d=window.contratto;
+ createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><ConfrontoSubappalto titolo={d.descrizione_lavori} modifica companyId={d.company_id} orderId={d.order_id} contrattoId={d.id} chiudi={()=>{}}/></QueryClientProvider>);`,
+      },
+      bundle: true,
+      jsx: "automatic",
+      write: false,
+      outdir: "work/ce-preview",
+      define: {
+        "import.meta.env": JSON.stringify({
+          VITE_SUPABASE_URL: "http://127.0.0.1:49198",
+          VITE_SUPABASE_PUBLISHABLE_KEY: "test",
+        }),
+        "import.meta.hot": "false",
+        "process.env.NODE_ENV": '"production"',
+      },
+    });
+    browser = await chromium.launch();
+    for (const d of contratti) {
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 1550 },
+      });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.route("**/*", (route) => {
+        const req = route.request(),
+          u = new URL(req.url());
+        if (u.origin !== "http://127.0.0.1:49198") return route.abort();
+        if (u.pathname === "/")
+          return route.fulfill({
+            contentType: "text/html",
+            body: '<div id="root"></div>',
+          });
+        if (!u.pathname.startsWith("/rest/v1/")) return route.abort();
+        const h = { ...headers };
+        for (const k of [
+          "accept",
+          "prefer",
+          "content-type",
+          "range",
+          "range-unit",
+        ])
+          if (req.headers()[k]) h[k] = req.headers()[k];
+        const res = http(
+          3002,
+          u.pathname.slice(8) + u.search,
+          req.method(),
+          req.postData(),
+          h,
+        );
+        if (res.status >= 400)
+          errors.push(
+            u.pathname + " " + res.status + " " + res.body.slice(0, 85),
+          );
+        return route.fulfill(res);
+      });
+      await page.goto("http://127.0.0.1:49198");
+      await page.addStyleTag({ content: css });
+      await page.evaluate((x) => (window.contratto = x), d);
+      await page.addScriptTag({
+        content: result.outputFiles.find((f) => f.path.endsWith(".js")).text,
+      });
+      try {
+        await page.getByText(/Documenti · 2 SAL/).click({ timeout: 8000 });
+        const cells = page
+          .getByRole("region", { name: "Quantità e costi per lavorazione" })
+          .locator("tbody tr")
+          .first()
+          .locator("td");
+        const euro = async (index) =>
+          Number(
+            (await cells.nth(index).innerText({ timeout: 3000 }))
+              .replace(/[^0-9,-]/g, "")
+              .replace(",", "."),
+          );
+        const totale = Number(d.importo_contrattuale);
+        assert.equal(await euro(3), totale);
+        assert.equal(await euro(7), totale * 0.02);
+        assert.equal(await euro(9), totale);
+        await page.waitForTimeout(300);
+        await page.screenshot({
+          path: "/tmp/ce22-" + d.descrizione_lavori + ".png",
+          fullPage: true,
+        });
+        await page.getByText(/Budget e offerta/).click({ timeout: 3000 });
+        await page
+          .getByLabel(/Documento di riferimento/)
+          .fill("Riconferma CE22", { timeout: 3000 });
+        await page.getByText("Salva versione").click({ timeout: 3000 });
+        await page
+          .getByText(/versione 2/i)
+          .first()
+          .waitFor({ timeout: 5000 });
+        assert.equal(
+          JSON.parse(
+            http(
+              3002,
+              "/subappalto_confronti?select=versione&contratto_id=eq." + d.id,
+              "GET",
+              null,
+              headers,
+            ).body,
+          ).length,
+          2,
+        );
+        assert.equal(
+          http(
+            3002,
+            "/subappalto_confronti",
+            "POST",
+            JSON.stringify({
+              company_id: d.company_id,
+              order_id: d.order_id,
+              contratto_id: d.id,
+              versione: 2,
+              budget: 1,
+              offerta: 1,
+              motivo: "Modifica concorrente",
+            }),
+            { ...headers, "Content-Type": "application/json" },
+          ).status,
+          409,
+        );
+        if (d.id === contratti.at(-1).id) {
+          const dati = await page.evaluate(async (id) => {
+            try {
+              return await window.verificaConto(id);
+            } catch (e) {
+              return { errore: e.message };
+            }
+          }, d.order_id);
+          console.log(JSON.stringify(dati).slice(0, 600));
+          assert.equal(dati.costo, 50000);
+          assert.equal(dati.margine, 35000);
+          assert.equal(Object.fromEntries(dati.righe).subappalti, 50000);
+          assert.equal(dati.quadro.pagato, 50000);
+          assert.equal(dati.quadro.daPagare, 0);
+          assert.equal(dati.quadro.cassa, -50000);
+        }
+        assert.deepEqual(errors, []);
+        console.log(
+          d.descrizione_lavori,
+          "· lettura, documenti, versione 2 OK",
+        );
+      } catch (e) {
+        console.error(
+          errors.slice(0, 3),
+          (await page.locator("body").innerText()).slice(0, 230),
+        );
+        throw e;
+      }
+      await page.close();
+    }
+  } finally {
+    if (browser) await browser.close();
+    for (const id of containers)
+      try {
+        docker(["stop", "-t", "2", id]);
+      } catch {}
+    docker(["exec", name, "dropdb", "-U", "supabase_admin", "--force", db]);
+  }
+} catch (e) {
+  console.error(e.stderr?.toString().slice(0, 300) || e.message.slice(0, 220));
+  process.exitCode = 1;
+}

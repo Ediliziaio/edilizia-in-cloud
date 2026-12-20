@@ -163,24 +163,26 @@ function avvisaSeCartellaIndietro() {
   } catch { /* fuori da un repo, o senza origin: non è compito di questo script dirlo */ }
 }
 
-// Accetta le diagnosi solo quando entrambe le letture sono complete e identiche.
+// Accetta le diagnosi solo quando tutte le letture sono complete e identiche.
 // Se un worker esaurisce la memoria non viene prodotto alcun artefatto parziale.
 function controllaPartizioni() {
-  const parti = [0, 1].map(indice => {
-    console.log(`TypeScript, parte ${indice + 1} di 2`);
+  const numero = Number(process.env.EIC_TS_PARTS ?? 2);
+  if (!Number.isInteger(numero) || numero < 1 || numero > 32) throw Error("Numero di parti non valido");
+  const parti = Array.from({length:numero},(_,indice) => {
+    console.log(`TypeScript, parte ${indice + 1} di ${numero}`);
     const output = execFileSync(process.execPath, [
-      "--max-old-space-size=14336", join(RADICE, "scripts/typecheck-partition.mjs"), String(indice),
+      "--max-old-space-size=14336", join(RADICE, "scripts/typecheck-partition.mjs"), String(indice), String(numero),
     ], { cwd: RADICE, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
     return JSON.parse(output);
   });
-  const [a, b] = parti;
-  if (!a.firma || a.firma !== b.firma || a.totale !== b.totale ||
-      !(a.totale > 0) || a.verificati + b.verificati !== a.totale)
+  const [a] = parti;
+  if (!a.firma || parti.some(b=>a.firma !== b.firma || a.totale !== b.totale) ||
+      !(a.totale > 0) || parti.reduce((n,p)=>n+p.verificati,0) !== a.totale)
     throw Error("Controllo TypeScript incompleto o sorgenti cambiati durante la verifica");
-  const output = a.testo + b.testo;
+  const output = parti.map(p=>p.testo).join("");
   if (/^error TS\d+:/m.test(output) || (output && !/^.+?\(\d+,\d+\): error TS\d+:/m.test(output)))
     throw Error(output);
-  console.log(`Verificati ${a.totale} file con due processi consecutivi`);
+  console.log(`Verificati ${a.totale} file con ${numero} processi consecutivi`);
   return output;
 }
 
