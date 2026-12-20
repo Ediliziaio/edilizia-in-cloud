@@ -180,7 +180,7 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
   const titolo = d.titolo ?? `Schede tecniche - ${d.locale.nome}`, avvisi: string[] = [], tavole: string[] = [];
   const voluti = d.mestieri ?? MESTIERI;
   const nuova = () => doc.addPage([W * PT, H * PT]);
-  const stimate = "~ = misura stimata con un'altezza standard: da verificare in cantiere.";
+  const stimate = "~ = misura stimata da verificare in cantiere.";
   const foglio = (p: PDFPage, n: number) => p.drawText(`Tav. ${n}`, { x: (W - MARGINE - 22) * PT, y: (MARGINE + 6.2) * PT, size: 9, font: ctx.forte, color: ctx.col(STILE_TAVOLE.navy) });
 
   // ── Copertina ──
@@ -289,6 +289,21 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
   // ── Tavole per mestiere ──
   const accorpa = (d.accorpa ?? []).map(g => g.filter(m => voluti.includes(m))).filter(g => g.length > 1);
   const indice = tavoleMestiere(s, accorpa).filter(t => t.mestieri.every(m => voluti.includes(m)));
+  // Una nota lunga non deve uscire dal foglio o coprire i richiami numerati.
+  // Se il mestiere non ha una tavola, la nota ha comunque una pagina.
+  const appendici = new Map<string, string[]>();
+  const noteBrevi = new Map<Mestiere, string>();
+  for (const m of voluti) {
+    const testo = d.note?.[m]?.trim() ?? "";
+    if (!testo) continue;
+    const righe = testo.split(/\r?\n/).flatMap(r => righeTestoPdf(r, ctx.font, 7.5, (COLONNA - 4) * PT - 6));
+    if (righe.length <= 6 && indice.some(t => t.mestieri.includes(m))) {
+      noteBrevi.set(m, testo);
+    } else {
+      appendici.set(`Note ${NOMI_MESTIERE[m]}`, testo.split(/\r?\n/));
+      noteBrevi.set(m, "Vedi note complete in appendice.");
+    }
+  }
   for (const t of indice) {
     const p = nuova(), pr = t.parete ? s.pareti.find(x => x.parete.lettera === t.parete)! : undefined;
     const voci = vociDellaTavola(s, t.mestieri, t.parete);
@@ -304,9 +319,27 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
       if (s.riepiloghi[m].length && m !== "idraulico" && m !== "elettricista") gruppi.push({ titolo: "Totali", colore: COLORI_MESTIERE[m], righe: s.riepiloghi[m].map(testo => ({ n: undefined as unknown as number, testo })) });
     }
     const tipi = pr ? pr.punti.filter(x => t.mestieri.includes(x.tipo === "presa" || x.tipo === "interruttore" || x.tipo === "punto_luce" || x.tipo === "aspiratore" || x.tipo === "scatola_derivazione" || x.tipo === "termostato" || x.tipo === "quadro" ? "elettricista" : "idraulico")).map(x => x.tipo) : [];
-    const tagliate = colonna(ctx, p, gruppi, t.mestieri.map(m => ({ titolo: `Note ${NOMI_MESTIERE[m]}`, colore: COLORI_MESTIERE[m], testo: d.note?.[m]?.trim() ?? "" })), [`Scala 1:${scala}`, ...legendaSigle(tipi), stimate]);
-    if (tagliate) avvisi.push(`${t.titolo}: ${tagliate} voci non entrano nell'elenco a lato`);
+    const tagliate = colonna(ctx, p, gruppi, t.mestieri.map(m => ({ titolo: `Note ${NOMI_MESTIERE[m]}`, colore: COLORI_MESTIERE[m], testo: noteBrevi.get(m) ?? "" })), [`Scala 1:${scala}`, ...legendaSigle(tipi), stimate]);
+    if (tagliate) {
+      appendici.set(t.titolo, gruppi.flatMap(g => g.righe.map(r => `${g.titolo} ${r.n ?? ""} - ${r.testo}`)));
+      p.drawText("Elenco completo in appendice", { x: AREA.x * PT, y: (MARGINE + PIEDE + 1) * PT, font: ctx.forte, size: 8 });
+    }
     foglio(p, doc.getPageCount()); tavole.push(t.titolo);
+  }
+
+  for (const [nome, testi] of appendici) {
+    const righe = testi.flatMap(r => righeTestoPdf(r, ctx.font, 11, (W - 2 * MARGINE - 12) * PT));
+    const perPagina = Math.floor((H - 2 * MARGINE - TESTATA - PIEDE - 12) / 6);
+    for (let i = 0; i < righe.length; i += perPagina) {
+      const p = nuova();
+      await cornice(ctx, p, d.cartiglio, nome, [], `${d.locale.nome} - Appendice`);
+      righe.slice(i, i + perPagina).forEach((testo, r) => p.drawText(testo, {
+        x: (MARGINE + 6) * PT, y: (H - MARGINE - TESTATA - 8 - r * 6) * PT,
+        font: ctx.font, size: 11, color: ctx.col(STILE_TAVOLE.testo),
+      }));
+      foglio(p, doc.getPageCount());
+      tavole.push(`Appendice - ${nome}`);
+    }
   }
 
   // ── Allegati (schede prodotto) ──

@@ -30,6 +30,7 @@ export interface LeggiFotoProspettoProps {
   onUsaRivestimento?: (altezzaCm: number) => void;
   /** Porta le scritte sulle finiture nelle note del piastrellista. */
   onNoteFiniture?: (righe: string[]) => void;
+  onAggiungiGruppo?: (elementi: Elemento[]) => void;
   onAggiungi: (elemento: Elemento) => void;
   /** Tutte le pareti del locale: se il foglio è di un'altra parete, la si propone. */
   pareti?: readonly PareteLocale[];
@@ -37,19 +38,23 @@ export interface LeggiFotoProspettoProps {
   onScegliParete?: (lettera: string) => void;
 }
 
-export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onUsaRivestimento, onNoteFiniture, onAggiungi, pareti, onScegliParete }: LeggiFotoProspettoProps) {
+export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, rivestimentoInPianta, onUsaRivestimento, onNoteFiniture, onAggiungi, onAggiungiGruppo, pareti, onScegliParete }: LeggiFotoProspettoProps) {
   const t = useT();
   const file = useRef<HTMLInputElement>(null);
   const [inCorso, setInCorso] = useState(false);
   // La lettura vale per il foglio, non per la parete aperta: cambiando parete le proposte si rifanno da sé, senza
   // una nuova chiamata. Le spunte invece sono della parete su cui si sono date.
   const [letto, setLetto] = useState<{ lettura: LetturaProspetto; prefisso: string; localeId: string } | null>(null);
-  const [spunte, setSpunte] = useState<{ parete: string; ids: Set<string> } | null>(null);
+  const [spunte, setSpunte] = useState<Record<string, Set<string>>>({});
   // Il motivo di una lettura fallita resta scritto sotto il pulsante: l'avviso a comparsa sparisce in pochi secondi.
   const [errore, setErrore] = useState<{ testo: string; parete: string } | null>(null);
 
+  // Una risposta persa deve poter essere recuperata senza un nuovo prelievo.
+  const pendente = useRef<{ file: string; id: string } | null>(null);
+  const occupato = useRef(false);
   const leggi = async (foto: File | undefined) => {
-    if (!foto || inCorso) return;
+    if (!foto || occupato.current) return;
+    occupato.current = true;
     setInCorso(true);
     setErrore(null);
     const fallita = (testo: string) => { toast.error(testo); setErrore({ testo, parete: parete.lettera }); };
@@ -57,13 +62,16 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
       // Niente bordi bianchi per farla quadrata (servono alle piante): l'avviso «foto piccola» diceva 1100 × 1100 di una foto 618 × 1100.
       const pronta = await preparaImmagine(foto, 0, undefined, null, { squadra: false });
       if (!pronta) { fallita(t("Serve una foto (JPG o PNG) del prospetto.")); return; }
+      const file_base64 = await inBase64(pronta.file);
+      if (pendente.current?.file !== file_base64) pendente.current = { file: file_base64, id: crypto.randomUUID() };
       const { data, error } = await supabase.functions.invoke("planimetria-genera", {
-        body: { company_id: companyId, ingresso: "prospetto", mime: pronta.mime, file_base64: await inBase64(pronta.file), larghezza: pronta.larghezza, altezza: pronta.altezza },
+        body: { company_id: companyId, ingresso: "prospetto", mime: pronta.mime, file_base64, operazione_id: pendente.current.id, larghezza: pronta.larghezza, altezza: pronta.altezza },
       });
       let corpo: unknown = data;
       const risposta = (error as { context?: Response } | null)?.context;
       if (error && risposta && typeof risposta.json === "function") corpo = await risposta.json().catch((): unknown => null);
       const r = corpo as { success?: boolean; prospetto?: unknown; messaggio?: string; stato_credito?: string } | null;
+      if (r?.success || (risposta?.status !== 409 && ["non_addebitato", "rimborsato"].includes(r?.stato_credito ?? ""))) pendente.current = null;
       if (!r?.success || !r.prospetto) {
         const credito = r?.stato_credito === "rimborsato" ? t("Il credito è stato rimborsato.") : r?.stato_credito === "non_addebitato" ? t("Nessun credito è stato addebitato.") : "";
         fallita(`${r?.messaggio ?? t("La foto non è stata letta.")} ${credito}`.trim());
@@ -71,10 +79,11 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
       }
       const lettura = leggiLetturaProspetto(r.prospetto);
       setLetto({ lettura, prefisso: `pr${Date.now().toString(36)}`, localeId });
-      setSpunte(null);
+      setSpunte({});
     } catch (e) {
       fallita(messaggioErrore(e, t("La foto non è stata letta.")));
     } finally {
+      occupato.current = false;
       setInCorso(false);
       if (file.current) file.current.value = "";
     }
@@ -82,13 +91,14 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
 
   const esito = useMemo(() => letto && letto.localeId === localeId ? proposteDaProspetto(letto.lettura, parete, localeId, esistenti, `${letto.prefisso}${parete.lettera}`) : null,
     [letto, parete, localeId, esistenti]);
-  const scelti = spunte?.parete === parete.lettera ? spunte.ids : new Set(esito?.proposte.filter(x => !x.giaPresente).map(x => x.elemento.id) ?? []);
-  const setScelti = (f: (s: Set<string>) => Set<string>) => setSpunte({ parete: parete.lettera, ids: f(scelti) });
+  const scelti = spunte[parete.lettera] ?? new Set(esito?.proposte.filter(x => !x.giaPresente).map(x => x.elemento.id) ?? []);
+  const setScelti = (f: (s: Set<string>) => Set<string>) => setSpunte(prima => ({ ...prima, [parete.lettera]: f(prima[parete.lettera] ?? scelti) }));
 
   const aggiungi = () => {
     if (!letto || !esito) return;
     const daMettere = esito.proposte.filter(x => scelti.has(x.elemento.id));
-    daMettere.forEach(x => onAggiungi(x.elemento));
+    if (onAggiungiGruppo) onAggiungiGruppo(daMettere.map(x => x.elemento));
+    else daMettere.forEach(x => onAggiungi(x.elemento));
     toast.success(t(daMettere.length === 1 ? "{n} elemento aggiunto alla parete" : "{n} elementi aggiunti alla parete", { n: daMettere.length }));
     setLetto(null);
   };
@@ -109,6 +119,7 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
         {inCorso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
         {inCorso ? t("Leggo le quote del foglio…") : t("Leggi la foto del prospetto di questa parete")}
       </Button>
+      <p className="text-xs text-muted-foreground">{t("Costa 1 credito, rimborsato se la foto non si legge")}</p>
       {errore && errore.parete === parete.lettera && !inCorso && <p role="alert" className="text-xs text-destructive">{errore.testo}</p>}
       {mostra && (
         <div className="space-y-1.5 rounded-md border p-2">

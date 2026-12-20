@@ -263,7 +263,7 @@ const confrontoColumns: MenuColumn[] = [
 type DropdownKey = "piattaforma" | "perChi" | "risorse" | "confronto" | null;
 
 export default function LandingNavbar() {
-  const [scrolled, setScrolled] = useState(false);
+  const [scrolled, setScrolled] = useState(() => typeof window !== "undefined" && window.scrollY > 40);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<DropdownKey>(null);
   const [mobileSection, setMobileSection] = useState<DropdownKey>(null);
@@ -279,8 +279,14 @@ export default function LandingNavbar() {
 
   // Scroll background
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener("scroll", onScroll);
+    let oltre = window.scrollY > 40;
+    const onScroll = () => {
+      const prossima = window.scrollY > 40;
+      if (prossima === oltre) return;
+      oltre = prossima;
+      setScrolled(oltre);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 

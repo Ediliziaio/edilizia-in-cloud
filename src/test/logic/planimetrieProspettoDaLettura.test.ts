@@ -118,3 +118,14 @@ describe("dal prospetto letto in foto alla pianta", () => {
     expect(voci).not.toMatch(/montatori: Attacco lavatrice/);
   });
 });
+
+it("non accorcia l'interasse, non taglia un mobile e non forza una quota sul soffitto", () => {
+  const { locale, stato } = bagnoRettangolare();
+  const parete = paretiDelLocale(locale, stato)[0];
+  const l = foglio();
+  l.elementi = [{ ...l.elementi[0], x_cm: 130, larghezza_cm: 60 }];
+  l.punti = [{ ...l.punti[0], distanza_cm: 3, interasse_cm: 16 }, { ...l.punti[1], quota_cm: 320 }];
+  const esito = proposteDaProspetto(l, parete, locale.id, []);
+  expect(esito.proposte).toHaveLength(0);
+  expect(esito.scartati.join(" ")).toMatch(/interasse.*320.*ingombro/);
+});

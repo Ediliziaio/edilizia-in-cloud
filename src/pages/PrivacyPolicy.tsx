@@ -549,7 +549,7 @@ export default function PrivacyPolicy() {
         <strong>Cliente è Titolare</strong> e il Titolare è Responsabile del trattamento (sezione
         3.2 e DPA). La presente sezione informa i firmatari su come funziona il trattamento; le
         caratteristiche del servizio sono descritte anche nella pagina{" "}
-        <a href="/firma-elettronica-avanzata">Firma elettronica avanzata</a>.
+        <a href="/firma-elettronica-avanzata/">Firma elettronica avanzata</a>.
       </p>
       <ul>
         <li>

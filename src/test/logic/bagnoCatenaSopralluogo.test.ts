@@ -364,3 +364,49 @@ describe("Render dal progetto per il preventivo bagno", () => {
     expect(giaTraIMedia(media, "sop", UUID_B)).toBe(false);
   });
 });
+
+it("il computo rispetta Tieni il mio solo nel locale scelto, anche dopo riapertura", () => {
+  const m = misure();
+  const _pianta = collegamentoArea(UUID_A, m, {}, { mq: 5.04, perimetro_ml: 9 });
+  const area = { name: "Bagno", area_data: { mq: "6,2", perimetro_ml: 10, _pianta } };
+  const letto = datiBagnoDalRilievo({ survey: {}, area: JSON.parse(JSON.stringify(area)) }, m);
+  expect(letto).toMatchObject({ immobile_superficie_mq: 6.2, perimetro_ml: 10 });
+  expect(datiBagnoDalRilievo({ survey: {}, area, planimetriaId: "altra" }, m).perimetro_ml).toBe(9);
+  expect(datiBagnoDalRilievo({ survey: {}, area }, misure({ localeId: "altro" })))
+    .toMatchObject({ immobile_superficie_mq: 5.04, perimetro_ml: 9 });
+  const elementi = [{ element_type: "rivestimenti", values: { pavimento_mq: 6 } }];
+  area.area_data._pianta = collegamentoArea(UUID_A, m, {}, {}, { tenuti: { "rivestimenti.pavimento_mq": 5.04 } });
+  expect(datiBagnoDalRilievo({ survey: {}, area, elementi }, m).immobile_superficie_mq).toBe(6);
+  area.area_data._pianta = collegamentoArea(UUID_A, m, {});
+  expect(datiBagnoDalRilievo({ survey: {}, area, elementi }, m).immobile_superficie_mq).toBe(5.04);
+});
+
+it("quando spariscono finestra e rivestimento propone solo i campi automatici rimasti invariati", () => {
+  const m = misure({ aperture: [], rivestimentoAltezzaCm: null });
+  const a = campiAreaDallaPianta(m, CAMPI, { finestra_larghezza: 60, finestra_altezza: 101 }, { finestra_larghezza: 60, finestra_altezza: 100 });
+  expect(a.conflitti.map(c => [c.key, c.proposto])).toEqual([["finestra_larghezza", null]]);
+  expect(a.patch).not.toHaveProperty("finestra_larghezza");
+  const tipi = (modelloBagno as unknown as TemplateSchema).element_types;
+  const elementi = [
+    { id: "a", element_type: "rilievo_locale", values: { fin_larghezza: 60, fin_altezza: 101 } },
+    { id: "b", element_type: "opere_murarie", values: { rivestimento_altezza_attuale: 220 } },
+  ];
+  const f = "rilievo_locale.fin_larghezza", h = "opere_murarie.rivestimento_altezza_attuale";
+  const prima = { [f]: 60, "rilievo_locale.fin_altezza": 100, [h]: 220 };
+  const proposta = campiElementiDallaPianta(m, tipi, elementi, prima);
+  expect(proposta.conflitti.map(c => c.key).sort()).toEqual(["fin_larghezza", "rivestimento_altezza_attuale"]);
+  const scelta = campiElementiDallaPianta(m, tipi, elementi, proposta.compilati, { [h]: null }, { [f]: null });
+  expect(scelta.conflitti).toHaveLength(0);
+  expect(scelta.scritture.find(s => s.elementoId === "a")?.patch).toMatchObject({ fin_larghezza: null });
+  expect(scelta.scritture.find(s => s.elementoId === "b")).toBeUndefined();
+});
+
+it("non calcola un rettangolo con lati incompatibili o tratti mancanti", () => {
+  const dati = (extra: Record<string, unknown>) => datiBagnoDalRilievo({ survey: {}, elementi: [{
+    element_type: "rilievo_locale", values: { forma_locale: "rettangolare", parete_a_lunghezza: 167, parete_b_lunghezza: 232,
+      parete_c_lunghezza: 150, parete_d_lunghezza: 232, ...extra },
+  }] }, null);
+  expect(dati({})).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: 7.81 });
+  expect(dati({ forma_locale: "a_l" })).toMatchObject({ immobile_superficie_mq: null, perimetro_ml: null });
+  expect(dati({ altre_pareti: "E 50" }).perimetro_ml).toBeNull();
+});

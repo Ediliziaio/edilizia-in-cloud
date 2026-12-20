@@ -147,6 +147,7 @@ export interface AreaLavoro {
 }
 
 export interface ElementoLavoro {
+  localeId?: string | null;
   potenzaKw?: number;
   id: string;
   tipo: string;
@@ -624,6 +625,7 @@ export function applicaPredisposizione(pianta: Pianta, proposta: ReturnType<type
 
 export function elementoDaModello(e: ElementoModello, stato: StatoLavori): ElementoLavoro {
   return {
+    ...(e.localeId !== undefined ? { localeId: e.localeId } : {}),
     id: e.id,
     tipo: e.tipo,
     ...(e.etichetta ? { etichetta: e.etichetta } : {}),
@@ -647,7 +649,7 @@ export function elementoDaModello(e: ElementoModello, stato: StatoLavori): Eleme
 export function elementoAModello(e: ElementoLavoro, stato: StatoLavori, prima?: ElementoModello): ElementoModello {
   const modello = Object.hasOwn(e, "modello") || prima?.tipo !== e.tipo ? e.modello : prima.modello;
   return {
-    ...(prima?.localeId !== undefined ? { localeId: prima.localeId } : {}),
+    ...(e.localeId !== undefined ? { localeId: e.localeId } : prima?.localeId !== undefined ? { localeId: prima.localeId } : {}),
     ...(prima?.colore ? { colore: prima.colore } : {}),
     ...(modello ? { modello } : {}),
     id: e.id,

@@ -439,6 +439,15 @@ html { scroll-behavior: smooth; }
   clip-path: polygon(0 15%, 100% 0, 100% 100%, 0 100%);
 }
 
+/* Su tablet mantieni la barra fissa su un livello separato mentre scorrono
+   le scene sottostanti. Restano invariati sfocatura e cambio di sfondo. */
+@media (pointer: coarse) and (min-width: 768px) {
+  nav[data-sito-pubblico] { will-change: transform; transform: translateZ(0) }
+  /* Isola solo i diagrammi animati e la lavagna dimostrativa, senza
+     creare un livello per ogni nodo o cambiare il ritmo delle scene. */
+  .ib-diagram, .wb-root[data-vetrina="true"], .silvio-rete { will-change: transform }
+}
+
 /* Nel CSS condiviso: il build elimina le regole inline senza elementi nello shell. */
 @media (max-width: 767px) {
   /* Non rinviare la pittura di sezioni intere durante lo scorrimento. */
