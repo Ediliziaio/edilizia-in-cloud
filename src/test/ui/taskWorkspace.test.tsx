@@ -1,0 +1,192 @@
+import "@testing-library/jest-dom/vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  cleanup,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, it, expect, vi } from "vitest";
+import TaskDiscussion from "@/components/attivita/TaskDiscussion";
+import TaskInbox from "@/components/attivita/TaskInbox";
+const state = vi.hoisted(() => ({
+  role: "company_admin",
+  readonly: false,
+  action: vi.fn(),
+  mail: vi.fn(),
+  actions: vi.fn(),
+}));
+vi.mock("@/lib/attivita/collaboration", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/attivita/collaboration")>()),
+  commitAction: state.action,
+  actions: state.actions,
+  mail: state.mail,
+}));
+vi.mock("@/hooks/useCompanyStaffUsers", () => ({
+  useCompanyStaffUsers: () => ({
+    data: [{ id: "luca", first_name: "Luca", last_name: "Sala" }],
+  }),
+}));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({
+    role: state.role,
+    user: { id: "me" },
+    effectiveCompany: { id: "A" },
+  }),
+}));
+vi.mock("@/hooks/usePermissions", () => ({
+  usePermissions: () => ({
+    isAdmin: state.role === "company_admin",
+    solaLettura: state.readonly,
+    isLoading: false,
+  }),
+}));
+vi.mock("@/components/attivita/TaskDetailPanel", () => ({
+  TaskDetailPanel: (): null => null,
+}));
+vi.mock("@/components/attivita/TaskDocuments", () => ({
+  TaskHistory: (): null => null,
+}));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({
+  useT: () => (s: string) => s,
+  dateFnsCampo: (): undefined => undefined,
+}));
+vi.mock("@/lib/profilesLookup", () => ({
+  caricaProfiliPerId: async () =>
+    new Map([["luca", { first_name: "Luca", last_name: "Sala" }]]),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: async () => ({
+            data: [
+              {
+                id: "m1",
+                user_id: "luca",
+                content: "Misurare la porta",
+                created_at: "2026-12-20T08:00:00Z",
+              },
+            ],
+          }),
+        }),
+      }),
+    }),
+  },
+}));
+afterEach(cleanup);
+beforeEach(() => {
+  state.role = "company_admin";
+  state.readonly = false;
+  state.action.mockReset();
+  state.actions.mockReset().mockResolvedValue([]);
+  state.mail.mockReset().mockResolvedValue([]);
+});
+function mount(inbox = false) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        {inbox ? (
+          <TaskInbox />
+        ) : (
+          <TaskDiscussion
+            company="A"
+            id="parent"
+            title="Sopralluogo"
+            assignee="luca"
+            name="Luca Sala"
+            readOnly={state.readonly}
+          />
+        )}
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+it("delega dal messaggio e conserva origine e chiave dopo errore", async () => {
+  state.action
+    .mockRejectedValueOnce(Error("offline"))
+    .mockResolvedValueOnce(null);
+  mount();
+  fireEvent.click(await screen.findByText("Delega"));
+  expect(screen.getByLabelText("Risultato richiesto")).toHaveValue(
+    "Misurare la porta",
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: /Destinatario/ }), {
+    target: { value: "luca" },
+  });
+  fireEvent.change(screen.getByLabelText("Scadenza"), {
+    target: { value: "2026-12-22" },
+  });
+  fireEvent.click(screen.getByLabelText(/Blocca la chiusura/));
+  fireEvent.click(screen.getByText("Conferma"));
+  await waitFor(() => expect(state.action).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByText("Conferma")).toBeEnabled());
+  fireEvent.click(screen.getByText("Conferma"));
+  await waitFor(() => expect(state.action).toHaveBeenCalledTimes(2));
+  expect(state.action.mock.calls[0]).toEqual(state.action.mock.calls[1]);
+  expect(state.action.mock.calls[0][4]).toMatchObject({
+    kind: "delegate",
+    recipient: "luca",
+    reference_id: "m1",
+    blocking: true,
+    deadline: "2026-12-22",
+  });
+});
+it("in sola lettura non offre delega né messaggi", async () => {
+  state.readonly = true;
+  mount();
+  await screen.findByText("Misurare la porta");
+  expect(screen.queryByText("Delega")).toBeNull();
+  expect(screen.queryByText("+ Delega attività")).toBeNull();
+  expect(screen.queryByPlaceholderText("Scrivi un commento...")).toBeNull();
+});
+it("solo il destinatario può approvare una richiesta", async () => {
+  state.role = "company_staff";
+  state.actions.mockResolvedValue([
+    {
+      id: "rev",
+      actor: "admin",
+      recipient: "me",
+      kind: "review",
+      subject: "Documenti",
+    },
+  ]);
+  mount();
+  fireEvent.click(await screen.findByText("Approva"));
+  await waitFor(() =>
+    expect(state.action.mock.calls[0][4]).toMatchObject({
+      kind: "approve",
+      recipient: "admin",
+      reference_id: "rev",
+    }),
+  );
+  expect(screen.queryByText("+ Delega attività")).toBeNull();
+});
+it("la posta cambia perimetro e pagina sul server", async () => {
+  state.mail.mockResolvedValue([
+    { id: "D", title: "Porta", status: "da_fare", total: 52 },
+  ]);
+  mount(true);
+  fireEvent.click(await screen.findByText("Successiva"));
+  await waitFor(() =>
+    expect(state.mail).toHaveBeenCalledWith("A", "unread", 1),
+  );
+  fireEvent.click(screen.getByText("Delegate"));
+  await waitFor(() =>
+    expect(state.mail).toHaveBeenCalledWith("A", "delegated", 0),
+  );
+});
+it("Silvio apre soltanto una bozza dopo conferma", async () => {
+  const capture = vi.fn();
+  window.addEventListener("silvio:open-chat", capture, { once: true });
+  mount();
+  await screen.findByText("Misurare la porta");
+  fireEvent.click(screen.getByText("Riassumi la conversazione"));
+  expect(capture).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Apri bozza in Silvio"));
+  expect(capture.mock.calls[0][0].detail.draft).toContain("parent");
+});

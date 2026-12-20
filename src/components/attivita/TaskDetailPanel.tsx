@@ -9,7 +9,9 @@ import { queryKeys } from "@/lib/queryKeys";
 import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
 import { TASK_CATEGORY_LABELS as CATEGORY_LABELS } from "@/lib/taskCategories";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
-import { TaskAllegati } from "@/components/attivita/TaskAllegati";
+import TaskDiscussion from "./TaskDiscussion";
+import {usePermissions} from "@/hooks/usePermissions";
+import {isTaskBlockedStatus} from "@/lib/taskStatuses";
 import {
   Sheet,
   SheetContent,
@@ -48,8 +50,8 @@ import { format } from "date-fns";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { TaskChecklist } from "./TaskChecklist";
-import { TaskComments } from "./TaskComments";
+
+
 import { TaskTagPicker } from "./TaskTagPicker";
 import { TaskTagBadge } from "./TaskTagBadge";
 import { TaskCorrelationPicker } from "./TaskCorrelationPicker";
@@ -398,6 +400,8 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
   // stima ore ed etichette vuote sono lavoro da scrivania.
   const isMobile = useIsMobile();
   const { effectiveCompany, user } = useAuth();
+  const access=usePermissions();
+  const [conversation,setConversation]=useState(false);
   const companyId = effectiveCompany?.id ?? "";
   const { statuses: statusOptions } = useTaskStatuses(
     companyId,
@@ -413,7 +417,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
   // valore digitato dall'utente).
 
   const { data: assignedTags = [], refetch: refetchTags } = useQuery({
-    queryKey: ["task-tags-assigned", task?.id],
+    queryKey: ["task-tags-assigned", task?.id,companyId,user?.id],
     queryFn: async () => {
       if (!task?.id) return [];
       const { data, error } = await supabase
@@ -461,6 +465,8 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
 
   const updateMutation = useMutation({
     mutationFn: async (updates: TablesUpdate<"tasks">) => {
+      if (access.isLoading || access.solaLettura || !user || task.company_id!==companyId ||
+          (!access.isAdmin && (task.assigned_to!==user.id || updates.assigned_to!==undefined))) throw new Error(tr("Attività in sola lettura"));
       if (
         task.activity_scope === "ufficio" &&
         task.status === "in_attesa" &&
@@ -512,12 +518,14 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
       invalidateOfficeWorkspace(queryClient, task.order_id);
+      void queryClient.invalidateQueries({queryKey:["task-mail"]});
+      void queryClient.invalidateQueries({queryKey:["task-children"]});
       queryClient.invalidateQueries({ queryKey: ["my-task-count"] });
       queryClient.invalidateQueries({
         queryKey: ["task-activity-log", companyId, task.id],
       });
     },
-    onError: () => toast.error(tr("Errore nel salvataggio")),
+    onError: (error) => toast.error(error && "code" in error && error.code==="PT409" ? error.message : tr("Errore nel salvataggio")),
   });
 
   // Assegnatario modificabile da qui come stato, priorità e scadenza: prima
@@ -607,7 +615,11 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
       ].filter(Boolean)
     : [];
 
-  if (!task) return null;
+  if (!task || access.isLoading || !user || !companyId || task.company_id!==companyId) return null;
+  const readonly=!!access.solaLettura||(!access.isAdmin&&(task.assigned_to!==user.id||!!task.ufficio_id&&task.created_by!==user.id));
+  const workspace=<TaskDiscussion id={task.id} company={companyId} title={task.title} orderId={task.order_id} assignee={task.assigned_to}
+     name={opzioniAssegnatario.find(p=>p.id===task.assigned_to)?.nome??tr("Utente")} estimate={task.estimated_hours}
+     readOnly={readonly} commentsReadOnly={!!access.solaLettura} disabled={isTaskDoneStatus(task.status,statusOptions)||isTaskBlockedStatus(task.status,statusOptions)} />;
 
   const creatorName = formatProfileName(
     task.creator_profile || creatorProfile,
@@ -618,12 +630,18 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
     <Sheet open={!!task} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-xl lg:max-w-2xl p-0 flex flex-col"
+        className="w-full sm:max-w-xl md:max-w-[min(1280px,96vw)] p-0 flex flex-col gap-0"
       >
         <SheetTitle className="sr-only">{task.title}</SheetTitle>
         <SheetDescription className="sr-only">
           {tr("Dettagli, checklist, documenti e storico dell’attività collegata.")}
         </SheetDescription>
+        {isMobile&&<div className="flex gap-2 border-b p-2 pr-12">
+         {["Dettagli","Collaborazione"].map((item,i)=><button type="button" className="min-h-11 rounded-lg px-3 text-sm aria-pressed:bg-muted aria-pressed:font-semibold" aria-pressed={conversation===!!i} key={item} onClick={()=>setConversation(!!i)}>{item}</button>)}
+        </div>}
+        <div className="grid min-h-0 flex-1 md:grid-cols-[1.15fr_1fr]">
+        <div className={isMobile&&conversation?"hidden":"flex min-h-0 min-w-0 flex-col overflow-y-auto"}>
+        {readonly?<div className="space-y-4 p-6"><h2 className="pr-8 text-xl font-semibold">{task.title}</h2><p>{task.status.replaceAll("_"," ")} · {task.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</p><p className="whitespace-pre-wrap break-words">{task.notes}</p><TaskContext company={companyId} taskId={task.id}/></div>:<>
         {/* Header: striscia nei colori del brand, poi titolo e stato */}
         <div className="h-1 w-full shrink-0 bg-gradient-to-r from-eic-navy via-eic-navy to-orange-500" />
         <div className="border-b bg-card p-4 space-y-3">
@@ -781,6 +799,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
                       </AvatarFallback>
                     </Avatar>
                     <Select
+                      disabled={!access.isAdmin}
                       value={
                         (task.assigned_to as string | null | undefined) ??
                         "none"
@@ -952,7 +971,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
           </SezioneCard>
 
           {/* Etichette */}
-          <TaskAllegati taskId={task.id} companyId={companyId} />
+
 
           {(!isMobile || assignedTags.length > 0) && (
             <SezioneCard titolo={tr("Etichette")} icon={Tag} tono="blu">
@@ -981,24 +1000,6 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
             </SezioneCard>
           )}
 
-          {/* Checklist */}
-          <SezioneCard tono="blu">
-            <TaskChecklist
-              taskId={task.id}
-              companyId={companyId}
-              taskTitle={task.title}
-            />
-          </SezioneCard>
-
-          {/* Comments */}
-          <SezioneCard tono="arancio">
-            <TaskComments
-              taskId={task.id}
-              companyId={companyId}
-              taskTitle={task.title}
-            />
-          </SezioneCard>
-
           {/* Cronologia */}
           {!isMobile && (
             <SezioneCard tono="neutro">
@@ -1026,6 +1027,10 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
               </p>
             )}
           </div>
+        </div>
+        </>}
+        </div>
+        <div className={isMobile&&!conversation?"hidden":"min-h-0 min-w-0 overflow-y-auto border-l p-3 lg:pt-12"}>{workspace}</div>
         </div>
       </SheetContent>
     </Sheet>

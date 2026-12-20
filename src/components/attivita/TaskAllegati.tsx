@@ -1,3 +1,4 @@
+import {TaskPhoto} from "./TaskPhoto";
 import { AudioNote, FilePreview } from "./AudioNote";
 /**
  * Allegati di un'attività: foto di cantiere, bolle, DDT, verbali.
@@ -147,7 +148,8 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
             ? t("Allegato caricato")
             : t("{n} allegati caricati", { n: caricati }),
         );
-        queryClient.invalidateQueries({ queryKey: chiave });
+        queryClient.invalidateQueries({queryKey:["task-mail"]});
+      queryClient.invalidateQueries({ queryKey: chiave });
         queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
       }
       return caricati > 0;
@@ -188,6 +190,7 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
     },
     onSuccess: () => {
       toast.success(t("Allegato eliminato"));
+      queryClient.invalidateQueries({queryKey:["task-mail"]});
       queryClient.invalidateQueries({ queryKey: chiave });
       queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
     },
@@ -279,6 +282,7 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
             return (
               <li key={a.id} className="flex items-center gap-2 py-1.5">
                 <Icona className="h-4 w-4 shrink-0 text-orange-600" />
+                {!solaLettura&&/^image\/(jpeg|png|webp)$/i.test(a.mime_type??"")&&<TaskPhoto path={a.storage_path} upload={carica}/>}
                 <FilePreview
                   key={a.storage_path}
                   path={a.storage_path}

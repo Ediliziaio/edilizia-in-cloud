@@ -24,6 +24,7 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TaskChecklistProps {
+  onDelegate?: (item: VoceChecklist) => void;
   taskId: string;
   companyId?: string;
   taskTitle?: string;
@@ -45,7 +46,7 @@ function dataBreve(iso: string): string {
   return `${g}/${m}`;
 }
 
-export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistProps) {
+export function TaskChecklist({ onDelegate, taskId, companyId, taskTitle }: TaskChecklistProps) {
   const t = useT();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -166,6 +167,7 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
               <span dir="auto" className={`flex-1 truncate text-sm ${item.is_completed ? "text-muted-foreground line-through" : ""}`} title={item.title}>
                 {item.title}
               </span>
+              {onDelegate&&!item.is_completed&&<button type="button" className="min-h-10 text-xs text-primary" onClick={()=>onDelegate(item)}>Delega</button>}
 
               {/* Responsabile della voce */}
               <Select

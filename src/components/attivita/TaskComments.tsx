@@ -1,5 +1,5 @@
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,6 +15,9 @@ import { logTaskActivity } from "@/lib/taskActivityLog";
 import { caricaProfiliPerId } from "@/lib/profilesLookup";
 
 interface TaskCommentsProps {
+  participants?: { id: string; name: string }[];
+  pins?: Set<string>;
+  tools?: (comment: { id: string; content: string }) => ReactNode;
   assignee?: string | null;
   assigneeName?: string;
   taskId: string;
@@ -25,6 +28,9 @@ interface TaskCommentsProps {
 }
 
 export function TaskComments({
+  participants = [],
+  pins,
+  tools,
   assignee,
   orderId,
   assigneeName,
@@ -75,6 +81,7 @@ export function TaskComments({
   } = useQuery({
     queryKey,
     refetchInterval: 30000,
+    gcTime: 0,
     queryFn: async () => {
       // task_comments.user_id punta ad auth.users: l'embed `profiles!…` falliva
       // SEMPRE (400) e il vecchio fallback mostrava ogni autore come "Utente".
@@ -92,6 +99,32 @@ export function TaskComments({
       }));
     },
   });
+
+  const uid = user?.id;
+  useEffect(() => {
+    if (!uid || !companyId || !supabase.channel) return;
+    const channel = supabase
+      .channel("task-chat:" + companyId + ":" + taskId + ":" + uid)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "task_comments",
+          filter: "task_id=eq." + taskId,
+        },
+        () => {
+          void queryClient.invalidateQueries({
+            queryKey: ["task-comments", taskId, companyId, uid],
+          });
+          void queryClient.invalidateQueries({ queryKey: ["task-mail"] });
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [uid, companyId, taskId, queryClient]);
 
   const addMutation = useMutation({
     mutationFn: async (text: string) => {
@@ -120,6 +153,7 @@ export function TaskComments({
       queryClient.invalidateQueries({
         queryKey: ["task-activity-log", companyId, taskId],
       });
+      void queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       setContent("");
       setNotify(false);
       setReply(null);
@@ -153,6 +187,16 @@ export function TaskComments({
     },
   });
 
+  const choices = new Map(participants.map((p) => [p.id, p.name]));
+  for (const c of comments)
+    if (c.profile)
+      choices.set(
+        c.user_id,
+        [c.profile.first_name, c.profile.last_name].filter(Boolean).join(" "),
+      );
+  if (assignee) choices.set(assignee, assigneeName || t("Utente"));
+  if (uid) choices.delete(uid);
+  const mention = content.match(/(?:^|\s)@([^@\n]{0,40})$/);
   const handleSubmit = () => {
     if (readOnly || addMutation.isPending || !content.trim()) return;
     addMutation.mutate(content.trim());
@@ -174,70 +218,84 @@ export function TaskComments({
 
       {comments.length > 0 && (
         <div className="space-y-3 max-h-[300px] overflow-y-auto">
-          {comments.map((c: any) => (
-            <div key={c.id} className="flex gap-2 group">
-              <Avatar className="w-6 h-6 shrink-0 mt-0.5">
-                <AvatarFallback className="text-[10px]">
-                  {(
-                    c.profile?.first_name?.[0] ||
-                    c.user_id?.[0] ||
-                    "?"
-                  ).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-medium">
-                    {c.profile
-                      ? `${c.profile.first_name} ${c.profile.last_name}`
-                      : t("Utente")}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {format(new Date(c.created_at), "d MMM HH:mm", {
-                      locale: dateFnsCampo(),
-                    })}
-                  </span>
-                </div>
-                {c.reply_to && (
-                  <blockquote className="truncate border-l-2 pl-2 text-xs text-muted-foreground">
-                    {comments.find((x) => x.id === c.reply_to)?.content ??
-                      "Commento rimosso"}
-                  </blockquote>
-                )}
-                <p
-                  dir="auto"
-                  className="text-sm text-foreground whitespace-pre-wrap"
-                >
-                  {c.content}
-                </p>
-                {!readOnly && (
-                  <div className="flex flex-wrap gap-3 text-xs text-blue-700">
-                    <button type="button" onClick={() => setReply(c.id)}>
-                      Rispondi
-                    </button>
-                    {companyId && (
-                      <button
-                        type="button"
-                        disabled={follow.isPending}
-                        onClick={() => setTitle(c.content.slice(0, 200))}
-                      >
-                        Crea attività per me
-                      </button>
-                    )}
+          {[...comments]
+            .sort(
+              (a, b) =>
+                Number(pins?.has(b.id) ?? false) -
+                Number(pins?.has(a.id) ?? false),
+            )
+            .map((c) => (
+              <div
+                key={c.id}
+                className={
+                  pins?.has(c.id)
+                    ? "flex gap-2 group rounded-lg border-l-4 border-amber-400 bg-background p-2"
+                    : "flex gap-2 group rounded-lg bg-background p-2"
+                }
+              >
+                <Avatar className="w-6 h-6 shrink-0 mt-0.5">
+                  <AvatarFallback className="text-[10px]">
+                    {(
+                      c.profile?.first_name?.[0] ||
+                      c.user_id?.[0] ||
+                      "?"
+                    ).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xs font-medium">
+                      {c.profile
+                        ? `${c.profile.first_name} ${c.profile.last_name}`
+                        : t("Utente")}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {format(new Date(c.created_at), "d MMM HH:mm", {
+                        locale: dateFnsCampo(),
+                      })}
+                    </span>
                   </div>
+                  {c.reply_to && (
+                    <blockquote className="truncate border-l-2 pl-2 text-xs text-muted-foreground">
+                      {comments.find((x) => x.id === c.reply_to)?.content ??
+                        "Commento rimosso"}
+                    </blockquote>
+                  )}
+                  <p
+                    dir="auto"
+                    className="text-sm text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  >
+                    {c.content}
+                  </p>
+                  {!readOnly && (
+                    <div className="flex flex-wrap gap-3 text-xs text-blue-700">
+                      <button type="button" onClick={() => setReply(c.id)}>
+                        Rispondi
+                      </button>
+                      {tools?.(c)}
+                      {companyId && (
+                        <button
+                          type="button"
+                          disabled={follow.isPending}
+                          onClick={() => setTitle(c.content.slice(0, 200))}
+                        >
+                          Crea attività per me
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {!readOnly && c.user_id === user?.id && (
+                  <button
+                    onClick={() => deleteMutation.mutate(c.id)}
+                    aria-label={t("Elimina commento")}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all shrink-0 mt-1"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
                 )}
               </div>
-              {!readOnly && c.user_id === user?.id && (
-                <button
-                  onClick={() => deleteMutation.mutate(c.id)}
-                  aria-label={t("Elimina commento")}
-                  className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all shrink-0 mt-1"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-          ))}
+            ))}
         </div>
       )}
 
@@ -292,6 +350,31 @@ export function TaskComments({
         </div>
       )}
       {!readOnly &&
+        participants
+          .filter(
+            (p) =>
+              p.id !== uid &&
+              p.id !== assignee &&
+              !comments.some((c) => c.user_id === p.id),
+          )
+          .map((p) => (
+            <label key={p.id} className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={others.includes(p.id)}
+                disabled={others.length >= 10 && !others.includes(p.id)}
+                onChange={(e) =>
+                  setOthers(
+                    e.target.checked
+                      ? [...others, p.id]
+                      : others.filter((x) => x !== p.id),
+                  )
+                }
+              />
+              Notifica @{p.name}
+            </label>
+          ))}
+      {!readOnly &&
         comments
           .filter(
             (c, i) =>
@@ -327,9 +410,44 @@ export function TaskComments({
           Notifica @{assigneeName}
         </label>
       )}
+      {mention && !readOnly && (
+        <div className="flex flex-wrap gap-2">
+          {[...choices]
+            .filter(([, label]) =>
+              label.toLowerCase().includes(mention[1].toLowerCase()),
+            )
+            .map(([id, label]) => (
+              <button
+                type="button"
+                className="min-h-10 rounded-lg border px-2"
+                key={id}
+                disabled={
+                  addMutation.isPending ||
+                  (id !== assignee &&
+                    others.length >= 10 &&
+                    !others.includes(id))
+                }
+                onClick={() => {
+                  const next =
+                    content.slice(0, content.lastIndexOf("@")) +
+                    "@" +
+                    label +
+                    " ";
+                  if (next.length > 1000) return;
+                  setContent(next);
+                  if (id === assignee) setNotify(true);
+                  else setOthers([...new Set([...others, id])]);
+                }}
+              >
+                @{label}
+              </button>
+            ))}
+        </div>
+      )}
       {!readOnly && (
         <div className="flex gap-2">
           <Textarea
+            disabled={addMutation.isPending}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={t("Scrivi un commento...")}
@@ -344,6 +462,7 @@ export function TaskComments({
             size="sm"
             variant="ghost"
             className="h-auto px-2 self-end"
+            type="button"
             onClick={handleSubmit}
             disabled={!content.trim() || addMutation.isPending}
             aria-label={t("Invia commento")}
