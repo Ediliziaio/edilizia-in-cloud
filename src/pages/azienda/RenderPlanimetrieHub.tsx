@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 
+import { renderAiAuthorization } from "@/lib/authorization/renderAiAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   accessiCollegamenti,
@@ -63,6 +64,9 @@ export default function RenderPlanimetrieHub() {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permessi = usePermissions();
+  const azioni = renderAiAuthorization(permessi);
+  const puoCreare = !permessi.solaLettura && azioni.genera;
+  const puoCollegare = !permessi.solaLettura && azioni.gestisci;
   const [params, setParams] = useSearchParams();
   const {
     data: piante = [],
@@ -117,6 +121,7 @@ export default function RenderPlanimetrieHub() {
   const azzeraFiltri = () => cambiaFiltri(FILTRI_PIANTE_INIZIALI);
   // Prima volta: una pianta d'esempio già pronta (trilocale con il progetto), da guardare e modificare.
   const apriEsempio = async () => {
+    if (!puoCreare) return;
     if (!effectiveCompany?.id) return;
     setEsempio(true);
     try {
@@ -155,8 +160,8 @@ export default function RenderPlanimetrieHub() {
           <div className="max-md:hidden">
             <RenderCreditsWidget />
           </div>
-          {effectiveCompany?.id && !permessi.solaLettura && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
-          {!permessi.solaLettura && (
+          {effectiveCompany?.id && puoCreare && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
+          {puoCreare && (
             <Button asChild size="sm" className={BOTTONE_NUOVO}>
               <Link to={percorsiPlanimetrie.nuova()}>
                 <Plus />
@@ -268,7 +273,7 @@ export default function RenderPlanimetrieHub() {
                   {t("Crea la prima pianta, poi collegala al cliente e al suo preventivo.")}
                 </p>
               </div>
-              {!permessi.solaLettura && (
+              {puoCreare && (
                 <Button variant="outline" onClick={apriEsempio} disabled={esempio}>
                   {esempio ? t("Preparo l'esempio…") : t("Apri una pianta d'esempio")}
                 </Button>
@@ -304,7 +309,7 @@ export default function RenderPlanimetrieHub() {
                   list={vista === "elenco"}
                   returnTo={returnTo}
                   onAssocia={
-                    permessi.solaLettura ? undefined : () => setDaCollegare(p)
+                    !puoCollegare ? undefined : () => setDaCollegare(p)
                   }
                 />
               ))}
@@ -334,7 +339,7 @@ export default function RenderPlanimetrieHub() {
           </>
         )}
       </section>
-      {daCollegare && (
+      {puoCollegare && daCollegare && (
         <AssociazioniPiantaPanel
           key={daCollegare.id}
           riga={daCollegare}

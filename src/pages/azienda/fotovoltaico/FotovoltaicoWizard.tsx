@@ -195,6 +195,7 @@ import {
 import { formattaEuro, type VistaAnteprima } from "@/lib/preventivatore/anteprima";
 import { useColonnaAnteprimaVisibile, useModalitaAnteprima } from "@/components/preventivatore/useModalitaAnteprima";
 import { PdfVeroFotovoltaico } from "@/components/fotovoltaico/PdfVeroFotovoltaico";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import type { FvTemplate } from "@/components/fotovoltaico/FotovoltaicoTemplateEditor";
@@ -1935,7 +1936,7 @@ function FotovoltaicoWizard() {
   // ricalcola a ogni modifica: righe come le salva la Fase 5, prezzo come lo calcola il
   // server (`lib/fotovoltaico/anteprima`). «Impresa» solo a chi può vedere i margini.
   const permessi = usePermissions();
-  const puoVedereImpresa = permessi.canViewMargins || permessi.canViewCosts;
+  const puoVedereImpresa = vistaImpresaConsentita(permessi);
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
   const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
   // A destra il documento vero, di serie (07/11/2026), appena il progetto esiste: si rifà a ogni salvataggio.

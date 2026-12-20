@@ -3,6 +3,7 @@ import { Building2, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import type { ExecutorOption, PhaseAssignment } from "@/hooks/useOrderWorkPhases";
 import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
+import { consultazioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { parseAssignmentAmount, formatAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { assignmentName } from "@/lib/orders/teamWorkPlan";
@@ -67,12 +68,13 @@ interface Props {
 export function WorkAssignmentRow({ assignment: a, employees, externalTeams, phases, onUpdate, onDelete, compact = false, previstoVoci = 0 }: Props) {
   const tr = useT();
   const permessi = usePermissions();
-  const { canEditOrders, canViewCosts, canManagePayments, canManagePurchasing, canViewPersone } = permessi;
+  const { canEditOrders, canViewCosts: costiGenerali, canManagePayments, canManagePurchasing, canViewPersone } = permessi;
   const canViewEmployees = dipendentiCosti(permessi, "tariffe");
   const internal = a.executor_type === "interno";
+  const canViewCosts = costiGenerali && (!internal || !consultazioneNegata(permessi, "can_view_costs.3"));
   // Note, costi e pagamento della persona sono di «Costi e Personale», come nel database
   // (14/11/2026): chi ha solo «Modifica commesse» sposta la persona di fase o la toglie.
-  const vedePersonale = (!!canViewCosts || !!canManagePurchasing) && (!!canViewEmployees || !!canViewPersone);
+  const vedePersonale = !consultazioneNegata(permessi, 'can_view_costs.3') && !consultazioneNegata(permessi, 'can_view_costs.2') && (!!canViewCosts || !!canManagePurchasing) && (!!canViewEmployees || !!canViewPersone);
   const puoDatiEconomici = internal ? vedePersonale : !!canViewCosts;
   // La ditta su una fase si modifica solo con «Costi» (regola di order_external_teams).
   const puoGestire = !!canEditOrders && (internal || !!canViewCosts);

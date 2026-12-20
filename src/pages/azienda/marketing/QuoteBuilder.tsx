@@ -26,6 +26,7 @@ import { campiContratto, erroriCampiContratto, leggiValoriContratto, formattaVal
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -352,7 +353,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // canViewMargins/Costs; azioni sul preventivo (override PDF) → canEditPreventivi.
   // Prima usava il ruolo GLOBALE, che non cambia con lo switch azienda → un admin
   // multi-azienda vedeva i margini anche dove è solo staff marketing.
-  const canViewImpresa = !localEditor && (permissions.canViewMargins || permissions.canViewCosts);
+  const canViewImpresa = !localEditor && (vistaImpresaConsentita(permissions));
   const progressioneFeatures=useFeatureFlags();
   const canEditCostProgression=canViewImpresa&&!permissions.isLoading&&!permissions.loadError&&!progressioneFeatures.isLoading&&permissions.canViewCosts&&permissions.canViewMargins&&progressioneFeatures.isFeatureEnabled("preventivi_analisi_costi");
   // 20290914370000: un preventivo nuovo è «Creare» (.2), uno esistente «Modificare bozza» (.3).

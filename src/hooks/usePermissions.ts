@@ -2,7 +2,7 @@ import { sharePermissionWatch, retryPermissionRead } from "@/lib/authorization/s
 import { setOrderMoneyProjection } from "@/lib/orders/protectedOrderMoneyRequests";
 import { hasOrderMoneyRules } from "@/lib/authorization/orderMoneyAccess";
 import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { focusManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -818,8 +818,7 @@ function usePermessiGrezzi(): Permissions {
     },
     enabled: needsStaffPermsFetch && !!user?.id && !!effectiveCompanyId,
     staleTime: 30_000,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    // Il controllo periodico è condiviso da tutti gli osservatori più sotto.
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
     gcTime: 10 * 60 * 1000,
@@ -862,15 +861,19 @@ function usePermessiGrezzi(): Permissions {
       return data;
     },
     enabled: viewAsNeedsDbFetch && !!effectiveCompanyId,
-    staleTime: 60 * 1000,
+    staleTime: 30_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
 
+  // L'anteprima segue la persona selezionata, anche se chi la apre è amministratore.
+  const watchedId = viewAsNeedsDbFetch ? viewAsUserId : needsStaffPermsFetch ? user?.id : null;
   // Item 10: Realtime invalidation — if an admin updates this user's permissions,
   // invalidate the cache so the new permissions take effect without a page reload.
   // Esteso a multi_company_user: anche loro hanno una riga staff_permissions.
   useEffect(() => {
-    if (!needsStaffPermsFetch || !user?.id || !effectiveCompanyId) return;
-    return sharePermissionWatch(queryClient, user.id, effectiveCompanyId, () => {
+    if (!watchedId || !effectiveCompanyId) return;
+    return sharePermissionWatch(queryClient, watchedId, effectiveCompanyId, () => {
       // Topic canale UNIVOCO per istanza dell'effect. Con un nome fisso
       // (`staff-permissions-<uid>`) il riuso del topic — quando l'effect ri-gira
       // durante il caricamento company (effectiveCompanyId null→valore) — faceva
@@ -881,17 +884,36 @@ function usePermessiGrezzi(): Permissions {
       const channelUid =
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
-          : `${user.id}-${Math.round(Math.random() * 1e9)}`;
+          : `${watchedId}-${Math.round(Math.random() * 1e9)}`;
 
+      const keys = [
+        ["staff-permissions", watchedId, effectiveCompanyId],
+        ["staff-permissions", "view-as", watchedId, effectiveCompanyId],
+      ];
+      // Un evento può arrivare mentre la prima lettura è ancora in volo.
+      // Interrompi anche quella lettura, altrimenti può ripristinare diritti revocati.
       const invalidate = () => {
-        queryClient.invalidateQueries({ queryKey: ["staff-permissions", user.id, effectiveCompanyId] });
+        for (const queryKey of keys) {
+          const scope = { queryKey, exact: true };
+          if (queryClient.getQueryState(queryKey)?.fetchStatus === "fetching") {
+            void queryClient.cancelQueries(scope);
+          }
+          void queryClient.invalidateQueries(scope);
+        }
       };
+      // Un solo timer per utente, azienda e cache. Nessuna lettura in background.
+      const timer = setInterval(() => {
+        if (!focusManager.isFocused()) return;
+        for (const queryKey of keys) {
+          void queryClient.refetchQueries({ queryKey, exact: true, type: "active" }, { cancelRefetch: false });
+        }
+      }, 30_000);
 
       // La realtime invalidation è best-effort: un suo errore NON deve mai
       // crashare l'area azienda. Wrap difensivo in try/catch.
       let channel: ReturnType<typeof supabase.channel> | null = null;
       try {
-        const filter = `user_id=eq.${user.id}`;
+        const filter = `user_id=eq.${watchedId}`;
         channel = supabase
           .channel(`staff-permissions-${channelUid}`)
           .on("postgres_changes", { event: "UPDATE", schema: "public", table: "staff_permissions", filter }, invalidate)
@@ -903,6 +925,7 @@ function usePermessiGrezzi(): Permissions {
       }
 
       return () => {
+        clearInterval(timer);
         if (channel) {
           try {
             void supabase.removeChannel(channel).catch((): void => { /* chiusura già avvenuta */ });
@@ -912,7 +935,7 @@ function usePermessiGrezzi(): Permissions {
         }
       };
     });
-  }, [user?.id, effectiveCompanyId, needsStaffPermsFetch, queryClient]);
+  }, [watchedId, effectiveCompanyId, queryClient]);
 
   const permissionsLoadError = permissionsIsError
     ? (permissionsError instanceof Error ? permissionsError.message : "Errore nella verifica permessi")

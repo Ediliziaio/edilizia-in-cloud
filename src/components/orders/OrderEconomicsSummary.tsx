@@ -229,7 +229,9 @@ export function OrderEconomicsSummary({
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
   const permessi = usePermissions();
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
-  const [documento, setDocumento] = useState<{ html: string; nome: string } | null>(null);
+  // Il PDF già prodotto non deve restare aperto dopo una revoca o un cambio commessa.
+  const ambitoPdf = [orderId, permessi.actionPermissionsRevision, permessi.canViewCosts, quality.canShowMargin, permessi.canViewOrderAmounts].join("|");
+  const [documento, setDocumento] = useState<{ html: string; nome: string; ambito: string } | null>(null);
   const [preparando, setPreparando] = useState(false);
   const scaricaConto = async () => {
     if (preparando) return;
@@ -246,7 +248,7 @@ export function OrderEconomicsSummary({
       ]);
       const html = htmlContoEconomico(dossier, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { mostraMargini: quality.canShowMargin, mostraIncassi: permessi.canViewOrderAmounts });
-      setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
+      setDocumento({ html, ambito: ambitoPdf, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
       toast.error(t("Non riesco a preparare il conto economico. Riprova."));
@@ -388,7 +390,7 @@ export function OrderEconomicsSummary({
   // (Demo 2, 09/12/2026: 99,9 % in verde con zero costi previsti e 692 € registrati). Il badge
   // qui accanto già si spegne quando la qualità è parziale: il numero fa lo stesso.
   const marginColor =
-    quality.status === "missing" || quality.status === "unavailable" || quality.status === "partial"
+    !quality.canShowMargin || quality.status === "missing" || quality.status === "unavailable" || quality.status === "partial"
       ? "text-slate-600 dark:text-slate-300"
       : actual.marginPct >= 30
         ? "text-emerald-600 dark:text-emerald-400"
@@ -396,7 +398,7 @@ export function OrderEconomicsSummary({
           ? "text-amber-600 dark:text-amber-400"
           : "text-red-600 dark:text-red-400";
   const marginBadge =
-    quality.status === "missing" || quality.status === "unavailable"
+    !permessi.canViewMargins || quality.status === "missing" || quality.status === "unavailable"
       ? "bg-slate-100 text-slate-700 border-slate-300"
       : quality.status === "partial"
         ? "bg-amber-100 text-amber-700 border-amber-300"
@@ -475,7 +477,7 @@ export function OrderEconomicsSummary({
             {quality.canShowMargin ? t("Margine diretto {percentuale}%", { percentuale: pct1(actual.marginPct) }) : quality.label}
           </Badge>
         </div>
-        {documento && (
+        {documento && documento.ambito === ambitoPdf && (
           <PrintPreviewModal htmlContent={documento.html} fileName={documento.nome} title={t("Conto economico della commessa")}
             open onOpenChange={(o) => { if (!o) setDocumento(null); }} />
         )}

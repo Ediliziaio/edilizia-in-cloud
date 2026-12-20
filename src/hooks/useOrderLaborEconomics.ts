@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import type { ExternalLaborRow, LaborLedgerRow } from "@/lib/orders/laborEconomics";
@@ -12,7 +13,7 @@ import { assertDailyHoursCompany } from "@/lib/orders/dailyHours";
 export function useOrderLaborEconomics(orderId: string) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
-  const permessi = usePermissions();
+  const permessi = costiPersonale(usePermissions());
   const { canViewCosts, canViewPersone, canViewGiornaleLavori, isLoading } = permessi;
   const readRates = canViewCosts && (dipendentiCosti(permessi, "tariffe") || canViewPersone === true) && !isLoading;
   const enabled = !!orderId && !!companyId && canViewCosts && !isLoading;

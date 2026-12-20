@@ -4,6 +4,7 @@ import { Download, FileSpreadsheet, FileText, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { HrExportPackage } from "@/lib/personale/hrExportDocuments";
@@ -35,9 +36,9 @@ export interface OreMensiliDownloadProps {
 export function OreMensiliDownload({ mese, source, companyId, label, disabled, scopeKey, versioneDati, prepara, azioniAggiuntive = [] }: OreMensiliDownloadProps) {
   const t = useT();
   const auth = useAuth();
-  const p = usePermissions();
+  const p = costiOreIndividuali(usePermissions());
   const target = useContext(PresenzeDownloadContext);
-  const consentito = !!auth.user?.id && !!companyId && companyId === auth.effectiveCompany?.id && !p.isLoading &&
+  const consentito = !!auth.user?.id && !!companyId && companyId === auth.effectiveCompany?.id && !p.isLoading && !p.actionPolicyInvalid &&
     (source === "hr" ? p.canViewPersone : p.canViewOrders && p.canViewEmployees && p.canViewGiornaleLavori);
   const valido = /^\d{4}-(0[1-9]|1[0-2])$/.test(mese);
   const bloccato = !!disabled || !consentito || !valido;
@@ -48,7 +49,7 @@ export function OreMensiliDownload({ mese, source, companyId, label, disabled, s
   const ruoloAzienda = resolveSelectedAccessRole({ globalRole: auth.role ?? null,
     accesses: auth.multiCompanyAccesses ?? [], selectedCompanyId: auth.selectedMultiCompanyId });
   const chiave = String(JSON.stringify([auth.user?.id, auth.effectiveCompany?.id, auth.effectiveCompany?.name,
-    ruoloAzienda, auth.role, auth.viewAsRole, auth.viewAsUserId, companyId, mese, source, scopeKey, bloccato,
+    ruoloAzienda, auth.role, auth.viewAsRole, auth.viewAsUserId, p.actionPermissionsRevision, companyId, mese, source, scopeKey, bloccato,
     accessoCantieri, p.canViewCosts, chiaveAzioni]));
   const contesto = useRef<object | null>(null);
   const operazione = useRef<object | null>(null);

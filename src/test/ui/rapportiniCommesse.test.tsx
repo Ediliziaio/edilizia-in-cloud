@@ -9,6 +9,7 @@ import type { GiornaleRiga } from "@/lib/orders/documentiCantiere";
 const stato = vi.hoisted(() => ({
   ruolo: undefined as string | undefined,
   canViewCosts: true,
+  negaPersonale: false,
   canViewGiornale: false,
   featureEnabled: true,
   scopri: false,
@@ -28,7 +29,7 @@ const stato = vi.hoisted(() => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, role: stato.ruolo, user: { id: "ufficio" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: stato.canViewCosts, canEditOrders: !!stato.ruolo, canViewGiornaleLavori: stato.canViewGiornale }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ actionPolicy: stato.negaPersonale ? {version:1,actions:{"can_view_costs.3":{decision:"deny",scope:"company"}}} : undefined, canViewCosts: stato.canViewCosts, canEditOrders: !!stato.ruolo, canViewGiornaleLavori: stato.canViewGiornale }) }));
 vi.mock("@/hooks/useFeatureAccess", () => ({ useFeatureAccess: () => ({ isEnabled: stato.featureEnabled, isPreview: false }) }));
 vi.mock("@/hooks/useSubscriptionLimits", () => ({ useSubscriptionLimits: () => ({ isScopriPlan: stato.scopri }) }));
 vi.mock("@/hooks/useGiornaliPeriodo", () => ({ useGiornaliPeriodo: (...args: unknown[]) => {
@@ -78,6 +79,7 @@ beforeEach(() => {
   sessionStorage.clear();
   stato.ruolo = undefined;
   stato.canViewCosts = true;
+  stato.negaPersonale = false;
   stato.canViewGiornale = false;
   stato.featureEnabled = true;
   stato.scopri = false;
@@ -268,8 +270,9 @@ describe("Commesse → Rapportini", () => {
     await waitFor(() => expect(stato.toastErrore).toHaveBeenCalledWith("PDF non generato"));
   });
 
-  it("esporta quello che vedi, e il costo solo a chi può vederlo", async () => {
-    stato.canViewCosts = false;
+  it.each([false,true])("CSV senza costo con diniego personale %s", async (negaPersonale) => {
+    stato.canViewCosts = negaPersonale;
+    stato.negaPersonale = negaPersonale;
     apri("?tab=rapportini&rap_cantiere=o1");
     // L'esportazione sta nel menu «⋯» della testata comune (25/11/2026).
     const menu = screen.getByRole("button", { name: "Altre azioni" });

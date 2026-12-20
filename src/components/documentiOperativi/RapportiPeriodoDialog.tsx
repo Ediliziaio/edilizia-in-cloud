@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DocumentoInvioDialog } from "./DocumentoInvioDialog";
@@ -35,16 +35,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type RapportoDaPreparare = "economia" | "rendiconto-trasporti";
 
-export function RapportiPeriodoDialog({
-  righe,
-  mese,
-  companyId,
-  conDatiEconomici = false,
-  orderId,
-  compatto = false,
-  classeBottone,
-  nascondiSeVuoto = false,
-}: {
+type PropsRapportiPeriodo = {
   righe: RapportinoCompleto[];
   mese: string;
   companyId?: string;
@@ -58,7 +49,24 @@ export function RapportiPeriodoDialog({
   /** La misura del bottone decisa da chi lo mette in fila con altri (28/11/2026: «h-9» in testa
    *  all'elenco dei rapportini, come i bottoni dei rendiconti). */
   classeBottone?: string;
-}) {
+};
+
+/** Una bozza economica già pronta non deve sopravvivere a una revoca. */
+export function RapportiPeriodoDialog(props: PropsRapportiPeriodo) {
+  const chiave = JSON.stringify([props.companyId, props.orderId, props.mese, !!props.conDatiEconomici]);
+  return <RapportiPeriodo key={chiave} {...props} />;
+}
+
+function RapportiPeriodo({
+  righe,
+  mese,
+  companyId,
+  conDatiEconomici = false,
+  orderId,
+  compatto = false,
+  classeBottone,
+  nascondiSeVuoto = false,
+}: PropsRapportiPeriodo) {
   const t = useT();
   const [doc, setDoc] = useState<DocumentoOperativo | null>(null);
   const [scegli, setScegli] = useState<RapportoDaPreparare | null>(null);
@@ -81,7 +89,7 @@ export function RapportiPeriodoDialog({
   const cantieri = [...new Map(approvati.map((r) => [r.order_id, r])).values()];
   const scope = `${companyId}:${usaBozza}:${orderId ?? ""}:${mese}:${conDatiEconomici}:${approvati.map((r) => `${r.id}:${r.updated_at ?? ""}`).join(",")}`;
   const busy = preparazione === scope;
-  useEffect(
+  useLayoutEffect(
     () => () => {
       operazione.current?.abort();
       operazione.current = null;

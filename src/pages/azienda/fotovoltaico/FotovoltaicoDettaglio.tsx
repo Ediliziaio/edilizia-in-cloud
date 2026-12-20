@@ -32,6 +32,7 @@ import {
   FileSignature,
   MoreHorizontal,
 } from "lucide-react";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ConvertiInCommessaCard } from "@/components/moduli/ConvertiInCommessaCard";
 import { useQueryClient } from "@tanstack/react-query";
@@ -84,7 +85,7 @@ export default function FotovoltaicoDettaglio() {
   // da un'azienda all'altra: un utente admin di un'azienda vedeva margini/costi anche
   // in un'altra azienda dove è solo staff marketing (fuga cross-azienda). usePermissions()
   // risolve per company selezionata: company_admin → tutto; company_staff → staff_permissions.
-  const isAdmin = permissions.canViewMargins || permissions.canViewCosts;
+  const isAdmin = vistaImpresaConsentita(permissions);
   // Azioni di gestione del preventivo (Annulla): chi può EDITARE i preventivi
   // nell'azienda selezionata (admin o staff con can_edit_preventivi). Così la staff
   // marketing può gestire i propri preventivi pur SENZA vedere i margini (isAdmin).

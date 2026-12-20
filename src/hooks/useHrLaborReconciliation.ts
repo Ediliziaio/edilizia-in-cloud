@@ -1,6 +1,7 @@
 import { leggiCostiRapportini } from "@/lib/campo/colonneRapportino";
 import { useQuery } from "@tanstack/react-query";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { hrMonthBounds, reconcileHrLabor, type HrCostDay, type HrCostReport } from "@/lib/personale/laborReconciliation";
@@ -9,11 +10,11 @@ interface HrLaborResult { linked: boolean; summary: ReturnType<typeof reconcileH
 /** No whole-company payroll load. No timers. Only expanded selected person/month. */
 export function useHrLaborReconciliation(profiloId: string, month: string, open: boolean) {
   const companyId = useEffectiveCompanyId();
-  const p = usePermissions();
+  const p = costiPersonale(usePermissions());
   const allowed = p.canViewPersone && p.canViewCosts && !p.isLoading;
   const reportsAllowed = p.canViewOrders && p.canViewGiornaleLavori;
   return useQuery<HrLaborResult>({
-    queryKey: ["hr-labor-reconciliation", companyId, profiloId, month, reportsAllowed],
+    queryKey: ["hr-labor-reconciliation", companyId, profiloId, month, reportsAllowed, allowed],
     enabled: open && allowed && !!companyId && !!profiloId,
     staleTime: 60_000,
     queryFn: async () => {

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { messaggioErroreOperai, oggiRoma, useCostoPersona, useSalvaCostoPersona } from "@/hooks/useOperai";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { FullLaborCostCalculator } from "@/components/hr/FullLaborCostCalculator";
 import { HrLaborReconciliation } from "@/components/hr/HrLaborReconciliation";
@@ -26,7 +27,7 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
   const t = useT();
   const { data, isLoading, error } = useCostoPersona(profiloId);
   const salva = useSalvaCostoPersona(profiloId);
-  const permissions = usePermissions();
+  const permissions = costiPersonale(usePermissions());
   const tipo = (data?.tipo && data.tipo in ETICHETTA_PROFILO ? data.tipo : null) as ProfiloCosto | null;
   const server = {
     costo_orario: testo(data?.costo_orario_scritto), stipendio_lordo: testo(data?.stipendio_lordo),

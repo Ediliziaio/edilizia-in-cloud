@@ -55,6 +55,7 @@ import { differenceInDays, parseISO, isBefore, startOfDay, format } from "date-f
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
+import { consultazioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
@@ -446,6 +447,9 @@ function OrderDetailInner() {
   // nella memoria sotto le chiavi dei componenti (vedi lib/orders/schedaCommessa).
   // Finché non arriva, le letture della pagina aspettano; se non riesce, ognuna
   // legge da sola come prima.
+  // Le schede miste includono il costo della manodopera anche per chi entra da Margini.
+  const costiNegati = consultazioneNegata(permissions, "can_view_costs.2");
+  const riepilogoNegato = costiNegati || consultazioneNegata(permissions, "can_view_costs.3");
   const conEconomia = permissions.canViewMargins;
   const conTicket = permissions.canViewTickets;
   const schedaAbilitata = !!id && !!user && !!companyId && !permissions.isLoading;
@@ -1265,7 +1269,7 @@ function OrderDetailInner() {
     ]);
     // Conto per voce, fasi e pagamenti con gli stessi calcoli di Economia: solo a chi vede i costi.
     // Se non si legge il PDF esce lo stesso, senza quelle sezioni.
-    const dossier = permissions.canViewCosts && !perCliente
+    const dossier = !riepilogoNegato && permissions.canViewCosts && !perCliente
       ? await import("@/lib/orders/dossierEconomico")
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .then((m) => m.caricaDossierEconomico(supabase as any, id!))
@@ -1691,7 +1695,7 @@ function OrderDetailInner() {
             tettoImporto={order.tetto_importo ?? null}
             committenteId={order.customer_id ?? null}
             canViewAmounts={permissions.canViewOrderAmounts}
-            canViewMargins={permissions.canViewMargins}
+            canViewMargins={!costiNegati && permissions.canViewMargins}
             caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
             onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
           />
@@ -1712,7 +1716,7 @@ function OrderDetailInner() {
                   financingCost={order.payment_type === 'financing' ? order.financing_cost ?? 0 : 0}
           varianti={variantiDatate}
           canViewAmounts={permissions.canViewOrderAmounts}
-          canViewMargins={permissions.canViewMargins && contractLink.data?.workflow_kind !== "contratto"}
+          canViewMargins={!riepilogoNegato && permissions.canViewMargins && contractLink.data?.workflow_kind !== "contratto"}
           canViewCosts={permissions.canViewCosts}
           onOpenEconomics={() => navigateTo({ tab: "finanza", section: "section-conto-economico" })}
           onOpenPayments={() => vaiAllaFinanza()}
@@ -2068,7 +2072,7 @@ function OrderDetailInner() {
             {/* Conto economico: riepilogo a colpo d'occhio, sempre in cima */}
             {/* Conto economico = costi + margine → solo a chi può vederli. */}
             {activeEconomiaView === "margini" && !incassiAffidabili && avvisoQuoteFatture}
-            {activeEconomiaView === "margini" && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
+            {activeEconomiaView === "margini" && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && !riepilogoNegato && (permissions.canViewCosts || permissions.canViewMargins) && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Conto economico non disponibile. Ricarica la pagina per riprovare.")}</p>}>
                 <OrderEconomicsSummary
                   orderId={id!}
@@ -2216,7 +2220,7 @@ function OrderDetailInner() {
             {/* Errori e perdite: il riquadro parla dell'azienda (ultimi 12 mesi)
                 e si registra al computer. */}
             {/* Le perdite sono importi di costo: solo a chi può vedere costi o margini. */}
-            {activeEconomiaView === "margini" && (permissions.canViewCosts || permissions.canViewMargins) && !isMobile && <div>
+            {activeEconomiaView === "margini" && !costiNegati && (permissions.canViewCosts || permissions.canViewMargins) && !isMobile && <div>
               <OrderErrors orderId={id!} />
             </div>}
             {activeEconomiaView === "margini" && !(permissions.canViewCosts || permissions.canViewMargins) && <p className="rounded-lg border bg-white p-4 text-sm text-slate-600">{t("Il tuo ruolo non permette di consultare costi e margini. Puoi aprire le altre viste consentite.")}</p>}

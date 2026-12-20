@@ -16,10 +16,11 @@
  *   · useMargineBreakdown.ts per non caricare il calcolo a chi non lo vede
  *   · SettingsTariffe.tsx per la sezione costi
  */
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { UserPermissions, PermissionKey } from "@/types/costVariants";
 
-export function useUserPermissions(): { data: UserPermissions; isLoading: boolean } {
+export function useUserPermissions(): { data: UserPermissions; vistaImpresa: boolean; isLoading: boolean } {
   const p = usePermissions();
   const data: UserPermissions = {
     can_view_costs: p.isAdmin || p.canViewCosts,
@@ -30,7 +31,7 @@ export function useUserPermissions(): { data: UserPermissions; isLoading: boolea
     can_view_assegnazioni: p.isAdmin || p.canViewSettingsPricing,
     can_edit_assegnazioni: p.isAdmin || p.canEditSettingsPricing,
   };
-  return { data, isLoading: p.isLoading };
+  return { data, vistaImpresa: vistaImpresaConsentita(p), isLoading: p.isLoading };
 }
 
 export function useHasPermission(permission: PermissionKey): boolean {

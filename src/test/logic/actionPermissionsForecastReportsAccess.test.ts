@@ -1,3 +1,4 @@
+import { esportazioneMovimentiConsentita } from "@/lib/authorization/forecastReportsAccess";
 import { describe, expect, it } from "vitest";
 import { FORECAST_ACTIONS, REPORTS_ACTIONS, forecastReportsAuthorization } from "@/lib/authorization/forecastReportsAccess";
 
@@ -24,4 +25,13 @@ describe("previsionale e report finanziari", () => {
     expect(forecastReportsAuthorization({ ...base, canViewForecast: false }, decideWith([])).scenarios).toBe(false);
     expect(forecastReportsAuthorization({ ...base, isLoading: true }, decideWith([])).reports).toBe(false);
   });
+});
+
+it.each(Object.values(REPORTS_ACTIONS))("CSV dettagliati con diniego %s", id => {
+  const p = { isAdmin: false, isLoading: false, actionPolicyInvalid: false };
+  expect(esportazioneMovimentiConsentita(p)).toBe(true);
+  expect(esportazioneMovimentiConsentita({ ...p, isLoading: true })).toBe(false);
+  expect(esportazioneMovimentiConsentita({ ...p, actionPolicy: {
+    version: 1, actions: { [id]: { decision: "deny", scope: "company" } },
+  } })).toBe(false);
 });

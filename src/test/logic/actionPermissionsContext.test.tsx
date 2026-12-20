@@ -14,6 +14,7 @@ import {
   ActionPermissionsProvider,
   useActionPermissions,
 } from "@/contexts/ActionPermissionsContext";
+import { AUTHORIZATION_ACTIONS } from "../../../shared/authorization/catalog";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import { parseAuthorizationSnapshot } from "../../../shared/authorization/snapshot";
 import {
@@ -94,7 +95,24 @@ function fixture(
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(snapshot());
-  vi.mocked(fetchAuthorizationPreview).mockResolvedValue(snapshot());
+  vi.mocked(fetchAuthorizationPreview).mockResolvedValue({...snapshot(),user_id:"preview-person"});
+});
+
+it("nega ogni azione esplicita e ripristina i diritti nativi senza richieste aggiuntive", () => {
+  function Matrix() {
+    const { decide } = useActionPermissions();
+    return <output>{AUTHORIZATION_ACTIONS.filter(({ id }) => decide(id, true).allowed).length}</output>;
+  }
+  const denied = parseActionPolicy({
+    version: 1,
+    actions: Object.fromEntries(AUTHORIZATION_ACTIONS.map(({ id }) => [id, { decision: "deny", scope: "legacy" }])),
+  });
+  const { ui } = fixture(denied, undefined, false, <Matrix />);
+  const { rerender } = render(ui());
+  expect(screen.getByRole("status").textContent).toBe("0");
+  rerender(ui(parseActionPolicy({ version: 1, actions: {} })));
+  expect(screen.getByRole("status").textContent).toBe(String(AUTHORIZATION_ACTIONS.length));
+  expect(fetchAuthorizationSnapshot).not.toHaveBeenCalled();
 });
 
 const readWritePolicy = () =>
@@ -300,6 +318,15 @@ describe("shared action context without loading regressions", () => {
     await pending;
     expect(screen.getByText("Pagina operativa")).toBe(page);
   });
+  it.each([undefined,"preview-person"])("ignora una risposta relativa a un’altra persona, anteprima %s", async preview=>{
+    const response={...snapshot(),user_id:"altra-persona"};
+    vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(response);
+    vi.mocked(fetchAuthorizationPreview).mockResolvedValue(response);
+    const {ui,client}=fixture(policy(),preview);
+    render(ui());
+    await waitFor(()=>expect(client.getQueryState(["authorization-snapshot","staff","company",preview??null,1])?.status).toBe("success"));
+    expect(screen.getByRole("button")).toBeDisabled();
+  });
   it("uses the bounded preview API when simulating another user", async () => {
     const { ui } = fixture(policy(), "preview-person");
     render(ui());
@@ -310,6 +337,7 @@ describe("shared action context without loading regressions", () => {
         expect.any(AbortSignal),
       ),
     );
+    await waitFor(()=>expect(screen.getByRole("button")).toBeEnabled());
     expect(fetchAuthorizationSnapshot).not.toHaveBeenCalled();
   });
   it("updates a revoked button immediately without remounting operational content", async () => {

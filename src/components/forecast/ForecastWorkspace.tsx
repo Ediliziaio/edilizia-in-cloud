@@ -323,7 +323,7 @@ export function ForecastWorkspace({
   refreshing?: boolean;
 }) {
   const tr = useT();
-  const { scenarios: puoVedereScenari } = useForecastReportsAuthorization();
+  const { scenarios: puoVedereScenari, exportMovements } = useForecastReportsAuthorization();
   const dentroTesoreria = useLocation().pathname.includes("/tesoreria");
   const [params, setParams] = useSearchParams();
   const f = useMemo(
@@ -578,6 +578,7 @@ export function ForecastWorkspace({
     setFilter({ scheda: "movimenti" });
   };
   const exportPlan = () => {
+    if (!exportMovements) return;
     const rows = forecastExportRows(
       projection,
       data.opening.cents,
@@ -823,7 +824,7 @@ export function ForecastWorkspace({
             {refreshing ? tr("Aggiornamento") : tr("Aggiorna")}
           </Button>
           {/* Esportare è un comando secondario: contorno come gli altri, non blu pieno (25/11/2026). */}
-          <Button
+          {exportMovements && (<Button
             size="sm"
             variant="outline"
             onClick={exportPlan}
@@ -831,7 +832,7 @@ export function ForecastWorkspace({
           >
             <Download />
             {tr("Esporta piano")}
-          </Button>
+          </Button>)}
         </div>
       </header>
 
@@ -2075,6 +2076,7 @@ export function ForecastWorkspace({
             )}
           </div>
           <MovementList
+            exportMovements={exportMovements}
             key={`${view}:${period?.start ?? ""}`}
             rows={listRows}
             today={data.today}
@@ -2151,7 +2153,7 @@ export function ForecastWorkspace({
         {/* ── Incassato ── */}
         <TabsContent value="incassato" className="mt-4 space-y-3">
           {issues}
-          <IncassatoTab data={data} delay={delay} />
+          <IncassatoTab exportMovements={exportMovements} data={data} delay={delay} />
         </TabsContent>
 
         {/* ── Fonti e ipotesi ── */}
@@ -2267,9 +2269,11 @@ export function ForecastWorkspace({
 }
 
 function IncassatoTab({
+  exportMovements,
   data,
   delay,
 }: {
+  exportMovements: boolean;
   data: ForecastDataset;
   delay: { days: number | null; samples: number };
 }) {
@@ -2298,6 +2302,7 @@ function IncassatoTab({
         />
       </div>
       <MovementList
+        exportMovements={exportMovements}
         rows={collected}
         today={data.today}
         collected
@@ -2309,6 +2314,7 @@ function IncassatoTab({
 
 type SortKey = "data-asc" | "data-desc" | "importo-desc" | "importo-asc";
 function MovementList({
+  exportMovements,
   rows,
   today,
   collected = false,
@@ -2316,6 +2322,7 @@ function MovementList({
   onMove,
   emptyHint,
 }: {
+  exportMovements: boolean;
   rows: ForecastMovement[];
   today: string;
   collected?: boolean;
@@ -2406,7 +2413,7 @@ function MovementList({
                 ? "Stima"
                 : "Programmato";
   const exportView = () =>
-    exportToCSV(
+    exportMovements && exportToCSV(
       filtered.map((m) => ({
         data: m.date ?? "",
         descrizione: m.description,
@@ -2505,7 +2512,7 @@ function MovementList({
             <option value="importo-desc">{t("Importo: dal più alto")}</option>
             <option value="importo-asc">{t("Importo: dal più basso")}</option>
           </UniformSelect>
-          <Button
+          {exportMovements && (<Button
             variant="outline"
             size="sm"
             onClick={exportView}
@@ -2515,7 +2522,7 @@ function MovementList({
           >
             <Download aria-hidden />
             {t("Esporta vista")}
-          </Button>
+          </Button>)}
         </div>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2 text-xs text-muted-foreground">

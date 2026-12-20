@@ -5,16 +5,16 @@ import { changeFormControl } from "@/test/helpers/changeFormControl";
 import type { DailyHoursLine } from "@/lib/orders/dailyHours";
 
 const app = vi.hoisted(() => ({
-  company: "azienda-a", user: "utente-a", costs: true, sites: true, people: true, giornale: true,
+  company: "azienda-a", user: "utente-a", revision: 1, preview: "", costs: true, sites: true, people: true, giornale: true,
   failure: false, hrFailure: false, warmHr: false, links: true, incomplete: true, homonyms: false, invalidIds: false, future: false,
   read: vi.fn(), model: vi.fn(), xlsx: vi.fn(), pdf: vi.fn(), save: vi.fn(), retry: vi.fn(), sources: vi.fn(), summary: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ effectiveCompany: { id: app.company, name: "Demo" }, user: { id: app.user } }),
+  useAuth: () => ({ effectiveCompany: { id: app.company, name: "Demo" }, user: { id: app.user }, viewAsUserId: app.preview }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
-    isLoading: false, canViewPersone: app.people, canViewCosts: app.costs,
+    isLoading: false, actionPermissionsRevision: app.revision, canViewPersone: app.people, canViewCosts: app.costs,
     canViewOrders: app.sites, canViewEmployees: app.sites, canViewGiornaleLavori: app.giornale,
   }),
 }));
@@ -71,7 +71,7 @@ function deferred<T>() {
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(app, {
-    company: "azienda-a", user: "utente-a", costs: true, sites: true, people: true, giornale: true,
+    company: "azienda-a", user: "utente-a", revision: 1, preview: "", costs: true, sites: true, people: true, giornale: true,
     failure: false, hrFailure: false, warmHr: false, links: true, incomplete: true, homonyms: false, invalidIds: false, future: false,
   });
   app.read.mockResolvedValue([{ id: "p1", company_id: "azienda-a" }]);
@@ -290,4 +290,19 @@ it("blocca il consulente quando manca una fonte autorizzata", () => {
   expect(screen.getByRole("button", { name: "Scarica Excel" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
   expect(app.retry).toHaveBeenCalledOnce();
+});
+
+it.each(["revision", "preview"])("annulla il PDF in corso al cambio di %s anche con gli stessi flag", async cambio => {
+  const rendering = deferred<Uint8Array>();
+  app.pdf.mockReturnValue(rendering.promise);
+  const view = render(dialog());
+  fireEvent.click(screen.getByRole("radio", { name: "Commercialista" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF" }));
+  await waitFor(() => expect(app.pdf).toHaveBeenCalledTimes(1));
+  if (cambio === "revision") app.revision++;
+  else app.preview = "profilo-b";
+  view.rerender(dialog());
+  await act(async () => rendering.resolve(new Uint8Array(8)));
+  expect(app.save).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Scarica PDF" })).toBeEnabled();
 });

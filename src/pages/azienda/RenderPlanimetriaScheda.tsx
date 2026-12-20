@@ -52,6 +52,7 @@ import { fotorealisticoDisponibile } from "@/lib/planimetrie/renderFotorealistic
 import { usePlanimetria, useSalvaVersionePlanimetria, useVersionePlanimetria, useVersioniPlanimetria } from "@/lib/planimetrie/archivio";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { renderAiAuthorization } from "@/lib/authorization/renderAiAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { percorsiPlanimetrie, ritornoProgettoValido } from "@/lib/planimetrie/render/percorsi";
 import { useRenderDellaPianta } from "@/lib/planimetrie/render/renderDallaPianta";
@@ -84,6 +85,7 @@ export default function RenderPlanimetriaScheda() {
   const galleriaDi = params.get("galleria");
   const chiudiGalleria = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("galleria"); return n; }, { replace: true });
   const permessi = usePermissions();
+  const azioni = renderAiAuthorization(permessi);
   const { effectiveCompany, user } = useAuth();
   const corrente = usePlanimetria(id);
   const numeroRichiesto = Number(params.get("versione"));
@@ -93,12 +95,12 @@ export default function RenderPlanimetriaScheda() {
   const data = corrente.data && (!storico ? corrente.data : revisione.data ? { ...corrente.data, versione:revisione.data } : undefined);
   const isLoading = corrente.isLoading || (!!corrente.data && storico && revisione.isLoading);
   const error = corrente.error || (storico ? revisione.error : null);
-  const sola = permessi.solaLettura || storico || (data && data.riga.company_id !== effectiveCompany?.id);
+  const sola = permessi.solaLettura || !azioni.gestisci || storico || (data && data.riga.company_id !== effectiveCompany?.id);
   // Tornare a una versione vecchia (24/11/2026): non c'era modo di annullare un salvataggio sbagliato.
   // Il contenuto della versione scelta diventa una versione nuova; lo storico resta tutto.
   const ripristino = useSalvaVersionePlanimetria();
   const [confermaRipristino, setConfermaRipristino] = useState(false);
-  const puoRipristinare = !permessi.solaLettura && !!data && data.riga.company_id === effectiveCompany?.id && !!corrente.data;
+  const puoRipristinare = azioni.gestisci && !permessi.solaLettura && !!data && data.riga.company_id === effectiveCompany?.id && !!corrente.data;
   const ripristina = async () => {
     if (!data || !corrente.data) return;
     if (!confermaRipristino) { setConfermaRipristino(true); return; }
@@ -270,7 +272,7 @@ export default function RenderPlanimetriaScheda() {
   }
 
   const nomeAmbito=ambito==="fatto" ? "Stato di fatto" : ambiti.find(a=>a.chiave===ambito)?.nome ?? "Variante";
-  const puoChat=permessi.canViewRenderAi && data.riga.company_id===effectiveCompany?.id;
+  const puoChat=azioni.genera && permessi.canViewRenderAi && data.riga.company_id===effectiveCompany?.id;
   const puoRenderLocale = puoChat && fotorealisticoDisponibile() && stanzeEdificio.some(eAmbienteInterno);
   const interniPiano = (geometria3D?.locali ?? []).filter(eAmbienteInterno);
   const ambienteAttivo=interniPiano.find(s=>s.id===selezionato);
@@ -318,7 +320,7 @@ export default function RenderPlanimetriaScheda() {
           sottotitolo={[t("Versione {n}", { n: data.versione.numero }), t(piani===1 ? "{n} piano" : "{n} piani", { n: piani }), daDwg ? t("Importata da DWG") : ""].filter(Boolean).join(" · ")}
           azioni={<>
             {fascicoloVisibile && <Button size="sm" variant="outline" className="gap-2" onClick={()=>setApriUrbanistica(true)}><MapPin className="h-4 w-4"/>{t("Fascicolo urbanistico")}</Button>}
-            <Button asChild size="sm" variant="outline" className="gap-2"><Link to={percorsoEditor}><PenLine className="h-4 w-4"/>{storico ? t("Editor versione corrente") : t("Apri editor")}</Link></Button>
+            {azioni.genera && <Button asChild size="sm" variant="outline" className="gap-2"><Link to={percorsoEditor}><PenLine className="h-4 w-4"/>{storico ? t("Editor versione corrente") : t("Apri editor")}</Link></Button>}
             {storico && puoRipristinare && <Button size="sm" variant={confermaRipristino ? "default" : "outline"} className="gap-2" disabled={ripristino.isPending}
               onClick={() => void ripristina()}><History className="h-4 w-4"/>{confermaRipristino ? t("Conferma: torna alla versione {n}", { n: data.versione.numero }) : t("Ripristina questa versione")}</Button>}
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEsporta(true)}><FileText className="h-4 w-4"/>{t("PDF progetto")}</Button>
@@ -374,7 +376,7 @@ export default function RenderPlanimetriaScheda() {
         confronto={pianoConfronto?"?"+queryConfronto.toString()+"#prima-e-dopo":undefined}
         prontoSelezionato={ambienteAttivo && !!copertura && (copertura.attuali.has(chiaveStanza(livello.id,ambienteAttivo.id))||copertura.inCorso.has(chiaveStanza(livello.id,ambienteAttivo.id)))}
         documento={documento} obiettivo={obiettivo} piano={livello.nome} nomeAmbito={nomeAmbito}
-        modello={puoAprire3D} editor={sola?undefined:percorsoEditor}
+        modello={puoAprire3D} editor={sola || !azioni.genera ?undefined:percorsoEditor}
         variante={conVariante} scegliVariante={scegliVariante}
         costi={!!permessi.canViewPreventivi} media={!!puoChat} bozza={!!bozzaInterni}
         interni={interniPiano} locale={ambienteAttivo?.id}
@@ -739,7 +741,7 @@ export default function RenderPlanimetriaScheda() {
         </section>
       )}
       </div>}
-      {gestisciCollegamenti && <AssociazioniPiantaPanel riga={data.riga} mappa={collegamenti.data} anteprima={anteprima2D} tipoIniziale={gestisciCollegamenti.tipo} onChiudi={() => setGestisciCollegamenti(null)} />}
+      {!sola && gestisciCollegamenti && <AssociazioniPiantaPanel riga={data.riga} mappa={collegamenti.data} anteprima={anteprima2D} tipoIniziale={gestisciCollegamenti.tipo} onChiudi={() => setGestisciCollegamenti(null)} />}
     </div>
   );
 }

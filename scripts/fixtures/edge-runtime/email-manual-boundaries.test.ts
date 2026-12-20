@@ -118,6 +118,7 @@ interface Scenario {
   delegated?: boolean;
   nativeDocument?: boolean;
   nativeQuote?: boolean;
+  deniedQuoteAction?: 4 | 5;
   settingsGrant?: boolean;
   denyAtProvider?: boolean;
   retryThenRevoke?: boolean;
@@ -237,6 +238,13 @@ function transport(s: Scenario) {
     }
     if (path === "/rest/v1/rpc/puo_gestire_documento_fiscale") {
       return json(s.nativeDocument !== false);
+    }
+    if (path === "/rest/v1/rpc/authorization_vendite_negata") {
+      assert.equal(body?._user,U);
+      assert.equal(body?._company,C);
+      assert.equal(body?._domain,"can_view_preventivi");
+      assert.ok(body?._action===4 || body?._action===5);
+      return json(body?._action===s.deniedQuoteAction);
     }
     if (path === "/rest/v1/rpc/preventivo_modificabile") {
       return json(s.nativeQuote !== false && !(s.nativeQuoteRevokedAfterPdf && calls.some(c=>c.path.endsWith("/generate-quote-pdf"))));
@@ -576,6 +584,15 @@ for(const nativeSource of [true,false]) {
   }finally{globalThis.fetch=originalFetch;}
  });
 }
+Deno.test("preventivo: negare invio impedisce anche la preparazione del PDF",async()=>{
+  const calls=transport({deniedQuoteAction:4});
+  try {
+    const response=await handlers["send-quote-signature"](request({quote_id:D,mode:"solo_pdf",recipient_email:"recipient@example.test"}));
+    assert.equal(response.status,403);
+    assert.ok(calls.some(c=>c.path.endsWith("/authorization_vendite_negata") && c.body?._action===4));
+    assert.ok(!calls.some(c=>c.path.endsWith("/generate-quote-pdf") || c.path==="api.resend.com/emails"));
+  }finally{globalThis.fetch=originalFetch;}
+});
 Deno.test("manual fixture restores environment", () => {
   for (const [key, value] of env) {
     if (value === undefined) Deno.env.delete(key);

@@ -11,7 +11,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function RenderAiAzione({ azione, children }: { azione: "read" | "genera"; children: ReactNode }) {
   const t = useT();
   const render = useRenderAiAuthorization();
-  if (render.loading || render[azione]) return <>{children}</>;
+  if (render[azione]) return <>{children}</>;
+  if (render.loading) return <p role="status">{t("Verifica dei permessi…")}</p>;
   return (
     <div role="alert" className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3 rounded-lg border p-8 text-center">
       <ShieldAlert className="h-10 w-10 text-amber-500" aria-hidden="true" />

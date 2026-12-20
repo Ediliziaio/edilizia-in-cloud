@@ -67,3 +67,14 @@ it("cambio azienda non riusa la tariffa della vecchia azienda", async () => {
   await waitFor(() => expect(result.current.data?.amount).toBe(26)); m.companyId = "altra"; rerender();
   await waitFor(() => expect(result.current.data?.amount).toBe(30)); expect(reads.at(-1)?.filters.company_id).toBe("altra");
 });
+
+it.each(["can_view_costs.1","can_view_costs.2","can_view_costs.3"])("nega %s senza leggere la tariffa", id => {
+  const policy = {version:1,actions:{[id]:{decision:"deny",scope:"company"}}};
+  Object.assign(m.permission,{actionPolicy:policy});
+  try {
+    const {result} = renderHook(() => useAssignmentHourlyCost("e"), {wrapper});
+    expect(result.current.allowed).toBe(false);
+    expect(result.current.data).toBeUndefined();
+    expect(m.from).not.toHaveBeenCalled();
+  } finally { Reflect.deleteProperty(m.permission,"actionPolicy"); }
+});

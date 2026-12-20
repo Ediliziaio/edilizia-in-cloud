@@ -46,3 +46,27 @@ export function useDettaglioProgressivo(id: string, apri: (open: boolean) => voi
   }, [richiesta, datoPuntato]);
   return ref;
 }
+
+/** La griglia a capitoli monta i dettagli solo sulla voce selezionata.
+ * I campi numerici sono sulla riga principale, gli altri dentro VoceDettagli. */
+export function useRigaProgressiva<T extends Identita>(
+  voci: readonly T[], apri: (voce: T, dettagli: boolean) => void,
+) {
+  const { richiestaDato, datoPuntato, vediCosti } = useContext(ContestoProgressione);
+  const input = useRef<HTMLInputElement>(null);
+  const richiesta = richiestaDato?.campo === 'costo' && !vediCosti ? null : richiestaDato;
+  useQuoteInputHydration(richiesta, dato => {
+    if (!dato) return;
+    const voce = voci.find(v => identitaVoceProgressiva(v) === dato.id);
+    if (voce) apri(voce, dato.campo === 'materiale' || dato.campo === 'costo');
+  });
+  useLayoutEffect(() => {
+    const target = input.current;
+    if (!richiesta || !target || target.disabled) return;
+    target.focus();
+    target.scrollIntoView?.({ block: 'nearest' });
+    if (document.activeElement === target) datoPuntato?.(richiesta.seq);
+  }, [richiesta, datoPuntato]);
+  return (voce: T, campo: 'vendita' | 'quantita') =>
+    richiesta?.campo === campo && richiesta.id === identitaVoceProgressiva(voce) ? input : undefined;
+}

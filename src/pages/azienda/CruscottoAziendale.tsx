@@ -5,6 +5,7 @@ import { useCruscottoData } from "@/hooks/useCruscottoData";
 import { useForecastLedger } from "@/hooks/useForecastLedger";
 import { incassiScaduti, scadutoPerEtaDaIncassi } from "@/lib/finance/incassiScaduti";
 import { ComeStiamoAndandoVista } from "@/pages/azienda/ComeStiamoAndando";
+import { indicatoriEconomiciVisibili } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCruscottoAuthorization } from "@/hooks/useCruscottoAuthorization";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -90,6 +91,7 @@ function eur(value: number) {
 export default function CruscottoAziendale() {
   const tr = useT();
   const perms = usePermissions();
+  const indicatoriVisibili = indicatoriEconomiciVisibili(perms);
   const permessiCruscotto = useCruscottoAuthorization();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
@@ -440,7 +442,7 @@ export default function CruscottoAziendale() {
       {!isDataEmpty && (
         <div className="space-y-3">
           <SectionErrorBoundary sectionName={tr("I numeri che comandano")}>
-            <IndicatoriGuida />
+            {indicatoriVisibili && <IndicatoriGuida />}
           </SectionErrorBoundary>
           {companyTargets?.monthly_revenue_target && !isMobile && (
             <SectionErrorBoundary sectionName={tr("Target Mensile")}>
@@ -483,7 +485,7 @@ export default function CruscottoAziendale() {
               {showOperazioni && (
                 <>
                   <SectionErrorBoundary sectionName={tr("Marginalità Cantieri")}>
-                    <MarginalitaWidget />
+                    {indicatoriVisibili && <MarginalitaWidget />}
                   </SectionErrorBoundary>
                   {/* Appalti e operazioni immobiliari: solo per chi ha acceso le commesse generali */}
                   <SectionErrorBoundary sectionName={tr("Commesse generali")}>
@@ -494,7 +496,7 @@ export default function CruscottoAziendale() {
               {showFinanza && (
                 <>
                   <SectionErrorBoundary sectionName={tr("Punto di Pareggio")}>
-                    <PuntoDiPareggio />
+                    {indicatoriVisibili && <PuntoDiPareggio />}
                   </SectionErrorBoundary>
                   {/* Il conto per sede, solo per chi ne ha più d'una. La torta
                       accanto ripeteva in percentuale la colonna «Inc. Ricavi». */}

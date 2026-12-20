@@ -1,3 +1,4 @@
+import { useRigaProgressiva } from "@/hooks/useCompletamentoProgressivo";
 /**
  * Tabella a capitoli per il computo Termoidraulico — stessa impostazione del Computo
  * metrico (`ComputoCapitoli.tsx`: indice capitoli a sinistra, ricerca, filtri,
@@ -72,14 +73,14 @@ const parseNumero = (raw: string): number | null => {
  * invece di "12,5". Qui il testo digitato resta quello dell'utente finché il valore esterno
  * non cambia per un motivo diverso dalla digitazione (annulla, «Usa come quantità», ecc.).
  */
-function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
+function CampoDecimale({ inputRef, valore, onValore, className, ...props }: { inputRef?: React.Ref<HTMLInputElement>; valore: number | null; onValore: (v: number | null) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
   const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
   const [valorePrecedente, setValorePrecedente] = useState(valore);
   if (valore !== valorePrecedente) {
     setValorePrecedente(valore);
     if (parseNumero(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
   }
-  return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(parseNumero(e.target.value)); }} />;
+  return <Input {...props} ref={inputRef} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(parseNumero(e.target.value)); }} />;
 }
 
 interface Props {
@@ -171,6 +172,10 @@ export default function ComputoCapitoliTermoidraulico({ value, onChange, emptyCa
   })).filter((c) => !selezionato || c.nome === selezionato).filter((c) => (!filtro && stato === "tutte") || c.righeVisibili.length);
 
   const scegliCapitolo = (n: string | null) => { setAperta(null); setCapitoloScelto(n); setRicerca(""); setStato("tutte"); if (n) setChiusi((prev) => { const next = new Set(prev); next.delete(n); return next; }); };
+  const campoRichiesto = useRigaProgressiva(value, (voce, dettagli) => {
+    scegliCapitolo(voce.capitolo_nome?.trim() || DEFAULT_CAPITOLO);
+    if (dettagli) setAperta(voce.id);
+  });
 
   const updateVoce = (id: string, patch: Partial<IdrComputoVoce>) => {
     onChange(value.map((v) => {
@@ -301,7 +306,7 @@ export default function ComputoCapitoliTermoidraulico({ value, onChange, emptyCa
                       <tr className="bg-slate-50/90 max-lg:block">
                         <th colSpan={6} scope="rowgroup" className="px-2 py-1 font-normal max-lg:block">
                           <div className="flex min-h-7 items-center gap-1.5">
-                            <button type="button" className="flex h-7 w-6 shrink-0 items-center justify-center rounded hover:bg-slate-200" aria-expanded={apertoCapitolo} onClick={() => { if (contieneAperta) setAperta(null); setChiusi((prev) => { const next = new Set(prev); if (apertoCapitolo) next.add(c.nome); else next.delete(c.nome); return next; }); }}>
+                            <button type="button" className="flex h-7 w-6 shrink-0 items-center justify-center rounded hover:bg-slate-200" aria-label={apertoCapitolo ? t("Comprimi capitolo") : t("Espandi capitolo")} aria-expanded={apertoCapitolo} onClick={() => { if (contieneAperta) setAperta(null); setChiusi((prev) => { const next = new Set(prev); if (apertoCapitolo) next.add(c.nome); else next.delete(c.nome); return next; }); }}>
                               {apertoCapitolo ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                             </button>
                             <span className="text-[10px] tabular-nums text-slate-400">{String(c.numero).padStart(2, "0")}</span>
@@ -416,8 +421,8 @@ export default function ComputoCapitoliTermoidraulico({ value, onChange, emptyCa
                                       <SelectContent>{UM_OPTIONS.map((u) => <SelectItem key={u} value={u} className="text-xs">{u === "corpo" || u === "a corpo" ? t(u) : u}</SelectItem>)}</SelectContent>
                                     </Select>
                                   </td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale className={`${CAMPO_VOCE} text-right`} placeholder="—" valore={voce.quantita} onValore={(v) => updateVoce(voce.id, { quantita: v })} /></td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale data-prezzo-voce className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} valore={voce.prezzo_unitario ?? null} onValore={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale inputRef={campoRichiesto(voce, "quantita")} aria-label={t("Quantità {descrizione}", { descrizione: voce.descrizione })} className={`${CAMPO_VOCE} text-right`} placeholder="—" valore={voce.quantita} onValore={(v) => updateVoce(voce.id, { quantita: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale inputRef={campoRichiesto(voce, "vendita")} aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione })} data-prezzo-voce className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} valore={voce.prezzo_unitario ?? null} onValore={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
                                   <td className="text-right align-middle tabular-nums lg:px-2 lg:py-1">
                                     <div className="flex flex-col items-end gap-0.5">
                                       {conCosti && showMargine && margine.hasCosto && (

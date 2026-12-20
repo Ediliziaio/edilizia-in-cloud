@@ -54,6 +54,11 @@ export function azioneNegata(p:Source,actionId:string,cascata=true){
 export function conConsultazioniNegate<T extends Permissions>(p:T):T{
  if(p.isAdmin||p.isLoading||(!p.actionPolicy&&!p.actionPolicyInvalid))return p;
  const spenti:(keyof Permissions)[]=(Object.keys(CONSULTAZIONI)as(keyof typeof CONSULTAZIONI)[]).filter(k=>p[k]===true&&consultazioneNegata(p,`${CONSULTAZIONI[k]}.1`));
+ // I flag generici alimentano anche viste di dettaglio. Le viste aggregate
+ // possono usare il diritto separato senza riaprire righe e tariffe.
+ if(p.canViewCosts && p.actionPolicy?.actions['can_view_costs.2']?.decision==='deny')spenti.push('canViewCosts');
+ if(p.canViewMargins && (p.actionPolicy?.actions['can_view_margins.2']?.decision==='deny' ||
+    p.actionPolicy?.actions['can_view_margins.3']?.decision==='deny'))spenti.push('canViewMargins');
  // Operai .3 «Gestire dati operativi» (o la rubrica negata) spegne la modifica.
  if(p.canEditOperai===true&&consultazioneNegata(p,'can_view_operai.3'))spenti.push('canEditOperai');
  // Vendite: la modifica si spegne con la .1 negata o con tutte le azioni di modifica negate.
@@ -61,6 +66,12 @@ export function conConsultazioniNegate<T extends Permissions>(p:T):T{
   if(p[k]===true&&azioni.every(n=>consultazioneNegata(p,`${d}.${n}`)))spenti.push(k);
  if(!spenti.length)return p;
  return{...p,...Object.fromEntries(spenti.map(k=>[k,false]))};
+}
+// L'accesso operativo e gli acquisti restano indipendenti dai costi del personale.
+export function costiPersonale<T extends Permissions>(p:T):T {
+ if (!p.canViewCosts || p.isAdmin || p.isLoading) return p;
+ return consultazioneNegata(p,'can_view_costs.3') || consultazioneNegata(p,'can_view_costs.2')
+   ? {...p,canViewCosts:false} : p;
 }
 /** Schede dei dipendenti: tariffe individuali (.2) e dati retributivi (.3).
  * Vero se chi guarda le vede passando dalla scheda dipendente (canViewEmployees). */
@@ -72,4 +83,40 @@ export function dipendentiCosti(p:Source&Pick<Permissions,'canViewEmployees'>,qu
 /** Operai .2 «Consultare impiego nei cantieri»: dove lavora ogni operaio. */
 export function operaiImpiegoVisibile(p:Source&Pick<Permissions,'canViewOperai'>){
  return !!p.canViewOperai&&!consultazioneNegata(p,'can_view_operai.2');
+}
+
+/** La vista Impresa mostra insieme costi, manodopera e margini.
+ * Conserva l'accesso storico con uno dei due permessi, salvo diniego esplicito. */
+export function vistaImpresaConsentita(p:Source & Pick<Permissions,"canViewCosts"|"canViewMargins">){
+ if (p.isLoading || p.actionPolicyInvalid) return false;
+ if (p.isAdmin) return true;
+ if (!p.canViewMargins && !p.canViewCosts) return false;
+ if (!p.actionPolicy) return true;
+ return !consultazioneNegata(p,"can_view_costs.2") && !consultazioneNegata(p,"can_view_costs.3") &&
+   !consultazioneNegata(p,"can_view_margins.2") && !consultazioneNegata(p,"can_view_margins.3");
+}
+
+/** La proiezione degli stipendi usa sia le tariffe sia le retribuzioni individuali. */
+export function proiezioneStipendi(p:Source & Pick<Permissions,"canViewCosts">) {
+ if (p.isLoading || p.actionPolicyInvalid) return false;
+ if (p.isAdmin) return true;
+ return !!p.canViewCosts && !consultazioneNegata(p,"can_view_costs.2") && !consultazioneNegata(p,"can_view_costs.3") &&
+   !consultazioneNegata(p,"can_view_employees.2") && !consultazioneNegata(p,"can_view_employees.3");
+}
+
+/** Non montare indicatori misti che tratterebbero le retribuzioni oscurate come zero.
+ * La sezione chiamante mantiene il proprio accesso nativo al cruscotto. */
+export function indicatoriEconomiciVisibili(p: Source) {
+  if (p.isLoading || p.actionPolicyInvalid) return false;
+  if (p.isAdmin || !p.actionPolicy) return true;
+  return !consultazioneNegata(p, "can_view_costs.2") && !consultazioneNegata(p, "can_view_costs.3") &&
+    !consultazioneNegata(p, "can_view_employees.2") && !consultazioneNegata(p, "can_view_employees.3") &&
+    !consultazioneNegata(p, "can_view_margins.2") && !consultazioneNegata(p, "can_view_margins.3");
+}
+
+/** Nel registro, importo e ore della stessa persona rivelano la tariffa. */
+export function costiOreIndividuali<T extends Permissions>(p:T):T {
+  const personale = costiPersonale(p);
+  return personale.canViewCosts && (p.isLoading || p.actionPolicyInvalid || consultazioneNegata(p, "can_view_employees.2"))
+    ? { ...personale, canViewCosts: false } : personale;
 }

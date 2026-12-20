@@ -49,7 +49,7 @@ describe.each(editors)('completamento reale %s', (_name, Editor) => {
    fireEvent.change(within(panel).getByRole('combobox', { name: 'Campo' }), { target: { value: field } });
    fireEvent.click(within(panel).getByRole('button', { name: 'Completa il dato' }));
    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Da completare' })).toBeNull());
-   await waitFor(() => expect(screen.getByRole(role, { name: label })).toHaveFocus());
+   await waitFor(() => expect(screen.getByRole(role === "spinbutton" && _name !== "ristrutturazione" ? "textbox" : role, { name: label })).toHaveFocus());
    expect(screen.getByRole('button', { name: 'Comprimi capitolo' })).toBeInTheDocument();
   }
   fireEvent.click(screen.getByRole('button', { name: 'Comprimi capitolo' }));
@@ -65,7 +65,7 @@ describe.each(editors)('completamento reale %s', (_name, Editor) => {
   const panel = await screen.findByRole('dialog', { name: 'Da completare' });
   expect(within(panel).queryByRole('option', { name: 'Costo aziendale' })).toBeNull();
   fireEvent.click(within(panel).getByRole('button', { name: 'Chiudi' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Dettagli' }));
+  fireEvent.click(screen.getByRole('button', { name: _name === 'ristrutturazione' ? 'Dettagli' : 'Apri dettagli' }));
   expect(screen.queryByRole('combobox', { name: 'Costo aziendale · Stato' })).toBeNull();
  });
 });

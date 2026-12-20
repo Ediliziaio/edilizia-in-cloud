@@ -1,6 +1,7 @@
 import type { StaffPermissions } from '@/components/users/PermissionsDialog';
 import { DEFAULT_PERMISSIONS } from '@/components/users/permissionsDefaults';
 export const OFFICE_PROFILES: Record<string,{label:string;permissions:Partial<StaffPermissions>}> = {
+ magazziniere:{label:"Magazziniere",permissions:{can_view_warehouse:true,only_my_warehouse:true}},
  tecnico:{label:'Ufficio tecnico',permissions:{can_view_orders:true,can_edit_orders:true,can_view_giornale_lavori:true,can_view_calendar:true,can_view_order_payment_status:true}},
  ordini:{label:'Ufficio ordini e acquisti',permissions:{can_view_orders:true,can_edit_orders:true,can_view_costs:true,can_manage_purchasing:true,can_view_warehouse:true,can_manage_suppliers:true}},
  amministrazione:{label:'Ufficio amministrazione',permissions:{can_view_orders:true,can_view_order_amounts:true,can_view_costs:true,can_view_billing:true,can_view_scadenzario:true,can_view_prima_nota:true}},

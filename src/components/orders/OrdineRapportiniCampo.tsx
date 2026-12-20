@@ -29,6 +29,7 @@ import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -123,10 +124,10 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   const qc = useQueryClient();
   const t = useT();
   const { schema: moduloCantiere } = useModuloRapportino(orderId);
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, viewAsUserId, viewAsRole } = useAuth();
   const reportAuthorization = useWorkReportAuthorization();
   const companyId = effectiveCompany?.id;
-  const { canEditOrders, canViewCosts, canViewOrderAmounts } = usePermissions();
+  const { canEditOrders, canViewCosts, canViewOrderAmounts, actionPermissionsRevision } = costiOreIndividuali(usePermissions());
   const [creandoRendiconto, setCreandoRendiconto] = useState<string | null>(null);
   // Il rapportino è il diario interno: il foglio per il committente è un documento suo, che nasce in bozza.
   const creaRendiconto = async (rapportinoId: string) => {
@@ -217,7 +218,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
         .map((v) => v.rapportino_id));
     },
   });
-  const conViaggi = useMemo(() => (Array.isArray(viaggiLetti) ? new Set(viaggiLetti) : NESSUN_VIAGGIO), [viaggiLetti]);
+  const conViaggi = useMemo(() => (canViewCosts && Array.isArray(viaggiLetti) ? new Set(viaggiLetti) : NESSUN_VIAGGIO), [canViewCosts, viaggiLetti]);
   const filtrati = useMemo(() => (conFiltri ? filtraRapportini<(typeof rapportini)[number]>(rapportini, filtri, statoDi, conViaggi, tipoDelCampo) : rapportini), [conFiltri, rapportini, filtri, conViaggi, tipoDelCampo]);
   const conFiltriAttivi = filtriAttivi(filtri, tipoDelCampo);
   const conteggi = useMemo(() => {
@@ -342,7 +343,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
         {!azioniInRiga && (
           <div className="flex flex-wrap items-center gap-2">
             {!soloDaApprovare && canEditOrders && <NuoviRapportiniUfficio orderId={orderId} />}
-            {!isLoading && !isError && <RapportiPeriodoDialog nascondiSeVuoto compatto classeBottone="h-9" companyId={companyId} orderId={orderId} mese="Rapportini della commessa" righe={rapportini.filter((r) => !r.annullato_at)} conDatiEconomici={canViewCosts} />}
+            {!isLoading && !isError && <RapportiPeriodoDialog key={JSON.stringify([user?.id, viewAsUserId, viewAsRole, actionPermissionsRevision])} nascondiSeVuoto compatto classeBottone="h-9" companyId={companyId} orderId={orderId} mese="Rapportini della commessa" righe={rapportini.filter((r) => !r.annullato_at)} conDatiEconomici={canViewCosts} />}
             {!soloDaApprovare && !isLoading && !isError && <EsportaRapportiniExcel orderId={orderId} rapportini={filtrati} comeElenco={colonneComeElenco} />}
             {/* Quale modulo vale su questo cantiere: c'è solo se l'azienda ne ha più d'uno (08/12/2026). */}
             {!soloDaApprovare && <ModuloRapportinoCommessa orderId={orderId} companyId={companyId} puoModificare={canEditOrders} />}

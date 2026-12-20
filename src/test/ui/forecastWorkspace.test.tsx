@@ -11,7 +11,8 @@ import {
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-vi.mock("@/hooks/useForecastReportsAuthorization", () => ({ useForecastReportsAuthorization: () => ({ forecast: true, scenarios: true, reports: true, reportDetail: true, reportExport: true }) }));
+const diritti = vi.hoisted(() => ({ esporta: true }));
+vi.mock("@/hooks/useForecastReportsAuthorization", () => ({ useForecastReportsAuthorization: () => ({ forecast: true, scenarios: true, reports: true, reportDetail: true, reportExport: true, exportMovements: diritti.esporta }) }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: vi.fn() }));
 vi.mock("recharts", () => {
   const Nothing = (): null => null;
@@ -75,6 +76,7 @@ const overdueSupplier = {
   estimated: false,
 };
 beforeEach(() => {
+  diritti.esporta = true;
   localStorage.clear();
   vi.clearAllMocks();
 });
@@ -398,6 +400,14 @@ describe("previsionale: schede e filtri comuni", () => {
     );
     click(screen.getByRole("button", { name: "Ripristina" }));
     expect(screen.queryByText("Data spostata")).toBeNull();
+  });
+  it("conserva i filtri ma non esporta movimenti o piano quando il CSV è negato", () => {
+    diritti.esporta = false;
+    mount(forecastFixture, "/?scheda=movimenti");
+    expect(screen.getByRole("combobox", { name: "Direzione movimenti" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Esporta piano" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Esporta vista" })).toBeNull();
+    expect(exportToCSV).not.toHaveBeenCalled();
   });
   it("exports all filtered rows without changing the whole plan export", () => {
     mount(forecastFixture, "/?scheda=movimenti");

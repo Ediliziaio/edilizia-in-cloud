@@ -63,6 +63,7 @@ function fixture(
   readOnly = false,
   onDirtyChange?: (dirty: boolean) => void,
   entry = "/",
+  role = "company_staff",
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -74,7 +75,7 @@ function fixture(
           companyId="company"
           userId="person"
           userName="Collega Test"
-          role="company_staff"
+          role={role}
           readOnly={readOnly}
           onDirtyChange={onDirtyChange}
         />
@@ -302,7 +303,7 @@ describe("official authorization workspace", () => {
     await screen.findByLabelText(
       "Leggere messaggi e allegati autorizzati · Autorizzazione",
     );
-    expect(screen.getByText("1 modifiche in bozza")).toBeInTheDocument();
+    expect(screen.getByText("1 modifica in bozza")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Commesse$/ }));
     expect(await ready()).toHaveValue("deny");
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
@@ -572,6 +573,43 @@ describe("official authorization workspace", () => {
       screen.getByRole("button", { name: "Attività e permessi" }),
     );
     expect(await ready()).toHaveValue("deny");
+  });
+  it("conserva la bozza se il database è occupato e riprova solo su richiesta", async () => {
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    vi.mocked(saveAuthorizationUser).mockRejectedValueOnce(
+      Object.assign(new Error("Lock timeout"), { code: "55P03" }),
+    );
+    const save = screen.getByRole("button", { name: "Salva permessi" });
+    fireEvent.click(save);
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(await ready()).toHaveValue("deny");
+    expect(fetchAuthorizationUser).toHaveBeenCalledTimes(1);
+    fireEvent.click(save);
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(save).toBeDisabled());
+  });
+  it("ricarica la versione concorrente senza perdere la bozza o ripetere il salvataggio", async () => {
+    fixture();
+    const field = await ready();
+    fireEvent.change(field, { target: { value: "deny" } });
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+      ...source(), revision: 1,
+      permissions: {
+        ...source().permissions,
+        action_permissions: { version: 1, actions: { [remove]: { decision: "deny", scope: "company" } } },
+      },
+    });
+    vi.mocked(saveAuthorizationUser).mockRejectedValueOnce(
+      Object.assign(new Error("Revisione superata"), { code: "PT409" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    expect(await screen.findByRole("button", { name: "Confronta" })).toBeVisible();
+    expect(await ready()).toHaveValue("deny");
+    expect(screen.getByRole("button", { name: "Salva permessi" })).toBeDisabled();
+    expect(saveAuthorizationUser).toHaveBeenCalledTimes(1);
+    expect(fetchAuthorizationUser).toHaveBeenCalledTimes(2);
   });
   it("does not silently rebase a dirty common draft over a concurrent coarse update", async () => {
     const initial = adminSource();
@@ -934,4 +972,73 @@ describe("official authorization workspace", () => {
       screen.queryByText("Caricamento delle autorizzazioni…"),
     ).not.toBeInTheDocument();
   });
+});
+
+describe("Anteprima nella scheda utente", () => {
+  function setupPreview(mode: "administrator" | "delegate" = "administrator") {
+    const ids = ["can_view_costs.1", "can_view_costs.2", "can_view_costs.3"];
+    vi.mocked(fetchAuthorizationBindings).mockResolvedValue(
+      Object.fromEntries(ids.map(id => [id, binding])),
+    );
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+      ...source(),
+      management: {
+        mode, editableActions: ids, allowedScopes: {},
+        canRestoreInheritance: true, canManageAreas: false,
+      },
+    });
+    fixture(false, undefined, "/?gruppo=analisi");
+  }
+  it("confronta il costo prima e dopo senza salvare né caricare dati reali", async () => {
+    setupPreview();
+    const select = await screen.findByLabelText("Consultare costo del personale aggregato · Autorizzazione");
+    fireEvent.change(select, { target: { value: "deny" } });
+    fireEvent.click(screen.getByRole("button", { name: "Anteprima utente" }));
+    expect(screen.queryByText("90 €")).toBeNull();
+    expect(screen.getByText("Negata")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Prima"));
+    expect(screen.getByText("90 €")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Dopo"));
+    expect(screen.queryByText("90 €")).toBeNull();
+    fireEvent.click(screen.getByText("Apri gruppo nell’editor"));
+    expect(select).toHaveValue("deny");
+    expect(fetchAuthorizationUser).toHaveBeenCalledTimes(1);
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("non espone l’anteprima a un delegato", async () => {
+    setupPreview("delegate");
+    await screen.findByLabelText("Consultare costo del personale aggregato · Autorizzazione");
+    expect(screen.queryByText("Anteprima utente")).toBeNull();
+  });
+});
+
+it("ripristina la bozza prima di un passaggio senza salvare", async () => {
+  fixture();
+  fireEvent.change(await ready(), {target: {value: "deny"}});
+  fireEvent.click(screen.getByText("Rivedi modifiche"));
+  fireEvent.click(screen.getByText(/Cronologia della bozza/));
+  fireEvent.click(screen.getByText("Torna a prima del passaggio 1"));
+  expect(screen.getByText("0 modifiche in bozza")).toBeInTheDocument();
+  expect(saveAuthorizationUser).not.toHaveBeenCalled();
+});
+
+it.each(["operaio", "capo"])("modello %s limitato ai cantieri assegnati", async model => {
+  const ids = [1,2,3,4,5,6].map(n => "trasversale.5." + n);
+  vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+    ...source(),
+    management: {
+      mode: "administrator", editableActions: ids,
+      allowedScopes: Object.fromEntries(ids.map(id => [id, ["assigned"]])),
+      canRestoreInheritance: true, canManageAreas: false,
+    },
+  });
+  vi.mocked(fetchAuthorizationBindings).mockResolvedValue(
+    Object.fromEntries(ids.map(id => [id, {...binding, scopes: ["assigned"]}])),
+  );
+  fixture(false, undefined, "/", "employee");
+  fireEvent.click(await screen.findByText("Dati, limiti e modelli"));
+  fireEvent.change(screen.getByLabelText("Modello per cantieri assegnati"), {target: {value: model}});
+  fireEvent.click(screen.getByText("Applica alla bozza"));
+  expect(screen.getByText(model === "capo" ? "6 modifiche in bozza" : "4 modifiche in bozza")).toBeInTheDocument();
+  expect(saveAuthorizationUser).not.toHaveBeenCalled();
 });

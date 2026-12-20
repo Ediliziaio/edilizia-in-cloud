@@ -142,9 +142,8 @@ export default function QuoteMargini() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { data: perms, isLoading: permsLoading } = useUserPermissions();
+  const { vistaImpresa: canView, isLoading: permsLoading } = useUserPermissions();
   // Come il link che porta qui (QuoteBuilder): margini oppure costi.
-  const canView = perms.can_view_margins || perms.can_view_costs;
 
   const { data: quote } = useQuery({
     queryKey: ["quote-header", id],

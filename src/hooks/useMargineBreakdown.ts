@@ -225,8 +225,7 @@ export function computeBreakdown(
  * Hook principale. Gated da `can_view_margins`.
  */
 export function useMargineBreakdown(quoteId: string | null | undefined) {
-  const { data: perms } = useUserPermissions();
-  const canView = perms.can_view_margins || perms.can_view_costs;
+  const { vistaImpresa: canView } = useUserPermissions();
 
   return useQuery<MargineBreakdown | null>({
     queryKey: ["margine-breakdown", quoteId, canView],

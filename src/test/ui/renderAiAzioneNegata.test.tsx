@@ -9,6 +9,16 @@ import { RenderAiAzione } from "@/components/render/RenderAiAzione";
 
 describe("RenderAiAzione", () => {
   beforeEach(() => { stato.azioni = { read: true, genera: true, gestisci: true, hasOverride: false, loading: false }; });
+  it("attende il controllo prima di montare una pagina senza accesso verificato", () => {
+    stato.azioni = { ...stato.azioni, genera: false, loading: true };
+    const pagina = <RenderAiAzione azione="genera"><p>progetto</p></RenderAiAzione>;
+    const { rerender } = render(pagina);
+    expect(screen.queryByText("progetto")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+    stato.azioni = { ...stato.azioni, genera: true, loading: false };
+    rerender(<RenderAiAzione azione="genera"><p>progetto</p></RenderAiAzione>);
+    expect(screen.getByText("progetto")).toBeTruthy();
+  });
   it("senza «nega» mostra la pagina", () => {
     render(<RenderAiAzione azione="genera"><p>pagina</p></RenderAiAzione>);
     expect(screen.getByText("pagina")).toBeTruthy();

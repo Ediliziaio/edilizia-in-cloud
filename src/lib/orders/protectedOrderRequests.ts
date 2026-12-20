@@ -7,7 +7,7 @@ const relations = ["orders", "order_installments", "order_employees", "campo_rap
 // senza accettarlo la riscrittura saltava e la lettura finiva sulla tabella grezza, che la
 // regola restrittiva nega a chi non ha importi, costi e margini (25/11/2026: i cantieri
 // sparivano dall’area operaio).
-const embed = new RegExp(`((?:^|[,(])\\s*)(?:(\\w+):)?(${relations.join("|")})((?:![\\w]+)*)\\(`, "g");
+const embed = new RegExp(`((?:^|[,(])\\s*)(?:(\\w+):)?(${relations.join("|")})((?:![\\w]+)*)\\s*\\(`, "g");
 export function protectedOrderSelect(select: string) {
   return select.replace(embed, (_match, before: string, alias: string | undefined, relation: string, hints: string) =>
     `${before}${alias ?? relation}:${relation}_visibili${hints}(`);

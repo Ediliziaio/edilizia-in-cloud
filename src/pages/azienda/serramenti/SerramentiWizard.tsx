@@ -91,6 +91,7 @@ import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esige
 import { ESIGENZE_DI_SERIE_SERRAMENTI } from "@/lib/preventivatore/esigenzeDiSerie";
 import { useCostoPosizioneListino } from "@/lib/serramenti/useCostoPosizioneListino";
 import { formattaEuro, righeSenzaPrezzo, type VistaAnteprima } from "@/lib/preventivatore/anteprima";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 
 /** Telefono: i nomi dei passi nello stepper, corti perché stiano tutti in una riga. */
@@ -612,7 +613,7 @@ export default function SerramentiWizard() {
   // AnteprimaPdfLive). L'impresa la vede solo chi può vedere i margini: la stessa
   // regola dello step Economia.
   const permissions = usePermissions();
-  const puoVedereImpresa = permissions.canViewMargins || permissions.canViewCosts;
+  const puoVedereImpresa = vistaImpresaConsentita(permissions);
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
   const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
   const [anteprimaMobileAperta, setAnteprimaMobileAperta] = useState(false);

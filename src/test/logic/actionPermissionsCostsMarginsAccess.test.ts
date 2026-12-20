@@ -28,3 +28,37 @@ describe("costi e margini: tutte le attività o niente", () => {
     expect(costsMarginsAuthorization({ ...base, actionPolicyInvalid: true }, decideWith([])).costs).toBe(false);
   });
 });
+
+import { costiOreIndividuali, indicatoriEconomiciVisibili, conConsultazioniNegate, costiPersonale } from "@/lib/authorization/consultazioniAccess";
+import type { Permissions } from "@/hooks/usePermissions";
+
+it.each([...Object.values(COSTS_ACTIONS), ...Object.values(MARGINS_ACTIONS)])("proiezione delle schermate con %s negato", id => {
+  const original = {...base,isAdmin:false,canManagePurchasing:true,
+    actionPolicy:{version:1,actions:{[id]:{decision:"deny",scope:"company"}}}} as Permissions;
+  const projected = conConsultazioniNegate(original);
+  const margin = id.startsWith("can_view_margins");
+  expect(projected.canViewCosts).toBe(margin || id===COSTS_ACTIONS.personnel);
+  expect(projected.canViewMargins).toBe(!margin);
+  expect(projected.canManagePurchasing).toBe(true);
+  expect(costiPersonale(projected).canViewCosts).toBe(margin);
+  expect(original.canViewCosts && original.canViewMargins).toBe(true);
+  const admin={...original,isAdmin:true};
+  expect(costiPersonale(conConsultazioniNegate(admin))).toBe(admin);
+});
+
+it.each(["can_view_employees.1", "can_view_employees.2", "can_view_employees.3",
+  ...Object.values(COSTS_ACTIONS), ...Object.values(MARGINS_ACTIONS)])("cruscotto con %s negato", id => {
+  const p = { ...base, isAdmin: false,
+    actionPolicy: { version: 1, actions: { [id]: { decision: "deny", scope: "company" } } } } as Permissions;
+  expect(indicatoriEconomiciVisibili(p)).toBe(false);
+  expect(indicatoriEconomiciVisibili({ ...p, actionPolicy: undefined })).toBe(true);
+  expect(indicatoriEconomiciVisibili({ ...p, isAdmin: true })).toBe(true);
+  expect(indicatoriEconomiciVisibili({ ...p, isLoading: true })).toBe(false);
+});
+
+it.each(["can_view_employees.1", "can_view_employees.2", ...Object.values(COSTS_ACTIONS)])("registro ore senza importi con %s negato", id => {
+  const p = { ...base, isAdmin: false, canViewOrders: true,
+    actionPolicy: { version: 1, actions: { [id]: { decision: "deny", scope: "company" } } } } as Permissions;
+  expect(costiOreIndividuali(p)).toMatchObject({ canViewCosts: false, canViewOrders: true });
+  expect(costiOreIndividuali({ ...p, actionPolicy: undefined }).canViewCosts).toBe(true);
+});

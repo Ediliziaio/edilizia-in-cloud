@@ -81,5 +81,6 @@ it("somma quote duplicate della stessa persona senza moltiplicare snapshot e CSV
     ufficio_employee_id:null,costo_registrato_at:"2026-10-10",note:null,
     presenze:[{employee_id:"mario",ore:3},{employee_id:"mario",ore:5}],
     presenze_registrate:[{employee_id:"mario",ore:3,costo:75},{employee_id:"mario",ore:5,costo:125}] };
+  expect(dailyHoursRegister([report], [], false).lines).toEqual([expect.objectContaining({employeeId:"mario",hours:8,cost:null})]);
   expect(dailyHoursRegister([report]).lines).toEqual([expect.objectContaining({employeeId:"mario",hours:8,cost:200})]);
 });

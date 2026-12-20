@@ -88,6 +88,9 @@ vi.mock("@/integrations/supabase/client", () => {
     ]) {
       b[m] = () => b;
     }
+    // I preventivi classici senza source non soddisfano la query delle firme dei computi.
+    b.like = (column:string, pattern:string) => column === "source" && pattern === "modulo:computo:%"
+      ? costruttore(() => ({data:[],error:null,count:0})) : b;
     b.maybeSingle = b.single = () => { singola = true; return b; };
     b.then = (ok: (v: Risposta) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(risposta())
       .then((r) => singola && Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r).then(ok, ko);

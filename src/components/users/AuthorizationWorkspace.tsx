@@ -72,6 +72,7 @@ import type {
   AuthorizationDecision,
   AuthorizationScope,
 } from "../../../shared/authorization/types";
+import { AuthorizationPreview } from "./AuthorizationPreview";
 import { AuthorizationOrganizationPanel } from "./AuthorizationOrganizationPanel";
 import { AuthorizationBaselinePanel } from "./AuthorizationBaselinePanel";
 import {
@@ -157,6 +158,8 @@ export function AuthorizationWorkspace({
   const t = useT();
   const { toast } = useToast();
   const cache = useQueryClient();
+  const [fieldModel, setFieldModel] = useState("");
+  const [previewFor, setPreviewFor] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>("activities");
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedGroup = searchParams.get("gruppo");
@@ -279,6 +282,10 @@ export function AuthorizationWorkspace({
     (management?.editableActions == null ||
       management.editableActions.includes(id));
   const canEditBaseline = canEdit && management?.mode === "administrator";
+  const previewKey = companyId + "/" + userId;
+  const canPreview = management?.mode === "administrator" && !targetIsAdministrator &&
+    draft?.source.companyId === companyId && draft.source.userId === userId &&
+    !concurrent && !areasIncomplete;
   const availablePanels = PANELS.filter(
     ([id]) => id !== "commercial" || commercial,
   )
@@ -415,14 +422,16 @@ export function AuthorizationWorkspace({
         throw new Error(
           t("Il ripristino dei permessi ereditati richiede un amministratore."),
         );
-      let next = draft.policy;
+      // Valida l'intera selezione prima di modificare la bozza. Copia la policy
+      // una volta per ambito, anche quando si seleziona un intero modulo.
+      const perScope = new Map<AuthorizationScope | undefined, string[]>();
       for (const id of ids) {
         if (!canEditAction(id))
           throw new Error(
             t("La selezione contiene un’attività fuori dalla delega."),
           );
         const scopes = positiveScopes(id);
-        const previousScope = next.actions[id]?.scope;
+        const previousScope = draft.policy.actions[id]?.scope;
         const selectedScope =
           decision === "allow"
             ? (scope ??
@@ -437,7 +446,13 @@ export function AuthorizationWorkspace({
           throw new Error(
             t("Non puoi concedere questa attività in questo ambito."),
           );
-        next = editActions(next, [id], decision, bindings.data, selectedScope);
+        const groupIds = perScope.get(selectedScope);
+        if (groupIds) groupIds.push(id);
+        else perScope.set(selectedScope, [id]);
+      }
+      let next = draft.policy;
+      for (const [selectedScope, groupIds] of perScope) {
+        next = editActions(next, groupIds, decision, bindings.data, selectedScope);
       }
       setDraft({
         ...draft,
@@ -555,6 +570,10 @@ export function AuthorizationWorkspace({
       void cache.invalidateQueries({
         queryKey: ["staff-permissions", userId, companyId],
       });
+      void cache.invalidateQueries({
+        queryKey: ["staff-permissions", "view-as", userId, companyId],
+        exact: true,
+      });
       void cache.invalidateQueries({ queryKey: ["authorization-snapshot"] });
       toast({
         title: t(
@@ -568,15 +587,20 @@ export function AuthorizationWorkspace({
         cache.invalidateQueries({ queryKey: queryKeys.users.companyUsers }),
       ]);
     },
-    onError: (error) =>
+    onError: async (error) => {
+      // Una revisione superata richiede il confronto, mai un nuovo salvataggio automatico.
+      const code = error && typeof error === "object" && "code" in error ? error.code : null;
+      if (code === "PT409") {
+        await cache.invalidateQueries({ queryKey, exact: true });
+      }
       toast({
         title: t("Permessi non salvati"),
-        description: messaggioErrorePersone(
-          error,
-          t("Ricarica e confronta le modifiche."),
-        ),
+        description: code === "55P03"
+          ? t("Un altro salvataggio è in corso. La tua bozza è conservata. Riprova tra poco.")
+          : messaggioErrorePersone(error, t("Ricarica e confronta le modifiche.")),
         variant: "destructive",
-      }),
+      });
+    },
   });
   useEffect(() => {
     onDirtyChange?.(dirty || organizationDirty || save.isPending);
@@ -612,6 +636,14 @@ export function AuthorizationWorkspace({
         </AlertDescription>
       </Alert>
     );
+  const fieldIds = fieldModel === "capo" ? [1,2,3,4,5,6] : [1,2,3,6];
+  const modelActions = fieldIds.map(n => "trasversale.5." + n);
+  const modelAvailable = modelActions.every(id => canEditAction(id) &&
+    bindings.data?.[id]?.ready && positiveScopes(id).includes("assigned") &&
+    draft.policy.actions[id]?.decision !== "deny");
+  const sensitive = (id: string) => /^(can_view_(costs|margins|employees|order_amounts|bank_balances|billing)|can_export_|can_manage_purchasing)/.test(id) ||
+    /esporta|stipend|retribuzion|tariffa|eliminare/i.test(AUTHORIZATION_ACTION_BY_ID.get(id)?.label ?? "");
+  const previewOpen = canPreview && previewFor === previewKey && !consultationIssues.length;
   return (
     <section
       className="space-y-4"
@@ -628,10 +660,36 @@ export function AuthorizationWorkspace({
             )}
           </p>
         </div>
-        <Badge variant="outline">
-          {changeCount} {t("modifiche in bozza")}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            {changeCount} {t(changeCount === 1 ? "modifica in bozza" : "modifiche in bozza")}
+          </Badge>
+          {canPreview && (
+            <Button type="button" variant="outline" size="sm"
+              disabled={consultationIssues.length > 0}
+              aria-expanded={previewOpen}
+              aria-controls={previewOpen ? "authorization-preview" : undefined}
+              onClick={() => setPreviewFor(previewOpen ? null : previewKey)}>
+              <Eye className="mr-2 h-4 w-4" />
+              {t(previewOpen ? "Chiudi anteprima" : "Anteprima utente")}
+            </Button>
+          )}
+        </div>
       </div>
+      {previewOpen && bindings.data && management && (
+        <AuthorizationPreview key={previewKey + String(dirty)} name={userName} role={role}
+          source={draft.source.permissions} patch={draft.legacyPatch}
+          saved={baseline} draft={draft.policy} bindings={bindings.data}
+          editable={management.editableActions} group={group} dirty={dirty}
+          onEdit={(id) => {
+            setSearch("");
+            setFilter("all");
+            setGroup(id);
+            setPanel("activities");
+            setPreviewFor(null);
+          }}
+        />
+      )}
       {concurrent && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -792,6 +850,30 @@ export function AuthorizationWorkspace({
           </Button>
         ))}
       </nav>
+      {activePanel === "baseline" && role === "employee" && canEditBaseline && (
+        <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+          <label className="block font-medium">{t("Modello per cantieri assegnati")}
+            <select className="mt-2 block h-10 w-full rounded-lg border bg-background px-2"
+              value={fieldModel} onChange={e => setFieldModel(e.target.value)}>
+              <option value="">{t("Scegli un modello")}</option>
+              <option value="operaio">{t("Operaio")}</option>
+              <option value="capo">{t("Capocantiere")}</option>
+            </select>
+          </label>
+          {fieldModel && <>
+            <p>{t("Il modello abilita solo le attività elencate nei cantieri assegnati. Conserva gli altri accessi e non sostituisce i divieti espliciti.")}</p>
+            <ul className="list-inside list-disc">
+              {modelActions.map(id => <li key={id}>{t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label)}</li>)}
+            </ul>
+            {!modelAvailable && <p role="status">{t("Controlla i divieti e gli ambiti disponibili prima di applicare il modello.")}</p>}
+            <Button type="button" disabled={!modelAvailable || save.isPending} onClick={() => {
+              apply(modelActions, "allow", "assigned");
+              setFieldModel("");
+              setPanel("review");
+            }}>{t("Applica alla bozza")}</Button>
+          </>}
+        </div>
+      )}
       {activePanel === "baseline" && management?.mode === "administrator" && (
         <AuthorizationBaselinePanel
           companyId={companyId}
@@ -1059,7 +1141,7 @@ export function AuthorizationWorkspace({
                       return (
                         <div
                           key={action.id}
-                          className={`grid items-center gap-3 border-b p-4 last:border-b-0 md:grid-cols-[minmax(0,1fr)_190px_170px] ${changed ? "bg-amber-50/60" : ""}`}
+                          className={`grid items-center gap-3 border-b p-4 last:border-b-0 md:grid-cols-[minmax(0,1fr)_150px_170px] ${changed ? "bg-amber-50/60" : ""}`}
                         >
                           <label className="flex items-start gap-3">
                             <Checkbox
@@ -1133,7 +1215,7 @@ export function AuthorizationWorkspace({
                                       !positiveScopes(action.id).length)
                                   }
                                 >
-                                  {t(label)}
+                                  {t(value === "inherit" ? "Eredita" : label)}
                                 </option>
                               ),
                             )}
@@ -1222,6 +1304,29 @@ export function AuthorizationWorkspace({
                 )}
               </p>
             )}
+            {(changedIds.some(sensitive) || baselineChangedIds.some(sensitive)) && (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                {t("Stai modificando accessi sensibili. Controlla importi, dati personali, esportazioni e operazioni irreversibili prima di salvare.")}
+              </p>
+            )}
+            {draft.history.length > 0 && !concurrent && canEdit && (
+              <details className="rounded-lg border p-3 text-sm">
+                <summary className="cursor-pointer font-medium">{t("Cronologia della bozza")} · {draft.history.length}</summary>
+                <p className="my-2">{t("Ultimi 30 passaggi di questa sessione. Il ripristino prepara una bozza e non salva.")}</p>
+                {draft.history.map((entry, index) => {
+                  const next = draft.history[index + 1] ?? draft;
+                  const ids = Object.keys(diffActionPolicies(entry.policy, next.policy));
+                  return <div key={index} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
+                    <span>{index + 1} · {ids.length ? t(AUTHORIZATION_ACTION_BY_ID.get(ids[0])!.label) : t("Dati, limiti e aree")}
+                      {ids.length > 1 && " +" + (ids.length - 1)}</span>
+                    <Button type="button" variant="outline" size="sm" disabled={save.isPending}
+                      onClick={() => setDraft({ ...draft, ...entry, history: draft.history.slice(0, index) })}>
+                      {t("Torna a prima del passaggio")} {index + 1}
+                    </Button>
+                  </div>;
+                }).reverse()}
+              </details>
+            )}
             {!changedIds.length && (
               <p>{t("Nessuna modifica alle attività.")}</p>
             )}
@@ -1231,6 +1336,7 @@ export function AuthorizationWorkspace({
                 className="grid gap-2 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_1fr]"
               >
                 <strong className="text-sm">
+                  {sensitive(id) && <Badge variant="outline">{t("Sensibile")}</Badge>}{" "}
                   {t(
                     actionSection(AUTHORIZATION_ACTION_BY_ID.get(id)!.resource),
                   )}{" "}
@@ -1306,7 +1412,7 @@ export function AuthorizationWorkspace({
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur">
         <p className="text-sm">
           <strong>{changeCount}</strong>{" "}
-          {t("attività e impostazioni modificate")}
+          {t(changeCount === 1 ? "modifica" : "attività e impostazioni modificate")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button

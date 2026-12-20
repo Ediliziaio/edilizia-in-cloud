@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { Database } from "@/integrations/supabase/types";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { invalidaSquadreCollegate } from "@/lib/manodopera/cacheSquadre";
 import { normalizeHrCostSave, parseHrCostAmount, type HrCostSaveDraft } from "@/lib/personale/laborCostPlan";
@@ -511,7 +512,7 @@ export interface CostoPersona {
 
 export function useCostoPersona(profiloId: string | undefined) {
   const companyId = useEffectiveCompanyId();
-  const permissions = usePermissions();
+  const permissions = costiPersonale(usePermissions());
   const canRead = permissions.canViewPersone && permissions.canViewCosts && !permissions.isLoading;
   const query = useQuery({
     queryKey: ["personale", "costo", profiloId, companyId],
@@ -533,7 +534,7 @@ export function useCostoPersona(profiloId: string | undefined) {
 export function useSalvaCostoPersona(profiloId: string) {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
-  const permissions = usePermissions();
+  const permissions = costiPersonale(usePermissions());
   return useMutation({
     mutationFn: async (draft: HrCostSaveDraft) => {
       if (!companyId || permissions.isLoading || !permissions.canViewPersone || !permissions.canViewCosts

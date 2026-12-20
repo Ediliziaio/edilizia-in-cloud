@@ -22,6 +22,7 @@ import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiP
 import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
@@ -217,9 +218,10 @@ export default function RapportiniCommesse() {
 
 function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
-  const { user } = useAuth();
+  const { user, viewAsUserId, viewAsRole } = useAuth();
   const reportAuthorization = useWorkReportAuthorization();
-  const { canViewCosts, canEditOrders } = usePermissions();
+  const { canViewCosts, canEditOrders, actionPermissionsRevision } = costiOreIndividuali(usePermissions());
+  const accessoDocumenti = JSON.stringify([companyId, user?.id, viewAsUserId, viewAsRole, actionPermissionsRevision]);
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [statisticheAperte, setStatisticheAperte] = useState(false);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
@@ -386,11 +388,11 @@ function Pagina({ companyId }: { companyId?: string }) {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>}
-          {intervallo && !isError && !isLoading && !isMobile && <RapportiPeriodoDialog compatto key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
+          {intervallo && !isError && !isLoading && !isMobile && <RapportiPeriodoDialog compatto key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
         </>}
       />
 
-      {intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
+      {intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
       {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {t("Non riesco a leggere tutti i documenti: i numeri non sarebbero affidabili.")}

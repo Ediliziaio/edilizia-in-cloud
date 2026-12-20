@@ -1,3 +1,4 @@
+import { consultazioneNegata } from "./consultazioniAccess";
 import type { Permissions } from "@/hooks/usePermissions";
 import type { AuthorizationResult } from "../../../shared/authorization/types";
 
@@ -19,4 +20,11 @@ export function forecastReportsAuthorization(p: Facts, decide: Decide) {
     reportDetail: reports && ok(REPORTS_ACTIONS.detail, p.canViewFinancialReports),
     reportExport: reports && ok(REPORTS_ACTIONS.export, p.canViewFinancialReports),
   };
+}
+
+/** Il previsionale e la tesoreria hanno già il loro accesso nativo.
+ * Entrambi i CSV contengono anche i singoli movimenti e le controparti. */
+export function esportazioneMovimentiConsentita(p: Pick<Permissions, "isAdmin" | "isLoading" | "actionPolicy" | "actionPolicyInvalid">) {
+  return !p.isLoading && !p.actionPolicyInvalid &&
+    !consultazioneNegata(p, REPORTS_ACTIONS.detail) && !consultazioneNegata(p, REPORTS_ACTIONS.export);
 }

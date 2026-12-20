@@ -23,6 +23,7 @@ import UtenzeTab from "@/components/costi/UtenzeTab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+import {proiezioneStipendi} from "@/lib/authorization/consultazioniAccess";
 import {usePermissions} from "@/hooks/usePermissions";
 import {useAuth} from "@/contexts/AuthContext";
 const RipartoStruttura=lazy(()=>import("@/components/costi/RipartoStruttura"));
@@ -37,7 +38,8 @@ export default function CompanyCosts() {
   const t = useT();
   const p=usePermissions();
   const company=useAuth().effectiveCompany?.id;
-  const puoRipartire=company&&p.canViewCosts&&p.canViewMargins&&p.canViewEmployees&&p.canViewControlloGestione;
+  const puoVederePersonale=p.canViewEmployees && proiezioneStipendi(p);
+  const puoRipartire=company&&puoVederePersonale&&p.canViewMargins&&p.canViewControlloGestione;
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
@@ -54,7 +56,7 @@ export default function CompanyCosts() {
       ? (rawTab as CostsTab)
       : "panoramica";
   // Mobile: un indirizzo verso una scheda che qui non c'è apre la panoramica.
-  const activeTab: CostsTab = (schedaRichiesta==="struttura"&&!puoRipartire)||(schedaRichiesta==="personale"&&!p.canViewEmployees)||isMobile && !TABS_MOBILE.includes(schedaRichiesta) ? "panoramica" : schedaRichiesta;
+  const activeTab: CostsTab = (schedaRichiesta==="struttura"&&!puoRipartire)||(schedaRichiesta==="personale"&&!puoVederePersonale)||isMobile && !TABS_MOBILE.includes(schedaRichiesta) ? "panoramica" : schedaRichiesta;
 
   // Mese condiviso tra Panoramica e Personale: cambi mese in una tab e lo
   // ritrovi nell'altra.
@@ -93,7 +95,7 @@ export default function CompanyCosts() {
             <PieChart className="h-4 w-4" /> {t("Panoramica")}
           </TabsTrigger>
           {puoRipartire&&<TabsTrigger value="struttura" className="rounded-lg max-sm:text-xs">{t("Struttura")}</TabsTrigger>}
-          {p.canViewEmployees&&<TabsTrigger value="personale" className="gap-1.5 rounded-lg max-md:hidden">
+          {puoVederePersonale&&<TabsTrigger value="personale" className="gap-1.5 rounded-lg max-md:hidden">
             <HardHat className="h-4 w-4" /> {t("Personale")}
           </TabsTrigger>}
           <TabsTrigger value="spese-fisse" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
@@ -114,9 +116,9 @@ export default function CompanyCosts() {
           <CostsOverviewTab month={month} onMonthChange={setMonth} />
         </TabsContent>
         {puoRipartire&&company&&<TabsContent value="struttura" className="mt-4"><Suspense fallback={<p role="status">Carico la struttura…</p>}><RipartoStruttura key={company} company={company} puoFatture={p.canViewBilling}/></Suspense></TabsContent>}
-        <TabsContent value="personale" className="mt-4">
+        {puoVederePersonale&&<TabsContent value="personale" className="mt-4">
           <PersonnelCostsTab month={month} onMonthChange={setMonth} />
-        </TabsContent>
+        </TabsContent>}
         <TabsContent value="spese-fisse" className="mt-4 max-sm:mt-3">
           <CompanyCostsManager view="spese" typeLock="fixed" />
         </TabsContent>

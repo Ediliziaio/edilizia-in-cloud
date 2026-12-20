@@ -42,6 +42,7 @@ interface Scenario {
   positive?: boolean;
   revoke?: boolean;
   commercialDeny?: boolean;
+  consent?: "blocked" | "unavailable";
   missingPayment?: boolean;
   foreign?: boolean;
   missingSender?: boolean;
@@ -94,6 +95,11 @@ function transport(s: Scenario = {}) {
     }
     const rpc = url.pathname.match(/\/rpc\/(.+)$/)?.[1];
     if (rpc) {
+      if (rpc === "wa_care_consent") {
+        assert.equal(body?.p_company,C);
+        assert.ok(body?.p_phone);
+        return s.consent==="unavailable" ? json({message:"unavailable"},503) : json(s.consent!=="blocked");
+      }
       if (rpc === "authorization_whatsapp_action_check") {
         actionChecks++;
         assert.equal(body?._actor, U);
@@ -243,6 +249,8 @@ for (
     [{ unavailable: true }, 503],
     [{ revoke: true }, 403],
     [{ commercialDeny: true }, 403],
+    [{ consent: "blocked" }, 403],
+    [{ consent: "unavailable" }, 503],
     [{ missingPayment: true }, 402],
     [{ foreign: true }, 403],
     [{ missingSender: true }, 400],

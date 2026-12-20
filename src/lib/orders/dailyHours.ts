@@ -129,7 +129,7 @@ export function ultimeVersioniRapportini<T extends { id: string; updated_at: str
   return versioni.values();
 }
 
-export function dailyHoursRegister(records: DailyHoursRecord[], people: DailyHoursPerson[] = []) {
+export function dailyHoursRegister(records: DailyHoursRecord[], people: DailyHoursPerson[] = [], showCosts = true) {
   const peopleByUser = new Map<string, DailyHoursPerson[]>();
   for (const person of people) {
     if (person.userId) peopleByUser.set(person.userId, [...(peopleByUser.get(person.userId) ?? []), person]);
@@ -161,7 +161,7 @@ export function dailyHoursRegister(records: DailyHoursRecord[], people: DailyHou
         const hasSplit = personalReport || r.ripartizione_ufficio === true || !!r.ufficio_employee_id;
         const splitMatches = hasSplit && ordinary >= 0 && overtime >= 0 && Math.round((ordinary + overtime) * 100) === Math.round(hours * 100);
         lines.push({
-          ...base, key: `${r.id}-${index}`, employeeId: p.employee_id, hours, cost: snapshot?.costo_mancante ? null : positive(snapshot?.costo),
+          ...base, key: `${r.id}-${index}`, employeeId: p.employee_id, hours, cost: !showCosts || snapshot?.costo_mancante ? null : positive(snapshot?.costo),
           note: r.note, office: !!r.ufficio_employee_id && entries.length === 1 && p.employee_id === r.ufficio_employee_id,
           ordinaryHours: splitMatches ? ordinary : null, overtimeHours: splitMatches ? overtime : null,
           team: p.squadra ?? r.squadra ?? null, teamName: p.squadra_nome ?? null,

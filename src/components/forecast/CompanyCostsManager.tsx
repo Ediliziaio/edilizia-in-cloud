@@ -696,9 +696,13 @@ export default function CompanyCostsManager({
   }
 
   // ── Vista PIANIFICAZIONE: regia, statistiche, budget e semaforo cassa ──────
+  const avvisoParziale = data.riepilogoParziale && (
+    <p role="status" className="mb-3 text-sm text-muted-foreground">{t("Totali parziali. Sono incluse solo le voci di costo che puoi consultare.")}</p>
+  );
   if (view === "pianificazione") {
     return (
       <div className="space-y-6">
+        {avvisoParziale}
         <CostIntegrationPanel
           summary={integrationSummary}
           missingCategory={operationalControl.missingCategory}
@@ -761,6 +765,7 @@ export default function CompanyCostsManager({
 
   return (
     <>
+      {avvisoParziale}
       {/* Mobile: senza la scheda intorno, due numeri (il secondo filtra gli
           scaduti) al posto della testata blu con quattro numeri e spiegazioni. */}
       <Card className="overflow-hidden rounded-2xl border-border shadow-sm max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">

@@ -9,6 +9,7 @@ import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHrMensile } from "@/hooks/useHrMensile";
 import { useHrMonthClosure } from "@/hooks/useHrMonthClosure";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { preparaPacchettoHr, type DestinatarioHrExport } from "@/lib/personale/hrExportModel";
@@ -50,8 +51,8 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   onControllaAnagrafiche?: () => void;
 }) {
   const t = useT();
-  const { effectiveCompany, user } = useAuth();
-  const p = usePermissions();
+  const { effectiveCompany, user, role, viewAsUserId, viewAsRole, selectedMultiCompanyId } = useAuth();
+  const p = costiOreIndividuali(usePermissions());
   const [richiesta, setRichiesta] = useState<DestinatarioHrExport>(initialDestination);
   const accessoCantieri = p.canViewOrders && p.canViewEmployees && p.canViewGiornaleLavori;
   const richiestaEffettiva = (richiesta === "cantiere" || richiesta === "commercialista") && !accessoCantieri || richiesta === "commercialista" && !p.canViewCosts ? "consulente" : richiesta;
@@ -69,7 +70,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   const accesso = useRef("");
 
   const companyId = effectiveCompany?.id;
-  const autorizzato = !!companyId && !!user?.id && !p.isLoading && p.canViewPersone && dati.allowed;
+  const autorizzato = !!companyId && !!user?.id && !p.isLoading && !p.actionPolicyInvalid && p.canViewPersone && dati.allowed;
   const permessoCantiere = autorizzato && accessoCantieri && dati.cantiere.allowed;
   const permessoCosti = permessoCantiere && p.canViewCosts && dati.cantiere.showCosts;
   const datiCantiere = permessoCantiere && !dati.cantiere.loading && !dati.cantiere.error ? dati.cantiere.data : undefined;
@@ -77,7 +78,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   if (permessoCantiere) destinatari.splice(1, 0, "cantiere");
   if (permessoCosti) destinatari.splice(destinatari.length - 1, 0, "commercialista");
   const destinatario = destinatari.includes(richiestaEffettiva) ? richiestaEffettiva : "consulente";
-  const chiave = JSON.stringify([user?.id, companyId, mese, autorizzato, permessoCantiere, permessoCosti, !!datiCantiere, destinatario, persona, inattivi, tipoPdf]);
+  const chiave = JSON.stringify([user?.id, companyId, role, viewAsUserId, viewAsRole, selectedMultiCompanyId, p.actionPermissionsRevision, mese, autorizzato, permessoCantiere, permessoCosti, !!datiCantiere, destinatario, persona, inattivi, tipoPdf]);
   const identitaContesto = useMemo(() => ({ chiave }), [chiave]);
   useLayoutEffect(() => {
     accesso.current = chiave;

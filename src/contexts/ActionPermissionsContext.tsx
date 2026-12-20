@@ -107,7 +107,8 @@ export function ActionPermissionsProvider({
           return legacyDecision(id, legacyAllowed, resource);
         if (rule.decision === "deny")
           return { allowed: false, reason: "explicit-deny" };
-        if (!companyId || !query.data)
+        // Una concessione positiva vale solo per la persona verificata, anche in anteprima.
+        if (!companyId || !userId || !query.data || query.data.user_id !== (previewUserId ?? userId))
           return { allowed: false, reason: "unavailable-action" };
         // A temporary background failure must not unmount an authorized page
         // and erase its draft. Keep only the already verified read; writes
@@ -142,6 +143,7 @@ export function ActionPermissionsProvider({
       query.isPending,
       hasRules,
       userId,
+      previewUserId,
     ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;

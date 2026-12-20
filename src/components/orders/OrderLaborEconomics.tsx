@@ -27,7 +27,7 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   const money = (value: number | null) => value == null ? t("Da verificare") : formatCurrency(value);
   const hours = (value: number | null) => value == null ? t("Da verificare") : `${value.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} h`;
   const { employees, teams, aggregate, pendingReports, canCheckPending, readRates, allowed } = useOrderLaborEconomics(orderId);
-  const { data: parametriCosto } = useParametriCostoPersonale();
+  const { data: parametriCosto } = useParametriCostoPersonale(allowed && readRates);
   const { isAdmin } = usePermissions();
   const [dettaglio, setDettaglio] = useState<string | null>(null);
   const righe = useMemo(() => employees.data ?? [], [employees.data]);

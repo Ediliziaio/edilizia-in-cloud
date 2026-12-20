@@ -1139,7 +1139,8 @@ export default function MarketingContacts() {
     // Paginazione fluida solo nello stesso perimetro di lettura. Cambiando
     // azienda o «solo i propri», mostra il caricamento e non le vecchie righe.
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === companyId && previousQuery.queryKey.at(-1) === contactsAccessScope
+      contactsAccess.nativeRead && previousQuery?.queryKey[1] === companyId &&
+      previousQuery.queryKey.at(-2) === contactsAccessScope && previousQuery.queryKey.at(-1) === contactsAccess.key
         ? previousData
         : undefined,
   });

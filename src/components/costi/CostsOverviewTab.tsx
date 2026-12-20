@@ -281,6 +281,7 @@ export function CostsOverviewTab({
 
   return (
     <div className="space-y-4 max-sm:space-y-3">
+      {data.riepilogoParziale && <p role="status" className="text-sm text-muted-foreground">{tr("Totali parziali. Sono incluse solo le voci di costo che puoi consultare.")}</p>}
       {/* Mobile: solo il mese (via mese/trimestre/anno e il confronto col periodo prima). */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
