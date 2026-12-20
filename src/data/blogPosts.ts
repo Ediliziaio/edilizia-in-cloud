@@ -53,6 +53,161 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261220-capacita-commerciale-squadre",
+  "slug": "capacita-squadre-nuove-commesse-budget-pubblicita",
+  "title": "Quante nuove commesse puoi avviare prima di aumentare la pubblicità?",
+  "excerpt": "Conta i giorni-squadra che puoi davvero usare, gli impegni già presi e lo spazio per sopralluoghi e preventivi. Un esempio per decidere se aumentare il budget.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "capacità squadre edili",
+    "nuove commesse",
+    "budget pubblicitario"
+  ],
+  "publishedAt": "2026-12-20",
+  "readTime": 11,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/capacita-squadre-nuove-commesse-budget-pubblicita.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Prima di aumentare la pubblicità, conta quante nuove commesse puoi avviare nella finestra che stai indicando ai clienti. Parti dalle giornate delle squadre che sanno svolgere il lavoro, sottrai le attività già impegnate e la riserva per gli imprevisti, poi verifica se il tempo rimasto è utilizzabile nel calendario. Fai lo stesso per sopralluoghi e preventivi. Il limite commerciale è il passaggio più stretto, non il numero di richieste che riesci a comprare."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/capacita-squadre-nuove-commesse-budget-pubblicita.jpg",
+      "alt": "Una mano dispone blocchetti magnetici su una lavagna di pianificazione in un ufficio di cantiere.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Per chi dirige un’impresa edile, il momento più facile in cui confondere crescita e sovraccarico è quello in cui arrivano insieme buoni contatti e conferme di lavori già discussi. È naturale guardare le entrate previste e decidere di tenere aperto il rubinetto. La decisione cambia, però, se i nuovi clienti chiedono tutti una settimana in cui la squadra specializzata è già in un altro cantiere. Non basta aver venduto lavori con margine sulla carta: conta se puoi eseguirli mantenendo sequenza, qualità e impegni presi.",
+      "heading": "Un preventivo accettato non è ancora una data disponibile"
+    },
+    {
+      "type": "section",
+      "body": "Usa tre date distinte: il momento in cui puoi fare il sopralluogo, il giorno entro cui puoi consegnare un preventivo ragionato e la prima finestra in cui puoi iniziare le opere. A queste aggiungi la data in cui si scioglie un vincolo, per esempio la consegna di un materiale o l’accesso autorizzato dal committente. Una data stimata non è un vincolo rimosso. Se è ancora incerta, non trasformarla in una promessa commerciale per rendere il preventivo più appetibile."
+    },
+    {
+      "type": "section",
+      "body": "Il [Lean Construction Institute](https://leanconstruction.org/lean-topics/last-planner-system/) distingue il lavoro che dovrebbe essere fatto dal lavoro che può davvero essere fatto una volta rimosse le condizioni ostative. È un principio utile anche per un’impresa piccola, senza adottare strumenti complessi. Per il titolare significa che un calendario può mostrare spazio e, allo stesso tempo, non avere un lavoro compatibile da assegnare. Per chi risponde alle richieste significa che una finestra va citata soltanto con il grado di certezza che il responsabile operativo può sostenere."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una finestra coerente con quello che comunichi. Se dici che il prossimo lavoro può partire fra tre o quattro settimane, il dato utile non è il totale annuale dei dipendenti. Servono i giorni disponibili nella finestra dichiarata, divisi per squadre che possono lavorare in autonomia. Una squadra al completo per un giorno vale un giorno-squadra, indipendentemente dal numero di persone che la compongono. Non sommare a quel totale anche le ore dei singoli componenti: conteresti la stessa capacità due volte.",
+      "heading": "Conta giorni-squadra che puoi davvero spendere"
+    },
+    {
+      "type": "section",
+      "body": "Se le squadre sono diverse, conserva separate le competenze decisive. Una seconda squadra libera non assorbe automaticamente la posa o la lavorazione per cui manca la figura abilitata. Chiedi chi effettivamente conduce il lavoro, chi può sostituirlo e per quante giornate. Considera ferie, formazione, attrezzatura condivisa, trasferimenti e attività interne già previste. Una disponibilità che dipende dall’acquisto di un mezzo o dalla conferma di un collaboratore esterno resta condizionata fino a quando il presupposto non è verificato e il suo costo non è considerato."
+    },
+    {
+      "type": "section",
+      "body": "Per sottrarre gli impegni non basta elencare i contratti firmati. Controlla se i lavori iniziati consumano ancora una parte della finestra, se sono in programma rientri per completamenti e se esistono promesse esplicite a clienti già acquisiti. Segna il residuo in giorni interi o frazioni realisticamente utilizzabili. Non chiamare “libero” un pomeriggio isolato se quel lavoro richiede due giornate consecutive. Quando due commesse condividono una persona essenziale, verifica il calendario di quella persona prima di considerare disponibile una delle due squadre."
+    },
+    {
+      "type": "section",
+      "body": "La riserva si decide con dati osservabili, non con una percentuale obbligatoria. Esamina perché, nelle settimane precedenti, avete dovuto spostare attività pianificate: una riconsegna, la finitura rinviata, un materiale con misure da verificare o un’incombenza ricorrente. Se certe ore sono già registrate fra gli impegni, non sottrarle di nuovo come riserva. Lo scopo non è tenere ferme persone che potrebbero lavorare. È evitare che la prima piccola variazione costringa a cambiare subito due impegni verso clienti diversi."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo un’impresa fittizia con una squadra che può svolgere un particolare tipo di intervento. Nelle quattro settimane considerate ci sono venti giorni lavorativi. Un giorno è dedicato a formazione già confermata, dodici sono assorbiti da commesse firmate, un giorno è un rientro già promesso e due sono la riserva. Il residuo è quindi di quattro giorni-squadra. Se l’intervento tipico occupa due giorni consecutivi della stessa squadra, quattro diviso due dà due: è un limite aritmetico, non ancora un numero di avvii quotabili.",
+      "heading": "Esempio: sulla carta due lavori, nel calendario uno"
+    },
+    {
+      "type": "section",
+      "body": "Aprendo l’agenda, l’impresa trova due giorni consecutivi nella seconda settimana, un giorno isolato nella terza e uno isolato nella quarta. Un solo intervento standard entra senza spostare impegni. L’altro potrebbe trovare posto soltanto nella finestra successiva, o se cambiano davvero le condizioni. Se esiste anche un lavoro breve compatibile con uno dei giorni isolati, registralo come un’offerta diversa, con una durata e con vincoli propri. Non contarlo come un secondo avvio della lavorazione che necessita del blocco da due giorni."
+    },
+    {
+      "type": "section",
+      "body": "Nello stesso esempio due commesse standard attendono una risposta a preventivi inviati: una ha già confermato a voce di preferire la seconda settimana, l’altra chiede una data dopo la quarta. Tieni separate queste opportunità dai lavori firmati, ma non ignorare la prima quando decidi come presentare la disponibilità a nuovi clienti. Finché non c’è conferma scritta, non è un contratto né una data garantita. È un’ipotesi da chiarire entro una scadenza, prima di impegnare lo stesso spazio con due clienti che ne avrebbero bisogno contemporaneamente."
+    },
+    {
+      "type": "section",
+      "body": "Prova un secondo scenario. Il responsabile trova un fornitore che può anticipare di due giorni un componente, ma manca ancora la conferma della misura. Spostare un lavoro esistente per creare un nuovo blocco avrebbe senso solo quando il rilievo, l’ordine, l’arrivo e la nuova sequenza sono compatibili e verificati. Fino a quel momento il calendario commerciale resta quello più prudente. Aumentare richieste sulla base del calendario migliore farebbe dipendere due promesse diverse da una singola condizione non risolta."
+    },
+    {
+      "type": "section",
+      "body": "Se hai un avvio disponibile ma per due settimane nessuno può fare sopralluoghi, quel posto non diventa automaticamente una vendita. Mappa quante visite puoi gestire, quante offerte riesci a preparare e quanto tempo passa di solito tra prima richiesta e conferma. Se l’attesa del cliente supera la finestra utile, non risolverai il problema semplicemente raccogliendo più moduli. La capacità di valutare bene un lavoro è distinta dalla capacità di eseguirlo. I due vincoli possono alternarsi nella stessa settimana.",
+      "heading": "Misura anche l’ufficio, non soltanto chi va in cantiere"
+    },
+    {
+      "type": "section",
+      "body": "Fai i conti con richieste uniche e compatibili, non con tutti i clic o i moduli. Nello scenario fittizio, dodici nuove richieste ammissibili raccolte in un periodo comparabile hanno portato a sei visite concluse, quattro offerte e due accettazioni. Prima di usare quel rapporto controlla che i casi abbiano avuto tutti abbastanza tempo per rispondere, che le opere siano simili e che nessun contatto sia contato due volte. Su dodici casi il risultato è fragile: serve per rappresentare un ordine di grandezza, non per promettere che ogni sei richieste produrranno un contratto."
+    },
+    {
+      "type": "section",
+      "body": "Se applichi quel percorso solo come scenario di lavoro, sei nuove richieste compatibili corrispondono a circa tre sopralluoghi, due offerte e una accettazione. Ma non è un tetto che garantisce che una sola persona accetti. Alcune settimane non arriverà alcuna conferma, in altre potrebbero arrivarne due nello stesso giorno. Per questo la decisione non è «comprare sei lead». È verificare se l’impresa può gestire tre visite senza arretrato e se, quando arrivano più accettazioni, può proporre date diverse prima di assumere impegni incompatibili."
+    },
+    {
+      "type": "section",
+      "body": "Allo stesso modo, un preventivo firmato da una coorte vecchia non misura quello che farà la campagna nuova domani. Tieni una riga per settimana di arrivo delle richieste; registra per ciascuna settimana quante sono lavorabili, quante hanno già raggiunto una decisione e quante hanno chiesto la prima data. Non leggere le richieste appena arrivate come perse, ma non usarle come vendite. La [guida a gestire richieste e preventivi](/blog/gestione-richieste-preventivi-edilizia-2027/) approfondisce la fase commerciale; qui serve capire quale volume puoi prometterti di gestire."
+    },
+    {
+      "type": "section",
+      "body": "La prima opzione è lasciare il volume invariato e lavorare sul collo di bottiglia. Se manca tempo per completare un preventivo, separa richieste già qualificate da quelle con informazioni insufficienti. Se manca capacità di posa, anticipa la verifica dei vincoli sulle commesse esistenti o restringi l’offerta commerciale ai soli lavori che entrano in agenda. Quando il problema è un vincolo preciso, aggiungere contatti non lo rimuove e può rendere meno visibile l’arretrato alle persone che devono smaltirlo.",
+      "heading": "Tre decisioni realistiche sul budget"
+    },
+    {
+      "type": "section",
+      "body": "La seconda opzione è continuare a raccogliere richieste, con una finestra di avvio comunicata in modo aggiornato. È sensata quando puoi rispondere, fare sopralluoghi e formulare offerte senza promettere consegne vicine. Una lista di attesa non va presentata come prenotazione confermata. Distingui per iscritto la data orientativa dall’impegno, stabilisci quando richiamare e non mantenere candidature aperte all’infinito. Se un cliente ha una scadenza incompatibile, dirlo all’inizio riduce lavoro perso sia per l’impresa sia per chi sta confrontando le offerte."
+    },
+    {
+      "type": "section",
+      "body": "La terza opzione è provare un aumento controllato perché c’è spazio reale in più passaggi. Definisci cosa cambierai, quale finestra misurerai, quali lavori puoi assorbire e quando tornerai a controllare. La [documentazione di Google Ads sui cambi di budget](https://support.google.com/google-ads/answer/10487143) ricorda che le modifiche possono cambiare frequenza di pubblicazione degli annunci e spesa. Non assumere quindi che il volume cresca in proporzione alla cifra, o che l’effetto coincida con i tempi di verifica del calendario. La piattaforma documenta come gestisce il budget; la previsione delle richieste e della capacità resta responsabilità dell’impresa."
+    },
+    {
+      "type": "section",
+      "body": "Fissa anche un indicatore che ti faccia fermare prima che le persone se ne accorgano in cantiere: per esempio, il numero di sopralluoghi da svolgere nella prossima settimana insieme ai giorni consecutivi rimasti per le offerte compatibili. Se quel rapporto peggiora, non modificare più cose contemporaneamente per nascondere la coda. Verifica prima se il limite è temporaneo o ricorrente. Una settimana di formazione non prova che serva assumere; lo stesso ruolo indisponibile per settimane in diverse commesse merita invece una decisione operativa distinta dalla pubblicità."
+    },
+    {
+      "type": "section",
+      "body": "A inizio settimana, apri quattro informazioni in una stessa riunione breve: capacità per squadra, lavori che devono onorare date già date, richieste realmente compatibili e preventivi senza risposta che occuperebbero finestre simili. Non serve portare tutte le schede commerciali o i dettagli dei cantieri. Evidenzia le attività che dipendono da un vincolo e scrivi chi lo deve chiarire. Una riga come «accesso probabile» è insufficiente: aggiungi la persona che conferma, la data della prossima verifica e l’effetto se la risposta tarda.",
+      "heading": "Una verifica settimanale che produce una decisione"
+    },
+    {
+      "type": "section",
+      "body": "Chiedi tracciabilità anche quando la decisione è non aumentare la spesa. Annota il vincolo osservato, non una conclusione generica come «siamo pieni». Se la ragione è che c’è un solo blocco di due giorni e una proposta in sospeso sulla stessa finestra, la persona che rivede il piano può capire quando riaprire la decisione. Se il vincolo si risolve, controlla il calendario aggiornato invece di applicare automaticamente il piano vecchio. Basta spesso una piccola sequenza: verificare, decidere, comunicare, ricontrollare."
+    },
+    {
+      "type": "section",
+      "body": "Il metodo funziona anche con un foglio e un’agenda condivisa. Se usi un gestionale, confronta ogni settimana gli impegni dichiarati con le ore e le fasi delle commesse reali; non dare per scontato che una riga non aggiornata significhi tempo libero. Per la visione più lunga puoi usare il [budget cantieri tra commesse, squadre e cassa](/blog/budget-cantieri-2027-commesse-squadre-cassa/). Non è lo stesso controllo: un piano a più mesi orienta le risorse, mentre questa scheda decide se oggi puoi cercare, valutare e avviare altro lavoro senza indebolire le promesse già fatte."
+    },
+    {
+      "type": "section",
+      "body": "Chiudi la riunione con una sola frase operativa condivisa da chi riceve i contatti e da chi coordina le squadre. Per esempio: «In questa finestra abbiamo un solo avvio per il lavoro standard; proponiamo le date successive alle altre richieste, salvo conferma diversa del responsabile». Non è una regola permanente e non sostituisce una verifica di costi, cassa o margine. È una promessa coerente con ciò che il calendario può sostenere oggi, da rifare quando cambiano i fatti."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo successivo non deve limitarsi a chiedere se è arrivato più lavoro: confronta i blocchi di calendario effettivamente occupati con quelli che pensavi utilizzabili. Un avvio che slitta perché il committente non può liberare i locali va registrato come causa diversa da un ritardo di squadra. La settimana seguente puoi scoprire che il dato da migliorare non è la stima delle durate, ma l’anticipo con cui verifichi l’accesso. In quel caso correggi la sequenza di controllo e non ridisegnare tutto il piano commerciale. Se invece i blocchi si accorciano perché le opere già firmate si allungano ripetutamente, è il residuo delle commesse che va aggiornato prima di parlare di budget."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come si calcola la capacità di una squadra edile?",
+      "a": "Parti dai giorni della squadra nella stessa finestra in cui prometti gli avvii. Sottrai le attività già impegnate, il tempo non lavorabile e una riserva motivata. Controlla se i giorni rimasti sono consecutivi e se persone, materiali e accessi sono compatibili."
+    },
+    {
+      "q": "Quante richieste di preventivo può gestire un’impresa?",
+      "a": "Dipende dal passaggio più stretto: risposte, sopralluoghi, offerte o disponibilità effettiva di avvio. Parti dalle richieste uniche e compatibili del tuo storico, senza equiparare il tasso osservato a una garanzia."
+    },
+    {
+      "q": "Un giorno libero è sempre capacità da vendere?",
+      "a": "No. Se il lavoro necessita di due giornate consecutive, un giorno isolato non è un avvio disponibile. Può servire a un altro intervento, ma va contato come capacità diversa."
+    }
+  ]
+},
+{
   "id": "eic-20261219-listino-fornitori-unita-qa",
   "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
   "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
