@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { mastrino } from "@/lib/contabilita/mastrini";
 import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
-import type { RigaScrittura } from "@/lib/contabilita/libroGiornale";
+import type { RigaScrittura, Scrittura } from "@/lib/contabilita/libroGiornale";
 import { it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
@@ -294,7 +294,7 @@ async function prova(
       expect(linee.map((r) => Math.round((r.dare - r.avere) * 100))).toEqual(
         attesi,
       );
-      const scrittura = {
+      const scrittura: Scrittura = {
         id: "prova",
         numero: 1,
         esercizio: 2026,

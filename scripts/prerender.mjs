@@ -150,6 +150,7 @@ const STATIC_ROUTES = [
   "/strumenti/calcolo-costo-orario-operaio",
   "/strumenti/calcolo-ritenuta-garanzia",
   "/privacy-policy",
+  "/firma-elettronica-avanzata",
   "/software-gestionale-edilizia",
   // City landings — fix 2026-05-26: erano in sitemap.xml ma non prerenderate
   // → Google le vedeva come thin/empty (solo SPA shell) e le metteva in
