@@ -70,3 +70,9 @@ begin
    having count(*)=24 and count(distinct pn.id)=24 and count(distinct b.transaction_id)=24 and sum(pn.amount)=50000)
  then raise exception 'Riconciliazioni incoerenti'; end if;
 end$$;
+
+-- Nella simulazione tutte le misure sono state eseguite e approvate.
+update order_work_phases set status='completata', percentuale=100, completata_il=now()
+where company_id='d2000000-0000-4000-a000-000000000002' and order_id in (
+ select o.id from orders o join companies a on a.id=o.company_id
+ where o.description='Ristrutturazione completa · CE22' and a.email='ce22@example.invalid');

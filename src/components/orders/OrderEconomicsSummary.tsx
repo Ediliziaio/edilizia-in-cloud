@@ -401,7 +401,7 @@ export function OrderEconomicsSummary({
       [
         { key: "articoli", label: t("Acquisti impegnati"), value: actual.purchases, color: CHART.articoli },
         { key: "magazzino", label: t("Materiali da scorta"), value: actual.warehouseMaterials, color: CHART.magazzino },
-        { key: "manodopera", label: t("Manodopera"), value: actual.labor, color: CHART.manodopera },
+        { key: "manodopera", label: t("Manodopera e squadre esterne"), value: actual.labor, color: CHART.manodopera },
         { key: "provvigioni", label: t("Provvigioni"), value: actual.commissions, color: CHART.provvigioni },
         { key: "rimborsi-km", label: t("Rimborsi km approvati"), value: actual.mileageReimbursements, color: CHART.rimborsiKm },
         { key: "errori", label: t("Errori/perdite"), value: actual.errors, color: CHART.errori },
@@ -563,9 +563,27 @@ export function OrderEconomicsSummary({
           );
         })()}
 
-        {/* Su desktop la colonna donut si allarga (era fissa 200px mentre la
-            colonna KPI si stirava a nastro sui monitor larghi → donut minuscolo
-            e sbilanciato). minmax(0,1fr) evita l'overflow del contenuto denso. */}
+          {vehicleCostsError && (
+          <p className="mt-3 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+            {t("La stima dei mezzi non è disponibile; ricavi, costi diretti e margine restano invariati.")}
+          </p>
+        )}
+
+        {/* Conto economico per macro-voci: preventivo, consuntivo, incidenze,
+            struttura e margine netto (contoEconomicoCommessa). */}
+        <div className="mt-3">
+          <AffidabilitaConto orderId={orderId} className="mb-3" />
+          {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
+            <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
+          : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
+          <PrevisioneFineLavori key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            confrontoSubappalti={permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin &&
+              permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables &&
+              <div className="ce23"><LottiCommessa orderId={orderId} modifica={!!permessi.canEditOrders && !permessi.solaLettura} /></div>}
+            impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
+            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
+          <details className="mb-2 rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">{t("Composizione dei costi, impegni e incassi")}</summary>
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px] md:items-center xl:grid-cols-[minmax(0,1fr)_300px] max-sm:gap-2">
           {/* KPI + cassa */}
           <div className="space-y-3">
@@ -704,41 +722,41 @@ export function OrderEconomicsSummary({
             )}
           </div>
         </div>
-
+        {/* Legenda composizione: hover su una voce → highlight del segmento nel donut */}
+        {composition.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[11px] max-sm:mt-2">
+            {composition.map((d) => (
+              <span
+                key={d.key}
+                className={`flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors ${
+                  hoverSeg?.label === d.label ? "bg-muted" : ""
+                }`}
+                onMouseEnter={() => setHoverSeg(d)}
+                onMouseLeave={() => setHoverSeg(null)}
+              >
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: d.color }} />
+                <span className="text-muted-foreground">{d.label}</span>
+                <span className="font-medium">{formatCurrency(d.value)}</span>
+              </span>
+            ))}
+          </div>
+        )}
+          </details>
         {permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin && (
           <div className="ce23 mt-3">
-            {permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables &&
-              <LottiCommessa orderId={orderId} modifica={!!permessi.canEditOrders && !permessi.solaLettura} />}
             <details className="rounded-lg border px-3 py-2">
               <summary className="text-sm font-semibold">{t("Margine dopo struttura e simulazione")}</summary>
               <QuadroCantiere key={orderId} preferenze={orderId} conto={conto} compatto
                 base={confronto && impegno === 0 ? salConfermato ?? null : null}
                 etichetta={confronto && impegno === 0 ? "Su SAL confermato" : "In attesa di SAL o verifica impegni"} />
+          {confronto && storico && storico.mesi > 0 && (
+            <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
+          )}
             </details>
           </div>
         )}
-          {vehicleCostsError && (
-          <p className="mt-3 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-            {t("La stima dei mezzi non è disponibile; ricavi, costi diretti e margine restano invariati.")}
-          </p>
-        )}
-
-        {/* Conto economico per macro-voci: preventivo, consuntivo, incidenze,
-            struttura e margine netto (contoEconomicoCommessa). */}
-        <div className="mt-3">
-          <AffidabilitaConto orderId={orderId} className="mb-3" />
-          {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
-            <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
-          : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
-            impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
-            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
-          {/* Da telefono bastano i tre numeri: il dettaglio per voce è da scrivania. */}
-          {/* La vista di prima resta a portata di mano, chiusa: i numeri in evidenza sono quelli qui sopra. */}
-          <details className="max-md:hidden">
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
-            <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
-          </details>
+          {quality.canShowMargin && <details className="my-2 rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">{t("Costi di struttura e criteri di riparto")}</summary>
           {quality.canShowMargin && structure.data && structure.data.fixedCostsMonthly === 0 && (
             <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
           )}
@@ -764,30 +782,12 @@ export function OrderEconomicsSummary({
               </table>
             </details>
           )}
-          {confronto && storico && storico.mesi > 0 && (
-            <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
-          )}
+          </details>}
+          <details className="max-md:hidden">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
+            <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+          </details>
         </div>
-
-        {/* Legenda composizione: hover su una voce → highlight del segmento nel donut */}
-        {composition.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[11px] max-sm:mt-2">
-            {composition.map((d) => (
-              <span
-                key={d.key}
-                className={`flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors ${
-                  hoverSeg?.label === d.label ? "bg-muted" : ""
-                }`}
-                onMouseEnter={() => setHoverSeg(d)}
-                onMouseLeave={() => setHoverSeg(null)}
-              >
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: d.color }} />
-                <span className="text-muted-foreground">{d.label}</span>
-                <span className="font-medium">{formatCurrency(d.value)}</span>
-              </span>
-            ))}
-          </div>
-        )}
       </CardContent>
     </Card>
   );

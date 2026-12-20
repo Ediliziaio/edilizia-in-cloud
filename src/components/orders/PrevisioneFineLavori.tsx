@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 /**
  * Previsione a fine lavori: budget, consuntivo ad oggi, a finire, finale e
@@ -74,6 +75,7 @@ export interface PrevisioneFineLavoriProps {
   impegniOda: number;
   /** Contratti di subappalto: la parte non ancora maturata. */
   subappaltiDaMaturare: number;
+  confrontoSubappalti?: React.ReactNode;
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
@@ -130,6 +132,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const [finestra, setFinestra] = useState<{ titolo: string; filtro: FiltroCostiVoce; manodopera?: number; nelConto?: number } | null>(null);
   const [spiegato, setSpiegato] = useState<Totale | null>(null);
   const [ritardo, setRitardo] = useState(0);
+  const colonne = useIsMobile() ? 3 : 6;
+  const [mostraCosti, setMostraCosti] = useState(true);
   const impatto = Math.round(ritardo * (props.quotaMensile ?? 0) * 100) / 100;
   const { previsione, approssimate } = useMemo(() => {
     const { voci, approssimate } = vociDaConto(props.righe, {
@@ -163,7 +167,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{eur(c.aFinire)}</td>
         <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && "text-muted-foreground")}
           title={c.finale == null && limite ? t("Solo i costi già certi: mancano le stime delle voci da stimare.") : undefined}>{c.finale == null && limite ? limite : eur(c.finale)}</td>
-        <td className={cn(cella, "pr-0")}><Delta v={c.delta} costo={costo} /></td>
+        <td className={cella}><Delta v={c.delta} costo={costo} /></td>
       </>
     );
   };
@@ -188,8 +192,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     const provenienza = props.dettagli?.[v.key] ?? [];
     return (
       <Fragment key={v.key}>
-        <tr className="border-t">
-          <th scope="row" className="py-1.5 pr-2 text-left font-medium">
+        <tr className="border-t hover:bg-muted/30">
+          <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium">
             <div className="flex w-full min-w-0 items-center gap-1">
               <button type="button" className="-ml-1 shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-expanded={aperta}
                 aria-label={aperta ? t("Chiudi il dettaglio di {voce}", { voce: t(v.label) }) : t("Apri il dettaglio di {voce}", { voce: t(v.label) })}
@@ -197,7 +201,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 {aperta ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
               </button>
               {/* Il nome apre le fatture della voce, se ne ha; altrimenti apre il dettaglio qui sotto. */}
-              <button type="button" className={cn("min-w-0 truncate text-left", props.orderId && VOCI_DA_FATTURE.has(v.key) && "underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid")}
+              <button type="button" className={cn("min-w-0 text-left md:truncate", props.orderId && VOCI_DA_FATTURE.has(v.key) && "underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid")}
                 title={props.orderId && VOCI_DA_FATTURE.has(v.key) ? t("Apri fatture e costi") : t(v.label)}
                 onClick={() => props.orderId && VOCI_DA_FATTURE.has(v.key) ? apriVoce(v) : setAperte((s) => ({ ...s, [v.key]: !aperta }))}>
                 {t(v.label)}
@@ -240,7 +244,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               : t("Finale = maturato + coperto + ancora da spendere."))}
           {props.orderId && VOCI_DA_FATTURE.has(v.key) && (
             <tr className="bg-slate-50/70 dark:bg-muted/20">
-              <td colSpan={6} className="pb-1.5 pl-6 pr-2 text-xs">
+              <td colSpan={colonne} className="pb-1.5 pl-6 pr-2 text-xs">
                 <button type="button" className="text-primary underline underline-offset-2"
                   onClick={() => apriVoce(v)}>
                   {t("Vedi fatture e costi di questa voce")}
@@ -249,13 +253,16 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             </tr>
           )}
         </>}
+        {v.key === "subappalti" && props.confrontoSubappalti && (
+          <tr><td colSpan={colonne} className="pb-2">{props.confrontoSubappalti}</td></tr>
+        )}
       </Fragment>
     );
   };
 
   const totale = ({ label, c, nota, forte, costo, margineRiga, limite, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; spiega: Totale }) => (
-    <tr key={label} className={cn("border-t", forte && "border-t-2 border-slate-300 bg-slate-50/70 dark:bg-muted/20")} title={nota}>
-      <th scope="row" className={cn("truncate py-1.5 pr-2 text-left", forte ? "font-semibold" : "font-medium")}>
+    <tr key={label} className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 bg-emerald-50/60 dark:bg-muted" : "border-t-2 border-slate-200 bg-slate-50 dark:bg-muted/20"))} title={nota}>
+      <th scope="row" className={cn("py-2.5 px-2 text-left", forte ? "font-semibold" : "font-medium")}>
         <button type="button" className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
           title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
         {nota && <span className="ml-2 text-xs font-normal text-muted-foreground max-lg:hidden">{nota}</span>}
@@ -278,7 +285,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         {ritardo>0 && <strong role="status">{t("Simulazione temporanea")} · +{eur(impatto)} {t("di struttura")}</strong>}
       </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="ce-fine-lavori" className="text-sm font-semibold">{t("Previsione a fine lavori")}</h3>
+        <h3 id="ce-fine-lavori" className="text-base font-semibold">{t("Ricavi, costi e margini")}</h3>
         <div role="group" aria-label={t("Vista")} className="inline-flex rounded-md border p-0.5 text-xs">
           {(["oggi", "fine"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}
@@ -357,43 +364,65 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         </div>
       )}
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full table-fixed text-xs md:text-sm">
+      <div className="mt-3 overflow-x-auto rounded-lg border" role="region" aria-labelledby="ce-fine-lavori" tabIndex={0}>
+        <table className="w-full min-w-[440px] table-fixed text-xs md:min-w-[860px] md:text-sm">
           <thead>
-            <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th scope="col" className="pb-1 text-left font-medium">{t("Voce")}</th>
+            <tr className="h-10 bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th scope="col" className="pl-2 text-left font-medium">{t("Voce")}</th>
               <th scope="col" className={cn("w-[13%] whitespace-nowrap px-2 pb-1 text-right font-medium", nasc.budget)}>{t("Budget")}</th>
               <th scope="col" className={cn("w-[28%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[13%]", nasc.oggi)}>{t("Ad oggi")}</th>
               <th scope="col" className={cn("w-[13%] whitespace-nowrap px-2 pb-1 text-right font-medium", nasc.finire)}>{t("A finire")}</th>
               <th scope="col" className={cn("w-[28%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[13%]", nasc.finale)}>{t("Finale")}</th>
-              <th scope="col" className="w-[30%] whitespace-nowrap pb-1 pl-2 text-right font-medium md:w-[14%]">{t("Δ budget")}</th>
+              <th scope="col" className="w-[30%] whitespace-nowrap pb-1 px-2 text-right font-medium md:w-[14%]">{t("Δ budget")}</th>
             </tr>
           </thead>
           <tbody>
             {totale({ label: t("Ricavi"), c: p.ricavi, forte: true, spiega: "ricavi",
               nota: props.maturatoStimato && p.ricavi.consuntivo != null ? t("ad oggi: stima sull'avanzamento") : undefined })}
-            {p.voci.map((v) => rigaVoce({ v }))}
-            {totale({ label: t("Costi diretti"), c: p.costiDiretti, costo: true, spiega: "costi", limite: `≥ ${formatCurrency(p.costiFinaliNoti)}` })}
+            <tr className="border-y bg-muted/60">
+              <th colSpan={colonne} scope="rowgroup" className="text-left">
+                <button type="button" className="flex w-full items-center gap-2 px-2 py-2.5 text-xs font-semibold text-primary"
+                  aria-expanded={mostraCosti} onClick={() => setMostraCosti(!mostraCosti)}>
+                  {mostraCosti ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  {t("Centri di costo")} · {p.voci.length}
+                </button>
+              </th>
+            </tr>
+            {mostraCosti && p.voci.map((v) => rigaVoce({ v }))}
+            {totale({ label: t("Costi diretti"), c: p.costiDiretti, forte: true, costo: true, spiega: "costi", limite: `≥ ${formatCurrency(p.costiFinaliNoti)}` })}
             {props.mostraMargini && <>
               {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: `≤ ${formatCurrency(p.margineDirettoMassimo)}` })}
+              <tr className="border-t text-muted-foreground">
+                <th scope="row" className="px-2 py-2 text-left font-medium">{t("Margine diretto %")}</th>
+                {(["budget", "consuntivo", "aFinire", "finale"] as const).map((key, i) => (
+                  <td key={key} className={cn(cella, [nasc.budget, nasc.oggi, nasc.finire, nasc.finale][i])}>
+                    {pct(percento(p.margineDiretto[key], p.ricavi[key]))}
+                  </td>
+                ))}
+                <td className={cella}>—</td>
+              </tr>
               {totale({ label: t("Quota struttura"), c: p.struttura, costo: true, spiega: "struttura" })}
               {totale({ label: t("Margine dopo struttura"), c: p.margineDopoStruttura, forte: true, margineRiga: true, spiega: "margineDopo",
                 nota: t("gestionale, non l'utile dell'azienda") })}
+              {strutturaNota && (
               <tr className="border-t">
-                <th scope="row" className="py-1.5 pr-2 text-left font-medium">
+                <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium">
                   <button type="button" className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
-                    title={t("Come si arriva a questo numero")} onClick={() => setSpiegato("marginePct")}>{t("Margine %")}</button>
+                    title={t("Come si arriva a questo numero")} onClick={() => setSpiegato("marginePct")}>{t("Margine dopo struttura %")}</button>
                 </th>
                 <td className={cn(cella, nasc.budget)}>{pct(p.marginePct.budget)}</td>
                 <td className={cn(cella, nasc.oggi)}>{pct(p.marginePct.consuntivo)}</td>
                 <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{pct(p.marginePct.aFinire)}</td>
                 <td className={cn(cella, nasc.finale, "font-semibold")}>{pct(p.marginePct.finale)}</td>
-                <td className={cn(cella, "pr-0")}><Delta v={p.marginePct.delta} punti /></td>
+                <td className={cella}><Delta v={p.marginePct.delta} punti /></td>
               </tr>
+              )}
+
             </>}
           </tbody>
         </table>
       </div>
+      {!p.voci.some(v => v.key === "subappalti") && props.confrontoSubappalti}
       <p className="mt-1.5 text-[11px] text-muted-foreground">
         {t("Importi senza IVA. Ad oggi: lavoro eseguito e materiali impiegati. A finire: ordini e contratti già firmati più quello che resta da spendere. Apri una voce per il dettaglio.")}
         {haStime && (
