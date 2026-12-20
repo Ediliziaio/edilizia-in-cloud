@@ -2,6 +2,7 @@ import {
   periodoSal,
   imponibileFattura,
 } from "@/lib/subappaltatori/controlloFatturaSubappalto";
+import "./dettaglioSub.css";
 import { useState } from "react";
 import {
   useConfrontoSubappalto,
@@ -34,6 +35,7 @@ export function ConfrontoSubappalto(
 ) {
   const { query, salva } = useConfrontoSubappalto(props);
   const [errore, setErrore] = useState("");
+  const [esteso,espandi]=useState(false);
   const dati = query.data;
   const risultato = dati && confrontoCommessa(dati);
   const c = risultato?.conto;
@@ -45,13 +47,21 @@ export function ConfrontoSubappalto(
         if (!aperto) props.chiudi();
       }}
     >
-      <DialogContent className="max-h-[90dvh] w-[96vw] max-w-5xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className={"ce-drawer "+(esteso?"ce-esteso":"")}>
+        <DialogHeader id="ce-inizio">
           <DialogTitle className="pr-6">{props.titolo}</DialogTitle>
           <DialogDescription>
             Importi IVA esclusa, oneri di sicurezza inclusi. Le misure e le
             fatture documentano lo stesso lavoro e non si sommano ai SAL.
           </DialogDescription>
+          <nav aria-label="Sezioni del contratto">
+            {c && [["Sintesi","inizio"],["Storico","base"],["SAL e fatture","doc"],["Misure","misure"],["Varianti","varianti"]].map(([label,id])=><button type="button" key={id} onClick={()=>{
+              const el=document.getElementById("ce-"+id);
+              if(el instanceof HTMLDetailsElement)el.open=true;
+              el?.scrollIntoView({block:"start"});
+            }}>{label}</button>)}
+            <button type="button" aria-pressed={esteso} onClick={()=>espandi(!esteso)}>{esteso?"Riduci":"Espandi"}</button>
+          </nav>
         </DialogHeader>
         {query.isError ? (
           <p role="alert">
@@ -207,7 +217,7 @@ export function ConfrontoSubappalto(
                   {a}
                 </p>
               ))}
-            <details open={!base} className="rounded-lg border p-3">
+            <details id="ce-base" open={!base} className="rounded-lg border p-3">
               <summary className="cursor-pointer font-medium">
                 Budget e offerta ·{" "}
                 {base ? "versione " + base.versione : "riferimenti da inserire"}
@@ -302,7 +312,7 @@ export function ConfrontoSubappalto(
                 </p>
               ))}
             </details>
-            <details className="rounded-lg border p-3 text-sm">
+            <details id="ce-doc" className="rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer font-medium">
                 Documenti · {dati.sal.length} SAL · {dati.fatture.length}{" "}
                 {dati.fatture.length === 1
@@ -338,7 +348,7 @@ export function ConfrontoSubappalto(
                 </p>
               ))}
             </details>
-            <h3 className="font-semibold">
+            <h3 id="ce-misure" className="font-semibold">
               Lavorazioni{" "}
               {dati.quadri[0]
                 ? "· revisione " + dati.quadri[0].revisione
@@ -470,6 +480,7 @@ export function ConfrontoSubappalto(
                 senza voce. Verificare prima di usare i residui.
               </p>
             )}
+            <h3 id="ce-varianti" className="font-semibold">Varianti · {dati.varianti.length}</h3>
             {dati.varianti.map((v) => (
               <p className="text-sm" key={v.id}>
                 {new Date(v.created_at).toLocaleDateString("it-IT")} ·{" "}

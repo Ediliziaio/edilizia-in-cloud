@@ -12,7 +12,7 @@ export interface DestinazioneSub {
   contrattoId: string;
 }
 
-async function carica({
+export async function carica({
   companyId,
   orderId,
   contrattoId,
@@ -140,7 +140,10 @@ export function useConfrontoSubappalto(d: DestinazioneSub) {
             : "Salvataggio non riuscito. Controlla i permessi e riprova.",
         );
     },
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey }),
+      client.invalidateQueries({queryKey:["order-supplier-payments","lotti-ce",d.companyId,d.orderId]}),
+    ]),
   });
   return { query, salva };
 }

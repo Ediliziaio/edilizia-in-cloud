@@ -1,3 +1,5 @@
+import { QuadroCantiere } from "./QuadroCantiere";
+import { LottiCommessa } from "./LottiCommessa";
 import { confrontoSal, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
 import { useImpegniAcquisti } from "@/hooks/useImpegniAcquisti";
 import { useMemo, useState } from "react";
@@ -494,6 +496,14 @@ export function OrderEconomicsSummary({
         )}
       </CardHeader>
       <CardContent className="max-sm:p-3 max-sm:pt-0">
+        {permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin && (
+          <QuadroCantiere key={orderId} preferenze={orderId} conto={conto}
+            base={confronto && impegno === 0 ? salConfermato ?? null : null}
+            etichetta={confronto && impegno === 0 ? "Su SAL confermato" : "In attesa di SAL o verifica impegni"}>
+            {permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables &&
+              <LottiCommessa orderId={orderId} modifica={!!permessi.canEditOrders && !permessi.solaLettura} />}
+          </QuadroCantiere>
+        )}
         {/* Controlli della commessa: una riga sola. Se sono tutti a posto basta
             il segno di spunta; quelli da sistemare si leggono come pillole e il
             dettaglio si apre a richiesta (prima erano sette riquadri grandi). */}
@@ -561,6 +571,8 @@ export function OrderEconomicsSummary({
           );
         })()}
 
+        <details open={!(permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin)}>
+        <summary className="cursor-pointer py-2 text-sm font-semibold">{t("Composizione dei costi, impegni e cassa")}</summary>
         {/* Su desktop la colonna donut si allarga (era fissa 200px mentre la
             colonna KPI si stirava a nastro sui monitor larghi → donut minuscolo
             e sbilanciato). minmax(0,1fr) evita l'overflow del contenuto denso. */}
@@ -703,6 +715,7 @@ export function OrderEconomicsSummary({
           </div>
         </div>
 
+        </details>
           {vehicleCostsError && (
           <p className="mt-3 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
             {t("La stima dei mezzi non è disponibile; ricavi, costi diretti e margine restano invariati.")}

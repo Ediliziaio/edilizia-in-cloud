@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { chromium } from "playwright";
@@ -184,6 +184,10 @@ try {
  import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
  import {caricaDossierEconomico} from "./src/lib/orders/dossierEconomico";
  import {supabase} from "./src/integrations/supabase/client";
+ import {leggiLotti} from "./src/lib/subappaltatori/quadroCantiere";
+ import {carica} from "./src/hooks/useConfrontoSubappalto";
+ window.leggi=async d=>({lotti:await leggiLotti(supabase,d.company_id,d.order_id),conto:(await caricaDossierEconomico(supabase,d.order_id)).conto});
+ window.dettaglio=d=>carica({companyId:d.company_id,orderId:d.order_id,contrattoId:d.id});
  window.verificaConto=async id=>{const x=await caricaDossierEconomico(supabase,id);return {costo:x.conto.costiConsuntivo, margine:x.margineDiretto.importo,righe:x.conto.righe.map(r=>[r.key,r.consuntivo]),quadro:x.totaliQuadro}};
  import {ConfrontoSubappalto} from "./src/components/orders/ConfrontoSubappalto";
  const d=window.contratto;
@@ -203,6 +207,8 @@ try {
       },
     });
     browser = await chromium.launch();
+    let quadro;
+    const schede = {};
     for (const d of contratti) {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 1550 },
@@ -244,6 +250,8 @@ try {
       await page.goto("http://127.0.0.1:49198");
       await page.addStyleTag({ content: css });
       await page.evaluate((x) => (window.contratto = x), d);
+      for (const f of result.outputFiles.filter((x) => x.path.endsWith(".css")))
+        await page.addStyleTag({ content: f.text });
       await page.addScriptTag({
         content: result.outputFiles.find((f) => f.path.endsWith(".js")).text,
       });
@@ -269,6 +277,24 @@ try {
           path: "/tmp/ce22-" + d.descrizione_lavori + ".png",
           fullPage: true,
         });
+        if (!quadro) {
+          quadro = await page.evaluate((x) => window.leggi(x), d);
+          assert.equal(quadro.lotti.length, 6);
+          for (const [key, n] of Object.entries({
+            budget: 47800,
+            offerta: 48850,
+            contratto: 50000,
+            approvato: 50000,
+            fatturato: 50000,
+            pagato: 50000,
+            delta: 2200,
+          }))
+            assert.equal(
+              quadro.lotti.reduce((a, b) => a + b[key], 0),
+              n,
+            );
+        }
+        schede[d.id] = await page.evaluate((x) => window.dettaglio(x), d);
         await page.getByText(/Budget e offerta/).click({ timeout: 3000 });
         await page
           .getByLabel(/Documento di riferimento/)
@@ -323,6 +349,20 @@ try {
           assert.equal(dati.quadro.pagato, 50000);
           assert.equal(dati.quadro.daPagare, 0);
           assert.equal(dati.quadro.cassa, -50000);
+          // Solo nel clone CE22 da eliminare. Riproduci la vecchia classificazione
+          // automatica e verifica che emerga senza raddoppiare il consuntivo.
+          assert.equal(quadro.lotti.flatMap((x) => x.avvisi).length, 0);
+          sql(
+            "update public.company_costs set category='materiali',supplier_id=null,conto_generale_id=null,ripartizione_categorie=null where id in (select company_cost_id from public.fatture_ricevute where numero_fattura='CE22-Posa1');",
+          );
+          const anomalia = await page.evaluate((x) => window.leggi(x), d);
+          assert.equal(anomalia.conto.costiConsuntivo, 50000);
+          assert.equal(
+            anomalia.lotti.filter((x) =>
+              x.avvisi.some((a) => a.includes("CE22-Posa1")),
+            ).length,
+            1,
+          );
         }
         assert.deepEqual(errors, []);
         console.log(
@@ -338,6 +378,8 @@ try {
       }
       await page.close();
     }
+    if (process.env.CE_ANTEPRIMA)
+      writeFileSync("work/ce22.json", JSON.stringify({ ...quadro, schede }));
   } finally {
     if (browser) await browser.close();
     for (const id of containers)

@@ -1,0 +1,65 @@
+[role="dialog"].ce-drawer {
+  width: min(100vw, 1050px);
+  max-width: 100vw;
+  max-height: 100dvh;
+  height: 100dvh;
+  top: 0;
+  left: auto;
+  right: 0;
+  transform: none;
+  translate: none;
+  border-radius: 0;
+  padding: 24px;
+  align-content: start;
+  color: #163150;
+  background: white;
+  animation: none;
+}
+[role="dialog"].ce-drawer.ce-esteso {
+  width: 100vw;
+}
+.ce-drawer nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-block: 10px;
+}
+.ce-drawer nav button {
+  white-space: nowrap;
+  background: #f0f5fd;
+  color: #1756af;
+  font-weight: 550;
+  font-size: 13px;
+  border-radius: 7px;
+  padding: 8px 11px;
+}
+.ce-drawer nav button:hover {
+  background: #dceaff;
+}
+.ce-drawer nav button:last-child {
+  margin-left: auto;
+}
+.ce-drawer summary {
+  color: #205eb9;
+}
+.ce-drawer details[open] > summary {
+  margin-bottom: 10px;
+}
+.ce-drawer tr > * {
+  padding: 9px 7px;
+  border-bottom: 1px solid #e8eef5;
+}
+.ce-drawer thead {
+  background: #f2f6fc;
+}
+.ce-drawer [id] {
+  scroll-margin-top: 16px;
+}
+@media (max-width: 600px) {
+  [role="dialog"].ce-drawer {
+    padding: 14px;
+  }
+  .ce-drawer nav button:last-child {
+    display: none;
+  }
+}
