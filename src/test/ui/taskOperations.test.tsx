@@ -1,3 +1,4 @@
+import { setupRadixMenus, scegliNelMenu } from "@/test/helpers/radixMenus";
 import "@testing-library/jest-dom/vitest";
 import {
   fireEvent,
@@ -54,6 +55,7 @@ function show(ui: React.ReactNode) {
     <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>,
   );
 }
+setupRadixMenus();
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
@@ -122,9 +124,7 @@ it("crea in blocco, scavalca il cambio anno e riusa gli identificativi dopo un e
     .mockResolvedValueOnce({ error: null });
   show(<TaskPackage company="A" id="t" steps={["Misure", "Posa"]} />);
   fireEvent.click(screen.getByText("Crea incarichi dal modello"));
-  fireEvent.change(screen.getByLabelText("Destinatario"), {
-    target: { value: "luca" },
-  });
+  await scegliNelMenu("Destinatario", /Luca/);
   fireEvent.change(screen.getByLabelText("Prima scadenza"), {
     target: { value: "2026-12-31" },
   });
@@ -147,4 +147,55 @@ it("crea in blocco, scavalca il cambio anno e riusa gli identificativi dopo un e
   ]);
   expect(rows[0].id).not.toEqual(rows[1].id);
   expect(db.insert.mock.calls[1][0]).toEqual(rows);
+});
+
+it("cerca anche senza accenti e conferma con Invio senza inviare il modulo", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    const { TaskPersonPicker } =
+      await import("@/components/tasks/TaskPersonPicker");
+    const select = vi.fn(),
+      submit = vi.fn();
+    const options = [
+      "Anna",
+      "Mauro",
+      "Nina",
+      "Pietro",
+      "Luisa",
+      "Niccolò Verdi",
+    ].map((label, i) => ({ label, value: String(i) }));
+    show(
+      <form onSubmit={submit}>
+        <TaskPersonPicker
+          label="Destinatario"
+          value="0"
+          options={options}
+          onValueChange={select}
+        />
+      </form>,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Destinatario" });
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const input = await screen.findByPlaceholderText("Cerca per nome");
+    fireEvent.change(input, { target: { value: "zzzz" } });
+    expect(await screen.findByText("Nessun risultato")).toBeVisible();
+    fireEvent.change(input, { target: { value: "niccolo" } });
+    expect(
+      await screen.findByRole("option", { name: "Niccolò Verdi" }),
+    ).toBeVisible();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(select).toHaveBeenCalledWith("5"));
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("option")).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

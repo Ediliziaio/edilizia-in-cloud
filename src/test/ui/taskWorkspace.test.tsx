@@ -1,3 +1,4 @@
+import { setupRadixMenus, scegliNelMenu } from "@/test/helpers/radixMenus";
 import "@testing-library/jest-dom/vitest";
 import {
   fireEvent,
@@ -86,6 +87,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     }),
   },
 }));
+setupRadixMenus();
 afterEach(cleanup);
 beforeEach(() => {
   state.channel.mockReset();
@@ -129,9 +131,7 @@ it("delega dal messaggio e conserva origine e chiave dopo errore", async () => {
   expect(screen.getByLabelText("Risultato richiesto")).toHaveValue(
     "Misurare la porta",
   );
-  fireEvent.change(screen.getByRole("combobox", { name: /Destinatario/ }), {
-    target: { value: "luca" },
-  });
+  await scegliNelMenu("Destinatario", /Luca/);
   fireEvent.change(screen.getByLabelText("Scadenza"), {
     target: { value: "2026-12-22" },
   });
@@ -214,13 +214,19 @@ it("recupera il testo nella stessa sessione senza ripristinare destinatari", asy
     await screen.findByPlaceholderText("Scrivi un commento..."),
     { target: { value: "Misure parete" } },
   );
-  fireEvent.click(screen.getByLabelText(/Notifica @Luca/));
+  expect(screen.queryByRole("checkbox", { name: /Luca/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Notifica" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Luca/ }));
+  expect(screen.getByRole("checkbox", { name: /Luca/ })).toBeChecked();
   first.unmount();
   mount();
   expect(
     await screen.findByPlaceholderText("Scrivi un commento..."),
   ).toHaveValue("Misure parete");
-  expect(screen.getByLabelText(/Notifica @Luca/)).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Notifica" }));
+  expect(
+    await screen.findByRole("checkbox", { name: /Luca/ }),
+  ).not.toBeChecked();
 });
 it("non invoca il servizio senza attivazione, poi usa una sola richiesta e permette la revisione", async () => {
   state.invoke.mockResolvedValue({ data: { text: "Rilievo" }, error: null });
@@ -287,4 +293,27 @@ it("aggiorna la conversazione corretta e rilascia il canale alla chiusura", asyn
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["task-mail"] });
   view.unmount();
   expect(state.removeChannel).toHaveBeenCalledWith(channel);
+});
+it("permette di togliere la notifica dal riepilogo mantenendo il testo", async () => {
+  mount();
+  const input = await screen.findByPlaceholderText("Scrivi un commento...");
+  fireEvent.change(input, { target: { value: "Ciao @Luc" } });
+  fireEvent.click(await screen.findByText("@Luca Sala"));
+  const chip = screen.getByRole("button", { name: "@Luca Sala" });
+  fireEvent.click(chip);
+  expect(input).toHaveValue("Ciao @Luca Sala ");
+  expect(screen.queryByRole("button", { name: "@Luca Sala" })).toBeNull();
+});
+it("isola la delega e torna alla bozza quando si annulla", async () => {
+  mount();
+  const comment = await screen.findByPlaceholderText("Scrivi un commento...");
+  fireEvent.change(comment, { target: { value: "Da verificare" } });
+  fireEvent.click(await screen.findByText("Delega"));
+  expect(comment).not.toBeVisible();
+  expect(screen.getByText("Conferma")).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "+ Delega attività" })).toBeNull();
+  fireEvent.click(screen.getByText("Annulla"));
+  expect(comment).toBeVisible();
+  expect(comment).toHaveValue("Da verificare");
+  expect(state.action).not.toHaveBeenCalled();
 });

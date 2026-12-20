@@ -1297,11 +1297,11 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
           </DialogHeader>
           {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
-            <div className="min-w-0 flex-1 break-words"><span className="block text-xs font-medium text-primary">{editingTask.order?.order_code}</span><b className="text-base">{editingTask.title}</b></div>
+            <div className="min-w-0 basis-full break-words sm:flex-1"><span className="block text-xs font-medium text-primary">{editingTask.order?.order_code}</span><b className="text-base">{editingTask.title}</b></div>
             <span className="rounded-lg bg-muted px-2 py-1">{tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}</span>
             <span>{editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")} · {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</span>
-            <button type="button" className="hidden text-primary lg:block" onClick={()=>setExpanded(!dialogExpanded)}>{dialogExpanded?tr("Riduci"):tr("Espandi")}</button>
-            <div className="flex w-full gap-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg aria-pressed:bg-muted aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</button>)}</div>
+            <button type="button" className="hidden rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-muted lg:block" onClick={()=>setExpanded(!dialogExpanded)}>{dialogExpanded?tr("Riduci"):tr("Espandi")}</button>
+            <div className="flex w-full gap-1 rounded-xl bg-muted p-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</button>)}</div>
           </div>}
           <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
           <form className="min-w-0" id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>

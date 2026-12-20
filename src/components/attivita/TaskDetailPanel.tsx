@@ -1,3 +1,4 @@
+import {TaskPersonPicker} from "@/components/tasks/TaskPersonPicker";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import {TaskContext,TaskHistory} from "./TaskDocuments";
 import { useState, useMemo } from "react";
@@ -28,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Calendar,
   Clock,
@@ -790,41 +790,13 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
                     {tr("Assegnato a")}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Avatar className="hidden sm:flex w-6 h-6">
-                      <AvatarFallback className="text-[10px] bg-orange-500/15 text-orange-700 dark:text-orange-300">
-                        {(task.assigned_profile
-                          ? (task.assigned_profile.first_name?.[0] ?? "?")
-                          : "?"
-                        ).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <Select
-                      disabled={!access.isAdmin}
-                      value={
-                        (task.assigned_to as string | null | undefined) ??
-                        "none"
-                      }
-                      onValueChange={(val) =>
-                        updateMutation.mutate({
-                          assigned_to: val === "none" ? null : val,
-                        })
-                      }
-                    >
-                      <SelectTrigger
-                        className="h-7 w-auto max-w-full text-sm"
-                        aria-label={tr("Cambia assegnatario")}
-                      >
-                        <SelectValue placeholder={tr("Non assegnato")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{tr("Non assegnato")}</SelectItem>
-                        {opzioniAssegnatario.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.nome}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <TaskPersonPicker
+                      label={tr("Cambia assegnatario")}
+                      disabled={!access.isAdmin || updateMutation.isPending}
+                      value={task.assigned_to ?? ""}
+                      options={[{value:"",label:tr("Non assegnato")}, ...opzioniAssegnatario.map(u=>({value:u.id,label:u.nome}))]}
+                      onValueChange={value=>updateMutation.mutate({assigned_to:value||null})}
+                    />
                   </div>
                 </div>
               </div>

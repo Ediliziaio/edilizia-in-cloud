@@ -40,3 +40,10 @@ Applicare solo in ambiente di prova le migrazioni del ramo in ordine, con 202912
 ## Ripristino
 
 Sospendere le scritture e verificare i controlli attivi con il nuovo client. Lo script si interrompe se ne trova di abilitati. Disattivarli solo dopo la verifica delle attività interessate. Riportare il client alla versione precedente ed eseguire come proprietario prima `scripts/attivita/ripristino_riscontri.sql`, che archivia controlli e menzioni e conserva la colonna storica. Solo se si ritira anche la collaborazione seguire poi `scripts/attivita/ripristino_collaborazione.sql`. Prima di riapplicare le migrazioni pianificare il recupero dei dati archiviati.
+
+## Aggiornamento grafico delle assegnazioni
+
+- **Assegna a** e **Destinatario** mostrano la scelta attuale. Fino a cinque opzioni si usa il menu breve. Oltre questa soglia cercare per nome anche senza accenti. Freccia giù apre il menu e Invio sceglie la persona. Per salvare usare il comando del modulo. Nel pannello di dettaglio con modifica immediata la scelta aggiorna direttamente il responsabile, come prima.
+- In **Messaggi** aprire **Notifica** o scrivere @. I destinatari scelti restano visibili sopra il testo. La × rimuove una notifica lasciando invariato il testo. Il menu con i tre puntini contiene le azioni secondarie.
+- **Delega** mostra temporaneamente il modulo al posto della conversazione. Annullando si ritrova la bozza. Confermare la delega e salvare i dettagli dell’attività sono due azioni separate.
+- Per ripetere i test usare i due comandi Vitest sopra con l’aggiunta di `ufficioCreazioneProtetta.test`. Nell’esecuzione congiunta sono passati 348 test in 39 file. TypeScript mirato su 50 file senza diagnostiche. Verificate le anteprime React con conversazione e delega a 390 e 1366 px, su dati di esempio. Nessuna migrazione aggiuntiva per questa revisione grafica.

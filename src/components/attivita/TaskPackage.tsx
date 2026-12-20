@@ -1,3 +1,5 @@
+import { canReceiveTask } from "@/lib/attivita/recipients";
+import { TaskPersonPicker } from "@/components/tasks/TaskPersonPicker";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
@@ -23,10 +25,18 @@ export function TaskPackage({
   const { data: staff = [] } = useCompanyStaffUsers(company);
   const [person, setPerson] = useState(""),
     [date, setDate] = useState("");
+  const recipients = staff
+    .filter(canReceiveTask)
+    .map((u) => ({
+      value: u.id,
+      label:
+        [u.first_name, u.last_name].filter(Boolean).join(" ") || t("Utente"),
+    }));
+  const validPerson = recipients.some((o) => o.value === person);
   const request = useRef<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const create = useMutation({
     mutationFn: async () => {
-      if (!user || !date || !person || !steps.length) throw Error();
+      if (!user || !date || !validPerson || !steps.length) throw Error();
       const key = JSON.stringify([company, user.id, id, person, date, steps]);
       if (request.current.key !== key)
         request.current = { key, ids: steps.map(() => crypto.randomUUID()) };
@@ -60,7 +70,7 @@ export function TaskPackage({
         invalidateOfficeWorkspace(qc),
         qc.invalidateQueries({ queryKey: ["task-actions", company, id] }),
         qc.invalidateQueries({ queryKey: ["task-mail"] }),
-        qc.invalidateQueries({ queryKey: ["task-children","tree",company] }),
+        qc.invalidateQueries({ queryKey: ["task-children", "tree", company] }),
       ]);
     },
     onError: () => toast.error(t("Creazione non riuscita")),
@@ -74,34 +84,13 @@ export function TaskPackage({
         disabled={create.isPending || create.isSuccess}
         className="space-y-2"
       >
-        <select
-          aria-label={t("Destinatario")}
-          className="w-full rounded-md border bg-background p-2"
+        <TaskPersonPicker
+          label={t("Destinatario")}
           value={person}
-          onChange={(e) => setPerson(e.target.value)}
-        >
-          <option value="">{t("Scegli una persona")}</option>
-          {staff
-            .filter(
-              (u) =>
-                !u.roles ||
-                u.roles.some((r) =>
-                  [
-                    "company_admin",
-                    "company_staff",
-                    "employee",
-                    "worker",
-                    "salesperson",
-                    "call_center",
-                  ].includes(r),
-                ),
-            )
-            .map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.first_name} {u.last_name}
-              </option>
-            ))}
-        </select>
+          onValueChange={setPerson}
+          options={recipients}
+          disabled={create.isPending || create.isSuccess}
+        />
         <label>
           {t("Prima scadenza")}
           <input
@@ -119,7 +108,7 @@ export function TaskPackage({
           ))}
         <Button
           type="button"
-          disabled={!date || !person}
+          disabled={!date || !validPerson}
           onClick={() => create.mutate()}
         >
           {create.isSuccess ? t("Incarichi creati") : t("Conferma")} ·{" "}

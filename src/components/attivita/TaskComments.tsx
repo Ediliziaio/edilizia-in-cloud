@@ -1,3 +1,16 @@
+import { AtSign, Ellipsis, X, Users } from "lucide-react";
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { filtroRicercaComando } from "@/lib/search/commandFilter";
 import { readDraft, writeDraft } from "@/lib/attivita/draft";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useEffect, useState, type ReactNode } from "react";
@@ -18,6 +31,7 @@ import { caricaProfiliPerId } from "@/lib/profilesLookup";
 interface TaskCommentsProps {
   participants?: { id: string; name: string }[];
   pins?: Set<string>;
+  more?: (comment: { id: string; content: string }) => ReactNode;
   tools?: (comment: { id: string; content: string }) => ReactNode;
   assignee?: string | null;
   assigneeName?: string;
@@ -32,6 +46,7 @@ export function TaskComments({
   participants = [],
   pins,
   tools,
+  more,
   assignee,
   orderId,
   assigneeName,
@@ -45,7 +60,7 @@ export function TaskComments({
   const { user, role, isImpersonating } = useAuth();
   const queryClient = useQueryClient();
   const [reply, setReply] = useState<string | null>(null);
-  const [others, setOthers] = useState<string[]>([]);
+
   const [title, setTitle] = useState<string | null>(null);
   const [linked, link] = useState(false);
   const follow = useMutation({
@@ -71,7 +86,7 @@ export function TaskComments({
     },
     onError: () => toast.error(tr("Creazione non riuscita")),
   });
-  const [notify, setNotify] = useState(false);
+
   const draftKey = JSON.stringify([
     "task-draft",
     companyId,
@@ -91,7 +106,24 @@ export function TaskComments({
     setDraft({ key: draftKey, text });
     writeDraft(draftKey, text);
   }
-  const [team, setTeam] = useState(false);
+  const [selection, setSelection] = useState<{
+    key: string;
+    people: string[];
+    office?: string;
+  }>({ key: draftKey, people: [] });
+  const [search, setSearch] = useState("");
+  function togglePerson(id: string, checked: boolean) {
+    setSelection({
+      key: draftKey,
+      office: selectedOffice,
+      people: checked
+        ? [...new Set([...selected, id])]
+        : selected.filter((x) => x !== id),
+    });
+  }
+  function toggleOffice(id?: string) {
+    setSelection({ key: draftKey, people: selected, office: id });
+  }
   const office = useQuery({
     queryKey: ["task-mention-office", companyId, taskId, user?.id, role],
     enabled: !!companyId && !readOnly && !!user?.id,
@@ -171,6 +203,33 @@ export function TaskComments({
     };
   }, [uid, companyId, taskId, queryClient]);
 
+  const choices = new Map(participants.map((p) => [p.id, p.name]));
+  for (const c of comments)
+    if (c.profile)
+      choices.set(
+        c.user_id,
+        [c.profile.first_name, c.profile.last_name].filter(Boolean).join(" "),
+      );
+  if (assignee) choices.set(assignee, assigneeName || t("Utente"));
+  if (uid) choices.delete(uid);
+  const selected =
+    selection.key === draftKey
+      ? selection.people.filter((id) => choices.has(id))
+      : [];
+  const selectedOffice =
+    selection.key === draftKey && selection.office === office.data?.id
+      ? selection.office
+      : undefined;
+  const others = selected.filter((id) => id !== assignee);
+  const notify = !!assignee && selected.includes(assignee);
+  const options = [...choices].filter(
+    ([, label]) => !search || filtroRicercaComando(label, search) > 0,
+  );
+  const officeOption =
+    office.data &&
+    (!search || filtroRicercaComando(office.data.nome, search) > 0)
+      ? office.data
+      : null;
   const addMutation = useMutation({
     mutationFn: async (text: string) => {
       if (!user) throw new Error(t("Non autenticato"));
@@ -181,7 +240,7 @@ export function TaskComments({
         content: text,
         reply_to: reply,
         notify_ids: others,
-        ...(team && office.data ? { notify_office_id: office.data.id } : {}),
+        ...(selectedOffice ? { notify_office_id: selectedOffice } : {}),
       } as any);
       if (error) throw error;
       await logTaskActivity({
@@ -201,10 +260,9 @@ export function TaskComments({
       });
       void queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       setContent("");
-      setTeam(false);
-      setNotify(false);
+      setSelection({ key: draftKey, people: [] });
       setReply(null);
-      setOthers([]);
+
       queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
     },
     onError: (e: any) => toast.error(e.message),
@@ -234,15 +292,6 @@ export function TaskComments({
     },
   });
 
-  const choices = new Map(participants.map((p) => [p.id, p.name]));
-  for (const c of comments)
-    if (c.profile)
-      choices.set(
-        c.user_id,
-        [c.profile.first_name, c.profile.last_name].filter(Boolean).join(" "),
-      );
-  if (assignee) choices.set(assignee, assigneeName || t("Utente"));
-  if (uid) choices.delete(uid);
   const mention = content.match(/(?:^|\s)@([^@\n]{0,40})$/);
   const handleSubmit = () => {
     if (readOnly || addMutation.isPending || !content.trim()) return;
@@ -315,19 +364,36 @@ export function TaskComments({
                     {c.content}
                   </p>
                   {!readOnly && (
-                    <div className="flex flex-wrap gap-3 text-xs text-blue-700">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-primary [&>button]:min-h-9">
                       <button type="button" onClick={() => setReply(c.id)}>
                         {tr("Rispondi")}
                       </button>
                       {tools?.(c)}
-                      {companyId && (
-                        <button
-                          type="button"
-                          disabled={follow.isPending}
-                          onClick={() => setTitle(c.content.slice(0, 200))}
-                        >
-                          {tr("Crea attività per me")}
-                        </button>
+                      {(companyId || more) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={t("Altre azioni")}
+                              className="grid min-w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+                            >
+                              <Ellipsis size={17} />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {more?.(c)}
+                            {companyId && (
+                              <DropdownMenuItem
+                                disabled={follow.isPending}
+                                onSelect={() =>
+                                  setTitle(c.content.slice(0, 200))
+                                }
+                              >
+                                {tr("Crea attività per me")}
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                     </div>
                   )}
@@ -397,83 +463,107 @@ export function TaskComments({
           </button>
         </div>
       )}
-      {!readOnly &&
-        participants
-          .filter(
-            (p) =>
-              p.id !== uid &&
-              p.id !== assignee &&
-              !comments.some((c) => c.user_id === p.id),
-          )
-          .map((p) => (
-            <label key={p.id} className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={others.includes(p.id)}
-                disabled={others.length >= 10 && !others.includes(p.id)}
-                onChange={(e) =>
-                  setOthers(
-                    e.target.checked
-                      ? [...others, p.id]
-                      : others.filter((x) => x !== p.id),
-                  )
-                }
-              />
-              {tr("Notifica @")}
-              {p.name}
-            </label>
+      {!readOnly && (!!choices.size || office.data) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Popover onOpenChange={() => setSearch("")}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                disabled={addMutation.isPending}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-background px-3 text-xs font-medium text-muted-foreground hover:text-primary"
+              >
+                <AtSign size={14} />
+                {t("Notifica")}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              aria-label={t("Notifiche")}
+              className="w-72 max-w-[calc(100vw-24px)] rounded-xl p-2 text-sm"
+            >
+              {choices.size > 5 && (
+                <input
+                  type="search"
+                  className="mb-1 w-full rounded-lg border bg-background p-2"
+                  aria-label={t("Cerca per nome")}
+                  placeholder={t("Cerca per nome")}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              )}
+              <div className="max-h-56 overflow-y-auto overscroll-contain">
+                {officeOption && (
+                  <label className="flex min-h-11 items-center gap-2 border-b px-2 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={!!selectedOffice}
+                      disabled={addMutation.isPending}
+                      onChange={(e) =>
+                        toggleOffice(
+                          e.target.checked ? officeOption.id : undefined,
+                        )
+                      }
+                    />
+                    <Users size={15} />
+                    {t("Area / Ufficio")} · {officeOption.nome}
+                  </label>
+                )}
+                {options.map(([id, label]) => (
+                  <label
+                    key={id}
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(id)}
+                      disabled={
+                        addMutation.isPending ||
+                        (id !== assignee &&
+                          others.length >= 10 &&
+                          !selected.includes(id))
+                      }
+                      onChange={(e) => togglePerson(id, e.target.checked)}
+                    />
+                    <span className="sr-only">{tr("Notifica @")}</span>
+                    <span className="break-words">{label}</span>
+                  </label>
+                ))}
+                {!officeOption && !options.length && (
+                  <p className="p-3 text-muted-foreground">
+                    {t("Nessun risultato")}
+                  </p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+          {selectedOffice && (
+            <button
+              type="button"
+              disabled={addMutation.isPending}
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
+              onClick={() => toggleOffice()}
+            >
+              <Users size={14} />
+              <span className="truncate">{office.data?.nome}</span>
+              <X size={14} />
+            </button>
+          )}
+          {selected.map((id) => (
+            <button
+              type="button"
+              disabled={addMutation.isPending}
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
+              key={id}
+              onClick={() => togglePerson(id, false)}
+            >
+              <span className="truncate">@{choices.get(id)}</span>
+              <X size={14} />
+            </button>
           ))}
-      {!readOnly &&
-        comments
-          .filter(
-            (c, i) =>
-              c.user_id !== user?.id &&
-              c.user_id !== assignee &&
-              c.profile &&
-              comments.findIndex((x) => x.user_id === c.user_id) === i,
-          )
-          .map((c) => (
-            <label key={c.user_id} className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={others.includes(c.user_id)}
-                disabled={others.length >= 10 && !others.includes(c.user_id)}
-                onChange={(e) =>
-                  setOthers(
-                    e.target.checked
-                      ? [...others, c.user_id]
-                      : others.filter((x) => x !== c.user_id),
-                  )
-                }
-              />
-              {tr("Notifica @")}
-              {c.profile.first_name} {c.profile.last_name}
-            </label>
-          ))}
-      {!readOnly && assignee && assignee !== user?.id && (
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={notify}
-            onChange={(e) => setNotify(e.target.checked)}
-          />
-          {tr("Notifica @")}
-          {assigneeName}
-        </label>
-      )}
-      {!readOnly && office.data && (
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={team}
-            disabled={addMutation.isPending}
-            onChange={(e) => setTeam(e.target.checked)}
-          />
-          {t("Notifica")} @{office.data.nome}
-        </label>
+        </div>
       )}
       {mention && !readOnly && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
           {office.data &&
             office.data.nome
               .toLowerCase()
@@ -489,7 +579,7 @@ export function TaskComments({
                     " ";
                   if (next.length <= 1000) {
                     setContent(next);
-                    setTeam(true);
+                    toggleOffice(office.data?.id);
                   }
                 }}
               >
@@ -519,8 +609,7 @@ export function TaskComments({
                     " ";
                   if (next.length > 1000) return;
                   setContent(next);
-                  if (id === assignee) setNotify(true);
-                  else setOthers([...new Set([...others, id])]);
+                  togglePerson(id, true);
                 }}
               >
                 @{label}
@@ -545,7 +634,7 @@ export function TaskComments({
           <Button
             size="sm"
             variant="ghost"
-            className="h-auto px-2 self-end"
+            className="size-10 self-end rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground"
             type="button"
             onClick={handleSubmit}
             disabled={!content.trim() || addMutation.isPending}

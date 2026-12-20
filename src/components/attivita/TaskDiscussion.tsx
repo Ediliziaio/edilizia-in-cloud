@@ -1,3 +1,7 @@
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { canReceiveTask } from "@/lib/attivita/recipients";
+import { TaskPersonPicker } from "@/components/tasks/TaskPersonPicker";
 import { officeStatus } from "@/lib/orders/officeWorkspace";
 import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
 import { useRef } from "react";
@@ -29,6 +33,10 @@ import { TaskChecklist } from "./TaskChecklist";
 import { TaskAllegati } from "./TaskAllegati";
 import { TaskHistory } from "./TaskDocuments";
 import { Paperclip, MessagesSquare, ListChecks, History } from "lucide-react";
+function focusForm(node: HTMLHeadingElement | null) {
+  node?.focus();
+}
+
 export default function TaskDiscussion({
   id,
   orderId,
@@ -149,7 +157,9 @@ export default function TaskDiscussion({
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: ["task-mail"] }),
-        client.invalidateQueries({ queryKey: ["task-children","tree",company] }),
+        client.invalidateQueries({
+          queryKey: ["task-children", "tree", company],
+        }),
       ]);
       busy.current = false;
     },
@@ -178,7 +188,18 @@ export default function TaskDiscussion({
       blocking: false,
     });
   };
+  const composing = !!form && canTalk;
   const ready = canTalk && query.isSuccess && !write.isPending;
+  const recipients = form
+    ? staff
+        .filter(
+          (s) => (form.kind === "delegate" || s.id !== me) && canReceiveTask(s),
+        )
+        .map((s) => ({ value: s.id, label: person(s.id) }))
+    : [];
+  const validRecipient =
+    form?.kind === "answer" ||
+    recipients.some((o) => o.value === form?.recipient);
   const photo =
     rows.find((a) => a.kind === "photo" || a.kind === "clear_photo")?.kind ===
     "photo";
@@ -230,152 +251,159 @@ export default function TaskDiscussion({
   };
   return (
     <section className="min-w-0 space-y-3 rounded-2xl border bg-muted/30 p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <strong className="mr-auto">
-          {tr("Collaborazione ·").replace(/ ·$/, "")}
-        </strong>
-        {ready && (
-          <button
-            type="button"
-            className="min-h-10 text-primary"
-            onClick={() =>
-              send({ kind: following ? "unfollow" : "follow", recipient: me })
-            }
-          >
-            {following ? tr("Non seguire") : tr("Segui")}
-          </button>
-        )}
-        {admin && ready && (
-          <Button type="button" size="sm" onClick={() => open("delegate")}>
-            {tr("+ Delega attività")}
-          </Button>
-        )}
-      </div>
-      {assignee === me && (
-        <TaskTimer
-          company={company}
-          id={id}
-          estimate={estimate}
-          disabled={disabled || locked || readOnly}
-        />
-      )}
-      {query.isError && (
-        <button
-          type="button"
-          onClick={() => query.refetch()}
-          className="text-destructive"
-        >
-          {tr("Incarichi non disponibili · Riprova")}
-        </button>
-      )}
-      {children.length > 0 && (
-        <button
-          type="button"
-          onClick={() => select(1)}
-          className="w-full text-left text-xs"
-        >
-          {tr("Incarichi conclusi ·")} {done} / {children.length}
-          <progress
-            className="block h-2 w-full accent-primary"
-            value={done}
-            max={children.length}
-          />
-        </button>
-      )}
-      {photo && (
-        <p className="rounded-lg bg-amber-50 p-2 text-amber-900">
-          {tr("Foto richiesta prima della chiusura · Aggiungila nei file")}
-        </p>
-      )}
-      {pending.map((a) => (
-        <div
-          key={a.id}
-          className="rounded-lg border border-amber-300 bg-background p-3"
-        >
-          <b>
-            {answers.get(a.id) === "reject"
-              ? tr("Modifiche richieste")
-              : a.kind === "review"
-                ? tr("Approvazione necessaria")
-                : tr("Risposta richiesta")}{" "}
-            · {person(a.recipient)}
-          </b>
-          <p className="break-words">{a.subject}</p>
-          {ready &&
-            a.recipient === me &&
-            !answers.has(a.id) &&
-            (a.kind === "review" ? (
-              <div className="flex gap-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() =>
-                    send({
-                      kind: "approve",
-                      recipient: a.actor,
-                      reference_id: a.id,
-                    })
-                  }
-                >
-                  {tr("Approva")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    send({
-                      kind: "reject",
-                      recipient: a.actor,
-                      reference_id: a.id,
-                    })
-                  }
-                >
-                  {tr("Chiedi modifiche")}
-                </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="min-h-10 text-primary"
-                onClick={() => open("answer", "", a.id, a.actor)}
-              >
-                {tr("Rispondi alla richiesta")}
-              </button>
-            ))}
-          {ready && admin && (
+      <div hidden={composing} className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="mr-auto">
+            {tr("Collaborazione ·").replace(/ ·$/, "")}
+          </strong>
+          {ready && (
             <button
               type="button"
-              className="min-h-10 text-muted-foreground"
+              className="min-h-10 text-primary"
               onClick={() =>
-                send({ kind: "cancel", recipient: a.actor, reference_id: a.id })
+                send({ kind: following ? "unfollow" : "follow", recipient: me })
               }
             >
-              {tr("Ritira richiesta")}
+              {following ? tr("Non seguire") : tr("Segui")}
             </button>
           )}
+          {admin && ready && (
+            <Button type="button" size="sm" onClick={() => open("delegate")}>
+              {tr("+ Delega attività")}
+            </Button>
+          )}
         </div>
-      ))}
-      <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
-        {menu.map(([label, Icon], i) => (
+        {assignee === me && (
+          <TaskTimer
+            company={company}
+            id={id}
+            estimate={estimate}
+            disabled={disabled || locked || readOnly}
+          />
+        )}
+        {query.isError && (
           <button
             type="button"
-            key={label}
-            aria-pressed={active === i}
-            className="flex min-h-11 min-w-0 flex-col px-0 items-center justify-center gap-1 rounded-lg text-xs aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm xl:flex-row [overflow-wrap:anywhere]"
-            onClick={() => select(i)}
+            onClick={() => query.refetch()}
+            className="text-destructive"
           >
-            <Icon size={15} />
-            {tr(label)}
+            {tr("Incarichi non disponibili · Riprova")}
           </button>
+        )}
+        {children.length > 0 && (
+          <button
+            type="button"
+            onClick={() => select(1)}
+            className="w-full text-left text-xs"
+          >
+            {tr("Incarichi conclusi ·")} {done} / {children.length}
+            <progress
+              className="block h-2 w-full accent-primary"
+              value={done}
+              max={children.length}
+            />
+          </button>
+        )}
+        {photo && (
+          <p className="rounded-lg bg-amber-50 p-2 text-amber-900">
+            {tr("Foto richiesta prima della chiusura · Aggiungila nei file")}
+          </p>
+        )}
+        {pending.map((a) => (
+          <div
+            key={a.id}
+            className="rounded-lg border border-amber-300 bg-background p-3"
+          >
+            <b>
+              {answers.get(a.id) === "reject"
+                ? tr("Modifiche richieste")
+                : a.kind === "review"
+                  ? tr("Approvazione necessaria")
+                  : tr("Risposta richiesta")}{" "}
+              · {person(a.recipient)}
+            </b>
+            <p className="break-words">{a.subject}</p>
+            {ready &&
+              a.recipient === me &&
+              !answers.has(a.id) &&
+              (a.kind === "review" ? (
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      send({
+                        kind: "approve",
+                        recipient: a.actor,
+                        reference_id: a.id,
+                      })
+                    }
+                  >
+                    {tr("Approva")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      send({
+                        kind: "reject",
+                        recipient: a.actor,
+                        reference_id: a.id,
+                      })
+                    }
+                  >
+                    {tr("Chiedi modifiche")}
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="min-h-10 text-primary"
+                  onClick={() => open("answer", "", a.id, a.actor)}
+                >
+                  {tr("Rispondi alla richiesta")}
+                </button>
+              ))}
+            {ready && admin && (
+              <button
+                type="button"
+                className="min-h-10 text-muted-foreground"
+                onClick={() =>
+                  send({
+                    kind: "cancel",
+                    recipient: a.actor,
+                    reference_id: a.id,
+                  })
+                }
+              >
+                {tr("Ritira richiesta")}
+              </button>
+            )}
+          </div>
         ))}
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
+          {menu.map(([label, Icon], i) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={active === i}
+              className="flex min-h-11 min-w-0 flex-col px-0 items-center justify-center gap-1 rounded-lg text-xs aria-pressed:bg-background aria-pressed:text-primary aria-pressed:font-semibold aria-pressed:shadow-sm hover:bg-background/70 xl:flex-row [overflow-wrap:anywhere]"
+              onClick={() => select(i)}
+            >
+              <Icon size={15} />
+              {tr(label)}
+            </button>
+          ))}
+        </div>
       </div>
       {form && canTalk && (
         <form
-          className="space-y-3 rounded-xl border bg-background p-3"
+          aria-label={tr(labels[form.kind])}
+          className="space-y-3 rounded-xl bg-background p-3 shadow-sm [&_label]:text-xs [&_label]:font-medium [&_input]:text-sm [&_textarea]:text-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!ready) return;
+            if (!ready || !validRecipient) return;
             const {
               kind,
               recipient,
@@ -394,50 +422,38 @@ export default function TaskDiscussion({
             });
           }}
         >
-          <b>{tr(labels[form.kind])}</b>
+          <h3 className="text-base font-semibold" tabIndex={-1} ref={focusForm}>
+            {tr(labels[form.kind])}
+          </h3>
+          {query.isError && (
+            <button
+              type="button"
+              className="text-destructive"
+              onClick={() => query.refetch()}
+            >
+              {tr("Incarichi non disponibili · Riprova")}
+            </button>
+          )}
           {form.kind !== "answer" && (
-            <label className="block">
-              {tr("Destinatario")}
-              <select
-                className="block w-full rounded-md border bg-background p-2"
-                required
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {tr("Destinatario")}
+              </span>
+              <TaskPersonPicker
+                label={tr("Destinatario")}
+                options={recipients}
                 value={form.recipient}
-                onChange={(e) =>
-                  setForm({ ...form, recipient: e.target.value })
-                }
-              >
-                <option value="">{tr("Scegli una persona")}</option>
-                {staff
-                  .filter(
-                    (s) =>
-                      (form.kind === "delegate" || s.id !== me) &&
-                      (!s.roles ||
-                        s.roles.some((r) =>
-                          [
-                            "company_admin",
-                            "company_staff",
-                            "employee",
-                            "worker",
-                            "salesperson",
-                            "call_center",
-                          ].includes(r),
-                        )),
-                  )
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {person(s.id)}
-                    </option>
-                  ))}
-              </select>
-            </label>
+                disabled={!ready}
+                onValueChange={(recipient) => setForm({ ...form, recipient })}
+              />
+            </div>
           )}
           {["delegate", "review", "request", "answer"].includes(form.kind) && (
-            <label className="block">
+            <label className="block space-y-1">
               {form.kind === "answer"
                 ? tr("Risposta")
                 : tr("Risultato richiesto")}
               <textarea
-                autoFocus
                 maxLength={200}
                 required
                 className="block w-full rounded-md border bg-background p-2"
@@ -448,11 +464,11 @@ export default function TaskDiscussion({
           )}
           {form.kind === "delegate" && (
             <>
-              <div className="grid grid-cols-2 gap-2">
-                <label>
+              <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0">
+                <label className="flex flex-col gap-1">
                   {tr("Scadenza")}
                   <input
-                    className="block w-full rounded-md border bg-background p-2"
+                    className="h-10 w-full min-w-0 rounded-xl border bg-background px-2"
                     type="date"
                     required
                     value={form.deadline}
@@ -461,24 +477,24 @@ export default function TaskDiscussion({
                     }
                   />
                 </label>
-                <label>
-                  {tr("Priorità")}
-                  <select
-                    className="block w-full rounded-md border bg-background p-2"
+                <div className="space-y-1">
+                  <span className="block text-xs font-medium">
+                    {tr("Priorità")}
+                  </span>
+                  <OfficeSelect
+                    label={tr("Priorità")}
                     value={form.priority}
-                    onChange={(e) =>
-                      setForm({ ...form, priority: e.target.value })
-                    }
-                  >
-                    {["bassa", "normale", "alta", "urgente"].map((p) => (
-                      <option key={p} value={p}>
-                        {tr(p[0].toUpperCase() + p.slice(1))}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onValueChange={(priority) => setForm({ ...form, priority })}
+                    options={["bassa", "normale", "alta", "urgente"].map(
+                      (value) => ({
+                        value,
+                        label: tr(value[0].toUpperCase() + value.slice(1)),
+                      }),
+                    )}
+                  />
+                </div>
               </div>
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-10 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={form.blocking}
@@ -488,7 +504,7 @@ export default function TaskDiscussion({
                 />
                 {tr("Blocca la chiusura fino al completamento")}
               </label>
-              <p className="text-xs">
+              <p className="text-xs text-muted-foreground">
                 {tr("Il destinatario vedrà il titolo dell’incarico")}
                 {orderId ? " " + tr("e il collegamento alla commessa") : ""}
                 {tr(". Controlla il testo prima di confermare.")}
@@ -507,6 +523,8 @@ export default function TaskDiscussion({
               type="submit"
               disabled={
                 !ready ||
+                !validRecipient ||
+                (form.kind === "delegate" && !form.deadline) ||
                 (!["invite", "watch"].includes(form.kind) &&
                   !form.subject.trim())
               }
@@ -515,7 +533,8 @@ export default function TaskDiscussion({
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
+              disabled={write.isPending}
               onClick={() => setForm(null)}
             >
               {tr("Annulla")}
@@ -523,284 +542,295 @@ export default function TaskDiscussion({
           </div>
         </form>
       )}
-      <div hidden={active !== 0}>
-        <TaskComments
-          taskId={id}
-          taskTitle={title}
-          companyId={company}
-          orderId={orderId}
-          assignee={assignee}
-          assigneeName={name}
-          readOnly={!canTalk}
-          participants={[...members.keys()].map((uid) => ({
-            id: uid,
-            name: person(uid),
-          }))}
-          tools={(c) =>
-            ready ? (
-              <>
-                {admin && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => open("delegate", c.content, c.id)}
-                    >
-                      {tr("Delega")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => open("request", c.content, c.id)}
-                    >
-                      {tr("Chiedi risposta")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        send({
-                          kind: pins.has(c.id) ? "unpin" : "pin",
-                          recipient: me,
-                          reference_id: c.id,
-                        })
-                      }
-                    >
-                      {pins.has(c.id) ? tr("Rimuovi dai fissati") : tr("Fissa")}
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  disabled={rows.some(
-                    (a) =>
-                      a.kind === "ack" &&
-                      a.reference_id === c.id &&
-                      a.actor === me,
-                  )}
-                  onClick={() =>
-                    send({ kind: "ack", recipient: me, reference_id: c.id })
-                  }
-                >
-                  {tr("✓ Letto ·")}{" "}
-                  {
-                    rows.filter(
-                      (a) => a.kind === "ack" && a.reference_id === c.id,
-                    ).length
-                  }
-                </button>
-              </>
-            ) : null
-          }
-          pins={pins}
-        />
-        {ready && (
-          <button
-            type="button"
-            className="min-h-10 text-xs text-primary"
-            onClick={() => send({ kind: "read", recipient: me })}
-          >
-            {tr("Segna conversazione come letta")}
-          </button>
-        )}
-      </div>
-      {active === 1 && (
-        <div className="space-y-2">
-          {admin && ready && (
-            <div className="flex flex-wrap gap-2">
-              {(["review", "request"] as const).map((kind) => (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  key={kind}
-                  onClick={() => open(kind)}
-                >
-                  {tr(labels[kind])}
-                </Button>
-              ))}
-            </div>
-          )}
-          {!children.length && <p>{tr("Nessun incarico delegato.")}</p>}
-          {children.map((a) => {
-            const task = childRows.find((c) => c.id === a.id);
-            return (
-              <div className="rounded-lg border bg-background p-3" key={a.id}>
-                {task ? (
-                  <Link
-                    className="font-semibold text-primary"
-                    to={"/azienda/attivita?tab=posta&scheda=" + a.id}
-                  >
-                    {task.title} ↗
-                  </Link>
-                ) : childQuery.isLoading ? (
-                  tr("Caricamento…")
-                ) : (
-                  tr("Incarico non disponibile")
-                )}
-                {task && (
-                  <p>
-                    {task.assigned_to
-                      ? person(task.assigned_to)
-                      : tr("Da assegnare")}{" "}
-                    ·{" "}
-                    {task.due_date
-                      ?.slice(0, 10)
-                      .split("-")
-                      .reverse()
-                      .join("/") ?? tr("Senza data")}{" "}
-                    · {tr(officeStatus(task.status))}
-                  </p>
-                )}
-                {a.blocking && task?.stage !== "done" && (
-                  <b>{tr("Bloccante")}</b>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {active === 2 && (
-        <TaskAllegati
-          delegate={
-            ready && admin ? (text) => open("delegate", text) : undefined
-          }
-          taskId={id}
-          companyId={company}
-          readOnly={locked || readOnly}
-        />
-      )}
-      {active === 3 && (
-        <fieldset disabled={locked || readOnly}>
-          <TaskChecklist
+      <div hidden={composing} className="space-y-3">
+        <div hidden={active !== 0}>
+          <TaskComments
             taskId={id}
             taskTitle={title}
             companyId={company}
-            onDelegate={
-              admin && ready
-                ? (item) =>
-                    open(
-                      "delegate",
-                      item.title,
-                      item.id,
-                      item.assigned_to ?? "",
-                      item.due_date ?? "",
-                    )
+            orderId={orderId}
+            assignee={assignee}
+            assigneeName={name}
+            readOnly={!canTalk}
+            participants={[...members.keys()].map((uid) => ({
+              id: uid,
+              name: person(uid),
+            }))}
+            more={
+              ready && admin
+                ? (c) => (
+                    <>
+                      {" "}
+                      <DropdownMenuItem
+                        onSelect={() => open("request", c.content, c.id)}
+                      >
+                        {tr("Chiedi risposta")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          send({
+                            kind: pins.has(c.id) ? "unpin" : "pin",
+                            recipient: me,
+                            reference_id: c.id,
+                          })
+                        }
+                      >
+                        {pins.has(c.id)
+                          ? tr("Rimuovi dai fissati")
+                          : tr("Fissa")}
+                      </DropdownMenuItem>
+                    </>
+                  )
                 : undefined
             }
+            tools={(c) =>
+              ready ? (
+                <>
+                  {admin && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => open("delegate", c.content, c.id)}
+                      >
+                        {tr("Delega")}
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={rows.some(
+                      (a) =>
+                        a.kind === "ack" &&
+                        a.reference_id === c.id &&
+                        a.actor === me,
+                    )}
+                    onClick={() =>
+                      send({ kind: "ack", recipient: me, reference_id: c.id })
+                    }
+                  >
+                    {tr("✓ Letto ·")}{" "}
+                    {
+                      rows.filter(
+                        (a) => a.kind === "ack" && a.reference_id === c.id,
+                      ).length
+                    }
+                  </button>
+                </>
+              ) : null
+            }
+            pins={pins}
           />
-        </fieldset>
-      )}
-      {active === 4 && (
-        <>
-          <p>
-            {tr(
-              "Le notifiche non modificano i permessi. Scegli persone che possono già aprire questa attività.",
-            )}
-          </p>
-          {admin && ready && (
-            <div className="flex flex-wrap gap-2">
-              {(["invite", "watch"] as const).map((kind) => (
-                <Button
-                  key={kind}
-                  type="button"
-                  variant="outline"
-                  onClick={() => open(kind)}
-                >
-                  + {tr(labels[kind])}
-                </Button>
-              ))}
-            </div>
-          )}
-          {[...members].map(([uid, k]) => (
-            <p key={uid}>
-              {person(uid)} · {tr(labels[k])}{" "}
-              {admin && ready && (
-                <button
-                  type="button"
-                  className="text-primary"
-                  onClick={() => send({ kind: "remove", recipient: uid })}
-                >
-                  {tr("Rimuovi")}
-                </button>
-              )}
-            </p>
-          ))}
-        </>
-      )}
-      {active === 5 && (
-        <>
-          {rows
-            .filter((a) => a.kind !== "read")
-            .map((a) => (
-              <p key={a.id} className="border-b pb-2 text-xs">
-                {new Date(a.created_at).toLocaleString("it-IT")} ·{" "}
-                {person(a.actor)} · {tr(labels[a.kind])} · {person(a.recipient)}{" "}
-                {a.subject}
-              </p>
-            ))}
-          <TaskHistory company={company} id={id} />
-        </>
-      )}
-      {active === 6 && (
-        <TaskSite
-          id={id}
-          company={company}
-          admin={admin && ready}
-          photo={photo}
-          toggle={() =>
-            send({ kind: photo ? "clear_photo" : "photo", recipient: me })
-          }
-          review={(s) => open("review", s)}
-        />
-      )}
-      {active === 7 && <TaskExternal company={company} id={id} />}
-      <details>
-        <summary className="cursor-pointer py-2 font-semibold text-primary">
-          {tr("Silvio · Prepara una proposta")}
-        </summary>
-        <div className="flex flex-wrap gap-2">
-          {[
-            "Riassumi la conversazione",
-            "Estrai incarichi e suggerisci i responsabili",
-            "Analizza blocchi, ritardi e riprogrammazione",
-            "Prepara un aggiornamento per il cliente",
-          ].map((s) => (
+          {ready && (
             <button
               type="button"
-              key={s}
-              onClick={() => preview(tr(s))}
-              className="rounded-md border bg-background p-2 text-left text-xs"
+              className="min-h-10 text-xs text-primary"
+              onClick={() => send({ kind: "read", recipient: me })}
             >
-              {tr(s)}
+              {tr("Segna conversazione come letta")}
             </button>
-          ))}
+          )}
         </div>
-        {ai && (
+        {active === 1 && (
+          <div className="space-y-2">
+            {admin && ready && (
+              <div className="flex flex-wrap gap-2">
+                {(["review", "request"] as const).map((kind) => (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    key={kind}
+                    onClick={() => open(kind)}
+                  >
+                    {tr(labels[kind])}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {!children.length && <p>{tr("Nessun incarico delegato.")}</p>}
+            {children.map((a) => {
+              const task = childRows.find((c) => c.id === a.id);
+              return (
+                <div className="rounded-lg border bg-background p-3" key={a.id}>
+                  {task ? (
+                    <Link
+                      className="font-semibold text-primary"
+                      to={"/azienda/attivita?tab=posta&scheda=" + a.id}
+                    >
+                      {task.title} ↗
+                    </Link>
+                  ) : childQuery.isLoading ? (
+                    tr("Caricamento…")
+                  ) : (
+                    tr("Incarico non disponibile")
+                  )}
+                  {task && (
+                    <p>
+                      {task.assigned_to
+                        ? person(task.assigned_to)
+                        : tr("Da assegnare")}{" "}
+                      ·{" "}
+                      {task.due_date
+                        ?.slice(0, 10)
+                        .split("-")
+                        .reverse()
+                        .join("/") ?? tr("Senza data")}{" "}
+                      · {tr(officeStatus(task.status))}
+                    </p>
+                  )}
+                  {a.blocking && task?.stage !== "done" && (
+                    <b>{tr("Bloccante")}</b>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {active === 2 && (
+          <TaskAllegati
+            delegate={
+              ready && admin ? (text) => open("delegate", text) : undefined
+            }
+            taskId={id}
+            companyId={company}
+            readOnly={locked || readOnly}
+          />
+        )}
+        {active === 3 && (
+          <fieldset disabled={locked || readOnly}>
+            <TaskChecklist
+              taskId={id}
+              taskTitle={title}
+              companyId={company}
+              onDelegate={
+                admin && ready
+                  ? (item) =>
+                      open(
+                        "delegate",
+                        item.title,
+                        item.id,
+                        item.assigned_to ?? "",
+                        item.due_date ?? "",
+                      )
+                  : undefined
+              }
+            />
+          </fieldset>
+        )}
+        {active === 4 && (
           <>
-            <p className="text-xs">
+            <p>
               {tr(
-                "Controlla la bozza e gli estratti degli ultimi sei messaggi prima di aprire Silvio.",
+                "Le notifiche non modificano i permessi. Scegli persone che possono già aprire questa attività.",
               )}
             </p>
-            <textarea
-              className="my-2 w-full rounded-lg border bg-background p-2"
-              rows={6}
-              value={ai}
-              onChange={(e) => setAi(e.target.value)}
-            />
-            <Button
-              type="button"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent("silvio:open-chat", {
-                    detail: { draft: ai },
-                  }),
-                )
-              }
-            >
-              {tr("Apri bozza in Silvio")}
-            </Button>
+            {admin && ready && (
+              <div className="flex flex-wrap gap-2">
+                {(["invite", "watch"] as const).map((kind) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    variant="outline"
+                    onClick={() => open(kind)}
+                  >
+                    + {tr(labels[kind])}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {[...members].map(([uid, k]) => (
+              <p key={uid}>
+                {person(uid)} · {tr(labels[k])}{" "}
+                {admin && ready && (
+                  <button
+                    type="button"
+                    className="text-primary"
+                    onClick={() => send({ kind: "remove", recipient: uid })}
+                  >
+                    {tr("Rimuovi")}
+                  </button>
+                )}
+              </p>
+            ))}
           </>
         )}
-      </details>
+        {active === 5 && (
+          <>
+            {rows
+              .filter((a) => a.kind !== "read")
+              .map((a) => (
+                <p key={a.id} className="border-b pb-2 text-xs">
+                  {new Date(a.created_at).toLocaleString("it-IT")} ·{" "}
+                  {person(a.actor)} · {tr(labels[a.kind])} ·{" "}
+                  {person(a.recipient)} {a.subject}
+                </p>
+              ))}
+            <TaskHistory company={company} id={id} />
+          </>
+        )}
+        {active === 6 && (
+          <TaskSite
+            id={id}
+            company={company}
+            admin={admin && ready}
+            photo={photo}
+            toggle={() =>
+              send({ kind: photo ? "clear_photo" : "photo", recipient: me })
+            }
+            review={(s) => open("review", s)}
+          />
+        )}
+        {active === 7 && <TaskExternal company={company} id={id} />}
+        <details>
+          <summary className="cursor-pointer py-2 font-semibold text-primary">
+            {tr("Silvio · Prepara una proposta")}
+          </summary>
+          <div className="flex flex-wrap gap-2">
+            {[
+              "Riassumi la conversazione",
+              "Estrai incarichi e suggerisci i responsabili",
+              "Analizza blocchi, ritardi e riprogrammazione",
+              "Prepara un aggiornamento per il cliente",
+            ].map((s) => (
+              <button
+                type="button"
+                key={s}
+                onClick={() => preview(tr(s))}
+                className="rounded-md border bg-background p-2 text-left text-xs"
+              >
+                {tr(s)}
+              </button>
+            ))}
+          </div>
+          {ai && (
+            <>
+              <p className="text-xs">
+                {tr(
+                  "Controlla la bozza e gli estratti degli ultimi sei messaggi prima di aprire Silvio.",
+                )}
+              </p>
+              <textarea
+                className="my-2 w-full rounded-lg border bg-background p-2"
+                rows={6}
+                value={ai}
+                onChange={(e) => setAi(e.target.value)}
+              />
+              <Button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("silvio:open-chat", {
+                      detail: { draft: ai },
+                    }),
+                  )
+                }
+              >
+                {tr("Apri bozza in Silvio")}
+              </Button>
+            </>
+          )}
+        </details>
+      </div>
       <p className="text-xs text-muted-foreground">
         {tr(
           "Messaggi, incarichi, allegati e checklist si salvano separatamente dalle modifiche alla scheda.",
