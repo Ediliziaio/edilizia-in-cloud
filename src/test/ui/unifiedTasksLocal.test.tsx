@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import UnifiedTasks from "@/pages/azienda/UnifiedTasks";
-const data = vi.hoisted(() => ({ reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
+const data = vi.hoisted(() => ({ readOnly:false, reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: data.companyId }, user: { id: "user-a" }, role: "company_admin" }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewTeamTasks: true, solaLettura: false, permissionsLoading: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewTeamTasks: true, solaLettura: data.readOnly, permissionsLoading: false }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [{ value: "da_fare", label: "Da fare", stage: "todo", order: 0 }], saveStatuses: vi.fn(), resetStatuses: vi.fn() }) }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, args?: Record<string, unknown>) => s.replace(/\{([^}]+)\}/g, (_, key) => String(args?.[key] ?? key)), dateFnsCampo: (): undefined => undefined }));
@@ -35,7 +35,7 @@ vi.mock("@/components/campo/DaApprovareCantieri", () => ({ DaApprovareCantieri: 
 vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: (): null => null }));
 vi.mock("@/components/tasks/TaskStatusSettingsDialog", () => ({ TaskStatusSettingsDialog: (): null => null }));
 vi.mock("@/components/tasks/BulkActionsBar", () => ({ BulkActionsBar: ({ selectedIds }: any) => <p data-testid="selection-count">{selectedIds.size}</p> }));
-afterEach(cleanup); beforeEach(() => { data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
+afterEach(cleanup); beforeEach(() => { data.readOnly = false; data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
 function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita") {
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
  const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded /></QueryClientProvider></MemoryRouter>);
@@ -119,4 +119,12 @@ describe("Regia Attività: navigazione veloce senza perdere dati", () => {
   expect(screen.queryByTestId("task-detail")).not.toBeInTheDocument();
  });
 
+});
+
+it("in sola lettura non offre azioni multiple in Regia", async () => {
+ data.readOnly = true;
+ mount();
+ await screen.findByRole("button", { name: "Lavoro 0" });
+ expect(screen.getByRole("checkbox", { name: "Seleziona attività della pagina" })).toBeDisabled();
+ expect(screen.queryByTestId("selection-count")).toBeNull();
 });

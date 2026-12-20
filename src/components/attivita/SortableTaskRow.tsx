@@ -53,6 +53,7 @@ interface SortableTaskRowProps {
   compact?: boolean;
   task: any;
   isSelected: boolean;
+  readOnly?: boolean;
   onToggleSelect: () => void;
   onSelect: () => void;
   onToggleComplete: () => void;
@@ -95,7 +96,7 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
   const prefix = useMarketingRoutePrefix();
@@ -212,7 +213,7 @@ export function SortableTaskRow({
 
       {/* Checkbox */}
       <TableCell className="w-10" onClick={ferma}>
-        <Checkbox checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
+        <Checkbox disabled={readOnly} checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
       </TableCell>
 
       {colonne.map((k) => <Fragment key={k}>{({
@@ -285,7 +286,7 @@ export function SortableTaskRow({
           <button
             type="button"
             className="rounded-md p-1 transition-colors hover:bg-muted"
-            onClick={onToggleComplete}
+            disabled={readOnly} onClick={onToggleComplete}
             title={isCompleted ? t("Riapri (torna a {stato})", { stato: t(nextStatus.label) }) : t("Segna come {stato}", { stato: t(nextStatus.label) })}
             aria-label={isCompleted ? t("Riapri attività") : t("Segna come {stato}", { stato: t(nextStatus.label) })}
           >
@@ -307,7 +308,7 @@ export function SortableTaskRow({
                   const tone = TASK_STATUS_TONE_CLASSES[s.tone] || TASK_STATUS_TONE_CLASSES.slate;
                   const corrente = s.value === task.status;
                   return (
-                    <DropdownMenuItem key={s.value} disabled={corrente} onSelect={() => azioni.onChangeStatus(s.value)} className="text-sm">
+                    <DropdownMenuItem key={s.value} disabled={corrente || s.stage === "blocked"} onSelect={() => azioni.onChangeStatus(s.value)} className="text-sm">
                       <span className={cn("mr-2 h-2 w-2 rounded-full", tone.dot)} />
                       {t(s.label)}
                       {corrente && <Check className="ml-auto h-3.5 w-3.5" />}

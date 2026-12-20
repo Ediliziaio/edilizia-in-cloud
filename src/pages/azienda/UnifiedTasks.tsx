@@ -72,7 +72,7 @@ import {
   getNextTaskStatusForQuickAction,
   getTaskStatusEventType,
   getTaskStatusTransitionDescription,
-  isTaskDoneStatus,
+  isTaskDoneStatus, isTaskBlockedStatus,
   getTaskStatusLabel,
 } from "@/lib/taskStatuses";
 
@@ -240,7 +240,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const requestedTaskId = searchParams.get("attivita");
 
   const pageSize = TASK_PAGE_SIZE;
-  const pageScope = JSON.stringify([companyId, user?.id, seesTeamTasks, filterStatus, filterPriority, filterCategory, filterFonte, filterAssignee, debouncedSearch, sort]);
+  const pageScope = JSON.stringify([companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks, filterStatus, filterPriority, filterCategory, filterFonte, filterAssignee, debouncedSearch, sort]);
   const [listPage, setListPage] = useState({ scope: "", index: 0 });
   const pageIndex = listPage.scope === pageScope ? listPage.index : 0;
   const todayKey = format(new Date(), "yyyy-MM-dd");
@@ -336,12 +336,22 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const filteredTasks = tasks;
   const sortedTasks = tasks;
   const pageTasks = tasks;
-  const selezioneVisibile = new Set(tasks.filter(task => selectedIds.has(task.id)).map(task => task.id));
-  const pageSelected = pageTasks.filter(task => selectedIds.has(task.id)).length;
+  const selectionScope = JSON.stringify([pageScope, searchText, vista, activeTab, permissionsLoading]);
+  const [lastScope, setLastScope] = useState(selectionScope);
+  if (selectionScope !== lastScope) {
+    setLastScope(selectionScope);
+    setSelectedIds(new Set());
+  }
+  const canEditRow = (task: (typeof tasks)[number]) =>
+    !!companyId && !!user?.id && task.company_id === companyId && !permissionsLoading && !solaLettura &&
+    (isAdmin || task.assigned_to === user.id) && !isTaskBlockedStatus(task.status, statusOptions);
+  const editableRows = pageTasks.filter(canEditRow);
+  const selezioneVisibile = new Set(editableRows.filter(task => selectedIds.has(task.id)).map(task => task.id));
+  const pageSelected = selezioneVisibile.size;
   const selectPage = () => setSelectedIds(previous => {
     const next = new Set(previous);
-    for (const task of pageTasks) {
-      if (pageSelected === pageTasks.length) next.delete(task.id);
+    for (const task of editableRows) {
+      if (pageSelected === editableRows.length) next.delete(task.id);
       else next.add(task.id);
     }
     return next;
@@ -455,9 +465,10 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
    * L'annullamento controlla la versione salvata e l'eventuale occorrenza generata.
    */
   const applicaStato = async (task: any, nuovoStato: string) => {
-    if (nuovoStato === task.status) return;
+    if (!canEditRow(task) || nuovoStato === task.status || isTaskBlockedStatus(nuovoStato, statusOptions)) return;
     const updates = buildTaskStatusUpdate(nuovoStato, statusOptions);
-    const scrittura = supabase.from("tasks").update(updates).eq("id", task.id);
+    const scrittura = supabase.from("tasks").update(updates).eq("company_id", companyId!).eq("id", task.id);
+    if (!isAdmin) scrittura.eq("assigned_to", user.id);
     if (task.updated_at) scrittura.eq("updated_at", task.updated_at);
     const { data: aggiornata, error } = await scrittura.select("updated_at").maybeSingle();
     if (error || !aggiornata) {
@@ -520,7 +531,11 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
 
   /** Modifica di un campo singolo con toast; per la scadenza e la priorità dalla riga. */
   const aggiornaCampo = async (task: any, updates: TablesUpdate<"tasks">, messaggio: string, campo: string) => {
-    const { error } = await supabase.from("tasks").update(updates).eq("id", task.id);
+    if (!canEditRow(task)) return;
+    const write = supabase.from("tasks").update(updates).eq("company_id", companyId!).eq("id", task.id);
+    if (!isAdmin) write.eq("assigned_to", user.id);
+    if (task.updated_at) write.eq("updated_at", task.updated_at);
+    const { error } = await write.select("id").single();
     if (error) { toast.error(tr("Modifica non salvata"), { description: error.message }); return; }
     await logTaskActivity({
       companyId, userId: user?.id, taskId: task.id, taskTitle: task.title,
@@ -908,7 +923,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
             ) : isMobile ? (
               <Card className="divide-y overflow-hidden">
                 {pageTasks.map((task) => (
-                  <RigaAttivitaMobile
+                  <RigaAttivitaMobile readOnly={!canEditRow(task)}
                     key={task.id}
                     task={task}
                     statusOptions={statusOptions}
@@ -919,7 +934,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
               </Card>
             ) : (
               <>
-                <BulkActionsBar companyId={companyId} selectedIds={selezioneVisibile} onClear={() => setSelectedIds(new Set())} statusOptions={statusOptions} tasks={tasks} />
+                {!solaLettura && <BulkActionsBar key={JSON.stringify([...selezioneVisibile])} canAssign={isAdmin} companyId={companyId} selectedIds={selezioneVisibile} onClear={() => setSelectedIds(new Set())} statusOptions={statusOptions} tasks={tasks} />}
                 <Card className="overflow-hidden rounded-xl border-border/70 shadow-sm">
                   {/* Si scrive dove la riga finirà: in cima alla lista. */}
                   {!solaLettura && (
@@ -939,7 +954,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                           <TableRow>
                             <TableHead className="hidden w-6 px-1 xl:table-cell" />
                             <TableHead className="w-10">
-                              <Checkbox aria-label={tr("Seleziona attività della pagina")} checked={pageSelected > 0 && pageSelected < pageTasks.length ? "indeterminate" : pageTasks.length > 0 && pageSelected === pageTasks.length} onCheckedChange={selectPage} />
+                              <Checkbox aria-label={tr("Seleziona attività della pagina")} disabled={!editableRows.length} checked={pageSelected > 0 && pageSelected < editableRows.length ? "indeterminate" : editableRows.length > 0 && pageSelected === editableRows.length} onCheckedChange={selectPage} />
                             </TableHead>
                             {chiaviAttivita.map((k) => <Fragment key={k}>{({
                               titolo: <TableHead>{intestazione("title", tr("Titolo"))}</TableHead>,
@@ -959,13 +974,14 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                               <SortableTaskRow compact={!!crmIndex}
                                 key={task.id}
                                 task={task}
-                                isSelected={selectedIds.has(task.id)}
+                                readOnly={!canEditRow(task)}
+                                isSelected={selezioneVisibile.has(task.id)}
                                 onToggleSelect={() => toggleSelect(task.id)}
                                 onSelect={() => openTask(task)}
                                 onToggleComplete={() => handleToggleComplete(task)}
                                 dragDisabled={isDragDisabled}
                                 statusOptions={statusOptions}
-                                azioni={costruisciAzioni(task)}
+                                azioni={canEditRow(task) ? costruisciAzioni(task) : undefined}
                                 colonne={chiaviAttivita}
                               />
                             ))}
@@ -1125,10 +1141,11 @@ function GruppoScelte({ titolo, valore, onScegli, scelte }: {
  * diventa una riga: il cerchio chiude, il resto apre il dettaglio, dove ci sono
  * stato, priorità, collegamenti e azioni.
  */
-function RigaAttivitaMobile({ task, statusOptions, onSelect, onToggleComplete }: {
+function RigaAttivitaMobile({ readOnly, task, statusOptions, onSelect, onToggleComplete }: {
   task: any;
   statusOptions: Parameters<typeof isTaskDoneStatus>[1];
   onSelect: () => void;
+  readOnly: boolean;
   onToggleComplete: () => void;
 }) {
   const tr = useT();
@@ -1136,11 +1153,11 @@ function RigaAttivitaMobile({ task, statusOptions, onSelect, onToggleComplete }:
   const oggi = format(new Date(), "yyyy-MM-dd");
   const domani = format(addDays(new Date(), 1), "yyyy-MM-dd");
   const scadenza = task.due_date ? String(task.due_date).slice(0, 10) : null;
-  const scaduta = !fatta && !!scadenza && scadenza < oggi;
+  const scaduta = !fatta && !isTaskBlockedStatus(task.status, statusOptions) && !!scadenza && scadenza < oggi;
   const quando = !scadenza ? null
     : scadenza === oggi ? tr("Oggi")
     : scadenza === domani ? tr("Domani")
-    : format(parseISO(scadenza), "d MMM", { locale: dateFnsCampo() });
+    : format(parseISO(scadenza), scadenza.slice(0,4) === oggi.slice(0,4) ? "d MMM" : "d MMM yyyy", { locale: dateFnsCampo() });
   const chi = task.assigned_profile
     ? `${task.assigned_profile.first_name ?? ""} ${task.assigned_profile.last_name ? `${task.assigned_profile.last_name[0]}.` : ""}`.trim()
     : null;
@@ -1156,6 +1173,7 @@ function RigaAttivitaMobile({ task, statusOptions, onSelect, onToggleComplete }:
     >
       <button
         type="button"
+        disabled={readOnly}
         onClick={(e) => { e.stopPropagation(); onToggleComplete(); }}
         aria-label={fatta ? tr("Riapri attività") : tr("Segna come fatta")}
         className="tap-compact -m-1.5 shrink-0 p-1.5"
