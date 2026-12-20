@@ -211,6 +211,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     costiPct: 0,
   });
   const [dettaglio, setDettaglio] = useState<DettaglioAperto | null>(null);
+  const [fonteConfronto, setFonteConfronto] = useState("piano");
   const [mostraPicco, setMostraPicco] = useState(false);
   const [incolla, setIncolla] = useState(false);
   const [importaFile, impostaImportaFile] = useState(
@@ -328,6 +329,12 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   const incompleto = piano.budgetCompleto === false;
   const confrontoVendite = g.modello === "sviluppo" && riepilogo.permessi.importi && n.reale?.permessi.importi !== false
     ? scartiVendite(riepilogo.figlie, n.voci, g.valore) : null;
+  const fonti = confrontoVendite ? [
+    { id: "piano", nome: tr("Piano"), cent: confrontoVendite.piano },
+    { id: "unita", nome: tr("Unità"), cent: confrontoVendite.totale },
+    { id: "base", nome: tr("Valore di riferimento"), cent: confrontoVendite.base },
+  ] : [];
+  const riferimento = fonti.find(f => f.id === fonteConfronto && f.cent != null) ?? fonti[0];
   const daStimare = n.voci.filter((x) => stimaMancante(x)).length;
   const apriDati = () => {
     const p = new URLSearchParams(parametri);
@@ -572,6 +579,17 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               {confrontoVendite.base != null && <> · {tr("Valore di riferimento")} {euro(confrontoVendite.base/100)}</>}
             </summary>
             <p className="my-2 text-muted-foreground">{tr("Importi senza IVA. Il riepilogo usa il valore di riferimento se presente. Il piano somma le voci di vendita della versione selezionata.")}</p>
+            {riferimento && <fieldset className="mb-3 rounded-md bg-muted/40 p-3">
+              <legend className="font-medium">{tr("Confronta con")} · {tr("Importi senza IVA")}</legend>
+              {fonti.map(f => <label key={f.id} className="flex flex-wrap items-center gap-2 py-1">
+                <input type="radio" name={`confronto-${v.id}`} checked={riferimento.id === f.id}
+                  disabled={f.cent == null} onChange={() => setFonteConfronto(f.id)} />
+                {f.nome}
+                <strong className="ml-auto">{f.cent == null ? "—" : euro(f.cent / 100)}</strong>
+                <span className="min-w-28 text-right">{f.cent == null || riferimento.cent == null || f.id === riferimento.id
+                  ? "—" : <>Δ {f.cent > riferimento.cent ? "+" : ""}{euro((f.cent - riferimento.cent) / 100)}</>}</span>
+              </label>)}
+            </fieldset>}
             {confrontoVendite.libere > 0 && <p>{tr("Voci di vendita senza collegamento attivo")} · {confrontoVendite.libere}</p>}
             {confrontoVendite.righe.map(f=><div key={f.id} className="flex flex-wrap justify-between gap-2 border-t py-2">
               <strong>{f.nome}</strong><span>{tr("Piano")} {f.budget==null ? tr("Non collegata") : euro(f.budget/100)}</span>
