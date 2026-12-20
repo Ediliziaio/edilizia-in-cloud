@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useNavigate } from "react-router-dom";
 import AttivitaStaff, { MieAttivita, TeamTaskPulse } from "@/pages/azienda/AttivitaStaff";
 import { DEFAULT_TASK_STATUS_DEFINITIONS } from "@/lib/taskStatuses";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
@@ -359,4 +359,19 @@ it("Assegnate a me comprende la doppia assegnazione e nasconde la coda libera", 
   await scegliNelMenu("Ambito attività","Assegnate a me");
   expect(screen.getByText("Attività mia")).toBeVisible();
   expect(screen.queryByText("Attività libera")).toBeNull();
+});
+
+it("Indietro dalla commessa ripristina la ricerca e la riga di partenza", () => {
+  state.tasks = [task("linked", { order_id: "order", order: { order_code: "ORD-1" } })];
+  function Back() { const go = useNavigate(); return <button onClick={() => go(-1)}>Torna</button>; }
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><Routes>
+    <Route path="/" element={<Page />} />
+    <Route path="/azienda/ordini/order" element={<Back />} />
+  </Routes></QueryClientProvider></MemoryRouter>);
+  fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), {target:{value:"linked"}});
+  fireEvent.click(screen.getByRole("link",{name:"ORD-1"}));
+  fireEvent.click(screen.getByText("Torna"));
+  expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("linked");
+  expect(screen.getByRole("button",{name:"Attività linked"})).toHaveFocus();
 });
