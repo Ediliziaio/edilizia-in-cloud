@@ -206,3 +206,14 @@ export async function leggiLotti(
   }
   return out;
 }
+
+/** Righe informative: l'approvato non sostituisce il costo del conto economico. */
+export function righeContratti(lotti: Lotto[]) {
+  return lotti.map(lotto => {
+    const aFinire = Math.max(0, cent(lotto.contratto - lotto.approvato));
+    const finale = cent(lotto.approvato + aFinire);
+    const delta = lotto.budget == null ? null : cent(finale - lotto.budget);
+    return { lotto, valori: { budget: lotto.budget, consuntivo: lotto.approvato, aFinire, finale, delta } };
+  }).sort((a,b) => (b.valori.delta ?? -Infinity) - (a.valori.delta ?? -Infinity)
+    || a.lotto.nome.localeCompare(b.lotto.nome, "it"));
+}

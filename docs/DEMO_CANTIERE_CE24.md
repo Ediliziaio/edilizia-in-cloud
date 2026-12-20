@@ -1,6 +1,6 @@
 # Vista commessa ufficiale in locale
 
-La scheda Economia mostra ricavi, centri di costo e margini. Aprire “Subappalti e ditte” per leggere i documenti collegati. “Confronta i subappalti” carica il confronto dei contratti su richiesta.
+Nella tabella “Previsione a fine lavori” aprire “Subappalti e ditte”. Le sei lavorazioni appaiono nelle stesse colonne. Ogni nome apre il dettaglio del contratto. “Offerte e pagamenti” apre il confronto completo in finestra. Le sottovoci mostrano SAL approvati e residuo contrattuale. Sono informative e non si sommano ai costi della riga principale. Incassi, composizione dei costi e riparto sono consultabili aprendo le rispettive righe.
 
 Laboratorio CE22, rete Docker disabilitata. La build locale deve usare VITE_SUPABASE_URL=http://127.0.0.1:49198 e VITE_SUPABASE_PUBLISHABLE_KEY=test. Il servizio espone solo il loopback, con accesso automatico di un amministratore sintetico. Chi ha accesso al computer può interagire con questo laboratorio. Non utilizzare dati o credenziali reali. Con il contenitore di replay già pronto e le porte interne disponibili, per una nuova esecuzione usare
 

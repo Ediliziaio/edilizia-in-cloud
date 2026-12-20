@@ -8,7 +8,7 @@ try {
     viewport: { width: 1440, height: 1000 },
     serviceWorkers: "block",
   });
-  p.setDefaultTimeout(4500);
+  p.setDefaultTimeout(12000);
   await p.route("**/*", (r) =>
     new URL(r.request().url()).origin === "http://127.0.0.1:49198"
       ? r.continue()
@@ -29,7 +29,7 @@ try {
     timeout: 18000,
   });
   await p
-    .getByText("Confronta i subappalti", { exact: true })
+    .getByRole("button", { name: "Subappalti e ditte", exact: true })
     .waitFor({ timeout: 90000 })
     .catch(() => {});
   console.log(
@@ -41,10 +41,11 @@ try {
   if (await conto.count())
     await conto.evaluate((e) => e.scrollIntoView({ block: "start" }));
   await p.waitForTimeout(2100);
-  const centri = conto.getByRole("button", {name: /Centri di costo/});
-  await centri.click();
+  const voce = name => conto.getByRole("button", {name, exact:true});
+  const toggle = voce("Subappalti e ditte");
+  const rows = conto.locator("tr[data-contratto]");
+  assert.equal(await rows.count(), 0);
   assert.equal(await conto.getByText("Confronta i subappalti").count(), 0);
-  await centri.click();
   await conto.evaluate((el) => el.scrollIntoView({block: "start"}));
   await p.waitForTimeout(500);
   const numeri = await conto.innerText();
@@ -53,7 +54,26 @@ try {
   assert.ok(!numeri.includes("100.000,00"));
   assert.ok(numeri.includes("7/7"), numeri.slice(0,320));
   await p.screenshot({ path: "work/local-build-dist/ce24/ce24-vista.png" });
-  await conto.getByRole("button", { name: "Subappalti e ditte", exact: true }).click();
+  const totali = async () => Promise.all(["Costi diretti","Margine diretto"].map(name =>
+    voce(name).locator("xpath=ancestor::tr[1]").innerText()));
+  const prima = await totali();
+  await toggle.click();
+  await rows.nth(5).waitFor({timeout:60000});
+  assert.equal(await rows.count(),6);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(await toggle.locator("xpath=ancestor::tr[1]/following-sibling::tr[1][@data-contratto]").count(), 1);
+  assert.deepEqual(await totali(), prima);
+  await conto.evaluate(e => e.scrollIntoView({block:"start"}));
+  await p.waitForTimeout(600);
+  await p.screenshot({path:"work/local-build-dist/ce24/ce24-sub.png"});
+  const edges = r => r.locator("td").evaluateAll(cells => cells.map(c => c.getBoundingClientRect().right));
+  const parent = toggle.locator("xpath=ancestor::tr[1]");
+  assert.deepEqual(await edges(rows.first()), await edges(parent));
+  await voce("Fine lavori").click();
+  assert.equal(await rows.count(),6);
+  assert.deepEqual(await totali(), prima);
+  await voce("Ad oggi").click();
+  await voce("Vedi fatture e costi di questa voce").click();
   const dialog = p.getByRole("dialog");
   await dialog.getByRole("table").waitFor({timeout:45000}).catch(async (err) => {
     console.log("Dettaglio", (await dialog.allInnerTexts()).join(" ").slice(0,480), [...errors]);
@@ -66,34 +86,22 @@ try {
   await p.screenshot({path:"work/local-build-dist/ce24/ce25-documenti.png"});
   await p.keyboard.press("Escape");
   await dialog.waitFor({state:"detached"});
-  const toggle = p.getByText("Confronta i subappalti", { exact: true });
-  assert.equal(await toggle.count(), 1);
+  await voce("Offerte e pagamenti").click();
+  await dialog.locator(".ce-scroll tbody tr").first().waitFor();
+  assert.equal(await dialog.locator(".ce-scroll tbody tr").count(), 6);
+  await p.keyboard.press("Escape");
+  await dialog.waitFor({state:"detached"});
   {
-    await toggle.click();
-    await p.waitForTimeout(500);
-    assert.equal(await toggle.locator("..").getAttribute("open"), "");
-    await p
-      .locator(".ce-scroll tbody tr")
-      .first()
-      .waitFor({ timeout: 15000 })
-      .catch(async () =>
-        console.log(
-          "STATO",
-          await toggle.locator("..").innerText(),
-          [...errors].slice(-6),
-        ),
-      );
-    assert.equal(await p.locator(".ce-scroll tbody tr").count(), 6);
-    await toggle.evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await p.waitForTimeout(500);
-    await p.screenshot({ path: "work/local-build-dist/ce24/ce24-sub.png" });
-    const rows = p.locator(".ce-scroll tbody tr");
     for (const [nome, importo] of Object.entries({
       Posa: "18.000", Cartongesso: "3.100", Elettrico: "8.200",
       Idraulico: "9.500", Demolizioni: "4.200", Finiture: "7.000",
     })) {
       const row = rows.filter({ hasText: nome });
-      assert.ok((await row.innerText()).includes(importo));
+      const valori = await row.locator("td").allInnerTexts();
+      assert.equal(valori.length,5);
+      assert.ok(valori[1].includes(importo) && valori[2].startsWith("0,00") && valori[3].includes(importo));
+      assert.ok(valori[0].includes(({Posa:"16.500", Cartongesso:"3.200", Elettrico:"8.300",
+        Idraulico:"9.000", Demolizioni:"4.000", Finiture:"6.800"})[nome]));
       await row.getByRole("button").click();
       const docs = p.locator("#ce-doc");
       await docs.waitFor({ timeout: 60000 });
@@ -110,14 +118,31 @@ try {
     }
   }
   await toggle.click();
+  assert.equal(await rows.count(),0);
+  assert.deepEqual(await totali(),prima);
+  for (const [name,text] of [["Margine diretto","Scostamenti previsti"],["Ricavi","Contratto iniziale"],["Quota struttura","Nessun costo di struttura disponibile"],["Materiali e articoli","Nessun costo ad oggi"],["Manodopera interna (operai)","Nessun costo ad oggi"],["Costi diretti","Costi e impegni"]]) {
+    const btn = voce(name);
+    await btn.click();
+    const dettaglio = await btn.locator("xpath=ancestor::tr[1]/following-sibling::tr[1]").innerText();
+    assert.ok(dettaglio.toLowerCase().includes(text.toLowerCase()),name+" "+dettaglio.slice(0,200));
+    await btn.click();
+  }
   await p.setViewportSize({width:390,height:844});
-  await centri.scrollIntoViewIfNeeded();
+  await toggle.click();
+  await rows.nth(5).waitFor({timeout:30000});
+  await rows.nth(2).evaluate(e => e.scrollIntoView({block:"center"}));
   await p.waitForTimeout(600);
   const materiali = conto.getByRole("button", {name: "Materiali e articoli", exact:true});
   assert.ok((await materiali.boundingBox()).width > 95);
   assert.ok(!((await p.locator("body").innerText()).includes("mancano ancora 0,00")));
   await p.screenshot({path:"work/local-build-dist/ce24/ce24-mobile.png"});
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390));
+  assert.deepEqual(await edges(rows.first()), await edges(parent));
+  await voce("Fine lavori").click();
+  assert.equal(await rows.first().locator("td:visible").count(),2);
+  assert.ok((await rows.first().locator("td:visible").last().innerText()).includes("1.500,00"));
+  await toggle.click();
+  assert.equal(await rows.count(),0);
   assert.deepEqual([...errors].filter(e => e.includes("/rest/")), []);
 } finally {
   await b.close();

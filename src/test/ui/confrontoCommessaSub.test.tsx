@@ -103,3 +103,47 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", (
   expect(view.container.textContent).toContain("11.000,00");
   expect(stato.mutate).not.toHaveBeenCalled();
 });
+
+it("apre le lavorazioni nella stessa tabella senza modificare stime o totali", () => {
+  const view = render(
+    <PrevisioneFineLavori
+      orderId="C" mostraMargini maturatoStimato={false}
+      impegniOda={0} subappaltiDaMaturare={12600}
+      ricavi={{ budget: 85000, maturati: 30000, finali: 85000 }}
+      struttura={{ budget: null, maturata: null, futura: null }}
+      righe={[{ key: "subappalti", label: "Subappalti e ditte", gruppo: "diretti", preventivo: 16500, consuntivo: 5400 }]}
+      righeSubappalti={(voce, _, celle) => voce && <tr><th>Posa</th>{celle(voce)}</tr>}
+    />,
+  );
+  const voce = screen.getByRole("button", { name: "Subappalti e ditte" });
+  const totale = screen.getByRole("button", { name: "Costi diretti" }).closest("tr");
+  const prima = totale?.textContent;
+  expect(screen.queryByText("Posa")).toBeNull();
+  fireEvent.click(voce);
+  const posa = screen.getByText("Posa").closest("tr");
+  expect(voce.closest("tr")?.nextElementSibling).toBe(posa);
+  expect(posa?.querySelectorAll("td")).toHaveLength(5);
+  expect(posa?.textContent).toContain("5.400,00");
+  expect(posa?.textContent).toContain("12.600,00");
+  expect(totale?.textContent).toBe(prima);
+  expect(view.container.querySelectorAll("table")).toHaveLength(1);
+  fireEvent.click(voce);
+  expect(screen.queryByText("Posa")).toBeNull();
+  expect(stato.mutate).not.toHaveBeenCalled();
+});
+
+it("gli ordini aperti non riappaiono tra gli acquisti maturati", () => {
+  render(
+    <PrevisioneFineLavori
+      mostraMargini maturatoStimato={false}
+      impegniOda={19000} subappaltiDaMaturare={0}
+      ricavi={{ budget: 85000, maturati: 30000, finali: 85000 }}
+      struttura={{ budget: null, maturata: null, futura: null }}
+      righe={[{ key: "materiali", label: "Materiali", gruppo: "diretti", preventivo: 70000, consuntivo: 67000 }]}
+      dettagli={{ materiali: [{ id: "acquisti", label: "Acquisti", value: 67000 }] }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Materiali" }));
+  expect(screen.getByText("Acquisti al netto degli ordini aperti").closest("tr")?.textContent).toContain("48.000,00");
+  expect(screen.getByText("Coperto da ordini e contratti").closest("tr")?.textContent).toContain("19.000,00");
+});

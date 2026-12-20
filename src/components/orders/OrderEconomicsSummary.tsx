@@ -86,15 +86,18 @@ interface OrderEconomicsSummaryProps {
 /** Percentuale it-IT a 1 decimale: 36,1 (virgola, non punto). */
 const pct1 = percentualeSincera;
 
-const CHART = {
-  articoli: "hsl(var(--chart-1))",
-  magazzino: "hsl(var(--chart-6, 28 92% 54%))",
+const CHART: Record<string, string> = {
+  materiali: "hsl(var(--chart-1))",
+  subappalti: "hsl(215 72% 45%)",
   manodopera: "hsl(var(--chart-4))",
   provvigioni: "hsl(var(--chart-3))",
-  rimborsiKm: "hsl(199 89% 48%)",
+  rimborsi: "hsl(199 89% 48%)",
   errori: "hsl(var(--chart-5))",
   diretti: "hsl(var(--chart-6, var(--chart-3)))",
-  margine: "hsl(var(--chart-2))",
+  professionisti: "hsl(var(--chart-2))",
+  noleggi: "hsl(260 56% 55%)",
+  struttura: "hsl(176 57% 33%)",
+  cantiere: "hsl(34 80% 47%)",
 };
 
 export function OrderEconomicsSummary({
@@ -125,7 +128,6 @@ export function OrderEconomicsSummary({
     isPending: basePending,
     isError: baseError,
     employees,
-    teams,
   } = useOrderEconomicsBase(orderId, totalAmount, items);
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
@@ -235,25 +237,29 @@ export function OrderEconomicsSummary({
     // Stipendi e buste paga registrati come costo sulla commessa, se l'azienda ha messo il loro conto in «Manodopera».
     const personaleRegistrato = n(perVoce.manodopera);
     const residuo = totaleManodopera - sommaFasi - personaleRegistrato;
-    const manodopera = totaleManodopera > 0 && (fasi.length > 0 || Math.abs(personaleRegistrato) >= 0.005)
+    const manodopera = totaleManodopera !== 0 && !manodoperaPerFase.isLoading && !manodoperaPerFase.isError
       ? vivi([
         ...fasi.map((f, i) => ({ id: `fase-${f.id}-${i}`, label: f.nome || t("Fase senza nome"), value: f.costo })),
         { id: "fuori-fase", label: t("Ore non assegnate a una fase"), value: residuo },
         { id: "costi-personale", label: t("Costi di personale registrati"), value: personaleRegistrato },
       ])
       : [];
-    // Le ditte, una per una, stanno nella scheda «Dipendenti e operai interni».
+    // Ripartiamo solo quanto è già nel conto. Una squadra coperta da una
+    // fattura può comparire nell'anagrafica senza contribuire al costo.
+    const squadre = actual.labor - conto.risorseDedicate.consuntivo;
+    const sub = n(conto.righe.find(r => r.key === "subappalti")?.consuntivo);
+    const salNellaVoce = sub - squadre - n(perVoce.subappalti);
     const ditte = vivi([
-      { id: "ditte", label: t("Ditte esterne (squadre assegnate)"), value: teams.reduce((somma, x) => somma + n(x.total_cost) / (1 + n(x.vat_rate) / 100), 0) },
-      { id: "sal-incluso", label: t("SAL maturati non coperti da fatture o squadre"), value: salIncluso },
+      { id: "ditte", label: t("Ditte esterne (squadre assegnate)"), value: squadre },
+      { id: "sal-incluso", label: t("SAL maturati non coperti da fatture o squadre"), value: salNellaVoce },
       { id: "fatture-subappalti", label: t("Fatture e costi di subappalto"), value: n(perVoce.subappalti) },
     ]);
     return {
-      ...(materiali.length > 1 ? { materiali } : {}),
-      ...(manodopera.length > 1 ? { manodopera } : {}),
-      ...(ditte.length > 1 || salIncluso > 0 ? { subappalti: ditte } : {}),
+      ...(materiali.length > 0 ? { materiali } : {}),
+      ...(manodopera.length > 0 ? { manodopera } : {}),
+      ...(ditte.length > 1 || salNellaVoce >= 0.005 ? { subappalti: ditte } : {}),
     };
-  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, salIncluso, t, teams]);
+  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, manodoperaPerFase.isLoading, manodoperaPerFase.isError, actual.labor, conto.risorseDedicate.consuntivo, t]);
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
   const impegniOda = useImpegniAcquisti(orderId, true);
@@ -406,19 +412,17 @@ export function OrderEconomicsSummary({
   const controlWorkflow = useOrderControlTasks(orderId, controlChecks);
   const completedControlChecks = controlWorkflow.controls.filter((check) => check.resolved).length;
 
-  const composition = useMemo(
-    () =>
-      [
-        { key: "articoli", label: t("Acquisti impegnati"), value: actual.purchases, color: CHART.articoli },
-        { key: "magazzino", label: t("Materiali da scorta"), value: actual.warehouseMaterials, color: CHART.magazzino },
-        { key: "manodopera", label: t("Manodopera e squadre esterne"), value: actual.labor, color: CHART.manodopera },
-        { key: "provvigioni", label: t("Provvigioni"), value: actual.commissions, color: CHART.provvigioni },
-        { key: "rimborsi-km", label: t("Rimborsi km approvati"), value: actual.mileageReimbursements, color: CHART.rimborsiKm },
-        { key: "errori", label: t("Errori/perdite"), value: actual.errors, color: CHART.errori },
-        { key: "diretti", label: t("Costi diretti da contabilità"), value: actual.directCosts, color: CHART.diretti },
-      ].filter((d) => d.value > 0),
-    [actual, t],
-  );
+  // Stesse voci del prospetto, compresi gli ordini aperti. In presenza
+  // di rettifiche negative una torta darebbe percentuali fuorvianti.
+  const composition = useMemo(() => conto.righe
+    .filter(r => r.consuntivo !== 0)
+    .map(r => ({
+      key: r.key,
+      label: t(r.label),
+      value: r.consuntivo,
+      color: CHART[r.key] ?? CHART.diretti,
+    })), [conto.righe, t]);
+  const rettifiche = composition.some(d => d.value < 0);
 
   // Donut interattivo: hover su segmento (o sulla legenda) → dettaglio al centro.
   const compositionTotal = useMemo(
@@ -588,216 +592,225 @@ export function OrderEconomicsSummary({
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
           <PrevisioneFineLavori key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
-            confrontoSubappalti={permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin &&
-              permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables &&
-              <div className="ce23"><LottiCommessa orderId={orderId} modifica={!!permessi.canEditOrders && !permessi.solaLettura} /></div>}
+            righeSubappalti={permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin &&
+              permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables
+              ? (voce, colonne, celle) => <LottiCommessa orderId={orderId} voce={voce} colonne={colonne} celle={celle}
+                  modifica={!!permessi.canEditOrders && !permessi.solaLettura} />
+              : undefined}
+            dettagliTotali={{
+              ricavi: <>
+                <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+                  <span>{t("Contratto iniziale")} <strong>{formatCurrency(actual.baseRevenue)}</strong></span>
+                  <span>{t("SAL confermato")} <strong>{salConfermato == null ? "—" : formatCurrency(salConfermato)}</strong></span>
+                </div>
+                {actual.approvedVariations !== 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("Varianti approvate incluse nei ricavi:")}{" "}
+                    <strong className={actual.approvedVariations >= 0 ? "text-emerald-600" : "text-red-600"}>
+                      {actual.approvedVariations > 0 ? "+" : ""}{formatCurrency(actual.approvedVariations)}
+                    </strong>
+                  </p>
+                )}
+
+                {cassaIncerta ? <p className="text-sm text-amber-700">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> : <div>
+                  <p className="mb-1 text-xs font-medium">{t("Incassi secondo il piano rate")}</p>
+                  {/* gap + flex-wrap: a 375px "Incassato …" e "Da incassare …" si
+                      attaccavano (justify-between senza spazio) → ora minimo gap e
+                      vanno a capo se non entrano. */}
+                  <div className="mb-1 flex items-center justify-between flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                    <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      {t("Incassato {importo}", { importo: formatCurrency(cashColl) })}
+                    </span>
+                    <span className="text-muted-foreground whitespace-nowrap">
+                      {t("Residuo contratto {importo}", { importo: formatCurrency(dueAmount) })}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-all"
+                      style={{ width: `${collectedPct}%` }}
+                    />
+                  </div>
+                </div>}
+
+              </>,
+              costi: <>
+                <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px] md:items-center xl:grid-cols-[minmax(0,1fr)_300px] max-sm:gap-2">
+                  {/* KPI + cassa */}
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                      <Kpi label={t("SAL confermato")} value={salConfermato == null ? "—" : formatCurrency(salConfermato)} valueCompact={salConfermato == null ? "—" : formatCurrencyCompact(salConfermato)} hint={t("Cumulativo senza IVA")} />
+                      <Kpi label={t("Costi e impegni")} value={formatCurrency(actual.costs)} valueCompact={formatCurrencyCompact(actual.costs)} hint={impegno == null ? t("Impegni da verificare") : t("Di cui ordini aperti {importo}",{importo:formatCurrency(impegno)})} />
+                      <Kpi label={t("Margine su SAL")} value={confronto ? formatCurrency(confronto.margine) : "—"}
+                        valueCompact={confronto ? formatCurrencyCompact(confronto.margine) : "—"} valueClass={marginColor}
+                        hint={confronto ? t("Esclusi gli ordini aperti") : t("Verifica SAL e costi")} />
+                    </div>
+
+                    {/* Merce consegnata e non ancora fatturata: fuori dal margine di proposito.
+                        È una spesa già certa che il consuntivo non conosce finché la fattura non arriva. */}
+                    {!!daFatturare && (daFatturare.importo > 0 || daFatturare.righeSenzaValore > 0) && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("Consegnato in cantiere, fattura non ancora arrivata:")}{" "}
+                        <strong className="text-foreground">{formatCurrency(daFatturare.importo)}</strong>
+                        {" "}<span>{daFatturare.bolle === 1
+                          ? t("(1 bolla, fuori dal margine)")
+                          : t("({n} bolle, fuori dal margine)", { n: daFatturare.bolle })}</span>
+                        {daFatturare.righeSenzaValore > 0 && (
+                          <>{" "}<span className="text-amber-700 dark:text-amber-400">
+                            {daFatturare.righeSenzaValore === 1
+                              ? t("1 riga senza prezzo: il totale è per difetto.")
+                              : t("{n} righe senza prezzo: il totale è per difetto.", { n: daFatturare.righeSenzaValore })}
+                          </span></>
+                        )}
+                      </p>
+                    )}
+
+                    {/* La fattura è arrivata ma il suo costo non è su questa commessa: quasi sempre una
+                        fattura che copre più cantieri, che un costo solo non sa dividere. Senza questa riga
+                        il materiale spariva da tutte e due le parti — non nel margine, non nell'attesa
+                        (simulato su Demo 2 il 09/12/2026; sui dati veri erano 15 fatture, circa 21.300 €). */}
+                    {!!daFatturare && daFatturare.importoFuori > 0 && (
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
+                        {t("Fattura arrivata, ma il costo non è su questa commessa:")}{" "}
+                        <strong>{formatCurrency(daFatturare.importoFuori)}</strong>
+                        {" "}<span>{daFatturare.bolleFuori === 1
+                          ? t("(1 bolla da sistemare)")
+                          : t("({n} bolle da sistemare)", { n: daFatturare.bolleFuori })}</span>
+                      </p>
+                    )}
+
+                    {quality.status !== "ready" && quality.issues.length > 0 && (
+                      <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          <strong>{quality.label}</strong>: {quality.issues.map((issue) => issue.label).join(" · ")}.
+                          {!quality.canShowMargin && t(" Il margine resta nascosto finché non esiste almeno un costo registrato.")}
+                        </span>
+                      </p>
+                    )}
+                    {actual.errors > 0 && (
+                      <p className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        {t("Errori/perdite registrati: {importo} — incidono sul margine.", { importo: formatCurrency(actual.errors) })}
+                      </p>
+                    )}
+                    {confronto && confronto.margine < 0 && (
+                      <p className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        {t("I costi registrati superano il SAL confermato.")}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Donut composizione interattivo (SVG a dimensioni fisse, niente
+                      ResponsiveContainer → non può rompere il layout). Hover su
+                      segmento o legenda → dettaglio della voce al centro. */}
+                  <div className="flex min-h-[190px] items-center justify-center rounded-xl border bg-muted/20 p-3 md:h-full max-sm:hidden">
+                    {!rettifiche && compositionTotal > 0 ? (
+                      <DonutChart
+                        data={composition}
+                        size={168}
+                        strokeWidth={20}
+                        animationDuration={0.9}
+                        activeLabel={hoverSeg?.label ?? null}
+                        onSegmentHover={setHoverSeg}
+                        aria-label={t("Composizione dei costi e impegni")}
+                        centerContent={
+                          hoverSeg ? (
+                            <div className="flex flex-col items-center text-center">
+                              <span className="max-w-[90px] truncate text-[10px] text-muted-foreground">
+                                {hoverSeg.label}
+                              </span>
+                              <span className="text-sm font-bold leading-tight">
+                                {formatCurrency(hoverSeg.value)}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                {((hoverSeg.value / compositionTotal) * 100).toFixed(0)}%
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center">
+                              <span className={`text-lg font-bold leading-none ${marginColor}`}>
+                                {formatCurrencyCompact(compositionTotal)}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">{t("costi e impegni")}</span>
+                            </div>
+                          )
+                        }
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{rettifiche ? t("Totale con rettifiche") + " · " + formatCurrency(compositionTotal) : t("Dati costi non ancora disponibili")}</span>
+                    )}
+                  </div>
+                </div>
+                {/* Legenda composizione: hover su una voce → highlight del segmento nel donut */}
+                {composition.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[11px] max-sm:mt-2">
+                    {composition.map((d) => (
+                      <span
+                        key={d.key}
+                        className={`flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors ${
+                          hoverSeg?.label === d.label ? "bg-muted" : ""
+                        }`}
+                        onMouseEnter={() => setHoverSeg(d)}
+                        onMouseLeave={() => setHoverSeg(null)}
+                      >
+                        <span className="h-2.5 w-2.5 rounded-sm" style={{ background: d.color }} />
+                        <span className="text-muted-foreground">{d.label}</span>
+                        <span className="font-medium">{formatCurrency(d.value)}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                  <details className="max-md:hidden">
+                    <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
+                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+                  </details>
+
+              </>,
+              struttura: <>
+                {structure.isLoading && <Skeleton className="h-8" />}
+                {quality.canShowMargin && structure.data && structure.data.fixedCostsMonthly === 0 && (
+                  <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
+                )}
+                {quality.canShowMargin && structure.data?.storico && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Stima sulle date lavori. Retribuzioni e aliquote attuali, spese fisse dalla data documento o scadenza.
+                    In assenza di data iniziale il costo copre tutto il periodo.
+                    {structure.data.storico.esclusi > 0 && <strong className="text-amber-800"> Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</strong>}
+                  </p>
+                )}
+                {quality.canShowMargin && !structure.isLoading && (!storico || storico.totale == null) && (
+                  <p className="mt-2 text-sm">{structure.isError ? t("Struttura non disponibile") : !storico ? t("Verifica le date di inizio e fine lavori.") : t("Nessun costo di struttura disponibile per il periodo.")}</p>
+                )}
+                {quality.canShowMargin && storico && storico.totale != null && (
+                  <details className="mt-3 rounded-lg border p-3 text-sm">
+                    <summary className="cursor-pointer font-semibold">Ripartizione mensile · {formatCurrency(storico.totale)}</summary>
+                    <p className="my-2">Ogni giorno la quota di struttura è divisa tra i cantieri attivi. L’intervallo indica il minimo e il massimo giornaliero.</p>
+                    <table className="w-full text-right tabular-nums">
+                      <thead><tr><th className="text-left">Mese</th><th>Giorni</th><th>Cantieri</th><th>Quota</th></tr></thead>
+                      <tbody>{storico.righe.map(r => <tr key={r.mese} className="border-t">
+                        <td className="py-1 text-left">{r.mese}</td><td>{r.giorni}</td><td>{r.min === r.max ? r.min : r.min + "–" + r.max}</td><td>{formatCurrency(r.quota)}</td>
+                      </tr>)}</tbody>
+                    </table>
+                  </details>
+                )}
+
+              </>,
+              margineDopo: permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin && (
+                <div className="ce23">
+                      <QuadroCantiere key={orderId} preferenze={orderId} conto={conto} compatto
+                        base={confronto && impegno === 0 ? salConfermato ?? null : null}
+                        etichetta={confronto && impegno === 0 ? "Su SAL confermato" : "In attesa di SAL o verifica impegni"} />
+                  {confronto && storico && storico.mesi > 0 && (
+                    <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
+                  )}
+
+                </div>
+              ),
+            }}
             impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
             maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
-          <details className="mb-2 rounded-lg border p-3 text-sm">
-            <summary className="cursor-pointer font-semibold">{t("Composizione dei costi, impegni e incassi")}</summary>
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px] md:items-center xl:grid-cols-[minmax(0,1fr)_300px] max-sm:gap-2">
-          {/* KPI + cassa */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <Kpi label={t("SAL confermato")} value={salConfermato == null ? "—" : formatCurrency(salConfermato)} valueCompact={salConfermato == null ? "—" : formatCurrencyCompact(salConfermato)} hint={t("Cumulativo senza IVA")} />
-              <Kpi label={t("Costi e impegni")} value={formatCurrency(actual.costs)} valueCompact={formatCurrencyCompact(actual.costs)} hint={impegno == null ? t("Impegni da verificare") : t("Di cui ordini aperti {importo}",{importo:formatCurrency(impegno)})} />
-              <Kpi label={t("Margine su SAL")} value={confronto ? formatCurrency(confronto.margine) : "—"}
-                valueCompact={confronto ? formatCurrencyCompact(confronto.margine) : "—"} valueClass={marginColor}
-                hint={confronto ? t("Esclusi gli ordini aperti") : t("Verifica SAL e costi")} />
-            </div>
-
-            {/* Merce consegnata e non ancora fatturata: fuori dal margine di proposito.
-                È una spesa già certa che il consuntivo non conosce finché la fattura non arriva. */}
-            {!!daFatturare && (daFatturare.importo > 0 || daFatturare.righeSenzaValore > 0) && (
-              <p className="text-xs text-muted-foreground">
-                {t("Consegnato in cantiere, fattura non ancora arrivata:")}{" "}
-                <strong className="text-foreground">{formatCurrency(daFatturare.importo)}</strong>
-                {" "}<span>{daFatturare.bolle === 1
-                  ? t("(1 bolla, fuori dal margine)")
-                  : t("({n} bolle, fuori dal margine)", { n: daFatturare.bolle })}</span>
-                {daFatturare.righeSenzaValore > 0 && (
-                  <>{" "}<span className="text-amber-700 dark:text-amber-400">
-                    {daFatturare.righeSenzaValore === 1
-                      ? t("1 riga senza prezzo: il totale è per difetto.")
-                      : t("{n} righe senza prezzo: il totale è per difetto.", { n: daFatturare.righeSenzaValore })}
-                  </span></>
-                )}
-              </p>
-            )}
-
-            {/* La fattura è arrivata ma il suo costo non è su questa commessa: quasi sempre una
-                fattura che copre più cantieri, che un costo solo non sa dividere. Senza questa riga
-                il materiale spariva da tutte e due le parti — non nel margine, non nell'attesa
-                (simulato su Demo 2 il 09/12/2026; sui dati veri erano 15 fatture, circa 21.300 €). */}
-            {!!daFatturare && daFatturare.importoFuori > 0 && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                {t("Fattura arrivata, ma il costo non è su questa commessa:")}{" "}
-                <strong>{formatCurrency(daFatturare.importoFuori)}</strong>
-                {" "}<span>{daFatturare.bolleFuori === 1
-                  ? t("(1 bolla da sistemare)")
-                  : t("({n} bolle da sistemare)", { n: daFatturare.bolleFuori })}</span>
-              </p>
-            )}
-
-            {actual.approvedVariations !== 0 && (
-              <p className="text-xs text-muted-foreground max-sm:hidden">
-                {t("Varianti approvate incluse nei ricavi:")}{" "}
-                <strong className={actual.approvedVariations >= 0 ? "text-emerald-600" : "text-red-600"}>
-                  {actual.approvedVariations > 0 ? "+" : ""}{formatCurrency(actual.approvedVariations)}
-                </strong>
-              </p>
-            )}
-
-            {/* Cassa — mobile no: incassato e residuo sono già nella testata della commessa. */}
-            {cassaIncerta ? <p className="text-sm text-amber-700">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> : <div className="max-sm:hidden">
-              {/* gap + flex-wrap: a 375px "Incassato …" e "Da incassare …" si
-                  attaccavano (justify-between senza spazio) → ora minimo gap e
-                  vanno a capo se non entrano. */}
-              <div className="mb-1 flex items-center justify-between flex-wrap gap-x-3 gap-y-0.5 text-xs">
-                <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                  {t("Incassato {importo}", { importo: formatCurrency(cashColl) })}
-                </span>
-                <span className="text-muted-foreground whitespace-nowrap">
-                  {t("Residuo contratto {importo}", { importo: formatCurrency(dueAmount) })}
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{ width: `${collectedPct}%` }}
-                />
-              </div>
-            </div>}
-
-            {quality.status !== "ready" && quality.issues.length > 0 && (
-              <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  <strong>{quality.label}</strong>: {quality.issues.map((issue) => issue.label).join(" · ")}.
-                  {!quality.canShowMargin && t(" Il margine resta nascosto finché non esiste almeno un costo registrato.")}
-                </span>
-              </p>
-            )}
-            {actual.errors > 0 && (
-              <p className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                {t("Errori/perdite registrati: {importo} — incidono sul margine.", { importo: formatCurrency(actual.errors) })}
-              </p>
-            )}
-            {confronto && confronto.margine < 0 && (
-              <p className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                {t("I costi registrati superano il SAL confermato.")}
-              </p>
-            )}
-          </div>
-
-          {/* Donut composizione interattivo (SVG a dimensioni fisse, niente
-              ResponsiveContainer → non può rompere il layout). Hover su
-              segmento o legenda → dettaglio della voce al centro. */}
-          <div className="flex min-h-[190px] items-center justify-center rounded-xl border bg-muted/20 p-3 md:h-full max-sm:hidden">
-            {composition.length > 0 && compositionTotal > 0 ? (
-              <DonutChart
-                data={composition}
-                size={168}
-                strokeWidth={20}
-                animationDuration={0.9}
-                activeLabel={hoverSeg?.label ?? null}
-                onSegmentHover={setHoverSeg}
-                aria-label={t("Composizione dei costi e impegni")}
-                centerContent={
-                  hoverSeg ? (
-                    <div className="flex flex-col items-center text-center">
-                      <span className="max-w-[90px] truncate text-[10px] text-muted-foreground">
-                        {hoverSeg.label}
-                      </span>
-                      <span className="text-sm font-bold leading-tight">
-                        {formatCurrency(hoverSeg.value)}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {((hoverSeg.value / compositionTotal) * 100).toFixed(0)}%
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center">
-                      <span className={`text-lg font-bold leading-none ${marginColor}`}>
-                        {formatCurrencyCompact(compositionTotal)}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">{t("costi e impegni")}</span>
-                    </div>
-                  )
-                }
-              />
-            ) : (
-              <span className="text-xs text-muted-foreground">{t("Dati costi non ancora disponibili")}</span>
-            )}
-          </div>
-        </div>
-        {/* Legenda composizione: hover su una voce → highlight del segmento nel donut */}
-        {composition.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[11px] max-sm:mt-2">
-            {composition.map((d) => (
-              <span
-                key={d.key}
-                className={`flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors ${
-                  hoverSeg?.label === d.label ? "bg-muted" : ""
-                }`}
-                onMouseEnter={() => setHoverSeg(d)}
-                onMouseLeave={() => setHoverSeg(null)}
-              >
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: d.color }} />
-                <span className="text-muted-foreground">{d.label}</span>
-                <span className="font-medium">{formatCurrency(d.value)}</span>
-              </span>
-            ))}
-          </div>
-        )}
-          </details>
-        {permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin && (
-          <div className="ce23 mt-3">
-            <details className="rounded-lg border px-3 py-2">
-              <summary className="text-sm font-semibold">{t("Margine dopo struttura e simulazione")}</summary>
-              <QuadroCantiere key={orderId} preferenze={orderId} conto={conto} compatto
-                base={confronto && impegno === 0 ? salConfermato ?? null : null}
-                etichetta={confronto && impegno === 0 ? "Su SAL confermato" : "In attesa di SAL o verifica impegni"} />
-          {confronto && storico && storico.mesi > 0 && (
-            <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
-          )}
-            </details>
-          </div>
-        )}
-          {quality.canShowMargin && <details className="my-2 rounded-lg border p-3 text-sm">
-            <summary className="cursor-pointer font-semibold">{t("Costi di struttura e criteri di riparto")}</summary>
-          {quality.canShowMargin && structure.data && structure.data.fixedCostsMonthly === 0 && (
-            <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
-          )}
-          {quality.canShowMargin && structure.data?.storico && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Stima sulle date lavori. Retribuzioni e aliquote attuali, spese fisse dalla data documento o scadenza.
-              In assenza di data iniziale il costo copre tutto il periodo.
-              {structure.data.storico.esclusi > 0 && <strong className="text-amber-800"> Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</strong>}
-            </p>
-          )}
-          {quality.canShowMargin && !structure.isLoading && (!storico || storico.totale == null) && (
-            <p className="mt-2 text-sm">{structure.isError ? t("Struttura non disponibile") : !storico ? t("Verifica le date di inizio e fine lavori.") : t("Nessun costo di struttura disponibile per il periodo.")}</p>
-          )}
-          {quality.canShowMargin && storico && storico.totale != null && (
-            <details className="mt-3 rounded-lg border p-3 text-sm">
-              <summary className="cursor-pointer font-semibold">Ripartizione mensile · {formatCurrency(storico.totale)}</summary>
-              <p className="my-2">Ogni giorno la quota di struttura è divisa tra i cantieri attivi. L’intervallo indica il minimo e il massimo giornaliero.</p>
-              <table className="w-full text-right tabular-nums">
-                <thead><tr><th className="text-left">Mese</th><th>Giorni</th><th>Cantieri</th><th>Quota</th></tr></thead>
-                <tbody>{storico.righe.map(r => <tr key={r.mese} className="border-t">
-                  <td className="py-1 text-left">{r.mese}</td><td>{r.giorni}</td><td>{r.min === r.max ? r.min : r.min + "–" + r.max}</td><td>{formatCurrency(r.quota)}</td>
-                </tr>)}</tbody>
-              </table>
-            </details>
-          )}
-          </details>}
-          <details className="max-md:hidden">
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
-            <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
-          </details>
         </div>
       </CardContent>
     </Card>

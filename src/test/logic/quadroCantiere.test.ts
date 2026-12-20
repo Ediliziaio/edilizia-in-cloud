@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scenario, sintesi } from "@/lib/subappaltatori/quadroCantiere";
+import { righeContratti, scenario, sintesi } from "@/lib/subappaltatori/quadroCantiere";
 import type { DatiConfronto } from "@/lib/subappaltatori/confrontoCommessa";
 describe("Conto economico · sintesi", () => {
   const d: DatiConfronto = {
@@ -29,6 +29,14 @@ describe("Conto economico · sintesi", () => {
       pagato: 2000,
       delta: null,
     });
+  });
+  it("espone SAL e residuo del contratto, senza sommare fatture e pagamenti", () => {
+    const lotto = sintesi("a", "A", d);
+    const [prima, seconda] = righeContratti([lotto, {
+      ...lotto, id: "b", nome: "B", budget: 17000, approvato: 18300.01,
+    }]);
+    expect(prima.valori).toEqual({ budget: 17000, consuntivo: 18300.01, aFinire: 0, finale: 18300.01, delta: 1300.01 });
+    expect(seconda.valori).toEqual({ budget: null, consuntivo: 5400, aFinire: 12600, finale: 18000, delta: null });
   });
   it("usa la versione più recente anche se il budget è zero", () => {
     const r = {
