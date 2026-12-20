@@ -49,6 +49,7 @@ it("solo lettura, nessuna misura equivale a informazione assente", () => {
 });
 it("salva solo una revisione manuale, conserva zero e consente la virgola", () => {
   render(<ConfrontoSubappalto {...props} modifica />);
+  fireEvent.keyDown(screen.getByRole("tab", {name:"Contratto"}), {key:"Enter"});
   fireEvent.change(screen.getByLabelText("Budget interno (€)"), {
     target: { value: "0" },
   });
@@ -146,4 +147,20 @@ it("gli ordini aperti non riappaiono tra gli acquisti maturati", () => {
   fireEvent.click(screen.getByRole("button", { name: "Materiali" }));
   expect(screen.getByText("Acquisti al netto degli ordini aperti").closest("tr")?.textContent).toContain("48.000,00");
   expect(screen.getByText("Coperto da ordini e contratti").closest("tr")?.textContent).toContain("19.000,00");
+});
+
+it("mantiene la bozza passando fra contratto, SAL e lavorazioni senza salvare", () => {
+  render(<ConfrontoSubappalto {...props} modifica />);
+  const scheda = (name: string) => screen.getByRole("tab", { name });
+  expect(scheda("Lavorazioni").getAttribute("aria-selected")).toBe("true");
+  fireEvent.keyDown(scheda("Contratto"), { key: "Enter" });
+  const budget = screen.getByLabelText("Budget interno (€)");
+  fireEvent.change(budget, { target: { value: "16500,00" } });
+  fireEvent.keyDown(scheda("SAL e fatture"), { key: "Enter" });
+  expect(screen.getByText("Fatturato netto")).toBeTruthy();
+  expect(screen.getByText("Stati di avanzamento · 0")).toBeTruthy();
+  expect(screen.getByText("Fatture e note di credito · 0")).toBeTruthy();
+  fireEvent.keyDown(scheda("Contratto"), { key: "Enter" });
+  expect((screen.getByLabelText("Budget interno (€)") as HTMLInputElement).value).toBe("16500,00");
+  expect(stato.mutate).not.toHaveBeenCalled();
 });
