@@ -336,3 +336,27 @@ it('P0 cambio di area deve disabilitare Fatte per la riga nascosta',async()=>{
  await scegliNelMenu('Ambito attività','Senza area')
  expect(screen.getByRole('button',{name:'Fatte'})).toBeDisabled()
 })
+
+it("dopo un errore il nuovo tentativo rapido riusa lo stesso ID e la stessa area", async () => {
+  state.fail = true;
+  page();
+  await scegliNelMenu("Ambito attività", "Tecnica");
+  fireEvent.change(screen.getByPlaceholderText("Aggiungi attività…"), {target:{value:"Rilievo"}});
+  const submit = screen.getByRole("button", {name:"Aggiungi attività rapida"});
+  fireEvent.click(submit);
+  await waitFor(() => expect(state.error).toHaveBeenCalled());
+  await waitFor(() => expect(submit).toBeEnabled());
+  state.fail = false;
+  fireEvent.click(submit);
+  await waitFor(() => expect(state.success).toHaveBeenCalled());
+  const attempts = state.calls.filter(c=>c.method==="insert").map(c=>c.args[0]);
+  expect(attempts[0]).toMatchObject({id:expect.any(String),ufficio_id:"office",assigned_to:"me"});
+  expect(attempts[1]).toEqual(attempts[0]);
+});
+it("Assegnate a me comprende la doppia assegnazione e nasconde la coda libera", async () => {
+  state.tasks=[task("mia",{ufficio_id:"office",area_mia:true}),task("libera",{ufficio_id:"office",area_mia:true,assigned_to:null})];
+  page();
+  await scegliNelMenu("Ambito attività","Assegnate a me");
+  expect(screen.getByText("Attività mia")).toBeVisible();
+  expect(screen.queryByText("Attività libera")).toBeNull();
+});

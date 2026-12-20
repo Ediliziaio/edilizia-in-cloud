@@ -397,6 +397,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const [formOrder, setFormOrder] = useState("");
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
   const taskSaveRef = useRef(false);
+  const quickAttempt = useRef<{key:string; id:string} | null>(null);
   const [areaView, setAreaView] = useState("all");
   const [ordering, setOrdering] = useState("priority");
   const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
@@ -489,13 +490,14 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     } catch (error) { toast.error(messaggioErrore(error, tr("Presa in carico non confermata"))); }
     finally { setClaimingTaskId(null); await invalidate(); }
   };
-  const checkWrite = () => { if (!companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
+  const checkWrite = () => { if (loadingAccess || !companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
 
   const createTask = useMutation({
-    mutationFn: async (task: { title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; extra?:Extra; collegamento?: CollegamentoAttivita | null }) => {
+    mutationFn: async (task: { requestId?: string; title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; extra?:Extra; collegamento?: CollegamentoAttivita | null }) => {
       checkWrite();
       if (task.order_id && !canLinkOrder) throw new Error(tr("Non puoi collegare attività a questa commessa."));
       const { data, error } = await supabase.from("tasks").insert({
+        ...(task.requestId ? {id:task.requestId} : {}),
         company_id: companyId!, ...taskAssignment({ officeId: task.ufficio_id, assigneeId: task.assigned_to, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }), created_by: user!.id,
         title: task.title, notes: task.notes || null,
         priority: task.priority, due_date: task.due_date || null,
@@ -506,6 +508,12 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
         ...(task.order_id ? { office_stage: "altro" } : {}),
         ...collegamentiDelModulo(task.collegamento),...task.extra,
       } as any).select("id").single();
+      if (error?.code === "23505" && task.requestId) {
+        // La risposta precedente potrebbe essersi persa dopo il commit.
+        const existing = await supabase.from("tasks").select("id")
+          .eq("company_id", companyId!).eq("created_by", user!.id).eq("id", task.requestId).maybeSingle();
+        if (existing.data?.id === task.requestId) return existing.data;
+      }
       if (error) throw error;
       if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
       return data;
@@ -675,8 +683,21 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
 
   const handleQuickAdd = () => {
     if (!quickAddTitle.trim() || solaLettura || mutationBusy || taskSaveRef.current) return;
+    if (!["all","direct","personal"].includes(areaView) && !selectedOffice) {
+      toast.error(tr("Area non disponibile"));
+      return;
+    }
+    const key = JSON.stringify([companyId, user?.id, selectedOffice?.id, quickAddTitle.trim(), calendarDate]);
+    if (quickAttempt.current?.key !== key) quickAttempt.current = {key, id:crypto.randomUUID()};
     taskSaveRef.current = true;
-    createTask.mutate({ ufficio_id: selectedOffice?.id, title: quickAddTitle.trim(), priority: "normale", category: "altro", due_date: calendarDate || undefined, assigned_to: defaultAssignee }, { onSuccess: () => { setQuickAddTitle(""); if (isMobile) setAggiuntaAperta(false); } });
+    createTask.mutate({
+      requestId: quickAttempt.current.id, ufficio_id: selectedOffice?.id, title: quickAddTitle.trim(),
+      priority: "normale", category: "altro", due_date: calendarDate || undefined, assigned_to: defaultAssignee,
+    }, {onSuccess: () => {
+      quickAttempt.current = null;
+      setQuickAddTitle("");
+      if (isMobile) setAggiuntaAperta(false);
+    }});
   };
 
   // La stessa avanzata di stato della Regia: rispetta revisione e attività in attesa.
@@ -729,7 +750,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     const isSelected = selectedIds.has(t.id);
     // Chi ha solo la visione team (non admin) vede le task altrui in sola
     // lettura: le mutation lato client filtrano già assigned_to = me.
-    const canManage = !solaLettura && !mutationBusy && (isAdmin || t.assigned_to === user?.id);
+    const canManage = !loadingAccess && !solaLettura && !mutationBusy && (isAdmin || t.assigned_to === user?.id);
 
     const assigneeName = getAssigneeName(t);
     // A chi è attaccata: si legge dalla riga, senza aprirla, e si apre con un clic se si può vedere quella pagina.
@@ -772,6 +793,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
           <span className={cn("hidden w-24 rounded-md border py-1 text-center text-xs sm:block",stCfg.className)}>{tr(stCfg.label)}</span>
           <span className="hidden w-16 text-xs text-muted-foreground md:block">{tr(cfg.label)}</span>
           {/* Assignee avatar */}
+          {t.assigned_to === user?.id && !t.ufficio_id && <span className="text-xs text-muted-foreground">{tr("Io")}</span>}
           {assigneeName && (
             <span className="text-[10px] text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20 px-1.5 py-0.5 rounded-full shrink-0 font-medium">{assigneeName.split(" ").map((n: string) => n[0]).join("")}</span>
           )}
@@ -835,7 +857,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             <button
               onClick={() => !isDone && !blocked && canManage && markDone(t)}
               disabled={isDone || blocked || !canManage}
-              className={`tap-compact -m-1 p-1 transition-colors ${isDone ? "text-green-500" : canManage ? "text-muted-foreground/30 hover:text-green-500" : "text-muted-foreground/20"}`}
+              className={`inline-flex size-11 -m-3 items-center justify-center transition-colors ${isDone ? "text-green-500" : canManage ? "text-muted-foreground/30 hover:text-green-500" : "text-muted-foreground/20"}`}
               aria-label={`${isDone ? tr("Attività completata") : blocked ? tr("Attività in attesa") : tr("Passa a {stato}", { stato: tr(nextStatus.label) })}: ${t.title}`}
               title={isDone ? tr("Completata") : blocked ? tr("In attesa dell’attività precedente") : canManage ? tr("Passa a {stato}", { stato: tr(nextStatus.label) }) : tr("Attività in sola lettura")}
             >
@@ -862,6 +884,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                 {isToday(parseISO(t.due_date.slice(0, 10))) ? tr("Oggi") : format(parseISO(t.due_date.slice(0, 10)), t.due_date.slice(0, 4) === String(today.getFullYear()) ? "d MMM" : "d MMM yyyy", { locale: dateFnsCampo() })}
               </span>
             )}
+            {t.assigned_to === user?.id && !t.ufficio_id && <span>{tr("Io")}</span>}
             {delay && <span className="font-medium text-destructive">{delay}</span>}
             {catLabel && <span className="flex min-w-0 items-center gap-1"><Tag className="w-3 h-3 shrink-0" /><span className="truncate">{tr(catLabel)}</span></span>}
             {assigneeName && <span className="flex shrink-0 items-center gap-1 text-violet-600 dark:text-violet-400 font-medium"><Users className="w-3 h-3" />{assigneeName}</span>}
@@ -1702,11 +1725,11 @@ function TabFallback() {
 // Pagina principale con Tabs
 // ─────────────────────────────────────────────────────────────────────────────
 export default function AttivitaStaff() {
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, role, isImpersonating } = useAuth();
   const t = useT();
   if (!user?.id) return <p role="status">{t("Caricamento attività…")}</p>;
   if (!effectiveCompany?.id) return <Card><CardContent className="p-4">{t("Seleziona un’azienda per consultare le attività.")}</CardContent></Card>;
-  return <AttivitaAzienda key={`${effectiveCompany.id}:${user.id}`} companyId={effectiveCompany.id} />;
+  return <AttivitaAzienda key={`${effectiveCompany.id}:${user.id}:${role}:${isImpersonating}`} companyId={effectiveCompany.id} />;
 }
 
 const RegistroGiornata = lazy(() => import("@/components/attivita/RegistroGiornata"));
