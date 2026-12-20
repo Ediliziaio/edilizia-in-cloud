@@ -12,8 +12,8 @@ transazione annullata (19/12/2026); le altre solo su database di prova dentro i 
 | N. | File | Cosa fa, in parole semplici |
 |---|---|---|
 | 1 | `20291222100000_automazioni_tipi_iscrizione.sql` | **APPLICATA il 19/12/2026.** Permette alle automazioni di partire su una scadenza d'incasso, una fattura nativa, un mezzo, un ordine al fornitore. |
-| 2 | `02_accesa_dal_per_tutte.sql` | Segna la data in cui un'automazione viene accesa, comunque la si accenda (anche dai modelli pronti). Serve a non recuperare il passato. |
-| 3 | `01_importazione_marcata.sql` | Marca i contatti che arrivano da un'importazione nel momento in cui nascono. |
+| 2 | `20291222101000_automazioni_accesa_dal.sql` | **APPLICATA il 19/12/2026.** Segna la data in cui un'automazione viene accesa, comunque la si accenda (anche dai modelli pronti). Serve a non recuperare il passato. |
+| 3 | `20291222102000_automazioni_importazione_marcata.sql` | **APPLICATA il 19/12/2026.** Marca i contatti che arrivano da un'importazione nel momento in cui nascono. |
 | 4 | `20291222103000_automazioni_indici_tetto_persona.sql` | **APPLICATA il 19/12/2026.** Solo velocità: rende rapido il conto dei messaggi mandati a una persona. |
 | 5 | `automazioni_economia_p1_eventi.sql` | Nove segnali economici: margine sotto soglia, margine in calo, costi al 50/75/90/100%, costi più avanti dei lavori, SAL non fatturato, costi non attribuiti, incasso scaduto, controllo acquisti aperto e risolto. |
 | 6 | `automazioni_economia_p1b_fatture_banca_solleciti.sql` | Diciotto segnali: fatture native, banca, solleciti, rate, varianti, ordini ai fornitori. **Dopo la 5**, perché ne usa un pezzo. |

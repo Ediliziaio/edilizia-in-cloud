@@ -1,7 +1,10 @@
--- BOZZA, NON APPLICATA. Vedi LEGGIMI.md.
+-- Automazioni: i contatti e le opportunità importati nascono già marcati (19/12/2026).
 -- L'importazione scrive il proprio registro sulla riga che crea; l'evento nasce già marcato.
--- Da fare insieme: in src/lib/marketing/importaContatti.ts e importaOpportunita.ts aggiungere
--- `importazione_id: registro` alle righe inserite (il registro si apre PRIMA degli inserimenti).
+-- Il browser scrive `importazione_id` sulle righe che crea (importaContatti, importaOpportunita);
+-- le importazioni programmate scrivono il registro nella stessa transazione e non ne hanno bisogno.
+
+set local lock_timeout = '3s';
+set local statement_timeout = '60s';
 
 ALTER TABLE public.marketing_contacts      ADD COLUMN IF NOT EXISTS importazione_id uuid;
 ALTER TABLE public.marketing_opportunities ADD COLUMN IF NOT EXISTS importazione_id uuid;
@@ -33,8 +36,3 @@ DROP TRIGGER IF EXISTS automazioni_marca_importazione ON public.automation_trigg
 CREATE TRIGGER automazioni_marca_importazione BEFORE INSERT ON public.automation_trigger_events
   FOR EACH ROW WHEN (NEW.trigger_event IN ('contact_created', 'opportunity_created'))
   EXECUTE FUNCTION private.automazioni_marca_importazione();
-
--- DA VERIFICARE PRIMA: che la riga del contatto sia visibile alla funzione nel momento in cui
--- l'evento viene scritto (l'evento nasce da un trigger AFTER INSERT sulla stessa riga: sì, ma
--- va provato con un inserimento vero in transazione annullata, come chiede CLAUDE.md).
--- GRANT per colonna: marketing_contacts non li usa; controllare marketing_opportunities.

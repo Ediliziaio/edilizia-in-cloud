@@ -1,8 +1,11 @@
--- BOZZA, NON APPLICATA. Vedi LEGGIMI.md.
+-- Automazioni: la data di accensione la scrive il database, per tutte (19/12/2026).
 -- Oggi `operations_attivo_dal` viene timbrato solo sulle automazioni del catalogo Operations
 -- (private.operations_catalog_activation_stamp, 20290824140000). L'editor timbra `attivo_dal`
 -- quando pubblichi da lì (useAutomationBuilder.togglePublish), ma la galleria dei modelli e la
 -- pianificazione in blocco pubblicano con un UPDATE diretto. Qui lo fa il database, per tutte.
+
+set local lock_timeout = '3s';
+set local statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.automazioni_timbra_accensione() RETURNS trigger
 LANGUAGE plpgsql SET search_path = '' AS $$
@@ -26,6 +29,3 @@ CREATE TRIGGER automazioni_timbra_accensione BEFORE INSERT OR UPDATE ON public.a
 -- ATTENZIONE, di proposito NON c'è un UPDATE che timbra le automazioni già pubblicate:
 -- per loro «come oggi» vuol dire continuare a guardare anche all'indietro. Timbrarle adesso
 -- farebbe saltare situazioni che oggi stanno per scattare.
--- ATTENZIONE 2: con questo trigger il ramo ELSIF annulla il timbro scritto dall'editor quando
--- la pubblicazione e la data arrivano in due UPDATE diversi. Oggi arrivano nello stesso UPDATE
--- (status + config_json): provarlo prima di applicare.
