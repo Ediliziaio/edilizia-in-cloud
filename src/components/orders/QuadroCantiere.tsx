@@ -291,12 +291,14 @@ export function QuadroCantiere({
   base,
   etichetta,
   preferenze,
+  compatto=false,
   children,
 }: {
   conto: ContoEconomico;
   base: number | null;
   etichetta: string;
   preferenze: string;
+  compatto?:boolean;
   children?: ReactNode;
 }) {
   const [sim, mostra] = useState(false);
@@ -357,7 +359,7 @@ export function QuadroCantiere({
     scala = Math.max(1, Math.max(0, ...punti) - minimo);
   return (
     <section className="ce23" aria-label="Sintesi economica">
-      <div className="ce-kpi">
+      {!compatto && <div className="ce-kpi">
         {schede.map(({ nome, val, nota, Icon }, i) => (
           <div key={nome} className={i === 3 ? "ce-accent" : ""}>
             <span>
@@ -376,7 +378,7 @@ export function QuadroCantiere({
             </small>
           </div>
         ))}
-      </div>
+      </div>}
       <div className="ce-panel ce-bridge">
         <div>
           <h3>Dal ricavo al risultato</h3>

@@ -9,6 +9,7 @@ const css = readFileSync(
   cartella + "/" + readdirSync(cartella).find((k) => /^index-.*\.css$/.test(k)),
   "utf8",
 );
+const demo = process.argv.includes("--demo-locale");
 const name = process.argv[2];
 assert.match(name, /^eic-history-[a-f0-9]{10}$/);
 delete process.env.DOCKER_CONTEXT;
@@ -105,9 +106,23 @@ try {
         "utf8",
       ),
     );
-    const source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
+    let source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
+    if (demo)
+      source = source
+        .replace(
+          "gen_random_uuid() azienda",
+          "'d2000000-0000-4000-a000-000000000002'::uuid azienda",
+        )
+        .replace("CE22 sintetica", "Demo Azienda 2 S.r.l.")
+        .replace("CE22 ristrutturazione", "Ristrutturazione completa · CE22");
     assert.ok(source.endsWith("rollback;\n"));
-    sql(source.slice(0, -10) + "commit;");
+    sql(
+      source.slice(0, -10) +
+        (demo
+          ? readFileSync("scripts/ce-subappalti/demo-locale.sql", "utf8")
+          : "") +
+        "commit;",
+    );
     sql(
       "update auth.users set instance_id='00000000-0000-0000-0000-000000000000',aud='authenticated',role='authenticated',encrypted_password=extensions.crypt('" +
         password +
@@ -176,11 +191,15 @@ try {
     const contratti = JSON.parse(list.body);
     assert.equal(contratti.length, 6);
     console.log("GoTrue e PostgREST · 6 contratti");
-    const result = await build({
-      stdin: {
-        resolveDir: process.cwd(),
-        loader: "tsx",
-        contents: `import {createRoot} from "react-dom/client";
+    if (demo) {
+      const { avvia } = await import("./locale.mjs");
+      await avvia(contratti[0].order_id, JSON.parse(auth.body), name);
+    } else {
+      const result = await build({
+        stdin: {
+          resolveDir: process.cwd(),
+          loader: "tsx",
+          contents: `import {createRoot} from "react-dom/client";
  import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
  import {caricaDossierEconomico} from "./src/lib/orders/dossierEconomico";
  import {supabase} from "./src/integrations/supabase/client";
@@ -192,194 +211,197 @@ try {
  import {ConfrontoSubappalto} from "./src/components/orders/ConfrontoSubappalto";
  const d=window.contratto;
  createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><ConfrontoSubappalto titolo={d.descrizione_lavori} modifica companyId={d.company_id} orderId={d.order_id} contrattoId={d.id} chiudi={()=>{}}/></QueryClientProvider>);`,
-      },
-      bundle: true,
-      jsx: "automatic",
-      write: false,
-      outdir: "work/ce-preview",
-      define: {
-        "import.meta.env": JSON.stringify({
-          VITE_SUPABASE_URL: "http://127.0.0.1:49198",
-          VITE_SUPABASE_PUBLISHABLE_KEY: "test",
-        }),
-        "import.meta.hot": "false",
-        "process.env.NODE_ENV": '"production"',
-      },
-    });
-    browser = await chromium.launch();
-    let quadro;
-    const schede = {};
-    for (const d of contratti) {
-      const page = await browser.newPage({
-        viewport: { width: 1440, height: 1550 },
+        },
+        bundle: true,
+        jsx: "automatic",
+        write: false,
+        outdir: "work/ce-preview",
+        define: {
+          "import.meta.env": JSON.stringify({
+            VITE_SUPABASE_URL: "http://127.0.0.1:49198",
+            VITE_SUPABASE_PUBLISHABLE_KEY: "test",
+          }),
+          "import.meta.hot": "false",
+          "process.env.NODE_ENV": '"production"',
+        },
       });
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      await page.route("**/*", (route) => {
-        const req = route.request(),
-          u = new URL(req.url());
-        if (u.origin !== "http://127.0.0.1:49198") return route.abort();
-        if (u.pathname === "/")
-          return route.fulfill({
-            contentType: "text/html",
-            body: '<div id="root"></div>',
-          });
-        if (!u.pathname.startsWith("/rest/v1/")) return route.abort();
-        const h = { ...headers };
-        for (const k of [
-          "accept",
-          "prefer",
-          "content-type",
-          "range",
-          "range-unit",
-        ])
-          if (req.headers()[k]) h[k] = req.headers()[k];
-        const res = http(
-          3002,
-          u.pathname.slice(8) + u.search,
-          req.method(),
-          req.postData(),
-          h,
-        );
-        if (res.status >= 400)
-          errors.push(
-            u.pathname + " " + res.status + " " + res.body.slice(0, 85),
-          );
-        return route.fulfill(res);
-      });
-      await page.goto("http://127.0.0.1:49198");
-      await page.addStyleTag({ content: css });
-      await page.evaluate((x) => (window.contratto = x), d);
-      for (const f of result.outputFiles.filter((x) => x.path.endsWith(".css")))
-        await page.addStyleTag({ content: f.text });
-      await page.addScriptTag({
-        content: result.outputFiles.find((f) => f.path.endsWith(".js")).text,
-      });
-      try {
-        await page.getByText(/Documenti · 2 SAL/).click({ timeout: 8000 });
-        const cells = page
-          .getByRole("region", { name: "Quantità e costi per lavorazione" })
-          .locator("tbody tr")
-          .first()
-          .locator("td");
-        const euro = async (index) =>
-          Number(
-            (await cells.nth(index).innerText({ timeout: 3000 }))
-              .replace(/[^0-9,-]/g, "")
-              .replace(",", "."),
-          );
-        const totale = Number(d.importo_contrattuale);
-        assert.equal(await euro(3), totale);
-        assert.equal(await euro(7), totale * 0.02);
-        assert.equal(await euro(9), totale);
-        await page.waitForTimeout(300);
-        await page.screenshot({
-          path: "/tmp/ce22-" + d.descrizione_lavori + ".png",
-          fullPage: true,
+      browser = await chromium.launch();
+      let quadro;
+      const schede = {};
+      for (const d of contratti) {
+        const page = await browser.newPage({
+          viewport: { width: 1440, height: 1550 },
         });
-        if (!quadro) {
-          quadro = await page.evaluate((x) => window.leggi(x), d);
-          assert.equal(quadro.lotti.length, 6);
-          for (const [key, n] of Object.entries({
-            budget: 47800,
-            offerta: 48850,
-            contratto: 50000,
-            approvato: 50000,
-            fatturato: 50000,
-            pagato: 50000,
-            delta: 2200,
-          }))
-            assert.equal(
-              quadro.lotti.reduce((a, b) => a + b[key], 0),
-              n,
+        const errors = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.route("**/*", (route) => {
+          const req = route.request(),
+            u = new URL(req.url());
+          if (u.origin !== "http://127.0.0.1:49198") return route.abort();
+          if (u.pathname === "/")
+            return route.fulfill({
+              contentType: "text/html",
+              body: '<div id="root"></div>',
+            });
+          if (!u.pathname.startsWith("/rest/v1/")) return route.abort();
+          const h = { ...headers };
+          for (const k of [
+            "accept",
+            "prefer",
+            "content-type",
+            "range",
+            "range-unit",
+          ])
+            if (req.headers()[k]) h[k] = req.headers()[k];
+          const res = http(
+            3002,
+            u.pathname.slice(8) + u.search,
+            req.method(),
+            req.postData(),
+            h,
+          );
+          if (res.status >= 400)
+            errors.push(
+              u.pathname + " " + res.status + " " + res.body.slice(0, 85),
             );
-        }
-        schede[d.id] = await page.evaluate((x) => window.dettaglio(x), d);
-        await page.getByText(/Budget e offerta/).click({ timeout: 3000 });
-        await page
-          .getByLabel(/Documento di riferimento/)
-          .fill("Riconferma CE22", { timeout: 3000 });
-        await page.getByText("Salva versione").click({ timeout: 3000 });
-        await page
-          .getByText(/versione 2/i)
-          .first()
-          .waitFor({ timeout: 5000 });
-        assert.equal(
-          JSON.parse(
+          return route.fulfill(res);
+        });
+        await page.goto("http://127.0.0.1:49198");
+        await page.addStyleTag({ content: css });
+        await page.evaluate((x) => (window.contratto = x), d);
+        for (const f of result.outputFiles.filter((x) =>
+          x.path.endsWith(".css"),
+        ))
+          await page.addStyleTag({ content: f.text });
+        await page.addScriptTag({
+          content: result.outputFiles.find((f) => f.path.endsWith(".js")).text,
+        });
+        try {
+          await page.getByText(/Documenti · 2 SAL/).click({ timeout: 8000 });
+          const cells = page
+            .getByRole("region", { name: "Quantità e costi per lavorazione" })
+            .locator("tbody tr")
+            .first()
+            .locator("td");
+          const euro = async (index) =>
+            Number(
+              (await cells.nth(index).innerText({ timeout: 3000 }))
+                .replace(/[^0-9,-]/g, "")
+                .replace(",", "."),
+            );
+          const totale = Number(d.importo_contrattuale);
+          assert.equal(await euro(3), totale);
+          assert.equal(await euro(7), totale * 0.02);
+          assert.equal(await euro(9), totale);
+          await page.waitForTimeout(300);
+          await page.screenshot({
+            path: "/tmp/ce22-" + d.descrizione_lavori + ".png",
+            fullPage: true,
+          });
+          if (!quadro) {
+            quadro = await page.evaluate((x) => window.leggi(x), d);
+            assert.equal(quadro.lotti.length, 6);
+            for (const [key, n] of Object.entries({
+              budget: 47800,
+              offerta: 48850,
+              contratto: 50000,
+              approvato: 50000,
+              fatturato: 50000,
+              pagato: 50000,
+              delta: 2200,
+            }))
+              assert.equal(
+                quadro.lotti.reduce((a, b) => a + b[key], 0),
+                n,
+              );
+          }
+          schede[d.id] = await page.evaluate((x) => window.dettaglio(x), d);
+          await page.getByText(/Budget e offerta/).click({ timeout: 3000 });
+          await page
+            .getByLabel(/Documento di riferimento/)
+            .fill("Riconferma CE22", { timeout: 3000 });
+          await page.getByText("Salva versione").click({ timeout: 3000 });
+          await page
+            .getByText(/versione 2/i)
+            .first()
+            .waitFor({ timeout: 5000 });
+          assert.equal(
+            JSON.parse(
+              http(
+                3002,
+                "/subappalto_confronti?select=versione&contratto_id=eq." + d.id,
+                "GET",
+                null,
+                headers,
+              ).body,
+            ).length,
+            2,
+          );
+          assert.equal(
             http(
               3002,
-              "/subappalto_confronti?select=versione&contratto_id=eq." + d.id,
-              "GET",
-              null,
-              headers,
-            ).body,
-          ).length,
-          2,
-        );
-        assert.equal(
-          http(
-            3002,
-            "/subappalto_confronti",
-            "POST",
-            JSON.stringify({
-              company_id: d.company_id,
-              order_id: d.order_id,
-              contratto_id: d.id,
-              versione: 2,
-              budget: 1,
-              offerta: 1,
-              motivo: "Modifica concorrente",
-            }),
-            { ...headers, "Content-Type": "application/json" },
-          ).status,
-          409,
-        );
-        if (d.id === contratti.at(-1).id) {
-          const dati = await page.evaluate(async (id) => {
-            try {
-              return await window.verificaConto(id);
-            } catch (e) {
-              return { errore: e.message };
-            }
-          }, d.order_id);
-          console.log(JSON.stringify(dati).slice(0, 600));
-          assert.equal(dati.costo, 50000);
-          assert.equal(dati.margine, 35000);
-          assert.equal(Object.fromEntries(dati.righe).subappalti, 50000);
-          assert.equal(dati.quadro.pagato, 50000);
-          assert.equal(dati.quadro.daPagare, 0);
-          assert.equal(dati.quadro.cassa, -50000);
-          // Solo nel clone CE22 da eliminare. Riproduci la vecchia classificazione
-          // automatica e verifica che emerga senza raddoppiare il consuntivo.
-          assert.equal(quadro.lotti.flatMap((x) => x.avvisi).length, 0);
-          sql(
-            "update public.company_costs set category='materiali',supplier_id=null,conto_generale_id=null,ripartizione_categorie=null where id in (select company_cost_id from public.fatture_ricevute where numero_fattura='CE22-Posa1');",
+              "/subappalto_confronti",
+              "POST",
+              JSON.stringify({
+                company_id: d.company_id,
+                order_id: d.order_id,
+                contratto_id: d.id,
+                versione: 2,
+                budget: 1,
+                offerta: 1,
+                motivo: "Modifica concorrente",
+              }),
+              { ...headers, "Content-Type": "application/json" },
+            ).status,
+            409,
           );
-          const anomalia = await page.evaluate((x) => window.leggi(x), d);
-          assert.equal(anomalia.conto.costiConsuntivo, 50000);
-          assert.equal(
-            anomalia.lotti.filter((x) =>
-              x.avvisi.some((a) => a.includes("CE22-Posa1")),
-            ).length,
-            1,
+          if (d.id === contratti.at(-1).id) {
+            const dati = await page.evaluate(async (id) => {
+              try {
+                return await window.verificaConto(id);
+              } catch (e) {
+                return { errore: e.message };
+              }
+            }, d.order_id);
+            console.log(JSON.stringify(dati).slice(0, 600));
+            assert.equal(dati.costo, 50000);
+            assert.equal(dati.margine, 35000);
+            assert.equal(Object.fromEntries(dati.righe).subappalti, 50000);
+            assert.equal(dati.quadro.pagato, 50000);
+            assert.equal(dati.quadro.daPagare, 0);
+            assert.equal(dati.quadro.cassa, -50000);
+            // Solo nel clone CE22 da eliminare. Riproduci la vecchia classificazione
+            // automatica e verifica che emerga senza raddoppiare il consuntivo.
+            assert.equal(quadro.lotti.flatMap((x) => x.avvisi).length, 0);
+            sql(
+              "update public.company_costs set category='materiali',supplier_id=null,conto_generale_id=null,ripartizione_categorie=null where id in (select company_cost_id from public.fatture_ricevute where numero_fattura='CE22-Posa1');",
+            );
+            const anomalia = await page.evaluate((x) => window.leggi(x), d);
+            assert.equal(anomalia.conto.costiConsuntivo, 50000);
+            assert.equal(
+              anomalia.lotti.filter((x) =>
+                x.avvisi.some((a) => a.includes("CE22-Posa1")),
+              ).length,
+              1,
+            );
+          }
+          assert.deepEqual(errors, []);
+          console.log(
+            d.descrizione_lavori,
+            "· lettura, documenti, versione 2 OK",
           );
+        } catch (e) {
+          console.error(
+            errors.slice(0, 3),
+            (await page.locator("body").innerText()).slice(0, 230),
+          );
+          throw e;
         }
-        assert.deepEqual(errors, []);
-        console.log(
-          d.descrizione_lavori,
-          "· lettura, documenti, versione 2 OK",
-        );
-      } catch (e) {
-        console.error(
-          errors.slice(0, 3),
-          (await page.locator("body").innerText()).slice(0, 230),
-        );
-        throw e;
+        await page.close();
       }
-      await page.close();
+      if (process.env.CE_ANTEPRIMA)
+        writeFileSync("work/ce22.json", JSON.stringify({ ...quadro, schede }));
     }
-    if (process.env.CE_ANTEPRIMA)
-      writeFileSync("work/ce22.json", JSON.stringify({ ...quadro, schede }));
   } finally {
     if (browser) await browser.close();
     for (const id of containers)

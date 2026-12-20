@@ -38,7 +38,7 @@ export function LottiCommessa({
   if (!azienda || !user) return null;
   const id = [azienda, user.id].join("-");
   return (
-    <details onToggle={(e) => apri(e.currentTarget.open)}>
+    <details className="rounded-lg border px-3 py-2" onToggle={(e) => apri(e.currentTarget.open)}>
       <summary className="font-semibold">Confronta i subappalti</summary>
       {aperto &&
         (q.isError ? (
