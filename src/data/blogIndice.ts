@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261220-capacita-commerciale-squadre",
+    "slug": "capacita-squadre-nuove-commesse-budget-pubblicita",
+    "title": "Quante nuove commesse puoi avviare prima di aumentare la pubblicità?",
+    "excerpt": "Conta i giorni-squadra che puoi davvero usare, gli impegni già presi e lo spazio per sopralluoghi e preventivi. Un esempio per decidere se aumentare il budget.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "capacità squadre edili",
+      "nuove commesse",
+      "budget pubblicitario"
+    ],
+    "publishedAt": "2026-12-20",
+    "readTime": 11,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/capacita-squadre-nuove-commesse-budget-pubblicita.jpg"
+  },
+  {
     "id": "eic-20261219-listino-fornitori-unita-qa",
     "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
     "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
