@@ -30,14 +30,17 @@ const PRIORITY_DOT: Record<string, string> = {
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface TaskCalendarViewProps {
   tasks: any[];
+  currentMonth: Date;
+  setCurrentMonth: (date: Date) => void;
+  readOnly: boolean;
   onTaskSelect: (task: any) => void;
   onNewTaskForDate: (date: Date) => void;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export function TaskCalendarView({ tasks, onTaskSelect, onNewTaskForDate }: TaskCalendarViewProps) {
+export function TaskCalendarView({ currentMonth, setCurrentMonth, readOnly, tasks, onTaskSelect, onNewTaskForDate }: TaskCalendarViewProps) {
   const tr = useT();
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [expanded, setExpanded] = useState<string | null>(null);
   const { effectiveCompany } = useAuth();
   const observedStatuses = useMemo(() => Array.from(new Set(tasks.map((task) => task.status).filter(Boolean))), [tasks]);
   const { statuses: statusOptions } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
@@ -128,7 +131,7 @@ export function TaskCalendarView({ tasks, onTaskSelect, onNewTaskForDate }: Task
             const dayTasks = tasksByDate.get(key) || [];
             const isCurrentMonth = isSameMonth(day, currentMonth);
             const isCurrentDay = isToday(day);
-            const MAX_VISIBLE = 3;
+            const MAX_VISIBLE = expanded === format(day, "yyyy-MM-dd") ? dayTasks.length : 3;
 
             return (
               <div
@@ -137,7 +140,7 @@ export function TaskCalendarView({ tasks, onTaskSelect, onNewTaskForDate }: Task
                   "min-h-[90px] p-1 cursor-pointer transition-colors hover:bg-muted/30 group",
                   !isCurrentMonth && "bg-muted/10",
                 )}
-                onClick={() => onNewTaskForDate(day)}
+                onClick={() => !readOnly && onNewTaskForDate(day)}
               >
                 {/* Numero giorno */}
                 <div
@@ -183,9 +186,9 @@ export function TaskCalendarView({ tasks, onTaskSelect, onNewTaskForDate }: Task
                     </button>
                   ))}
                   {dayTasks.length > MAX_VISIBLE && (
-                    <div className="text-[10px] text-muted-foreground px-1">
+                    <button type="button" className="text-xs underline" onClick={e => { e.stopPropagation(); setExpanded(format(day, "yyyy-MM-dd")); }}>
                       {tr("+{n} altri", { n: dayTasks.length - MAX_VISIBLE })}
-                    </div>
+                    </button>
                   )}
                 </div>
               </div>

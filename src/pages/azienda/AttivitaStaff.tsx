@@ -80,7 +80,7 @@ import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { dashboardTaskOptions, useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { teamWorkload } from "@/lib/attivita/teamWorkload";
-import { dashboardDateKey, dashboardTasksForAssignee, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, type DashboardTaskFilter } from "@/lib/attivita/dashboardTasks";
+import { dashboardDateKey, dashboardTasksForAssignee, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, type DashboardTask, type DashboardTaskFilter } from "@/lib/attivita/dashboardTasks";
 import { buildTaskStatusUpdate, getNextTaskStatusForQuickAction, getTaskStatusDefinition, getTaskStatusLabel, isTaskDoneStatus, isTaskBlockedStatus, TASK_STATUS_TONE_CLASSES } from "@/lib/taskStatuses";
 
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";

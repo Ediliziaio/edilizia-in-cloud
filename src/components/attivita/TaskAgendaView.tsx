@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import { format, isToday, isTomorrow, isThisWeek, startOfDay } from "date-fns";
+import { parseISO, format, isToday, isTomorrow, isThisWeek, startOfDay } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { CalendarRange, AlertTriangle, Clock, CalendarDays, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TaskStatusBadge } from "@/components/tasks/TaskStatusBadge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
-import { type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { isTaskDoneStatus, isTaskBlockedStatus, type TaskStatusDefinition } from "@/lib/taskStatuses";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const PRIORITY_CONFIG: Record<string, { label: string; className: string }> = {
@@ -32,7 +32,7 @@ interface TaskAgendaViewProps {
 }
 
 function dateGroupLabel(dateStr: string, tr: ReturnType<typeof useT>): { label: string; sub: string; accent: boolean } {
-  const d = new Date(dateStr);
+  const d = parseISO(dateStr);
   if (isToday(d))     return { label: tr("Oggi"),   sub: format(d, "d MMMM", { locale: dateFnsCampo() }), accent: true };
   if (isTomorrow(d))  return { label: tr("Domani"), sub: format(d, "d MMMM", { locale: dateFnsCampo() }), accent: false };
   if (isThisWeek(d, { weekStartsOn: 1 }))
@@ -48,12 +48,12 @@ function TaskRow({ task, statusOptions, overdue, onSelect }: { task: AgendaTask;
       className={cn(
         "flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-muted/50 transition-colors border-l-2",
         overdue ? "border-l-destructive" : "border-l-transparent",
-        task.status === "completata" && "opacity-50",
+        isTaskDoneStatus(task.status, statusOptions) && "opacity-50",
       )}
       onClick={onSelect}
     >
       <div className="flex-1 min-w-0">
-        <span dir="auto" className={cn("text-sm font-medium", task.status === "completata" && "line-through")}>
+        <span dir="auto" className={cn("text-sm font-medium", isTaskDoneStatus(task.status, statusOptions) && "line-through")}>
           {task.title}
         </span>
         {task.assigned_profile && (
@@ -90,7 +90,7 @@ export function TaskAgendaView({ tasks, onTaskSelect }: TaskAgendaViewProps) {
         continue;
       }
       const dateStr = t.due_date.slice(0, 10);
-      if (dateStr < todayStr && t.status !== "completata") {
+      if (dateStr < todayStr && !isTaskDoneStatus(t.status, statusOptions) && !isTaskBlockedStatus(t.status, statusOptions)) {
         overdue.push(t);
       } else {
         if (!map.has(dateStr)) map.set(dateStr, []);
@@ -101,7 +101,7 @@ export function TaskAgendaView({ tasks, onTaskSelect }: TaskAgendaViewProps) {
     // Sort keys chronologically
     const byDate = Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
     return { overdue, byDate, noDate };
-  }, [tasks, todayStr]);
+  }, [tasks, todayStr, statusOptions]);
 
   if (tasks.length === 0) return null;
 

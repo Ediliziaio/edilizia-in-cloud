@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "react-router-dom";
-import { format, isBefore, isAfter, addHours, addDays } from "date-fns";
+import { format, parseISO, addDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { TaskStatusBadge } from "@/components/tasks/TaskStatusBadge";
 import {
@@ -26,7 +26,7 @@ import {
   TASK_STATUS_TONE_CLASSES,
   DEFAULT_TASK_STATUS_DEFINITIONS,
   getNextTaskStatusForQuickAction,
-  isTaskDoneStatus,
+  isTaskDoneStatus, isTaskBlockedStatus,
 } from "@/lib/taskStatuses";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -111,15 +111,16 @@ export function SortableTaskRow({
   };
 
   const now = new Date();
-  const in48h = addHours(now, 48);
+  const day = format(now,"yyyy-MM-dd");
   const stati = (statusOptions && statusOptions.length > 0 ? statusOptions : DEFAULT_TASK_STATUS_DEFINITIONS)
     .slice()
     .sort((a, b) => a.order - b.order);
   const isCompleted = isTaskDoneStatus(task.status, statusOptions);
   const nextStatus = getNextTaskStatusForQuickAction(task.status, statusOptions);
-  const isOverdue = !isCompleted && task.due_date && isBefore(new Date(task.due_date), now);
-  const isExpiring = !isOverdue && !isCompleted && task.due_date &&
-    isAfter(new Date(task.due_date), now) && isBefore(new Date(task.due_date), in48h);
+  const due = task.due_date?.slice(0, 10);
+  const actionable = !isCompleted && !isTaskBlockedStatus(task.status, statusOptions);
+  const isOverdue = actionable && due && due < day;
+  const isExpiring = actionable && due && due >= day && due <= format(addDays(now,1),"yyyy-MM-dd");
   const creatorName = task.creator_profile
     ? `${task.creator_profile.first_name ?? ""} ${task.creator_profile.last_name ?? ""}`.trim()
     : "";
@@ -176,7 +177,7 @@ export function SortableTaskRow({
       isOverdue && "text-destructive font-medium",
       isExpiring && "text-warning font-medium",
     )}>
-      {format(new Date(task.due_date), "dd/MM/yyyy")}
+      {format(parseISO(task.due_date.slice(0,10)), "dd/MM/yyyy")}
     </span>
   ) : <span className="text-sm text-muted-foreground">—</span>;
 

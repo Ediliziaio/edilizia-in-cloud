@@ -52,7 +52,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 
 import { TaskDetailPanel } from "@/components/attivita/TaskDetailPanel";
-import { format, addDays, parseISO, startOfDay } from "date-fns";
+import { format, addDays, parseISO, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek } from "date-fns";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { TaskStatCards } from "@/components/tasks/TaskStatCards";
@@ -239,8 +239,11 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
 
   const requestedTaskId = searchParams.get("attivita");
 
+  const [month, setMonth] = useState(() => new Date());
+  const fromDay = vista === "calendar" ? format(startOfWeek(startOfMonth(month), {weekStartsOn:1}), "yyyy-MM-dd") : "";
+  const toDay = vista === "calendar" ? format(endOfWeek(endOfMonth(month), {weekStartsOn:1}), "yyyy-MM-dd") : "";
   const pageSize = TASK_PAGE_SIZE;
-  const pageScope = JSON.stringify([companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks, filterStatus, filterPriority, filterCategory, filterFonte, filterAssignee, debouncedSearch, sort]);
+  const pageScope = JSON.stringify([vista, fromDay, toDay, companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks, filterStatus, filterPriority, filterCategory, filterFonte, filterAssignee, debouncedSearch, sort]);
   const [listPage, setListPage] = useState({ scope: "", index: 0 });
   const pageIndex = listPage.scope === pageScope ? listPage.index : 0;
   const todayKey = format(new Date(), "yyyy-MM-dd");
@@ -251,7 +254,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     queryFn: () => { const filters = {
       status: filterStatus, priority: filterPriority, category: filterCategory,
       source: filterFonte, assignee: filterAssignee, search: debouncedSearch.trim(),
-      timezone: browserTimezone,
+      timezone: browserTimezone, scopeStats: "true", fromDay, toDay,
+      report: String(vista === "stats"), columns: String(vista === "kanban"),
       sort: sort?.col ?? "", direction: sort?.dir ?? "asc",
     };
       return crmIndex ? platformTaskPage(crmIndex,filters,pageIndex*pageSize,todayKey)
@@ -325,12 +329,13 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
 
   const handleStatFilterClick = useCallback((filter: "active" | "expiring" | "overdue" | "done" | "review-stage" | "completed-week") => {
     setActiveTab("all");
+    if (vista === "stats") setViewMode("list");
     if (filter === "done") {
       setFilterStatus(TASK_COMPLETED_WEEK_FILTER);
       return;
     }
     setFilterStatus(filter);
-  }, []);
+  }, [vista]);
 
   // Filtering, ordering and totals are computed under current server RLS, before LIMIT.
   const filteredTasks = tasks;
@@ -795,8 +800,10 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                   {statusOptions.map((status) => (
                     <SelectItem key={status.value} value={status.value}>{tr(status.label)}</SelectItem>
                   ))}
-                  <SelectItem value="expiring">{tr("In scadenza (48h)")}</SelectItem>
+                  <SelectItem value="expiring">{tr("Oggi e domani")}</SelectItem>
                   <SelectItem value="overdue">{tr("Scadute")}</SelectItem>
+                  <SelectItem value="blocked-overdue">{tr("In attesa oltre termine")}</SelectItem>
+                  <SelectItem value="undated">{tr("Senza data")}</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={filterPriority} onValueChange={setFilterPriority}>
@@ -857,7 +864,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
               </div>
             </div>
 
-            {vista !== "list" && filteredTotal > pageSize && <p role="status" className="text-sm text-muted-foreground">{tr("Questa vista mostra la pagina corrente. Usa i controlli in fondo per le altre attività.")}</p>}
+            {vista !== "list" && !page?.report && filteredTotal > pageSize && <p role="status" className="text-sm text-muted-foreground">{tr("Questa vista mostra la pagina corrente. Usa i controlli in fondo per le altre attività.")}</p>}
             {requestedTaskId && !linkedTaskPending && !isLoading && !isError && !requestedTask && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><p>{tr("L’attività richiesta non è disponibile per questa azienda o per i tuoi permessi.")}</p><Button size="sm" variant="outline" onClick={clearRequestedTask}>{tr("Chiudi collegamento")}</Button></div>}
             {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 p-4 text-sm"><p>{tr("Non riesco a caricare le attività. Non significa che siano assenti.")}</p><Button size="sm" variant="outline" onClick={() => refetch()}>{tr("Riprova attività")}</Button></div> : isLoading ? (
               <Card>
@@ -875,7 +882,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                   ))}
                 </div>
               </Card>
-            ) : filteredTasks.length === 0 ? (
+            ) : vista === "stats" && page?.report ? (
+              <TaskStatsView tasks={filteredTasks} report={page.report} />
+            ) : filteredTasks.length === 0 && vista !== "calendar" ? (
               <Card>
                 <CardContent className="p-6 text-center">
                   <ListTodo className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
@@ -897,14 +906,14 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                 </CardContent>
               </Card>
             ) : vista === "stats" ? (
-              <TaskStatsView tasks={filteredTasks} />
+              <p role="status">{tr("Statistiche globali non disponibili. Aggiorna il servizio attività.")}</p>
             ) : vista === "agenda" ? (
               <TaskAgendaView
                 tasks={filteredTasks}
                 onTaskSelect={openTask}
               />
             ) : vista === "calendar" ? (
-              <TaskCalendarView
+              <TaskCalendarView currentMonth={month} setCurrentMonth={setMonth} readOnly={solaLettura}
                 tasks={filteredTasks}
                 onTaskSelect={openTask}
                 onNewTaskForDate={(date) => {
@@ -912,7 +921,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                 }}
               />
             ) : vista === "kanban" ? (
-              <TaskKanbanBoard readOnly={solaLettura} admin={isAdmin}
+              <TaskKanbanBoard totals={page?.columns} onColumn={setFilterStatus} readOnly={solaLettura} admin={isAdmin}
                 tasks={filteredTasks}
                 statusOptions={statusOptions}
                 onTaskSelect={openTask}
@@ -993,7 +1002,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                 </Card>
               </>
             )}
-            {!isLoading && !isError && filteredTotal > 0 && (
+            {!isLoading && !isError && vista !== "stats" && filteredTotal > 0 && (
               <nav aria-label={tr("Pagine delle attività")} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
                 <p className="text-xs tabular-nums text-muted-foreground" aria-live="polite">{tr("{inizio}–{fine} di {totale} attività", { inizio: pageIndex * pageSize + 1, fine: Math.min((pageIndex + 1) * pageSize, filteredTotal), totale: filteredTotal })}</p>
                 <div className="flex items-center gap-2">

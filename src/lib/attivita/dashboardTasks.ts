@@ -11,6 +11,7 @@ export interface DashboardTask {
   due_date: string | null;
   category: string | null;
   assigned_to: string | null;
+  created_at?: string;
   updated_at?: string;
   sort_order?:number|null;
   planned_start?:string|null;
