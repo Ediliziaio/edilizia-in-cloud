@@ -39,6 +39,21 @@ do $$begin
  begin perform prova(2,'B');raise exception 'contratto estraneo';exception when insufficient_privilege then null;end;
  begin update subappalto_confronti set budget=0;raise exception 'storico';exception when insufficient_privilege then null;end;
 end$$;
+reset role;
+insert into contratti_subappalto select md5('lotto'||k)::uuid,md5('A1')::uuid,md5('A')::uuid from generate_series(1,6) k;
+set role authenticated;
+insert into subappalto_confronti(company_id,order_id,contratto_id,versione,budget,offerta,motivo)
+select md5('A')::uuid,md5('A1')::uuid,md5('lotto'||k)::uuid,1,b,o,descr
+from (values (1,4000,4100,'Demolizioni'),(2,8300,8250,'Elettrico'),(3,9000,9300,'Idraulico'),
+(4,3200,3100,'Cartongesso'),(5,6800,6900,'Finiture'),(6,16500,17200,'Posa')) v(k,b,o,descr);
+insert into subappalto_confronti(company_id,order_id,contratto_id,versione,budget,offerta,motivo)
+select company_id,order_id,contratto_id,2,budget,offerta+100,'Revisione' from subappalto_confronti where motivo='Posa';
+do $$begin
+ if (select sum(budget) from subappalto_confronti where versione=1 and contratto_id<>md5('A2')::uuid)<>47800
+ or (select sum(offerta) from subappalto_confronti where versione=1 and contratto_id<>md5('A2')::uuid)<>48850
+ or (select count(*) from subappalto_confronti where contratto_id=md5('lotto6')::uuid)<>2
+ or (select count(*) from subappalto_confronti where versione=2)<>1 then raise exception 'storia contratti'; end if;
+end$$;
 set app.actor='reader';
 do $$begin
  begin perform prova(2,'A');raise exception 'lettore';exception when insufficient_privilege then null;end;

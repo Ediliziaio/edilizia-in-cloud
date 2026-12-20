@@ -1,5 +1,6 @@
 import {
   riepilogoContratto,
+  unici,
   type ContrattoPerRiepilogo,
   type SalPerRiepilogo,
   type FatturaPerRiepilogo,
@@ -62,7 +63,7 @@ export function confrontoCommessa(d: DatiConfronto) {
   const perVoce = new Map<string, MisuraSub[]>();
   const fuoriQuadro: MisuraSub[] = [];
   const ids = new Set(voci.map((v) => v.id));
-  for (const m of d.misure) {
+  for (const m of unici(d.misure)) {
     if (m.stato === "annullata") continue;
     if (!quadro || m.quadro_id !== quadro.id || !ids.has(m.voce_id)) {
       fuoriQuadro.push(m);
@@ -75,7 +76,20 @@ export function confrontoCommessa(d: DatiConfronto) {
   const righe = voci.map((voce) => {
     const misure = perVoce.get(voce.id) ?? [];
     const esito = quadro ? riepilogoVoceSub(voce, misure) : null;
+    const scarto = quadro
+      ? misure.reduce(
+          (s, m) =>
+            m.stato === "riconosciuta"
+              ? s +
+                Number(m.quantita_dichiarata) -
+                Number(m.quantita_riconosciuta)
+              : s,
+          0,
+        )
+      : null;
     return {
+      scarto: scarto == null ? null : Math.round(scarto * 10000) / 10000,
+      valoreScarto: scarto == null ? null : euro(scarto * voce.prezzo),
       voce,
       misure,
       esito,

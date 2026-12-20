@@ -366,6 +366,8 @@ export function ConfrontoSubappalto(
                         "Pattuito",
                         "Dichiarata",
                         "Riconosciuta",
+                        "Scarto verificato",
+                        "Valore scarto",
                         "Residua",
                         "Valore riconosciuto",
                         "Fuori SAL",
@@ -383,6 +385,8 @@ export function ConfrontoSubappalto(
                         esito: e,
                         previsto,
                         dichiarata,
+                        scarto,
+                        valoreScarto,
                         eccedenza,
                         misure,
                       }) => (
@@ -428,6 +432,16 @@ export function ConfrontoSubappalto(
                               : quantitaSub(dichiarata, v)}
                           </td>
                           <td>{e ? quantitaSub(e.riconosciuta, v) : "—"}</td>
+                          <td>
+                            {scarto == null ? "—" : quantitaSub(scarto, v)}
+                          </td>
+                          <td
+                            className={
+                              valoreScarto ? "font-medium text-amber-700" : ""
+                            }
+                          >
+                            {prezzo(valoreScarto)}
+                          </td>
                           <td>{e ? quantitaSub(e.residua, v) : "—"}</td>
                           <td>{e ? prezzo(e.importoRiconosciuto) : "—"}</td>
                           <td>{e ? prezzo(e.nonContabilizzato) : "—"}</td>
@@ -437,6 +451,12 @@ export function ConfrontoSubappalto(
                   </tbody>
                 </table>
               </div>
+            )}
+            {dati.quadri.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Lo scarto confronta dichiarato e riconosciuto sui soli rilievi
+                verificati, al prezzo del quadro. Non genera costi.
+              </p>
             )}
             {!dati.quadri.length && (
               <p>

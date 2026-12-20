@@ -123,3 +123,11 @@ describe("aperturaDallaCommessa (lotto 3: fattura aperta dalla commessa)", () =>
     expect(aperturaDallaCommessa("A", { bolle: [], vociSenzaBolla: [] as number[] }, [{ order_id: "A", pct: 40 }], voci)).toEqual({ modo: "come_sempre" });
   });
 });
+
+it("non perde un centesimo residuo e rifiuta mezzi centesimi e sforamenti",()=>{
+ const quota=(importo:number)=>({order_id:"a",importo});
+ expect(problemaRipartizione([quota(0.005)],1)).toBeTruthy();
+ expect(problemaRipartizione([quota(1.01)],1)).toBeTruthy();
+ expect(quoteLordeInNette([quota(99.99)],100,100)[0].importo).toBe(99.99);
+ expect(problemaRipartizione([quota(.1)],.3,.2)).toBeNull();
+});

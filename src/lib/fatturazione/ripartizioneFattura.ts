@@ -73,10 +73,13 @@ export function magazzinoDaVoci(voci: RigaFatturaXml[], scelte: Record<number, s
 export function problemaRipartizione(quote: QuotaCommessa[], imponibile: number, magazzino = 0): string | null {
   if (quote.some((q) => !q.order_id)) return "Scegli la commessa di ogni riga.";
   if (quote.some((q) => !(q.importo > 0))) return "Ogni commessa ha bisogno di un importo maggiore di zero.";
+  if (![magazzino, ...quote.map(q=>q.importo)].every(v => Number.isFinite(v) && centesimi(v) === v))
+    return "Inserisci le quote con al massimo due decimali.";
+  if (!Number.isFinite(imponibile)) return "Imponibile non valido.";
   if (new Set(quote.map((q) => q.order_id)).size !== quote.length) return "Una commessa compare due volte.";
   if (magazzino < 0) return "La quota a magazzino non può essere negativa.";
   const totale = quote.reduce((n, q) => n + q.importo, 0) + magazzino;
-  if (totale > Math.abs(imponibile) + 0.01) {
+  if (centesimi(totale) > centesimi(Math.abs(imponibile))) {
     return magazzino > 0
       ? "Commesse e magazzino insieme superano l'imponibile della fattura."
       : "Le quote superano l'imponibile della fattura.";
@@ -98,7 +101,7 @@ export function quoteLordeInNette(quote: QuotaCommessa[], totale: number, imponi
   const somma = quote.reduce((n, q) => n + q.importo, 0) + magazzino;
   // Tutto assegnato: l'ultima quota prende il resto e i centesimi tornano esatti. Col
   // magazzino nel mezzo il resto è quello che avanza dopo aver messo via la sua parte.
-  const tutto = Math.abs(somma - lordo) <= 0.01;
+  const tutto = centesimi(somma) === centesimi(lordo);
   let assegnato = magazzino > 0 ? centesimi((magazzino * netto) / lordo) : 0;
   return quote.map((q, i) => {
     const importo = tutto && i === quote.length - 1 ? centesimi(netto - assegnato) : centesimi((q.importo * netto) / lordo);

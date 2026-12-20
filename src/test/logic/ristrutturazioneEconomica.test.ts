@@ -268,3 +268,152 @@ describe("Ristrutturazione completa", () => {
     expect(ultimeStime(righe)).toEqual(ultimeStime(righe.reverse()));
   });
 });
+
+import { misurePerSalSub } from "@/lib/subappaltatori/lavoriMisure";
+const lotti = [
+  ["Demolizioni", 100, 42, "m²", 4000, 4100],
+  ["Elettrico", 200, 41, "h", 8300, 8250],
+  ["Idraulico", 1, 9500, "corpo", 9000, 9300],
+  ["Cartongesso", 100, 31, "m²", 3200, 3100],
+  ["Finiture", 200, 35, "m²", 6800, 6900],
+  ["Posa", 1000, 18, "m²", 16500, 17200],
+] as const;
+describe.each(lotti)(
+  "%s · dal rilievo alla chiusura",
+  (nome, q, prezzo, unita, budget, offerta) => {
+    const totale = q * prezzo;
+    function avvio() {
+      const d = posa(),
+        quadro = d.quadri[0],
+        voce = quadro.voci[0];
+      d.storico[0] = { ...d.storico[0], budget, offerta };
+      d.contratto.importo_contrattuale = quadro.importo_lavori = totale;
+      Object.assign(voce, {
+        descrizione: nome,
+        quantita: q,
+        prezzo,
+        unita,
+        base: unita === "corpo" ? "corpo" : unita === "h" ? "ore" : "misura",
+      });
+      d.varianti[0] = {
+        ...d.varianti[0],
+        importo_prima: totale - 100,
+        importo_dopo: totale,
+      };
+      d.sal = [];
+      d.fatture = [];
+      d.misure = [
+        {
+          ...d.misure[0],
+          id: nome + "-1",
+          prezzo_unitario: prezzo,
+          quantita_dichiarata: q * 0.32,
+          quantita_riconosciuta: null,
+          importo_riconosciuto: null,
+          stato: "dichiarata",
+          sal_id: null,
+        },
+      ];
+      return d;
+    }
+    it("dichiarazione, verifica, due periodi, credito mirato e saldo", () => {
+      const d = avvio(),
+        m = d.misure[0];
+      const r = () => confrontoCommessa(d);
+      expect(r()).toMatchObject({
+        deltaBudget: totale - budget,
+        deltaOfferta: totale - offerta,
+        varianti: 100,
+        conto: { approvato: 0, pagato: 0, fatturato: 0 },
+      });
+      expect(r().righe[0].esito?.daVerificare).toBe(1);
+      expect(() => misurePerSalSub(d.misure, [m.id])).toThrow();
+      for (const [i, pct] of [30, 70].entries()) {
+        const quota = (totale * pct) / 100;
+        const misura =
+          i === 0
+            ? m
+            : {
+                ...m,
+                id: nome + "-2",
+                sal_id: null,
+                quantita_dichiarata: q * 0.7,
+              };
+        if (i) d.misure.push(misura);
+        misura.stato = "riconosciuta";
+        misura.quantita_riconosciuta = (q * pct) / 100;
+        misura.importo_riconosciuto = quota;
+        expect(r().righe[0].esito?.nonContabilizzato).toBe(quota);
+        expect(r().righe[0].valoreScarto).toBe((totale * 2) / 100);
+        const periodo = misurePerSalSub(d.misure, [misura.id]);
+        expect(periodo.importo).toBe(quota);
+        const sal = {
+          id: nome + "-sal" + i,
+          numero_sal: i + 1,
+          stato: "ricevuto",
+          importo_lordo: periodo.importo,
+          importo_netto: quota,
+          ritenuta_importo: 0,
+          pagato_registrato: 0,
+        };
+        d.sal.push(sal);
+        misura.sal_id = sal.id;
+        expect(() => misurePerSalSub(d.misure, [misura.id])).toThrow();
+        expect(r().daVerificare).toBe(quota);
+        sal.stato = "contestato";
+        expect(r().conto.approvato).toBe(i ? totale * 0.3 : 0);
+        sal.stato = "verificato";
+        expect(r().conto.maturatoNonFatturato).toBe(quota);
+        const f = {
+          id: nome + "-ft" + i,
+          sal_subappaltatore_id: sal.id,
+          imponibile_totale: quota,
+        };
+        d.fatture.push(f, f);
+        sal.pagato_registrato = quota / 2;
+        expect(r().conto.daPagare).toBe(quota / 2);
+        d.fatture.push({
+          ...f,
+          id: f.id + "-nc",
+          tipo_documento: "TD04",
+          imponibile_totale: 25,
+        });
+        expect(r().conto.maturatoNonFatturato).toBe(25);
+        d.fatture.push({ ...f, id: f.id + "-rett", imponibile_totale: 25 });
+        sal.pagato_registrato = quota;
+        sal.stato = "pagato";
+        expect(r().conto.maturatoNonFatturato).toBe(0);
+      }
+      d.misure.push({ ...m }, { ...m, id: "annullata", stato: "annullata" });
+      expect(r().righe[0].esito).toMatchObject({
+        residua: 0,
+        importoRiconosciuto: totale,
+        nonContabilizzato: 0,
+      });
+      expect(r().conto).toMatchObject({
+        valore: totale,
+        approvato: totale,
+        pagato: totale,
+        fatturato: totale,
+        residuoSuApprovato: 0,
+        daPagare: 0,
+        avvisi: [],
+      });
+    });
+    it("una fattura contestata o in eccesso non compensa altri SAL", () => {
+      const d = avvio();
+      const s = {
+        id: "A",
+        importo_lordo: 500,
+        importo_netto: 500,
+        ritenuta_importo: 0,
+        stato: "verificato",
+      };
+      d.sal = [s, { ...s, id: "B", stato: "contestato" }];
+      d.fatture = [{ sal_subappaltatore_id: "B", imponibile_totale: 700 }];
+      expect(confrontoCommessa(d).conto.maturatoNonFatturato).toBe(500);
+      d.sal[1].stato = "verificato";
+      expect(confrontoCommessa(d).conto.maturatoNonFatturato).toBe(500);
+    });
+  },
+);
