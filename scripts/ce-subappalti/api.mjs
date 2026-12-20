@@ -106,6 +106,7 @@ try {
         "utf8",
       ),
     );
+    sql(readFileSync("supabase/migrations/20291224113000_sal_squadra_multi_sal.sql", "utf8"));
     let source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
     if (demo)
       source = source

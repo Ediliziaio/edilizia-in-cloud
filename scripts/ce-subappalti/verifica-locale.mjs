@@ -37,6 +37,10 @@ try {
   if (await conto.count())
     await conto.evaluate((e) => e.scrollIntoView({ block: "start" }));
   await p.waitForTimeout(2100);
+  const numeri = await conto.innerText();
+  for (const importo of ["85.000,00", "50.000,00", "35.000,00", "41,2%"])
+    assert.ok(numeri.includes(importo), importo);
+  assert.ok(!numeri.includes("100.000,00"));
   await p.screenshot({ path: "work/local-build-dist/ce24/ce24-vista.png" });
   const toggle = p.getByText("Confronta i subappalti", { exact: true });
   assert.equal(await toggle.count(), 1);
@@ -59,18 +63,25 @@ try {
     await toggle.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await p.waitForTimeout(500);
     await p.screenshot({ path: "work/local-build-dist/ce24/ce24-sub.png" });
-    await p.locator(".ce-scroll tbody tr").first().getByRole("button").click();
-    await p.locator("#ce-doc summary").click({ timeout: 20000 });
-    console.log(
-      "dettaglio",
-      (await p.locator("[role=dialog]").allInnerTexts())
-        .join(" ")
-        .slice(0, 320),
-      [...errors].slice(-6),
-    );
-    await p.screenshot({ path: "work/local-build-dist/ce24/ce24-posa.png" });
-    console.log("OK scheda");
+    const rows = p.locator(".ce-scroll tbody tr");
+    for (const [nome, importo] of Object.entries({
+      Posa: "18.000", Cartongesso: "3.100", Elettrico: "8.200",
+      Idraulico: "9.500", Demolizioni: "4.200", Finiture: "7.000",
+    })) {
+      const row = rows.filter({ hasText: nome });
+      assert.ok((await row.innerText()).includes(importo));
+      await row.getByRole("button").click();
+      const docs = p.locator("#ce-doc");
+      await docs.locator("summary").click({ timeout: 20000 });
+      assert.equal(await docs.locator("p").filter({hasText: /^SAL /}).count(), 2);
+      assert.equal(await docs.locator("p").filter({hasText: "CE22-" + nome}).count(), 2);
+      console.log("OK", nome, importo);
+      await p.screenshot({path: "work/local-build-dist/ce24/ce24-" + nome.toLowerCase() + ".png"});
+      await p.keyboard.press("Escape");
+      await docs.waitFor({state: "detached"});
+    }
   }
+  assert.deepEqual([...errors].filter(e => e.includes("/rest/")), []);
 } finally {
   await b.close();
 }

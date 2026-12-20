@@ -38,6 +38,7 @@ beforeAll(async () => {
     recovery.slice(recovery.indexOf("create or replace function public.rapportino_costo_recupera"), recovery.indexOf("\ndo $$")),
     "begin;",
     read("docs/sql-proposte/hr-costi-sicurezza-20261201.sql"),
+    read("supabase/migrations/20291224113000_sal_squadra_multi_sal.sql"),
     "commit;",
   ].join("\n"));
   await sql(`
@@ -289,6 +290,19 @@ describe("Copertura SAL nel consuntivo", () => {
     await select("insert into public.order_external_teams values ($1,$2,488,22)", [team, order]);
     await select("update public.company_costs set order_external_team_id = $1 where id = $2", [team, id(90)]);
     expect(await remainder()).toBe("600.00");
+  });
+
+  it("ripartisce un solo plafond netto fra due SAL della squadra", async () => {
+    await select("insert into public.sal_subappaltatori(id, company_id, contratto_id, stato, importo_lordo) values ($1,$2,$3,'pagato',500)", [otherSal, company, contract]);
+    await receive(id(90), 1000);
+    await receive(id(92), 500, order, contract, otherSal);
+    await select("insert into public.order_external_teams values ($1,$2,915,22)", [id(91), order]);
+    await select("update public.company_costs set order_external_team_id=$1 where id in ($2,$3)", [id(91), id(90), id(92)]);
+    expect(await remainder()).toBe("750.00");
+    await select("update public.order_external_teams set total_cost=1830 where id=$1", [id(91)]);
+    expect(await remainder()).toBe("0.00");
+    await select("update public.order_external_teams set total_cost=0 where id=$1", [id(91)]);
+    expect(await remainder()).toBe("1500.00");
   });
 
   it("lascia scoperto il costo che ha riferimenti discordanti verso due contratti", async () => {
