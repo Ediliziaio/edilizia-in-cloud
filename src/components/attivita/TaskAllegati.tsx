@@ -218,7 +218,7 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 gap-1.5 text-xs"
+          className="h-9 gap-1.5 text-xs"
           disabled={caricamento || solaLettura}
           onClick={() => inputRef.current?.click()}
         >
@@ -248,7 +248,7 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
       {!solaLettura && (
         <button
           type="button"
-          className="mb-3 w-full rounded-lg border border-dashed border-blue-300 bg-blue-50/40 px-2 py-4 text-xs text-blue-800 hover:bg-blue-50 dark:text-blue-200"
+          className="mb-3 flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-2 py-4 text-xs font-medium text-primary hover:bg-primary/10"
           disabled={caricamento}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -257,9 +257,9 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
           }}
           onClick={() => inputRef.current?.click()}
         >
-          {caricamento
-            ? "Caricamento…"
-            : "Trascina qui i file o selezionali · 20 MB per file"}
+          <Upload size={18} aria-hidden />
+          {caricamento ? t("Caricamento…") : t("Trascina qui i file o selezionali")}
+          <span className="text-xs font-normal text-muted-foreground">20 MB / {t("File")}</span>
         </button>
       )}
       {isLoading ? (
@@ -281,7 +281,7 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
               ? ImageIcon
               : FileText;
             return (
-              <li key={a.id} className="flex items-center gap-2 py-1.5">
+              <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Icona className="h-4 w-4 shrink-0 text-orange-600" />
                 {!solaLettura&&/^image\/(jpeg|png|webp)$/i.test(a.mime_type??"")&&<TaskPhoto path={a.storage_path} upload={carica}/>}
                 <FilePreview delegate={delegate} canTranscribe={!solaLettura}
@@ -291,7 +291,7 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
                 />
                 <button
                   type="button"
-                  className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
+                  className="order-first min-w-0 basis-full text-start text-sm font-medium hover:underline [overflow-wrap:anywhere]"
                   onClick={() => {
                     void apri(a);
                   }}
@@ -299,13 +299,13 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
                 >
                   {a.file_name}
                 </button>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
                   {formatoDimensione(a.size_bytes)}
                 </span>
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                  className="size-9 shrink-0 text-muted-foreground hover:text-destructive"
                   aria-label={t("Elimina {nome}", { nome: a.file_name })}
                   onClick={() => elimina.mutate(a)}
                   disabled={elimina.isPending || solaLettura}

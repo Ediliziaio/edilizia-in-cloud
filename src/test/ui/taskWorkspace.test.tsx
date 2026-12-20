@@ -311,9 +311,64 @@ it("isola la delega e torna alla bozza quando si annulla", async () => {
   fireEvent.click(await screen.findByText("Delega"));
   expect(comment).not.toBeVisible();
   expect(screen.getByText("Conferma")).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "+ Delega attività" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "+ Delega attività" }),
+  ).toBeNull();
   fireEvent.click(screen.getByText("Annulla"));
   expect(comment).toBeVisible();
   expect(comment).toHaveValue("Da verificare");
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("separa sei sezioni e due strumenti, mantenendo la bozza quando si cambia vista", async () => {
+  mount();
+  const input = await screen.findByPlaceholderText("Scrivi un commento...");
+  fireEvent.change(input, { target: { value: "Rilievo da completare" } });
+  const nav = screen.getByRole("group", { name: "Collaborazione" });
+  const tools = screen.getByRole("group", { name: "Altri strumenti" });
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Messaggi" })).toHaveTextContent(
+      "Messaggi1",
+    ),
+  );
+  expect(
+    Array.from(nav.querySelectorAll("button"), (b) =>
+      b.getAttribute("aria-label"),
+    ),
+  ).toEqual([
+    "Messaggi",
+    "Incarichi",
+    "Allegati",
+    "Checklist",
+    "Persone",
+    "Cronologia",
+  ]);
+  expect(
+    Array.from(tools.querySelectorAll("button"), (b) => b.textContent),
+  ).toEqual(["Cantiere", "Esterni"]);
+  for (const name of [
+    "Incarichi",
+    "Persone",
+    "Cronologia",
+    "Esterni",
+    "Messaggi",
+  ]) {
+    const button = screen.getByRole("button", { name });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect([
+      ...nav.querySelectorAll("[aria-pressed=true]"),
+      ...tools.querySelectorAll("[aria-pressed=true]"),
+    ]).toHaveLength(1);
+    if (name === "Incarichi")
+      expect(
+        await screen.findByText("Nessun incarico delegato."),
+      ).toBeVisible();
+    if (name === "Persone")
+      expect(
+        await screen.findByText("Nessun partecipante trovato."),
+      ).toBeVisible();
+  }
+  expect(input).toBeVisible();
+  expect(input).toHaveValue("Rilievo da completare");
   expect(state.action).not.toHaveBeenCalled();
 });

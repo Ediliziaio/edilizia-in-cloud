@@ -47,3 +47,9 @@ Sospendere le scritture e verificare i controlli attivi con il nuovo client. Lo 
 - In **Messaggi** aprire **Notifica** o scrivere @. I destinatari scelti restano visibili sopra il testo. La × rimuove una notifica lasciando invariato il testo. Il menu con i tre puntini contiene le azioni secondarie.
 - **Delega** mostra temporaneamente il modulo al posto della conversazione. Annullando si ritrova la bozza. Confermare la delega e salvare i dettagli dell’attività sono due azioni separate.
 - Per ripetere i test usare i due comandi Vitest sopra con l’aggiunta di `ufficioCreazioneProtetta.test`. Nell’esecuzione congiunta sono passati 348 test in 39 file. TypeScript mirato su 50 file senza diagnostiche. Verificate le anteprime React con conversazione e delega a 390 e 1366 px, su dati di esempio. Nessuna migrazione aggiuntiva per questa revisione grafica.
+
+## Navigazione di Collaborazione
+
+Le sei sezioni principali sono Messaggi, Incarichi, Allegati, Checklist, Persone e Cronologia. Cantiere ed Esterni restano direttamente accessibili nella riga sotto. I numeri indicano messaggi caricati, deleghe registrate e partecipanti espliciti. Oltre 99 si vede 99+. Il progresso delle deleghe è in Incarichi e appare solo se sono disponibili gli stati di tutti i figli.
+
+Verifica locale su dati sintetici a 390 e 1366 px. La griglia si adatta alla larghezza del pannello. Verificata la conservazione del testo del messaggio al cambio di sezione. Vitest ha superato 349 test in 39 file. TypeScript mirato su 52 file senza errori. ESLint sui sorgenti di questa revisione senza errori e con tre avvisi preesistenti su any. La modifica riguarda il client e si può annullare ripristinando il commit precedente senza intervenire sul database.

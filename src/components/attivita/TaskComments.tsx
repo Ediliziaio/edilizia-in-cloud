@@ -20,8 +20,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { MessageSquare, Send, Trash2 } from "lucide-react";
-import { ChipIcona } from "./SezioneCard";
+import { Send, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { toast } from "sonner";
@@ -29,6 +28,7 @@ import { logTaskActivity } from "@/lib/taskActivityLog";
 import { caricaProfiliPerId } from "@/lib/profilesLookup";
 
 interface TaskCommentsProps {
+  onCountChange?: (count: number) => void;
   participants?: { id: string; name: string }[];
   pins?: Set<string>;
   more?: (comment: { id: string; content: string }) => ReactNode;
@@ -43,6 +43,7 @@ interface TaskCommentsProps {
 }
 
 export function TaskComments({
+  onCountChange,
   participants = [],
   pins,
   tools,
@@ -153,6 +154,7 @@ export function TaskComments({
 
   const {
     data: comments = [],
+    isSuccess,
     isError,
     refetch,
   } = useQuery({
@@ -177,6 +179,9 @@ export function TaskComments({
     },
   });
 
+  useEffect(() => {
+    onCountChange?.(isSuccess ? comments.length : 0);
+  }, [comments.length, isSuccess, onCountChange]);
   const uid = user?.id;
   useEffect(() => {
     if (!uid || !companyId || !supabase.channel) return;
@@ -300,20 +305,16 @@ export function TaskComments({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <ChipIcona icon={MessageSquare} tono="arancio" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-          {t("Commenti")}
-        </span>
-        {comments.length > 0 && (
-          <span className="text-[10px] text-muted-foreground ml-auto">
-            {comments.length}
-          </span>
-        )}
-      </div>
-
+      <h3 className="sr-only">
+        {t("Commenti")} · {comments.length}
+      </h3>
+      {isSuccess && !comments.length && (
+        <p className="py-2 text-center text-sm text-muted-foreground">
+          {t("Nessun messaggio in questa conversazione.")}
+        </p>
+      )}
       {comments.length > 0 && (
-        <div className="space-y-3 max-h-[300px] overflow-y-auto">
+        <div className="space-y-2 max-h-[300px] overflow-y-auto">
           {[...comments]
             .sort(
               (a, b) =>
@@ -326,11 +327,11 @@ export function TaskComments({
                 className={
                   pins?.has(c.id)
                     ? "flex gap-2 group rounded-lg border-l-4 border-amber-400 bg-background p-2"
-                    : "flex gap-2 group rounded-lg bg-background p-2"
+                    : "flex gap-2.5 group rounded-xl border border-border/70 bg-background p-3"
                 }
               >
-                <Avatar className="w-6 h-6 shrink-0 mt-0.5">
-                  <AvatarFallback className="text-[10px]">
+                <Avatar className="size-8 shrink-0">
+                  <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
                     {(
                       c.profile?.first_name?.[0] ||
                       c.user_id?.[0] ||
@@ -339,13 +340,13 @@ export function TaskComments({
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 [overflow-wrap:anywhere]">
                     <span className="text-xs font-medium">
                       {c.profile
                         ? `${c.profile.first_name} ${c.profile.last_name}`
                         : t("Utente")}
                     </span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       {format(new Date(c.created_at), "d MMM HH:mm", {
                         locale: dateFnsCampo(),
                       })}
@@ -359,7 +360,7 @@ export function TaskComments({
                   )}
                   <p
                     dir="auto"
-                    className="text-sm text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]"
+                    className="mt-1 text-sm text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]"
                   >
                     {c.content}
                   </p>

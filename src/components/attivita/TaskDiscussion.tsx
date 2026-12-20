@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import TaskSite from "./TaskSite";
 import TaskExternal from "./TaskExternal";
-import { Mail, HardHat, Users } from "lucide-react";
+import { UserRound, CircleCheck, CircleDashed } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
@@ -32,7 +32,7 @@ import { TaskComments } from "./TaskComments";
 import { TaskChecklist } from "./TaskChecklist";
 import { TaskAllegati } from "./TaskAllegati";
 import { TaskHistory } from "./TaskDocuments";
-import { Paperclip, MessagesSquare, ListChecks, History } from "lucide-react";
+import { TaskNavigation, type TaskSection } from "./TaskNavigation";
 function focusForm(node: HTMLHeadingElement | null) {
   node?.focus();
 }
@@ -68,7 +68,8 @@ export default function TaskDiscussion({
   const admin = !locked && !readOnly && role === "company_admin";
   const canTalk = !locked && !commentsReadOnly;
   const client = useQueryClient();
-  const [active, select] = useState(0);
+  const [messageCount, setMessageCount] = useState(0);
+  const [active, select] = useState<TaskSection>("messages");
   const [form, setForm] = useState<{
     kind: Kind;
     reference_id?: string;
@@ -138,7 +139,7 @@ export default function TaskDiscussion({
       )
         setForm(null);
       if (cmd.kind === "delegate") {
-        select(1);
+        select("jobs");
         void invalidateOfficeWorkspace(client);
       }
       toast.success(
@@ -203,16 +204,6 @@ export default function TaskDiscussion({
   const photo =
     rows.find((a) => a.kind === "photo" || a.kind === "clear_photo")?.kind ===
     "photo";
-  const menu = [
-    ["Messaggi", MessagesSquare],
-    ["Incarichi", ListChecks],
-    ["File", Paperclip],
-    ["Checklist", ListChecks],
-    ["Persone", Users],
-    ["Storico", History],
-    ["Cantiere", HardHat],
-    ["Esterni", Mail],
-  ] as const;
   const preview = (prompt: string) => {
     const comments =
       client.getQueryData<{ content: string }[]>([
@@ -288,20 +279,6 @@ export default function TaskDiscussion({
             className="text-destructive"
           >
             {tr("Incarichi non disponibili · Riprova")}
-          </button>
-        )}
-        {children.length > 0 && (
-          <button
-            type="button"
-            onClick={() => select(1)}
-            className="w-full text-left text-xs"
-          >
-            {tr("Incarichi conclusi ·")} {done} / {children.length}
-            <progress
-              className="block h-2 w-full accent-primary"
-              value={done}
-              max={children.length}
-            />
           </button>
         )}
         {photo && (
@@ -382,20 +359,13 @@ export default function TaskDiscussion({
             )}
           </div>
         ))}
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
-          {menu.map(([label, Icon], i) => (
-            <button
-              type="button"
-              key={label}
-              aria-pressed={active === i}
-              className="flex min-h-11 min-w-0 flex-col px-0 items-center justify-center gap-1 rounded-lg text-xs aria-pressed:bg-background aria-pressed:text-primary aria-pressed:font-semibold aria-pressed:shadow-sm hover:bg-background/70 xl:flex-row [overflow-wrap:anywhere]"
-              onClick={() => select(i)}
-            >
-              <Icon size={15} />
-              {tr(label)}
-            </button>
-          ))}
-        </div>
+        <TaskNavigation
+          active={active}
+          onChange={select}
+          messages={messageCount}
+          jobs={children.length}
+          people={members.size}
+        />
       </div>
       {form && canTalk && (
         <form
@@ -543,8 +513,9 @@ export default function TaskDiscussion({
         </form>
       )}
       <div hidden={composing} className="space-y-3">
-        <div hidden={active !== 0}>
+        <div hidden={active !== "messages"}>
           <TaskComments
+            onCountChange={setMessageCount}
             taskId={id}
             taskTitle={title}
             companyId={company}
@@ -630,8 +601,22 @@ export default function TaskDiscussion({
             </button>
           )}
         </div>
-        {active === 1 && (
+        {active === "jobs" && (
           <div className="space-y-2">
+            {children.length > 0 &&
+              childQuery.isSuccess &&
+              childRows.length === children.length && (
+                <div className="space-y-1.5 rounded-xl border bg-background p-3 text-xs">
+                  <label className="block font-medium">
+                    {tr("Incarichi conclusi ·")} {done} / {children.length}
+                    <progress
+                      className="mt-2 block h-2 w-full accent-primary"
+                      value={done}
+                      max={children.length}
+                    />
+                  </label>
+                </div>
+              )}
             {admin && ready && (
               <div className="flex flex-wrap gap-2">
                 {(["review", "request"] as const).map((kind) => (
@@ -647,17 +632,37 @@ export default function TaskDiscussion({
                 ))}
               </div>
             )}
-            {!children.length && <p>{tr("Nessun incarico delegato.")}</p>}
+            {query.isSuccess && !children.length && (
+              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                {tr("Nessun incarico delegato.")}
+              </p>
+            )}
             {children.map((a) => {
               const task = childRows.find((c) => c.id === a.id);
               return (
-                <div className="rounded-lg border bg-background p-3" key={a.id}>
+                <div
+                  className="space-y-1 rounded-xl border bg-background p-3"
+                  key={a.id}
+                >
                   {task ? (
                     <Link
-                      className="font-semibold text-primary"
+                      className="flex items-start gap-2 font-semibold text-primary hover:underline"
                       to={"/azienda/attivita?tab=posta&scheda=" + a.id}
                     >
-                      {task.title} ↗
+                      {task.stage === "done" ? (
+                        <CircleCheck
+                          size={17}
+                          className="mt-0.5 shrink-0 text-emerald-600"
+                        />
+                      ) : (
+                        <CircleDashed
+                          size={17}
+                          className="mt-0.5 shrink-0 text-muted-foreground"
+                        />
+                      )}
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {task.title} ↗
+                      </span>
                     </Link>
                   ) : childQuery.isLoading ? (
                     tr("Caricamento…")
@@ -665,7 +670,7 @@ export default function TaskDiscussion({
                     tr("Incarico non disponibile")
                   )}
                   {task && (
-                    <p>
+                    <p className="ps-6 text-xs leading-5 text-muted-foreground">
                       {task.assigned_to
                         ? person(task.assigned_to)
                         : tr("Da assegnare")}{" "}
@@ -679,14 +684,16 @@ export default function TaskDiscussion({
                     </p>
                   )}
                   {a.blocking && task?.stage !== "done" && (
-                    <b>{tr("Bloccante")}</b>
+                    <span className="ms-6 inline-block rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
+                      {tr("Bloccante")}
+                    </span>
                   )}
                 </div>
               );
             })}
           </div>
         )}
-        {active === 2 && (
+        {active === "files" && (
           <TaskAllegati
             delegate={
               ready && admin ? (text) => open("delegate", text) : undefined
@@ -696,7 +703,7 @@ export default function TaskDiscussion({
             readOnly={locked || readOnly}
           />
         )}
-        {active === 3 && (
+        {active === "checklist" && (
           <fieldset disabled={locked || readOnly}>
             <TaskChecklist
               taskId={id}
@@ -717,9 +724,9 @@ export default function TaskDiscussion({
             />
           </fieldset>
         )}
-        {active === 4 && (
+        {active === "people" && (
           <>
-            <p>
+            <p className="text-xs leading-5 text-muted-foreground">
               {tr(
                 "Le notifiche non modificano i permessi. Scegli persone che possono già aprire questa attività.",
               )}
@@ -738,37 +745,86 @@ export default function TaskDiscussion({
                 ))}
               </div>
             )}
+            {query.isSuccess && !members.size && (
+              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                {tr("Nessun partecipante trovato.")}
+              </p>
+            )}
             {[...members].map(([uid, k]) => (
-              <p key={uid}>
-                {person(uid)} · {tr(labels[k])}{" "}
+              <div
+                key={uid}
+                className="flex items-center gap-3 rounded-xl border bg-background p-2.5"
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                  <UserRound size={17} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium [overflow-wrap:anywhere]">
+                    {person(uid)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {tr(labels[k])}
+                  </p>
+                </div>
                 {admin && ready && (
                   <button
                     type="button"
-                    className="text-primary"
+                    className="min-h-10 rounded-lg px-2 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => send({ kind: "remove", recipient: uid })}
                   >
                     {tr("Rimuovi")}
                   </button>
                 )}
-              </p>
+              </div>
             ))}
           </>
         )}
-        {active === 5 && (
+        {active === "history" && (
           <>
-            {rows
-              .filter((a) => a.kind !== "read")
-              .map((a) => (
-                <p key={a.id} className="border-b pb-2 text-xs">
-                  {new Date(a.created_at).toLocaleString("it-IT")} ·{" "}
-                  {person(a.actor)} · {tr(labels[a.kind])} ·{" "}
-                  {person(a.recipient)} {a.subject}
-                </p>
-              ))}
-            <TaskHistory company={company} id={id} />
+            <ol className="ms-2 border-s ps-4">
+              {rows
+                .filter((a) => a.kind !== "read")
+                .map((a) => (
+                  <li
+                    key={a.id}
+                    className="relative pb-4 text-sm last:pb-1 [overflow-wrap:anywhere]"
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute -start-[21px] top-1.5 size-2.5 rounded-full bg-primary ring-2 ring-background"
+                    />
+                    <time
+                      dateTime={a.created_at}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {new Date(a.created_at).toLocaleString(
+                        document.documentElement.lang || "it-IT",
+                        { dateStyle: "medium", timeStyle: "short" },
+                      )}
+                    </time>
+                    <div>
+                      <strong className="font-medium">{person(a.actor)}</strong>{" "}
+                      · {tr(labels[a.kind])}
+                      {a.actor !== a.recipient && <> · {person(a.recipient)}</>}
+                    </div>
+                    {a.subject && (
+                      <p className="mt-1 rounded-lg border bg-background p-2">
+                        {a.subject}
+                      </p>
+                    )}
+                  </li>
+                ))}
+            </ol>
+            <TaskHistory
+              company={company}
+              id={id}
+              showEmpty={
+                query.isSuccess && !rows.some((a) => a.kind !== "read")
+              }
+            />
           </>
         )}
-        {active === 6 && (
+        {active === "site" && (
           <TaskSite
             id={id}
             company={company}
@@ -780,7 +836,7 @@ export default function TaskDiscussion({
             review={(s) => open("review", s)}
           />
         )}
-        {active === 7 && <TaskExternal company={company} id={id} />}
+        {active === "external" && <TaskExternal company={company} id={id} />}
         <details>
           <summary className="cursor-pointer py-2 font-semibold text-primary">
             {tr("Silvio · Prepara una proposta")}

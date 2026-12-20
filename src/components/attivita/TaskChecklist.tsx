@@ -154,32 +154,35 @@ export function TaskChecklist({ onDelegate, taskId, companyId, taskTitle }: Task
       </div>
       {total > 0 && <Progress value={percent} className="h-1.5" />}
 
-      <div className="space-y-1">
+      <div className="space-y-2">
         {items.map((item) => {
           const inRitardo = !item.is_completed && !!item.due_date && item.due_date < oggiIso();
           return (
-            <div key={item.id} className="group flex items-center gap-2">
-              <Checkbox
+            <div key={item.id} className="rounded-xl border bg-background px-3 py-2">
+              <div className="flex items-start gap-2">
+              <Checkbox className="mt-1 shrink-0"
                 checked={item.is_completed}
                 onCheckedChange={(checked) => toggleMutation.mutate({ id: item.id, is_completed: !!checked })}
                 aria-label={item.is_completed ? t("Riapri {voce}", { voce: item.title }) : t("Completa {voce}", { voce: item.title })}
               />
-              <span dir="auto" className={`flex-1 truncate text-sm ${item.is_completed ? "text-muted-foreground line-through" : ""}`} title={item.title}>
+              <span dir="auto" className={`min-w-0 flex-1 text-sm leading-6 [overflow-wrap:anywhere] ${item.is_completed ? "text-muted-foreground line-through" : ""}`} title={item.title}>
                 {item.title}
               </span>
-              {onDelegate&&!item.is_completed&&<button type="button" className="min-h-10 text-xs text-primary" onClick={()=>onDelegate(item)}>{t("Delega")}</button>}
+              {onDelegate&&!item.is_completed&&<button type="button" className="min-h-8 rounded-md bg-primary/10 px-2 text-xs font-medium text-primary" onClick={()=>onDelegate(item)}>{t("Delega")}</button>}
 
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1">
               {/* Responsabile della voce */}
               <Select
                 value={item.assigned_to ?? "none"}
                 onValueChange={(val) => dettaglioMutation.mutate({ id: item.id, patch: { assigned_to: val === "none" ? null : val } })}
               >
                 <SelectTrigger
-                  className={`h-6 w-auto gap-1 border-none px-1 text-[11px] shadow-none hover:bg-muted ${item.assigned_to ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
+                  className={`h-9 w-auto gap-1 border-none px-1.5 text-xs shadow-none hover:bg-muted ${item.assigned_to ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
                   aria-label={t("Responsabile di {voce}", { voce: item.title })}
                 >
                   <UserRound className="h-3 w-3" />
-                  <span className="max-w-[86px] truncate">{nomeDi(item.assigned_to) ?? t("chi?")}</span>
+                  <span className="max-w-[100px] truncate">{nomeDi(item.assigned_to) ?? t("chi?")}</span>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">{t("Nessuno")}</SelectItem>
@@ -194,7 +197,7 @@ export function TaskChecklist({ onDelegate, taskId, companyId, taskTitle }: Task
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] hover:bg-muted ${inRitardo ? "font-semibold text-red-600" : item.due_date ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted ${inRitardo ? "font-semibold text-red-600" : item.due_date ? "text-slate-700 dark:text-slate-300" : "text-muted-foreground"}`}
                     aria-label={t("Scadenza di {voce}", { voce: item.title })}
                   >
                     <CalendarClock className="h-3 w-3" />
@@ -223,11 +226,12 @@ export function TaskChecklist({ onDelegate, taskId, companyId, taskTitle }: Task
 
               <button
                 onClick={() => deleteMutation.mutate(item.id)}
-                className="text-muted-foreground opacity-0 transition-all hover:text-destructive group-hover:opacity-100"
+                type="button" className="ms-auto grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 aria-label={t("Elimina {voce}", { voce: item.title })}
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="size-3.5" />
               </button>
+              </div>
             </div>
           );
         })}
@@ -239,13 +243,13 @@ export function TaskChecklist({ onDelegate, taskId, companyId, taskTitle }: Task
           onChange={(e) => setNewItem(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && newItem.trim()) addMutation.mutate(newItem.trim()); }}
           placeholder={t("Aggiungi elemento...")}
-          className="h-7 text-sm"
+          className="h-10 text-sm"
           maxLength={200}
         />
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 px-2"
+          className="h-10 px-3"
           onClick={() => newItem.trim() && addMutation.mutate(newItem.trim())}
           disabled={!newItem.trim()}
           aria-label={t("Aggiungi elemento alla checklist")}
