@@ -1,8 +1,8 @@
 import { useState, lazy, Suspense } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { supabase } from "@/integrations/supabase/client";
-import { readAllPages } from "@/lib/personale/readAllPages";
+import { type Doc, useBusteMese } from "@/lib/paghe/useBusteMese";
 import { formatCurrency } from "@/lib/formatters";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { toast } from "sonner";
@@ -11,16 +11,6 @@ const Sheet = lazy(() =>
     default: m.HrProfiloSheet,
   })),
 );
-type Doc = {
-  id: string;
-  nome_letto: string | null;
-  mese: number;
-  anno: number;
-  hr_profilo_id: string | null;
-  employee_id: string | null;
-  cedolino_id: string | null;
-  dati: unknown;
-};
 const eur = (n: number) => formatCurrency(n / 100);
 function netto(d: Doc) {
   const v = (d.dati as { netto?: unknown } | null)?.netto;
@@ -43,27 +33,7 @@ export function ScartoPaghe({
   diagnosi?: { totale: number; mancanti: number };
   pdf?: number;
 }) {
-  const q = useQuery({
-    queryKey: ["paghe-scarto", company, anno, mese],
-    gcTime: 0,
-    queryFn: ({ signal }) =>
-      readAllPages<Doc>((from, to) =>
-        supabase
-          .from("hr_paghe_documenti")
-          .select(
-            "id,nome_letto,mese,anno,hr_profilo_id,employee_id,cedolino_id,dati",
-          )
-          .eq("company_id", company)
-          .eq("anno", anno)
-          .eq("mese", mese)
-          .eq("tipo", "cedolino")
-          .is("sostituito_da", null)
-          .order("id")
-          .range(from, to)
-          .abortSignal(signal)
-          .overrideTypes<Doc[], { merge: false }>(),
-      ),
-  });
+  const q = useBusteMese(company, anno, mese);
   if (q.isError)
     return <p role="alert">Confronto con i documenti non disponibile.</p>;
   if (!q.data) return <p>Verifico i documenti del mese…</p>;

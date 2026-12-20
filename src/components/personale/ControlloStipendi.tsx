@@ -1,3 +1,4 @@
+import { DistintaStipendi } from "./DistintaStipendi";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -9,11 +10,13 @@ import { formatCurrency as euro } from "@/lib/formatters";
 const iso = (y: number, m: number, d: number) =>
   new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 export function ControlloStipendi({
+  solaLettura = true,
   commesse,
   company,
   anno,
   mese,
 }: {
+  solaLettura?: boolean;
   commesse: boolean;
   company: string;
   anno: number;
@@ -126,7 +129,10 @@ export function ControlloStipendi({
         for (const o of data) nomi.set(o.id, o.order_code || o.description);
       }
       const { data: vincoli, error } = commesse
-        ? { data: { occupati: [] as string[], gestiti: [] as string[] }, error: null }
+        ? {
+            data: { occupati: [] as string[], gestiti: [] as string[] },
+            error: null,
+          }
         : await db
             .rpc(
               "paghe_riscontri" as never,
@@ -157,6 +163,7 @@ export function ControlloStipendi({
             mese,
           );
       return {
+        movimenti: movimenti.filter((m) => !occupati.includes(m.id)),
         righe,
         dipendenti,
         costi,
@@ -208,14 +215,26 @@ export function ControlloStipendi({
       return result;
     },
   });
+  const multipli = new Set<string>(),
+    visti = new Set<string>();
+  for (const { h } of d?.righe ?? []) {
+    if (visti.has(h.employee_id)) multipli.add(h.employee_id);
+    visti.add(h.employee_id);
+  }
   const elenco = (d?.righe ?? []).map((r) => {
     const scad = r.h.scadenza_id ? sc.data?.get(r.h.scadenza_id) : null;
     const anomalia =
+      multipli.has(r.h.employee_id) ||
       !r.h.scadenza_id ||
       !scad ||
       r.h.netto == null ||
       scad.amount !== r.h.netto ||
       !scad.due_date ||
+      scad.status === "annullata" ||
+      (r.h.stato === "pagato" && scad.status !== "pagata") ||
+      Number(scad.paid_amount) < 0 ||
+      (scad.status === "pagata") !==
+        (scad.amount === Number(scad.paid_amount)) ||
       Number(scad.paid_amount) > scad.amount;
     const parziale =
       !!scad &&
@@ -228,9 +247,11 @@ export function ControlloStipendi({
           ? "Scadenza da verificare"
           : r.unico
             ? "Proposte"
-            : r.gestito
-              ? "Collegati o pagati"
-              : "Da controllare";
+            : scad?.status === "pagata"
+              ? "Pagati"
+              : r.gestito
+                ? "Collegati con saldo aperto"
+                : "Da controllare";
     return { ...r, gruppo, anomalia, unico: parziale ? null : r.unico };
   });
   const visibili = elenco
@@ -291,6 +312,26 @@ export function ControlloStipendi({
                   procedere.
                 </p>
               )}
+              {sc.isSuccess && (
+                <DistintaStipendi
+                  company={company}
+                  anno={anno}
+                  mese={mese}
+                  solaLettura={solaLettura}
+                  movimenti={d.movimenti}
+                  paghe={elenco.map((r) => ({
+                    nome: r.nome,
+                    h: r.h,
+                    disponibile:
+                      !r.gestito &&
+                      !r.anomalia &&
+                      !r.unico &&
+                      r.gruppo !== "Parziali" &&
+                      sc.data.get(r.h.scadenza_id ?? "")?.status ===
+                        "da_pagare",
+                  }))}
+                />
+              )}
               <div className="flex flex-wrap gap-2 items-center">
                 <input
                   type="search"
@@ -306,7 +347,8 @@ export function ControlloStipendi({
                   "Da controllare",
                   "Parziali",
                   "Proposte",
-                  "Collegati o pagati",
+                  "Collegati con saldo aperto",
+                  "Pagati",
                 ].map((g) => (
                   <button
                     type="button"
@@ -400,7 +442,9 @@ export function ControlloStipendi({
                               "Controllo sospeso"
                             ) : r.anomalia ? (
                               <span className="text-amber-800">
-                                Verifica scadenza
+                                {multipli.has(r.h.employee_id)
+                                  ? "Più cedolini · verifica mensilità aggiuntive e TFR"
+                                  : "Verifica scadenza"}
                               </span>
                             ) : r.gruppo === "Parziali" ? (
                               "Pagamento parziale · verifica saldo"
@@ -414,6 +458,10 @@ export function ControlloStipendi({
                               >
                                 Verifica e collega · {r.unico.booking_date}
                               </Link>
+                            ) : r.gruppo === "Pagati" ? (
+                              "Saldo registrato"
+                            ) : r.gruppo === "Collegati con saldo aperto" ? (
+                              "Verifica saldo in Tesoreria"
                             ) : (
                               r.stato
                             )}

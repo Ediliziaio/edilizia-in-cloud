@@ -1,3 +1,4 @@
+import { StoricoPaghe } from "./StoricoPaghe";
 import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {
@@ -8,6 +9,7 @@ import {
   BookOpen,
   ListChecks,
 } from "lucide-react";
+import { useBusteMese } from "@/lib/paghe/useBusteMese";
 import { ScartoPaghe } from "./BusteSospese";
 import { ControlloStipendi } from "./ControlloStipendi";
 import { lazy, Suspense, useState } from "react";
@@ -148,6 +150,12 @@ export function PrimaNotaMese({
     enabled: mese >= 1 && mese <= 12,
   });
   const s = state.data;
+  const archivio = useBusteMese(
+    company,
+    anno,
+    mese,
+    !!s && vista === "Riepilogo",
+  );
   const attivo = s?.fonte === "consulente" && !s.solaLettura;
   const conti = useQuery({
     ...opts,
@@ -269,6 +277,65 @@ export function PrimaNotaMese({
   const avere = rows.reduce((v, r) => v - Math.min(0, r.cent), 0);
   const missing = rows.filter((r) => !mappa[r.key]).length;
   const changed = !s.solaLettura && !!fonte && fonte !== s.fonte;
+  const diagnosi = s.diagnosi;
+  const squilibrio = (s.invertite ?? []).reduce(
+    (n, r) => n + Math.round(r.dare * 100) - Math.round(r.avere * 100),
+    0,
+  );
+  const sospese = archivio.data?.filter((d) => !d.cedolino_id).length;
+  const passaggi = [
+    [
+      archivio.isError
+        ? "Archivio da ricontrollare"
+        : sospese === undefined
+          ? "Verifica dei documenti in corso…"
+          : sospese
+            ? "Buste senza cedolino collegato · " + sospese
+            : "",
+      "Scrittura",
+    ],
+    [
+      !diagnosi?.totale
+        ? "Verifica i cedolini emessi"
+        : diagnosi.mancanti || diagnosi.difformi
+          ? "Correggi le scadenze mancanti o difformi"
+          : "",
+      "Scadenze e banca",
+    ],
+    [
+      !s.versione.id || !s.invertite?.length || squilibrio !== 0
+        ? "Verifica la scrittura e la quadratura Dare/Avere"
+        : "",
+      "Scrittura",
+    ],
+    [changed ? "Completa la scelta della fonte" : "", "Impostazioni"],
+    [
+      p
+        ? missing ||
+          p.blocchi.length ||
+          dare !== avere ||
+          !p.coerente ||
+          p.scarto ||
+          !rows.length
+          ? "Risolvi le differenze del prospetto"
+          : !s.registrata
+            ? "Verifica la proposta prima di registrare"
+            : ""
+        : file || (s.fonte === "consulente" && !s.registrata)
+          ? "Completa il confronto con il consulente"
+          : "",
+      "Confronto PDF",
+    ],
+    [
+      diagnosi?.aperte || Math.round((diagnosi?.pagato ?? 0) * 100) !== s.netti
+        ? "Verifica i pagamenti e le distinte in banca"
+        : "",
+      "Scadenze e banca",
+    ],
+  ].filter(([titolo]) => titolo);
+  const riusati = rows.filter(
+    (r) => mappa[r.key] && mappa[r.key] === s.mappa[r.key],
+  ).length;
   function download(blob: Blob, name: string) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -400,6 +467,7 @@ export function PrimaNotaMese({
           "Scadenze e banca",
           "Confronto PDF",
           "Commesse",
+          "Storico",
           "Impostazioni",
         ].map((t) => (
           <button
@@ -431,9 +499,39 @@ export function PrimaNotaMese({
           ? "Operazione in corso…"
           : msg || pre.error?.message || conti.error?.message}
       </div>
+      {vista === "Storico" && (
+        <StoricoPaghe company={company} anno={anno} mese={mese} />
+      )}
       {vista === "Riepilogo" && (
         <section aria-label="Controlli del mese">
-          <h3 className="font-semibold">Controlli del mese</h3>
+          <div className="mb-3 rounded-lg bg-blue-50 text-blue-950 p-3">
+            <h3 className="font-semibold">
+              Chiusura guidata ·{" "}
+              {passaggi.length
+                ? passaggi.length === 1
+                  ? "1 passaggio da verificare"
+                  : passaggi.length + " passaggi da verificare"
+                : "Controlli preliminari completati"}
+            </h3>
+            {passaggi.map(([titolo, tab], i) => (
+              <button
+                type="button"
+                key={titolo}
+                onClick={() => {
+                  V(tab);
+                  if (tab === "Confronto PDF") showPanel("Esito");
+                }}
+                className="block text-left py-1 underline"
+              >
+                {i + 1}. {titolo}
+              </button>
+            ))}
+            <p className="text-xs">
+              Prima di chiudere verifica anche presenze, F24 e riscontri
+              bancari. Questa guida non blocca il periodo e non registra
+              movimenti.
+            </p>
+          </div>
           <p className="text-muted-foreground text-xs mb-2">
             La scrittura registrata e il confronto con il consulente sono
             separati. Aprire una verifica non cambia la contabilità.
@@ -460,7 +558,9 @@ export function PrimaNotaMese({
                     missing +
                     " da assegnare · " +
                     p.blocchi.length +
-                    " verifiche aperte"
+                    " verifiche aperte · " +
+                    riusati +
+                    " conti riutilizzati"
                   : file
                     ? "Confronto in elaborazione o non disponibile"
                     : "Confronta i netti e verifica le destinazioni contabili",
@@ -637,6 +737,8 @@ export function PrimaNotaMese({
       )}
       {(vista === "Scadenze e banca" || vista === "Commesse") && (
         <ControlloStipendi
+          key={[company, anno, mese, vista].join("/")}
+          solaLettura={!!s.solaLettura}
           commesse={vista === "Commesse"}
           company={company}
           anno={anno}

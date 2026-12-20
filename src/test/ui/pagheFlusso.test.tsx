@@ -61,6 +61,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         select: () => q,
         eq: () => q,
         order: () => q,
+        or: () => q,
         is: () => q,
         lt: () => q,
         gte: () => q,
@@ -113,3 +114,15 @@ it("dal riepilogo alle ore senza interrogare la banca", async () => {
 vi.mock("@/lib/paghe/apriDocumentoPaghe", () => ({
   apriDocumentoPaghe: vi.fn(),
 }));
+
+it("guida alle distinte e allo storico senza salvare in assistenza", async () => {
+  apri();
+  fireEvent.click(
+    await screen.findByText(/Verifica i pagamenti e le distinte/),
+  );
+  fireEvent.click(await screen.findByText("Verifica bonifico cumulativo"));
+  expect(screen.getByText("Modello CSV di esempio")).toBeTruthy();
+  fireEvent.click(screen.getByText("Storico"));
+  expect(await screen.findByText("4/2026")).toBeTruthy();
+  expect(chiamate).not.toContain("paghe_collega_distinta");
+});
