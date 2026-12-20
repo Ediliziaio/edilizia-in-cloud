@@ -24,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
-import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
+import { matchesTaskSearch, type DashboardTask } from "@/lib/attivita/dashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import {
   getTaskStatusDefinition,
@@ -48,6 +48,9 @@ import { NewProject, useInternalProjects } from "./ProgettiInterni";
 
 import { Squadra } from "./Squadra";
 type Props = {
+  search?: string;
+  setSearch?: (value:string) => void;
+  suspendedScope?: boolean;
   mode: "progetti" | "pipeline" | "gantt" | "squadra";
   companyId: string;
   userId: string;
@@ -154,6 +157,7 @@ const Office = lazy(() =>
   })),
 );
 export function VisteLavoro({
+  search: queryText, setSearch: changeSearch, suspendedScope,
   mode,
   companyId,
   userId,
@@ -170,8 +174,10 @@ export function VisteLavoro({
   const t = useT();
   const [params, setParams] = useSearchParams();
   const [project, setProject] = useState(params.get("progetto") || "");
+  const [localSearch, setLocalSearch] = useState("");
+  const search = queryText ?? localSearch;
+  const setSearch = changeSearch ?? setLocalSearch;
   const [who, setWho] = useState("");
-  const [search, setSearch] = useState("");
   const [office, setOffice] = useState("");
   const [thread, setThread] = useState(params.get("commenti") || "");
   const [drag, setDrag] = useState("");
@@ -221,11 +227,15 @@ export function VisteLavoro({
     (r) =>
       (!project || projectId(r) === project) &&
       (!who || r.assigned_to === who) &&
-      (!needle || [r.title, r.notes, person(r), projects.get(projectId(r))]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle)),
+      matchesTaskSearch(r, needle, projects.get(projectId(r))),
   );
+  if (mode === "progetti") {
+    visible.sort((a,b) =>
+      Number(isTaskDoneStatus(a.status, statuses)) - Number(isTaskDoneStatus(b.status, statuses)) ||
+      Number(isTaskBlockedStatus(a.status, statuses)) - Number(isTaskBlockedStatus(b.status, statuses)) ||
+      (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity) ||
+      (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.id.localeCompare(b.id));
+  }
   const byProject = mode === "progetti" ? groupRows(rows, projectId) : null;
   const filtered = mode === "progetti" ? groupRows(visible, projectId)
     : mode === "pipeline" ? groupRows(visible, row => row.status) : null;
@@ -307,6 +317,11 @@ export function VisteLavoro({
   if (query.isLoading) return <p role="status">{t("Caricamento attività…")}</p>;
   return (
     <div className="min-w-0 space-y-4">
+      <p className="text-sm text-muted-foreground" role="status">
+        <strong>{team ? t("Ambito squadra") : t("Mie e delle mie aree")}</strong>
+        {mode !== "squadra" && <> · {t("{n} risultati su {totale}", {n:visible.length, totale:rows.length})}</>}
+        {suspendedScope && <> · {t("Filtro personale sospeso in questa vista")}</>}
+      </p>
       {catalog.isError && (
         <Button variant="outline" onClick={() => catalog.refetch()}>
           {t("Progetti")} · {t("Riprova")}

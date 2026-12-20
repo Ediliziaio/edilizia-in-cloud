@@ -13,7 +13,7 @@ import { flushSync } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
-  format, isToday, isBefore, startOfDay, addDays,
+  format, isToday, isBefore, startOfDay, addDays, differenceInCalendarDays,
   parseISO,
 } from "date-fns";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -398,6 +398,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
   const taskSaveRef = useRef(false);
   const [areaView, setAreaView] = useState("all");
+  const [ordering, setOrdering] = useState("priority");
   const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
   const offices = useUfficiAttivi(companyId);
   const availableOffices = offices.data.filter(o => isAdmin || o.membri.includes(user?.id ?? ""));
@@ -410,11 +411,20 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const observedStatuses = useMemo(() => [...new Set(allTasks.map(t => t.status))], [allTasks]);
   const { statuses: taskStatuses } = useTaskStatuses(companyId, observedStatuses);
   const today = startOfDay(new Date());
-  const tasksDiChi = useMemo(() => dashboardTasksForAssignee(allTasks, "me", user?.id).filter(t => areaView === "all" || (areaView === "personal" ? !t.ufficio_id : t.ufficio_id === areaView)), [allTasks, user?.id, areaView]);
-  const filteredTasks = useMemo(() => filterDashboardTasks(tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses), [tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses]);
+  const tasksDiChi = useMemo(() => dashboardTasksForAssignee(allTasks, "me", user?.id).filter(t => areaView === "all" || (areaView === "personal" ? !t.ufficio_id : areaView === "direct" ? t.assigned_to === user?.id : t.ufficio_id === areaView)), [allTasks, user?.id, areaView]);
+  const filteredTasks = useMemo(() => {
+    const result = filterDashboardTasks(tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses);
+    if (ordering === "due") result.sort((a,b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+    if (ordering === "order") result.sort((a,b) => (a.order?.order_code || "￿").localeCompare(b.order?.order_code || "￿", "it", {numeric:true}));
+    return result;
+  }, [tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses, ordering]);
+  const filterTotal = searchQuery.trim() ? filterDashboardTasks(tasksDiChi,filter,today,"",calendarDate,taskStatuses).length : filteredTasks.length;
+  const selectedOffice = availableOffices.find(o => o.id === areaView);
+  const scopeName = selectedOffice?.nome ?? (areaView === "direct" ? tr("Assegnate a me") :
+    areaView === "personal" ? tr("Senza area") : areaView === "all" ? tr("Mie e delle mie aree") : tr("Area non disponibile"));
   const stats = useMemo(() => dashboardTaskStats(tasksDiChi, today, taskStatuses), [tasksDiChi, today, taskStatuses]);
   const filterKey = JSON.stringify([companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks,
-    loadingAccess, vista, areaView, filter, searchQuery, calendarDate]);
+    loadingAccess, vista, areaView, ordering, filter, searchQuery, calendarDate]);
   const [pagination, setPagination] = useState({ key: filterKey, page: 1 });
   if (pagination.key !== filterKey) setPagination({ key: filterKey, page: 1 });
   const page = pagination.key === filterKey ? pagination.page : 1;
@@ -664,8 +674,9 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   };
 
   const handleQuickAdd = () => {
-    if (!quickAddTitle.trim() || solaLettura || mutationBusy) return;
-    createTask.mutate({ title: quickAddTitle.trim(), priority: "normale", category: "altro", due_date: calendarDate || undefined, assigned_to: isAdmin ? defaultAssignee : undefined }, { onSuccess: () => { setQuickAddTitle(""); if (isMobile) setAggiuntaAperta(false); } });
+    if (!quickAddTitle.trim() || solaLettura || mutationBusy || taskSaveRef.current) return;
+    taskSaveRef.current = true;
+    createTask.mutate({ ufficio_id: selectedOffice?.id, title: quickAddTitle.trim(), priority: "normale", category: "altro", due_date: calendarDate || undefined, assigned_to: defaultAssignee }, { onSuccess: () => { setQuickAddTitle(""); if (isMobile) setAggiuntaAperta(false); } });
   };
 
   // La stessa avanzata di stato della Regia: rispetta revisione e attività in attesa.
@@ -700,7 +711,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     });
   };
 
-  const showDefaultSections = filter === "tutte" && groupBy === "none" && !calendarDate && visibleTasks.length > 0;
+  const showDefaultSections = ordering === "priority" && filter === "tutte" && groupBy === "none" && !calendarDate && visibleTasks.length > 0;
   const defaultGroups = ["Scadute", "Oggi", "Prossimi 7 giorni", "Più avanti", "Senza data", "In attesa", "Completate"].map(label => ({ label, tasks: visibleTasks.filter(t => dashboardTaskDateGroup(t, today, taskStatuses) === label) })).filter(group => group.tasks.length > 0);
 
   const hasSelection = selectedIds.size > 0;
@@ -727,7 +738,9 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
       ? (t.opportunity_id && canViewMarketingOpportunities ? linkOpportunita(crmBase, t.opportunity_id) : null)
       : collegata && t.contact_id && canViewMarketingContacts ? linkContatto(crmBase, t.contact_id) : null;
 
-    if (compact) {
+    const lateDays = !isDone && t.due_date ? differenceInCalendarDays(today,parseISO(t.due_date.slice(0,10))) : 0;
+    const delay = lateDays > 0 ? tr("Giorni di ritardo · {n}", {n:lateDays}) : null;
+    if (compact && !isMobile) {
       // Vista compatta — riga singola
       return (
         <div key={t.id} className={`group flex items-center gap-1.5 sm:gap-3 rounded-lg border border-border/70 px-2 sm:px-3 py-2 transition-all text-sm ${isDone ? "opacity-50 bg-muted/30" : ""} ${scaduta ? "border-red-200 bg-red-50/20" : ""} ${isSelected ? "ring-2 ring-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}>
@@ -754,7 +767,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             </button>
           )}
           {/* Title */}
-          <button type="button" dir="auto" className={`flex-1 truncate text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          <button type="button" dir="auto" className={`min-w-0 flex-1 break-words py-1 text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
           <span className="hidden w-40 truncate text-xs text-muted-foreground lg:block">{t.order?.order_code || (t.order_id ? tr("Commessa") : "—")}</span>
           <span className={cn("hidden w-24 rounded-md border py-1 text-center text-xs sm:block",stCfg.className)}>{tr(stCfg.label)}</span>
           <span className="hidden w-16 text-xs text-muted-foreground md:block">{tr(cfg.label)}</span>
@@ -772,7 +785,8 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             </span>}
             {t.due_date && (
             <span className={`text-[10px] shrink-0 ${scaduta ? "text-red-500 font-semibold" : isToday(parseISO(t.due_date.slice(0, 10))) ? "text-amber-600" : "text-muted-foreground"}`}>
-              {isToday(parseISO(t.due_date.slice(0, 10))) ? tr("Oggi") : format(parseISO(t.due_date.slice(0, 10)), "d/MM", { locale: dateFnsCampo() })}
+              {isToday(parseISO(t.due_date.slice(0, 10))) ? tr("Oggi") : format(parseISO(t.due_date.slice(0, 10)), t.due_date.slice(0,4) === String(today.getFullYear()) ? "d MMM" : "d MMM yyyy", { locale: dateFnsCampo() })}
+              {delay && <span className="block text-xs">{delay}</span>}
             </span>
           )}
           {/* Posticipa +7gg — visibile subito sulle scadute */}
@@ -835,13 +849,9 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             spazio al titolo e alleggerisce il testo. */}
         <div className="flex-1 min-w-0">
           <button type="button" dir="auto" onClick={() => openEdit(t)} className={`w-full text-left font-medium text-[13px] leading-snug line-clamp-2 ${isDone ? "line-through text-muted-foreground" : ""}`}>{t.title}</button>
-          {/* Riga meta su UNA sola riga: priorità (pallino) · stato · scadenza.
-              overflow-hidden: le voci meno importanti (categoria/assegnatario/
-              ordine) si troncano invece di mandare a capo la card. */}
-          <div className="mt-1 flex items-center gap-1.5 overflow-hidden text-[11px] text-muted-foreground">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${cfg.dotClass}`} title={tr("Priorità {livello}", { livello: tr(cfg.label) })} />
-            {/* Telefono: «Da fare» è lo stato di quasi tutte e non distingue niente; gli altri stati restano. */}
-            <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 shrink-0", stCfg.className, stCfg.label === "Da fare" && "max-sm:hidden")}>{stCfg.label}</Badge>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <Badge variant="outline" className={cn("text-xs px-1.5 py-0", stCfg.className)}>{tr(stCfg.label)}</Badge>
+            <span className="inline-flex items-center gap-1"><span className={cn("h-2 w-2 rounded-full",cfg.dotClass)} />{tr(cfg.label)}</span>
             {t.ufficio_id && <span className="text-xs" onClick={e => e.stopPropagation()}>
               <span>{(offices.data ?? []).find(o => o.id === t.ufficio_id)?.nome ?? tr("Area")} · {t.assignee ? [t.assignee.first_name,t.assignee.last_name].filter(Boolean).join(" ") : tr("Da prendere in carico")}</span>
               {!solaLettura && !isDone && (!t.assigned_to || t.assigned_to === user?.id) &&
@@ -852,6 +862,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                 {isToday(parseISO(t.due_date.slice(0, 10))) ? tr("Oggi") : format(parseISO(t.due_date.slice(0, 10)), t.due_date.slice(0, 4) === String(today.getFullYear()) ? "d MMM" : "d MMM yyyy", { locale: dateFnsCampo() })}
               </span>
             )}
+            {delay && <span className="font-medium text-destructive">{delay}</span>}
             {catLabel && <span className="flex min-w-0 items-center gap-1"><Tag className="w-3 h-3 shrink-0" /><span className="truncate">{tr(catLabel)}</span></span>}
             {assigneeName && <span className="flex shrink-0 items-center gap-1 text-violet-600 dark:text-violet-400 font-medium"><Users className="w-3 h-3" />{assigneeName}</span>}
             {/* Telefono: il codice commessa non si ripete se è già nel titolo. */}
@@ -919,7 +930,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   return (
     <>
       {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
-        <VisteLavoro key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
+        <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
           admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
           open={openEdit} create={(id,who)=>{openCreate();if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
           move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
@@ -967,6 +978,15 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             </div>
           </div>
 
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>{format(today, "d MMM yyyy", {locale:dateFnsCampo()})} · {scopeName}</span>
+            <select className="min-h-9 rounded-md border bg-background px-2 text-foreground" aria-label={tr("Ordine attività")} value={ordering} onChange={e => setOrdering(e.target.value)}>
+              <option value="priority">{tr("Ritardo e priorità")}</option>
+              <option value="due">{tr("Scadenza")}</option>
+              <option value="order">{tr("Commessa")}</option>
+            </select>
+          </div>
+          {searchQuery.trim() && <p role="status" className="mt-2 text-sm">{tr("{n} risultati su {totale}", {n:filteredTasks.length, totale:filterTotal})}</p>}
           {/* «Di chi» sta nella riga della ricerca, in una tendina: le pillole,
               una per persona, diventavano una riga da scorrere di lato che
               col mouse non si scorre (a 1024px si leggeva «M. B»). Su mobile
@@ -978,6 +998,8 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
               { key: "tutte", label: "Aperte", count: stats.total },
               { key: "oggi", label: "Oggi", count: stats.today },
               { key: "scadute", label: "Scadute", count: stats.overdue },
+              { key: "revisione", label: "In revisione", count: filterDashboardTasks(tasksDiChi,"revisione",today,"",null,taskStatuses).length },
+              { key: "attesa", label: "In attesa", count: tasksDiChi.filter(t => isTaskBlockedStatus(t.status,taskStatuses)).length },
               { key: "settimana", label: "7 giorni", count: stats.week },
               { key: "senza-data", label: "Senza data", count: stats.undated },
               { key: "completate", label: "Completate", count: stats.completed },
@@ -1021,7 +1043,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                   tra la ricerca e l'elenco. */}
               <Select value={areaView} onValueChange={setAreaView}>
                 <SelectTrigger aria-label={tr("Ambito attività")} className="h-8 w-auto max-w-[190px] gap-1 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="all">{tr("Mie e delle mie aree")}</SelectItem><SelectItem value="personal">{tr("Solo individuali")}</SelectItem>
+                <SelectContent><SelectItem value="all">{tr("Mie e delle mie aree")}</SelectItem><SelectItem value="direct">{tr("Assegnate a me")}</SelectItem><SelectItem value="personal">{tr("Senza area")}</SelectItem>
                   {(offices.data ?? []).filter(o => o.membri.includes(user?.id ?? "")).map(o => <SelectItem key={o.id} value={o.id}>{o.nome}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -1113,6 +1135,9 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
               </div>
               )}
 
+              {quickAddTitle.trim() && <p className="text-xs text-muted-foreground" role="status">
+                {tr("Assegnata a me")} · {selectedOffice?.nome ?? tr("Senza area")} · {calendarDate || tr("Senza data")} · {tr("Aperte")}
+              </p>}
               {/* Grouped view */}
               <div className="max-h-[560px] space-y-4 overflow-y-auto pr-1" aria-label={tr("Elenco attività")}>
               {groupBy !== "none" && groupedTasks ? (
@@ -1137,6 +1162,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                       // di filtri è vuota (es. "Nessuna attività scaduta di Mario
                       // Bianchi"), invece del generico "per questo filtro".
                       // Frasi intere, una per combinazione: si traducono senza incollare pezzi.
+                      if (filter === "attesa" || filter === "revisione") return tr("Nessuna attività con questi filtri");
                       if (searchQuery) {
                         const q = searchQuery;
                         return filter === "scadute" ? tr("Nessuna attività scaduta assegnata a te per «{q}»", { q })
@@ -1340,7 +1366,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr("Quali")}</p>
               <div className="grid grid-cols-2 gap-2">
-                {[{ id: "all", nome: tr("Mie e delle mie aree") }, { id: "personal", nome: tr("Solo individuali") }, ...(offices.data ?? []).filter(o => o.membri.includes(user?.id ?? ""))].map(o => (
+                {[{ id: "all", nome: tr("Mie e delle mie aree") }, { id: "direct", nome: tr("Assegnate a me") }, { id: "personal", nome: tr("Senza area") }, ...(offices.data ?? []).filter(o => o.membri.includes(user?.id ?? ""))].map(o => (
                   <button key={o.id} type="button" onClick={() => setAreaView(o.id)}
                     className={`min-h-11 rounded-lg border px-2 text-sm font-medium transition-colors ${areaView === o.id ? "border-primary bg-primary/10 text-primary" : "bg-background"}`}>
                     {o.nome}
