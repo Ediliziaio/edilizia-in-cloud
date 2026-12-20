@@ -1,3 +1,4 @@
+import { CollegaVendite } from "./CollegaVendite";
 import { scartiVendite } from "@/lib/orders/generali/scartiVendite";
 import { SaldiPiano } from "./SaldiPiano";
 import { AccessoCassa } from "./AccessoCassa";
@@ -573,6 +574,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 : piano.capitale.meseMassimoStima ? tr("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) }) : tr("Previsto {importo}", { importo: euro(piano.capitale.massimoPrevisto) })}
             />
           </section>
+          {modificabile && confrontoVendite && <CollegaVendite key={v.id} generale={g.id} versione={v.id} voci={n.voci} />}
           {confrontoVendite && <details className="rounded-lg border bg-card p-3 text-sm tabular-nums">
             <summary className="cursor-pointer font-medium">{tr("Verifica vendite")} · {tr("Piano")} {euro(confrontoVendite.piano/100)}
               {" · "}{tr("Unità collegate")} {confrontoVendite.totale == null ? "—" : euro(confrontoVendite.totale/100)}

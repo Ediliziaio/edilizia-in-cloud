@@ -1489,6 +1489,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/generali/piano/ImportaBusinessPlanDialog.tsx",
     "src/components/orders/generali/piano/IncollaExcelDialog.tsx",
     "src/components/orders/generali/piano/PianoEconomico.tsx",
+    "src/components/orders/generali/piano/CollegaVendite.tsx",
     "src/components/orders/generali/piano/PrimoPiano.tsx",
     "src/components/orders/generali/piano/RiquadroPiano.tsx",
     "src/components/orders/generali/piano/StoricoBusinessPlan.tsx",

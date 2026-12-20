@@ -632,3 +632,19 @@ export function useFotografaOra(generaleId: string) {
     },
   });
 }
+
+export function useCollegaVendite(generaleId: string, versioneId: string) {
+  const invalida = useInvalidaPiano(generaleId);
+  return useMutation({
+    retry: false,
+    mutationFn: async (righe: import("@/lib/orders/generali/collegaVendite").LinkVendita[]) => {
+      const { error, data } = await db.rpc("generale_collega_vendite", {
+        p_generale: generaleId, p_versione: versioneId, p_righe: righe,
+      });
+      if (error || data !== righe.length) throw error ?? new Error("Conferma non ricevuta");
+    },
+    onSettled: async () => {
+      await Promise.all([invalida.voci(versioneId), invalida.reale(), invalida.versioni()]);
+    },
+  });
+}

@@ -75765,5 +75765,12 @@ const dizionario: Dizionario = {
   "Voci di vendita senza collegamento attivo": "Partidas de venta sin vínculo activo",
   "Piano meno unità": "Plan menos unidades",
   "Vista dettagliata": "Vista detallada",
+  "Ho verificato gli abbinamenti e le differenze.": "He comprobado las correspondencias y las diferencias.",
+  "Conferma collegamenti": "Confirmar vínculos",
+  "Conferma non ricevuta. Aggiorna i dati e verifica i collegamenti.": "No se recibió confirmación. Actualiza los datos y comprueba los vínculos.",
+  "Massimo 500 collegamenti": "Máximo 500 vínculos",
+  "Solo collegamenti. Prezzi e importi restano invariati.": "Solo se modifican los vínculos. Los precios e importes no cambian.",
+  "Unità non disponibili": "Unidades no disponibles",
+  "Collega unità": "Vincular unidades",
 };
 export default dizionario;

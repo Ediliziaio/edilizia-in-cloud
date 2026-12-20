@@ -75765,5 +75765,12 @@ const dizionario: Dizionario = {
   "Voci di vendita senza collegamento attivo": "Sales items without an active link",
   "Piano meno unità": "Plan minus units",
   "Vista dettagliata": "Detailed view",
+  "Ho verificato gli abbinamenti e le differenze.": "I have checked the matches and differences.",
+  "Conferma collegamenti": "Confirm links",
+  "Conferma non ricevuta. Aggiorna i dati e verifica i collegamenti.": "No confirmation received. Refresh the data and check the links.",
+  "Massimo 500 collegamenti": "Up to 500 links",
+  "Solo collegamenti. Prezzi e importi restano invariati.": "Only links will change. Prices and amounts stay the same.",
+  "Unità non disponibili": "Units unavailable",
+  "Collega unità": "Link units",
 };
 export default dizionario;

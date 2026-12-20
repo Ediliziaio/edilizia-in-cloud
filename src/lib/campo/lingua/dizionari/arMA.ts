@@ -75765,5 +75765,12 @@ const dizionario: Dizionario = {
   "Voci di vendita senza collegamento attivo": "بنود بيع بلا ارتباط نشط",
   "Piano meno unità": "الخطة ناقص الوحدات",
   "Vista dettagliata": "عرض مفصل",
+  "Ho verificato gli abbinamenti e le differenze.": "راجعت المطابقات والفروق.",
+  "Conferma collegamenti": "تأكيد الروابط",
+  "Conferma non ricevuta. Aggiorna i dati e verifica i collegamenti.": "لم يصل التأكيد. حدّث البيانات وتحقق من الروابط.",
+  "Massimo 500 collegamenti": "500 رابط كحد أقصى",
+  "Solo collegamenti. Prezzi e importi restano invariati.": "الربط فقط. تبقى الأسعار والمبالغ كما هي.",
+  "Unità non disponibili": "الوحدات غير متاحة",
+  "Collega unità": "ربط الوحدات",
 };
 export default dizionario;

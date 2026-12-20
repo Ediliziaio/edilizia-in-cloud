@@ -75765,5 +75765,12 @@ const dizionario: Dizionario = {
   "Voci di vendita senza collegamento attivo": "Postes de vente sans lien actif",
   "Piano meno unità": "Plan moins unités",
   "Vista dettagliata": "Vue détaillée",
+  "Ho verificato gli abbinamenti e le differenze.": "J’ai vérifié les associations et les écarts.",
+  "Conferma collegamenti": "Confirmer les liens",
+  "Conferma non ricevuta. Aggiorna i dati e verifica i collegamenti.": "Confirmation non reçue. Actualisez les données et vérifiez les liens.",
+  "Massimo 500 collegamenti": "500 liens maximum",
+  "Solo collegamenti. Prezzi e importi restano invariati.": "Seuls les liens changent. Les prix et montants restent identiques.",
+  "Unità non disponibili": "Unités indisponibles",
+  "Collega unità": "Associer les unités",
 };
 export default dizionario;

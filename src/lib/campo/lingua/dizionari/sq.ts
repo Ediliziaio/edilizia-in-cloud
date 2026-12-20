@@ -76042,5 +76042,12 @@ const dizionario: Dizionario = {
   "Voci di vendita senza collegamento attivo": "Zëra shitjesh pa lidhje aktive",
   "Piano meno unità": "Plani minus njësitë",
   "Vista dettagliata": "Pamje e detajuar",
+  "Ho verificato gli abbinamenti e le differenze.": "Kam verifikuar lidhjet dhe dallimet.",
+  "Conferma collegamenti": "Konfirmo lidhjet",
+  "Conferma non ricevuta. Aggiorna i dati e verifica i collegamenti.": "Konfirmimi nuk u mor. Rifresko të dhënat dhe kontrollo lidhjet.",
+  "Massimo 500 collegamenti": "Maksimumi 500 lidhje",
+  "Solo collegamenti. Prezzi e importi restano invariati.": "Vetëm lidhje. Çmimet dhe shumat mbeten të njëjta.",
+  "Unità non disponibili": "Njësitë nuk disponohen",
+  "Collega unità": "Lidh njësitë",
 };
 export default dizionario;

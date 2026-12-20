@@ -76062,5 +76062,12 @@ const dizionario: Dizionario = {
   "Voci di vendita senza collegamento attivo": "Vânzări fără legătură activă",
   "Piano meno unità": "Plan minus unități",
   "Vista dettagliata": "Vedere detaliată",
+  "Ho verificato gli abbinamenti e le differenze.": "Am verificat asocierile și diferențele.",
+  "Conferma collegamenti": "Confirmă legăturile",
+  "Conferma non ricevuta. Aggiorna i dati e verifica i collegamenti.": "Confirmare neprimită. Actualizează datele și verifică legăturile.",
+  "Massimo 500 collegamenti": "Maximum 500 de legături",
+  "Solo collegamenti. Prezzi e importi restano invariati.": "Doar legături. Prețurile și sumele rămân neschimbate.",
+  "Unità non disponibili": "Unități indisponibile",
+  "Collega unità": "Asociază unități",
 };
 export default dizionario;
