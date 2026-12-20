@@ -1,3 +1,4 @@
+import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {
   FileUp,
@@ -108,6 +109,8 @@ export function PrimaNotaMese({
   const [busy, B] = useState(false);
   const [doc, D] = useState<Doc | null>();
   const [f24, A] = useState<string>();
+  const [noteExcel, setNoteExcel] = useState<Record<string, string>>({});
+  const periodoExcel = [company, anno, mese].join("/");
   const [map, S] = useState<Record<string, string>>({});
   const [motivo, R] = useState<string>();
   const [decisioni, decidi] = useState<Record<string, string>>({});
@@ -232,6 +235,7 @@ export function PrimaNotaMese({
     });
     R("");
     S({});
+    setNoteExcel({});
   }
   if (!mese) return <p>Seleziona un mese.</p>;
   if (!s)
@@ -337,6 +341,7 @@ export function PrimaNotaMese({
       F("");
       D(undefined);
       S({});
+      setNoteExcel({});
       R(undefined);
       A(undefined);
       U((n) => n + 1);
@@ -639,6 +644,7 @@ export function PrimaNotaMese({
                     filtra(false);
                     D(null);
                     S({});
+                    setNoteExcel({});
                     void run(() => read(f));
                   }
                 }}
@@ -840,6 +846,62 @@ export function PrimaNotaMese({
                       completare il confronto.
                     </p>
                   )}
+                  <h4 className="font-semibold">
+                    Movimenti proposti · {rows.length} voci
+                  </h4>
+                  <div className="max-h-[36vh] overflow-auto rounded-lg border">
+                    <table className="w-full text-right tabular-nums [&_td]:p-2 [&_th]:p-2">
+                      <thead className="sticky top-0 bg-muted">
+                        <tr>
+                          <th className="text-left">Mastrino</th>
+                          <th className="text-left">Riga di prima nota</th>
+                          <th>Dare</th>
+                          <th>Avere</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows
+                          .map((r, i) => ({
+                            r,
+                            i,
+                            c: accounts.find((a) => a.id === mappa[r.key]),
+                          }))
+                          .sort((a, b) =>
+                            (a.c?.codice ?? "").localeCompare(
+                              b.c?.codice ?? "",
+                            ),
+                          )
+                          .map(({ r, i, c }) => (
+                            <tr key={r.key} className="border-t">
+                              <td className="text-left">
+                                {c ? (
+                                  c.codice + " · " + c.descrizione
+                                ) : (
+                                  <span className="text-orange-800">
+                                    Da assegnare
+                                  </span>
+                                )}
+                              </td>
+                              <td className="text-left">
+                                {i + 1} · {r.nome}
+                              </td>
+                              <td>{r.cent > 0 ? euro(r.cent) : "—"}</td>
+                              <td>{r.cent < 0 ? euro(-r.cent) : "—"}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                      <tfoot className="sticky bottom-0 bg-muted">
+                        <tr>
+                          <th colSpan={2}>Totale proposta</th>
+                          <th>{euro(dare)}</th>
+                          <th>{euro(avere)}</th>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <h4 className="mt-4 font-semibold">
+                    Variazione netta per conto assegnato
+                  </h4>
                   {s.versione.id && !s.invertite?.length ? (
                     <p>Scrittura di partenza non disponibile.</p>
                   ) : (
@@ -857,7 +919,7 @@ export function PrimaNotaMese({
                           {Array.from(
                             new Set([
                               ...(s.invertite ?? []).map((v) => v.conto_id),
-                              ...rows.map((r) => mappa[r.key]),
+                              ...rows.map((r) => mappa[r.key]).filter(Boolean),
                             ]),
                           ).map((cid) => {
                             const c = accounts.find((a) => a.id === cid);
@@ -968,6 +1030,70 @@ export function PrimaNotaMese({
               )}
               {panel === "Conti" && (
                 <>
+                  <div className="flex flex-wrap gap-3 items-center">
+                    <button
+                      type="button"
+                      className="text-primary"
+                      disabled={busy || !conti.isSuccess}
+                      onClick={() =>
+                        void run(async () => {
+                          const codici = Object.fromEntries(
+                            rows.map((r) => [
+                              r.key,
+                              accounts.find((c) => c.id === mappa[r.key])
+                                ?.codice ?? "",
+                            ]),
+                          );
+                          download(
+                            new Blob([
+                              await modelloConti(periodoExcel, rows, codici),
+                            ]),
+                            "paghe-" + anno + "-" + mese + ".xlsx",
+                          );
+                        })
+                      }
+                    >
+                      Scarica modello Excel
+                    </button>
+                    <label className="cursor-pointer rounded border px-3 py-1 focus-within:ring-2">
+                      Importa conti da Excel
+                      <input
+                        className="sr-only"
+                        type="file"
+                        accept=".xlsx"
+                        disabled={busy || !conti.isSuccess}
+                        onChange={(e) => {
+                          const x = e.target.files?.[0];
+                          e.target.value = "";
+                          if (x)
+                            void run(async () => {
+                              if (x.size > 1048576)
+                                throw new Error(
+                                  "Modello Excel troppo grande (massimo 1 MB)",
+                                );
+                              const risultato = await leggiConti(
+                                await x.arrayBuffer(),
+                                periodoExcel,
+                                rows,
+                                accounts,
+                              );
+                              S(risultato.mappa);
+                              setNoteExcel(risultato.note);
+                              filtra(false);
+                              M(
+                                "Conti importati in simulazione. Verifica le assegnazioni prima di salvare.",
+                              );
+                            });
+                        }}
+                      />
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Usa il modello di questo mese. Compila Codice conto e
+                      Note. Scrivi “DA CREARE” per lasciare la voce da
+                      assegnare. Le note restano in anteprima. Il salvataggio
+                      della bozza memorizza i conti.
+                    </p>
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <strong>Proposta · {rows.length} voci</strong>
                     <label className="flex items-center gap-2">
@@ -999,7 +1125,14 @@ export function PrimaNotaMese({
                           .filter((r) => !soloMancanti || !mappa[r.key])
                           .map((r) => (
                             <tr className="border-t" key={r.key}>
-                              <td>{r.nome}</td>
+                              <td>
+                                {r.nome}
+                                {noteExcel[r.key] && (
+                                  <small className="block max-w-xs break-words text-muted-foreground">
+                                    {noteExcel[r.key]}
+                                  </small>
+                                )}
+                              </td>
                               <td>
                                 <UniformSelect
                                   className={

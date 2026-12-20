@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { mastrino } from "@/lib/contabilita/mastrini";
+import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
+import type { RigaScrittura } from "@/lib/contabilita/libroGiornale";
 import { it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
@@ -43,7 +46,13 @@ const sample = {
     ritenute: 1000,
   },
 };
-type Voce = { key: string; natura: string; cent: number };
+type Voce = {
+  nome: string;
+  codice: string | null;
+  key: string;
+  natura: string;
+  cent: number;
+};
 async function prova(
   nota: typeof sample | ReturnType<typeof leggiPrimaNota>,
   attesi: number[],
@@ -74,7 +83,7 @@ async function prova(
  return 1;end if;end loop;return 0;end $$;
  create function public.contabilita_inserisci_scrittura(c uuid,d date,ca text,de text,n text,dt date,rr jsonb,orig text,o uuid,st uuid) returns uuid language plpgsql set search_path=public as $$
  declare i uuid;begin insert into contabilita_scritture(company_id,data_registrazione,origine,origine_id,storno_di) values(c,d,orig,o,st) returning id into i;
- insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select c,i,(j->>'conto_id')::uuid,(j->>'dare')::numeric,(j->>'avere')::numeric from jsonb_array_elements(rr) j;return i;end$$;
+ insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere,descrizione) select c,i,(j->>'conto_id')::uuid,coalesce((j->>'dare')::numeric,0),coalesce((j->>'avere')::numeric,0),j->>'descrizione' from jsonb_array_elements(rr) j;return i;end$$;
  insert into contabilita_scritture(company_id,origine,origine_id,data_registrazione) values(auth.uid(),'cedolini',md5('cedolini:'||auth.uid()||':2026:9')::uuid,'2026-09-30');
  insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select auth.uid(),id,gen_random_uuid(),v.d,v.a from contabilita_scritture cross join (values(10,0),(0,10)) v(d,a);
  `,
@@ -223,6 +232,99 @@ async function prova(
       await rpc("anteprima", input);
       expect(await registri()).toEqual(prima);
       expect(await scadenze()).toEqual(primaScad);
+      // Proiezione separata dalla conferma: i cinque conti mancanti sono solo segnaposto.
+      const codici = [
+        "30.10",
+        "30.11",
+        "TEST-compenso",
+        "30.11",
+        "30.10",
+        "TEST-contributi",
+        "30.11",
+        "30.11",
+        "05.12",
+        "05.12",
+        "13.12",
+        "13.20",
+        "13.20",
+        "TEST-cassa",
+        "13.30",
+        "TEST-attivi",
+        "TEST-passivi",
+      ];
+      expect(report.voci.map((v) => v.codice)).toEqual(
+        codici.map((x) => (x.startsWith("TEST") ? null : x)),
+      );
+      const conti = [...new Set(codici)].map((codice) => ({
+        id: mappa[report.voci[codici.indexOf(codice)].key],
+        codice,
+        natura: report.voci[codici.indexOf(codice)].natura,
+        attivo: true,
+        movimentabile: true,
+      }));
+      const dati = await modelloConti(
+        "test",
+        report.voci,
+        Object.fromEntries(report.voci.map((v, i) => [v.key, codici[i]])),
+      );
+      const { mappa: piano } = await leggiConti(
+        dati,
+        "test",
+        report.voci,
+        conti,
+      );
+      // Scrittura di prova nel solo database effimero. Nessuna conferma sul mese reale.
+      await db.exec("begin");
+      const simulata = await db.query<{ id: string }>(
+        `
+        select contabilita_inserisci_scrittura(auth.uid(),'2026-09-30','Simulazione',null,null,null,
+          jsonb_agg(j order by n),'simulazione',gen_random_uuid(),null) id
+        from jsonb_array_elements($1::jsonb) with ordinality as x(v,n)
+        cross join lateral jsonb_array_elements(contabilita_riga($2::jsonb->>(v->>'key'),'dare',(v->>'cent')::numeric/100,v->>'nome')) as t(j)`,
+        [JSON.stringify(report.voci), JSON.stringify(piano)],
+      );
+      const linee = (
+        await db.query<RigaScrittura>(
+          "select riga, conto_id, descrizione, dare::float, avere::float from contabilita_righe where scrittura_id=$1 order by riga",
+          [simulata.rows[0].id],
+        )
+      ).rows;
+      await db.exec("rollback");
+      expect(linee).toHaveLength(17);
+      expect(linee.map((r) => Math.round((r.dare - r.avere) * 100))).toEqual(
+        attesi,
+      );
+      const scrittura = {
+        id: "prova",
+        numero: 1,
+        esercizio: 2026,
+        data_registrazione: "2026-09-30",
+        causale: "Paghe",
+        origine: "cedolini",
+        descrizione: null,
+        documento_numero: null,
+        documento_data: null,
+        storno_di: null,
+        contabilita_righe: linee,
+      };
+      for (const { id, codice } of conti) {
+        const risultati = mastrino([scrittura], id);
+        expect(
+          risultati.movimenti.map((m) => [m.descrizione, m.dare, m.avere]),
+        ).toEqual(
+          attesi.flatMap((n, i) =>
+            codici[i] === codice
+              ? [
+                  [
+                    report.voci[i].nome,
+                    Math.max(0, n) / 100,
+                    Math.max(0, -n) / 100,
+                  ],
+                ]
+              : [],
+          ),
+        );
+      }
       expect(report).toMatchObject({
         scarto: 120000,
         residuoCxx: 219,
@@ -322,3 +424,17 @@ if (process.env.STPRIM_PROVA)
       expect(parsed.attesi).toEqual(JSON.parse(process.env.STPRIM_F24));
     await prova(parsed, amounts);
   }, 30000);
+
+it("modello conti rifiuta importi, aziende e conti incompatibili", async () => {
+  const rows = [{ nome: "Salari", key: "salari", natura: "costo", cent: 101 }];
+  const file = await modelloConti("azienda/2026/9", rows, { salari: "30.10" });
+  await expect(leggiConti(file, "altra/2026/9", rows, [])).rejects.toThrow(
+    "modello",
+  );
+  await expect(
+    leggiConti(file, "azienda/2026/9", [{ ...rows[0], cent: 102 }], []),
+  ).rejects.toThrow("Riga");
+  await expect(leggiConti(file, "azienda/2026/9", rows, [])).rejects.toThrow(
+    "conto",
+  );
+});
