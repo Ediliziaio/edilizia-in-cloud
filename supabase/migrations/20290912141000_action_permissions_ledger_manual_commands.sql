@@ -23,9 +23,36 @@ END $patch$;
 
 DO $patch$
 DECLARE target regprocedure:='public.prima_nota_elimina_registrazione(uuid,timestamp with time zone)'::regprocedure;body text;definition text;acl aclitem[];mode boolean;
+ -- Upgrade da main: confronto reversibile con la sola modifica pubblicata
+ -- in 20291215134500. Il DDL viene sempre letto dalla funzione completa installata.
+ originale text;
+ ricostruita text;
+ prima0 constant text := $prima$  if prima is distinct from dopo then
+    if c.annullato_il is not null then$prima$;
+ dopo0 constant text := $dopo$  if cardinality(ids)=1 and p.direction='uscita' and p.cost_id is not null
+     and public.pagamento_costo_annullabile(p) is null and public.pagamento_saldo_rapido_aperto(p.id) is null
+     and (public.has_permission_for_company(auth.uid(),'can_manage_payments',p.company_id) or public.user_can_write_accountant_company(p.company_id)) then
+    esito:=private.pagamento_costo_annulla_dedicato(p.id,p_versione);
+    if esito is not null then return esito; end if;
+  end if;
+  if prima is distinct from dopo then
+    if c.annullato_il is not null then$dopo$;
 BEGIN
  SELECT prosrc,proacl,prosecdef INTO body,acl,mode FROM pg_proc WHERE oid=target;
- IF md5(body)<>'d38508371a2041b1ad0d542f7764d0ff' OR mode THEN RAISE EXCEPTION 'Ledger manual command source drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
+ IF body IS NULL THEN RAISE EXCEPTION 'Missing ledger source: %',target USING ERRCODE='55000'; END IF;
+ originale:=body;
+ IF strpos(body,dopo0)>0 THEN
+  IF cardinality(string_to_array(originale,dopo0))<>2 THEN
+   RAISE EXCEPTION 'Unexpected ledger patch: %',target USING ERRCODE='55000'; END IF;
+  originale:=replace(originale,dopo0,prima0);
+  ricostruita:=originale;
+  IF cardinality(string_to_array(ricostruita,prima0))<>2 THEN
+   RAISE EXCEPTION 'Ambiguous ledger source: %',target USING ERRCODE='55000'; END IF;
+  ricostruita:=replace(ricostruita,prima0,dopo0);
+  IF ricostruita IS DISTINCT FROM body THEN
+   RAISE EXCEPTION 'Unexpected ledger source: %',target USING ERRCODE='55000'; END IF;
+ END IF;
+ IF md5(originale)<>'d38508371a2041b1ad0d542f7764d0ff' OR mode THEN RAISE EXCEPTION 'Ledger manual command source drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
  IF strpos(body,$old$or public.utente_sola_lettura(p.company_id) or not (
        public.e_amministratore_di(p.company_id) or public.has_role(auth.uid(),'super_admin')
        or public.user_can_write_accountant_company(p.company_id))$old$)=0 THEN RAISE EXCEPTION 'Ledger manual authorization gate missing' USING ERRCODE='55000';END IF;
@@ -38,6 +65,9 @@ BEGIN
        or public.user_can_write_accountant_company(p.company_id))$new$);
  IF (SELECT proacl FROM pg_proc WHERE oid=target) IS DISTINCT FROM acl OR (SELECT prosecdef FROM pg_proc WHERE oid=target) THEN
   RAISE EXCEPTION 'Ledger manual privileges changed' USING ERRCODE='55000';END IF;
+ IF ricostruita IS NOT NULL AND NOT EXISTS (
+   SELECT 1 FROM pg_proc WHERE oid=target AND strpos(prosrc,dopo0)>0) THEN
+   RAISE EXCEPTION 'Ledger patch not preserved: %',target USING ERRCODE='55000'; END IF;
 END $patch$;
 
 -- Only a real database owner/service writer bypasses manual action checks.

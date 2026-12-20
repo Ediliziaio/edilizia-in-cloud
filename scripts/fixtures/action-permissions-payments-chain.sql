@@ -20,6 +20,18 @@ INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,iss
  VALUES('af310000-0000-4000-a000-000000000030','af310000-0000-4000-a000-000000000001','Synthetic imported customer','PAYMENTS-XML','2026-01-01','invoice','issued',100,0,'xml_import');
 INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,is_paid,due_date)
  VALUES('af310000-0000-4000-a000-000000000040','af310000-0000-4000-a000-000000000001','Synthetic VAT cost',100,22,false,'2026-01-31');
+-- Costo sintetico da 122, con 22 già riconciliati direttamente su una rata.
+INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,is_paid,due_date)
+ VALUES('af310000-0000-4000-a000-000000000041','af310000-0000-4000-a000-000000000001','Mixed VAT cost',100,22,false,'2026-01-31');
+INSERT INTO public.fatture_ricevute(id,company_id,numero_fattura,data_fattura,cedente_ragione_sociale,cedente_piva,imponibile_totale,iva_totale,totale_documento,stato,tipo_documento)
+ VALUES('af310000-0000-4000-a000-000000000043','af310000-0000-4000-a000-000000000001','SYN-MIX-43','2026-01-01','Synthetic supplier','11111111111',100,22,122,'contabilizzata','TD01');
+INSERT INTO public.rate_fornitori(id,company_id,company_cost_id,numero,origine,fattura_ricevuta_id)
+ VALUES('af310000-0000-4000-a000-000000000042','af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000041',1,'costo','af310000-0000-4000-a000-000000000043');
+INSERT INTO public.bank_transactions(id,company_id,account_id,external_transaction_id,amount,transaction_type,booking_date)
+ VALUES('af310000-0000-4000-a000-000000000044','af310000-0000-4000-a000-000000000001',gen_random_uuid(),'fixture-mixed',-22,'debit','2026-01-02');
+INSERT INTO public.bank_reconciliations(company_id,transaction_id,rata_fornitore_id,fattura_ricevuta_id,matched_amount,payment_source)
+ VALUES('af310000-0000-4000-a000-000000000001','af310000-0000-4000-a000-000000000044','af310000-0000-4000-a000-000000000042',
+ 'af310000-0000-4000-a000-000000000043',22,'{"tipo":"quota_fornitore"}');
 UPDATE private.authorization_actions SET binding_ready=true
  WHERE action_id LIKE 'can_manage_payments.%' OR action_id IN('can_view_billing.1','can_view_prima_nota.2','can_view_prima_nota.5');
 SET LOCAL session_replication_role=origin;
@@ -57,6 +69,16 @@ BEGIN
  refused:=false;BEGIN PERFORM public.authorization_payments_receive(c,'invoice',i,k,21,'cash','2026-01-03');EXCEPTION WHEN sqlstate 'PT409' THEN refused:=true;END;
  IF NOT refused THEN RAISE EXCEPTION 'EIC_PAYMENTS_CHANGED_PAYLOAD';END IF;
  PERFORM public.authorization_payments_reverse_receipt(c,'invoice',(r->>'pagamento_id')::uuid);
+ -- Non consentire 101 quando il residuo è 100. Il fallimento deve essere quello contabile.
+ BEGIN
+  PERFORM public.authorization_payments_spend(c,'af310000-0000-4000-a000-000000000041',gen_random_uuid(),101,'2026-01-03','contanti');
+  RAISE EXCEPTION 'Pagamento oltre il residuo accettato';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> 'Importo superiore al residuo o documento già pagato' THEN RAISE; END IF;
+ END;
+ r:=public.authorization_payments_spend(c,'af310000-0000-4000-a000-000000000041',gen_random_uuid(),100,'2026-01-03','contanti');
+ IF (r->>'pagato')::numeric IS DISTINCT FROM 122 OR (r->>'residuo')::numeric IS DISTINCT FROM 0 THEN
+  RAISE EXCEPTION 'Quota autonoma assente o duplicata nel saldo'; END IF;
  r:=public.authorization_payments_spend(c,cost,gen_random_uuid(),122,'2026-01-03','contanti');
  IF (r->>'pagato')::numeric<>122 THEN RAISE EXCEPTION 'EIC_PAYMENTS_SPEND %',r;END IF;
  refused:=false;BEGIN PERFORM public.authorization_payments_reverse_spend(c,cost,'2026-01-04');EXCEPTION WHEN insufficient_privilege THEN refused:=true;END;

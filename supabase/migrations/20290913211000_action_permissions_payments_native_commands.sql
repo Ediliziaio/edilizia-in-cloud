@@ -143,7 +143,23 @@ BEGIN
   ELSE targets:=ARRAY[spec.signature::regprocedure];END IF;
   FOREACH target IN ARRAY targets LOOP
    SELECT prosrc,proacl,proowner,prosecdef INTO body,acl,owner,mode FROM pg_proc WHERE oid=target;
-   IF md5(body)<>ALL(spec.hashes) THEN RAISE EXCEPTION 'Payment native drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
+   -- Dopo 20291215134500 il totale include le rate autonome. Verifica
+   -- la singola aggiunta letterale nel punto esatto, solo per questo comando.
+   -- Il controllo originale resta sul resto del corpo e il DDL conserva la somma.
+   IF spec.signature='public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)'
+      AND strpos(body,'private.quote_rate_autonome(')>0 THEN
+     DECLARE
+       punto constant text:='pagato:=pagato+v_compensato;';
+       esteso constant text:=punto||chr(10)||'pagato:=pagato+(select q.importo from private.quote_rate_autonome(c.company_id,c.id) q);';
+       base text:=replace(body,esteso,punto);
+     BEGIN
+       IF cardinality(string_to_array(body,esteso))<>2 OR replace(base,punto,esteso) IS DISTINCT FROM body THEN
+         RAISE EXCEPTION 'Unexpected autonomous payment total' USING ERRCODE='55000';
+       END IF;
+       body:=base;
+     END;
+   END IF;
+   IF body IS NULL OR md5(body)<>ALL(spec.hashes) THEN RAISE EXCEPTION 'Payment native drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
    activity_expr:=CASE WHEN spec.signature='public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)' THEN 'CASE WHEN p_banca IS NOT NULL THEN ''can_manage_payments.5'' ELSE ''can_manage_payments.2'' END' ELSE quote_literal('can_manage_payments.'||spec.activity) END;
    prefix:=format(E'\n PERFORM public.authorization_payments_write_check(%s,%s);\n IF auth.uid() IS NOT NULL AND coalesce((public.authorization_payments_context()->(%s)::text->(%s)->>''granted'')::boolean,false) AND public.authorization_payments_source(%s,%L,%s) IS NOT TRUE THEN RAISE EXCEPTION ''Payment source unavailable'' USING ERRCODE=''42501'';END IF;\n',spec.company_expr,activity_expr,spec.company_expr,activity_expr,spec.company_expr,spec.source_kind,spec.source_expr);
    definition:=regexp_replace(pg_get_functiondef(target),'\m(begin)\M','\1'||prefix,'i');

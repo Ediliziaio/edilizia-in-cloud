@@ -47,11 +47,60 @@ DECLARE target regprocedure:='private.prima_nota_divisa_scrivi(uuid,jsonb,jsonb)
     OR public.has_role(auth.uid(), 'super_admin'::app_role)
     OR (p_company = public.get_my_company_id() AND (public.e_amministratore_di(p_company)
         OR public.has_permission(auth.uid(), 'can_view_prima_nota'))))$old$;
+ -- Upgrade da main: confronto reversibile con la sola modifica pubblicata
+ -- in 20291214175000. Il DDL viene sempre letto dalla funzione completa installata.
+ originale text;
+ ricostruita text;
+ prima0 constant text := $prima$IF v_ced IS NOT NULL THEN
+        UPDATE public.hr_cedolini SET data_pagamento = v_data, stato = 'pagato', updated_at = now() WHERE id = v_ced;
+      END IF;$prima$;
+ dopo0 constant text := $dopo$IF v_ced IS NOT NULL THEN
+        UPDATE public.scadenze s
+        SET paid_amount=coalesce(s.paid_amount,0)+v_imp,
+            status=CASE WHEN coalesce(s.paid_amount,0)+v_imp=s.amount THEN 'pagata' ELSE 'parziale' END,
+            paid_date=CASE WHEN coalesce(s.paid_amount,0)+v_imp=s.amount THEN v_data END,
+            payment_method=v_metodo, updated_at=now()
+        FROM public.hr_cedolini h
+        WHERE h.id=v_ced AND h.company_id=p_company AND h.stato='emesso' AND h.employee_id=v_id
+          AND s.id=h.scadenza_id AND s.company_id=p_company AND s.auto_source='stipendio_cedolino'
+          AND s.amount=h.netto AND s.status IN ('da_pagare','parziale')
+          AND v_imp>0 AND coalesce(s.paid_amount,0)+v_imp<=s.amount;
+        IF NOT FOUND THEN RAISE EXCEPTION 'Stipendio già saldato, importo eccedente o scadenza non disponibile'; END IF;
+      END IF;$dopo$;
+ prima1 constant text := $prima$gruppo_id, employee_id, cedolino_id)$prima$;
+ dopo1 constant text := $dopo$gruppo_id, employee_id, cedolino_id, scadenza_id)$dopo$;
+ prima2 constant text := $prima$v_gruppo, v_id, v_ced)$prima$;
+ dopo2 constant text := $dopo$v_gruppo, v_id, v_ced, (SELECT h.scadenza_id FROM public.hr_cedolini h WHERE h.id=v_ced AND h.company_id=p_company))$dopo$;
 BEGIN
  SELECT prosrc,proacl,proowner INTO body,acl,owner FROM pg_proc WHERE oid=target AND NOT prosecdef;
  -- Canonical history retains eight source comments omitted in the live copy.
  -- Both exact bodies execute the same SQL; unknown bodies still stop replay.
- IF md5(body) NOT IN('422a82f3a6cb1ab0133aa77f891ac59b','89f34f4543219057630f50146a237f61') OR body IS NULL OR strpos(body,old)=0 THEN
+ IF body IS NULL THEN RAISE EXCEPTION 'Missing ledger source: %',target USING ERRCODE='55000'; END IF;
+ originale:=body;
+ IF strpos(body,dopo0)>0 THEN
+  IF cardinality(string_to_array(originale,dopo0))<>2 THEN
+   RAISE EXCEPTION 'Unexpected ledger patch: %',target USING ERRCODE='55000'; END IF;
+  originale:=replace(originale,dopo0,prima0);
+  IF cardinality(string_to_array(originale,dopo1))<>2 THEN
+   RAISE EXCEPTION 'Unexpected ledger patch: %',target USING ERRCODE='55000'; END IF;
+  originale:=replace(originale,dopo1,prima1);
+  IF cardinality(string_to_array(originale,dopo2))<>2 THEN
+   RAISE EXCEPTION 'Unexpected ledger patch: %',target USING ERRCODE='55000'; END IF;
+  originale:=replace(originale,dopo2,prima2);
+  ricostruita:=originale;
+  IF cardinality(string_to_array(ricostruita,prima0))<>2 THEN
+   RAISE EXCEPTION 'Ambiguous ledger source: %',target USING ERRCODE='55000'; END IF;
+  ricostruita:=replace(ricostruita,prima0,dopo0);
+  IF cardinality(string_to_array(ricostruita,prima1))<>2 THEN
+   RAISE EXCEPTION 'Ambiguous ledger source: %',target USING ERRCODE='55000'; END IF;
+  ricostruita:=replace(ricostruita,prima1,dopo1);
+  IF cardinality(string_to_array(ricostruita,prima2))<>2 THEN
+   RAISE EXCEPTION 'Ambiguous ledger source: %',target USING ERRCODE='55000'; END IF;
+  ricostruita:=replace(ricostruita,prima2,dopo2);
+  IF ricostruita IS DISTINCT FROM body THEN
+   RAISE EXCEPTION 'Unexpected ledger source: %',target USING ERRCODE='55000'; END IF;
+ END IF;
+ IF md5(originale) NOT IN('422a82f3a6cb1ab0133aa77f891ac59b','89f34f4543219057630f50146a237f61') OR body IS NULL OR strpos(body,old)=0 THEN
   RAISE EXCEPTION 'Split business source drift: %',md5(body) USING ERRCODE='55000';END IF;
  definition:=replace(pg_get_functiondef(target),old,$new$OR NOT coalesce(
        CASE WHEN current_user='eic_ledger_split_executor' THEN
@@ -64,6 +113,9 @@ BEGIN
  IF (SELECT proacl FROM pg_proc WHERE oid=target) IS DISTINCT FROM acl
   OR (SELECT proowner FROM pg_proc WHERE oid=target)<>owner OR (SELECT prosecdef FROM pg_proc WHERE oid=target) THEN
   RAISE EXCEPTION 'Split business privileges changed' USING ERRCODE='55000';END IF;
+ IF ricostruita IS NOT NULL AND NOT EXISTS (
+   SELECT 1 FROM pg_proc WHERE oid=target AND strpos(prosrc,dopo0)>0 AND strpos(prosrc,dopo1)>0 AND strpos(prosrc,dopo2)>0) THEN
+   RAISE EXCEPTION 'Ledger patch not preserved: %',target USING ERRCODE='55000'; END IF;
 END $patch$;
 
 CREATE POLICY authorization_ledger_group_read ON public.prima_nota_gruppi AS RESTRICTIVE FOR SELECT TO authenticated

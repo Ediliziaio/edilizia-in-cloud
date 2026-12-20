@@ -1,3 +1,4 @@
+import manual from "../fixtures/authorization-ledger-manual-native.json";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
@@ -58,3 +59,68 @@ it("runs the actual commented history body through the scoped native command", a
     expect((await db.query<{ n: number }>("SELECT count(*)::int n FROM public.prima_nota_entries WHERE gruppo_id=$1", [receipt.rows[0].r.gruppo_id])).rows[0].n).toBe(1);
   } finally { await db.exec("ROLLBACK;RESET ROLE"); }
 });
+
+// Reproduce both installation orders on the same isolated catalog, including
+// the real main patches. A modified source must fail before any change sticks.
+function sourcePatch(file: string, marker: string) {
+  const sql = readFileSync("supabase/migrations/" + file + ".sql", "utf8");
+  const pos = sql.indexOf(marker);
+  const start = sql.lastIndexOf("DO $patch$", pos);
+  const end = sql.indexOf("END $patch$;", pos);
+  if (pos < 0 || start < 0 || end < 0) throw new Error("Missing patch in " + file);
+  return sql.slice(start, end + "END $patch$;".length);
+}
+
+const mixedSql = readFileSync("supabase/migrations/20291215134500_togli_pagamento_rate_miste.sql", "utf8");
+const salariesSql = readFileSync("supabase/migrations/20291214175000_stipendi_prima_nota_scadenza.sql", "utf8");
+const upgradeCases = [
+  {
+    signature: "public.prima_nota_elimina_registrazione",
+    original: manual.functions.find(f => f.signature.startsWith("prima_nota_elimina_registrazione("))!.definition,
+    main: mixedSql.slice(mixedSql.indexOf("do $patch$"), mixedSql.indexOf("end $patch$;") + "end $patch$;".length),
+    changes: ["20290912141000_action_permissions_ledger_manual_commands",
+      "20290912171000_action_permissions_ledger_reversal_commands",
+      "20290912175500_action_permissions_ledger_delete_lock"],
+    expected: "private.pagamento_costo_annulla_dedicato",
+    edited: "private.pagamento_costo_annulla_modificato",
+  },
+  {
+    signature: "private.prima_nota_divisa_scrivi",
+    original: canonicalLedgerSplitDefinition(),
+    main: salariesSql.slice(salariesSql.indexOf("DO $patch$"), salariesSql.indexOf("END $patch$;") + "END $patch$;".length),
+    changes: ["20290912170000_action_permissions_ledger_split_commands"],
+    expected: "s.amount=h.netto",
+    edited: "s.amount=h.netto + 1",
+  },
+];
+
+for (const scenario of upgradeCases) {
+  const patches = scenario.changes.map(file =>
+    sourcePatch(file, "DECLARE target regprocedure:='" + scenario.signature + "(")).join("\n");
+  const read = async () => (await db.query<{ prosrc: string }>(
+    "SELECT prosrc FROM pg_proc WHERE proname=$1 AND pronamespace=$2::regnamespace",
+    scenario.signature.split(".").reverse())).rows[0].prosrc;
+  it("preserva la stessa funzione nei due ordini di aggiornamento di " + scenario.signature, async () => {
+    await db.exec("BEGIN");
+    try {
+      await db.exec(scenario.original);
+      await db.exec(patches);
+      await db.exec(scenario.main);
+      const clean = await read();
+      expect(clean).toContain(scenario.expected);
+      await db.exec(scenario.original);
+      await db.exec(scenario.main);
+      await db.exec(patches);
+      expect(await read()).toBe(clean);
+    } finally { await db.exec("ROLLBACK"); }
+  });
+  it("rifiuta una variazione inattesa in " + scenario.signature, async () => {
+    await db.exec("BEGIN");
+    try {
+      await db.exec(scenario.original);
+      await db.exec(scenario.main.replaceAll(scenario.expected, scenario.edited));
+      expect(await read()).toContain(scenario.edited);
+      await expect(db.exec(patches)).rejects.toMatchObject({ code: "55000" });
+    } finally { await db.exec("ROLLBACK"); }
+  });
+}

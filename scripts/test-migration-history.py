@@ -294,6 +294,13 @@ try:
             sql((ROOT/'scripts/operations-os360/native-platform-ownership.sql').read_text())
         stage = 'application_replay'
         migrations=sorted((ROOT/'supabase/migrations').glob('*.sql'))
+        # Optional second replay. Keep the clean chronological run as the default.
+        upgrade_base=os.getenv('EIC_LOCAL_UPGRADE_FROM')
+        if upgrade_base:
+            from migration_history_order import upgrade_order
+            migrations, base_count=upgrade_order(ROOT,migrations,upgrade_base)
+            print(json.dumps({'upgrade_from':upgrade_base,'base_migrations':base_count,
+                              'added_migrations':len(migrations)-base_count}),flush=True)
         versions=[p.name.split('_')[0] for p in migrations]
         if len(set(versions)) != len(versions): raise RuntimeError('Duplicate migration versions')
         # One psql session avoids thousands of Docker execs. Each file is atomic.
