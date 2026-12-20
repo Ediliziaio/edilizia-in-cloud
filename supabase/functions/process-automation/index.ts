@@ -974,6 +974,12 @@ async function processQueue(supabase: any) {
       }
       item._commercial_render_fence=await commercialRenderFence(supabase,item.company_id,item.id);
       item.context_json = {...item.context_json, _commercial_scope:commercialGuard.scope, payload:await commercialFlowPayload(supabase,item.company_id,item.flow_id,commercialGuard.scope,item.context_json?.payload??{})};
+      // La transizione atomica copia la catena sorgente. Includi il nuovo flusso
+      // anche quando il primo nodo avvia immediatamente un altro flusso.
+      const ingresso = item.context_json.source_queue_id && !catenaDi(item.context_json.payload).includes(item.flow_id);
+      if (ingresso) {
+        item.context_json.payload = { ...item.context_json.payload, _catena: allungaCatena(item.context_json.payload, item.flow_id) };
+      }
       const replyCheck = await fermaSeHaRisposto(item);
       if (replyCheck === "retry") {
         const { error } = await supabase.from("automation_queue")
@@ -993,7 +999,7 @@ async function processQueue(supabase: any) {
       // successivo: prima tutti e due eseguivano gli stessi passi (email doppie,
       // tag doppi, opportunità doppie — visto 13–15/09 e 19/09 in collaudo).
       const passo = await prendiInCarico(supabase, "automation_queue", item.id, "status", "pending",
-        { status: "processing", updated_at: now });
+        { status: "processing", updated_at: now, ...(ingresso ? { context_json: item.context_json } : {}) });
       if (passo.errore) console.error(`Queue item ${item.id}: presa in carico fallita:`, passo.errore);
       if (!passo.presa) continue; // l'ha già preso un altro giro (o l'UPDATE è fallito)
 
@@ -2159,91 +2165,22 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       if (catenaBloccata({ _catena: catenaFinQui }, targetFlowId)) {
         return { success: true, output: { skipped: "l'automazione di destinazione ha già fatto parte di questo giro: non si riparte in tondo" } };
       }
-      if((await commercialDatabaseMode(supabase)).restricted){
-        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"start",targetFlowId,startNodeId:ncfg.nodo_partenza||null});
-        return {success:true,output:{automazione:targetFlowId,...result}};
-      }
-      const { data: target } = await supabase
-        .from("automation_flows").select("id, version, status")
-        .eq("id", targetFlowId).eq("company_id", companyId).maybeSingle();
-      if (!target || target.status !== "published") return { success: false, error: "Automazione di destinazione non trovata o non pubblicata" };
-      // Anti-loop/doppione: se l'entità è già dentro (attiva o in attesa) non si ri-iscrive.
-      const { data: giaDentro } = await supabase
-        .from("automation_enrollments").select("id")
-        .eq("flow_id", targetFlowId).eq("entity_id", entityId)
-        .in("status", ["active", "waiting"]).limit(1).maybeSingle();
-      if (giaDentro) return { success: true, output: { skipped: "entità già iscritta nell'automazione di destinazione" } };
-      const { data: currEnr } = await supabase
-        .from("automation_enrollments").select("entity_type").eq("id", queueItem?.enrollment_id).maybeSingle();
-      const entityType = currEnr?.entity_type ?? "contact";
-      const { data: enr, error: enrErr } = await supabase
-        .from("automation_enrollments")
-        .insert({ flow_id: targetFlowId, company_id: companyId, entity_id: entityId, entity_type: entityType, flow_version: target.version, status: "active" })
-        .select("id").single();
-      if (enrErr) return { success: false, error: `Iscrizione fallita: ${enrErr.message}` };
-      // Primo step: dopo il trigger se c'è; altrimenti (flusso RICEVENTE senza
-      // trigger) il primo nodo operativo senza archi entranti.
-      const [tN, allN, cN] = await Promise.all([
-        supabase.from("automation_nodes").select("id").eq("flow_id", targetFlowId).eq("node_type", "trigger"),
-        supabase.from("automation_nodes").select("id, node_type").eq("flow_id", targetFlowId),
-        supabase.from("automation_connections").select("from_node_id, to_node_id, label").eq("flow_id", targetFlowId),
-      ]);
-      const triggerIds = new Set((tN.data ?? []).map((n: { id: string }) => n.id));
-      const conns = (cN.data ?? []) as Array<{ from_node_id: string; to_node_id: string; label?: string }>;
-      let partenze = conns.filter((c) => triggerIds.has(c.from_node_id)).map((c) => ({ nodo: c.to_node_id, branch: c.label }));
-      // Da un passo scelto (22/09/2026): chi arriva dal «Flusso Appuntamenti»
-      // entra nella sequenza R dopo gli inviti a prenotare, che ha già
-      // ricevuto. Un passo che non esiste più nel flusso: si parte dall'inizio.
-      const nodoScelto = typeof ncfg.nodo_partenza === "string" && UUID_RE.test(ncfg.nodo_partenza)
-        ? ((allN.data ?? []) as Array<{ id: string; node_type: string }>).find((n) => n.id === ncfg.nodo_partenza && n.node_type !== "trigger")
-        : undefined;
-      if (nodoScelto) partenze = [{ nodo: nodoScelto.id, branch: undefined }];
-      else if (ncfg.nodo_partenza) console.warn(`[process-automation] passo di partenza ${ncfg.nodo_partenza} non trovato in ${targetFlowId}: si parte dall'inizio`);
-      if (partenze.length === 0) {
-        const conIngresso = new Set(conns.map((c) => c.to_node_id));
-        partenze = (allN.data ?? [])
-          .filter((n: { id: string; node_type: string }) => n.node_type !== "trigger" && n.node_type !== "end" && n.node_type !== "note" && !conIngresso.has(n.id))
-          .map((n: { id: string }) => ({ nodo: n.id, branch: undefined }));
-      }
-      if (partenze.length === 0) {
-        await supabase.from("automation_enrollments").update({ status: "failed" }).eq("id", enr.id);
-        return { success: false, error: "L'automazione di destinazione non ha step eseguibili" };
-      }
-      for (const p of partenze) {
-        await supabase.from("automation_queue").insert({
-          enrollment_id: enr.id, flow_id: targetFlowId, company_id: companyId,
-          current_node_id: p.nodo, entity_id: entityId, entity_type: entityType,
-          status: "pending", execute_at: new Date().toISOString(),
-          context_json: { payload: { ...pPayload, _catena: catenaFinQui }, branch: p.branch },
-        });
-      }
-      return { success: true, output: { automazione: targetFlowId, step_avviati: partenze.length } };
+      // Anche senza policy commerciali il database della coda vede solo il flusso sorgente.
+      // La RPC verifica il destinatario e accoda una sola iscrizione sotto lock.
+      const result = await commercialWorkflowTransition(supabase, {
+        companyId, queueId: queueItem.id, action: "start", targetFlowId,
+        startNodeId: ncfg.nodo_partenza || null,
+      });
+      return { success: true, output: { automazione: targetFlowId, ...result } };
     }
 
     case "rimuovi_da_automazione": {
       const target = String(ncfg.flow_id ?? "");
       if (!target) return { success: false, error: "Nessuna automazione configurata" };
-      if((await commercialDatabaseMode(supabase)).restricted){
-        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"stop",targetFlowId:target==="__tutte__"?null:target});
-        return {success:true,output:result};
-      }
-      let sel = supabase
-        .from("automation_enrollments")
-        .update({ status: "removed" })
-        .eq("entity_id", entityId).eq("company_id", companyId)
-        .in("status", ["active", "waiting"]);
-      // "Tutte" non tocca il flusso corrente: si toglierebbe il terreno da
-      // sotto i piedi a metà esecuzione.
-      sel = target === "__tutte__" ? sel.neq("flow_id", queueItem?.flow_id ?? "") : sel.eq("flow_id", target);
-      const { data: rimossi, error: remErr } = await sel.select("id");
-      if (remErr) return { success: false, error: remErr.message };
-      const ids = (rimossi ?? []).map((r: { id: string }) => r.id);
-      if (ids.length > 0) {
-        await supabase.from("automation_queue").update({ status: "canceled" }).in("enrollment_id", ids).in("status", ["pending", "waiting"]);
-        // Le esecuzioni delle iscrizioni tolte si chiudono con loro.
-        for (const id of ids) await completeExecutionRun(supabase, id, "completed");
-      }
-      return { success: true, output: { iscrizioni_rimosse: ids.length } };
+      const result = await commercialWorkflowTransition(supabase, {
+        companyId, queueId: queueItem.id, action: "stop", targetFlowId: target === "__tutte__" ? null : target,
+      });
+      return { success: true, output: result };
     }
 
     case "add_tag": {
@@ -3364,31 +3301,10 @@ Istruzione: ${aiPrompt}`;
     case "remove_from_automation": {
       const targetFlowId = ncfg.target_flow_id;
       if (!targetFlowId) return { success: false, error: "No target_flow_id configured" };
-      if((await commercialDatabaseMode(supabase)).restricted){
-        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"stop",targetFlowId});
-        return {success:true,output:{action:"remove_from_automation",target_flow_id:targetFlowId,removed_count:result.iscrizioni_rimosse}};
-      }
-      // Remove active enrollments for this entity in the target flow
-      const { data: removed, error: removeErr } = await supabase
-        .from("automation_enrollments")
-        .update({ status: "removed", updated_at: new Date().toISOString() })
-        .eq("flow_id", targetFlowId)
-        .eq("entity_id", entityId)
-        .eq("status", "active")
-        .select("id");
-      if (removeErr) return { success: false, error: removeErr.message };
-      // Also cancel any pending queue items for these enrollments
-      if (removed && removed.length > 0) {
-        for (const enrollment of removed) {
-          await supabase
-            .from("automation_queue")
-            .update({ status: "cancelled", updated_at: new Date().toISOString() })
-            .eq("enrollment_id", enrollment.id)
-            .eq("status", "pending");
-          await completeExecutionRun(supabase, enrollment.id, "completed");
-        }
-      }
-      return { success: true, output: { action: "remove_from_automation", target_flow_id: targetFlowId, removed_count: removed?.length || 0 } };
+      const result = await commercialWorkflowTransition(supabase, {
+        companyId, queueId: queueItem.id, action: "stop", targetFlowId,
+      });
+      return { success: true, output: { action: "remove_from_automation", target_flow_id: targetFlowId, removed_count: result.iscrizioni_rimosse } };
     }
 
     case "wait_for_event": {
