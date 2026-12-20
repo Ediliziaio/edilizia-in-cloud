@@ -1,5 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { RefObject } from "react";
+
+// Aggiorna solo i pulsanti. Cambiare una proprietà ereditata su <html>
+// durante lo scroll invalida lo stile dell'intera pagina in WebKit.
+const ascoltatori = new Set<() => void>();
+let distanza = 0;
+
+function impostaDistanza(px: number) {
+  if (px === distanza) return;
+  distanza = px;
+  ascoltatori.forEach(aggiorna => aggiorna());
+}
+
+function ascolta(aggiorna: () => void) {
+  ascoltatori.add(aggiorna);
+  return () => { ascoltatori.delete(aggiorna); };
+}
+
+export function useFondoChat() {
+  const px = useSyncExternalStore(ascolta, () => distanza, () => 0);
+  // Le pagine offerta gestiscono direttamente la variabile CSS.
+  return px ? `calc(1rem + ${px}px)` : "calc(1rem + var(--eic-chat-lift, 0px))";
+}
 
 /**
  * Alza i pulsanti fissi in basso a destra (WhatsApp, chat pubblica) sopra una barra
@@ -11,7 +33,6 @@ import type { RefObject } from "react";
 export function useAlzaChat(ref: RefObject<HTMLElement>, visibile = true) {
   useEffect(() => {
     const el = ref.current;
-    const root = document.documentElement;
     if (!el) return;
     const aggiorna = () => {
       // Altezza di layout + distanza dal fondo: non dipendono dalla transizione con cui
@@ -19,7 +40,7 @@ export function useAlzaChat(ref: RefObject<HTMLElement>, visibile = true) {
       const stile = getComputedStyle(el);
       const mostrata = visibile && stile.display !== "none";
       const alto = mostrata ? Math.ceil(el.offsetHeight + (parseFloat(stile.bottom) || 0)) + 8 : 0;
-      root.style.setProperty("--eic-chat-lift", `${Math.max(0, alto)}px`);
+      impostaDistanza(Math.max(0, alto));
     };
     aggiorna();
     const ro = new ResizeObserver(aggiorna);
@@ -28,7 +49,7 @@ export function useAlzaChat(ref: RefObject<HTMLElement>, visibile = true) {
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", aggiorna);
-      root.style.setProperty("--eic-chat-lift", "0px");
+      impostaDistanza(0);
     };
   }, [ref, visibile]);
 }

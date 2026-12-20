@@ -439,7 +439,7 @@ export default function SilvioCervello({ groups }: { groups: RegiaArea[] }) {
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="xMidYMid meet"
-          className="absolute inset-0 size-full"
+          className="silvio-rete absolute inset-0 size-full"
           role="img"
           aria-label="Un cervello fatto di collegamenti: ogni area è un reparto AI, Silvio al centro coordina tutto"
           onPointerMove={(e) => {
