@@ -1,3 +1,5 @@
+import { officeStatus } from "@/lib/orders/officeWorkspace";
+import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -8,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 export default function TaskInbox() {
+  const tr = useTaskLanguage();
   const { user, effectiveCompany, role } = useAuth();
   const access = usePermissions();
   const company = effectiveCompany?.id;
@@ -65,7 +68,7 @@ export default function TaskInbox() {
   const total = rows[0]?.total ?? 0;
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4">
-      <h2 className="text-xl font-semibold">Posta attività</h2>
+      <h2 className="text-xl font-semibold">{tr("Posta attività")}</h2>
       <nav className="flex flex-wrap gap-1">
         {Object.entries(inboxModes).map(([m, label]) => (
           <button
@@ -78,21 +81,21 @@ export default function TaskInbox() {
               setPage(0);
             }}
           >
-            {label}
+            {tr(label)}
           </button>
         ))}
       </nav>
       {list.isError ? (
         <Button variant="outline" onClick={() => list.refetch()}>
-          Posta non disponibile · Riprova
+          {tr("Posta non disponibile · Riprova")}
         </Button>
       ) : list.isPending ? (
-        <p>Caricamento…</p>
+        <p>{tr("Caricamento…")}</p>
       ) : (
         <div className="divide-y">
           {!rows.length && (
             <p className="py-6 text-muted-foreground">
-              Nessuna attività in questa vista.
+              {tr("Nessuna attività in questa vista.")}
             </p>
           )}
           {rows.map((t) => (
@@ -106,13 +109,13 @@ export default function TaskInbox() {
                 {t.title}
               </span>
               <span className="text-sm">
-                {t.status.replaceAll("_", " ")} ·{" "}
+                {tr(officeStatus(t.status))} ·{" "}
                 {t.due_date?.slice(0, 10).split("-").reverse().join("/") ??
-                  "Senza data"}
+                  tr("Senza data")}
               </span>
               {!!t.unread && (
                 <span className="rounded-full bg-primary px-2 py-1 text-xs text-primary-foreground">
-                  {t.unread} da leggere
+                  {t.unread} {tr("da leggere")}
                 </span>
               )}
             </button>
@@ -122,21 +125,22 @@ export default function TaskInbox() {
       <div className="flex items-center justify-between">
         {page > 0 && (
           <Button variant="outline" onClick={() => setPage(page - 1)}>
-            Precedente
+            {tr("Precedente")}
           </Button>
         )}
         {total > 0 && (
           <span>
-            {page * 50 + 1}–{page * 50 + rows.length} di {total}
+            {page * 50 + 1}–{page * 50 + rows.length} {tr("di")}
+            {total}
           </span>
         )}
         {(page + 1) * 50 < total && (
-          <Button onClick={() => setPage(page + 1)}>Successiva</Button>
+          <Button onClick={() => setPage(page + 1)}>{tr("Successiva")}</Button>
         )}
       </div>
       {id && detail.isError && (
         <Button variant="outline" onClick={() => open()}>
-          Attività non disponibile · Chiudi
+          {tr("Attività non disponibile · Chiudi")}
         </Button>
       )}
       {id && detail.isSuccess && detail.data?.id === id && (

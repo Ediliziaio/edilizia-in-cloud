@@ -1,3 +1,4 @@
+import {TaskBranch} from "@/components/attivita/TaskBranch";
 import { useTaskSignals } from "@/hooks/useTaskSignals";
 import { TaskSignals } from "@/components/attivita/TaskSignals";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
@@ -781,10 +782,24 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const hasSelection = selectedIds.size > 0;
 
   // ── Render task card ──
-  const [columns,setColumns]=useState({order:true,status:true,priority:true,activity:true,width:160});
+  const preferenceKey="attivita:colonne:"+companyId+":"+user?.id;
+  const [columns,setColumns]=useState(()=>{
+    const defaults={order:true,status:true,priority:true,activity:true,width:160};
+    try{
+      const data=JSON.parse(localStorage.getItem(preferenceKey)??"null");
+      if(data&&["order","status","priority","activity"].every(k=>typeof data[k]==="boolean")&&Number.isFinite(data.width))
+        return {...defaults,order:!!data.order,status:!!data.status,priority:!!data.priority,activity:!!data.activity,width:Math.max(90,Math.min(250,Number(data.width)))};
+    }catch{ /* Preferenze locali facoltative */ }
+    return defaults;
+  });
+  const saveColumns=(c:typeof columns)=>{
+    setColumns(c);
+    try{localStorage.setItem(preferenceKey,JSON.stringify(c))}catch{ /* navigazione privata */ }
+  };
   const signals=useTaskSignals(companyId,user?.id,JSON.stringify([role,seesTeamTasks,solaLettura]),visibleTasks.map(t=>t.id),
     columns.activity&&!platform&&!loadingAccess&&!isError&&!isLoading&&(vista==="elenco"||vista==="agenda"));
-  const renderTask = (t: any) => {
+  const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)}>{renderRow(t)}</TaskBranch>;
+  const renderRow = (t: any) => {
     const indicators=<TaskSignals row={signals.get(t.id)} open={()=>{openEdit(t);setCollaboration(true)}}/>;
     const cfg = PRIORITY_CONFIG[t.priority ?? "normale"] ?? PRIORITY_CONFIG.normale;
     const definition = getTaskStatusDefinition(t.status, taskStatuses);
@@ -1136,8 +1151,8 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
                   </DropdownMenuRadioGroup>
                   <DropdownMenuSeparator />
                   {compact&&<>
-                    {([["order","Commessa"],["status","Stato"],["priority","Priorità"],["activity","Collaborazione"]] as const).map(([field,label])=><DropdownMenuCheckboxItem key={field} checked={columns[field]} onSelect={e=>e.preventDefault()} onCheckedChange={v=>setColumns(c=>({...c,[field]:v===true}))}>{label}</DropdownMenuCheckboxItem>)}
-                    {columns.order&&<label className="block p-2 text-xs">Larghezza commessa<input type="range" min={90} max={250} step={10} value={columns.width} onChange={e=>setColumns({...columns,width:Number(e.target.value)})}/></label>}
+                    {([["order","Commessa"],["status","Stato"],["priority","Priorità"],["activity","Collaborazione"]] as const).map(([field,label])=><DropdownMenuCheckboxItem key={field} checked={columns[field]} onSelect={e=>e.preventDefault()} onCheckedChange={v=>saveColumns({...columns,[field]:v===true})}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</DropdownMenuCheckboxItem>)}
+                    {columns.order&&<label className="block p-2 text-xs">{tr("Larghezza commessa")}<input type="range" min={90} max={250} step={10} value={columns.width} onChange={e=>saveColumns({...columns,width:Number(e.target.value)})}/></label>}
                   </>}
                   <DropdownMenuCheckboxItem checked={compact} onCheckedChange={v => setCompact(v === true)}>{tr("Vista compatta")}</DropdownMenuCheckboxItem>
                   <DropdownMenuItem onClick={() => setSelectionMode(v => { if (v) setSelectedIds(new Set()); return !v; })}>
@@ -1285,8 +1300,8 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             <div className="min-w-0 flex-1 break-words"><span className="block text-xs font-medium text-primary">{editingTask.order?.order_code}</span><b className="text-base">{editingTask.title}</b></div>
             <span className="rounded-lg bg-muted px-2 py-1">{tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}</span>
             <span>{editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")} · {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</span>
-            <button type="button" className="hidden text-primary lg:block" onClick={()=>setExpanded(!dialogExpanded)}>{dialogExpanded?"Riduci":"Espandi"}</button>
-            <div className="flex w-full gap-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg aria-pressed:bg-muted aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{label}</button>)}</div>
+            <button type="button" className="hidden text-primary lg:block" onClick={()=>setExpanded(!dialogExpanded)}>{dialogExpanded?tr("Riduci"):tr("Espandi")}</button>
+            <div className="flex w-full gap-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg aria-pressed:bg-muted aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</button>)}</div>
           </div>}
           <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
           <form className="min-w-0" id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>
@@ -1859,7 +1874,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
           <AttivitaHeader />
           <TabsList className="flex h-auto max-w-full flex-wrap gap-1">
             <TabsTrigger value="attivita" className="gap-1.5 text-xs"><ClipboardCheck className="h-4 w-4" />{t("Le mie attività")}</TabsTrigger>
-            <TabsTrigger value="posta" className="gap-1.5 text-xs">Posta attività</TabsTrigger>
+            <TabsTrigger value="posta" className="gap-1.5 text-xs">{t("Posta attività")}</TabsTrigger>
             {seesRegia && <TabsTrigger value="regia" className="gap-1.5 text-xs"><Users className="h-4 w-4" />{t("Regia")}</TabsTrigger>}
             {vedeEccezioni && <TabsTrigger value="eccezioni" className="gap-1.5 text-xs"><AlertCircle className="h-4 w-4" />{t("Eccezioni")}</TabsTrigger>}
             {(isAdmin || delegato) && <TabsTrigger value="registro" className="gap-1.5 text-xs"><Clock className="h-4 w-4" />{t("Registro")}</TabsTrigger>}

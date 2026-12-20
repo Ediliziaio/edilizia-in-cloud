@@ -167,7 +167,7 @@ export function TaskChecklist({ onDelegate, taskId, companyId, taskTitle }: Task
               <span dir="auto" className={`flex-1 truncate text-sm ${item.is_completed ? "text-muted-foreground line-through" : ""}`} title={item.title}>
                 {item.title}
               </span>
-              {onDelegate&&!item.is_completed&&<button type="button" className="min-h-10 text-xs text-primary" onClick={()=>onDelegate(item)}>Delega</button>}
+              {onDelegate&&!item.is_completed&&<button type="button" className="min-h-10 text-xs text-primary" onClick={()=>onDelegate(item)}>{t("Delega")}</button>}
 
               {/* Responsabile della voce */}
               <Select

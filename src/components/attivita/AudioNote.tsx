@@ -1,8 +1,12 @@
+import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
+import { TaskTranscript } from "./TaskTranscript";
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 function Media({ blob }: { blob: Blob }) {
+  const tr = useTaskLanguage();
   const image = useRef<HTMLImageElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   useEffect(() => {
@@ -18,14 +22,25 @@ function Media({ blob }: { blob: Blob }) {
   return blob.type.startsWith("image/") ? (
     <img
       ref={image}
-      alt="Anteprima allegato"
+      alt={tr("Anteprima allegato")}
       className="max-h-64 max-w-full object-contain"
     />
   ) : (
     <audio ref={audio} controls className="max-w-full" />
   );
 }
-export function FilePreview({ path, mime }: { path: string; mime: string }) {
+export function FilePreview({
+  path,
+  mime,
+  delegate,
+  canTranscribe,
+}: {
+  path: string;
+  mime: string;
+  delegate?: (text: string) => void;
+  canTranscribe?: boolean;
+}) {
+  const tr = useTaskLanguage();
   const [blob, set] = useState<Blob>();
   const [busy, wait] = useState(false);
   if (
@@ -47,7 +62,7 @@ export function FilePreview({ path, mime }: { path: string; mime: string }) {
       if (error || !data) throw Error();
       set(new Blob([data], { type: mime }));
     } catch {
-      toast.error("Anteprima non disponibile");
+      toast.error(tr("Anteprima non disponibile"));
     } finally {
       wait(false);
     }
@@ -60,19 +75,27 @@ export function FilePreview({ path, mime }: { path: string; mime: string }) {
         disabled={busy}
         onClick={show}
       >
-        {blob ? "Chiudi" : "Anteprima"}
+        {blob ? tr("Chiudi") : tr("Anteprima")}
       </button>
       {blob && <Media blob={blob} />}
+      {blob && canTranscribe && mime.startsWith("audio/") && (
+        <TaskTranscript clip={blob} delegate={delegate} />
+      )}
     </div>
   );
 }
 export function AudioNote({
+  delegate,
   upload,
   busy,
 }: {
+  delegate?: (text: string) => void;
   upload: (files: File[]) => Promise<boolean | undefined>;
   busy: boolean;
 }) {
+  const tr = useTaskLanguage();
+  const { isImpersonating, profile, effectiveCompany } = useAuth();
+  const [auto, setAuto] = useState(false);
   const recording = useRef<MediaRecorder | undefined>(undefined),
     alive = useRef(true);
   const [clip, set] = useState<File>(),
@@ -113,7 +136,7 @@ export function AudioNote({
       };
       r.onerror = () => {
         stop(true);
-        toast.error("Registrazione interrotta");
+        toast.error(tr("Registrazione interrotta"));
       };
       r.onstop = () => {
         if (!alive.current) return;
@@ -123,7 +146,7 @@ export function AudioNote({
           !parts.length ||
           !["audio/webm", "audio/ogg", "audio/mp4"].includes(type)
         ) {
-          toast.error("Audio non disponibile");
+          toast.error(tr("Audio non disponibile"));
           return;
         }
         set(
@@ -138,7 +161,7 @@ export function AudioNote({
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       stop(true);
-      if (alive.current) toast.error("Microfono non disponibile");
+      if (alive.current) toast.error(tr("Microfono non disponibile"));
     }
   }
   if (
@@ -154,16 +177,17 @@ export function AudioNote({
       {clip ? (
         <>
           <Media blob={clip} />
+          <TaskTranscript clip={clip} auto={auto} delegate={delegate} />
           <button
             type="button"
             onClick={async () => {
               if (await upload([clip])) set(undefined);
             }}
           >
-            Allega nota
+            {tr("Allega nota")}
           </button>
           <button type="button" onClick={() => set(undefined)}>
-            Scarta
+            {tr("Scarta")}
           </button>
         </>
       ) : state === "recording" ? (
@@ -173,16 +197,30 @@ export function AudioNote({
             className="text-red-700"
             onClick={() => stop(false)}
           >
-            Ferma registrazione
+            {tr("Ferma registrazione")}
           </button>
           <button type="button" onClick={() => stop(true)}>
-            Scarta
+            {tr("Scarta")}
           </button>
         </>
       ) : (
-        <button type="button" onClick={start}>
-          Registra nota vocale · max 2 min
-        </button>
+        <>
+          {!isImpersonating &&
+            profile?.company_id &&
+            profile.company_id === effectiveCompany?.id && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={auto}
+                  onChange={(e) => setAuto(e.target.checked)}
+                />
+                {tr("Trascrizione automatica · usa crediti")}
+              </label>
+            )}
+          <button type="button" onClick={start}>
+            {tr("Registra nota vocale · max 2 min")}
+          </button>
+        </>
       )}
     </fieldset>
   );

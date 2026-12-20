@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from "@/lib/attivita/draft";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -40,7 +41,8 @@ export function TaskComments({
   readOnly,
 }: TaskCommentsProps) {
   const t = useT();
-  const { user } = useAuth();
+  const tr = t;
+  const { user, role, isImpersonating } = useAuth();
   const queryClient = useQueryClient();
   const [reply, setReply] = useState<string | null>(null);
   const [others, setOthers] = useState<string[]>([]);
@@ -65,12 +67,55 @@ export function TaskComments({
       setTitle(null);
       link(false);
       invalidateOfficeWorkspace(queryClient);
-      toast.success("Attività personale creata");
+      toast.success(tr("Attività personale creata"));
     },
-    onError: () => toast.error("Creazione non riuscita"),
+    onError: () => toast.error(tr("Creazione non riuscita")),
   });
   const [notify, setNotify] = useState(false);
-  const [content, setContent] = useState("");
+  const draftKey = JSON.stringify([
+    "task-draft",
+    companyId,
+    taskId,
+    user?.id,
+    role,
+    isImpersonating,
+  ]);
+  const [draft, setDraft] = useState(() => ({
+    key: draftKey,
+    text: readOnly ? "" : readDraft(draftKey),
+  }));
+  if (draft.key !== draftKey)
+    setDraft({ key: draftKey, text: readOnly ? "" : readDraft(draftKey) });
+  const content = draft.key === draftKey ? draft.text : "";
+  function setContent(text: string) {
+    setDraft({ key: draftKey, text });
+    writeDraft(draftKey, text);
+  }
+  const [team, setTeam] = useState(false);
+  const office = useQuery({
+    queryKey: ["task-mention-office", companyId, taskId, user?.id, role],
+    enabled: !!companyId && !readOnly && !!user?.id,
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("ufficio_id")
+        .eq("company_id", companyId!)
+        .eq("id", taskId)
+        .maybeSingle();
+      if (error || !data?.ufficio_id) return null;
+      const result = await supabase
+        .from("company_uffici")
+        .select("id,nome")
+        .eq("id", data.ufficio_id)
+        .eq("company_id", companyId!)
+        .eq("attivo", true)
+        .maybeSingle();
+      if (result.error) throw result.error;
+      return result.data;
+    },
+  });
 
   const queryKey = ["task-comments", taskId, companyId, user?.id];
 
@@ -136,6 +181,7 @@ export function TaskComments({
         content: text,
         reply_to: reply,
         notify_ids: others,
+        ...(team && office.data ? { notify_office_id: office.data.id } : {}),
       } as any);
       if (error) throw error;
       await logTaskActivity({
@@ -155,6 +201,7 @@ export function TaskComments({
       });
       void queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       setContent("");
+      setTeam(false);
       setNotify(false);
       setReply(null);
       setOthers([]);
@@ -258,7 +305,7 @@ export function TaskComments({
                   {c.reply_to && (
                     <blockquote className="truncate border-l-2 pl-2 text-xs text-muted-foreground">
                       {comments.find((x) => x.id === c.reply_to)?.content ??
-                        "Commento rimosso"}
+                        tr("Commento rimosso")}
                     </blockquote>
                   )}
                   <p
@@ -270,7 +317,7 @@ export function TaskComments({
                   {!readOnly && (
                     <div className="flex flex-wrap gap-3 text-xs text-blue-700">
                       <button type="button" onClick={() => setReply(c.id)}>
-                        Rispondi
+                        {tr("Rispondi")}
                       </button>
                       {tools?.(c)}
                       {companyId && (
@@ -279,7 +326,7 @@ export function TaskComments({
                           disabled={follow.isPending}
                           onClick={() => setTitle(c.content.slice(0, 200))}
                         >
-                          Crea attività per me
+                          {tr("Crea attività per me")}
                         </button>
                       )}
                     </div>
@@ -313,11 +360,11 @@ export function TaskComments({
                 checked={linked}
                 onChange={(e) => link(e.target.checked)}
               />
-              Collega alla stessa commessa e condividi con l’ufficio
+              {tr("Collega alla stessa commessa e condividi con l’ufficio")}
             </label>
           )}
           <input
-            aria-label="Titolo attività personale"
+            aria-label={tr("Titolo attività personale")}
             className="min-w-0 flex-1 border p-2"
             maxLength={200}
             value={title}
@@ -328,24 +375,25 @@ export function TaskComments({
             disabled={!title.trim() || follow.isPending}
             onClick={() => follow.mutate()}
           >
-            Crea per me
+            {tr("Crea per me")}
           </button>
           <button
             type="button"
             disabled={follow.isPending}
             onClick={() => setTitle(null)}
           >
-            Annulla
+            {tr("Annulla")}
           </button>
         </div>
       )}
       {!readOnly && reply && (
         <div className="flex gap-2 text-xs">
           <span className="truncate">
-            In risposta a · {comments.find((x) => x.id === reply)?.content}
+            {tr("In risposta a ·")}{" "}
+            {comments.find((x) => x.id === reply)?.content}
           </span>
           <button type="button" onClick={() => setReply(null)}>
-            Annulla
+            {tr("Annulla")}
           </button>
         </div>
       )}
@@ -371,7 +419,8 @@ export function TaskComments({
                   )
                 }
               />
-              Notifica @{p.name}
+              {tr("Notifica @")}
+              {p.name}
             </label>
           ))}
       {!readOnly &&
@@ -397,7 +446,8 @@ export function TaskComments({
                   )
                 }
               />
-              Notifica @{c.profile.first_name} {c.profile.last_name}
+              {tr("Notifica @")}
+              {c.profile.first_name} {c.profile.last_name}
             </label>
           ))}
       {!readOnly && assignee && assignee !== user?.id && (
@@ -407,11 +457,45 @@ export function TaskComments({
             checked={notify}
             onChange={(e) => setNotify(e.target.checked)}
           />
-          Notifica @{assigneeName}
+          {tr("Notifica @")}
+          {assigneeName}
+        </label>
+      )}
+      {!readOnly && office.data && (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={team}
+            disabled={addMutation.isPending}
+            onChange={(e) => setTeam(e.target.checked)}
+          />
+          {t("Notifica")} @{office.data.nome}
         </label>
       )}
       {mention && !readOnly && (
         <div className="flex flex-wrap gap-2">
+          {office.data &&
+            office.data.nome
+              .toLowerCase()
+              .includes(mention[1].toLowerCase()) && (
+              <button
+                type="button"
+                className="min-h-10 rounded-lg border px-2"
+                onClick={() => {
+                  const next =
+                    content.slice(0, content.lastIndexOf("@")) +
+                    "@" +
+                    office.data.nome +
+                    " ";
+                  if (next.length <= 1000) {
+                    setContent(next);
+                    setTeam(true);
+                  }
+                }}
+              >
+                @{office.data.nome}
+              </button>
+            )}
           {[...choices]
             .filter(([, label]) =>
               label.toLowerCase().includes(mention[1].toLowerCase()),

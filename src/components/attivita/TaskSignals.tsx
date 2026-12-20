@@ -1,5 +1,6 @@
+import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
 import { ListChecks, MessagesSquare, Paperclip, Workflow } from "lucide-react";
-import type {MailRow} from "@/lib/attivita/collaboration";
+import type { MailRow } from "@/lib/attivita/collaboration";
 export function TaskSignals({
   row,
   open,
@@ -7,17 +8,21 @@ export function TaskSignals({
   row?: MailRow;
   open: () => void;
 }) {
+  const tr = useTaskLanguage();
   if (!row || !(row.messages || row.files || row.checks || row.children))
     return null;
   return (
     <button
       type="button"
       className="inline-flex min-h-9 flex-wrap items-center gap-2 rounded-md px-1 text-xs tabular-nums text-muted-foreground hover:bg-muted"
-      aria-label={"Collaborazione · " + row.title}
+      aria-label={tr("Collaborazione ·") + " " + row.title}
       onClick={open}
     >
       {row.checks > 0 && (
-        <span className="inline-flex items-center gap-1" title="Checklist">
+        <span
+          className="inline-flex items-center gap-1"
+          title={tr("Checklist")}
+        >
           <ListChecks size={14} />
           {row.checked}/{row.checks}
         </span>
@@ -28,7 +33,7 @@ export function TaskSignals({
             "inline-flex items-center gap-1 " +
             (row.unread ? "font-semibold text-primary" : "")
           }
-          title={row.unread + " da leggere"}
+          title={row.unread + " " + tr("da leggere")}
         >
           <MessagesSquare size={14} />
           {row.messages}
@@ -36,13 +41,16 @@ export function TaskSignals({
         </span>
       )}
       {row.files > 0 && (
-        <span className="inline-flex items-center gap-1" title="Allegati">
+        <span className="inline-flex items-center gap-1" title={tr("Allegati")}>
           <Paperclip size={14} />
           {row.files}
         </span>
       )}
       {row.children > 0 && (
-        <span className="inline-flex items-center gap-1" title="Incarichi">
+        <span
+          className="inline-flex items-center gap-1"
+          title={tr("Incarichi")}
+        >
           <Workflow size={14} />
           {row.children}
         </span>

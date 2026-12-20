@@ -1,3 +1,6 @@
+import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
+import { TaskPackage } from "./TaskPackage";
+import { TaskCheck } from "./TaskCheck";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,6 +50,7 @@ export default function TaskSite({
   toggle: () => void;
   review: (v: string) => void;
 }) {
+  const tr = useTaskLanguage();
   const { user } = useAuth();
   const qc = useQueryClient();
   const [model, choose] = useState<keyof typeof models>("Sopralluogo");
@@ -83,9 +87,14 @@ export default function TaskSite({
     },
   });
   const data = query.data;
-  const missing = models[model].filter(
-    (s) => !data?.items.some((i) => i.title === s),
-  );
+  const missing = models[model]
+    .map((v) => tr(v))
+    .filter(
+      (s, index) =>
+        !data?.items.some(
+          (i) => i.title === s || i.title === models[model][index],
+        ),
+    );
   const change = useMutation({
     mutationFn: async (params: { rule: string; end: string } | null) => {
       if (!admin || !data) throw Error();
@@ -112,15 +121,13 @@ export default function TaskSite({
         if (res.error) throw res.error;
       } else {
         const first = Math.max(-1, ...data.items.map((i) => i.position)) + 1;
-        const { error } = await supabase
-          .from("task_checklist_items")
-          .insert(
-            missing.map((title, i) => ({
-              task_id: id,
-              title,
-              position: first + i,
-            })),
-          );
+        const { error } = await supabase.from("task_checklist_items").insert(
+          missing.map((title, i) => ({
+            task_id: id,
+            title,
+            position: first + i,
+          })),
+        );
         if (error) throw error;
       }
     },
@@ -130,40 +137,41 @@ export default function TaskSite({
       void qc.invalidateQueries({ queryKey: ["task-mail"] });
       void invalidateOfficeWorkspace(qc);
     },
-    onSuccess: () => toast.success("Modifiche salvate"),
+    onSuccess: () => toast.success(tr("Modifiche salvate")),
     onError: () =>
-      toast.error("Verifica scadenza, permessi e versione della scheda."),
+      toast.error(tr("Verifica scadenza, permessi e versione della scheda.")),
   });
   if (!data || query.isError)
     return (
       <button type="button" onClick={() => query.refetch()}>
-        {query.isError ? "Riprova" : "Caricamento…"}
+        {query.isError ? tr("Riprova") : tr("Caricamento…")}
       </button>
     );
   const { task, items, files } = data;
   const euro = (n: number | null) =>
     n == null
       ? "—"
-      : new Intl.NumberFormat("it-IT", {
+      : new Intl.NumberFormat(document.documentElement.lang || "it-IT", {
           style: "currency",
           currency: "EUR",
         }).format(Number(cost) * n);
   function report() {
     const text = [
-      "VERBALE DI INTERVENTO · BOZZA",
-      new Date().toLocaleString("it-IT"),
+      tr("VERBALE DI INTERVENTO · BOZZA"),
+      new Date().toLocaleString(document.documentElement.lang || "it-IT"),
       task.title,
-      "Attività " + id,
-      task.order_id ? "Commessa " + task.order_id : "",
+      tr("Attività") + " " + id,
+      task.order_id ? tr("Commessa") + " " + task.order_id : "",
       task.status,
-      "Ore previste / effettive  " +
+      tr("Ore previste / effettive") +
+        " " +
         (task.estimated_hours ?? "—") +
         " / " +
         (task.actual_hours ?? "—"),
       "",
       ...items.map((i) => (i.is_completed ? "[x] " : "[ ] ") + i.title),
       "",
-      "Allegati",
+      tr("Allegati"),
       ...files.map((f) => f.file_name),
       "",
       notes,
@@ -181,19 +189,22 @@ export default function TaskSite({
     <div className="space-y-3">
       {admin && (
         <>
+          <TaskCheck company={company} id={id} />
           <fieldset
             disabled={change.isPending}
             className="space-y-2 rounded-xl border bg-background p-3"
           >
-            <b>Modello di checklist</b>
+            <b>{tr("Modello di checklist")}</b>
             <select
-              aria-label="Modello"
+              aria-label={tr("Modello")}
               className="block w-full rounded-md border bg-background p-2"
               value={model}
               onChange={(e) => choose(e.target.value as keyof typeof models)}
             >
               {Object.keys(models).map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>
+                  {tr(v)}
+                </option>
               ))}
             </select>
             <ul className="list-inside list-disc">
@@ -206,14 +217,21 @@ export default function TaskSite({
               disabled={!missing.length}
               onClick={() => change.mutate(null)}
             >
-              Aggiungi {missing.length} voci
+              {tr("Aggiungi")} {missing.length} {tr("voci")}
             </Button>
           </fieldset>
+          <TaskPackage
+            key={model}
+            company={company}
+            id={id}
+            steps={models[model].map((v) => tr(v))}
+          />
           <div className="space-y-2 rounded-xl border bg-background p-3">
-            <b>Controlli prima della chiusura</b>
+            <b>{tr("Controlli prima della chiusura")}</b>
             <p className="text-xs">
-              Richiedi conferma a una persona. La verifica di pagamenti,
-              consegne e documenti è manuale.
+              {tr(
+                "Chiedi una conferma manuale su pagamento, consegna o documenti.",
+              )}
             </p>
             <div className="flex flex-wrap gap-2">
               {[
@@ -226,14 +244,16 @@ export default function TaskSite({
                   key={x}
                   size="sm"
                   variant="outline"
-                  onClick={() => review(x)}
+                  onClick={() => review(tr(x))}
                 >
-                  {x}
+                  {tr(x)}
                 </Button>
               ))}
             </div>
             <Button type="button" variant="outline" onClick={toggle}>
-              {photo ? "Revoca richiesta foto" : "Richiedi foto per chiudere"}
+              {photo
+                ? tr("Revoca richiesta foto")
+                : tr("Richiedi foto per chiudere")}
             </Button>
           </div>
           <form
@@ -248,21 +268,21 @@ export default function TaskSite({
               });
             }}
           >
-            <b>Ripetizione dopo la chiusura</b>
+            <b>{tr("Ripetizione dopo la chiusura")}</b>
             <select
               name="rule"
-              aria-label="Frequenza"
+              aria-label={tr("Frequenza")}
               className="block w-full rounded-md border bg-background p-2"
               defaultValue={task.recurrence_rule ?? "none"}
             >
               {Object.entries(frequencies).map(([v, l]) => (
                 <option key={v} value={v}>
-                  {l}
+                  {tr(l)}
                 </option>
               ))}
             </select>
             <label>
-              Ripeti fino al
+              {tr("Ripeti fino al")}
               <input
                 type="date"
                 name="end"
@@ -272,15 +292,16 @@ export default function TaskSite({
               />
             </label>
             <p className="text-xs">
-              Per attivare la ripetizione servono scadenza e data finale. Salva
-              prima eventuali modifiche alla scheda.
+              {tr(
+                "Per attivare la ripetizione servono scadenza e data finale. Salva prima eventuali modifiche alla scheda.",
+              )}
             </p>
             <Button type="submit" disabled={change.isPending}>
-              Salva ripetizione
+              {tr("Salva ripetizione")}
             </Button>
           </form>
           <label className="block">
-            Costo orario per simulazione (€)
+            {tr("Costo orario per simulazione (€)")}
             <input
               type="number"
               min="0"
@@ -292,14 +313,14 @@ export default function TaskSite({
           </label>
           {cost && Number(cost) >= 0 && (
             <p>
-              Previsto {euro(task.estimated_hours)} · Effettivo{" "}
+              {tr("Previsto")} {euro(task.estimated_hours)} {tr("· Effettivo")}{" "}
               {euro(task.actual_hours)}
             </p>
           )}
         </>
       )}
       <label className="block">
-        Note per il verbale locale
+        {tr("Note per il verbale locale")}
         <textarea
           className="block w-full rounded-lg border bg-background p-2"
           value={notes}
@@ -307,7 +328,7 @@ export default function TaskSite({
         />
       </label>
       <Button type="button" variant="outline" onClick={report}>
-        Scarica bozza del verbale
+        {tr("Scarica bozza del verbale")}
       </Button>
     </div>
   );

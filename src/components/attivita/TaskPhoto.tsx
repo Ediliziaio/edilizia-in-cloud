@@ -1,3 +1,4 @@
+import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
 import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
@@ -16,6 +17,7 @@ export function TaskPhoto({
   path: string;
   upload: (files: File[]) => Promise<boolean | undefined>;
 }) {
+  const tr = useTaskLanguage();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [image, setImage] = useState<ImageBitmap>();
@@ -40,7 +42,7 @@ export function TaskPhoto({
     }
     load().catch(() => {
       if (active) {
-        toast.error("Immagine non disponibile");
+        toast.error(tr("Immagine non disponibile"));
         setOpen(false);
       }
     });
@@ -48,7 +50,7 @@ export function TaskPhoto({
       active = false;
       bitmap?.close();
     };
-  }, [open, path]);
+  }, [open, path, tr]);
   useEffect(() => {
     const target = canvas.current;
     const ctx = target?.getContext("2d");
@@ -99,7 +101,7 @@ export function TaskPhoto({
           )
             close();
         } catch {
-          toast.error("Copia non salvata");
+          toast.error(tr("Copia non salvata"));
         } finally {
           setBusy(false);
         }
@@ -123,14 +125,14 @@ export function TaskPhoto({
         className="min-h-10 text-xs text-primary"
         onClick={() => setOpen(true)}
       >
-        Annota
+        {tr("Annota")}
       </button>
       <DialogContent ampiezza="modulo">
         <DialogHeader>
-          <DialogTitle>Annota una copia</DialogTitle>
+          <DialogTitle>{tr("Annota una copia")}</DialogTitle>
         </DialogHeader>
-        <p>Tocca la foto per aggiungere punti numerati.</p>
-        {!image && <p>Caricamento…</p>}
+        <p>{tr("Tocca la foto per aggiungere punti numerati.")}</p>
+        {!image && <p>{tr("Caricamento…")}</p>}
         <canvas
           className="mx-auto max-h-[50dvh] max-w-full cursor-crosshair"
           ref={canvas}
@@ -150,8 +152,8 @@ export function TaskPhoto({
           value={caption}
           maxLength={100}
           disabled={busy}
-          placeholder="Nota sulla foto"
-          aria-label="Nota sulla foto"
+          placeholder={tr("Nota sulla foto")}
+          aria-label={tr("Nota sulla foto")}
           onChange={(e) => setCaption(e.target.value)}
         />
         <div className="flex flex-wrap gap-2">
@@ -161,14 +163,14 @@ export function TaskPhoto({
             variant="outline"
             onClick={() => setPoints(points.slice(0, -1))}
           >
-            Annulla punto
+            {tr("Annulla punto")}
           </Button>
           <Button
             type="button"
             disabled={busy || !image || (!points.length && !caption.trim())}
             onClick={save}
           >
-            Salva copia
+            {tr("Salva copia")}
           </Button>
         </div>
       </DialogContent>

@@ -637,7 +637,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
           {tr("Dettagli, checklist, documenti e storico dell’attività collegata.")}
         </SheetDescription>
         {isMobile&&<div className="flex gap-2 border-b p-2 pr-12">
-         {["Dettagli","Collaborazione"].map((item,i)=><button type="button" className="min-h-11 rounded-lg px-3 text-sm aria-pressed:bg-muted aria-pressed:font-semibold" aria-pressed={conversation===!!i} key={item} onClick={()=>setConversation(!!i)}>{item}</button>)}
+         {["Dettagli","Collaborazione"].map((item,i)=><button type="button" className="min-h-11 rounded-lg px-3 text-sm aria-pressed:bg-muted aria-pressed:font-semibold" aria-pressed={conversation===!!i} key={item} onClick={()=>setConversation(!!i)}>{tr(item==="Collaborazione"?"Collaborazione ·":item).replace(/ ·$/, "")}</button>)}
         </div>}
         <div className="grid min-h-0 flex-1 md:grid-cols-[1.15fr_1fr]">
         <div className={isMobile&&conversation?"hidden":"flex min-h-0 min-w-0 flex-col overflow-y-auto"}>

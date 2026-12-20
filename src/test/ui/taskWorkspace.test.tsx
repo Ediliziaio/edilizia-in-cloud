@@ -15,7 +15,10 @@ const state = vi.hoisted(() => ({
   role: "company_admin",
   readonly: false,
   action: vi.fn(),
+  channel: vi.fn(),
+  removeChannel: vi.fn(),
   mail: vi.fn(),
+  invoke: vi.fn(),
   actions: vi.fn(),
 }));
 vi.mock("@/lib/attivita/collaboration", async (importOriginal) => ({
@@ -34,6 +37,7 @@ vi.mock("@/contexts/AuthContext", () => ({
     role: state.role,
     user: { id: "me" },
     effectiveCompany: { id: "A" },
+    profile: { company_id: "A" },
   }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({
@@ -59,6 +63,11 @@ vi.mock("@/lib/profilesLookup", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    get channel() {
+      return state.channel.getMockImplementation() ? state.channel : undefined;
+    },
+    removeChannel: state.removeChannel,
+    functions: { invoke: state.invoke },
     from: () => ({
       select: () => ({
         eq: () => ({
@@ -79,14 +88,19 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 afterEach(cleanup);
 beforeEach(() => {
+  state.channel.mockReset();
   state.role = "company_admin";
   state.readonly = false;
+  sessionStorage.clear();
+  state.invoke.mockReset();
   state.action.mockReset();
   state.actions.mockReset().mockResolvedValue([]);
   state.mail.mockReset().mockResolvedValue([]);
 });
-function mount(inbox = false) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function mount(
+  inbox = false,
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
@@ -189,4 +203,88 @@ it("Silvio apre soltanto una bozza dopo conferma", async () => {
   expect(capture).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Apri bozza in Silvio"));
   expect(capture.mock.calls[0][0].detail.draft).toContain("parent");
+});
+import { TaskTranscript } from "@/components/attivita/TaskTranscript";
+import { TaskBranch } from "@/components/attivita/TaskBranch";
+import type { MailRow } from "@/lib/attivita/collaboration";
+import { StrictMode } from "react";
+it("recupera il testo nella stessa sessione senza ripristinare destinatari", async () => {
+  const first = mount();
+  fireEvent.change(
+    await screen.findByPlaceholderText("Scrivi un commento..."),
+    { target: { value: "Misure parete" } },
+  );
+  fireEvent.click(screen.getByLabelText(/Notifica @Luca/));
+  first.unmount();
+  mount();
+  expect(
+    await screen.findByPlaceholderText("Scrivi un commento..."),
+  ).toHaveValue("Misure parete");
+  expect(screen.getByLabelText(/Notifica @Luca/)).not.toBeChecked();
+});
+it("non invoca il servizio senza attivazione, poi usa una sola richiesta e permette la revisione", async () => {
+  state.invoke.mockResolvedValue({ data: { text: "Rilievo" }, error: null });
+  const delegate = vi.fn(),
+    clip = new Blob(["test"], { type: "audio/webm" });
+  const ui = (auto: boolean) => (
+    <StrictMode>
+      <TaskTranscript clip={clip} auto={auto} delegate={delegate} />
+    </StrictMode>
+  );
+  const el = render(ui(false));
+  expect(state.invoke).not.toHaveBeenCalled();
+  el.rerender(ui(true));
+  const area = await screen.findByLabelText("Trascrizione");
+  expect(state.invoke).toHaveBeenCalledTimes(1);
+  expect(state.invoke.mock.calls[0][0]).toBe("silvio-transcribe-audio");
+  fireEvent.change(area, { target: { value: "Rilievo cucina" } });
+  fireEvent.click(screen.getByText("Delega"));
+  expect(delegate).toHaveBeenCalledWith("Rilievo cucina");
+});
+it("espande gli incarichi su richiesta e lascia la selezione della pagina invariata", async () => {
+  state.actions.mockResolvedValue([{ kind: "delegate", id: "child" }]);
+  state.mail.mockResolvedValue([
+    { id: "child", title: "Misurare vano", status: "da_fare", children: 0 },
+  ]);
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <TaskBranch
+          row={{ id: "p", title: "Madre", children: 1 } as MailRow}
+          scope="me"
+          company="A"
+        >
+          Madre
+        </TaskBranch>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  expect(state.actions).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Incarichi · Madre" }));
+  expect(
+    await screen.findByRole("link", { name: /Misurare vano/ }),
+  ).toHaveAttribute("href", "/azienda/attivita?tab=posta&scheda=child");
+  expect(screen.queryByRole("checkbox")).toBeNull();
+});
+it("aggiorna la conversazione corretta e rilascia il canale alla chiusura", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(qc, "invalidateQueries");
+  const on = vi.fn().mockReturnThis();
+  const channel = { on, subscribe: vi.fn().mockReturnThis() };
+  state.channel.mockReturnValue(channel);
+  const view = mount(false, qc);
+  await screen.findByText("Misurare la porta");
+  expect(state.channel).toHaveBeenCalledWith("task-chat:A:parent:me");
+  expect(on.mock.calls[0][1]).toMatchObject({
+    event: "INSERT",
+    table: "task_comments",
+    filter: "task_id=eq.parent",
+  });
+  on.mock.calls[0][2]();
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: ["task-comments", "parent", "A", "me"],
+  });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["task-mail"] });
+  view.unmount();
+  expect(state.removeChannel).toHaveBeenCalledWith(channel);
 });
