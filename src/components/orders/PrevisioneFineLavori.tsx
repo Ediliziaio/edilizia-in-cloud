@@ -184,7 +184,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   );
 
   const apriVoce = (v: RigaPrevisione) =>
-    setFinestra({ titolo: t(v.label), filtro: { per: "voce", voce: v.key as Extract<FiltroCostiVoce, { per: "voce" }>["voce"] } });
+    setFinestra({ titolo: t(v.label), nelConto: v.key === "subappalti" ? v.consuntivo ?? undefined : undefined, filtro: { per: "voce", voce: v.key as Extract<FiltroCostiVoce, { per: "voce" }>["voce"] } });
 
   const rigaVoce = ({ v }: { v: RigaPrevisione }) => {
     const aperta = !!aperte[v.key];

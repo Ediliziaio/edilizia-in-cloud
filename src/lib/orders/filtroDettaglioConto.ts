@@ -73,7 +73,12 @@ export function costiDellaVoce(
       continue;
     }
     // Le ditte esterne entrano nel conto dal costo della squadra, non dalle loro fatture.
-    if (c.order_external_team_id) continue;
+    if (c.order_external_team_id) {
+      // Nel dettaglio generale sono documenti di riscontro, mai costi aggiuntivi.
+      if (filtro.per === "voce" && filtro.voce === "subappalti")
+        righe.push({ costo: c, quota });
+      continue;
+    }
     const tipo = c.suppliers?.tipo ?? null;
     if (filtro.per === "tipo") {
       if ((tipo ?? "nessuno") === filtro.tipo) righe.push({ costo: c, quota });

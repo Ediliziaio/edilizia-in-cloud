@@ -32,10 +32,11 @@ describe("cosa c'è dentro una voce del conto", () => {
     expect(costiDellaVoce(costi, { per: "voce", voce: "struttura" }, O, mappa).map((r) => r.costo.id)).toEqual(["a", "e"]);
   });
 
-  it("tutta la voce Materiali comprende le fatture degli ordini; le ditte mai, e un solo tipo nemmeno gli ordini", () => {
+  it("gli ordini documentano i materiali e le squadre documentano i subappalti solo nel dettaglio generale", () => {
     const costi = [costo({ id: "oda", purchase_order_id: "p", amount: 900 }), costo({ id: "ditta", order_external_team_id: "t" }), costo({ id: "libero" })];
     expect(costiDellaVoce(costi, { per: "voce", voce: "materiali" }, O).map((r) => r.costo.id)).toEqual(["libero", "oda"]);
-    expect(costiDellaVoce(costi, { per: "voce", voce: "subappalti" }, O).map((r) => r.costo.id)).toEqual([]);
+    expect(costiDellaVoce(costi, { per: "voce", voce: "subappalti" }, O).map((r) => r.costo.id)).toEqual(["ditta"]);
+    expect(costiDellaVoce(costi, { per: "conto", voce: "subappalti" }, O)).toEqual([]);
     expect(costiDellaVoce(costi, { per: "tipo", tipo: "materiali" }, O).map((r) => r.costo.id)).toEqual(["libero"]);
     // Le «fatture e costi di materiali» del dettaglio: i soli costi diretti, senza gli ordini.
     expect(costiDellaVoce(costi, { per: "conto", voce: "materiali" }, O).map((r) => r.costo.id)).toEqual(["libero"]);

@@ -39,6 +39,8 @@ export interface ConsuntivoCommessa {
   errori: number;
   /** Costi diretti della vista (company_costs senza ODA né ditta, quote ripartite incluse). */
   diretti: number;
+  /** Quota di diretti già maturata sui SAL, oltre alle fatture e alle squadre. */
+  salIncluso?: number;
   /** Gli stessi costi diretti per tipo del fornitore (suppliers.tipo, «nessuno» se manca). */
   direttiPerTipo: Record<string, number>;
   /**
@@ -170,6 +172,11 @@ export function contoEconomicoCommessa(input: {
     }
   }
   // Nel percorso per voce non trasformare anomalie di quadratura in oneri reali.
+  const salIncluso = f(k.salIncluso);
+  if (k.direttiPerVoce && salIncluso > 0 && c(f(k.diretti) - attribuiti) === salIncluso) {
+    diretti.subappalti += salIncluso;
+    attribuiti += salIncluso;
+  }
   const deltaDiretti = c(f(k.diretti) - attribuiti);
   if (k.direttiPerVoce) diretti.da_classificare += deltaDiretti;
   else diretti.cantiere += deltaDiretti;

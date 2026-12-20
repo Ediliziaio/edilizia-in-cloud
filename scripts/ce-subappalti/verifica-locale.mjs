@@ -19,6 +19,10 @@ try {
     if (r.status() >= 400)
       errors.add(r.status() + " " + new URL(r.url()).pathname);
   });
+  p.on("response", async r => {
+    if (r.status() >= 400 && new URL(r.url()).pathname.includes("/rest/"))
+      console.log("REST", new URL(r.url()).pathname, (await r.text()).slice(0,220));
+  });
   p.on("pageerror", (e) => console.log(e.message.slice(0, 120)));
   await p.goto("http://127.0.0.1:49198/", {
     waitUntil: "domcontentloaded",
@@ -47,7 +51,21 @@ try {
   for (const importo of ["85.000,00", "50.000,00", "35.000,00", "41,2%"])
     assert.ok(numeri.includes(importo), importo);
   assert.ok(!numeri.includes("100.000,00"));
+  assert.ok(numeri.includes("7/7"), numeri.slice(0,320));
   await p.screenshot({ path: "work/local-build-dist/ce24/ce24-vista.png" });
+  await conto.getByRole("button", { name: "Subappalti e ditte", exact: true }).click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByRole("table").waitFor({timeout:45000}).catch(async (err) => {
+    console.log("Dettaglio", (await dialog.allInnerTexts()).join(" ").slice(0,480), [...errors]);
+    throw err;
+  });
+  assert.equal(await dialog.locator("tbody tr").count(), 12);
+  assert.equal(await dialog.getByText("Squadra", {exact:true}).count(), 12);
+  assert.equal((await dialog.innerText()).match(/50\.000,00/g)?.length, 2);
+  assert.equal(await dialog.getByRole("button", {name: /CE22-/}).count(), 12);
+  await p.screenshot({path:"work/local-build-dist/ce24/ce25-documenti.png"});
+  await p.keyboard.press("Escape");
+  await dialog.waitFor({state:"detached"});
   const toggle = p.getByText("Confronta i subappalti", { exact: true });
   assert.equal(await toggle.count(), 1);
   {

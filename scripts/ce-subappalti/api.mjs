@@ -107,6 +107,7 @@ try {
       ),
     );
     sql(readFileSync("supabase/migrations/20291224113000_sal_squadra_multi_sal.sql", "utf8"));
+    sql(readFileSync("supabase/migrations/20291224114000_ce_consuntivo_quote_attive.sql", "utf8"));
     let source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
     if (demo)
       source = source
@@ -120,7 +121,8 @@ try {
     sql(
       source.slice(0, -10) +
         (demo
-          ? readFileSync("scripts/ce-subappalti/demo-locale.sql", "utf8")
+          ? readFileSync("scripts/ce-subappalti/demo-locale.sql", "utf8") +
+            readFileSync("scripts/ce-subappalti/allineamento.sql", "utf8")
           : "") +
         "commit;",
     );

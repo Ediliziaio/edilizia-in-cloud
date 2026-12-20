@@ -108,3 +108,17 @@ export function useCostiDirettiPerVoce(orderId: string, abilitato: boolean) {
   const data = useMemo(() => (q.data ? direttiPerVoce(q.data, orderId, voci.mappa) : undefined), [q.data, orderId, voci.mappa]);
   return { data, isLoading: q.isLoading || voci.isLoading, isError: q.isError || voci.isError };
 }
+
+/** Il maturato non documentato è già compreso nei costi diretti della vista.
+ * Lo riclassifichiamo solo se la differenza è riconciliata esattamente. */
+export function scartoDiretti(totale: number, voci?: Partial<Record<VoceParte, number>>) {
+  if (!voci) return 0;
+  return Math.round((totale - Object.values(voci).reduce<number>((s, v) => s + (v ?? 0), 0)) * 100) / 100;
+}
+
+export async function leggiSalIncluso(orderId: string, scarto: number): Promise<number> {
+  if (scarto <= 0) return 0;
+  const { data, error } = await db.rpc("commessa_sal_sub_incluso", { p_ordine: orderId });
+  if (error) throw error;
+  return Number(data) === scarto ? scarto : 0;
+}

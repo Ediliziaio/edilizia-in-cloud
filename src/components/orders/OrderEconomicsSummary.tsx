@@ -13,7 +13,7 @@ import { residuoSubappaltiNetto } from "@/lib/orders/quadroPagamenti";
 import { calculateOrderStructureImpact, strutturaResidua } from "@/lib/controlloGestione/strutturaCommessa";
 import { fmtMesi, mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
-import { useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
+import { leggiSalIncluso, scartoDiretti, useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
@@ -131,6 +131,14 @@ export function OrderEconomicsSummary({
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
   // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
   const direttiPerVoce = useCostiDirettiPerVoce(orderId, true);
+  const permessi = usePermissions();
+  const scarto = scartoDiretti(actual.directCosts, direttiPerVoce.data);
+  const maturato = useQuery({
+    queryKey: ["company-costs", "sal-incluso", orderId, scarto],
+    enabled: scarto > 0 && !!permessi.canViewCosts && !!permessi.canViewSubappaltatori && !!permessi.canViewSubappaltatoriAmministrazione,
+    queryFn: () => leggiSalIncluso(orderId, scarto),
+  });
+  const salIncluso = maturato.isEnabled ? maturato.data ?? 0 : 0;
   const { data: daFatturare } = useMerceDaFatturare(orderId);
   const structure = useCompanyStructure();
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
@@ -192,6 +200,7 @@ export function OrderEconomicsSummary({
       provvigioni: actual.commissions,
       rimborsi: actual.mileageReimbursements,
       errori: actual.errors,
+      salIncluso,
       diretti: actual.directCosts,
       direttiPerTipo: direttiPerTipo.data ?? {},
       direttiPerVoce: direttiPerVoce.data,
@@ -203,7 +212,7 @@ export function OrderEconomicsSummary({
       quotaStorica: structureImpact.allocatedStructure,
       mesiMaturati: structureImpact.months,
     },
-  }), [actual, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
+  }), [actual, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
   // Da dove arriva ogni macro-voce del consuntivo: la riga si apre e lo mostra.
   // Nessun numero nuovo — sono le stesse fonti che compongono il totale.
   const dettagliVoci = useMemo(() => {
@@ -236,14 +245,15 @@ export function OrderEconomicsSummary({
     // Le ditte, una per una, stanno nella scheda «Dipendenti e operai interni».
     const ditte = vivi([
       { id: "ditte", label: t("Ditte esterne (squadre assegnate)"), value: teams.reduce((somma, x) => somma + n(x.total_cost) / (1 + n(x.vat_rate) / 100), 0) },
+      { id: "sal-incluso", label: t("SAL maturati non coperti da fatture o squadre"), value: salIncluso },
       { id: "fatture-subappalti", label: t("Fatture e costi di subappalto"), value: n(perVoce.subappalti) },
     ]);
     return {
       ...(materiali.length > 1 ? { materiali } : {}),
       ...(manodopera.length > 1 ? { manodopera } : {}),
-      ...(ditte.length > 1 ? { subappalti: ditte } : {}),
+      ...(ditte.length > 1 || salIncluso > 0 ? { subappalti: ditte } : {}),
     };
-  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, t, teams]);
+  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, salIncluso, t, teams]);
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
   const impegniOda = useImpegniAcquisti(orderId, true);
@@ -266,7 +276,7 @@ export function OrderEconomicsSummary({
   }), [conto.struttura, workStartDate, workEndDate, structure.data, avanzamentoPct, fulfillmentStatus, currentStatusId]);
   const [controlliAperti, setControlliAperti] = useState(false);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
-  const permessi = usePermissions();
+
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
   const ordini = useImpegniAcquisti(orderId, !!permessi.canViewCosts && !!permessi.canViewMargins);
   const impegno = permessi.canViewCosts && ordini.isSuccess ? ordini.data.impegno : null;
@@ -432,7 +442,7 @@ export function OrderEconomicsSummary({
   // o dipendenti/squadre/provvigioni/errori), i costi sarebbero parziali → il
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
-  const costsLoading = itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
+  const costsLoading = maturato.isLoading || itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
   if (baseError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
@@ -572,6 +582,7 @@ export function OrderEconomicsSummary({
         {/* Conto economico per macro-voci: preventivo, consuntivo, incidenze,
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
+          {maturato.isError && <p role="alert">{t("Ripartizione SAL non disponibile. La differenza resta tra i costi da classificare.")}</p>}
           <AffidabilitaConto orderId={orderId} className="mb-3" />
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>

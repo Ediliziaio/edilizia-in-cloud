@@ -33,7 +33,7 @@ do $$
 declare
  a uuid:=current_setting('ce.azienda'); o uuid:=current_setting('ce.commessa');
  iva text; l record; d uuid; c uuid; v uuid; q uuid; m uuid; s uuid; f uuid; k uuid; richiesta uuid;
- totale numeric; quota numeric; i int; j int; r jsonb; pagamenti numeric; n int; ft record; sc record; nota uuid; tx uuid; pn uuid; rc uuid;
+ atteso numeric:=0; totale numeric; quota numeric; i int; j int; r jsonb; pagamenti numeric; n int; ft record; sc record; nota uuid; tx uuid; pn uuid; rc uuid;
 begin
  for l in select * from (values
  ('Demolizioni',100,42,'misura','m²',4000,4100),
@@ -64,6 +64,11 @@ begin
   perform subappalto_sal_da_misure(a,c,s,array[m],current_date,0,'Prova CE22');
   perform subappalto_sal_da_misure(a,c,s,array[m],current_date,0,'Prova CE22');
   if (select importo_lordo from sal_subappaltatori where id=s) is distinct from totale*quota then raise exception 'SAL errato'; end if;
+  atteso:=atteso+totale*quota;
+  if (select consuntivo from economia_commesse(array[o])) is distinct from atteso
+    or commessa_sal_sub_incluso(o) is distinct from totale*quota then
+    raise exception 'Maturato errato prima della fattura % SAL %',l.nome,i;
+  end if;
   begin
     update sal_subappaltatori set stato='contestato' where id=s;
     if not exists(select from subappalto_misure where id=m and sal_id is null) then raise exception 'Misura ancora vincolata';end if;
@@ -77,6 +82,10 @@ begin
   r:=fattura_collega_commesse(f,jsonb_build_array(jsonb_build_object('order_id',o,'importo',totale*quota)),0,null);
   k:=(r->>'company_cost_id')::uuid;
   perform subappalto_collega_fattura(f,c,s,'manuale','CE22','[]',false);
+  if (select consuntivo from economia_commesse(array[o])) is distinct from atteso
+    or commessa_sal_sub_incluso(o) is distinct from 0 then
+    raise exception 'Maturato errato dopo la fattura % SAL %',l.nome,i;
+  end if;
   if (select lower(category) from company_costs where id=k) is distinct from 'subappalto' then raise exception 'Categoria %',(select category from company_costs where id=k);end if;
   begin
     nota:=gen_random_uuid();
@@ -111,6 +120,11 @@ begin
     if j=1 and (sc.righe=0 or sc.dovuto-sc.pagato is distinct from totale*quota/2) or
        j=2 and sc.righe>0 and sc.dovuto is distinct from sc.pagato then
       raise exception 'Scadenziario % rata % / %',l.nome,j,sc;
+    end if;
+    if (select consuntivo from economia_commesse(array[o])) is distinct from atteso
+       or (select sum(amount) from prima_nota_entries where company_id=a and direction='uscita')
+          is distinct from atteso-totale*quota*(2-j)/2 then
+      raise exception 'Costo o uscita errata % SAL % pagamento %',l.nome,i,j;
     end if;
     if (select pagato_registrato from sal_subappaltatori where id=s) is distinct from totale*quota*j/2 then raise exception 'Pagamento errato';end if;
   end loop;

@@ -18,7 +18,7 @@ import { economiaFasi, type AssegnazioneFase, type EconomiaFase, type RigaContra
 import { contoEconomicoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
 import { normalizzaQuadro, totaliQuadro, type QuadroPagamenti, type TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
-import { CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
+import { leggiSalIncluso, scartoDiretti, CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
 import { mappaContoVoce, type MappaContoVoce } from "@/lib/orders/vociCantierePerConto";
 import { tabellaMancante } from "@/hooks/useVociCantiereAzienda";
 
@@ -138,6 +138,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       acquisti: actual.purchases, magazzino: actual.warehouseMaterials, manodopera: actual.labor,
       persone: persone.reduce((s, e) => s + n(e.total_cost), 0),
       provvigioni: actual.commissions, rimborsi: actual.mileageReimbursements, errori: actual.errors,
+      salIncluso: await leggiSalIncluso(orderId, scartoDiretti(actual.directCosts, perVoce)),
       diretti: actual.directCosts, direttiPerTipo, direttiPerVoce: perVoce,
     },
     previsto: economia.senzaFase.costoIncompleto || [...economia.perFase.values()].some(f => f.costoIncompleto || f.costoPrevisto <= 0)

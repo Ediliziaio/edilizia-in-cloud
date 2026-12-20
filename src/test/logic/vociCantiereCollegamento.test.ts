@@ -1,3 +1,4 @@
+import { righeCostoPersonale } from "@/lib/orders/laborEconomics";
 /**
  * Il conto di costo decide la voce del conto economico della commessa (18/12/2026): il
  * collegamento fra i costi diretti, le scelte dell'azienda e le righe del conto.
@@ -104,4 +105,21 @@ describe("conto di costo → voce del conto economico della commessa", () => {
     expect(voceDaSalvare("Conto nuovo", "varie")).toBeNull();
   });
 
+});
+
+it("distingue il SAL residuo documentato dagli scarti senza fonte senza cambiare il totale", () => {
+  const k = base({ diretti: 1450, direttiPerVoce: { materiali: 50, subappalti: 400 } });
+  const dopo = conto({ ...k, salIncluso: 1000 });
+  expect(per(dopo).subappalti).toBe(3400);
+  expect(per(dopo).da_classificare ?? 0).toBe(0);
+  expect(dopo.costiConsuntivo).toBe(conto(k).costiConsuntivo);
+  expect(per(conto({ ...k, salIncluso: 999 })).da_classificare).toBe(1000);
+});
+
+it("distingue la commessa di sole ditte dalle ore interne senza tariffa", () => {
+  const vuoto: { cost: number; budget: number | null; unpriced: boolean } = { cost: 0, budget: null, unpriced: false };
+  expect(righeCostoPersonale(vuoto)).toEqual([]);
+  expect(righeCostoPersonale({ ...vuoto, unpriced: true })).toHaveLength(1);
+  expect(righeCostoPersonale({ ...vuoto, budget: 120 })).toHaveLength(1);
+  expect(righeCostoPersonale({ ...vuoto, cost: 176 })).toHaveLength(1);
 });
