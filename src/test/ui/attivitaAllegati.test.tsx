@@ -99,3 +99,25 @@ it("in sola lettura impedisce di caricare anche tramite input", async () => {
   });
   expect(api.upload).not.toHaveBeenCalled();
 });
+it("incrocia testo e tipo senza caricare o scaricare allegati", async () => {
+  api.list.push(
+    ...["Foto.jpg", "Misure.pdf", "Vocale.ogg"].map((file_name, i) => ({
+      id: String(i),
+      file_name,
+      storage_path: file_name,
+      mime_type: ["image/jpeg", "application/pdf", "audio/ogg"][i],
+    })),
+  );
+  mount(true);
+  fireEvent.click(await screen.findByRole("button", { name: /Documenti/ }));
+  expect(screen.queryByText("Foto.jpg")).toBeNull();
+  expect(screen.getByText("Misure.pdf")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Cerca · Allegati"), {
+    target: { value: "Vocale" },
+  });
+  expect(screen.getByText("Nessun risultato")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Audio 1/ }));
+  expect(screen.getByText("Vocale.ogg")).toBeTruthy();
+  expect(api.download).not.toHaveBeenCalled();
+  expect(api.upload).not.toHaveBeenCalled();
+});

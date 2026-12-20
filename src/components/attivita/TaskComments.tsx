@@ -1,3 +1,5 @@
+import { TaskSearch } from "./TaskFilter";
+import { matchesTask } from "@/lib/attivita/workspace";
 import { AtSign, Ellipsis, X, Users } from "lucide-react";
 import {
   Popover,
@@ -113,6 +115,7 @@ export function TaskComments({
     people: string[];
     office?: string;
   }>({ key: draftKey, people: [] });
+  const [messageSearch, filterMessages] = useState("");
   const [search, setSearch] = useState("");
   function togglePerson(id: string, checked: boolean) {
     setSelection({
@@ -266,6 +269,7 @@ export function TaskComments({
       });
       void queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       setContent("");
+      filterMessages("");
       setSelection({ key: draftKey, people: [] });
       setReply(null);
 
@@ -298,6 +302,14 @@ export function TaskComments({
     },
   });
 
+  const shown = comments.filter((c) =>
+    matchesTask(
+      messageSearch,
+      c.content,
+      c.profile?.first_name,
+      c.profile?.last_name,
+    ),
+  );
   const mention = content.match(/(?:^|\s)@([^@\n]{0,40})$/);
   const handleSubmit = () => {
     if (readOnly || addMutation.isPending || !content.trim()) return;
@@ -314,9 +326,19 @@ export function TaskComments({
           {t("Nessun messaggio in questa conversazione.")}
         </p>
       )}
-      {comments.length > 0 && (
+      {(comments.length > 2 || messageSearch) && (
+        <TaskSearch
+          value={messageSearch}
+          change={filterMessages}
+          label={t("Cerca nei messaggi")}
+        />
+      )}
+      {messageSearch && !shown.length && (
+        <p className="text-sm text-muted-foreground">{t("Nessun risultato")}</p>
+      )}
+      {shown.length > 0 && (
         <div className="divide-y max-h-[300px] overflow-y-auto">
-          {[...comments]
+          {shown
             .sort(
               (a, b) =>
                 Number(pins?.has(b.id) ?? false) -

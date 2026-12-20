@@ -617,7 +617,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
 
   if (!task || access.isLoading || !user || !companyId || task.company_id!==companyId) return null;
   const readonly=!!access.solaLettura||(!access.isAdmin&&(task.assigned_to!==user.id||!!task.ufficio_id&&task.created_by!==user.id));
-  const workspace=<TaskDiscussion id={task.id} company={companyId} title={task.title} orderId={task.order_id} assignee={task.assigned_to}
+  const workspace=<TaskDiscussion key={task.id} completed={isTaskDoneStatus(task.status,statusOptions)} id={task.id} company={companyId} title={task.title} orderId={task.order_id} assignee={task.assigned_to}
      name={opzioniAssegnatario.find(p=>p.id===task.assigned_to)?.nome??tr("Utente")} estimate={task.estimated_hours}
      readOnly={readonly} commentsReadOnly={!!access.solaLettura} disabled={isTaskDoneStatus(task.status,statusOptions)||isTaskBlockedStatus(task.status,statusOptions)} />;
 

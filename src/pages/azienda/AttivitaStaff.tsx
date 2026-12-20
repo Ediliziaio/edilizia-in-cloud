@@ -1406,7 +1406,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             </details>
           </fieldset>
           </form>
-          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
+          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>

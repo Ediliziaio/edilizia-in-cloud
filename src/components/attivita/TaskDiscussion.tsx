@@ -2,11 +2,13 @@ import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { canReceiveTask } from "@/lib/attivita/recipients";
 import { TaskPersonPicker } from "@/components/tasks/TaskPersonPicker";
-import { officeStatus } from "@/lib/orders/officeWorkspace";
+import { TaskJobs, TaskPeople } from "./TaskTeam";
+import { visibleJobs, matchesTask } from "@/lib/attivita/workspace";
+import { TaskSearch } from "./TaskFilter";
 import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+
 import TaskSite from "./TaskSite";
 import TaskExternal from "./TaskExternal";
 import {
@@ -15,9 +17,6 @@ import {
   Sparkles,
   ChevronDown,
   CheckCheck,
-  UserRound,
-  CircleCheck,
-  CircleDashed,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -57,6 +56,7 @@ export default function TaskDiscussion({
   commentsReadOnly = readOnly,
   estimate,
   disabled,
+  completed = false,
 }: {
   id: string;
   orderId?: string | null;
@@ -68,6 +68,7 @@ export default function TaskDiscussion({
   commentsReadOnly?: boolean;
   estimate?: number | null;
   disabled?: boolean;
+  completed?: boolean;
 }) {
   const tr = useTaskLanguage();
   const { user, role } = useAuth();
@@ -77,6 +78,8 @@ export default function TaskDiscussion({
   const admin = !locked && !readOnly && role === "company_admin";
   const canTalk = !locked && !commentsReadOnly;
   const client = useQueryClient();
+  const [owner, setOwner] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
   const [messageCount, setMessageCount] = useState(0);
   const [active, select] = useState<TaskSection>("messages");
   const [form, setForm] = useState<{
@@ -104,13 +107,16 @@ export default function TaskDiscussion({
     me,
   );
   const { data: staff = [] } = useCompanyStaffUsers(company);
+  const usersById = new Map(staff.map((u) => [u.id, u]));
   const person = (uid: string) => {
-    const u = staff.find((p) => p.id === uid);
+    const u = usersById.get(uid);
     return uid === me
       ? tr("Io")
       : u
         ? [u.first_name, u.last_name].filter(Boolean).join(" ")
-        : tr("Utente");
+        : uid === assignee && name
+          ? name
+          : tr("Utente");
   };
   const childIds = children.map((c) => c.id);
   const childQuery = useQuery({
@@ -128,7 +134,7 @@ export default function TaskDiscussion({
     },
   });
   const childRows = childQuery.isError ? [] : (childQuery.data ?? []);
-  const done = childRows.filter((c) => c.stage === "done").length;
+  const jobs = visibleJobs(children, childRows);
   const attempt = useRef({ payload: "", key: "" });
   const busy = useRef(false);
   const write = useMutation({
@@ -148,6 +154,7 @@ export default function TaskDiscussion({
       )
         setForm(null);
       if (cmd.kind === "delegate") {
+        setOwner("");
         select("jobs");
         void invalidateOfficeWorkspace(client);
       }
@@ -200,6 +207,7 @@ export default function TaskDiscussion({
   };
   const composing = !!form && canTalk;
   const ready = canTalk && query.isSuccess && !write.isPending;
+  const membership = form?.kind === "watch" || form?.kind === "invite";
   const recipients = form
     ? staff
         .filter(
@@ -209,7 +217,36 @@ export default function TaskDiscussion({
     : [];
   const validRecipient =
     form?.kind === "answer" ||
-    recipients.some((o) => o.value === form?.recipient);
+    (!!form &&
+      recipients.some((o) => o.value === form.recipient) &&
+      (!membership || members.get(form.recipient) !== form.kind));
+  const editable = admin && ready;
+  const canDelegate = editable && !completed;
+  const teamProps = {
+    jobs,
+    person,
+    manage: editable,
+    canDelegate,
+    loading: query.isPending || childQuery.isLoading,
+    failed: query.isError || childQuery.isError,
+    retry: () => {
+      if (query.isError) void query.refetch();
+      else void childQuery.refetch();
+    },
+    open: (kind: Kind, uid?: string) => open(kind, "", undefined, uid),
+  };
+  const events =
+    active !== "history" ? [] : rows.filter((a) => a.kind !== "read");
+  const results = events.filter((a) =>
+    matchesTask(
+      historySearch,
+      person(a.actor),
+      person(a.recipient),
+      tr(labels[a.kind]),
+      a.subject,
+    ),
+  );
+
   const photo =
     rows.find((a) => a.kind === "photo" || a.kind === "clear_photo")?.kind ===
     "photo";
@@ -273,7 +310,7 @@ export default function TaskDiscussion({
               </span>
             </button>
           )}
-          {admin && ready && (
+          {canDelegate && (
             <Button type="button" size="sm" onClick={() => open("delegate")}>
               {tr("+ Delega attività")}
             </Button>
@@ -287,7 +324,7 @@ export default function TaskDiscussion({
             disabled={disabled || locked || readOnly}
           />
         )}
-        {query.isError && (
+        {query.isError && active !== "jobs" && active !== "people" && (
           <button
             type="button"
             onClick={() => query.refetch()}
@@ -376,13 +413,17 @@ export default function TaskDiscussion({
         ))}
         <TaskNavigation
           active={active}
-          onChange={select}
+          onChange={(next) => {
+            setOwner("");
+            setHistorySearch("");
+            select(next);
+          }}
           onRead={
             ready ? () => send({ kind: "read", recipient: me }) : undefined
           }
           messages={messageCount}
           jobs={children.length}
-          people={members.size}
+          people={members.size + (assignee && !members.has(assignee) ? 1 : 0)}
         />
       </div>
       {form && canTalk && (
@@ -391,7 +432,12 @@ export default function TaskDiscussion({
           className="space-y-3 rounded-xl bg-background p-3 shadow-sm [&_label]:text-xs [&_label]:font-medium [&_input]:text-sm [&_textarea]:text-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!ready || !validRecipient) return;
+            if (
+              !ready ||
+              !validRecipient ||
+              (["review", "delegate"].includes(form.kind) && !canDelegate)
+            )
+              return;
             const {
               kind,
               recipient,
@@ -411,7 +457,7 @@ export default function TaskDiscussion({
           }}
         >
           <h3 className="text-base font-semibold" tabIndex={-1} ref={focusForm}>
-            {tr(labels[form.kind])}
+            {membership ? tr("Partecipanti") : tr(labels[form.kind])}
           </h3>
           {query.isError && (
             <button
@@ -421,6 +467,33 @@ export default function TaskDiscussion({
             >
               {tr("Incarichi non disponibili · Riprova")}
             </button>
+          )}
+          {membership && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+                {(["invite", "watch"] as const).map((kind) => (
+                  <button
+                    type="button"
+                    className="min-h-10 rounded-lg text-xs font-medium aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm"
+                    key={kind}
+                    aria-pressed={kind === form.kind}
+                    onClick={() => setForm({ ...form, kind })}
+                  >
+                    {tr(labels[kind])}
+                  </button>
+                ))}
+              </div>
+              {members.has(form.recipient) && (
+                <p className="text-xs text-muted-foreground">
+                  {tr("Ruolo")} · {tr(labels[members.get(form.recipient)!])}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {tr(
+                  "Le notifiche non modificano i permessi. Scegli persone che possono già aprire questa attività.",
+                )}
+              </p>
+            </div>
           )}
           {form.kind !== "answer" && (
             <div className="space-y-1">
@@ -512,6 +585,7 @@ export default function TaskDiscussion({
               disabled={
                 !ready ||
                 !validRecipient ||
+                (["review", "delegate"].includes(form.kind) && !canDelegate) ||
                 (form.kind === "delegate" && !form.deadline) ||
                 (!["invite", "watch"].includes(form.kind) &&
                   !form.subject.trim())
@@ -580,7 +654,7 @@ export default function TaskDiscussion({
               const seen = receipts.some((a) => a.actor === me);
               return (
                 <>
-                  {admin && (
+                  {canDelegate && (
                     <button
                       type="button"
                       onClick={() => open("delegate", c.content, c.id)}
@@ -608,101 +682,18 @@ export default function TaskDiscussion({
           />
         </div>
         {active === "jobs" && (
-          <div className="space-y-2">
-            {children.length > 0 &&
-              childQuery.isSuccess &&
-              childRows.length === children.length && (
-                <div className="space-y-1.5 rounded-xl border bg-background p-3 text-xs">
-                  <label className="block font-medium">
-                    {tr("Incarichi conclusi ·")} {done} / {children.length}
-                    <progress
-                      className="mt-2 block h-2 w-full accent-primary"
-                      value={done}
-                      max={children.length}
-                    />
-                  </label>
-                </div>
-              )}
-            {admin && ready && (
-              <div className="flex flex-wrap gap-2">
-                {(["review", "request"] as const).map((kind) => (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    key={kind}
-                    onClick={() => open(kind)}
-                  >
-                    {tr(labels[kind])}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {query.isSuccess && !children.length && (
-              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                {tr("Nessun incarico delegato.")}
-              </p>
-            )}
-            {children.map((a) => {
-              const task = childRows.find((c) => c.id === a.id);
-              return (
-                <div
-                  className="space-y-1 rounded-xl border bg-background p-3"
-                  key={a.id}
-                >
-                  {task ? (
-                    <Link
-                      className="flex items-start gap-2 font-semibold text-primary hover:underline"
-                      to={"/azienda/attivita?tab=posta&scheda=" + a.id}
-                    >
-                      {task.stage === "done" ? (
-                        <CircleCheck
-                          size={17}
-                          className="mt-0.5 shrink-0 text-emerald-600"
-                        />
-                      ) : (
-                        <CircleDashed
-                          size={17}
-                          className="mt-0.5 shrink-0 text-muted-foreground"
-                        />
-                      )}
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {task.title} ↗
-                      </span>
-                    </Link>
-                  ) : childQuery.isLoading ? (
-                    tr("Caricamento…")
-                  ) : (
-                    tr("Incarico non disponibile")
-                  )}
-                  {task && (
-                    <p className="ps-6 text-xs leading-5 text-muted-foreground">
-                      {task.assigned_to
-                        ? person(task.assigned_to)
-                        : tr("Da assegnare")}{" "}
-                      ·{" "}
-                      {task.due_date
-                        ?.slice(0, 10)
-                        .split("-")
-                        .reverse()
-                        .join("/") ?? tr("Senza data")}{" "}
-                      · {tr(officeStatus(task.status))}
-                    </p>
-                  )}
-                  {a.blocking && task?.stage !== "done" && (
-                    <span className="ms-6 inline-block rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
-                      {tr("Bloccante")}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <TaskJobs
+            {...teamProps}
+            key={id + ":" + owner + ":" + children.length}
+            total={children.length}
+            owner={owner}
+            clearOwner={() => setOwner("")}
+          />
         )}
         {active === "files" && (
           <TaskAllegati
             delegate={
-              ready && admin ? (text) => open("delegate", text) : undefined
+              canDelegate ? (text) => open("delegate", text) : undefined
             }
             taskId={id}
             companyId={company}
@@ -716,7 +707,7 @@ export default function TaskDiscussion({
               taskTitle={title}
               companyId={company}
               onDelegate={
-                admin && ready
+                canDelegate
                   ? (item) =>
                       open(
                         "delegate",
@@ -731,95 +722,65 @@ export default function TaskDiscussion({
           </fieldset>
         )}
         {active === "people" && (
-          <>
-            <p className="text-xs leading-5 text-muted-foreground">
-              {tr(
-                "Le notifiche non modificano i permessi. Scegli persone che possono già aprire questa attività.",
-              )}
-            </p>
-            {admin && ready && (
-              <div className="flex flex-wrap gap-2">
-                {(["invite", "watch"] as const).map((kind) => (
-                  <Button
-                    key={kind}
-                    type="button"
-                    variant="outline"
-                    onClick={() => open(kind)}
-                  >
-                    + {tr(labels[kind])}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {query.isSuccess && !members.size && (
-              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                {tr("Nessun partecipante trovato.")}
-              </p>
-            )}
-            {[...members].map(([uid, k]) => (
-              <div
-                key={uid}
-                className="flex items-center gap-3 rounded-xl border bg-background p-2.5"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                  <UserRound size={17} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium [overflow-wrap:anywhere]">
-                    {person(uid)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {tr(labels[k])}
-                  </p>
-                </div>
-                {admin && ready && (
-                  <button
-                    type="button"
-                    className="min-h-10 rounded-lg px-2 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => send({ kind: "remove", recipient: uid })}
-                  >
-                    {tr("Rimuovi")}
-                  </button>
-                )}
-              </div>
-            ))}
-          </>
+          <TaskPeople
+            {...teamProps}
+            key={id}
+            members={members}
+            me={me}
+            eligible={new Set(staff.filter(canReceiveTask).map((u) => u.id))}
+            assignee={assignee}
+            showJobs={(uid) => {
+              setOwner(uid);
+              select("jobs");
+            }}
+            remove={(recipient) => send({ kind: "remove", recipient })}
+          />
         )}
         {active === "history" && (
           <>
+            {(events.length > 2 || historySearch) && (
+              <TaskSearch
+                value={historySearch}
+                change={setHistorySearch}
+                label={tr("Cerca") + " · " + tr("Cronologia")}
+              />
+            )}
+            {historySearch && !results.length && (
+              <p className="py-2 text-sm text-muted-foreground">
+                {tr("Nessun risultato")}
+              </p>
+            )}
             <ol className="ms-2 border-s ps-4">
-              {rows
-                .filter((a) => a.kind !== "read")
-                .map((a) => (
-                  <li
-                    key={a.id}
-                    className="relative pb-4 text-sm last:pb-1 [overflow-wrap:anywhere]"
+              {results.map((a) => (
+                <li
+                  key={a.id}
+                  className="relative pb-4 text-sm last:pb-1 [overflow-wrap:anywhere]"
+                >
+                  <span
+                    aria-hidden
+                    className="absolute -start-[21px] top-1.5 size-2.5 rounded-full bg-primary ring-2 ring-background"
+                  />
+                  <time
+                    dateTime={a.created_at}
+                    className="text-xs text-muted-foreground"
                   >
-                    <span
-                      aria-hidden
-                      className="absolute -start-[21px] top-1.5 size-2.5 rounded-full bg-primary ring-2 ring-background"
-                    />
-                    <time
-                      dateTime={a.created_at}
-                      className="text-xs text-muted-foreground"
-                    >
-                      {new Date(a.created_at).toLocaleString(
-                        document.documentElement.lang || "it-IT",
-                        { dateStyle: "medium", timeStyle: "short" },
-                      )}
-                    </time>
-                    <div>
-                      <strong className="font-medium">{person(a.actor)}</strong>{" "}
-                      · {tr(labels[a.kind])}
-                      {a.actor !== a.recipient && <> · {person(a.recipient)}</>}
-                    </div>
-                    {a.subject && (
-                      <p className="mt-1 rounded-lg border bg-background p-2">
-                        {a.subject}
-                      </p>
+                    {new Date(a.created_at).toLocaleString(
+                      document.documentElement.lang || "it-IT",
+                      { dateStyle: "medium", timeStyle: "short" },
                     )}
-                  </li>
-                ))}
+                  </time>
+                  <div>
+                    <strong className="font-medium">{person(a.actor)}</strong> ·{" "}
+                    {tr(labels[a.kind])}
+                    {a.actor !== a.recipient && <> · {person(a.recipient)}</>}
+                  </div>
+                  {a.subject && (
+                    <p className="mt-1 rounded-lg border bg-background p-2">
+                      {a.subject}
+                    </p>
+                  )}
+                </li>
+              ))}
             </ol>
             <TaskHistory
               company={company}
@@ -832,6 +793,7 @@ export default function TaskDiscussion({
         )}
         {active === "site" && (
           <TaskSite
+            completed={completed}
             id={id}
             company={company}
             admin={admin && ready}

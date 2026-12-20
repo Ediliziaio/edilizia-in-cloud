@@ -56,6 +56,28 @@ const add = (id, kind, person = "staff", ref = null) =>
 values(md5('${id}')::uuid,md5('parent')::uuid,'${kind}',md5('${person}')::uuid,${ref ? "md5('" + ref + "')::uuid" : "null"},'Misura','2026-12-20',${kind === "delegate"})`);
 const close = () =>
   run("update tasks set status='completata' where id=md5('parent')::uuid");
+// Simulazione sequenziale. Il rollback isola la prova dal collaudo successivo.
+await run("begin; reset role; create or replace function public.get_effective_company_id() returns uuid language sql as $$select md5(case when current_setting('app.who')='other' then 'B' else 'A' end)::uuid$$; set role authenticated;");
+await add("member", "invite");
+await add("change", "watch");
+await add("read-job", "request");
+await run("set app.who='staff'");
+await add("reply-job", "answer", "admin", "read-job");
+await add("read-message", "ack", "staff", "msg");
+await add("read-thread", "read", "staff");
+const countActions = async () => (await db.query("select count(*)::int as n from task_actions")).rows[0].n;
+assert.equal(await countActions(), 6);
+await run("set app.who='other'");
+assert.equal(await countActions(), 0);
+await run("set app.who='reader'");
+assert.equal(await countActions(), 0);
+await run("set app.who='admin'");
+assert.equal(await countActions(), 5);
+await add("end-role", "remove");
+assert.equal((await db.query("select assigned_to=md5('staff')::uuid as unchanged from tasks where id=md5('parent')::uuid")).rows[0].unchanged,true);
+await run("rollback");
+assert.equal(await countActions(), 0);
+console.log("OK quattro identità simulate, due aziende, cambio ruolo, risposta, lettura privata e responsabile invariato");
 await assert.rejects(add("bad", "delegate", "outside"));
 await assert.rejects(add("bad", "delegate", "staff", "fake"));
 await add("first", "delegate", "staff", "msg");

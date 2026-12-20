@@ -39,6 +39,7 @@ export default function TaskSite({
   id,
   company,
   admin,
+  completed = false,
   photo,
   toggle,
   review,
@@ -46,6 +47,7 @@ export default function TaskSite({
   id: string;
   company: string;
   admin: boolean;
+  completed?: boolean;
   photo: boolean;
   toggle: () => void;
   review: (v: string) => void;
@@ -220,12 +222,14 @@ export default function TaskSite({
               {tr("Aggiungi")} {missing.length} {tr("voci")}
             </Button>
           </fieldset>
-          <TaskPackage
-            key={model}
-            company={company}
-            id={id}
-            steps={models[model].map((v) => tr(v))}
-          />
+          {!completed && (
+            <TaskPackage
+              key={model}
+              company={company}
+              id={id}
+              steps={models[model].map((v) => tr(v))}
+            />
+          )}
           <div className="space-y-2 rounded-xl border bg-background p-3">
             <b>{tr("Controlli prima della chiusura")}</b>
             <p className="text-xs">
@@ -244,6 +248,7 @@ export default function TaskSite({
                   key={x}
                   size="sm"
                   variant="outline"
+                  disabled={completed}
                   onClick={() => review(tr(x))}
                 >
                   {tr(x)}

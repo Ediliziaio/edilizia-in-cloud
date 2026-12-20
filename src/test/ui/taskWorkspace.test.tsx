@@ -15,11 +15,18 @@ import TaskInbox from "@/components/attivita/TaskInbox";
 const state = vi.hoisted(() => ({
   role: "company_admin",
   readonly: false,
+  completed: false,
   action: vi.fn(),
   channel: vi.fn(),
   removeChannel: vi.fn(),
   mail: vi.fn(),
   invoke: vi.fn(),
+  content: [] as {
+    id: string;
+    user_id: string;
+    content: string;
+    created_at: string;
+  }[],
   actions: vi.fn(),
 }));
 vi.mock("@/lib/attivita/collaboration", async (importOriginal) => ({
@@ -69,18 +76,45 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
     removeChannel: state.removeChannel,
     functions: { invoke: state.invoke },
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
           order: async () => ({
-            data: [
-              {
-                id: "m1",
-                user_id: "luca",
-                content: "Misurare la porta",
-                created_at: "2026-12-20T08:00:00Z",
-              },
-            ],
+            data:
+              table === "task_checklist_items"
+                ? [
+                    {
+                      id: "c1",
+                      title: "Posa",
+                      assigned_to: "me",
+                      is_completed: false,
+                      position: 1,
+                    },
+                    {
+                      id: "c2",
+                      title: "Misure",
+                      assigned_to: "me",
+                      is_completed: true,
+                      position: 4,
+                    },
+                    {
+                      id: "c3",
+                      title: "Finiture",
+                      assigned_to: "luca",
+                      is_completed: false,
+                      position: 5,
+                    },
+                  ]
+                : state.content.length
+                  ? state.content
+                  : [
+                      {
+                        id: "m1",
+                        user_id: "luca",
+                        content: "Misurare la porta",
+                        created_at: "2026-12-20T08:00:00Z",
+                      },
+                    ],
           }),
         }),
       }),
@@ -91,8 +125,10 @@ setupRadixMenus();
 afterEach(cleanup);
 beforeEach(() => {
   state.channel.mockReset();
+  state.content = [];
   state.role = "company_admin";
   state.readonly = false;
+  state.completed = false;
   sessionStorage.clear();
   state.invoke.mockReset();
   state.action.mockReset();
@@ -110,6 +146,7 @@ function mount(
           <TaskInbox />
         ) : (
           <TaskDiscussion
+            completed={state.completed}
             company="A"
             id="parent"
             title="Sopralluogo"
@@ -364,9 +401,7 @@ it("separa sei sezioni e due strumenti, mantenendo la bozza quando si cambia vis
         await screen.findByText("Nessun incarico delegato."),
       ).toBeVisible();
     if (name === "Persone")
-      expect(
-        await screen.findByText("Nessun partecipante trovato."),
-      ).toBeVisible();
+      expect(await screen.findByText("Responsabile")).toBeVisible();
   }
   expect(input).toBeVisible();
   expect(input).toHaveValue("Rilievo da completare");
@@ -398,3 +433,254 @@ it.each([
     });
   },
 );
+
+const assignedJobs = [
+  {
+    id: "one",
+    title: "Verifica umidità",
+    status: "da_fare",
+    stage: "active",
+    due_date: "2001-02-01",
+    assigned_to: "luca",
+    priority: "alta",
+  },
+  {
+    id: "two",
+    title: "Controlla pavimento",
+    status: "completata",
+    stage: "done",
+    due_date: "2000-02-01",
+    assigned_to: "luca",
+  },
+  {
+    id: "three",
+    title: "Rilievo",
+    status: "da_fare",
+    stage: "active",
+    due_date: null,
+    assigned_to: "me",
+  },
+];
+function teamSetup() {
+  state.actions.mockResolvedValue([
+    {
+      id: "watch",
+      kind: "watch",
+      recipient: "luca",
+      actor: "me",
+      created_at: "2026-03-01",
+    },
+    ...assignedJobs.map((j) => ({
+      id: j.id,
+      kind: "delegate",
+      recipient: j.assigned_to,
+      actor: "me",
+      created_at: "2026-02-12",
+      blocking: j.id !== "three",
+      subject: j.title,
+    })),
+  ]);
+  state.mail.mockResolvedValue(assignedJobs);
+  mount();
+}
+async function tab(name: string) {
+  await screen.findByText("Misurare la porta");
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+it("unisce responsabile e osservatore, passa ai suoi aperti e rimuove il filtro", async () => {
+  teamSetup();
+  await tab("Persone");
+  expect(await screen.findByText("Responsabile")).toBeVisible();
+  expect(screen.getByText("Osservatore")).toBeVisible();
+  expect(screen.getByText("Partecipanti · 1")).toBeVisible();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Incarichi · Aperti/ }),
+  );
+  expect(screen.getByText("Verifica umidità")).toBeVisible();
+  expect(screen.queryByText("Rilievo")).toBeNull();
+  expect(screen.queryByText("Controlla pavimento")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Luca Sala" }));
+  expect(screen.getByText("Rilievo")).toBeVisible();
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+});
+it("ordina le scadenze, filtra i blocchi e non considera in ritardo le concluse", async () => {
+  teamSetup();
+  await tab("Incarichi");
+  const first = await screen.findByRole("link", { name: /Verifica umidità/ });
+  expect(first).toHaveAttribute(
+    "href",
+    "/azienda/attivita?tab=posta&scheda=one",
+  );
+  expect(screen.getAllByRole("link")[0]).toBe(first);
+  expect(screen.getByRole("button", { name: /In ritardo/ })).toHaveTextContent(
+    "1",
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Bloccante/ }));
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: /Tutti/ }));
+  fireEvent.change(screen.getByLabelText("Cerca attività"), {
+    target: { value: "umidita luca" },
+  });
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("non mostra percentuali o titoli ricavati da deleghe non accessibili", async () => {
+  teamSetup();
+  state.mail.mockResolvedValue(assignedJobs.slice(1));
+  await tab("Incarichi");
+  expect(await screen.findByText(/Incarico non disponibile/)).toBeVisible();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByText("Verifica umidità")).toBeNull();
+});
+it("delega con destinatario precompilato e attende la conferma", async () => {
+  teamSetup();
+  await tab("Persone");
+  fireEvent.click(await screen.findByRole("button", { name: "Delega" }));
+  expect(
+    screen.getByRole("combobox", { name: "Destinatario" }),
+  ).toHaveTextContent("Luca Sala");
+  expect(screen.getByText("Conferma")).toBeDisabled();
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("mantiene il ruolo attuale fino alla conferma del cambio", async () => {
+  teamSetup();
+  await tab("Persone");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Aggiungi persona" }),
+  );
+  await scegliNelMenu("Destinatario", "Luca Sala");
+  fireEvent.click(screen.getByRole("button", { name: "Osservatore" }));
+  expect(screen.getByText("Conferma")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Collaboratore" }));
+  expect(state.action).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Conferma"));
+  await waitFor(() => expect(state.action).toHaveBeenCalledTimes(1));
+  expect(state.action.mock.calls[0][4]).toMatchObject({
+    kind: "invite",
+    recipient: "luca",
+  });
+});
+it("chiede conferma per rimuovere un ruolo e consente di annullare", async () => {
+  teamSetup();
+  await tab("Persone");
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: /Altre azioni · Luca/ }),
+    { key: "ArrowDown" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Rimuovi/ }));
+  expect(screen.getByText(/Conferma rimozione/)).toBeVisible();
+  fireEvent.click(screen.getByText("Annulla"));
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("non propone nuove deleghe su una scheda conclusa", async () => {
+  state.completed = true;
+  teamSetup();
+  await tab("Persone");
+  expect(screen.queryByRole("button", { name: /Delega/ })).toBeNull();
+  await tab("Incarichi");
+  expect(
+    screen.queryByRole("button", { name: "Richiedi approvazione" }),
+  ).toBeNull();
+});
+it("in sola lettura filtra gli incarichi ma non gestisce i partecipanti", async () => {
+  state.readonly = true;
+  teamSetup();
+  await tab("Persone");
+  expect(screen.queryByRole("button", { name: "Aggiungi persona" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Altre azioni/ })).toBeNull();
+  await tab("Incarichi");
+  expect(await screen.findByRole("button", { name: /Aperti/ })).toBeEnabled();
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("filtra cronologia e commenti separatamente, conservando il testo", async () => {
+  state.content = [
+    "Misurare la porta",
+    "Rilievo quote",
+    "Consegna martedì",
+  ].map((content, i) => ({
+    content,
+    id: String(i),
+    user_id: "luca",
+    created_at: "2026-03-01",
+  }));
+  teamSetup();
+  const search = await screen.findByLabelText("Cerca nei messaggi");
+  fireEvent.change(search, { target: { value: "martedi" } });
+  expect(screen.queryByText("Misurare la porta")).toBeNull();
+  expect(screen.getByText("Consegna martedì")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cronologia" }));
+  fireEvent.change(await screen.findByLabelText("Cerca · Cronologia"), {
+    target: { value: "pavimento" },
+  });
+  expect(screen.getByText("Controlla pavimento")).toBeVisible();
+  expect(screen.queryByText("Verifica umidità")).toBeNull();
+});
+it("nella checklist Miei mostra solo le voci aperte della persona corrente", async () => {
+  mount();
+  await tab("Checklist");
+  fireEvent.click(await screen.findByRole("button", { name: /Miei/ }));
+  expect(screen.getByText("Posa")).toBeVisible();
+  expect(screen.queryByText("Misure")).toBeNull();
+  expect(screen.queryByText("Finiture")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Conclusi/ }));
+  expect(screen.getByText("Misure")).toBeVisible();
+});
+it("carica 101 incarichi in tre pagine e mantiene l'ultimo ricercabile", async () => {
+  const tasks = Array.from({ length: 101 }, (_, i) => ({
+    ...assignedJobs[0],
+    id: String(i),
+    title: "Test " + i,
+  }));
+  state.actions.mockResolvedValue(
+    tasks.map((t) => ({
+      id: t.id,
+      actor: "me",
+      recipient: "luca",
+      kind: "delegate",
+    })),
+  );
+  state.mail.mockImplementation(async (_c, _mode, _page, ids: string[]) =>
+    tasks.filter((t) => ids.includes(t.id)),
+  );
+  mount();
+  await tab("Incarichi");
+  fireEvent.change(await screen.findByLabelText("Cerca attività"), {
+    target: { value: "Test 100" },
+  });
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  expect(screen.getByText("Test 100")).toBeVisible();
+  expect(state.mail.mock.calls.map((c) => c[3].length)).toEqual([50, 50, 1]);
+});
+it("il nuovo tentativo dopo un errore ripristina gli incarichi", async () => {
+  teamSetup();
+  state.mail.mockRejectedValueOnce(Error("offline"));
+  await tab("Incarichi");
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Incarichi non disponibili/ }),
+  );
+  expect(await screen.findByText("Rilievo")).toBeVisible();
+});
+it("limita l'elenco ai collaboratori e cerca per nome fra i partecipanti", async () => {
+  state.actions.mockResolvedValue(
+    ["invite", "watch", "watch"].map((kind, i) => ({
+      kind,
+      id: String(i),
+      recipient: "staff" + i,
+      actor: "me",
+      created_at: "2026-12-01",
+    })),
+  );
+  mount();
+  await tab("Persone");
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Collaboratore 1/ }),
+  );
+  expect(screen.queryByText("Responsabile")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Tutti 4/ }));
+  fireEvent.change(screen.getByLabelText("Cerca per nome"), {
+    target: { value: "sala" },
+  });
+  expect(screen.getByText("Responsabile")).toBeVisible();
+  expect(screen.queryByText("Osservatore", { selector: "span" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Osservatore 0" })).toBeVisible();
+});

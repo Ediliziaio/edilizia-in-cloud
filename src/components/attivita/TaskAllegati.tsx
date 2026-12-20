@@ -1,4 +1,6 @@
-import {TaskPhoto} from "./TaskPhoto";
+import { TaskSearch, TaskFilters } from "./TaskFilter";
+import { matchesTask } from "@/lib/attivita/workspace";
+import { TaskPhoto } from "./TaskPhoto";
 import { AudioNote, FilePreview } from "./AudioNote";
 /**
  * Allegati di un'attività: foto di cantiere, bolle, DDT, verbali.
@@ -37,7 +39,7 @@ interface Allegato {
 }
 
 interface Props {
-  delegate?:(text:string)=>void;
+  delegate?: (text: string) => void;
   taskId: string;
   companyId: string;
   readOnly?: boolean;
@@ -60,13 +62,15 @@ function nomeSicuro(nome: string): string {
   );
 }
 
-export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
+export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
   const t = useT();
   const { user } = useAuth();
   const solaLettura = usePermissions().solaLettura || readOnly;
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [caricamento, setCaricamento] = useState(false);
+  const [search, change] = useState("");
+  const [kind, select] = useState<"all" | "image" | "audio" | "docs">("all");
   const chiave = ["task-attachments", taskId, user?.id, companyId];
 
   const {
@@ -91,6 +95,13 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
     },
   });
 
+  const found = allegati.filter((a) => matchesTask(search, a.file_name));
+  const groups = {
+    all: found,
+    image: found.filter((a) => a.mime_type?.startsWith("image/")),
+    audio: found.filter((a) => a.mime_type?.startsWith("audio/")),
+    docs: found.filter((a) => !a.mime_type?.match(/^(image|audio)\//)),
+  };
   const carica = async (files: FileList | File[] | null) => {
     if (solaLettura || caricamento || !files || files.length === 0) return;
     setCaricamento(true);
@@ -149,8 +160,10 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
             ? t("Allegato caricato")
             : t("{n} allegati caricati", { n: caricati }),
         );
-        queryClient.invalidateQueries({queryKey:["task-mail"]});
-      queryClient.invalidateQueries({ queryKey: chiave });
+        change("");
+        select("all");
+        queryClient.invalidateQueries({ queryKey: ["task-mail"] });
+        queryClient.invalidateQueries({ queryKey: chiave });
         queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
       }
       return caricati > 0;
@@ -191,7 +204,7 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
     },
     onSuccess: () => {
       toast.success(t("Allegato eliminato"));
-      queryClient.invalidateQueries({queryKey:["task-mail"]});
+      queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       queryClient.invalidateQueries({ queryKey: chiave });
       queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
     },
@@ -243,7 +256,12 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
         aria-label={t("Carica allegati")}
       />
       {!solaLettura && (
-        <AudioNote delegate={delegate} key={taskId} upload={carica} busy={caricamento} />
+        <AudioNote
+          delegate={delegate}
+          key={taskId}
+          upload={carica}
+          busy={caricamento}
+        />
       )}
       {!solaLettura && (
         <button
@@ -258,9 +276,37 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
           onClick={() => inputRef.current?.click()}
         >
           <Upload size={18} aria-hidden />
-          {caricamento ? t("Caricamento…") : t("Trascina qui i file o selezionali")}
-          <span className="text-xs font-normal text-muted-foreground">20 MB / {t("File")}</span>
+          {caricamento
+            ? t("Caricamento…")
+            : t("Trascina qui i file o selezionali")}
+          <span className="text-xs font-normal text-muted-foreground">
+            20 MB / {t("File")}
+          </span>
         </button>
+      )}
+      {(allegati.length > 2 || search || kind !== "all") && (
+        <div className="space-y-2">
+          <TaskSearch
+            label={t("Cerca") + " · " + t("Allegati")}
+            value={search}
+            change={change}
+          />
+          <TaskFilters<"all" | "image" | "audio" | "docs">
+            active={kind}
+            select={select}
+            items={[
+              ["all", "Tutti", groups.all.length],
+              ["image", "Immagini", groups.image.length],
+              ["docs", "Documenti", groups.docs.length],
+              ["audio", "Audio", groups.audio.length],
+            ]}
+          />
+          {allegati.length > 0 && !groups[kind].length && (
+            <p className="text-sm text-muted-foreground">
+              {t("Nessun risultato")}
+            </p>
+          )}
+        </div>
       )}
       {isLoading ? (
         <p className="text-xs text-muted-foreground">{t("Caricamento…")}</p>
@@ -276,15 +322,20 @@ export function TaskAllegati({ taskId, companyId, readOnly,delegate }: Props) {
         </p>
       ) : (
         <ul className="divide-y">
-          {allegati.map((a) => {
+          {groups[kind].map((a) => {
             const Icona = a.mime_type?.startsWith("image/")
               ? ImageIcon
               : FileText;
             return (
               <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Icona className="h-4 w-4 shrink-0 text-orange-600" />
-                {!solaLettura&&/^image\/(jpeg|png|webp)$/i.test(a.mime_type??"")&&<TaskPhoto path={a.storage_path} upload={carica}/>}
-                <FilePreview delegate={delegate} canTranscribe={!solaLettura}
+                {!solaLettura &&
+                  /^image\/(jpeg|png|webp)$/i.test(a.mime_type ?? "") && (
+                    <TaskPhoto path={a.storage_path} upload={carica} />
+                  )}
+                <FilePreview
+                  delegate={delegate}
+                  canTranscribe={!solaLettura}
                   key={a.storage_path}
                   path={a.storage_path}
                   mime={a.mime_type ?? ""}
