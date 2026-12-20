@@ -172,7 +172,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
   return {
     ricavi: colonne(ricavi), voci, costiDiretti: colonne(costi), margineDiretto: colonne(diretto),
     struttura: colonne(strutt), margineDopoStruttura: colonne(dopo), marginePct,
-    stimaCompleta: vociDaStimare.length === 0 && sA != null,
+    stimaCompleta: vociDaStimare.length === 0 && sA != null && sC != null && dopo.finale != null,
     vociDaStimare, cause, altreCause,
     costiFinaliNoti: euro(noti), margineDirettoMassimo: euro(rF - noti),
   };

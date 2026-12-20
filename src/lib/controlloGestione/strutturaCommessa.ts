@@ -329,3 +329,12 @@ export function spesaFissaMensile(cost: StructureFixedCost) {
   return quotaNonRipartita(finite(cost.amount), cost.allocations, cost.quota_magazzino)
     * recurrenceMultiplier(cost.recurrence ?? "monthly");
 }
+
+/** Il costo già assorbito resta storico. Solo i giorni ancora da lavorare usano la quota corrente. */
+export function strutturaResidua(inizio: string | null, fine: string | null, oggi: string,
+  mensile: number | null, concluso: boolean): number | null {
+  if (concluso) return 0;
+  if (!oggi || !inizio || !fine || fine <= oggi || mensile == null || mensile < 0) return null;
+  const mesi = mesiApertura(inizio > oggi ? inizio : oggi, fine, fine);
+  return mesi == null ? null : Math.round(mesi * mensile * 100) / 100;
+}

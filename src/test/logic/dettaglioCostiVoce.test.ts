@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { costiDellaVoce, quotaDellaCommessa, type CostoDellaVoce } from "@/components/orders/DettaglioCostiVoceDialog";
-import { filtroDelDettaglio } from "@/components/orders/PrevisioneFineLavori";
+import { costiDellaVoce, quotaDellaCommessa, type CostoDellaVoce } from "@/lib/orders/filtroDettaglioConto";
+import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 
 const O = "11111111-1111-4111-8111-111111111111";
 const F = "22222222-2222-4222-8222-222222222222";

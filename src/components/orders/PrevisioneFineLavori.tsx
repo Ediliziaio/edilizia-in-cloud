@@ -1,3 +1,4 @@
+import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 /**
  * Previsione a fine lavori: budget, consuntivo ad oggi, a finire, finale e
  * scostamento, con «Perché è cambiato il margine?». I numeri li calcola
@@ -8,7 +9,7 @@
  * Senza commessa (simulazione) restano solo in pagina.
  */
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { FiltroCostiVoce } from "@/components/orders/DettaglioCostiVoceDialog";
+import type { FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
 import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/orders/SpiegazionePrevisioneDialog";
 import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
@@ -50,19 +51,6 @@ const DettaglioCostiVoceDialog = lazy(() => import("@/components/orders/Dettagli
 
 /** Le voci fatte di fatture e costi dei fornitori: si aprono in finestra, senza lasciare la commessa. */
 const VOCI_DA_FATTURE = new Set(["materiali", "subappalti", "professionisti", "noleggi", "cantiere", "struttura", "da_classificare"]);
-/** Le righe di dettaglio fatte dei soli costi diretti di una voce (senza ordini d'acquisto né squadre). */
-const CONTO_DEL_DETTAGLIO: Record<string, Extract<FiltroCostiVoce, { per: "conto" }>["voce"]> = {
-  "fatture-materiali": "materiali", "fatture-subappalti": "subappalti", "costi-personale": "manodopera",
-};
-
-/** Che cosa apre una riga di dettaglio: una fase di lavoro, i costi diretti di una voce, oppure niente. */
-export function filtroDelDettaglio(id: string): FiltroCostiVoce | null {
-  const fase = /^fase-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$/i.exec(id);
-  if (fase) return { per: "fase", faseId: fase[1] };
-  if (id === "acquisti") return { per: "ordini" };
-  return CONTO_DEL_DETTAGLIO[id] ? { per: "conto", voce: CONTO_DEL_DETTAGLIO[id] } : null;
-}
-
 /**
  * Fino al 19/12/2026 le stime restavano su questo browser. Quelle rimaste qui si portano
  * sulla commessa la prima volta che la apre chi può modificarla, poi si cancellano.
@@ -86,6 +74,7 @@ export interface PrevisioneFineLavoriProps {
   impegniOda: number;
   /** Contratti di subappalto: la parte non ancora maturata. */
   subappaltiDaMaturare: number;
+  quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
   mostraMargini: boolean;
@@ -140,14 +129,16 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const [aperte, setAperte] = useState<Record<string, boolean>>({});
   const [finestra, setFinestra] = useState<{ titolo: string; filtro: FiltroCostiVoce; manodopera?: number; nelConto?: number } | null>(null);
   const [spiegato, setSpiegato] = useState<Totale | null>(null);
+  const [ritardo, setRitardo] = useState(0);
+  const impatto = Math.round(ritardo * (props.quotaMensile ?? 0) * 100) / 100;
   const { previsione, approssimate } = useMemo(() => {
     const { voci, approssimate } = vociDaConto(props.righe, {
       impegniInclusi: { materiali: props.impegniOda },
       impegniAggiuntivi: { subappalti: { label: "Subappalti e ditte", importo: props.subappaltiDaMaturare } },
       stime,
     });
-    return { previsione: previsioneAFinire({ ricavi: props.ricavi, voci, struttura: props.struttura }), approssimate };
-  }, [props.righe, props.ricavi, props.struttura, props.impegniOda, props.subappaltiDaMaturare, stime]);
+    return { previsione: previsioneAFinire({ ricavi: props.ricavi, voci, struttura: { ...props.struttura, futura: props.struttura.futura == null ? null : props.struttura.futura + impatto } }), approssimate };
+  }, [props.righe, props.ricavi, props.struttura, props.impegniOda, props.subappaltiDaMaturare, stime, impatto]);
   const p = previsione;
   // Fine lavori è la vista predefinita solo se la stima è completa.
   const [vistaScelta, setVista] = useState<Vista | null>(null);
@@ -273,8 +264,19 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     </tr>
   );
 
+  if (salvate.isLoading) return <p role="status">{t("Caricamento delle stime…")}</p>;
+  if (salvate.isError) return <p role="alert">{t("Stime non disponibili. Previsione sospesa.")} <button type="button" onClick={()=>void salvate.refetch()}>{t("Riprova")}</button></p>;
   return (
     <section aria-labelledby="ce-fine-lavori" className="mb-3 rounded-xl border bg-white p-3 text-sm dark:bg-background">
+      {props.quotaMensile != null && props.struttura.futura != null && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-2 text-xs">
+        <label>{t("Simula un ritardo")}
+          <select className="ml-2 rounded border bg-background p-1" value={ritardo} onChange={e=>{setRitardo(Number(e.target.value)); setVista("fine");}}>
+            {Array.from({length:13},(_,i)=><option key={i} value={i}>{i===0?t("Nessun ritardo"):i===1?t("1 mese"):t("{n} mesi",{n:i})}</option>)}
+          </select>
+        </label>
+        <span>{t("Quota mensile")} {eur(props.quotaMensile)}</span>
+        {ritardo>0 && <strong role="status">{t("Simulazione temporanea")} · +{eur(impatto)} {t("di struttura")}</strong>}
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ce-fine-lavori" className="text-sm font-semibold">{t("Previsione a fine lavori")}</h3>
         <div role="group" aria-label={t("Vista")} className="inline-flex rounded-md border p-0.5 text-xs">

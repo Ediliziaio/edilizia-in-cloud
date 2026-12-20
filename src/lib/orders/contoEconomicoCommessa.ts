@@ -11,7 +11,7 @@
  *   (il resto); costi diretti per voce dal CONTO DI COSTO (dal 18/12/2026,
  *   vociCantierePerConto: scelta dell'azienda, mappa di serie, tipo del fornitore;
  *   senza niente di questo «Costi da classificare», una riga sua). Quello che la
- *   vista conta e la lettura dei costi non trova va in «oneri e costi di cantiere»,
+ *   vista conta e la lettura per voce non trova resta da classificare,
  *   così il totale torna.
  * - preventivo = il costo previsto delle lavorazioni (economiaFasi, lo stesso
  *   della scheda Lavorazioni): materiali, manodopera, ditte. Le altre voci non
@@ -169,7 +169,10 @@ export function contoEconomicoCommessa(input: {
       attribuiti += v;
     }
   }
-  diretti.cantiere += f(k.diretti) - attribuiti;
+  // Nel percorso per voce non trasformare anomalie di quadratura in oneri reali.
+  const deltaDiretti = c(f(k.diretti) - attribuiti);
+  if (k.direttiPerVoce) diretti.da_classificare += deltaDiretti;
+  else diretti.cantiere += deltaDiretti;
 
   const persone = Math.min(f(k.persone), f(k.manodopera));
   const consuntivo: Record<VoceConto, number> = {
@@ -195,11 +198,11 @@ export function contoEconomicoCommessa(input: {
   const ordine: VoceConto[] = ["materiali", "manodopera", "subappalti", "professionisti", "noleggi", "cantiere", "struttura", "da_classificare", "provvigioni", "rimborsi", "errori"];
   const righe: RigaConto[] = ordine
     .map((key) => {
-      const prev = haPreventivo && preventivo[key] != null && preventivo[key]! > 0 ? c(preventivo[key]!) : null;
+      const prev = haPreventivo && preventivo[key] != null && (key !== "provvigioni" || p?.provvigioni != null) ? c(preventivo[key]!) : null;
       const cons = c(consuntivo[key]);
       const aOggi = prev != null && av != null ? c(prev * av / 100) : null;
       return {
-        key, label: LABEL[key],
+        key, label: key === "da_classificare" && k.direttiPerVoce && deltaDiretti !== 0 ? LABEL[key] + " · differenza " + deltaDiretti.toLocaleString("it-IT", {style:"currency",currency:"EUR"}) : LABEL[key],
         gruppo: key === "provvigioni" || key === "rimborsi" || key === "errori" ? "commerciali" as const : "diretti" as const,
         preventivo: prev, consuntivo: cons,
         incidenzaPreventivo: prev == null ? null : perc(prev, ricavi),
@@ -220,8 +223,8 @@ export function contoEconomicoCommessa(input: {
   const margineMaturato = c(ricavoMaturato - costiConsuntivo);
   // La scala dei margini: ricavi − variabili = contribuzione; − la propria
   // squadra = margine di commessa; − struttura = margine netto. Nessun numero
-  // nuovo: la squadra è la voce «manodopera», già dentro il totale dei costi.
-  const squadraCons = c(consuntivo.manodopera);
+  // nuovo: la squadra comprende solo le persone interne, escluse le fatture di terzi.
+  const squadraCons = c(persone);
   const squadraPrev = haPreventivo && preventivo.manodopera != null ? c(preventivo.manodopera) : null;
 
   return {

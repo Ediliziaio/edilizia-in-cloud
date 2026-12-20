@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOrderEconomicsBase } from "@/hooks/useOrderEconomicsBase";
 import { useOrderControlTasks } from "@/hooks/useOrderControlTasks";
 import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructure";
-import { calculateOrderStructureImpact } from "@/lib/controlloGestione/strutturaCommessa";
+import { residuoSubappaltiNetto } from "@/lib/orders/quadroPagamenti";
+import { calculateOrderStructureImpact, strutturaResidua } from "@/lib/controlloGestione/strutturaCommessa";
 import { fmtMesi, mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
@@ -245,9 +246,7 @@ export function OrderEconomicsSummary({
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
   const impegniOda = useImpegniAcquisti(orderId, true);
   const quadroPagamenti = useQuadroPagamenti(orderId);
-  const subappaltiDaMaturare = useMemo(() => (quadroPagamenti.data?.uscite ?? [])
-    .filter((u) => u.origine_tipo === "subappalto" && u.contratto != null)
-    .reduce((somma, u) => somma + Math.max(0, (u.contratto ?? 0) - (u.maturato_lordo ?? 0)), 0), [quadroPagamenti.data]);
+  const subappaltiDaMaturare = useMemo(() => residuoSubappaltiNetto(quadroPagamenti.data?.uscite ?? []), [quadroPagamenti.data]);
   const ricaviPrevisione = useMemo(() => ({
     budget: actual.baseRevenue,
     // Con i SAL (regola del main): vale l'ultimo confermato; senza nessun SAL confermato il maturato
@@ -258,9 +257,11 @@ export function OrderEconomicsSummary({
   const strutturaPrevisione = useMemo(() => ({
     budget: conto.struttura.preventivo,
     maturata: conto.struttura.consuntivo,
-    futura: conto.struttura.preventivo == null || conto.struttura.consuntivo == null
-      ? null : Math.max(0, conto.struttura.preventivo - conto.struttura.consuntivo),
-  }), [conto.struttura]);
+    futura: strutturaResidua(workStartDate, workEndDate, structure.data?.today ?? "",
+      structure.data?.monthlyPerActiveOrder ?? null,
+      (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
+        !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId))),
+  }), [conto.struttura, workStartDate, workEndDate, structure.data, avanzamentoPct, fulfillmentStatus, currentStatusId]);
   const [controlliAperti, setControlliAperti] = useState(false);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
   const permessi = usePermissions();
@@ -430,7 +431,7 @@ export function OrderEconomicsSummary({
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
   const costsLoading = itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
-  if (baseError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
+  if (baseError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
       <Card id="section-conto-economico" className="scroll-mt-24">
@@ -712,9 +713,12 @@ export function OrderEconomicsSummary({
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
           <AffidabilitaConto orderId={orderId} className="mb-3" />
-          <PrevisioneFineLavori orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
+            <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
+          : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
+          <PrevisioneFineLavori key={orderId} quotaMensile={structure.data?.monthlyPerActiveOrder} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
             impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
-            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />
+            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
           {/* Da telefono bastano i tre numeri: il dettaglio per voce è da scrivania. */}
           {/* La vista di prima resta a portata di mano, chiusa: i numeri in evidenza sono quelli qui sopra. */}
           <details className="max-md:hidden">

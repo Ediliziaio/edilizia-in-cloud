@@ -1,3 +1,5 @@
+import { allPaymentRows } from "@/hooks/useSupplierPayments";
+import { costiPerDestinazione } from "./quoteCostoCommessa";
 /**
  * Dossier economico della commessa: tutto quello che serve per stamparne
  * l'economia (Economia → «Scarica conto economico» e il Riepilogo commessa),
@@ -74,8 +76,8 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
       .eq("order_id", orderId).in("movement_type", ["carico", "scarico"])).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("company_costs").select(campiCosto).eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }]))).catch((): Record<string, unknown>[] => []),
+    allPaymentRows<CostoRiga>((da,a) => db.from("company_costs").select(campiCosto).eq("order_id", orderId).filter("annullato_il","is","null").order("id").range(da,a)),
+    allPaymentRows<CostoRiga>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
     conUscite ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
     righe<Record<string, unknown>>(db.from("order_employees").select("total_cost, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("order_salespeople").select("commission_amount, deduction_amount, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
@@ -119,9 +121,10 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
   if (mappaVoci === undefined && o.company_id) {
     const { data: scelte, error } = await Promise.resolve(db.from("conti_costo_voce_cantiere").select("conto, voce").eq("company_id", o.company_id))
       .catch((e: unknown): { data: unknown[] | null; error: unknown } => ({ data: null, error: e }));
-    mappaVoci = error && !tabellaMancante(error) ? null : mappaContoVoce((scelte ?? []) as Array<{ conto: string | null; voce: string | null }>);
+    if (error && !tabellaMancante(error)) throw error;
+    mappaVoci = mappaContoVoce((scelte ?? []) as Array<{ conto: string | null; voce: string | null }>);
   }
-  const perVoce = direttiPerVoce(visti.values() as Iterable<CostoRiga>, orderId, mappaVoci);
+  const perVoce = direttiPerVoce(await costiPerDestinazione(db, [...visti.values()] as unknown as CostoRiga[], orderId), orderId, mappaVoci);
 
   const oggi = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const inizio = (o.work_start_date as string) ?? null;

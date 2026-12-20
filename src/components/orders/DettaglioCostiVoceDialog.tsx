@@ -1,3 +1,5 @@
+import { costiDellaVoce, type CostoDellaVoce, type FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
+import { costiPerDestinazione } from "@/lib/orders/quoteCostoCommessa";
 /**
  * Conto economico della commessa → «cosa c'è dentro questo numero» (18/12/2026).
  *
@@ -22,8 +24,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatters";
 import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
 import { etichettaCategoria } from "@/lib/fatturazione/contoPerRiga";
-import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
-import { partiPerVoce, type MappaContoVoce } from "@/lib/orders/vociCantierePerConto";
 import { useVociCantiereAzienda } from "@/hooks/useVociCantiereAzienda";
 import { VoceCantiereDelCosto } from "@/components/costi/VoceCantiereDelCosto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -34,71 +34,7 @@ const RiepilogoFatturaRicevuta = lazy(() => import("@/components/fatturazione/Ri
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-/** Che cosa si sta aprendo: una voce del conto, un tipo di fornitore o una fase di lavoro. */
-export type FiltroCostiVoce =
-  | { per: "voce"; voce: VoceConto }
-  /** Solo i costi diretti della voce: senza le fatture degli ordini d'acquisto. */
-  | { per: "conto"; voce: VoceConto }
-  | { per: "tipo"; tipo: string }
-  | { per: "ordini" }
-  | { per: "fase"; faseId: string };
-
-export interface CostoDellaVoce {
-  id: string;
-  name: string | null;
-  amount: number | null;
-  category: string | null;
-  order_id: string | null;
-  allocations: unknown;
-  purchase_order_id: string | null;
-  order_external_team_id: string | null;
-  order_work_phase_id: string | null;
-  documento_riferimento: string | null;
-  documento_data: string | null;
-  ripartizione_categorie: unknown;
-  conto_generale_id?: string | null;
-  suppliers: { name: string | null; tipo: string | null } | null;
-}
-
 const dataIt = (iso?: string | null) => (iso && !iso.startsWith("9999") ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
-
-/** La parte del costo che tocca alla commessa: la sua percentuale se è ripartito, tutto se è suo. */
-export function quotaDellaCommessa(c: Pick<CostoDellaVoce, "order_id" | "amount" | "allocations">, orderId: string): number {
-  const importo = Number(c.amount) || 0;
-  if (Array.isArray(c.allocations) && c.allocations.length > 0) {
-    const pct = c.allocations
-      .filter((a) => (a as { order_id?: unknown })?.order_id === orderId)
-      .reduce((s: number, a) => s + (Number((a as { pct?: unknown })?.pct) || 0), 0);
-    return Math.round(importo * pct) / 100;
-  }
-  return c.order_id === orderId ? importo : 0;
-}
-
-/**
- * I costi che entrano nel filtro, con la quota della commessa; i più pesanti in cima.
- * Per una voce la quota è la somma delle sole parti del costo che cadono in quella voce.
- */
-export function costiDellaVoce(costi: CostoDellaVoce[], filtro: FiltroCostiVoce, orderId: string, mappa?: MappaContoVoce | null) {
-  const righe: Array<{ costo: CostoDellaVoce; quota: number }> = [];
-  for (const c of costi) {
-    const quota = quotaDellaCommessa(c, orderId);
-    if (Math.abs(quota) < 0.005) continue;
-    if (filtro.per === "fase") { if (c.order_work_phase_id === filtro.faseId) righe.push({ costo: c, quota }); continue; }
-    if (filtro.per === "ordini") { if (c.purchase_order_id) righe.push({ costo: c, quota }); continue; }
-    // Le fatture degli ordini d'acquisto stanno nei materiali («Acquisti e ordini ai fornitori»):
-    // aprendo tutta la voce si vedono, aprendo solo i costi diretti o un tipo di fornitore no, sennò si conterebbero due volte.
-    if (c.purchase_order_id) { if (filtro.per === "voce" && filtro.voce === "materiali") righe.push({ costo: c, quota }); continue; }
-    // Le ditte esterne entrano nel conto dal costo della squadra, non dalle loro fatture.
-    if (c.order_external_team_id) continue;
-    const tipo = c.suppliers?.tipo ?? null;
-    if (filtro.per === "tipo") { if ((tipo ?? "nessuno") === filtro.tipo) righe.push({ costo: c, quota }); continue; }
-    const nellaVoce = partiPerVoce(c, { mappa, tipoFornitore: tipo, importo: quota })
-      .filter((p) => p.voce === filtro.voce)
-      .reduce((s, p) => s + p.importo, 0);
-    if (Math.abs(nellaVoce) >= 0.005) righe.push({ costo: c, quota: Math.round(nellaVoce * 100) / 100 });
-  }
-  return righe.sort((a, b) => b.quota - a.quota);
-}
 
 export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, onClose }: {
   orderId: string;
@@ -125,7 +61,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
         allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi)
           .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il", null).order("id").range(da, a)),
       ]);
-      const costi = [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()];
+      const costi = await costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);
       const fatture = new Map<string, { id: string; numero: string | null; data: string | null }>();
       for (let i = 0; i < costi.length; i += 100) {
         const blocco = costi.slice(i, i + 100).map((c) => c.id);
@@ -163,7 +99,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                   : t("Fatture e costi della commessa che fanno questo numero. Importi senza IVA, per la quota della commessa.")}
             </DialogDescription>
           </DialogHeader>
-          {isError ? (
+          {isError || vociAzienda.isError ? (
             <p role="alert" className="rounded-md border border-amber-300 p-3 text-sm">{t("Non riesco a leggere i costi della commessa.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
           ) : isLoading ? <Skeleton className="h-40 w-full" /> : (
             <div className="space-y-3">

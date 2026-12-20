@@ -1,3 +1,4 @@
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 /**
  * Fatture e costi → Subappaltatori: ditta per ditta quanto è maturato, pagato e da pagare e a che punto
  * sono i SAL. SAL, verbali, ritenute e pagamenti si gestiscono nella vera scheda dell'impresa, aperta in
@@ -5,6 +6,7 @@
  * In Cantiere → Lavorazioni la stessa lettura in una riga per ditta.
  */
 import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
+import { ConfrontoSubappalto } from "./ConfrontoSubappalto";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users } from "lucide-react";
@@ -40,12 +42,10 @@ function useRigheSubappalti(orderId: string) {
     enabled: !!companyId && !!orderId,
     queryFn: async (): Promise<{ contratti: ContrattoRiga[]; sal: SalRiga[] }> => {
       const [contratti, sal] = await Promise.all([
-        db.from("contratti_subappalto").select("id, subappaltatore_id").eq("company_id", companyId).eq("order_id", orderId),
-        db.from("sal_subappaltatori").select("id, contratto_id, subappaltatore_id, numero_sal, stato, data_emissione, importo_netto").eq("company_id", companyId).eq("order_id", orderId),
+        loadCatalogPages<ContrattoRiga>((da,a) => db.from("contratti_subappalto").select("id, subappaltatore_id").eq("company_id", companyId).eq("order_id", orderId).order("id").range(da,a)),
+        loadCatalogPages<SalRiga>((da,a) => db.from("sal_subappaltatori").select("id, contratto_id, subappaltatore_id, numero_sal, stato, data_emissione, importo_netto").eq("company_id", companyId).eq("order_id", orderId).order("id").range(da,a)),
       ]);
-      if (contratti.error) throw contratti.error;
-      if (sal.error) throw sal.error;
-      return { contratti: contratti.data ?? [], sal: sal.data ?? [] };
+      return { contratti, sal };
     },
   });
   const righe = useMemo(
@@ -84,6 +84,9 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
   const permessi = usePermissions();
   const { righe, companyId, isLoading, isError, riprova } = useRigheSubappalti(orderId);
   const { apri, scheda } = useSchedaImpresa(orderId, companyId);
+  const [confronto, setConfronto] = useState<string | null>(null);
+  const selezionata = confronto ? righe.find(r => r.contrattoId === confronto) : undefined;
+  const puoConfrontare = permessi.canViewCosts && permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables;
   const [filtro, setFiltro] = useState<string | null>(null);
   const [costoAperto, setCostoAperto] = useState<string | null>(null);
   const [ricerca, setRicerca] = useState("");
@@ -144,6 +147,8 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
         {r.sal.length > 1 && <span className="text-xs text-muted-foreground">+{r.sal.length - 1}</span>}
       </span>
     ) : <span className="text-muted-foreground">—</span> },
+    ...(puoConfrontare ? [{ titolo: t("Analisi"), chiave: "confronto", cella: (r: RigaSubappalto) => r.contrattoId ?
+      <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" onClick={e=>{ e.stopPropagation(); setConfronto(r.contrattoId); }}>{t("Confronta")}</Button> : "—" }] : []),
     { titolo: t("Contratto"), chiave: "contratto", destra: true, valore: (r) => r.uscita.contratto, cella: (r) => (r.uscita.contratto != null ? formatCurrency(r.uscita.contratto) : "—") },
     { titolo: t("Maturato"), chiave: "maturato", destra: true, valore: (r) => r.uscita.maturato_lordo, cella: (r) => (r.uscita.maturato_lordo != null ? formatCurrency(r.uscita.maturato_lordo) : "—") },
     { titolo: t("Ritenute"), chiave: "ritenute", destra: true, valore: (r) => r.uscita.ritenute, cella: (r) => (r.uscita.ritenute ? formatCurrency(r.uscita.ritenute) : "—") },
@@ -162,6 +167,11 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
   return (
     <>
       {scheda}
+      {puoConfrontare && companyId && selezionata?.contrattoId && <ConfrontoSubappalto
+        key={[companyId,orderId,selezionata.contrattoId].join("-")} companyId={companyId} orderId={orderId}
+        contrattoId={selezionata.contrattoId} modifica={!!permessi.canEditOrders && !permessi.solaLettura}
+        titolo={[selezionata.uscita.controparte,selezionata.uscita.riferimento,selezionata.uscita.descrizione].filter(Boolean).join(" · ")}
+        chiudi={()=>setConfronto(null)} />}
       {costoAperto && <ExpensePaymentDialog key={costoAperto} costId={costoAperto} onClose={() => setCostoAperto(null)} />}
       <RiquadroCommessa
         icona={<Users className="h-5 w-5 text-primary" aria-hidden="true" />}

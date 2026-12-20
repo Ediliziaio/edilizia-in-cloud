@@ -1,3 +1,4 @@
+import { costiPerDestinazione, quotaAllocata } from "@/lib/orders/quoteCostoCommessa";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,13 +33,7 @@ export function quotaCostoDiretto(c: Pick<CostoRiga, "order_id" | "amount" | "al
   if (c.purchase_order_id || c.order_external_team_id) return 0;
   const importo = Number(c.amount) || 0;
   if (Array.isArray(c.allocations) && c.allocations.length > 0) {
-    const pct = c.allocations
-      .filter((a) => (a as { order_id?: unknown })?.order_id === orderId)
-      .reduce((s: number, a) => {
-        const raw = String((a as { pct?: unknown })?.pct ?? "");
-        return s + (/^[0-9]+(\.[0-9]+)?$/.test(raw) ? Number(raw) : 0);
-      }, 0);
-    return (importo * pct) / 100;
+    return quotaAllocata(c,orderId);
   }
   return c.order_id === orderId ? importo : 0;
 }
@@ -89,11 +84,11 @@ function useCostiDirettiCommessa<T>(orderId: string, abilitato: boolean, select:
     queryFn: async (): Promise<CostoRiga[]> => {
       const campi = CAMPI_COSTO_DIRETTO;
       const [diretti, ripartiti] = await Promise.all([
-        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).order("id").range(da, a)),
+        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).is("annullato_il",null).order("id").range(da, a)),
         allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi)
-          .contains("allocations", JSON.stringify([{ order_id: orderId }])).order("id").range(da, a)),
+          .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il",null).order("id").range(da, a)),
       ]);
-      return [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()];
+      return costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);
     },
   });
 }
@@ -111,5 +106,5 @@ export function useCostiDirettiPerVoce(orderId: string, abilitato: boolean) {
   const voci = useVociCantiereAzienda();
   const q = useCostiDirettiCommessa(orderId, abilitato, (costi) => costi);
   const data = useMemo(() => (q.data ? direttiPerVoce(q.data, orderId, voci.mappa) : undefined), [q.data, orderId, voci.mappa]);
-  return { data, isLoading: q.isLoading || voci.isLoading, isError: q.isError };
+  return { data, isLoading: q.isLoading || voci.isLoading, isError: q.isError || voci.isError };
 }
